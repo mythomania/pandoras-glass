@@ -17,6 +17,11 @@ local selections = require("window.selections")
 local win = require("c.win")
 local windows = require("window.window")
 
+-- The part of a screen that a window has at most, where the program chooses.
+local MOST = 0.9
+-- What lets a window come to the front: Windows asks for none, only that this program is the one that was just used, or was let by it (AllowSetForegroundWindow).
+local TOKEN = "windows"
+
 --: local Pane = panes.Pane
 --: local System = panes.System
 --: local Popup = popups_of.Popup
@@ -98,7 +103,7 @@ function M.open(sys, opts, where)
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
 	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), where = there, title = opts.title, pane = nil, popups = above,
 		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, maximized = false, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
-		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, is_closed = false }, Window)
+		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, is_sized = false, is_closed = false }, Window)
 	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.dead, Optional(String))
 	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen))
 	local function tell(what, popup)
@@ -142,6 +147,9 @@ function Window:take_place()
 	sys.desk.own(pane.number, function(event) self:happened(event, pane, nil) end)
 	c.win_window_pointer(pane.window, self.shape)
 	if where.is == "ordinary" then
+		local size = opts.size
+		if size and not self.is_sized then self.logical_w, self.logical_h = size(self:room()) end
+		self.is_sized = true
 		self:be_so_large(self.logical_w, self.logical_h)
 		self:tell_least()
 	else self:lie(where) end
@@ -168,6 +176,30 @@ function Window:be_so_large(w, h)
 	local screen = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2)
 	if screen then wide, high = math.min(wide, screen.free.w - (pane.outer_w - pane.w)), math.min(high, screen.free.h - (pane.outer_h - pane.h)) end
 	pane:put(pane.x, pane.y, wide, high)
+end
+
+
+function Window:room()
+	local pane = self.pane
+	local screen = pane and self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2) or self.sys.desk.screens()[1]
+	if not screen then return nil, nil end
+	return math.floor(screen.free.w / screen.scale * MOST), math.floor(screen.free.h / screen.scale * MOST)
+end
+--: is_function(Window.room, { Window }, { Optional(Number), Optional(Number) })
+
+function Window:own_size() return self.logical_w, self.logical_h end
+--: is_function(Window.own_size, { Window }, { Number, Number })
+
+-- Nobody but the program keeps where it was.
+function Window:forget() end
+
+function Window:ask_to_show() return TOKEN end
+--: is_function(Window.ask_to_show, { Window }, { Optional(String) })
+
+function Window:come_forward(token)
+	--: is(token, String)
+	local pane = self.pane
+	if pane and token == TOKEN and self.where.is == "ordinary" then self.sys.c.win_window_take_keyboard(pane.window) end
 end
 
 function Window:screen_for(where)
@@ -296,7 +328,7 @@ function Window:measure(is_first)
 	if not is_new and pane.w == self.w and pane.h == self.h then return end
 	self.w, self.h = pane.w, pane.h
 	local is_ordinary = self.where.is == "ordinary"
-	if is_ordinary then self.logical_w, self.logical_h = pane.w / pane.scale, pane.h / pane.scale end
+	if is_ordinary and pane.state == 0 then self.logical_w, self.logical_h = pane.w / pane.scale, pane.h / pane.scale end
 	push(self.queue, { type = "resize", w = pane.w, h = pane.h })
 end
 

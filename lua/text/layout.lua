@@ -41,12 +41,15 @@ local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 local LB = linebreak.classes
 local ALLOWED = linebreak.ALLOWED
 local EPS = 1e-6
+local TAB, TAB_SPACES = 9, 8
 
 -- x0 > x1 when there is nothing in it.
 --: local Box = fonts.Box
 --: local Face = fonts.Face
 --: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }) }
---: Style = { fonts = Fonts, size = Number, direction = Optional(String), language = Optional(String) }
+-- stops: how far apart those of tabs are, and what is too near to one; once something was measured
+--: Stops = { step = Number, near = Number }
+--: Style = { fonts = Fonts, size = Number, direction = Optional(String), language = Optional(String), tab = Optional(Number), stops = Optional(Stops) }
 
 -- A glyph in logical pixels, y down. cp: the code point its cluster starts
 -- at, from 0 at the first one shaped. shift: how far from the pen it is
@@ -58,8 +61,8 @@ local EPS = 1e-6
 -- can't be cut without shaping both sides again.
 --: Shaped = { glyphs = List(Glyph), unsafe = List(Number), width = Number }
 -- Code points first to last, of one bidi level, script and face. reused:
--- whether shaped is from before an edit.
---: Item = { first = Number, last = Number, face = Face, level = Number, rtl = Boolean, script = Optional(String), shaped = Shaped, reused = Boolean }
+-- whether shaped is from before an edit. is_tab: one that is as wide as where it stands says.
+--: Item = { first = Number, last = Number, face = Face, level = Number, rtl = Boolean, script = Optional(String), shaped = Shaped, reused = Boolean, is_tab = Boolean }
 -- Glyphs of a line from x on. first, last: the code points they show; base:
 -- the one their cp counts from. All three count from the line's first.
 --: Run = { face = Face, glyphs = List(Glyph), rtl = Boolean, x = Number, first = Number, last = Number, base = Number }
@@ -151,6 +154,8 @@ Para.__index = Para
 --: Drawn = { runs = List(Run), ascent = Number, ink = Optional(Box) }
 --: Line = { par = Para, first = Number, last = Number, rstart = Number, rfinish = Number, rend = Number, width = Number, ascent = Number, descent = Number, height = Number, runs = List(Run), graphemes = Optional(Graphemes), ink = Optional(Box), index = Number, start = Number, finish = Number, content_end = Number, rtop = Number, top = Number, baseline = Number, x = Number }
 --: extends(Line, Drawn)
+-- The code points from `from` to `to`, that one too, counted from 0 at the first of a line, in another color.
+--: Colored = { from = Number, to = Number, color = Number }
 -- The paragraph another was edited from, and how many bytes at the start and
 -- the end they share.
 --: Origin = { para = Para, head = Number, tail = Number }
@@ -252,10 +257,18 @@ function Para:add_item(first, last, face, level, scr)
 	--: is(level, Number)
 	--: is(scr, Optional(String))
 	local rtl = level % 2 == 1
+	if self.cps[first] == TAB then
+		local shaped = { glyphs = {}, unsafe = {}, width = 0 }
+		--: is(shaped, Shaped)
+		local item = { first = first, last = last, face = face, level = level, rtl = rtl, script = scr, shaped = shaped, reused = true, is_tab = true }
+		--: is(item, Item)
+		self.item_at[first] = item
+		return
+	end
 	local reused = self:reused_glyphs(first, last, face, level, scr)
 	local shaped = reused or self:shape(first, last, face, rtl, scr)
 	local item = { first = first, last = last, face = face, level = level, rtl = rtl, script = scr, shaped = shaped,
-		reused = reused ~= nil }
+		reused = reused ~= nil, is_tab = false }
 	--: is(item, Item)
 	for q = first, last do self.item_at[q] = item end
 	for _, g in ipairs(shaped.glyphs) do
@@ -263,6 +276,43 @@ function Para:add_item(first, last, face, level, scr)
 		self.adv[cp] = (self.adv[cp] or 0) + g.adv
 	end
 	for _, cp in ipairs(shaped.unsafe) do self.unsafe[first + cp] = true end
+end
+
+-- The same, with an item for each tab in between.
+function Para:add_items(first, last, face, level, scr)
+	--: is(face, Face)
+	--: is(level, Number)
+	--: is(scr, Optional(String))
+	local cps, from = self.cps, first
+	for k = first, self.has_tabs and last or first - 1 do
+		if cps[k] == TAB then
+			if from < k then self:add_item(from, k - 1, face, level, scr) end
+			self:add_item(k, k, self.style.fonts.primary, level, scr)
+			from = k + 1
+		end
+	end
+	if from <= last then self:add_item(from, last, face, level, scr) end
+end
+
+-- How far from the beginning of its line the text after a tab begins, if the tab begins at x: at the next stop, as in browsers (CSS Text 3,
+-- 4.2) not at one that is nearer than half a digit. How far apart they are is measured in the font.
+function Para:after_tab(x)
+	local style = self.style
+	local stops = style.stops
+	if not stops then
+		local face = style.fonts.primary
+		local function width(text)
+			--: is(text, String)
+			local sum = 0
+			face.font:shape(text, 0, #text, false, nil, style.language, function(_, _, advance) sum = sum + advance end)
+			return sum * style.size / face.units
+		end
+		stops = { step = max(width(" ") * (style.tab or TAB_SPACES), 1), near = width("0") / 2 }
+		--: is(stops, Stops)
+		style.stops = stops
+	end
+	local stop = (floor(x / stops.step + EPS) + 1) * stops.step
+	return stop - x < stops.near and stop + stops.step or stop
 end
 
 -- A paragraph of text, analyzed and shaped. from: the paragraph that it was
@@ -291,7 +341,7 @@ local function new_para(text, style, from)
 		text = text, style = style, cps = cps, offs = offs, n = #cps, cls = cls, brk = linebreak.breaks(cps), gb = gb,
 		wb = nil, segs = nil, bidi = levels, rtl = levels.level % 2 == 1, item_at = item_at, adv = adv, unsafe = unsafe,
 		pieces = pieces, origin = origin, lines = nil, laid_width = nil, line_at = nil, height = 0, intrinsic = nil,
-		minimum = nil, index = 0, start = 0, top = 0,
+		minimum = nil, index = 0, start = 0, top = 0, has_tabs = text:find("\t", 1, true) ~= nil,
 	}, Para)
 	-- Scripts are resolved within each run of one level, so a Common
 	-- character takes the script of text in its own direction.
@@ -310,7 +360,7 @@ local function new_para(text, style, from)
 	for _, r in ipairs(scripts) do
 		local run = faces[i]
 		while run and run.first <= r.last do
-			self:add_item(max(r.first, run.first), min(r.last, run.last), run.face, r.level, r.script)
+			self:add_items(max(r.first, run.first), min(r.last, run.last), run.face, r.level, r.script)
 			if run.last > r.last then break end
 			i = i + 1
 			run = faces[i]
@@ -377,7 +427,7 @@ function Para:line_width(s, e)
 	local w = 0
 	local item = self.item_at[s]
 	while item and s <= e do
-		w = w + self:piece_width(item, s, min(e, item.last))
+		w = item.is_tab and self:after_tab(w) or w + self:piece_width(item, s, min(e, item.last))
 		s = item.last + 1
 		item = self.item_at[s]
 	end
@@ -400,13 +450,13 @@ end
 -- wider than the limit gets a line of its own, and a word wider than it
 -- breaks between graphemes.
 function Para:line_end(s, limit)
-	local n, adv, brk, cls = self.n, self.adv, self.brk, self.cls
+	local n, adv, brk, cls, cps = self.n, self.adv, self.brk, self.cls, self.cps
 	local w, e = 0, n
 	-- The last opportunity, or 0.
 	local allowed = 0
 	for i = s, n do
 		if hard(cls[i]) then break end
-		w = w + (adv[i] or 0)
+		if cps[i] == TAB then w = self:after_tab(w) else w = w + (adv[i] or 0) end
 		if i > s and w > limit + EPS and not space(cls[i]) then
 			e = allowed > 0 and allowed or self:break_word(s, i)
 			break
@@ -447,6 +497,16 @@ function Para:make_line(s, e)
 		from = item.last + 1
 		item = self.item_at[from]
 	end
+	-- How wide each tab is here, which depends on what is before it in the order of the text.
+	local tabs, before = {}, 0
+	--: is(tabs, Map(Item, Number))
+	item, from = self.item_at[s], s
+	while self.has_tabs and item and from <= drawn do
+		local after = item.is_tab and self:after_tab(before) or before + self:piece_width(item, from, min(drawn, item.last))
+		if item.is_tab then tabs[item] = after - before end
+		before, from = after, item.last + 1
+		item = self.item_at[from]
+	end
 	local runs, pen = {}, 0
 	--: is(runs, List(Run))
 	for _, level in ipairs(drawn >= s and bidi.runs(self.bidi, s, drawn) or {}) do
@@ -461,7 +521,10 @@ function Para:make_line(s, e)
 			item = self.item_at[q]
 		end
 		for _, p in ipairs(pieces) do
-			local glyphs, base = self:piece(p.item, p.first, p.last, rtl)
+			local tab, glyphs, base = tabs[p.item], nil, p.first
+			--: is(glyphs, Optional(List(Glyph)))
+			if tab then glyphs = { { gid = p.item.face.font:glyph(32) or 0, cp = 0, adv = tab, shift = nil } }
+			else glyphs, base = self:piece(p.item, p.first, p.last, rtl) end
 			runs[#runs + 1] = { face = p.item.face, glyphs = glyphs, rtl = rtl, x = pen, first = p.first - s,
 				last = p.last - s, base = base - s }
 			for _, g in ipairs(glyphs) do pen = pen + g.adv end
@@ -607,7 +670,7 @@ function Para:min_width()
 		local w = 0
 		for i = 1, self.n do
 			if not space(self.cls[i]) then
-				w = w + (self.adv[i] or 0)
+				if self.cps[i] == TAB then w = self:after_tab(w) else w = w + (self.adv[i] or 0) end
 				best = max(best, w)
 			end
 			if self.brk[i] ~= linebreak.NONE then w = 0 end
@@ -646,7 +709,8 @@ local ALIGNS = { left = true, right = true, center = true, start = true, ["end"]
 -- (pixels per em), align (where lines are in the box that set_width says:
 -- "left", "right" or "center"; or "start" or "end" of their own paragraph,
 -- start being the left of a left-to-right one and the right of a
--- right-to-left one, and what nil means), direction ("ltr",
+-- right-to-left one, and what nil means), tab (how many spaces a tab goes at
+-- most: 8 if nothing is said), direction ("ltr",
 -- "rtl", or nil to take each paragraph's from its text), language (BCP 47
 -- tag for shaping, or nil) }. It is laid out without a width limit until
 -- set_width.
@@ -658,9 +722,9 @@ local ALIGNS = { left = true, right = true, center = true, start = true, ["end"]
 -- start of its paragraph with each.
 function M.new(text, style)
 	--: is(text, String)
-	--: Wanted = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String) }
+	--: Wanted = { fonts = Fonts, size = Number, align = Optional(String), direction = Optional(String), language = Optional(String), tab = Optional(Number) }
 	--: is(style, Wanted)
-	local own = { fonts = style.fonts, size = style.size, direction = style.direction, language = style.language }
+	local own = { fonts = style.fonts, size = style.size, direction = style.direction, language = style.language, tab = style.tab, stops = nil }
 	--: is(own, Style)
 	local align = style.align or "start"
 	if not ALIGNS[align] then error("text can't be aligned at " .. align, 2) end

@@ -6,6 +6,8 @@
 --       the system's, and what is behind shows where the picture isn't opaque), floats (true: it would like to lie over others
 --       and not beside them. Some desktops arrange all windows, and only take it from one that can't be resized, so it may not
 --       be until it is shown) }
+--       session: so that the desktop can have it again where it was, in a later run of the program, if it can: id: what `began` was told then; nil: it's a new one. began(id): what to keep for the next time;
+--       it's never called where the desktop can't. Everything else that there is to a window, such as its size, is the program's to keep
 --   where: window.places' Where; nil: an ordinary one
 --
 -- Fields:
@@ -35,6 +37,11 @@
 --     resize), or nil when ready() is false.
 --   present(rects): shows the surface buffer() gave, of which rects
 --     ({ x0, y0, x1, y1 }, device pixels) were drawn.
+--   room() -> how large an ordinary window can be where this one is, and leave something of the screen free: w, h in logical pixels; nil if nobody knows
+--   own_size() -> how large it is when nobody but the person and the program says so, logical pixels: not as it is while it fills the screen or a part of it
+--   forget(): it isn't to come back, so the desktop needn't remember where it was
+--   ask_to_show() -> a token, which lets another window of anyone come to the front in the name of who just used this one, also when this one is gone by then; nil where there is no such thing
+--   come_forward(token): the desktop puts it in front, or only points at it, as it sees fit
 --   resize(w, h) -> whether it did: false while the window is maximized,
 --     fullscreen or tiled. Logical pixels.
 --   set_title(title): what it's called from now on
@@ -175,7 +182,8 @@ local text_input = require("window.text_input")
 --: local Offered = selections.Offered
 --: local Given = selections.Given
 
---: Options = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
+--: Session = { id = Optional(String), began = Function({ String }, {}) }
+--: Options = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
 -- What goes along with the pointer, in logical pixels.
 --: Icon = { w = Number, h = Number, draw = Function({ raster.Surface }, {}) }
@@ -200,6 +208,6 @@ local text_input = require("window.text_input")
 --: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
 
 
---: Window = { w = Number, h = Number, scale = Number, csd = Boolean, maximized = Boolean, where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), buffer = Method({}, { Optional(raster.Surface) }), present = Method({ List(Drawn) }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, {}), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), picture = Method({}, { Optional(raster.Surface) }), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
+--: Window = { w = Number, h = Number, scale = Number, csd = Boolean, maximized = Boolean, where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), buffer = Method({}, { Optional(raster.Surface) }), present = Method({ List(Drawn) }, {}), room = Method({}, { Optional(Number), Optional(Number) }), own_size = Method({}, { Number, Number }), forget = Method({}, {}), ask_to_show = Method({}, { Optional(String) }), come_forward = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, {}), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), picture = Method({}, { Optional(raster.Surface) }), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
 
 return {}

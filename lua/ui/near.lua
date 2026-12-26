@@ -1,0 +1,153 @@
+-- Something that belongs to a window and stands beside it or over it, also beyond its edge: a popup of its own, as large as what is in it. It takes no keys by itself, as the window has them;
+-- whoever has it hands on those that are for it.
+--
+--   near.open(options) -> near, or nil and why there is none. options:
+--     root: what is in it. kept: its own. place: where, as window.window's open_popup takes it, without a size
+--     pointer(what, x, y, e) -> whether that is all: told of what the pointer does there, before what is in it is: "enter", "move", "leave", "press", "release". x, y: from the window's corner, in
+--       logical pixels. cursor(shape): which one the pointer has over it from now on
+--   near:event(e) -> whether it was for it. near:key(e) -> whether somebody in it took it. near:ime(e). near:field() -> the field in it that has the focus, as input has it
+--   near:put(place): elsewhere. near:show(): draws if there is something to draw. near:is_drawn(). near:next_ms(). near:close()
+--   near.gone: the compositor has closed it
+local controls = require("ui.control")
+local elements = require("ui.elements")
+local fields = require("ui.field")
+local images = require("text.glyphs")
+local inputs = require("ui.input")
+local keeping = require("ui.kept")
+local popups = require("window.popup")
+local tree = require("ui.tree")
+local windows = require("window.window")
+
+local M = {}
+
+local ceil, max = math.ceil, math.max
+
+-- More than anything there needs, to find out how large it would like to be (logical pixels).
+local ROOM = 4000
+local BUTTONS = { "left", "middle", "right" }
+--: is(BUTTONS, List(String))
+
+--: Place = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)) }
+--: Pointer = Function({ String, Number, Number, windows.Event }, { Boolean })
+--: Options = { win = windows.Window, person = elements.Person, glyphs = images.M, now_ms = Function({}, { Number }), kept = keeping.Kept, root = Function({ String }, { elements.Element }), place = Place, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
+
+local Near = {}
+Near.__index = Near
+
+local function whole_place(place, w, h)
+	--: is(place, Place); is(w, Number); is(h, Number)
+	return { rect = place.rect, w = max(1, ceil(w)), h = max(1, ceil(h)), anchor = place.anchor, gravity = place.gravity, dx = place.dx, dy = place.dy, adjust = place.adjust, grab = false, translucent = true }
+end
+--: is_function(whole_place, { Place, Number, Number }, { popups.Place })
+
+function M.open(o)
+	--: is(o, Options)
+	local win = o.win
+	local wants = { w = 1, h = 1 }
+	-- As large as what is in it wants to be, whatever room there is; how large that is, is the popup's size.
+	local arrange = { widths = function(children)
+		local child = children.at(1)
+		return child:widths()
+	end, place = function(children, room)
+		local child = children.at(1)
+		local _, wide = child:widths()
+		local w, h = child:measure(wide, nil)
+		child:put(0, 0)
+		wants.w, wants.h = max(w, wide), h
+		return room.w, room.h or h
+	end } --: is(arrange, elements.Arrange)
+	local inner = elements.part("near", o.root)
+	local ui = tree.new({ opens = false, person = o.person, glyphs = o.glyphs, kept = o.kept, clear = true, w = ROOM, h = ROOM, scale = win.scale,
+		root = function() return { kind = "group", arrange = arrange, children = { inner } } end })
+	ui:update()
+	local popup, why = win:open_popup(whole_place(o.place, wants.w * win.scale, wants.h * win.scale))
+	if not popup then return nil, why end
+	local input = inputs.new(ui, o.now_ms, { set = function(which, text) win:set_clipboard(which, text) end, get = function(which, fn) win:get_clipboard(which, fn) end })
+	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
+	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, gone = false, is_inside = false }, Near)
+end
+--: is_function(M.open, { Options }, { Optional(Near), Optional(String) })
+
+function Near:event(e)
+	--: is(e, windows.Event)
+	local popup, input, tell = self.popup, self.input, self.o.pointer
+	if self.gone or e.type == "key" or e.type == "ime" or e.type == "close" or e.type == "focus" or e.type == "decoration" then return false end
+	-- What is dragged over it is for whoever takes things, wherever that is.
+	if e.type == "drag" or e.type == "touch_down" or e.type == "touch_move" or e.type == "touch_up" or e.type == "touch_cancel" then return false end
+	if e.popup ~= popup then return false end
+	local left, top = popup:position()
+	local function told(what, x, y)
+		--: is(what, String); is(x, Number); is(y, Number)
+		return tell ~= nil and tell(what, (left + x) / self.win.scale, (top + y) / self.win.scale, e)
+	end
+	--: is_function(told, { String, Number, Number }, { Boolean })
+	if e.type == "popup_done" then self.gone = true
+	elseif e.type == "resize" then self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
+	elseif e.type == "pointer_move" then
+		local is_new = not self.is_inside
+		self.is_inside = true
+		if is_new then told("enter", e.x, e.y) end
+		if not told("move", e.x, e.y) then
+			input:move(e.x / popup.scale, e.y / popup.scale)
+			local hovered = self.ui.hub.hovered
+			local node = hovered and self.ui.hub.by_path[hovered]
+			local is = node and node.el.is
+			self.o.cursor(is and (is.cursor or is.edit and "text") or "default")
+		end
+	elseif e.type == "pointer_leave" then
+		self.is_inside = false
+		told("leave", 0, 0)
+		input:leave()
+	elseif e.type == "pointer_button" then
+		if told(e.down and "press" or "release", e.x, e.y) then return true end
+		local x, y, name = e.x / popup.scale, e.y / popup.scale, BUTTONS[e.button]
+		local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, time = e.time } --: is(how, inputs.How)
+		if name and e.down then input:down(x, y, name, how) elseif name then input:up(x, y, name) end
+	else return true end
+	return true
+end
+
+function Near:key(e)
+	--: is(e, controls.Key)
+	return self.input:key(e)
+end
+
+function Near:field()
+	local field, x, y = self.input:field()
+	return field, x, y
+end
+--: is_function(Near.field, { Near }, { Optional(fields.Field), Number, Number })
+
+function Near:put(place)
+	--: is(place, Place)
+	self.place = place
+	self.popup:move(whole_place(place, self.wants.w * self.win.scale, self.wants.h * self.win.scale))
+end
+
+function Near:show()
+	local popup, ui = self.popup, self.ui
+	if self.gone or not popup:ready() then return end
+	ui:update()
+	if self.wants.w ~= self.w or self.wants.h ~= self.h then
+		self.w, self.h = self.wants.w, self.wants.h
+		self:put(self.place)
+	end
+	if not ui.hub.stale then return end
+	local surface = popup:buffer()
+	if not surface then return end
+	popup:present(ui:draw(surface))
+	self.input:hover()
+end
+
+function Near:is_drawn() return self.gone or not (self.ui.hub.stale and self.popup:ready()) end
+
+function Near:next_ms() return self.o.kept:timers():run(self.o.now_ms()) end
+
+function Near:close()
+	self.gone = true
+	self.popup:close()
+end
+
+M.Near = Near
+
+return M

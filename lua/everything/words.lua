@@ -1,0 +1,93 @@
+-- How names and values of any interface are written for a person. A name says what a number is by its end, as everywhere here: size_bytes, changed_at_unix_seconds.
+--
+--   words.label(name): "changed_at_unix_seconds" -> "Changed at"
+--   words.type(name): what a type is called
+--   words.line(text) -> its first line, without what can't be seen, and not longer than a line of a table
+--   words.new({ zone, unix_time }) -> Words: of(name, value) -> the text of a value that has no parts, or nil
+local days = require("times.days")
+local json = require("web.json")
+local zones = require("times.zones")
+
+local M = {}
+
+--: local Json = json.Json
+--: Options = { zone = zones.Zone, unix_time = Function({}, { Number }) }
+--: Words = { of = Function({ String, Optional(Json) }, { Optional(String) }) }
+
+local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
+local UNITS = { "bytes", "KB", "MB", "GB", "TB", "PB" }
+-- Longer first.
+local ENDS = { "_unix_seconds", "_seconds", "_bytes", "_ms" }
+local LINE = 160
+
+local function bytes_text(count)
+	--: is(count, Number)
+	local unit = 1
+	while count >= 1000 and unit < #UNITS do count, unit = count / 1000, unit + 1 end
+	return (unit > 1 and count < 100 and ("%.1f"):format(count) or ("%.0f"):format(count)) .. " " .. (UNITS[unit] or "")
+end
+
+local function seconds_text(count)
+	--: is(count, Number)
+	if count < 60 then return (count == math.floor(count) and ("%.0f"):format(count) or ("%.1f"):format(count)) .. " s" end
+	local minutes = math.floor(count / 60)
+	if minutes < 60 then return ("%d min %02d s"):format(minutes, math.floor(count % 60)) end
+	return ("%d h %02d min"):format(math.floor(minutes / 60), minutes % 60)
+end
+
+function M.label(name)
+	--: is(name, String)
+	for _, one in ipairs(ENDS) do
+		if name:sub(-#one) == one and #name > #one then
+			name = name:sub(1, -#one - 1)
+			break
+		end
+	end
+	name = name:gsub("_", " ")
+	return name:sub(1, 1):upper() .. name:sub(2)
+end
+--: is_function(M.label, { String }, { String })
+
+-- "folders.folder.Subfolder" -> "Subfolder", "notes.notebook.OldVersion" -> "Old version"
+function M.type(name)
+	--: is(name, String)
+	local own = (name:match("[^.]*$") or ""):gsub("(%l)(%u)", "%1 %2"):lower()
+	return own:sub(1, 1):upper() .. own:sub(2)
+end
+--: is_function(M.type, { String }, { String })
+
+function M.line(text)
+	--: is(text, String)
+	local first = text:match("^%s*([^\r\n]*)") or ""
+	if #first > LINE then first = first:sub(1, LINE):gsub("[\192-\255]?[\128-\191]*$", "") .. "…" end
+	if not json.is_utf8(first) then first = first:gsub("[\128-\255]", "?") end
+	return (first:gsub("%c", " "))
+end
+--: is_function(M.line, { String }, { String })
+
+function M.new(o)
+	--: is(o, Options)
+	local function time_text(at)
+		--: is(at, Number)
+		local day, hour, minute = days.parts(zones.clock(o.zone, at))
+		local today = days.parts(zones.clock(o.zone, o.unix_time()))
+		local clock = (" %02d:%02d"):format(hour, minute)
+		if day.year == today.year and day.month == today.month and day.day == today.day then return "Today" .. clock end
+		return ("%s %d, %d%s"):format(MONTHS[day.month] or "", day.day, day.year, clock)
+	end
+	return { of = function(name, value)
+		if type(value) == "string" then return value end
+		if type(value) == "boolean" then return value and "Yes" or "No" end
+		if type(value) == "number" then
+			if name:sub(-13) == "_unix_seconds" then return time_text(value) end
+			if name:sub(-6) == "_bytes" then return bytes_text(value) end
+			if name:sub(-8) == "_seconds" then return seconds_text(value) end
+			if name:sub(-3) == "_ms" then return seconds_text(value / 1000) end
+			return json.number(value)
+		end
+		return nil
+	end }
+end
+--: is_function(M.new, { Options }, { Words })
+
+return M

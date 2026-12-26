@@ -20,6 +20,8 @@
 --     preedit, and the part of it being converted.
 --   ed:caret_rect() -> x, y, height, or nil while the input method hides the
 --     caret.
+--   ed.coloring: what is known of its colors (writing.coloring), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
+--     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
 --   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
 --     where the layout's origin is at device pixel (x, y).
 --
@@ -44,6 +46,8 @@
 --     "word" before (-1) or after (1) the caret.
 --   ed:ime(event): a window's ime event.
 --   ed:drop_preedit(): shows no preedit; for when the focus is lost.
+local colorers = require("writing.colorer")
+local colorings = require("writing.coloring")
 local edits = require("text.edit")
 local layout = require("text.layout")
 local segment = require("unicode.segment")
@@ -201,7 +205,9 @@ end
 function M.new(on, style)
 	--: is(on, edits.Text)
 	local tl, drawn = lay_out(on.text, style, on.password)
-	local self = setmetatable({ on = on, tl = tl, layout = drawn, width = nil, preedit = nil, goal_x = nil, pressed = nil }, Editor)
+	local coloring = nil
+	--: is(coloring, Optional(colorings.Coloring))
+	local self = setmetatable({ on = on, coloring = coloring, tl = tl, layout = drawn, width = nil, preedit = nil, goal_x = nil, pressed = nil }, Editor)
 	on.shown = {
 		before = function()
 			self:drop_preedit()
@@ -211,6 +217,50 @@ function M.new(on, style)
 	}
 	return self
 end
+
+
+function Editor:colors(first, last, colors)
+	--: is(first, Number)
+	--: is(last, Number)
+	--: is(colors, Map(String, Number))
+	local coloring, lines, out = self.coloring, self.layout.lines, {}
+	--: is(out, Map(Number, List(layout.Colored)))
+	local top, bottom = lines[first], lines[last]
+	if not coloring or not top or not bottom or self.on.password then return out end
+	-- The preedit isn't in the text yet, and what comes after it is drawn further on.
+	local pe, caret = self.preedit, self.on.caret
+	local longer = pe and #pe.text or 0
+	local from = top.start <= caret and top.start or math.max(caret, top.start - longer)
+	local to = bottom.finish <= caret and bottom.finish or math.max(caret, bottom.finish - longer)
+	coloring:seen(from, to)
+	local marks = coloring:between(from, to)
+	if pe then marks = colorers.moved(marks, { { at = caret, removed = 0, added = pe.text } }) end
+	local i = 1
+	for index = first, last do
+		local line, list = lines[index], {}
+		--: is(list, List(layout.Colored))
+		local one = marks[i]
+		while line and one and one.from_byte < line.finish do
+			local color, name = colors[one.name], one.name
+			while not color and name:find(".", 1, true) do
+				name = name:match("^(.*)%.") or ""
+				color = colors[name]
+			end
+			if color and one.to_byte > line.start then
+				local par, base = line.par, line.start - line.rstart
+				local a, b = par:cp_index(max(one.from_byte, line.start) - base), par:cp_index(min(one.to_byte, line.finish) - 1 - base)
+				list[#list + 1] = { from = a - line.first, to = b - line.first, color = color }
+			end
+			-- One that goes on in the next line is wanted there again.
+			if one.to_byte > line.finish then break end
+			i = i + 1
+			one = marks[i]
+		end
+		if #list > 0 then out[index] = list end
+	end
+	return out
+end
+--: is_function(Editor.colors, { Editor, Number, Number, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
 
 function Editor:restyle(style, revealed)
 	--: is(style, layout.Wanted)
@@ -401,6 +451,7 @@ function Editor:move_end(extend) move(self, #self.on.text, "down", extend) end
 
 function Editor:delete(direction, unit)
 	--: is(direction, Number)
+	if not self.on.can_change then return end
 	self:drop_preedit()
 	local a, b = self.on:selection()
 	if a ~= b then return self.on:replace(a, b, "", "delete") end
@@ -420,6 +471,7 @@ end
 
 function Editor:ime(e)
 	--: is(e, Update)
+	if not self.on.can_change then return end
 	self:drop_preedit()
 	local deletion, composed = e.delete, e.preedit
 	if deletion then

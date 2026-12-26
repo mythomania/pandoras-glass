@@ -35,6 +35,7 @@
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
 --     play_film(film, options): film.player's play, with the sound above
+--     languages: those of texts that come with it (writing.languages). colorer(list) -> a writing.colorer for these texts, whose grammars run in processes of their own. list(): the languages by now
 --     listen(port, on_connection) -> linux.listeners' Listener, which takes connections from this machine
 --       only, or nil and why
 --     wait(timeout_ms) -> whether something happened: for a program without a window. Until then, or up to
@@ -84,6 +85,7 @@ local ibus_address = require("input.ibus_address")
 local inflate = require("inflate")
 local input_method = require("input.input_method")
 local keyboard = require("input.keyboard")
+local languages = require("writing.languages")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
 local locked = require("locked.process")
@@ -107,7 +109,9 @@ local system_fonts = require("text.system_fonts")
 local thumbnails = require("picture.thumbnails")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
+local tree_colors = require("writing.tree_colors")
 local window = require("wayland.window")
+local windows = require("window.window")
 
 -- Bytes of glyph images kept: several screens of text at high density.
 local GLYPH_BYTES = 32 * 1024 * 1024
@@ -115,7 +119,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 local BUS_MS = 250
 
 --: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
---: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
+--: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
 --: extends(listeners.Listener, servers.Listener)
@@ -350,7 +354,7 @@ return function(opts)
 					end,
 				}, callbacks)
 			end,
-		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height,
+		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height, size = o.size, fit = o.fit, session = o.session,
 			touch = o.touch, bare = o.bare, floats = o.floats }, where)
 	end
 
@@ -385,6 +389,11 @@ return function(opts)
 		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,
 		read_picture = picture.read,
+		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
+		colorer = function(list)
+			--: is(list, Function({}, { List(languages.Language) }))
+			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, languages = list, log = log })
+		end,
 		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),
 		listen = listen,
 		wait = socket.wait,

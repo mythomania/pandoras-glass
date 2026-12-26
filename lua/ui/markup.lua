@@ -130,6 +130,7 @@ local function field_of(on, el, id)
 	--: is(el, things.Field)
 	--: is(id, String)
 	local all, text = attributes():add("id", id):add("class", class(el.look, el.states)), el.field:text()
+	all:on("readonly", not el.field:can_change())
 	if el.field.asks then on.asks = all end
 	if el.field:has_lines() then return element("textarea", all:add("aria-label", el.label).list, { words(text) }, { is = "thing", thing = el, before = on.before }) end
 	local input = element("input", all:add("type", el.search and "search" or "text"):add("aria-label", el.label):add("value", text):add("autocomplete", "off").list, {}, { is = "thing", thing = el, before = on.before })

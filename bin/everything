@@ -1,0 +1,4 @@
+#!/bin/sh
+# Everything: each thing in a window of its own. When it runs already, this calls up finding.
+DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+exec "$DIR/luajit" "$DIR/../lua/everything/start.lua" "$@"

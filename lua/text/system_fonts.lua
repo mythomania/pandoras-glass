@@ -393,18 +393,20 @@ return function(opts)
 
 	local preferences = {}
 
-	-- Families the configuration prefers for sans-serif text in language tag
+	-- Families the configuration prefers for text in family (or sans-serif) in language tag
 	-- (BCP 47, or nil): a list of { name, strong }, strong meaning the
 	-- configuration binds it strongly (it outranks the language a face is made
 	-- for).
-	local function preferred(tag)
-		local key = tag or ""
+	local function preferred(tag, family)
+		--: is(tag, Optional(String))
+		--: is(family, Optional(String))
+		local key = (tag or "") .. " " .. (family or "")
 		local p = preferences[key]
 		if p then return p end
 		p = {}
 		--: is(p, List(fonts.Preference))
 		local fc_lang = tag and fontconfig_lang(tag)
-		local pattern, bindings = config:substitute({ family = { "sans-serif" }, lang = fc_lang and { fc_lang } or nil })
+		local pattern, bindings = config:substitute({ family = { family or "sans-serif" }, lang = fc_lang and { fc_lang } or nil })
 		local bound = bindings and bindings.family or {}
 		for i, name in ipairs(pattern.family or {}) do
 			-- A rule can add a family that is a number, which fontconfig ignores.

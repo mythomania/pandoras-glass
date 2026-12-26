@@ -33,7 +33,7 @@ target=${1:-$host}
 [ $# -gt 0 ] && shift
 case "$target" in
 	windows-*) all="win harfbuzz rows tls" ;;
-	*) all="zlib harfbuzz box2d box3d ffmpeg rows tls" ;;
+	*) all="zlib harfbuzz box2d box3d ffmpeg rows tls colors languages" ;;
 esac
 libs=${*:-$all}
 
@@ -205,6 +205,35 @@ build_rows() {
 		-DSQLITE_THREADSAFE=0 -DSQLITE_DEFAULT_WAL_SYNCHRONOUS=1 -DSQLITE_DEFAULT_FILE_PERMISSIONS=0600 \
 		-DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DQS=0 -DSQLITE_TRUSTED_SCHEMA=0 -DSQLITE_OMIT_LOAD_EXTENSION \
 		-DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -Wl,-z,defs "$src/sqlite3.c" "$here/rows.c" -lm
+}
+
+# Tree-sitter behind colors.c, whose functions are all that is exported.
+build_colors() {
+	src=$(fetch tree-sitter "$work")
+	shared libcolors.so -std=gnu11 -idirafter "$here/../data/c/linux/${target#linux-}" -idirafter "$here/../data/c/linux" -I"$src/lib/include" -I"$src/lib/src" -I"$here/../data/c/colors" -fvisibility=hidden -DNDEBUG \
+		-Wl,-z,defs "$src/lib/src/lib.c" "$here/colors.c"
+}
+
+# Grammars, each a library of its own in languages/, for libcolors.so to load. parser.c is generated, and with most there is a
+# scanner.c that somebody wrote. What is said about each language, with these names, is in lua/writing/languages.lua, and its queries,
+# which come from the same sources, are in data/languages.
+build_languages() {
+	mkdir -p "$out/languages"
+	for name in bash c css html javascript json lua markdown nix python rust typescript; do
+		src=$(fetch "tree-sitter-$name" "$work")
+		case $name in
+			markdown) parts="markdown:tree-sitter-markdown markdown_inline:tree-sitter-markdown-inline" ;;
+			typescript) parts="typescript:typescript tsx:tsx" ;;
+			*) parts="$name:." ;;
+		esac
+		for part in $parts; do
+			dir=$src/${part#*:}/src
+			scanner=
+			[ -f "$dir/scanner.c" ] && scanner=$dir/scanner.c
+			shared "languages/${part%%:*}.so" -std=c11 -D_DEFAULT_SOURCE -I"$dir" -Wl,-z,defs "$dir/parser.c" $scanner
+		done
+	done
+	for f in "$out"/languages/*.so; do $strip -S "$f"; done
 }
 
 # What Lua needs of Windows, tools/win.
