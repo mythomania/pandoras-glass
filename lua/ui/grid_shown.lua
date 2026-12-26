@@ -1070,6 +1070,7 @@ local function make(self)
 	local typed = typed_of(self)
 	if typed then children[#children + 1] = typed end
 	local said = seen and (seen.trouble or seen.is_empty and (#grid.conditions > 0 and "No matching rows" or "Empty table")) or nil
+	if not said and #grid.lines == 0 and grid.is_busy and not self.options.small then said = "Loading…" end
 	if said then children[#children + 1] = { kind = "text", key = "said", text = said, style = m.style, color = thin(colors.ink, 0.6), wide = true } end
 	children[#children + 1] = { kind = "drawing", key = "across", w = 0, h = dresses.BAR, draw = draw_across, args = { from, self.options.small and from + 1 or to, colors.ink }, is = to - from < 1 and not self.options.small and behaviors.scroll_bar({ name = self.options.name, bar = across, least = THUMB, across = true, track = function(at)
 		across:go(at)
