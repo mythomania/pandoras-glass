@@ -234,7 +234,9 @@ const usage = usages.new(new Map(), () => {});
 
 const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0, follow,
 	// Where a link leads isn't known here, so it has no thumbnail of that.
-	target_of: (at) => at });
+	target_of: (at) => at,
+	// The computer draws a model's preview with its own settings; a change there isn't heard of here.
+	looked: () => "", follow_look: () => () => {} });
 
 /** In seconds since 1970, with the midnight of this device. */
 function clock() {

@@ -75,6 +75,14 @@ local function light_of(set)
 end
 --: is_function(light_of, { Map(String, Number) }, { List(Number) })
 
+-- How a model opens with these settings, for whoever draws a preview of it.
+function M.opens(set)
+	--: is(set, Map(String, Number))
+	local angle = set.field
+	return { light = light_of(set), field = angle and angle * pi / 180, file_camera = set.file_camera ~= 0 }
+end
+--: is_function(M.opens, { Map(String, Number) }, { cameras.How })
+
 -- The view that was stored, if it is one for a box with this diagonal.
 local function view_of(saved, size)
 	--: is(saved, Optional(Json)); is(size, Number)
