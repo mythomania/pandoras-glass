@@ -235,6 +235,13 @@ function M.new(o)
 	end, changed = function(folder_at)
 		local path = disk.path_of(folder_at)
 		for _, one in ipairs(all) do if disk.path_of(one.thing.at) == path then one.looked() end end
+	end, another = function(at)
+		local path = disk.path_of(at)
+		local folder = path and path:match("^(.*)/")
+		for _, one in ipairs(all) do
+			local own = disk.path_of(one.thing.at)
+			if own and (own == path or own == (folder == "" and "/" or folder)) then one.looked() end
+		end
 	end })
 
 	local program, is_starting = nil, false --: is(program, Optional(thing_windows.Program)); is(is_starting, Boolean)
@@ -283,7 +290,7 @@ function M.new(o)
 			local one = thing.read(o.types, found.value.type, found.value.value)
 			if not one or not now then return finish(nil, name .. " can't be shown.") end
 			-- What was given out says what its functions are, but not always where it is, nor what it's called.
-			local own = { at = at:match("^[^#]*") or at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
+			local own = { at = thing.place(at), seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
 			thing_windows.open(now, own, was, finish)
 		end)
 	end
@@ -345,7 +352,7 @@ function M.new(o)
 		--: is(from, Optional(Own))
 		local verb, addresses = handed.read(text)
 		if not verb then return end
-		local found = {} --: is(found, List(Thing))
+		local found, lost = {}, {} --: is(found, List(Thing)); is(lost, List(String))
 		local function put()
 			local function told(change, why)
 				if from then from.did(change, why) elseif why ~= "" then o.log(why) end
@@ -368,17 +375,26 @@ function M.new(o)
 					end)
 				end
 			elseif verb == "take" then told(nil, "It goes into a folder. This isn't one.") end
+			if #lost > 0 then told(nil, table.concat(lost, " ")) end
 		end
 		local function ask(i)
 			--: is(i, Number)
 			local at = addresses[i]
 			if not at then return put() end
-			reach.find(at, function(there)
+			local place = thing.place(at)
+			-- A copy is of what it is by now, and takes nothing away. What is moved is what was cut.
+			reach.find(verb == "copy" and place or at, function(there)
 				if there.is == "done" then
 					local one = thing.read(o.types, there.value.type, there.value.value)
-					if one then found[#found + 1] = { at = at, type = one.type, name = one.name, value = one.value, can = one.can } end
-				else o.log(results.why(there)) end
-				ask(i + 1)
+					if one then found[#found + 1] = { at = place, seen = there.value.at, type = one.type, name = one.name, value = one.value, can = one.can } end
+					return ask(i + 1)
+				end
+				local _, name = thing.place_of(place)
+				reach.find(place, function(other)
+					local called = "“" .. (name or "It") .. "”"
+					lost[#lost + 1] = other.is == "done" and called .. " was changed or replaced since it was taken, so it stays where it is." or called .. " isn't there any more."
+					ask(i + 1)
+				end)
 			end)
 		end
 		--: is_function(ask, { Number }, {})
@@ -390,7 +406,7 @@ function M.new(o)
 		--: is(folder, Optional(Thing))
 		--: is(from, Optional(Own))
 		--: is(is_read, Optional(Function({}, {})))
-		local folder_at = folder and folder.at
+		local folder_at = folder and folder.seen
 		if given.types[handed.OWN] then
 			opening = opening + 1
 			return given.read(handed.OWN, function(text)
@@ -422,7 +438,7 @@ function M.new(o)
 						local function told(change, trouble) if from then from.did(change, trouble) elseif trouble ~= "" then o.log(trouble) end end
 						--: is(told, doing.Done)
 						if not there then return told(nil, name_of(path) .. ": " .. (found.is ~= "done" and results.why(found) or "it can't be read.")) end
-						work.copy({ { at = at, type = there.type, name = name_of(path), value = there.value, can = there.can } }, folder_at, told)
+						work.copy({ { at = at, seen = found.is == "done" and found.value.at or at, type = there.type, name = name_of(path), value = there.value, can = there.can } }, folder_at, told)
 					end)
 				elseif bytes then
 					local own_name = one.name
@@ -453,7 +469,7 @@ function M.new(o)
 				if found.is ~= "done" then return end
 				local own = thing.read(o.types, found.value.type, found.value.value)
 				if not own then return end
-				by_at[at] = { at = at, type = own.type, name = own.name, value = own.value, can = own.can }
+				by_at[at] = { at = at, seen = found.value.at, type = own.type, name = own.name, value = own.value, can = own.can }
 				noted:wrote(at)
 			end)
 		end

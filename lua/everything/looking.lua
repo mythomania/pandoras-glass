@@ -116,7 +116,8 @@ function M.new(o)
 					for _, name in ipairs(one.thing.folder_names) do at, places[#places + 1] = thing.in_folder(reach, at, name), name end
 					local type_ = entry.is == "folder" and "folders.folder.Subfolder" or entry.is == "file" and "folders.folder.PlacedFile" or nil
 					if type_ then
-						local own = { at = thing.in_folder(reach, at, entry.name), type = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Thing)
+						local there = thing.in_folder(reach, at, entry.name)
+						local own = { at = there, seen = there, type = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Thing)
 						out[#out + 1] = { thing = own, places = places, line = entry.is == "file" and lines[entry.file] or nil }
 					end
 				else continue end

@@ -939,7 +939,7 @@ function M.open(program, first, saved, told)
 				if e.button == 1 and asked then
 					local one = what_at(given.at(x, y))[1]
 					local folder = one and thing.part(types, one, KIND)
-					if folder then asked.got(folder.at) else say("That isn't a folder. " .. (bindings.shown(program.bindings, "cancel") or "") .. ": leave it") end
+					if folder then asked.got(folder.seen) else say("That isn't a folder. " .. (bindings.shown(program.bindings, "cancel") or "") .. ": leave it") end
 					return true
 				end
 				event = { x = x, y = y, is_held = true, on = nil }
@@ -983,6 +983,17 @@ function M.open(program, first, saved, told)
 	--: is_function(with, { ui_windows.Inside }, { ui_windows.With })
 
 	-- The window ------------------------------------------------------------------------------------------------------
+
+	-- Which one is seen here: asked for again whenever something else is shown, as whatever is done is done to that one.
+	local reads = false
+	local function see_again()
+		local own_thing = mine
+		reach.find(own_thing.at, function(found)
+			if found.is ~= "done" then return end
+			local one = thing.read(types, found.value.type, found.value.value)
+			if one then own_thing.seen, own_thing.value = found.value.at, one.value end
+		end)
+	end
 
 	local function show(new, by)
 		--: is(new, way.View)
@@ -1044,19 +1055,26 @@ function M.open(program, first, saved, told)
 		count = count + 1
 		local stop_following = nil --: is(stop_following, Optional(Function({}, {})))
 		-- What is there under its name can be another one by now.
+		local function looked()
+			new.looked()
+			-- One that reads the thing sees it when that is there.
+			if not reads then see_again() end
+		end
+		--: is(looked, following.Hear)
 		local function follow()
 			local before = stop_following
 			if before then before() end
 			local folder_at, name = thing.place_of(mine.at)
-			stop_following = folder_at and program.follow(folder_at, name, function() new.looked() end) or nil
+			stop_following = folder_at and program.follow(folder_at, name, looked) or nil
 		end
 		local now_own = { id = count, thing = mine, moved = function(at, name)
-			mine = { at = at, type = mine.type, name = name, value = mine.value, can = mine.can }
+			mine = { at = at, seen = at, type = mine.type, name = name, value = mine.value, can = mine.can }
 			if own then own.thing = mine end
+			see_again()
 			noted:wrote("name")
 			if opened then opened.set_title(name) end
 			follow()
-		end, renamed = function(from, to) if new.things then new.things.renamed(from, to) end end, looked = new.looked, come_forward = function()
+		end, renamed = function(from, to) if new.things then new.things.renamed(from, to) end end, looked = looked, come_forward = function()
 			local window = opened
 			if window then window.come_forward() end
 		end, view = new.out, out = function()
@@ -1159,9 +1177,12 @@ function M.open(program, first, saved, told)
 		if not part then return ask_way(i + 1) end
 		-- Which one it is that was read or written here last: only that one is ever replaced.
 		local exact_at = nil --: is(exact_at, Optional(String))
+		reads = false
 		local function read_again(hear)
 			--: is(hear, results.Told(String))
-			reach.find(mine.at, function(found)
+			reads = true
+			local own_thing = mine
+			reach.find(own_thing.at, function(found)
 				if found.is ~= "done" then return hear(found) end
 				local one = thing.read(types, found.value.type, found.value.value)
 				local now = one and thing.part(types, one, by.shows)
@@ -1172,6 +1193,7 @@ function M.open(program, first, saved, told)
 					local value = got.value.value
 					if type(value) ~= "string" then return hear(results.failed("It has no content.")) end
 					exact_at = at
+					if one then own_thing.seen, own_thing.value = found.value.at, one.value end
 					hear(results.done(value))
 				end)
 			end)
@@ -1186,6 +1208,7 @@ function M.open(program, first, saved, told)
 					local value = got.value.value
 					local new_at = type(value) == "table" and value.is == "object" and value.fields.at or nil
 					exact_at = type(new_at) == "string" and new_at or nil
+					see_again()
 					hear(results.done(true))
 				end)
 			end, note = function() if own then program.kept_at_once(own) end end, label = function(id)
