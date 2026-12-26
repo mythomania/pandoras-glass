@@ -5,6 +5,7 @@ local arranging = require("everything.arranging")
 local descriptions = require("data.description")
 local effects = require("backdrop.effects")
 local languages = require("data.languages")
+local notations = require("colors.notation")
 local types = require("net.types")
 
 --: local Type = types.Type
@@ -170,8 +171,11 @@ return function(ids, cards)
 	local graphics = { "none", "auto" }
 	--: is(graphics, List(String))
 	for _, id in ipairs(cards) do graphics[#graphics + 1] = id end
+	local written, shown = {}, {} --: is(written, List(String)); is(shown, List(String))
+	for i, one in ipairs(notations.all) do written[i], shown[i] = one.id, one.id .. ": " .. one.label end
 	return record({
 		field("graphics_card", { is = "text", choices = graphics }, "Graphics card that draws windows. none: the processor draws them. auto: the card that the desktop uses. Or the PCI ID of a card."),
+		field("color_notation", { is = "text", choices = written }, "How picked colors are written: " .. table.concat(shown, ", ") .. "."),
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
 		field("all", partial, "Everywhere."),
 		field("light", partial, "Only with the light theme."),

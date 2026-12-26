@@ -88,6 +88,8 @@ function M.record(types, thing)
 end
 --: is_function(M.record, { described.Types, Thing }, { Optional(described.Record) })
 
+M.LINK = "folders.folder.Link"
+
 function M.part(types, thing, wanted)
 	--: is(types, described.Types)
 	--: is(thing, Thing)

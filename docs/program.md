@@ -45,6 +45,19 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Rename, Move to trash | F2, Delete | |
 | Magnifier | | a lens over the program's windows (`lua/lens/`). On desktops that don't report window positions, it stays within one window |
 
+### Picking colors
+
+`lua/everything/eyedropper.lua` is used by "Pick a color from the screen" (which copies it), the color menus of the drawing tools and the colors in the appearance settings.
+
+- **Our own windows give their own color,** with its alpha, before anything is mixed. It's read by drawing the window's display list again around the point, from front to back, until something isn't fully transparent. The magnified view shows the screen instead, as that is what one aims at.
+- **Below them, only the mixed color is known,** and the view says so. It comes from a picture of each screen (`lua/wayland/screen_pictures.lua`, `zwlr_screencopy_manager_v1`: Hyprland, sway and others with wlroots' protocols), which stands still while picking.
+- **Without window positions or a pinned surface,** as on GNOME, the view stays within our windows. A click on something fully transparent there lets the desktop pick (`org.freedesktop.portal.Screenshot`, `PickColor`: GNOME, KDE, Hyprland). Where that is missing as well, a notice says that the screen can't be read. Not built: `ext-image-copy-capture` (COSMIC) and Windows.
+- **`color_notation`** in `look.json` is how a color is written: `hex` (with alpha, the default), `hex_opaque`, `rgb` or `hsl`.
+
+### Links
+
+A link opens what it leads to, with that path, so a file has one window and saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
+
 ## Appearance
 
 The look is data (`everything/look.lua`): `shipped.look`, overridden by the user's `$XDG_CONFIG_HOME/everything/look.json`. Everything that draws reads it while drawing, so all windows update immediately, also when another program changes the file.

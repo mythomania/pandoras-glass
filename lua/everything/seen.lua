@@ -211,6 +211,7 @@ function M.new(look, is_blurred)
 				when = { { hovered = true, fill = over }, { chosen = true, fill = chosen, shadows = chosen_around }, { active = true, ring = accented } } },
 			font = { lay = { kind = "places", gap = 0.75, columns = { { kind = "share", of = 1 }, { kind = "fit" } }, lines = { { "one_of", "check" } } } },
 			["in"] = { lay = { kind = "places", gap = 0.375, columns = { { kind = "fixed", size = 0.625 }, { kind = "share", of = 1 } }, lines = { { "mark", "said" } } } },
+			color = { lay = { kind = "places", gap = 0.375, columns = { { kind = "fixed", size = 0.75 }, { kind = "share", of = 1 }, { kind = "fit" } }, lines = { { "mark", "said", "button" } } } },
 			-- Triangles, as only what the row says of itself is read to those who can't see it.
 			closed = { least_h = 0.625, most_h = 0.625, fill = palest, cut = { kind = "points", points = { { 0.2, 0 }, { 0.9, 0.5 }, { 0.2, 1 } } } },
 			open = { least_h = 0.625, most_h = 0.625, fill = palest, cut = { kind = "points", points = { { 0, 0.2 }, { 1, 0.2 }, { 0.5, 0.9 } } } },
