@@ -14,7 +14,7 @@ if show_time then
 	table.remove(paths, 1)
 end
 local is_all = paths[1] == "--all"
-local known, sources = {}, {}
+local known = {}
 for path in outside.input():gmatch("[^%z]+") do
 	if path:find("%.lua$") then known[#known + 1] = path end
 end
@@ -32,16 +32,32 @@ if is_all then
 	end
 end
 local start = outside.clock()
-local check = checker(repository, outside.names, known, function(path)
-	sources[path] = sources[path] or outside.read(path)
-	return sources[path]
-end)
+-- Of all files that were read. Sources are only kept if an error shows them. seen: read more than once
+local hashes, seen = {}, {}
+local function read(path)
+	if seen[path] then
+		return seen[path]
+	end
+	local source = outside.read(path)
+	local hash = outside.sha256(source)
+	if hashes[path] and hash ~= hashes[path] then
+		error(path .. " was changed while it was checked. Run it again", 0)
+	end
+	seen[path] = hashes[path] and source
+	hashes[path] = hash
+	return source
+end
+local cache = outside.cache()
+local check = checker(repository, outside.names, known, read, false, cache)
 for _, path in ipairs(paths) do
 	local before = outside.clock()
 	check(path)
 	if show_time then
 		outside.print(("%6.0f ms  %s"):format((outside.clock() - before) * 1000, path))
 	end
+end
+if cache then
+	cache.finish()
 end
 local errors = {}
 for _, one in ipairs(check.errors()) do
@@ -51,9 +67,7 @@ for _, one in ipairs(check.errors()) do
 	end
 end
 if #errors > 0 then
-	outside.print_error(show_all(errors, function(path)
-		return sources[path]
-	end))
+	outside.print_error(show_all(errors, read))
 end
 local reasons = {}
 for path, reason in in_order(unchecked) do
