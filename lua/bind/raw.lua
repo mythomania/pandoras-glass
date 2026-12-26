@@ -1,5 +1,5 @@
 -- The only file that uses the FFI for checked code, and the only one of lua/bind that no type checker reads: its values are
--- C's, which have no types (docs/c.md, section 6). A mistake here can corrupt memory. So it only has what can't be done
+-- C's, which have no types (docs/c.md, "Security"). A mistake here can corrupt memory. So it only has what can't be done
 -- without them, and decides nothing: core.lua says when, and tests/bind attacks both.
 --
 -- raw(outside) -> what core.lua calls Raw, with its types. outside: see core.lua

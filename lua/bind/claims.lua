@@ -1,5 +1,5 @@
--- Reads files of claims: facts about functions that no header says, each with where it is from. docs/c.md, sections 1
--- and 5, has what they mean. This file knows nothing about C.
+-- Reads files of claims: facts about functions that no header says, each with where it is from. docs/c.md, "Writing
+-- claims" and "Claims", has what they mean. This file knows nothing about C.
 --
 --   --: function c.readlink(path, buf, bufsize)         the names that the claims use for the parameters
 --   --:   from("man-pages 6d4c5b67b948", "man2/readlink.2")   where the claims up to the next `from` are from
