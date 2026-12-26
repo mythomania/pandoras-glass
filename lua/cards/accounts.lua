@@ -6,6 +6,7 @@
 -- A collection that has events and tasks is a calendar and a list of tasks, too.
 local calendars = require("calendars.calendar")
 local content_lines = require("net.content_lines")
+local fields = require("cards.fields")
 local dav_cards = require("cards.dav")
 local hash = require("web.hash")
 local kept_books = require("people.kept")
@@ -21,7 +22,7 @@ local M = {}
 
 --: local Running = results.Running
 --: extends(kept_calendars.Tools, kept_tasks.Tools)
---: Options = { tools = kept_calendars.Tools, connection = services.Connection, path = String, format = content_lines.Format, zones_of = Function({ String }, { Optional(zones.Zone) }), here = zones.Zone, poll_ms = Number, my_addresses = List(String) }
+--: Options = { tools = kept_calendars.Tools, connection = services.Connection, path = String, format = content_lines.Format, zones_of = fields.ZonesOf, here = zones.Zone, poll_ms = Number, my_addresses = List(String) }
 --: BookOptions = { tools = kept_books.Tools, connection = services.Connection, path = String, format = content_lines.Format, poll_ms = Number }
 
 local function list(place, component, told)

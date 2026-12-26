@@ -19,7 +19,7 @@ local M = {}
 
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
 --: extends(Tools, results.Tools)
---: Options = { tools = Tools, cards = card.Cards, format = content_lines.Format, zones_of = Function({ String }, { Optional(zones.Zone) }), here = zones.Zone, name = String, poll_ms = Number }
+--: Options = { tools = Tools, cards = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, here = zones.Zone, name = String, poll_ms = Number }
 --: local Component = schema.Fields
 --: local Running = results.Running
 --: local Task = tasks.Task
@@ -211,7 +211,7 @@ function M.task_list(options)
 					local remove_part = part and part.remove
 					steps.now(remove_part and remove_part(remove_next) or remove(told))
 				end
-				--: is_function(remove_next, { results.Result(results.Nothing) }, {})
+				--: is(remove_next, results.Told(results.Nothing))
 				remove_next(results.nothing)
 				return steps.running
 			end or nil }

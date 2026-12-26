@@ -60,7 +60,7 @@ local function in_mails(options)
 				if list_more and count < options.most_mails then return steps.now(list_more(heard)) end
 				next_mailbox()
 			end
-			--: is_function(heard, { results.Result(results.Part(mails.Mail)) }, {})
+			--: is(heard, results.Told(results.Part(mails.Mail)))
 			steps.now(mailbox.list_mails(heard))
 		end
 		--: is_function(next_mailbox, {}, {})

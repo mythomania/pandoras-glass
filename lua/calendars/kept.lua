@@ -22,7 +22,7 @@ local M = {}
 
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
 --: extends(Tools, results.Tools)
---: Options = { tools = Tools, cards = card.Cards, format = content_lines.Format, zones_of = Function({ String }, { Optional(zones.Zone) }), here = zones.Zone, name = String, poll_ms = Number, my_addresses = List(String) }
+--: Options = { tools = Tools, cards = card.Cards, format = content_lines.Format, zones_of = fields.ZonesOf, here = zones.Zone, name = String, poll_ms = Number, my_addresses = List(String) }
 --: local Component = schema.Fields
 --: local Event = calendars.Event
 --: local EventChanges = calendars.EventChanges
@@ -373,7 +373,7 @@ function M.of(options)
 			if event then told(results.done(event)) else told({ is = "unclear", why = "it was written, but can't be understood" }) end
 		end
 	end
-	--: is_function(tell, { Optional(Number), results.Told(Event) }, { Function({ results.Result(card.Card) }, {}) })
+	--: is_function(tell, { Optional(Number), results.Told(Event) }, { results.Told(card.Card) })
 
 	-- With all its times moved by so much, and beginning like this.
 	local function moved(found, start, length)

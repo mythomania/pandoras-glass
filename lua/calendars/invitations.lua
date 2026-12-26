@@ -153,7 +153,7 @@ function M.of(options, sender)
 					if why ~= "" then told({ is = "unclear", why = "it's in the calendar, but the answer may not have been sent: " .. why }) else told(results.done(there)) end
 				end))
 			end
-			--: is_function(written, { results.Result(card.Card) }, {})
+			--: is(written, results.Told(card.Card))
 			find(steps, uid, told, function(there, before)
 				if not there then
 					local add = cards.add

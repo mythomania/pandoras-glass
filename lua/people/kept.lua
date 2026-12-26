@@ -242,7 +242,7 @@ function M.address_book(options)
 			if person then told(results.done(person)) else told({ is = "unclear", why = "it was written, but can't be understood" }) end
 		end
 	end
-	--: is_function(tell, { results.Told(Person) }, { Function({ results.Result(card.Card) }, {}) })
+	--: is_function(tell, { results.Told(Person) }, { results.Told(card.Card) })
 	make = function(kept)
 		--: is(kept, card.Card)
 		local own, replace = schema.fields(content_lines.parse(format, kept.text)[1]), kept.replace

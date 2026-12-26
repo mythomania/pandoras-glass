@@ -46,6 +46,7 @@ local function text_file(folder, name)
 				--: is(result, results.Result(folders.File))
 				if result.is == "done" then told(results.done(content)) else told(result) end
 			end
+			--: is(written, results.Told(folders.File))
 			steps.now(file and file.replace(content, written) or folder.add_file({ name = name, content = content }, written))
 		end)
 		return steps.running
