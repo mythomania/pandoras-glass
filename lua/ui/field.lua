@@ -24,6 +24,7 @@
 --   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
 --   field.finds: set by what shows it, if it can be searched there: called with "find", "replace" or "line" to open the search bar for it
 --   field:outlines_by(read): sets how what its text defines is found (Outline). field.outline: that, or nil
+--   field:spots(marks, most) -> for each mark, its line (from 1) and its Place, without whitespace at the end and with at most this many bytes
 --   field:recolored(): what is around its letters is drawn again, without scrolling to the caret
 --   field:text(); field:has_lines(): whether it can have several lines
 local changes = require("things.changes")
@@ -60,6 +61,7 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 --: Worn = { style = layouts.Wanted, editor = editors.Editor }
 -- text: what was between these bytes when somebody saw it.
 --: Place = { from_byte = Number, to_byte = Number, text = String }
+--: Spot = { place = Place, line = Number }
 
 -- As writing.outlines' read for the text as it is now. A field where it's nil has no list of what it defines.
 --: Outline = Function({ Function({ List(colorers.Mark) }, {}) }, { Optional(Function({}, {})) })
@@ -102,6 +104,8 @@ end
 --: is_function(Field.out, { Field }, { Optional(Saved) })
 
 function Field:text() return self.on:text() end
+-- In bytes.
+function Field:size() return self.on.content.bytes end
 function Field:has_lines() return self.on.multiline end
 
 local function is_middle(text, at)
@@ -258,6 +262,18 @@ function Field:go_to_change()
 	self.on:select(first.from_after, first.from_after)
 	self:touched()
 end
+
+function Field:spots(marks, most)
+	--: is(marks, List(colorers.Mark)); is(most, Number)
+	local content, out = self.on.content, {} --: is(out, List(Spot))
+	for i, one in ipairs(marks) do
+		local text = pieces.between(content, one.from_byte, math.min(one.to_byte, one.from_byte + most)):gsub("%s+$", "")
+		local place = { from_byte = one.from_byte, to_byte = one.from_byte + #text, text = text } --: is(place, Place)
+		out[i] = { place = place, line = (pieces.before(content, one.from_byte, pieces.lines)[1] or 0) + 1 }
+	end
+	return out
+end
+--: is_function(Field.spots, { Field, List(colorers.Mark), Number }, { List(Spot) })
 
 function Field:show_place(place)
 	--: is(place, Place)

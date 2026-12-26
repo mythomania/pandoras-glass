@@ -18,6 +18,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **Marks beside lines for what changed since the last Git commit.** Taken: not built.
 - **Go to definition and find uses,** and what "our own" language support covers. Taken: not built; language servers are parked on branch `language-servers`.
 - **Line and column show only on hover.** Taken: yes, with a setting for always.
+- **Typing help (errors, completion, explanations) can be turned off for everything, a type or a file,** not for a single place in a text. Taken: not built.
 
 ## Films and models
 - **Dragging turns a 3D model,** Shift+drag and the middle button pan. Taken: yes.

@@ -344,7 +344,7 @@ sys.hear_stillness(function(is_still)
 end)
 local outlined_languages
 local function outlined()
-	outlined_languages = outlined_languages or require("writing.outlines").languages(sys.languages, sys.files.kind)
+	outlined_languages = outlined_languages or require("writing.outlines").languages(sys.languages)
 	return outlined_languages
 end
 local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale, outliner = sys.colorer(outlined), outlined = outlined }
@@ -463,7 +463,7 @@ local function serve(now, bases, devices, keep)
 	if not script then return nil, "The web page couldn't be built." end
 	local tools = { now_ms = sys.now_ms, wake = sys.wake }
 	tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
-	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one) return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil })) end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, tools),
+	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one) return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil })) end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return (sys.files.read_file(look_path)) end })
 end

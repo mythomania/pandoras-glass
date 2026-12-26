@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "84c03beb"
+local VERSION = "5a20be92"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local TextColors_of = weak.create() --: is(TextColors_of, weak.Weak(carried.Entry, text_colors.TextColors))
@@ -64,6 +64,11 @@ function M.TextColors(side)
 			local own_given = M.What(side).read(given)
 			return carried.give(function(told) return own_read(own_given, told) end, M.Colors(side), own_way, hear)
 		end }
+		local own_outline = value.outline
+		calls["outline"] = { does = "reads", call = function(given, own_way, hear)
+			local own_given = M.What(side).read(given)
+			return carried.give(function(told) return own_outline(own_given, told) end, M.Colors(side), own_way, hear)
+		end }
 		local entry = side.add(way, "everything.text_colors.TextColors", carried.join({  }), calls)
 		TextColors_of.set(entry, value)
 		return entry.text
@@ -79,6 +84,7 @@ function M.TextColors(side)
 		end
 		local own = {
 			read = function(given, told) return carried.ask(side, at, "read", "reads", M.What(side).write(given, ""), M.Colors(side), told) end,
+			outline = function(given, told) return carried.ask(side, at, "outline", "reads", M.What(side).write(given, ""), M.Colors(side), told) end,
 		} --: is(own, text_colors.TextColors)
 		TextColors_at.set(own, at)
 		return own

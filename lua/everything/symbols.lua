@@ -6,7 +6,7 @@ local fields = require("ui.field")
 local finders = require("everything.finder")
 local outlines = require("writing.outlines")
 local palettes = require("ui.palette")
-local pieces = require("text.pieces")
+
 
 local M = {}
 
@@ -23,15 +23,15 @@ function M.listed(field, go)
 	--: is(known, Optional(List(palettes.Item))); is(is_asked, Boolean); is(waits, Optional(Function({}, {})))
 	local function read()
 		is_asked = true
-		local content = field:version()
 		outline(function(marks)
 			--: is(marks, List(colorers.Mark))
-			local all = {} --: is(all, List(palettes.Item))
+			local all, spots = {}, field:spots(marks, LONGEST) --: is(all, List(palettes.Item))
 			for i, one in ipairs(marks) do
-				local text = pieces.between(content, one.from_byte, math.min(one.to_byte, one.from_byte + LONGEST)):gsub("%s+$", "")
-				local place = { from_byte = one.from_byte, to_byte = one.from_byte + #text, text = text } --: is(place, fields.Place)
-				local line = (pieces.before(content, one.from_byte, pieces.lines)[1] or 0) + 1
-				all[i] = { key = "symbol " .. i, label = (text:gsub("%s+", " ")), note = ("%s · Line %d"):format(outlines.label(one.name), line), run = function() go(place) end }
+				local spot = spots[i]
+				if spot then
+					local place = spot.place
+					all[#all + 1] = { key = "symbol " .. i, label = (place.text:gsub("%s+", " ")), note = ("%s · Line %d"):format(outlines.label(one.name), spot.line), run = function() go(place) end }
+				end
 			end
 			known = all
 			if waits then waits() end

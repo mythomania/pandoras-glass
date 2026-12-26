@@ -14,7 +14,7 @@ local M = {}
 
 -- file: a library that has this function, as it is or packed by gzip. queries: those there are of these files that follow each other, for what is colored: of several patterns about the same place the last one counts, or the first one if first_wins says so.
 -- inner: a file, if it's there, for parts in other languages, and within: the names of those that nearly every text has, so that they are there from the start. is_shipped: whether somebody has looked at its code
--- outline: a file, if it's there, with a query for the names of what a text defines (writing.outlines)
+-- outline: a file with a query for the names of what a text defines (writing.outlines)
 -- short_strings: the quotes of strings that end on their line, though the grammar reads on; "" if there are none
 --: Grammar = { file = String, symbol = String, queries = List(String), first_wins = Boolean, inner = String, within = List(String), is_shipped = Boolean, short_strings = Optional(String), outline = Optional(String) }
 -- name: what the program knows it by; label: for people. endings: of names of files, without the dot; files: whole names; programs: after "#!"; also: what else texts call it.
@@ -39,7 +39,7 @@ function M.shipped(directory, libraries, ending)
 		for j, query in ipairs(queries) do queries[j] = directory .. "/" .. (query:find("/", 1, true) and query or name .. "/" .. query) .. ".scm" end
 		out[i] = { name = name, label = said.label, endings = words(said.endings), files = words(said.files), programs = words(said.programs), also = words(said.also), line = said.line, around = said.around,
 			grammar = { file = libraries .. "/" .. name .. ending, symbol = "tree_sitter_" .. name:gsub("%-", "_"), queries = queries, first_wins = said.first_wins or false,
-				inner = directory .. "/" .. name .. "/injections.scm", within = words(said.within), is_shipped = true, short_strings = said.short_strings, outline = directory .. "/" .. (said.outline or name) .. "/outline.scm" }, is_hidden = said.is_hidden or false, is_template = said.is_template or false,
+				inner = directory .. "/" .. name .. "/injections.scm", within = words(said.within), is_shipped = true, short_strings = said.short_strings, outline = shipped.outlined:find(" " .. name .. " ", 1, true) and directory .. "/" .. (said.outline or name) .. "/outline.scm" or nil }, is_hidden = said.is_hidden or false, is_template = said.is_template or false,
 			blocks = (said.opens or said.heads or said.closes) and { opens = words(said.opens), heads = words(said.heads), closes = words(said.closes) } or nil }
 	end
 	return out

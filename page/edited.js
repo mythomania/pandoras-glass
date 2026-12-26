@@ -4,8 +4,9 @@ import * as code_colors from "./ui/code_colors.js";
 import { lay_over, put_behind } from "./colored.js";
 import { guests } from "./match.js";
 /** @import { Shows } from "./ui/elements.js" */
+/** @import { Field } from "./ui/field.js" */
 
-/** @typedef {{ node: HTMLTextAreaElement, shows: Shows, numbers: boolean }} Wanted */
+/** @typedef {{ node: HTMLTextAreaElement, field: Field, shows: Shows, numbers: boolean }} Wanted */
 
 /** Longer texts are only wrapped or not (UTF-16 units). */
 const LONGEST = 2 ** 18;
@@ -132,6 +133,7 @@ class EditedField {
 		if (!pen || !node.isConnected || text !== node.value) return;
 		const style = getComputedStyle(node), ink = style.caretColor, gutter = this.#gutter, dense = devicePixelRatio;
 		lay_over(node, this.#mirror);
+		if (this.#wanted.field.is_sought) this.#go_there();
 		this.#mirror.scrollTop = node.scrollTop;
 		this.#mirror.scrollLeft = node.scrollLeft;
 		const wide = node.clientWidth + gutter, high = node.clientHeight;
@@ -243,6 +245,17 @@ class EditedField {
 			pen.lineTo(right - 3, y + 3);
 			pen.stroke();
 		}
+	}
+
+	/** Scrolls what is selected into the middle. Selecting it doesn't scroll. */
+	#go_there() {
+		const node = this.#node, mirror = this.#mirror, { selectionStart: at } = node;
+		this.#wanted.field.is_sought = false;
+		mirror.scrollTop = mirror.scrollLeft = 0;
+		const rect = this.#rects(at, at + 1)[0], frame = mirror.getBoundingClientRect();
+		if (!rect) return;
+		node.scrollTop = rect.top - frame.top - (node.clientHeight - rect.height) / 2;
+		node.scrollLeft = rect.left - frame.left < node.clientWidth * 0.75 ? 0 : rect.left - frame.left - node.clientWidth / 2;
 	}
 
 	/** Line, column and selection, as lua/everything/text_place.lua has them. */
