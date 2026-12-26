@@ -5,6 +5,7 @@
 --   view with an `is` have the path of the item, whether it's currently created or not. The id of a column is that of its table, # and
 --   its number. The table is its parent, but doesn't count it as a child.
 --   A cell of a table that draws its cells itself has the path of the table, ##, its column, # and the key of its row.
+--   What a control draws itself without elements (controls.Is.inner) has the path of the control, #~ and its key.
 --   meaning:about(id) -> About, or nil if the element doesn't exist any more
 --   meaning:child(id, i) -> id, or nil if it isn't loaded yet; meaning:parent(id) -> id, index
 --   meaning:focus() -> the id of the focused element; in a view, that of the active item
@@ -152,8 +153,38 @@ end
 local function cell_id(path, column, key) return ("%s##%d#%s"):format(path, column, key) end
 --: is_function(cell_id, { String, Number, String }, { String })
 
+-- What is drawn in a control without elements: the control, what it is, and which one it is.
+--: Within = { path = String, node = tree.Node, one = controls.Inner, index = Number }
+local function within(self, id)
+	--: is(self, Meaning)
+	--: is(id, String)
+	local above, key = id:match("^(.-)#~(.*)$")
+	local node = above and self.ui.hub.by_path[above]
+	local inner = node and node.el.is and node.el.is.inner
+	if not above or not node or not inner then return nil end
+	for i, one in ipairs(inner()) do
+		if one.key == key then return { path = above, node = node, one = one, index = i } end
+	end
+	return nil
+end
+--: is_function(within, { Meaning, String }, { Optional(Within) })
+
+local function inner_of(node)
+	--: is(node, tree.Node)
+	local inner = node.el.is and node.el.is.inner
+	return inner and inner() or nil
+end
+--: is_function(inner_of, { tree.Node }, { Optional(List(controls.Inner)) })
+
 function Meaning:about(id)
 	--: is(id, String)
+	local inside = within(self, id)
+	if inside then
+		local box, at = box_of(inside.node), inside.one.box
+		local about = { is = inside.one.is, focused = false, box = box and at and { x = box.x + at.x, y = box.y + at.y, w = at.w, h = at.h } or nil, count = 0, many = false }
+		--: is(about, About)
+		return about
+	end
 	local own = drawn(self, id)
 	if own then
 		local said, box = own.cells.cell(own.key, own.column), box_of(own.node)
@@ -197,7 +228,7 @@ function Meaning:about(id)
 	local cells = is.cells
 	if cells then return { is = is, focused = focused, box = box_of(node), many = true, count = (cells.count_rows() or 0) * #(is.columns or {}) } end
 	return { is = is, focused = focused, box = box_of(node), many = view ~= nil,
-		count = view and changes.aside(function() return view.source.count() end) or #below(said) }
+		count = view and changes.aside(function() return view.source.count() end) or #(inner_of(said) or below(said)) }
 end
 --: is_function(Meaning.about, { Meaning, String }, { Optional(About) })
 
@@ -217,6 +248,11 @@ function Meaning:child(id, i)
 		local key = changes.aside(function() return view.source.key_at(i) or "" end)
 		return key ~= "" and node.path .. "/" .. tree.step(key) or nil
 	end
+	local inner = inner_of(node)
+	if inner then
+		local one = inner[i]
+		return one and node.path .. "#~" .. one.key or nil
+	end
 	local child = below(node)[i]
 	return child and child.path
 end
@@ -224,6 +260,8 @@ end
 function Meaning:parent(id)
 	--: is(id, String)
 	if id == "" then return nil, 0 end
+	local inside = within(self, id)
+	if inside then return inside.path, inside.index end
 	local own = drawn(self, id)
 	if own then return own.path, ((own.cells.row(own.key) or 0) - 1) * own.columns + own.column end
 	local column, table_path = column_in(self, id)
@@ -302,6 +340,14 @@ function Meaning:at(x, y)
 		end
 	end
 	if id == "" then into(self.ui.root) end
+	local control = self.ui.hub.by_path[id]
+	if control then
+		local left, top = tree.box_of(control)
+		for _, one in ipairs(inner_of(control) or {}) do
+			local box = one.box
+			if box and x - left >= box.x and y - top >= box.y and x - left < box.x + box.w and y - top < box.y + box.h then return id .. "#~" .. one.key end
+		end
+	end
 	local table_node = self.ui.hub.by_path[id]
 	local cells = table_node and table_node.el.is and table_node.el.is.cells
 	if table_node and cells then

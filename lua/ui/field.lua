@@ -6,7 +6,7 @@
 --     through it, and keys that would change it are left to whoever is around it
 --   field:color(colored): from a writing.colorer, which was opened with the text that is in it now; it ends the one before. nil: none any more. field.coloring: what is known by now (writing.coloring), or nil
 --   field:colored() -> a number that is another after each change of its colors alone
---   field:compare(base, how): shows what differs from another Version of its text, and goes on doing so while it is edited. how: text.difference's, exact if nothing is said. nil: ends that.
+--   field:compare(base, how, colored): shows what differs from another Version of its text, and goes on doing so while it is edited. how: text.difference's, exact if nothing is said. colored: the colors of the base, from a writing.colorer. nil: ends that.
 --     field.comparison: the text.comparison, or nil
 --   field:write_as(code): it is code, with what that brings: Tab indents, a new line is indented like the one before, brackets that belong together are shown, and lines can be made comments. nil: it isn't.
 --     field.code: what was said last
@@ -142,11 +142,18 @@ function Field:let_change(so)
 	self:touched()
 end
 
-function Field:compare(base, how)
-	--: is(base, Optional(Version)); is(how, Optional(difference.How))
+function Field:compare(base, how, colored)
+	--: is(base, Optional(Version)); is(how, Optional(difference.How)); is(colored, Optional(colorers.Colored))
 	local before = self.comparison
 	if before then before:close() end
-	self.comparison = base and comparisons.new(self.on, base.content, how or { ignores_space = false }, function() self:touched() end) or nil
+	local new = base and comparisons.new(self.on, base.content, how or { ignores_space = false }, function() self:touched() end) or nil
+	self.comparison = new
+	if new and colored then
+		new.coloring = colorings.new(colored, function()
+			self.color_stamp = self.color_stamp + 1
+			self.changes:wrote("")
+		end)
+	end
 	self:touched()
 end
 

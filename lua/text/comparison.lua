@@ -1,6 +1,7 @@
 -- A text that is being edited (text.edit), compared with another version of it. It follows the edits.
 --
 --   comparison.new(on, base, how, told) -> own. base: the other version (text.pieces). how: text.difference's. told(): something is shown otherwise now, without an edit
+--   own.coloring: what is known of the colors of the base (writing.coloring), or nil; set by whoever has them, and closed with it
 --   own.base; own.regions: what differs, as Regions of text.difference: `before` is the base, `after` the text. own.stamp: another number after each change of anything in here
 --   own:first(at) -> the index of the first region that ends behind `at`, or that is an empty place there; one more than there are if none does
 --   own:next(at, dir) -> the region behind (1) or before (-1) `at`, or nil
@@ -10,6 +11,7 @@
 --   own:folds() -> the unchanged Runs that needn't be shown: { from, to, lines }, whole lines. Some lines stay beside each change, and so does the line of each caret
 --   own:unfold(from): shows the run that begins there, for good
 --   own:close()
+local colorings = require("writing.coloring")
 local difference = require("text.difference")
 local edits = require("text.edit")
 local pieces = require("text.pieces")
@@ -31,9 +33,10 @@ function M.new(on, base, how, told)
 	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {}))
 	local work = difference.new(base, on.content, how)
 	while not work:step(1e9) do end
+	local coloring = nil --: is(coloring, Optional(colorings.Coloring))
 	local known, unfolded, unfollow = weak_map(), {}, nil
 	--: is(known, Map(difference.Region, Words)); is(unfolded, List(Number)); is(unfollow, Optional(Function({}, {})))
-	local self = setmetatable({ on = on, base = base, after = on.content, how = how, told = told, regions = work.regions, known = known, unfolded = unfolded, stamp = 0, unfollow = unfollow }, Comparison)
+	local self = setmetatable({ on = on, coloring = coloring, base = base, after = on.content, how = how, told = told, regions = work.regions, known = known, unfolded = unfolded, stamp = 0, unfollow = unfollow }, Comparison)
 	self.unfollow = on:follow(function(from, to, text) self:replaced(from, to, text) end)
 	return self
 end
@@ -137,7 +140,9 @@ end
 function Comparison:close()
 	local unfollow = self.unfollow
 	if unfollow then unfollow() end
-	self.unfollow = nil
+	local coloring = self.coloring
+	if coloring then coloring:close() end
+	self.unfollow, self.coloring = nil, nil
 end
 
 M.Comparison = Comparison

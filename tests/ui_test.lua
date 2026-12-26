@@ -12,7 +12,9 @@ local keeping = require("ui.kept")
 local layouts = require("text.layout")
 local lists = require("ui.list")
 local looks = require("ui.looks")
+local meanings = require("ui.meaning")
 local memory = require("bind.memory")
+local pieces = require("text.pieces")
 local tree = require("ui.tree")
 local typing = require("ui.typing")
 local trials = require("ui.trial")
@@ -350,6 +352,41 @@ function T.a_text_of_code()
 	typing.bind({ toggle_comment = { "ctrl+shift+/" } })
 	eq(typing.key_of("toggle_comment"), "Ctrl+Shift+/")
 	typing.bind({})
+end
+
+-- What a screen reader gets of a comparison, which is only drawn.
+function T.a_comparison_is_said()
+	local kept, lines = keeping.new(nil), {} --: is(lines, List(String))
+	for i = 1, 30 do lines[i] = ("line %d\n"):format(i) end
+	local before = table.concat(lines)
+	lines[2] = "new\nnewer\n"
+	table.remove(lines, 29)
+	local field = kept:field("f", { text = table.concat(lines), multiline = true, now_ms = zero })
+	field.on:select(0, 0)
+	field:compare(pieces.of(before), nil, nil)
+	local t = start(function() return column({ field_element("f", field) }) end, kept, 300, 2000)
+	local said = meanings.new(t.ui)
+	local id = t:need("textbox", "f").path
+	local function all()
+		local about, out = said:about(id), {} --: is(out, List(String))
+		for i = 1, about and about.count or 0 do
+			local child = said:child(id, i)
+			local one = child and said:about(child)
+			local parent, index = said:parent(child or "")
+			eq(parent, id) eq(index, i)
+			out[i] = one and one.is.role .. " " .. (one.is.name or "") or "none"
+		end
+		return table.concat(out, "|")
+	end
+	eq(all(), "deletion Removed before line 2: line 2|insertion Added lines 2 to 3|button 20 unchanged lines, lines 7 to 26|deletion Removed before line 30: line 29")
+	local fold = said:child(id, 3) or ""
+	local about = said:about(fold)
+	local box = about and about.box
+	assert(box and said:at(box.x + 20, box.y + 5) == fold, "it is where it is drawn")
+	assert(said:press(fold)) t:settle()
+	eq(all(), "deletion Removed before line 2: line 2|insertion Added lines 2 to 3|deletion Removed before line 30: line 29")
+	field:compare(nil, nil, nil) t:settle()
+	eq(all(), "")
 end
 
 -- A text of several lines in a view: the caret stays in sight, keys move by lines, and what isn't seen isn't drawn.

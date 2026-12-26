@@ -28,6 +28,34 @@ function T.changes_are_found_and_reverted()
 	own:close() on:type("z") eq(own.regions[1].to_after, 5)
 end
 
+-- What a fold hides is never deleted from outside of it.
+function T.deleting_beside_a_fold()
+	local lines = numbered(40)
+	local before = table.concat(lines)
+	lines[2] = "another\n"
+	local after = table.concat(lines)
+	for _, case in ipairs({ { #after, -1, "char" }, { #after, -1, "word" }, { 0, 1, "char" }, { 0, 1, "word" } }) do
+		local on, own = compared(before, after)
+		local at, dir = case[1], case[2]
+		local ed = editor.new(on, style)
+		ed:set_width(500) ed:compare(own)
+		on:select(at, at) ed:show(0, 2000)
+		if dir > 0 then
+			-- The last line above the fold.
+			local fold = own:folds()[1]
+			at = fold.from - 1
+			on:select(at, at) ed:show(0, 2000)
+		end
+		assert(#own:folds() > 0, "something is folded")
+		ed:delete(dir, case[3])
+		assert(#on:text() >= #after - 8 and #on:text() < #after, "deleted " .. #after - #on:text())
+		on:undo() ed:show(0, 2000)
+		on:select(at, at) ed:show(0, 2000)
+		if dir < 0 then ed:move_left() else ed:move_right() end
+		eq(on.caret, at + dir)
+	end
+end
+
 function T.unchanged_lines_are_folded()
 	local lines = numbered(40)
 	local before = table.concat(lines)
