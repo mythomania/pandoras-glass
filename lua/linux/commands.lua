@@ -47,6 +47,7 @@ local function limited(limits) return { SHELL, "-c", ('ulimit -d %d && exec "$0"
 return function(opts)
 	--: is(opts, Options)
 	local c, socket = opts.c, opts.socket
+	local ending = require("linux.ending")(c)
 	local descriptors = descriptors_of(c, opts.memory, socket.watch)
 	local files = files_of(c, opts.memory)
 	local places = places_of()
@@ -322,7 +323,7 @@ return function(opts)
 		if ok and not wall then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, how.directory.path) end
 		local began = opts.now_ms()
 		local pid = nil --: is(pid, Optional(Number))
-		if ok then pid, why = c.posix_spawn(start, actions, attributes, arguments, environment) end
+		if ok then pid, why = ending.spawn(start, actions, attributes, arguments, environment) end
 		c.posix_spawn_file_actions_destroy(actions)
 		c.posix_spawnattr_destroy(attributes)
 		if not pid then return give_up(why, "cannot start " .. self.name) end

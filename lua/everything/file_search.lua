@@ -1,6 +1,6 @@
 -- Searches the texts of the files in a folder for what is to be replaced, with the search that everything has (docs/finding.md). What isn't searched is counted, so that it can be shown.
 --
---   file_search.new({ tools, folder }) -> search(path, wanted, changed, add, ended) -> a Running. folder(path): the folder there
+--   file_search.new({ tools, folder, most_bytes }) -> search(path, wanted, changed, add, ended) -> a Running. folder(path): the folder there. most_bytes: larger files aren't searched
 --     wanted: matching: text.matching's. include, exclude: which files, as ignoring.typed takes it; include: "" for all. has_hidden: also hidden files and folders. has_ignored: also what a .gitignore leaves out
 --     changed: texts with unsaved changes, by path, which are searched instead of their files
 --     add(found): more files with matches. ended(skipped, has_more): all have been searched, or there are more than MOST matches
@@ -13,22 +13,23 @@ local ignoring = require("files.ignoring")
 local json = require("web.json")
 local matching = require("text.matching")
 local pattern = require("text.pattern")
+local read_ahead = require("files.read_ahead")
 local results = require("results")
 local text_files = require("everything.text_files")
 
 local M = {}
 
---: Skipped = { hidden = Number, ignored = Number, excluded = Number, binary = Number, large = Number, unreadable = Number }
+--: Skipped = { hidden = Number, ignored = Number, excluded = Number, binary = Number, encoded = Number, large = Number, unreadable = Number }
 --: Wanted = { matching = matching.Matching, include = String, exclude = String, has_hidden = Boolean, has_ignored = Boolean }
 --: Found = { path = String, name = String, content = String, matches = List(pattern.Match) }
---: Options = { tools = results.Tools, folder = Function({ String }, { folders.Folder }) }
+--: Options = { tools = results.Tools, folder = Function({ String }, { folders.Folder }), most_bytes = Number }
 --: Search = Function({ String, Wanted, Map(String, String), Function({ List(Found) }, {}), Function({ Skipped, Boolean }, {}) }, { results.Running })
 -- Those of one .gitignore. from: the folder that it's in, relative to the one that is searched: "" or "a/b/". above: what comes before the path of an entry there, if it's in a folder further out
 --: Level = { rules = ignoring.Rules, from = String, above = String }
 
--- MOST: matches in all. MOST_BYTES: larger files aren't searched. MOST_RULES: a longer .gitignore isn't one.
--- BEGINS: how much of a file is read to see whether it's a text; one of up to SMALL is read at once.
-local MOST, MOST_BYTES, MOST_RULES, BEGINS, SMALL = 5000, 4 * 2 ^ 20, 2 ^ 20, 4096, 2 ^ 17
+-- MOST: matches in all. MOST_HELD: how much text of files with matches is kept, in bytes. MOST_RULES: a longer .gitignore isn't one.
+-- BEGINS: how much of a file is read to see whether it's a text; one of up to SMALL is read at once. Of one over LARGE, PART after PART is looked at first, so that only one with a match is in memory as a whole.
+local MOST, MOST_HELD, MOST_RULES, BEGINS, SMALL, LARGE, PART = 5000, 256 * 2 ^ 20, 2 ^ 20, 4096, 2 ^ 17, 4 * 2 ^ 20, 2 ^ 20
 M.MOST = MOST
 
 --: Told = results.Told(results.Part(folders.Entry))
@@ -38,7 +39,7 @@ function M.new(o)
 	return function(path, wanted, changed, add, ended)
 		--: is(path, String); is(wanted, Wanted); is(changed, Map(String, String)); is(add, Function({ List(Found) }, {})); is(ended, Function({ Skipped, Boolean }, {}))
 		local steps, count = results.steps(), 0
-		local skipped = { hidden = 0, ignored = 0, excluded = 0, binary = 0, large = 0, unreadable = 0 } --: is(skipped, Skipped)
+		local skipped = { hidden = 0, ignored = 0, excluded = 0, binary = 0, encoded = 0, large = 0, unreadable = 0 } --: is(skipped, Skipped)
 		local include, exclude, root = ignoring.typed(wanted.include), ignoring.typed(wanted.exclude), path == "/" and "" or path
 
 		-- Which files ----------------------------------------------------------------------------------------------
@@ -87,18 +88,23 @@ function M.new(o)
 					--: is(listed, results.Result(results.Part(folders.Entry)))
 					if listed.is ~= "done" then return told(listed) end
 					local out, more, again = {}, listed.value.list_more, without --: is(out, List(folders.Entry))
-					for _, one in ipairs(listed.value.items) do
+					local items, all, read = {}, {}, nil --: is(items, List(folders.Entry)); is(all, List(files.File)); is(read, Optional(Function({ Number, results.Told(results.Content(String)) }, { results.Running })))
+					for _, one in ipairs(listed.value.items) do if is_wanted(one, from .. one.name, now) then items[#items + 1] = one end end
+					-- As folders.finding goes through them.
+					table.sort(items, function(a, b) return a.name < b.name end)
+					for _, one in ipairs(items) do
 						local name = from .. one.name
-						if not is_wanted(one, name, now) then continue end
 						if one.is == "folder" and again then
 							out[#out + 1] = folders.subfolder(one.name, again(one, name .. "/", now), { told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
 						elseif one.is == "file" then
 							-- Without list_properties, as no condition here is about any, and asking for them takes as long as reading a small file.
-							local file = one.file
-							local only_read = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, loses_if_changed = file.loses_if_changed, read = file.read, read_part = file.read_part } --: is(only_read, files.File)
+							local file, i = one.file, #all + 1
+							all[i] = file
+							local only_read = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, loses_if_changed = file.loses_if_changed, read = function(told_read) return read and read(i, told_read) or file.read(told_read) end, read_part = file.read_part } --: is(only_read, files.File)
 							out[#out + 1] = { is = "file", told_by = one.told_by, name = one.name, file = only_read, is_same_place = one.is_same_place }
 						else continue end
 					end
+					read = read_ahead.of(all)
 					local list_more = nil --: is(list_more, Optional(Function({ Told }, { results.Running })))
 					if more then list_more = function(told_more) return more(hear(told_more, now)) end end
 					told(results.part(out, list_more, listed.value.losses))
@@ -171,11 +177,17 @@ function M.new(o)
 			return { stop = function() is_stopped = true end }
 		end
 		--: is_function(found_in, { String, Function({ Found, Boolean }, {}) }, { results.Running })
-		local has_more = false
+		local has_more, held = false, 0
+		-- Counts one that can't be searched, by its first bytes.
+		local function not_text(begins)
+			--: is(begins, String)
+			-- Guessing an encoding takes 20 ms, and two zero bytes in a row are hardly ever in a text in UTF-16.
+			if not begins:find("%z%z") and text_files.recognized(begins, nil, BEGINS) then skipped.encoded = skipped.encoded + 1 else skipped.binary = skipped.binary + 1 end
+		end
 		local function read_text(file, _, told)
 			--: is(file, files.File); is(told, results.Told(Optional(results.Content(String))))
 			local size = file.size_bytes
-			if not size or size > MOST_BYTES then
+			if not size or size > o.most_bytes or size > LARGE and held + size > MOST_HELD then
 				skipped.large = skipped.large + 1
 				return results.later(o.tools, told, results.done(nil))
 			end
@@ -190,23 +202,38 @@ function M.new(o)
 				own.now(file.read(function(read)
 					if read.is ~= "done" then return not_read(read) end
 					if not text_files.is_text(read.value) then
-						skipped.binary = skipped.binary + 1
+						not_text(read.value:sub(1, BEGINS))
 						return told(results.done(nil))
 					end
 					local content = text_files.read(read.value)
 					own.now(found_in(content, function(one, is_cut)
 						has_more = has_more or is_cut
 						if #one.matches == 0 then return told(results.done(nil)) end
-						count, known[file] = count + #one.matches, one
+						count, known[file], held = count + #one.matches, one, held + #content
 						told(results.done(content))
 					end))
 				end))
 			end
+			local function look(at, tail)
+				--: is(at, Number); is(tail, String)
+				if at >= size then return told(results.done(nil)) end
+				own.now(file.read_part({ from_byte = at, count_bytes = PART }, function(part)
+					if part.is ~= "done" then return not_read(part) end
+					if part.value == "" then return told(results.done(nil)) end
+					local text = tail .. part.value
+					if wanted.matching.may_have(text) then return read_all() end
+					look(at + #part.value, wanted.matching.overlap > 0 and text:sub(-wanted.matching.overlap) or "")
+				end))
+			end
+			--: is_function(look, { Number, String }, {})
 			if size <= SMALL then read_all() else
 				own.now(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
 					if begun.is ~= "done" then return not_read(begun) end
-					if text_files.is_text(text_files.whole_letters(begun.value, BEGINS)) then return read_all() end
-					skipped.binary = skipped.binary + 1
+					if text_files.is_text(text_files.whole_letters(begun.value, BEGINS)) then
+						if size > LARGE then return look(0, "") end
+						return read_all()
+					end
+					not_text(begun.value)
 					told(results.done(nil))
 				end))
 			end

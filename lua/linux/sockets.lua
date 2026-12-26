@@ -238,7 +238,8 @@ return function(c, memory, log)
 
 	-- A socket connected to path, a socket file, or with abstract a name in the
 	-- abstract namespace. nil and why when that fails. With at_once, it also
-	-- fails instead of waiting for a server that takes no more connections.
+	-- fails instead of waiting for a server that takes no more connections, and
+	-- the socket doesn't block afterwards.
 	function M.connect(path, abstract, at_once)
 		--: is(path, String)
 		--: is(abstract, Optional(Boolean))

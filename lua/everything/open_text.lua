@@ -4,7 +4,7 @@
 --   open_text.open(around, coloring, join, told, encoding): told(text), or told(nil) if it isn't a text, or is too long. coloring: which languages (writing.languages) can be highlighted, and what does that;
 --     language: the person's, by which an encoding is guessed. encoding: an everything.encoded that others use, too; nil: one of its own
 --     join(base, mine, theirs) -> what both did to base; or nil if it isn't to be done without a person, and what to say then
---   text.field: what is typed (ui.field); begun_bytes: how long the text of the file was when it was opened; saved: what the Way's out() had besides, by name
+--   text.field: what is typed (ui.field); saved: what the Way's out() had besides, by name
 --     page(sheet, more) -> the page with `more` above and the text itself, in a fixed-width font if it's code
 --     top(sheet) -> what is to be said and asked above it, as things of a page. is_troubled(): whether there is any of it
 --     bytes(), file_bytes(): what the file would have if this were saved, and what it has. now(file, mine): these two, as bytes, are what the file has and what is here now, such as after another view changed them.
@@ -32,7 +32,7 @@ local M = {}
 --: local Version = pieces.Pieces
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
 --: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
---: Text = { field = fields.Field, begun_bytes = Number, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
+--: Text = { field = fields.Field, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- It's in memory once, with an index of 5 to 10 %, and a second and third time only for a moment, such as while it's read, saved or compared. It isn't mapped: if another program
 -- shortened the file, reading the missing part would end this program, and if it changed the file, what is typed would belong to another text.
@@ -59,7 +59,7 @@ local function open(around, coloring, join, told, given_encoding)
 		-- person says which of the two stays, nothing is written. trouble: why what was to be saved isn't in the file.
 		-- All three as versions, which share the text with what is typed as far as possible: comparing them is cheap, and a long text is in memory only once.
 		local text_read, form = text_files.read(read.value)
-		local given, begun_bytes = fields.version(text_read), #text_read
+		local given = fields.version(text_read)
 		local coming, theirs, trouble = nil, nil, nil
 		--: is(coming, Optional(Version)); is(theirs, Optional(Version)); is(trouble, Optional(String))
 		-- is_said: that it's saved is still to be read.
@@ -254,6 +254,13 @@ local function open(around, coloring, join, told, given_encoding)
 			local code = { line = language.line, around = language.around, indent = nil } --: is(code, fields.Code)
 			on:write_as(code)
 		end
+		local folding, folds = on.folding, own.folds
+		-- Only where the text is what it was then.
+		if folding and type(folds) == "table" and folds.is == "list" and own.shown == text_files.digest_of(typed()) then
+			local these = {} --: is(these, List(Number))
+			for _, at in ipairs(folds.items) do if type(at) == "number" then these[#these + 1] = at end end
+			folding:back(these)
+		else end
 		local anchor, caret = own.anchor, own.caret
 		if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
 		-- What differs from the file, shown in the text itself.
@@ -297,7 +304,7 @@ local function open(around, coloring, join, told, given_encoding)
 			return out
 		end
 		--: is_function(top, { looks.Sheet }, { List(things.Thing) })
-		told({ field = on, begun_bytes = begun_bytes, saved = own, top = top, page = function(sheet, more)
+		told({ field = on, saved = own, top = top, page = function(sheet, more)
 			--: is(sheet, looks.Sheet); is(more, List(things.Thing))
 			local above = top(sheet)
 			for _, one in ipairs(more) do above[#above + 1] = one end
@@ -332,6 +339,12 @@ local function open(around, coloring, join, told, given_encoding)
 			out.given = text_files.digest_of(given)
 			out.anchor, out.caret = on:selection()
 			if is_comparing then out.compares = true end
+			local folding = on.folding
+			if folding and #folding.folded > 0 then
+				local folds = {} --: is(folds, List(json.Json))
+				for i, at in ipairs(folding:out()) do folds[i] = at end
+				out.folds, out.shown = { is = "list", items = folds }, text_files.digest_of(typed())
+			end
 			encoding.out(out)
 			local now = coming
 			if now then out.coming = text_files.digest_of(now) end

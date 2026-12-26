@@ -635,6 +635,10 @@ install it after one question, without a new login. It isn't published there.
 **With a new version of GNOME** it's turned off until that number is in its `metadata.json`; 49 to 53 are in there, 52 and 53 unseen. One thing in it isn't meant for extensions: the list of what else keeps room free
 (`Main.layoutManager._trackedActors`). Without that it only knows GNOME's own panel. While the screen is locked, GNOME turns extensions off [M]; the windows are pinned again after that. Not tried.
 
+**Positions after a restart** also need the extension. Without it, windows reopen with their size, in the middle of the screen, and the saved positions are kept for when it's there. Tried headless in GNOME 48.2 and 50.6: position, size
+and workspace come back, the visible workspace stays, and on a smaller screen every window is inside of it. Mutter chooses a place when it first shows a window, so the extension moves the window then once more. Until then, as on another
+workspace, it tells the program the place where the window will be, or quitting would save the wrong one. Not tried: several screens.
+
 **Windows that draw their own title bar**, as they must there, can be moved, snapped (at the edges of the screen and by Super and an arrow), resized at their edges, maximized by a double click, closed, and have GNOME's menu at the right button. All of it is in
 `Window` (`lua/window/window.lua`) without a word of Wayland.
 
@@ -662,7 +666,7 @@ then or later in the settings. It wants a file `everything.desktop` among the ap
 6. **Resizing begins 6 pixels inside the window**, not outside of it, which takes these from what lies there. A shadow would solve that, too.
 7. **No buttons to minimize and to maximize.** GNOME has none by default either, but some turn them on. A double click always maximizes, whatever was set for it.
 
-Good without a change: the clipboard both ways, Japanese by IBus with its list at the caret, a scale of 125 % and changing it while a window is open. Not tried: several screens, GNOME 49 and 50, other input methods, a touch screen.
+Good without a change: the clipboard both ways, Japanese by IBus with its list at the caret, a scale of 125 % and changing it while a window is open. Not tried: several screens, GNOME 49, other input methods, a touch screen.
 
 ### Step 2: other programs' windows inside
 

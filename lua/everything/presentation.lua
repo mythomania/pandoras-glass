@@ -1,6 +1,10 @@
 -- How the windows of things (everything.thing_window) are shown and reached: what a desktop and a web page do differently. everything.desktop_presentation is the one for the desktop.
 --
 --   presentation.open(options) -> a Window, or nil and why there is none
+--   presentation.open_palette(options) -> a PaletteWindow above the windows, or nil and why there is none
+--     PaletteOptions: page, pictures, commands: ui.palette's. takes(given): whether something can be pasted or dropped there, as in ui.window's Passing; take(given)
+--       closed(lost): it's gone; lost: why, if the desktop is
+--     PaletteWindow: close(). copy(offered): to the clipboard; also works while one of its items runs. pass_on(): the next window can come to the front because of what was just pressed
 --   presentation.REMEMBERED: the names of what it wants to have again after a new start (options.remembered), such as the position on the screen
 --   Options: view: what is shown. page(): its content, with what the layout puts around it. seen(): how it looks at the moment. first: its size to begin with
 --     controls(): what there is besides the content. Which side it's on, when it's visible, and which gesture does what is up to the presentation
@@ -10,7 +14,7 @@
 --     closed(is_lost): the window is gone, by the person or because the desktop is
 --   Control: id: "name", "said", "typed", "handle" (for moving the window and for its menu), "copy_path" or "apply" (puts the tool away). label, lines: its text. more: shown while it's pointed at
 --     is_kept: it stays visible wherever the pointer is
---     Other ones are settings of the content: chooser: ui.chooser's. is_done: of "copy_path": it has just been copied
+--     Other ones are settings of the content: chooser: ui.chooser's. Or controls for what goes on in it: toolbar: ui.toolbar's, and run(id): runs the action of a button. is_done: of "copy_path": it has just been copied
 --     Of "typed": field, is_wide, done(text), nil if it was canceled. at: a box in the window that it belongs to
 --   Window: open_menu(x, y, is_held, items, others, chosen): as ui.marking has it; others: what else can be done, for menus with room for more than the slots. hide_controls() -> whether any were visible
 --     open_chooser(id): shows the panel of that control, or closes it
@@ -25,10 +29,12 @@ local fields = require("ui.field")
 local json = require("web.json")
 local keeping = require("ui.kept")
 local markings = require("ui.marking")
+local paints = require("draw.paint")
 local planes = require("ui.plane")
 local seens = require("everything.seen")
 local selections = require("window.selections")
 local things = require("ui.things")
+local toolbars = require("ui.toolbar")
 local way = require("everything.way")
 
 local M = {}
@@ -37,7 +43,7 @@ local M = {}
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: extends(Box, controls.Box)
 --: Size = { w = Number, h = Number }
---: Control = { chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
+--: Control = { toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
 --: Tool = { id = String, run = Function({}, {}) }
 -- What is dragged and dropped, as ui.window's Passing.
 --: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
@@ -45,6 +51,8 @@ local M = {}
 --:   remembered = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), came_forward = Function({}, {}), used = Function({}, {}), passing = Passing, closed = Function({ Boolean }, {}) }
 --: Window = { open_chooser = Function({ String }, {}), close = Function({}, {}), forget = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), reshape = Function({ planes.Within, Function({}, {}) }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), clipboard = Function({}, { Optional(selections.Given) }),
 --:   at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), List(markings.Item), markings.Chosen }, {}), hide_controls = Function({}, { Boolean }), move = Function({}, { Boolean }), drag = Function({ selections.Offered, Optional(String) }, { Boolean }), tools = List(Tool) }
---: Presentation = { REMEMBERED = List(String), open = Function({ Options }, { Optional(Window), Optional(String) }) }
+--: PaletteOptions = { title = String, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = bindings.Commands, seen = Function({}, { seens.Seen }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given }, {}), closed = Function({ Optional(String) }, {}) }
+--: PaletteWindow = { close = Function({}, {}), copy = Function({ selections.Offered }, {}), pass_on = Function({}, {}) }
+--: Presentation = { REMEMBERED = List(String), open_palette = Function({ PaletteOptions }, { Optional(PaletteWindow), Optional(String) }), open = Function({ Options }, { Optional(Window), Optional(String) }) }
 
 return M

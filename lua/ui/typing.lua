@@ -33,6 +33,7 @@ function M.wear(one, style)
 	if not known then
 		local ed = editor.new(one.on, style)
 		ed:compare(one.comparison)
+		ed:fold_with(one.folding)
 		ed.coloring, ed.emphasis, ed.pairs = one.coloring, code_colors.emphasis, one.code ~= nil
 		one.worn = { style = style, editor = ed }
 		return ed
@@ -42,6 +43,7 @@ function M.wear(one, style)
 		one:touched()
 	end
 	known.editor:compare(one.comparison)
+	known.editor:fold_with(one.folding)
 	known.editor.coloring, known.editor.emphasis, known.editor.pairs = one.coloring, code_colors.emphasis, one.code ~= nil
 	return known.editor
 end
@@ -145,7 +147,7 @@ function M.edit(o)
 			of:touched()
 			return true
 		end,
-		inner = of.comparison and function() return changes_said.of(ed, ed.width or 0) end or nil,
+		inner = (of.comparison or of.folding) and function() return changes_said.of(ed, ed.width or 0) end or nil,
 		keeps = of.code and function(e) return e.key == "tab" and not e.ctrl and on.can_change end or nil,
 		copy = function(cut)
 			if cut and not on.can_change then return nil end

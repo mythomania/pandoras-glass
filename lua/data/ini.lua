@@ -6,9 +6,11 @@
 --     continues: a \ at the end of a line goes on in the next. is_indented: a line further in than the name goes on with its value
 --
 -- All values are texts, as the files don't say more. A name can be there several times, as in systemd's ExecStart.
+local cuts = require("data.cuts")
 local edits = require("text.edit")
 local language = require("data.language")
 local parts = require("data.parts")
+local split = require("data.split")
 local tree = require("data.tree")
 
 --: local Entry = language.Entry
@@ -63,8 +65,8 @@ return function(o)
 	end
 	--: is_function(shell_value, { String, Number, Number }, { Number, String, String, Optional(String) })
 
-	local function read(text)
-		--: is(text, String)
+	local function read(text, pause)
+		--: is(text, String); is(pause, Optional(Function({}, {})))
 		local root, top, comments = tree.new("file", 0, #text), tree.new("record", 0, #text), {}
 		--: is(comments, List(Span))
 		top.style = "root"
@@ -77,6 +79,7 @@ return function(o)
 				tree.add_span(now, { from = entry.first, to = entry.value_to })
 			end
 		end
+		local begins = find(text, "%S") or 0
 		-- The comments right above the line at `from` belong to it, the others to what is above.
 		local function first_of(from)
 			--: is(from, Number)
@@ -87,6 +90,8 @@ return function(o)
 				if not one or breaks > 1 then break end
 				first, attached = one.from, i
 			end
+			-- What a file begins with is about all of it, and stays if its first entry goes.
+			if first < begins then first, attached = from, #waiting + 1 end
 			for _ = 1, attached - 1 do
 				local one = table.remove(waiting, 1)
 				if one then now.comments[#now.comments + 1], said_to = one, max(said_to, one.to) end
@@ -101,6 +106,7 @@ return function(o)
 		end
 		local at = sub(text, 1, 3) == "\239\187\191" and 4 or 1
 		while at <= #text do
+			if pause then pause() end
 			local last = line_end(text, at)
 			local p = find(text, "[^ \t\r\n]", at) or #text + 1
 			if p > last then
@@ -179,9 +185,9 @@ return function(o)
 		end
 		for _, one in ipairs(waiting) do now.comments[#now.comments + 1], said_to = one, max(said_to, one.to) end
 		end_section()
-		return tree.finish(text, root, comments, nil)
+		return tree.finish(text, root, comments, nil, pause)
 	end
-	--: is_function(read, { String }, { tree.Read })
+	--: is_function(read, { String, Optional(Function({}, {})) }, { tree.Read })
 
 	local function shell_source(text, style)
 		--: is(text, String); is(style, String)
@@ -351,5 +357,14 @@ return function(o)
 		if #out == 0 then return nil, "Nothing to paste." end
 		return out, nil
 	end } --: is(spec, tree.Spec)
-	return tree.language(spec)
+	if not o.sections then return tree.language(spec) end
+	local function names_of(text)
+		--: is(text, String)
+		local out, top = {}, read(text).root.items[1] --: is(out, List(String))
+		for i, one in ipairs(top and top.items or {}) do out[i] = one.entry.name or "" end
+		return out
+	end
+	--: is_function(names_of, { String }, { List(String) })
+	local cut = cuts.ini(o.comments)
+	return split.language(tree.language(spec), { cut = function(text, pause) return cut(text, names_of, pause) end, form = cuts.ini_form(o.comments), has_sections = true, is_alone = function(_) return true end })
 end

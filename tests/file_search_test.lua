@@ -19,7 +19,7 @@ local function world(all)
 	local own = { all = all, tools = tools }
 	local function file(path)
 		local was = all[path]
-		return { size_bytes = #was, read = function(told) told(results.done(all[path])) return RUNNING end, read_part = function(_, told) told(results.done(all[path])) return RUNNING end, replace = function(content, told)
+		return { size_bytes = #was, read = function(told) told(results.done(all[path])) return RUNNING end, read_part = function(range, told) told(results.done(all[path]:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) return RUNNING end, replace = function(content, told)
 			if all[path] ~= was then told(results.failed("it has changed")) else all[path] = content told(results.done(file(path))) end
 			return RUNNING
 		end }
@@ -52,7 +52,7 @@ end
 local function found(own, path, wanted, changed)
 	local out, skipped = {}, nil
 	local one = matching.new({ text = wanted.text or "sun", is_case = false, is_word = false, is_pattern = wanted.is_pattern or false })
-	file_search.new({ tools = own.tools, folder = own.folder })(path, { matching = one, include = wanted.include or "", exclude = wanted.exclude or "", has_hidden = wanted.has_hidden or false, has_ignored = wanted.has_ignored or false }, changed or {}, function(all)
+	file_search.new({ tools = own.tools, folder = own.folder, most_bytes = 6000000 })(path, { matching = one, include = wanted.include or "", exclude = wanted.exclude or "", has_hidden = wanted.has_hidden or false, has_ignored = wanted.has_ignored or false }, changed or {}, function(all)
 		for _, each in ipairs(all) do out[#out + 1] = each.name .. " " .. #each.matches end
 	end, function(now_skipped) skipped = now_skipped end)
 	table.sort(out)
@@ -70,6 +70,15 @@ function T.which_files()
 	eq(found(own, "/r/p", {}, { ["/r/p/a.lua"] = "none", ["/r/p/in/d.md"] = "sun", ["/r/p/build/x"] = "sun", ["/r/q"] = "sun" }), "in/d.md 1, in/keep.log 1")
 	-- Without a text that is in all matches.
 	eq(found(own, "/r/p", { text = "m..n|s..$", is_pattern = true }), "a.lua 1, in/d.md 1, in/keep.log 1")
+end
+
+-- They're looked at in parts of 1 MiB.
+function T.large_files()
+	local rest = ("moon\n"):rep(2 ^ 20):sub(1, 2 ^ 20 - 2)
+	local own = world({ ["/r/a"] = rest .. "SUN" .. rest:rep(4), ["/r/b"] = rest:rep(5), ["/r/c"] = rest:rep(5) .. "\0\0", ["/r/d"] = rest:rep(6), ["/r/e"] = "caf\233 au lait, d\233j\224 vu, tr\232s bien\n" })
+	local names, skipped = found(own, "/r", {})
+	eq(names, "a 1") eq(skipped.large, 1) eq(skipped.encoded, 1) eq(skipped.binary, 0)
+	eq(found(own, "/r", { text = "s.n", is_pattern = true }), "a 1")
 end
 
 local function part(text, from, to, by) return { parts = { { text = text, from_byte = from, to_byte = to, replacement = by } } } end
