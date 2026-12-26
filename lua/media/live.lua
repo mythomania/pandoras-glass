@@ -7,7 +7,7 @@
 --
 --   live.newest(tools, live, told) -> { source, running }: source: a PictureSource whose picture is always the newest, whatever time is asked for; until there is one, whoever reads waits. So a
 --     "given" picture of it can be blurred and laid over others as all are. nil if there are no pictures
---   live.keep({ tools, memory }, live, { seconds, bytes }, told) -> a Running with finish(): the Film of what came until then; told gets it WithLosses. It's also done once there are so many seconds
+--   live.keep({ tools, memory }, live, { seconds, bytes }, told): for a few seconds, as all of it stays in memory; media.recording writes files, for hours. -> a Running with finish(): the Film of what came until then; told gets it WithLosses. It's also done once there are so many seconds
 --     or bytes. stop() throws it away. A picture has 8 bytes for each pixel, so this is for seconds, not for hours
 local films = require("media.films")
 local images = require("media.images")

@@ -88,12 +88,19 @@ within that look the same there. Each painter says how far off it can be (`most_
 
 ## Files
 
-- **PictureOpener, FilmOpener**: a File of any Folder becomes Pictures or a Film. What a file says about itself (title, EXIF) is told as it is. Programs and libraries
-  only read files of the disk, so all of it is copied to a folder of one's own first.
-- **PictureSaver**: an Image becomes the content of a file. The numbers that encoders call quality mean something else in each, so the quality is said as what comes
+- **PictureOpener, FilmOpener**: a File becomes Pictures or a Film. What a file says about itself (title, EXIF) is told as it is. Programs and libraries
+  only read files of the disk, so all of it is copied to a folder of one's own first. A File has no name, so what it is is found out by how it begins, and never left to ImageMagick, which
+  takes scripts for pictures, too.
+- **A file can be from anybody**, and a program that reads it can have a hole. So openers, savers, finders and the cutter only take programs that are shut in (`linux.commands`), and
+  refuse others: they see that one file and an empty folder, no network, and get at most 4 GiB of memory, which encoding 1080p needs up to 2 of [T], and 10 minutes, or longer for
+  what takes longer with a long film. A film or an SVG that names other files or addresses gets nothing. What this isn't: a limit for a program that is already
+  taken over, as each process that it starts has the memory anew.
+- **PictureSaver**: an Image becomes the content of a file. EXIF and the color profile of the file that it's from can be kept; the pixels were turned already, so EXIF says so. The numbers that encoders call quality mean something else in each, so the quality is said as what comes
   out: every pixel exactly, at most so many bytes, or at least that alike. The last two are found by halving: 7 tries.
-- **FilmSaver**: a Film goes into a Folder, as only there is room for it. Exactly, at most so many bytes, or about so many bits a second. "Alike" isn't there, as it would
-  take encoding the film many times.
+- **FilmSaver**: a Film goes to a `NewFile`, which is only a function that begins to write: a new file in a folder, one that is replaced, or anything else that takes bytes. Exactly, at most
+  so many bytes, about so many bits a second, or at least so alike. For the last, the film isn't encoded many times: how good it has to be is found out by halving with
+  8 pieces of a second each, then the whole is encoded once, and the pictures in the middle of these pieces are compared in the result. If they aren't alike enough, it's
+  encoded once more, a little better. So the promise is only about these 8. How alike sounds are isn't measured by anything here.
 - **FilmCutter** works on files, and encodes nothing again. That's only possible from some pictures on, so it takes in what lies before, and tells which time it
   really became. It ends before such a picture, too: so whatever was cut can be joined.
 - **What a format can't keep is told as a loss.** FFmpeg silently leaves out names that a format doesn't have, so the saver reads what is really in the file.
@@ -101,7 +108,8 @@ within that look the same there. Each painter says how far off it can be (`most_
 ## Finding something out
 
 **SoundFinder, PictureFinder, SceneFinder.** The result is numbers, times and frames, each with a definition that somebody else wrote down where there is one:
-loudness by ITU-R BS.1770-5, how alike pictures look by Wang's structural similarity. They're three interfaces, as no program here has all.
+loudness by ITU-R BS.1770-5, how alike pictures look by Wang's structural similarity. That is made for gray pictures, so it's taken for red, green, blue and opacity each, and the least of
+them counts: otherwise a picture turned green would be as good as the same. They're three interfaces, as no program here has all.
 
 - **Silence**: every sample of all channels is at most this large, for at least that long.
 - **Border**: what differs from a color by more than a tolerance is inside.
@@ -111,12 +119,24 @@ loudness by ITU-R BS.1770-5, how alike pictures look by Wang's structural simila
 ## What is there only now
 
 **Live** is a camera, a microphone, a screen or a stream: `follow` calls with each picture and each piece of sound, with times that are the same for both. `live.newest`
-makes a PictureSource of it whose picture is always the newest one. So a camera is blurred, framed and laid over something like a photo. `live.keep` makes a Film of it.
+makes a PictureSource of it whose picture is always the newest one. So a camera is blurred, framed and laid over something like a photo. `live.keep` makes a Film of a few seconds, in memory.
+
+**Recorder** records for hours: into a folder, as pieces of so many seconds that are whole films each. A piece gets its name only once the disk has all of it, so if the program is killed
+or the power goes, only the last piece is missing [T: killed in the middle]. One file that grows would need repairing then, and most formats can't be read at all without their end.
+Sound is never encoded with a loss, as the encoders for it add silence at the ends, which would be heard between two pieces. `recording.list_pieces` finds the pieces, and `FilmCutter.join` makes one film
+of them without encoding anything. What doesn't come in time, or what the encoder is too slow for, is told as a loss, and never waits in memory: that stays the same after 60 pieces [T].
 
 ## Playing
 
 **Player**: what is heard is the clock, and pictures that would come too late are left out. `own_player` plays any Film while it's painted and mixed, also one that
-was just cut together. A film of a file has `opened.start_player` if its opener has a better one: `film.player` reads ahead, and goes to places sooner.
+was just cut together. Going by single pictures and dragging are apart from going to a time: while somebody drags, pictures are made one after the other, always
+of where the hand is by then, as none would ever be ready if each began anew. A film of a file has `opened.start_player` if its opener has a better one: `film.player` reads ahead, and goes to places sooner.
+
+## Watching it
+
+Each interface here has a wrapper (`media/*_watched.lua`, by `tools/watched`), and the tests run with them. Pixels, samples, texts, fonts, SVG and what files say about themselves are
+content: a log only has their size, unless who watches asks for them. What a program calls of a Player is in it, too, also `look`, which is called for each picture that is
+drawn: who doesn't want that leaves it out by its name.
 
 ## Written down
 

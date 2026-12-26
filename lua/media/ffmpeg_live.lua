@@ -4,7 +4,8 @@
 --     follows it, it's started
 --     inputs: arguments: of commands.made.ffmpeg, for one input, such as f("v4l2") and i("/dev/video0"). gives: what it has that is wanted. The first that gives it is taken
 --     wanted: { pictures, sound }: as what is there is to come. Pictures are stretched to this size, and have 8 bits. Leave out what the source doesn't have, or it fails
---   Pictures that were missed are told only as the same one again: FFmpeg doesn't say. It opens whatever the inputs say with the user's rights
+--   Pictures that were missed are told only as the same one again: FFmpeg doesn't say. Unlike the others here,
+--   it takes a program that isn't shut in, as no device can be reached from inside: then it opens whatever the inputs say with the user's rights. For a stream, give it one that is
 local commands = require("linux.commands")
 local ffmpeg = require("commands.made.ffmpeg")
 local images = require("media.images")
