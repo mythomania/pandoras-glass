@@ -124,7 +124,7 @@ const here = look_here({ look, computer, share: first.name, changed: dress });
 // These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 const bound = bindings.bind(shipped.bindings, new Map(["larger", "smaller", "reset_zoom", "reload"].map((id) => [id, []])));
 // What isn't there in a page yet, and what this device isn't allowed to do.
-const WITHOUT = ["quit", "edit_look", "change_encoding",
+const WITHOUT = ["quit", "edit_look",
 	...(first.can_change ? [] : ["save", "edit", "crop"]), ...(first.can_arrange ? [] : ["take", "put", "upload", "save_copy", "save_without_metadata"])];
 const people = new Map([...shipped.people].filter(([id, one]) => (first.can_change || !one.of_interface) && !WITHOUT.includes(id)));
 
@@ -462,7 +462,7 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 			checkers.set(key, known);
 			return known;
 		},
-	}), text({ languages: languages.shipped("", "", ""), colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }, help), unknown());
+	}), text({ language: navigator.language, languages: languages.shipped("", "", ""), colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }, help), unknown());
 	// One after the other, so that they lie as they did.
 	const active = wanted(), all = shown.is_single() ? [] : were_open.filter((at) => at !== active);
 	/** @param {number} i */
