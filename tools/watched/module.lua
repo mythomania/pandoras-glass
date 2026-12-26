@@ -5,8 +5,9 @@
 --     named as the type: folder_watched.Folder(folder, watcher). An error if the interface has something that can't be watched yet
 --
 -- What an interface is made of is a table with functions, each { Told(T) }, { some value, Told(T) } or { Follower(T) } -> { Running }, or { some value } -> { Boolean }
--- for one that only compares; texts, numbers, booleans; and such tables again, with List, Optional, WithLosses and OneOf. Those of a OneOf are told apart by a
+-- for one that only compares, or {} -> {} for one that ends something; texts, numbers, booleans; and such tables again, with List, Optional, WithLosses and OneOf. Those of a OneOf are told apart by a
 -- field that is a text for each. results.Content(String) and results.Password(String) are texts that a watcher doesn't get, unless it wants the first.
+-- results.Unwatched(T) is passed on as it is, and nobody is told of it. A case of a OneOf can be that, too, where it is what a Follower hears.
 -- Types of another interface, as in plans.Plan with plans = require("plans.plan"), are wrapped by its wrapper: its calls and places are among this one's, and a
 -- Visitor has the other's under the name of that local.
 local M = {}
@@ -74,7 +75,7 @@ function M.write(parse, name, source, find)
 			for _, item in ipairs(node.items) do if has_functions(item.value, seen) then return true end end
 		elseif node.type == "Call" then
 			local called, args = call_of(node, aliases)
-			if called == "Function" then return true end
+			if called == "Function" then return true elseif called == "results.Unwatched" then return false end
 			for _, one in ipairs(args) do if has_functions(one, seen) then return true end end
 		end
 		return false
@@ -90,6 +91,12 @@ function M.write(parse, name, source, find)
 			return special
 		end
 		return node.type == "Index" and node.object.name == "results" and node.key.value or nil
+	end
+	-- What is in results.Unwatched(T), or in an Optional one, or nil
+	local function unwatched(node)
+		if node.type ~= "Call" then return nil end
+		local called, args = call_of(node, aliases)
+		return called == "results.Unwatched" and args[1] or called == "Optional" and unwatched(args[1]) or nil
 	end
 	-- The function of a type, or of an Optional one, and whether it is that.
 	local function function_of(node)
@@ -107,6 +114,7 @@ function M.write(parse, name, source, find)
 	-- Where content or a password is that comes with a value, and isn't behind a function: { ["Message.text"] = true }
 	local function places_in(node, where, found, seen)
 		node = named(node)
+		if unwatched(node) then return found end
 		local special, other = of_results(node), other_of(node)
 		if other then
 			if other.content[node.key.value] then found[""] = true end
@@ -189,6 +197,10 @@ function M.write(parse, name, source, find)
 	local function describe(own, field, node)
 		local _, args = call_of(node, aliases)
 		local takes = args[1].items
+		if #takes == 0 and #args[2].items == 0 then
+			return { way = "ended", does = short .. "." .. own .. "." .. field, type = own .. "_" .. field, own = own, field = field, where = own .. "." .. field,
+				gives = { type = "Index", object = { type = "Name", name = "results" }, key = { value = "Nothing" } } }
+		elseif #takes == 0 then fail(node, "this function") end
 		local last = takes[#takes].value
 		local result = args[2].items[1]
 		if #takes == 1 and result and result.value.type == "Name" and result.value.name == "Boolean" then return { way = "compared", takes = last } end
@@ -308,6 +320,28 @@ function M.write(parse, name, source, find)
 		put("--: is_function(watcher_of_%s, { Watcher }, { %s_watched.Watcher })", own, own)
 	end
 
+	-- The type that a case of a OneOf has, the field that tells it apart, and what is in that.
+	local function case_of(node)
+		local inner = unwatched(node) or node
+		for _, item in ipairs(inner.type == "Name" and types[inner.name] and types[inner.name].items or fail(node, "this type")) do
+			if item.value.type == "String" then return inner, item.key.value, item.value.value end
+		end
+		fail(node, "this type")
+	end
+	-- What says of a value that a watcher is told of it, or nil if it's told of all.
+	local function watched_ones(node)
+		local own = node.type == "Name" and types[node.name]
+		if not own or own.type ~= "Call" or call_of(own, aliases) ~= "OneOf" then return nil end
+		local all = {}
+		for _, one in ipairs(own.args) do
+			if unwatched(one) then
+				local _, field, text = case_of(one)
+				all[#all + 1] = ("value.%s ~= %q"):format(field, text)
+			end
+		end
+		return all[1] and ("function(value) return %s end"):format(table.concat(all, " and ")) or nil
+	end
+
 	-- The function of the wrapper. `value`: the wrapped one; on(): the wrapper itself, as the watcher gets it
 	local function wrapped(call, field)
 		if call.way == "compared" then return ("watching.compared(value.%s, %s)"):format(field, what_for("kind", call.takes, "")) end
@@ -318,10 +352,12 @@ function M.write(parse, name, source, find)
 			call.way == "followed" and ", heard = heard" or call.way == "listed" and ", part = part, result = result" or ", result = result")
 		local parameters = call.way == "followed" and "heard" or call.way == "listed" and "part, result" or "result"
 		local function finish(prefix, asked, suffix)
-			add("%swatching.%s(%s, %s, watcher.began, function(%s)", prefix, call.way, asked, gives, parameters)
+			local only = call.way == "followed" and watched_ones(call.gives) or nil
+			if call.way == "ended" then add("%swatching.ended(%s, watcher.began, function(%s)", prefix, asked, parameters)
+			else add("%swatching.%s(%s, %s, watcher.began, function(%s)", prefix, only and "followed_in_part" or call.way, asked, gives, parameters) end
 			add("\t\t\t\tlocal call = %s --: is(call, %s)", made, call.type)
 			add("\t\t\t\treturn call")
-			add("\t\t\tend%s)%s", call.way == "listed" and ", 1" or "", suffix)
+			add("\t\t\tend%s)%s", call.way == "listed" and ", 1" or only and ", " .. only or "", suffix)
 		end
 		if call.given then
 			local takes = what_for("kind", call.given, call.where)
@@ -360,6 +396,7 @@ function M.write(parse, name, source, find)
 				elseif value.type == "String" then
 					local same = ("%s = %q"):format(field, value.value)
 					wraps[#wraps + 1], unwraps[#unwraps + 1], notes[#notes + 1] = same, same, same
+				elseif unwatched(value) then wraps[#wraps + 1], unwraps[#unwraps + 1], notes[#notes + 1] = plain, plain, plain
 				elseif of_results(value) == "Password" then wraps[#wraps + 1], unwraps[#unwraps + 1] = plain, plain
 				else
 					local how, inner = what_for("kind", value, own .. "." .. field), has_functions(value, {})
@@ -409,11 +446,8 @@ function M.write(parse, name, source, find)
 			for _, one in ipairs(args) do is_choice = is_choice and one.type == "String" end
 			local function branches(way)
 				for i, one in ipairs(args) do
-					local field, text
-					for _, item in ipairs(one.type == "Name" and types[one.name] and types[one.name].items or fail(one, "this type")) do
-						if item.value.type == "String" then field, text = item.key.value, item.value.value break end
-					end
-					if not field then fail(one, "this type") end
+					local inner, field, text = case_of(one)
+					one = inner
 					if i == #args then put("\t\telse %s end", way(one.name)) else put("\t\t%s value.%s == %q then %s", i == 1 and "if" or "elseif", field, text, way(one.name)) end
 				end
 			end
@@ -448,7 +482,7 @@ function M.write(parse, name, source, find)
 			local shown, walked = {}, {}
 			for _, item in ipairs(node.items) do
 				local field, value = item.key.value, item.value
-				if not function_of(value) and value.type ~= "String" and of_results(value) ~= "Password" then
+				if not function_of(value) and not unwatched(value) and value.type ~= "String" and of_results(value) ~= "Password" then
 					shown[#shown + 1] = ('"%s%s = " .. %s(value.%s)'):format(#shown > 0 and ", " or "", field, what_for("text", value), field)
 					local walk = what_for("walk", value)
 					if walk then walked[#walked + 1] = ("\t%s(value.%s, visitor)"):format(walk, field) end

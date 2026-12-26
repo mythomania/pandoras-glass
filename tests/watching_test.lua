@@ -25,6 +25,10 @@ function M.wrappers_are_what_the_interfaces_say()
 		return "--: Thing = { do_it = Function({ results.Told(String) }, { results.Running }) }\n"
 	end)
 	assert(both:find("b_watched.kinds.Thing(watcher_of_b(watcher))", 1, true) and both:find("--: Call = OneOf(Own_find, b_watched.Call)", 1, true) and both:find("b = Optional(b_watched.Visitor)", 1, true), both)
+	-- What nobody is told of is passed on.
+	local part = module.write(syntax.parse, "a.b", "--: Often = { is = \"often\", count = Number }\n--: Seldom = { is = \"seldom\" }\n--: Happening = OneOf(results.Unwatched(Often), Seldom)\n--: Thing = { follow = Function({ results.Follower(Happening) }, { results.Running }), count = results.Unwatched(Function({}, { Number })), close = Function({}, {}) }\n")
+	assert(part:find('watching.followed_in_part(', 1, true) and part:find('function(value) return value.is ~= "often" end)', 1, true) and part:find("count = value.count,", 1, true)
+		and part:find("close = watching.ended(own_close, watcher.began", 1, true) and part:find("--: Call = OneOf(Thing_follow, Thing_close)", 1, true), part)
 	local ok_, why = pcall(module.write, syntax.parse, "a.b", "--: Thing = { do_it = Function({ String }, {}) }\n")
 	eq(ok_, false)
 	assert(why:find("can't be watched yet", 1, true), why)

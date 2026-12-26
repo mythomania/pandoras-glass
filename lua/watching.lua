@@ -134,7 +134,8 @@ function M.listed(call, kind, began, make, part)
 end
 --: is_function(M.listed, { Function({ results.Told(results.Part(T)) }, { results.Running }), Kind(T, N), Function({ C }, { Function({ C }, {}) }), Function({ Number, Optional(results.Result(SomeOf(N))) }, { C }), Number }, { Function({ results.Told(results.Part(T)) }, { results.Running }) })
 
-function M.followed(follow, kind, began, make)
+-- is_watched: whether the watcher is told of a value.
+function M.followed_in_part(follow, kind, began, make, is_watched)
 	--: is(follow, Function({ results.Follower(T) }, { results.Running }))
 	--: is(kind, Kind(T, N))
 	--: is(began, Function({ C }, { Function({ C }, {}) }))
@@ -146,7 +147,7 @@ function M.followed(follow, kind, began, make)
 			follower.started(gap)
 		end, heard = function(value)
 			local wrapped = kind.wrap(value)
-			went_on(make({ is = "heard", value = kind.note(wrapped) }))
+			if is_watched(value) then went_on(make({ is = "heard", value = kind.note(wrapped) })) end
 			follower.heard(wrapped)
 		end, interrupted = function(why)
 			went_on(make({ is = "interrupted", why = why }))
@@ -161,7 +162,22 @@ function M.followed(follow, kind, began, make)
 		end }
 	end
 end
+--: is_function(M.followed_in_part, { Function({ results.Follower(T) }, { results.Running }), Kind(T, N), Function({ C }, { Function({ C }, {}) }), Function({ Optional(Heard(N)) }, { C }), Function({ T }, { Boolean }) }, { Function({ results.Follower(T) }, { results.Running }) })
+function M.followed(follow, kind, began, make) return M.followed_in_part(follow, kind, began, make, function() return true end) end
 --: is_function(M.followed, { Function({ results.Follower(T) }, { results.Running }), Kind(T, N), Function({ C }, { Function({ C }, {}) }), Function({ Optional(Heard(N)) }, { C }) }, { Function({ results.Follower(T) }, { results.Running }) })
+
+-- Of a function that ends something, at once and always.
+function M.ended(finish, began, make)
+	--: is(finish, Function({}, {}))
+	--: is(began, Function({ C }, { Function({ C }, {}) }))
+	--: is(make, Function({ Optional(results.Result(results.Nothing)) }, { C }))
+	return function()
+		local went_on = began(make(nil))
+		finish()
+		went_on(make(results.nothing))
+	end
+end
+--: is_function(M.ended, { Function({}, {}), Function({ C }, { Function({ C }, {}) }), Function({ Optional(results.Result(results.Nothing)) }, { C }) }, { Function({}, {}) })
 
 -- Of a function that only compares, which nobody is told of.
 function M.compared(compare, kind) return function(other) return compare(kind.unwrap(other)) end end
