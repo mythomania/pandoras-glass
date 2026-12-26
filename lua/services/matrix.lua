@@ -61,7 +61,7 @@ local M = {}
 --: Sync_gives_rooms_leave_value = { account_data = Optional(Sync_gives_rooms_leave_value_account_data), state = Optional(Sync_gives_rooms_leave_value_state), timeline = Optional(Sync_gives_rooms_leave_value_timeline) }
 --: Sync_gives_rooms = { invite = Optional(Map(String, Sync_gives_rooms_invite_value)), join = Optional(Map(String, Sync_gives_rooms_join_value)), knock = Optional(Map(String, Sync_gives_rooms_knock_value)), leave = Optional(Map(String, Sync_gives_rooms_leave_value)) }
 --: Sync_gives = { account_data = Optional(Sync_gives_account_data), device_lists = Optional(Map(String, Json)), device_one_time_keys_count = Optional(Map(String, Number)), next_batch = String, presence = Optional(Sync_gives_presence), rooms = Optional(Sync_gives_rooms), to_device = Optional(Map(String, Json)) }
---: UploadContent_takes = { filename = Optional(String), body = Json }
+--: UploadContent_takes = { filename = Optional(String), body = String }
 --: UploadContent_gives = { content_uri = String }
 
 function M.is_something(value)
@@ -2022,7 +2022,7 @@ function M.uploadContent(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	local v1 = arguments.filename
 	if v1 ~= nil then own.filename = M.write_text(v1) end
-	own.body = M.write_any(arguments.body)
+	own.body = M.write_text(arguments.body)
 	return connection.call("uploadContent", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
 		if outcome.is == "answer" then done(M.read_UploadContent_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
