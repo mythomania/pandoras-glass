@@ -114,7 +114,7 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 
 ### Ideas, neither settled nor requested
 
-- **Clipboard manager:** "we need a proper clipboard manager perhaps. bonus points if it survives app restarts". It came up because copied content is lost when its window closes.
+- **Clipboard manager:** "we need a proper clipboard manager perhaps. bonus points if it survives app restarts". It came up because copied content is lost when its window closes. Asked whether it should remember everything or only what is copied in the app: "the question is seldom a or b no?". So what is remembered, from where and for how long is adjustable.
 - "interactive images": "images with hyperlinks in certain areas", "interactive layers", "layered images in general, e.g. paperdoll dress up or scratch off one image to see another
   below", and "multiple layers to scratch off". "you mean images are fields??": an image is a function from position to color, so layers, masks, link areas and scratch depth are fields as
   well. Scratched areas can be kept, reset or grow back: somebody may "want to scratch it off every time".
