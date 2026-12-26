@@ -85,15 +85,15 @@ local M = {}
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
 --: About = { program_name = String, title = Optional(results.Content(String)), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
 --: Usage = { input_tokens = Number, cached_input_tokens = Number, output_tokens = Number, estimated_us_dollars = Optional(Number) }
---: Talk = { send_text = Function({ results.Content(String), results.Told(Entry) }, { Running }), stop_working = Function({ results.Told(Nothing) }, { Running }), end_session = Function({ results.Told(Nothing) }, { Running }) }
---: Session = { about = About, is_same_as = Function({ Session }, { Boolean }), list_entries = Function({ results.Told(results.Part(Entry)) }, { Running }), find_usage = Function({ results.Told(Usage) }, { Running }), follow = Optional(Function({ results.Follower(Happening) }, { Running })), talk = Optional(Talk) }
---: Alike = { covers = String, allow = Function({ results.Told(Nothing) }, { Running }) }
---: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), allow = Function({ results.Told(Nothing) }, { Running }), refuse = Function({ results.Content(String), results.Told(Nothing) }, { Running }), allow_alike = Optional(Alike) }
+--: Talk = { send_text = Function({ results.Content(String), results.Told(Entry) }, { Running }), stop_working = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), end_session = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: Session = { about = About, is_same_as = Function({ Session }, { Boolean }), list_entries = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_usage = results.ReadOnly(Function({ results.Told(Usage) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))), talk = Optional(Talk) }
+--: Alike = { covers = String, allow = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), allow = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), refuse = results.Idempotent(Function({ results.Content(String), results.Told(Nothing) }, { Running })), allow_alike = Optional(Alike) }
 --: Asked = { is = "asked", request = Request }
 --: Settled = { is = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
---: Permissions = { follow_requests = Function({ results.Follower(Asking) }, { Running }) }
---: SavedSessions = { list_sessions = Function({ results.Told(results.Part(Session)) }, { Running }) }
+--: Permissions = { follow_requests = results.ReadOnly(Function({ results.Follower(Asking) }, { Running })) }
+--: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.Told(results.Part(Session)) }, { Running })) }
 --: Started = { session = Session, permissions = Permissions }
 --: Agent = { start_session = Function({ results.Told(Started) }, { Running }), go_on = Function({ Session, results.Told(Started) }, { Running }), go_on_from = Function({ Entry, results.Told(Started) }, { Running }) }
 

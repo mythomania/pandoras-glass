@@ -1,6 +1,6 @@
 -- What a mail is on its way: RFC 5322, with MIME (RFC 2045 to 2047, RFC 2231).
 --
---   message.read(bytes) -> a mail.MailContent. What can't be understood is left as it is: strangers wrote it
+--   message.read(tools, bytes) -> a mail.MailContent. message.take_apart(bytes) -> the same, with its attachments as a mail.NewMail has them. What can't be understood is left as it is: strangers wrote it
 --   message.draft(bytes, mail) -> what was written there, as a mail.NewMail to go on with, and what of it that can't have. mail: the mail.Mail, for whom it's for
 --   message.words(text) -> a header's value as UTF-8, whatever RFC 2047 has made of it
 --   message.one_line(text) -> a header's value with a blank for each line break and the like, as message.write has it
@@ -21,6 +21,7 @@ local utf8 = require("unicode.utf8")
 local M = {}
 
 --: Headers = Map(String, String)
+--: Apart = { text = Optional(String), html = Optional(String), attachments = List(mails.NewAttachment) }
 --: Stamp = { unix_time = Number, message_id = String, shows_hidden = Optional(Boolean) }
 
 -- How deep parts may be in parts.
@@ -186,10 +187,10 @@ local function parts_of(body, boundary)
 end
 --: is_function(parts_of, { String, String }, { List(String) })
 
-function M.read(bytes)
+function M.take_apart(bytes)
 	--: is(bytes, String)
 	local content = { text = nil, html = nil, attachments = {} }
-	--: is(content, mails.MailContent)
+	--: is(content, Apart)
 	local function read(part, depth)
 		--: is(part, String)
 		--: is(depth, Number)
@@ -214,7 +215,19 @@ function M.read(bytes)
 	read(bytes, 1)
 	return content
 end
---: is_function(M.read, { String }, { mails.MailContent })
+--: is_function(M.take_apart, { String }, { Apart })
+
+function M.read(tools, bytes)
+	--: is(tools, results.Tools)
+	--: is(bytes, String)
+	local apart, attachments = M.take_apart(bytes), {}
+	--: is(attachments, List(mails.Attachment))
+	for i, one in ipairs(apart.attachments) do
+		attachments[i] = { key = ("%d"):format(i), name = one.name, content_type = one.content_type, size_bytes = #one.content, read = function(told) return results.later(tools, told, results.done(one.content)) end }
+	end
+	return { text = apart.text, html = apart.html, attachments = attachments }
+end
+--: is_function(M.read, { results.Tools, String }, { mails.MailContent })
 
 local function ids(text)
 	--: is(text, String)
@@ -228,7 +241,7 @@ end
 function M.draft(bytes, mail)
 	--: is(bytes, String)
 	--: is(mail, mails.Mail)
-	local headers, content, losses = split(bytes), M.read(bytes), {}
+	local headers, content, losses = split(bytes), M.take_apart(bytes), {}
 	--: is(losses, List(results.Loss))
 	local function lose(what)
 		--: is(what, String)

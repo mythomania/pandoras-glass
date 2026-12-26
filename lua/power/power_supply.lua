@@ -15,7 +15,7 @@ local M = {}
 --: Charging = OneOf("charging", "discharging", "full", "neither", "unknown")
 --: Battery = { name = String, charge = Number, now = Charging, health = Optional(Number), seconds_left = Optional(Number) }
 --: PowerState = { is_plugged_in = Optional(Boolean), batteries = List(Battery) }
---: PowerSupply = { find_state = Function({ results.Told(PowerState) }, { Running }), follow = Optional(Function({ results.Follower(PowerState) }, { Running })) }
+--: PowerSupply = { find_state = results.ReadOnly(Function({ results.Told(PowerState) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(PowerState) }, { Running }))) }
 
 function M.written(state)
 	--: is(state, PowerState)

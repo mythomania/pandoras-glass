@@ -29,14 +29,14 @@ local M = {}
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Picture = people.Picture
---: Play = { wait_for_end = Optional(Function({ results.Told(Nothing) }, { Running })), quit = Optional(Function({ results.Told(Nothing) }, { Running })) }
---: Game = { launch = Function({ results.Told(Play) }, { Running }), list_plays = Optional(Function({ results.Told(List(Play)) }, { Running })) }
---: About = { title = String, description = String, tags = List(String), played_seconds = Optional(Number), last_played_unix_seconds = Optional(Number), size_bytes = Optional(Number), read_cover = Optional(Function({ results.Told(Picture) }, { Running })) }
---: Mod = { name = String, description = String, is_on = Boolean, turn_on = Function({ results.Told(Mod) }, { Running }), turn_off = Function({ results.Told(Mod) }, { Running }) }
---: Language = { tag = Optional(String), choose = Optional(Function({ Optional(String), results.Told(Nothing) }, { Running })) }
---: Way = { name = String, is_chosen = Boolean, choose = Function({ results.Told(Nothing) }, { Running }) }
---: Entry = { about = About, game = Optional(Game), install = Optional(Function({ results.Told(Nothing) }, { Running })), uninstall = Optional(Function({ results.Told(Nothing) }, { Running })), saves = Optional(folders.Folder), list_mods = Optional(Function({ results.Told(List(Mod)) }, { Running })), language = Optional(Language), ways = List(Way) }
---: Library = { name = String, list_games = Function({ results.Told(results.WithLosses(List(Entry))) }, { Running }) }
+--: Play = { wait_for_end = Optional(results.ReadOnly(Function({ results.Told(Nothing) }, { Running }))), quit = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: Game = { launch = Function({ results.Told(Play) }, { Running }), list_plays = Optional(results.ReadOnly(Function({ results.Told(List(Play)) }, { Running }))) }
+--: About = { title = String, description = String, tags = List(String), played_seconds = Optional(Number), last_played_unix_seconds = Optional(Number), size_bytes = Optional(Number), read_cover = Optional(results.ReadOnly(Function({ results.Told(Picture) }, { Running }))) }
+--: Mod = { name = String, description = String, is_on = Boolean, turn_on = results.Idempotent(Function({ results.Told(Mod) }, { Running })), turn_off = results.Idempotent(Function({ results.Told(Mod) }, { Running })) }
+--: Language = { tag = Optional(String), choose = Optional(results.Idempotent(Function({ Optional(String), results.Told(Nothing) }, { Running }))) }
+--: Way = { name = String, is_chosen = Boolean, choose = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: Entry = { about = About, game = Optional(Game), install = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), uninstall = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), saves = Optional(folders.Folder), list_mods = Optional(results.ReadOnly(Function({ results.Told(List(Mod)) }, { Running }))), language = Optional(Language), ways = List(Way) }
+--: Library = { name = String, list_games = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Entry))) }, { Running })) }
 
 -- What only has a title.
 function M.about(title)

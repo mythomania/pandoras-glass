@@ -5,7 +5,7 @@ local watching = require("watching")
 
 --: Place = OneOf("Branch.merge", "Conflict.settle", "Conflicted.finish", "FileThen.read", "Line.description", "Line.text", "PartToSave.content", "PartsToSave.description", "Repository.save_version", "SomeToSave.description", "Version.bring_back", "Version.description")
 --: Line = { text = watching.Content, author_name = String, saved_at_unix_seconds = Number, description = watching.Content }
---: Version = { description = watching.Content, author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ results.Content(String), results.Told(repository.Version) }, { results.Running }), list_files = Function({ results.Told(results.Part(repository.FileThen)) }, { results.Running }), list_changes_since = Function({ repository.Version, results.Told(List(repository.Change)) }, { results.Running }), add_name = Optional(Function({ String, results.Told(results.Nothing) }, { results.Running })) }
+--: Version = { key = String, description = watching.Content, author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ results.Content(String), results.Told(repository.Version) }, { results.Running }), list_files = Function({ results.Told(results.Part(repository.FileThen)) }, { results.Running }), list_changes_since = Function({ repository.Version, results.Told(List(repository.Change)) }, { results.Running }), add_name = Optional(Function({ String, results.Told(results.Nothing) }, { results.Running })) }
 --: NamedVersion = { name = String, version = Version, remove = Function({ results.Told(results.Nothing) }, { results.Running }) }
 --: SomeToSave = { description = watching.Content, changes = List(repository.Change) }
 --: PartToSave = { change = repository.Change, content = Optional(watching.Content) }
@@ -164,7 +164,7 @@ function kinds.Version(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, repository.Version)
-		local own = { description = watching.content(keeps(watcher, "Version.description")).note(value.description), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, bring_back = value.bring_back, list_files = value.list_files, list_changes_since = value.list_changes_since, add_name = value.add_name } --: is(own, Version)
+		local own = { key = value.key, description = watching.content(keeps(watcher, "Version.description")).note(value.description), author_name = value.author_name, saved_at_unix_seconds = value.saved_at_unix_seconds, bring_back = value.bring_back, list_files = value.list_files, list_changes_since = value.list_changes_since, add_name = value.add_name } --: is(own, Version)
 		if keeps(watcher, "Version.description") then Version_whole[own] = value end
 		return own
 	end
@@ -183,6 +183,7 @@ function kinds.Version(watcher)
 		local kept = {} --: is(kept, List(repository.Version))
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
+			key = value.key,
 			description = value.description,
 			author_name = value.author_name,
 			saved_at_unix_seconds = value.saved_at_unix_seconds,
@@ -222,7 +223,7 @@ end
 --: is_function(kinds.Version, { Watcher }, { watching.Kind(repository.Version, Version) })
 function texts.Version(value)
 	--: is(value, Version)
-	return watching.fields("Version", watching.field("description", watching.content_text(value.description)) .. watching.field("author_name", watching.quoted(value.author_name)) .. watching.field("saved_at_unix_seconds", watching.number_text(value.saved_at_unix_seconds)))
+	return watching.fields("Version", watching.field("key", watching.quoted(value.key)) .. watching.field("description", watching.content_text(value.description)) .. watching.field("author_name", watching.quoted(value.author_name)) .. watching.field("saved_at_unix_seconds", watching.number_text(value.saved_at_unix_seconds)))
 end
 function walks.Version(value, visitor)
 	--: is(value, Version)

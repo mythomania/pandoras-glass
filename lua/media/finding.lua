@@ -26,14 +26,14 @@ local M = {}
 --: Silence = { from_seconds = Number, seconds = Number }
 --: SilenceSearch = { source = sounds.SoundSource, quieter_than = Number, at_least_seconds = Number }
 --: Loudness = { integrated_lufs = Optional(Number), largest = Number }
---: SoundFinder = { name = String, most_off_seconds = Number, most_off_decibels = Number, find_silence = Function({ SilenceSearch, results.Told(List(Silence)) }, { results.Running }), measure_loudness = Function({ sounds.SoundSource, results.Told(Loudness) }, { results.Running }) }
+--: SoundFinder = { name = String, most_off_seconds = Number, most_off_decibels = Number, find_silence = results.ReadOnly(Function({ SilenceSearch, results.Told(List(Silence)) }, { results.Running })), measure_loudness = results.ReadOnly(Function({ sounds.SoundSource, results.Told(Loudness) }, { results.Running })) }
 --: BorderSearch = { image = images.Image, color = Optional(images.Color), tolerance = Number }
 --: Inside = { frame = Optional(images.Frame) }
 --: Pair = { one = images.Image, other = images.Image }
---: PictureFinder = { name = String, most_off = Number, find_inside = Function({ BorderSearch, results.Told(Inside) }, { results.Running }), measure_similarity = Function({ Pair, results.Told(Number) }, { results.Running }) }
+--: PictureFinder = { name = String, most_off = Number, find_inside = results.ReadOnly(Function({ BorderSearch, results.Told(Inside) }, { results.Running })), measure_similarity = results.ReadOnly(Function({ Pair, results.Told(Number) }, { results.Running })) }
 --: SceneChange = { at_seconds = Number, difference = Number }
 --: SceneSearch = { source = pictures.PictureSource, least = Number, pictures_per_second = Number }
---: SceneFinder = { name = String, most_off = Number, find_scene_changes = Function({ SceneSearch, results.Told(List(SceneChange)) }, { results.Running }) }
+--: SceneFinder = { name = String, most_off = Number, find_scene_changes = results.ReadOnly(Function({ SceneSearch, results.Told(List(SceneChange)) }, { results.Running })) }
 
 M.LOUDNESS_RATE = 48000
 

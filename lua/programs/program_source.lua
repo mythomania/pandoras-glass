@@ -13,6 +13,6 @@ local results = require("results")
 --: local Running = results.Running
 --: Installed = { name = String, version = Optional(String), size_bytes = Optional(Number), plan_removal = Function({ results.Told(plans.Plan) }, { Running }), plan_update = Optional(Function({ results.Told(plans.Plan) }, { Running })) }
 --: Available = { name = String, version = Optional(String), about = Optional(String), is_installed = Optional(Boolean), plan_installation = Function({ results.Told(plans.Plan) }, { Running }) }
---: ProgramSource = { list_installed = Function({ results.Told(List(Installed)) }, { Running }), search = Function({ String, results.Told(results.Part(Available)) }, { Running }), plan_updates = Function({ results.Told(plans.Plan) }, { Running }), list_earlier = Optional(Function({ results.Told(List(plans.Earlier)) }, { Running })) }
+--: ProgramSource = { list_installed = results.ReadOnly(Function({ results.Told(List(Installed)) }, { Running })), search = results.ReadOnly(Function({ String, results.Told(results.Part(Available)) }, { Running })), plan_updates = Function({ results.Told(plans.Plan) }, { Running }), list_earlier = Optional(results.ReadOnly(Function({ results.Told(List(plans.Earlier)) }, { Running }))) }
 
 return {}

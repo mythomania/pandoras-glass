@@ -58,13 +58,13 @@ local M = {}
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Document = documents.Document
---: AttachedFile = { name = String, is_same_as = Function({ AttachedFile }, { Boolean }), read = Function({ results.Told(results.Content(String)) }, { Running }) }
+--: AttachedFile = { name = String, is_same_as = Function({ AttachedFile }, { Boolean }), read = results.ReadOnly(Function({ results.Told(results.Content(String)) }, { Running })) }
 --: NewFile = { name = String, content = results.Content(String) }
---: Note = { title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), is_same_as = Function({ Note }, { Boolean }), read = Function({ results.Told(Page) }, { Running }), list_links_here = Function({ results.Told(List(Reference)) }, { Running }) }
+--: Note = { title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), is_same_as = Function({ Note }, { Boolean }), read = results.ReadOnly(Function({ results.Told(Page) }, { Running })), list_links_here = results.ReadOnly(Function({ results.Told(List(Reference)) }, { Running })) }
 --: Saying = { block = documents.Block, properties = List(property.Property) }
 --: TaskThere = { block = Optional(documents.Block), task = tasks.Task }
 --: Page = { note = Note, document = Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(boards.Board) }
---: ToNote = { is = "note", part = Optional(results.Content(String)), open = Function({ results.Told(Spot) }, { Running }) }
+--: ToNote = { is = "note", part = Optional(results.Content(String)), open = results.ReadOnly(Function({ results.Told(Spot) }, { Running })) }
 --: ToFile = { is = "file", file = AttachedFile }
 --: ToAddress = { is = "address", address = results.Content(String) }
 --: ToNothing = { is = "nothing yet", title = results.Content(String) }
@@ -88,13 +88,13 @@ local M = {}
 --: NewLink = { is = "new link", page = Page, block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = Goal }
 --: Removal = { is = "removal", note = Note }
 --: Edit = OneOf(NewNote, NewContent, NewBoard, NewTitle, NewProperties, NewHeading, NewSayings, NewLink, Removal)
---: Changed = { notes = List(Note), count_others = Number, losses = List(results.Loss), undo = Function({ results.Told(Nothing) }, { Running }) }
+--: Changed = { notes = List(Note), count_others = Number, losses = List(results.Loss), undo = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
 --: Foreseen = { pages = List(Page), count_others = Number, losses = List(results.Loss) }
 --: NoteAdded = { is = "added", note = Note }
 --: NoteChanged = { is = "changed", note = Note }
 --: NoteRemoved = { is = "removed", note = Note }
 --: Happening = OneOf(NoteAdded, NoteChanged, NoteRemoved)
---: Notebook = { name = String, find = Function({ List(property.Condition), results.Told(results.Part(Note)) }, { Running }), change = Function({ List(Edit), results.Told(Changed) }, { Running }), foresee = Function({ List(Edit), results.Told(Foreseen) }, { Running }), write_down = Function({ results.Content(String), results.Told(Note) }, { Running }), note_of_day = Optional(Function({ days.Day, results.Told(Note) }, { Running })), add_file = Optional(Function({ NewFile, results.Told(AttachedFile) }, { Running })), follow_changes = Optional(Function({ results.Follower(Happening) }, { Running })) }
+--: Notebook = { name = String, find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(Note)) }, { Running })), change = Function({ List(Edit), results.Told(Changed) }, { Running }), foresee = results.ReadOnly(Function({ List(Edit), results.Told(Foreseen) }, { Running })), write_down = Function({ results.Content(String), results.Told(Note) }, { Running }), note_of_day = Optional(results.Idempotent(Function({ days.Day, results.Told(Note) }, { Running }))), add_file = Optional(Function({ NewFile, results.Told(AttachedFile) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))) }
 --: extends(Notebook, finding.Findable(Note))
 
 M.names = { alias = "alias", folder = "folder" }

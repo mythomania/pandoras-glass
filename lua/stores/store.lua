@@ -16,8 +16,8 @@ local M = {}
 --: local Running = results.Running
 --: Price = { amount = amounts.Amount, usual = Optional(amounts.Amount) }
 --: Details = { text = results.Content(String), tags = List(String), released = String }
---: Offer = { title = String, text = String, makers = List(String), price = Optional(Price), page_address = String, look = Function({ results.Told(Details) }, { Running }) }
---: Store = { name = String, search = Function({ String, results.Told(results.Part(Offer)) }, { Running }) }
+--: Offer = { title = String, text = String, makers = List(String), price = Optional(Price), page_address = String, look = results.ReadOnly(Function({ results.Told(Details) }, { Running })) }
+--: Store = { name = String, search = results.ReadOnly(Function({ String, results.Told(results.Part(Offer)) }, { Running })) }
 
 -- For impls.
 function M.details(text, tags, released)

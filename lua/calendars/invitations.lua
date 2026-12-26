@@ -24,10 +24,10 @@ local M = {}
 --: local Event = calendars.Event
 --: local Component = schema.Fields
 --: Invited = { is = "invited", event = Event, answer = Function({ calendars.Answer, results.Told(Event) }, { Running }) }
---: Canceled = { is = "canceled", event = Event, accept = Function({ results.Told(Event) }, { Running }) }
---: Answered = { is = "answered", event = Event, guest = calendars.Guest, accept = Function({ results.Told(Event) }, { Running }) }
+--: Canceled = { is = "canceled", event = Event, accept = results.Idempotent(Function({ results.Told(Event) }, { Running })) }
+--: Answered = { is = "answered", event = Event, guest = calendars.Guest, accept = results.Idempotent(Function({ results.Told(Event) }, { Running })) }
 --: Invitation = OneOf(Invited, Canceled, Answered)
---: Invitations = { read = Function({ mails.MailContent, results.Told(results.WithLosses(List(Invitation))) }, { Running }), invite = Function({ Event, results.Told(List(mails.Unreached)) }, { Running }) }
+--: Invitations = { read = results.ReadOnly(Function({ mails.MailContent, results.Told(results.WithLosses(List(Invitation))) }, { Running })), invite = Function({ Event, results.Told(List(mails.Unreached)) }, { Running }) }
 
 local VERBS = { comes = "Accepted", ["doesn't come"] = "Declined", ["may come"] = "Tentative", ["hasn't answered"] = "Not decided" }
 --: is(VERBS, Map(String, String))
@@ -212,16 +212,17 @@ function M.of(options, sender)
 	return { read = function(content, told)
 		local all, losses, known = {}, {}, {}
 		--: is(all, List(Invitation)); is(losses, List(results.Loss)); is(known, Set(String))
-		for _, one in ipairs(content.attachments) do
-			local is_one = one.content_type == "text/calendar" or one.content_type == "application/ics"
-			local whole = is_one and whole_of(format, one.content)
+		local function take(one, text)
+			--: is(one, mails.Attachment)
+			--: is(text, String)
+			local whole = whole_of(format, text)
 			local first = whole and fields.inner(whole, "VEVENT")[1]
-			local event = own.event_of({ key = "", text = one.content }, nil)
+			local event = own.event_of({ key = "", text = text }, nil)
 			if whole and first and event then
 				local method, uid = fields.text(whole, "METHOD"):upper(), fields.text(first, "UID")
 				-- Many mails have it twice, as a part and as a file.
 				local key = method .. uid .. id_of(first)
-				if known[key] or uid == "" then continue end
+				if known[key] or uid == "" then return end
 				known[key] = true
 				if method == "REQUEST" then all[#all + 1] = { is = "invited", event = event, answer = invited(whole, uid, event) }
 				elseif method == "CANCEL" then
@@ -235,9 +236,26 @@ function M.of(options, sender)
 						all[#all + 1] = { is = "answered", event = event, guest = guest, accept = accepting(whole, uid, function(target) kept.set_answer(target, guest.answer, { [guest.address:lower()] = true }) end) }
 					end
 				end
-			elseif is_one then losses[#losses + 1] = { what = one.name ~= "" and one.name or "an invitation", why = "there is no event in it" } end
+			else losses[#losses + 1] = { what = one.name ~= "" and one.name or "an invitation", why = "there is no event in it" } end
 		end
-		return results.later(options.tools, told, results.with_losses(all, losses))
+		local wanted = {}
+		--: is(wanted, List(mails.Attachment))
+		for _, one in ipairs(content.attachments) do if one.content_type == "text/calendar" or one.content_type == "application/ics" then wanted[#wanted + 1] = one end end
+		if #wanted == 0 then return results.later(options.tools, told, results.with_losses(all, losses)) end
+		local steps = results.steps()
+		local function read_from(i)
+			--: is(i, Number)
+			local one = wanted[i]
+			if not one then return told(results.with_losses(all, losses)) end
+			steps.now(one.read(function(got)
+				if got.is ~= "done" then return told(got) end
+				take(one, got.value)
+				read_from(i + 1)
+			end))
+		end
+		--: is_function(read_from, { Number }, {})
+		read_from(1)
+		return steps.running
 	end, invite = function(event, told)
 		local to = {}
 		--: is(to, List(mails.Person))

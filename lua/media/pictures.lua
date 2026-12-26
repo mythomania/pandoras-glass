@@ -50,7 +50,7 @@ local M = {}
 --: Mixing = OneOf("light", "sRGB")
 --: Kernel = OneOf("lanczos3", "triangle", "nearest")
 --: Blend = OneOf("normal", "multiply", "screen", "add")
---: PictureSource = { width_px = Number, height_px = Number, seconds = Optional(Number), read = Function({ Number, results.Told(images.Image) }, { results.Running }) }
+--: PictureSource = { width_px = Number, height_px = Number, seconds = Optional(Number), read = results.ReadOnly(Function({ Number, results.Told(images.Image) }, { results.Running })) }
 --: Font = { content = results.Content(String) }
 --: Stop = { at = Number, color = images.Color }
 

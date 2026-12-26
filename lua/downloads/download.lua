@@ -23,10 +23,10 @@ local M = {}
 --: LoadedFile = { path = String, size_bytes = Number, done_bytes = Number }
 --: Stage = OneOf("waiting", "loading", "paused", "complete", "failed")
 --: State = { is = Stage, why = String, name = String, done_bytes = Number, total_bytes = Optional(Number), is_shared = Boolean, files = List(LoadedFile) }
---: Download = { read_state = Function({ results.Told(State) }, { Running }), follow = Function({ results.Follower(State) }, { Running }), pause = Function({ results.Told(Nothing) }, { Running }), go_on = Function({ results.Told(Nothing) }, { Running }),
---:   remove = Function({ results.Told(Nothing) }, { Running }) }
---: Downloads = { start = Function({ String, results.Told(Download) }, { Running }), start_torrent = Optional(Function({ results.Content(String), results.Told(Download) }, { Running })), list = Function({ results.Told(List(Download)) }, { Running }),
---:   limit_speed = Optional(Function({ Optional(Number), results.Told(Nothing) }, { Running })) }
+--: Download = { read_state = results.ReadOnly(Function({ results.Told(State) }, { Running })), follow = results.ReadOnly(Function({ results.Follower(State) }, { Running })), pause = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.Told(Nothing) }, { Running })),
+--:   remove = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))) }
+--: Downloads = { start = Function({ String, results.Told(Download) }, { Running }), start_torrent = Optional(Function({ results.Content(String), results.Told(Download) }, { Running })), list = results.ReadOnly(Function({ results.Told(List(Download)) }, { Running })),
+--:   limit_speed = Optional(results.Idempotent(Function({ Optional(Number), results.Told(Nothing) }, { Running }))) }
 
 function M.is_same(a, b)
 	--: is(a, State)

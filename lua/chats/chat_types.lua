@@ -1,0 +1,127 @@
+-- From lua/chats/chat.lua. Made by tools/carried/write.lua: don't change it here.
+local described = require("web.described")
+
+local own = {
+	["chats.chat.Quoted"] = { is = "record",
+		fields = {
+			{ name = "sender_name", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "text", kind = { is = "optional", of = { is = "text", holds = "content" } } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["chats.chat.SentFile"] = { is = "record",
+		fields = {
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "content_type", kind = { is = "text", holds = "nothing private" } },
+			{ name = "size_bytes", kind = { is = "optional", of = { is = "number" } } },
+		},
+		functions = {
+			{ name = "read", does = "reads", destroys = false, way = "called", takes = nil, gives = { is = "text", holds = "content" }, is_optional = false },
+		},
+		key = nil, counts_as = {  } },
+	["chats.chat.NewFile"] = { is = "record",
+		fields = {
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "content_type", kind = { is = "text", holds = "nothing private" } },
+			{ name = "content", kind = { is = "text", holds = "content" } },
+			{ name = "text", kind = { is = "optional", of = { is = "text", holds = "content" } } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["chats.chat.Reaction"] = { is = "record",
+		fields = {
+			{ name = "text", kind = { is = "text", holds = "nothing private" } },
+			{ name = "by_name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "is_mine", kind = { is = "yes or no" } },
+		},
+		functions = {
+			{ name = "take_back", does = "can repeat", destroys = false, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
+		},
+		key = nil, counts_as = {  } },
+	["chats.chat.Message"] = { is = "record",
+		fields = {
+			{ name = "key", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "sender_name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "text", kind = { is = "text", holds = "content" } },
+			{ name = "said_at_unix_seconds", kind = { is = "number" } },
+			{ name = "is_mine", kind = { is = "yes or no" } },
+			{ name = "answers", kind = { is = "optional", of = { is = "type", name = "chats.chat.Quoted" } } },
+			{ name = "file", kind = { is = "optional", of = { is = "type", name = "chats.chat.SentFile" } } },
+		},
+		functions = {
+			{ name = "reply", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "content" }, gives = { is = "type", name = "chats.chat.Message" }, is_optional = true },
+			{ name = "edit", does = "can repeat", destroys = false, way = "called", takes = { is = "text", holds = "content" }, gives = { is = "type", name = "chats.chat.Message" }, is_optional = true },
+			{ name = "remove", does = "can repeat", destroys = true, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
+			{ name = "react", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "type", name = "chats.chat.Reaction" }, is_optional = true },
+		},
+		key = "key", counts_as = {  } },
+	["chats.chat.Said"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "said" } },
+			{ name = "message", kind = { is = "type", name = "chats.chat.Message" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["chats.chat.Edited"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "edited" } },
+			{ name = "message", kind = { is = "type", name = "chats.chat.Message" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["chats.chat.Removed"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "removed" } },
+			{ name = "message", kind = { is = "type", name = "chats.chat.Message" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["chats.chat.Reacted"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "reacted" } },
+			{ name = "message", kind = { is = "type", name = "chats.chat.Message" } },
+			{ name = "reaction", kind = { is = "type", name = "chats.chat.Reaction" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["chats.chat.TakenBack"] = { is = "record",
+		fields = {
+			{ name = "is", kind = { is = "just", text = "reaction taken back" } },
+			{ name = "message", kind = { is = "type", name = "chats.chat.Message" } },
+			{ name = "reaction", kind = { is = "type", name = "chats.chat.Reaction" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["chats.chat.Happening"] = { is = "cases", field = "is", of = { "chats.chat.Said", "chats.chat.Edited", "chats.chat.Removed", "chats.chat.Reacted", "chats.chat.TakenBack" } },
+	["chats.chat.Person"] = { is = "record",
+		fields = {
+			{ name = "name", kind = { is = "text", holds = "nothing private" } },
+			{ name = "shown_name", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "is_me", kind = { is = "yes or no" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["chats.chat.Chat"] = { is = "record",
+		fields = {
+			{ name = "can_have_lines", kind = { is = "yes or no" } },
+		},
+		functions = {
+			{ name = "send_text", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "content" }, gives = { is = "type", name = "chats.chat.Message" }, is_optional = false },
+			{ name = "send_file", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "chats.chat.NewFile" }, gives = { is = "type", name = "chats.chat.Message" }, is_optional = true },
+			{ name = "list_people", does = "reads", destroys = false, way = "called", takes = nil, gives = { is = "list", of = { is = "type", name = "chats.chat.Person" } }, is_optional = false },
+			{ name = "follow_messages", does = "reads", destroys = false, way = "followed", takes = nil, gives = { is = "type", name = "chats.chat.Happening" }, is_optional = false },
+			{ name = "list_messages", does = "reads", destroys = false, way = "listed", takes = nil, gives = { is = "part", of = { is = "type", name = "chats.chat.Message" } }, is_optional = true },
+		},
+		key = nil, counts_as = {  } },
+	["chats.chat.Several"] = { is = "record",
+		fields = {
+			{ name = "sent", kind = { is = "list", of = { is = "type", name = "chats.chat.Message" } } },
+			{ name = "unclear", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "not_sent", kind = { is = "list", of = { is = "text", holds = "nothing private" } } },
+			{ name = "why", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+} --: is(own, described.Types)
+
+return described.with(own, {  })

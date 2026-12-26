@@ -14,7 +14,7 @@ local facts = require("pages.facts")
 local results = require("results")
 
 --: local Running = results.Running
---: Link = { text = String, address = String, relation = String, open = Function({ results.Told(Page) }, { Running }) }
+--: Link = { text = String, address = String, relation = String, open = results.ReadOnly(Function({ results.Told(Page) }, { Running })) }
 --: Choice = { text = String, value = String }
 --: FieldType = OneOf("text", "choice", "yes or no", "secret", "file")
 --: Field = { is = FieldType, name = String, label = String, value = String, choices = List(Choice), can_be_several = Boolean, is_required = Boolean, is_chosen = Boolean }
@@ -22,6 +22,6 @@ local results = require("results")
 --: Form = { name = String, fields = List(Field), button = String, send = Function({ List(Answer), results.Told(Page) }, { Running }) }
 --: Feed = { title = String, address = String }
 --: Page = { address = String, title = String, language = String, text = results.Content(String), links = List(Link), forms = List(Form), feeds = List(Feed), facts = List(facts.Fact) }
---: Web = { open = Function({ String, results.Told(Page) }, { Running }) }
+--: Web = { open = results.ReadOnly(Function({ String, results.Told(Page) }, { Running })) }
 
 return {}

@@ -6,7 +6,7 @@ local watching = require("watching")
 --: Place = OneOf("Chat.send_text", "Message.edit", "Message.reply", "Message.text", "NewFile.content", "NewFile.text", "Quoted.text", "SentFile.read")
 --: Quoted = { sender_name = Optional(String), text = Optional(watching.Content) }
 --: NewFile = { name = String, content_type = String, content = watching.Content, text = Optional(watching.Content) }
---: Message = { sender_name = String, text = watching.Content, said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(chat.SentFile), is_same_as = Function({ chat.Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.Told(chat.Message) }, { results.Running })), edit = Optional(Function({ results.Content(String), results.Told(chat.Message) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), react = Optional(Function({ String, results.Told(chat.Reaction) }, { results.Running })) }
+--: Message = { key = Optional(String), sender_name = String, text = watching.Content, said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(chat.SentFile), is_same_as = Function({ chat.Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.Told(chat.Message) }, { results.Running })), edit = Optional(Function({ results.Content(String), results.Told(chat.Message) }, { results.Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { results.Running })), react = Optional(Function({ String, results.Told(chat.Reaction) }, { results.Running })) }
 --: Said = { is = "said", message = Message }
 --: Edited = { is = "edited", message = Message }
 --: Removed = { is = "removed", message = Message }
@@ -160,7 +160,7 @@ function kinds.Message(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, chat.Message)
-		local own = { sender_name = value.sender_name, text = watching.content(keeps(watcher, "Message.text")).note(value.text), said_at_unix_seconds = value.said_at_unix_seconds, is_mine = value.is_mine, answers = watching.optional(kinds.Quoted(watcher)).note(value.answers), file = value.file, is_same_as = value.is_same_as, reply = value.reply, edit = value.edit, remove = value.remove, react = value.react } --: is(own, Message)
+		local own = { key = value.key, sender_name = value.sender_name, text = watching.content(keeps(watcher, "Message.text")).note(value.text), said_at_unix_seconds = value.said_at_unix_seconds, is_mine = value.is_mine, answers = watching.optional(kinds.Quoted(watcher)).note(value.answers), file = value.file, is_same_as = value.is_same_as, reply = value.reply, edit = value.edit, remove = value.remove, react = value.react } --: is(own, Message)
 		if keeps(watcher, "Message.text") and keeps(watcher, "Quoted.text") then Message_whole[own] = value end
 		return own
 	end
@@ -179,6 +179,7 @@ function kinds.Message(watcher)
 		local kept = {} --: is(kept, List(chat.Message))
 		local function on() return note(kept[1] or value) end
 		local wrapped = {
+			key = value.key,
 			sender_name = value.sender_name,
 			text = value.text,
 			said_at_unix_seconds = value.said_at_unix_seconds,
@@ -222,7 +223,7 @@ end
 --: is_function(kinds.Message, { Watcher }, { watching.Kind(chat.Message, Message) })
 function texts.Message(value)
 	--: is(value, Message)
-	return watching.fields("Message", watching.field("sender_name", watching.quoted(value.sender_name)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("said_at_unix_seconds", watching.number_text(value.said_at_unix_seconds)) .. watching.field("is_mine", watching.boolean_text(value.is_mine)) .. watching.field("answers", watching.optional_text(texts.Quoted)(value.answers)) .. watching.field("file", watching.optional_text(texts.SentFile)(value.file)))
+	return watching.fields("Message", watching.field("key", watching.optional_text(watching.quoted)(value.key)) .. watching.field("sender_name", watching.quoted(value.sender_name)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("said_at_unix_seconds", watching.number_text(value.said_at_unix_seconds)) .. watching.field("is_mine", watching.boolean_text(value.is_mine)) .. watching.field("answers", watching.optional_text(texts.Quoted)(value.answers)) .. watching.field("file", watching.optional_text(texts.SentFile)(value.file)))
 end
 function walks.Message(value, visitor)
 	--: is(value, Message)

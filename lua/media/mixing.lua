@@ -37,7 +37,7 @@ local M = {}
 --: ResampledStep = { is = "resampled", samples = Samples, samples_per_second = Number, count = Number, from = Number, step = Number }
 --: StretchedStep = { is = "stretched", samples = Samples, speed = Number, count = Number }
 --: Step = OneOf(ToneStep, NoiseStep, LouderStep, MixedStep, FilteredStep, RearrangedStep, ResampledStep, StretchedStep)
---: Mixer = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), mix = Function({ Step, results.Told(Samples) }, { results.Running }) }
+--: Mixer = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), mix = results.ReadOnly(Function({ Step, results.Told(Samples) }, { results.Running })) }
 --: local Wanted = { sound = Sound, samples_per_second = Number, channels = Number, first = Number, count = Number }
 --: local Options = { tools = results.Tools, memory = memories.Memory, mixer = Mixer }
 --: local Job = { options = Options, steps = results.Steps, fail = Function({ results.Trouble }, {}) }

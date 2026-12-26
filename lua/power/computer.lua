@@ -11,8 +11,8 @@ local results = require("results")
 
 --: local Running = results.Running
 --: local Nothing = results.Nothing
---: Hold = { let_go = Function({ results.Told(Nothing) }, { Running }) }
+--: Hold = { let_go = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
 --: Happening = OneOf("goes to sleep", "woke up", "turns off")
---: Computer = { turn_off = Function({ results.Told(Nothing) }, { Running }), restart = Function({ results.Told(Nothing) }, { Running }), sleep = Optional(Function({ results.Told(Nothing) }, { Running })), hibernate = Optional(Function({ results.Told(Nothing) }, { Running })), keep_awake = Optional(Function({ String, results.Told(Hold) }, { Running })), follow = Optional(Function({ results.Follower(Happening) }, { Running })) }
+--: Computer = { turn_off = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), restart = Function({ results.Told(Nothing) }, { Running }), sleep = Optional(Function({ results.Told(Nothing) }, { Running })), hibernate = Optional(Function({ results.Told(Nothing) }, { Running })), keep_awake = Optional(Function({ String, results.Told(Hold) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))) }
 
 return {}

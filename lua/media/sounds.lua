@@ -32,7 +32,7 @@ local M = {}
 --: Samples = { samples_per_second = Number, channels = Number, count = Number, values = results.Content(memories.Floats) }
 -- first: from 0 on
 --: Stretch = { first = Number, count = Number }
---: SoundSource = { channels = Number, samples_per_second = Number, seconds = Optional(Number), read = Function({ Stretch, results.Told(Samples) }, { results.Running }) }
+--: SoundSource = { channels = Number, samples_per_second = Number, seconds = Optional(Number), read = results.ReadOnly(Function({ Stretch, results.Told(Samples) }, { results.Running })) }
 --: Given = { is = "given", source = SoundSource }
 --: Silence = { is = "silence" }
 --: Tone = { is = "tone", hz = Number }

@@ -31,8 +31,8 @@ local M = {}
 --: Shown = { mode = Mode, x = Number, y = Number, scale = Number, turned = Turn, is_mirrored = Boolean }
 --: Screen = { name = String, model = Optional(String), width_mm = Optional(Number), height_mm = Optional(Number), modes = List(Mode), shown = Optional(Shown), is_asleep = Optional(Boolean) }
 --: Placement = { screen = Screen, shown = Optional(Shown) }
---: Screens = { list = Function({ results.Told(List(Screen)) }, { Running }), arrange = Function({ List(Placement), results.Told(Nothing) }, { Running }), check = Optional(Function({ List(Placement), results.Told(Nothing) }, { Running })), follow = Optional(Function({ results.Follower(List(Screen)) }, { Running })), change_whether_asleep = Optional(Function({ Boolean, results.Told(Nothing) }, { Running })) }
---: Trial = { keep = Function({ results.Told(Nothing) }, { Running }), put_back = Function({ results.Told(Nothing) }, { Running }) }
+--: Screens = { list = results.ReadOnly(Function({ results.Told(List(Screen)) }, { Running })), arrange = results.Idempotent(Function({ List(Placement), results.Told(Nothing) }, { Running })), check = Optional(results.ReadOnly(Function({ List(Placement), results.Told(Nothing) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.Follower(List(Screen)) }, { Running }))), change_whether_asleep = Optional(results.Idempotent(Function({ Boolean, results.Told(Nothing) }, { Running }))) }
+--: Trial = { keep = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), put_back = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
 
 function M.arrange_for_now(tools, screens, placements, ms, told, put_back_told)
 	--: is(tools, results.Tools)

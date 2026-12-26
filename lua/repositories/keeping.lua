@@ -193,7 +193,7 @@ return function(options, program)
 	function M.version(found)
 		--: is(found, Found)
 		local names = program.names
-		local version = { description = found.description:gsub("\n+$", ""), author_name = found.author_name, saved_at_unix_seconds = found.saved_at_unix_seconds, bring_back = function(description, told)
+		local version = { key = found.id, description = found.description:gsub("\n+$", ""), author_name = found.author_name, saved_at_unix_seconds = found.saved_at_unix_seconds, bring_back = function(description, told)
 			return running.queued(runner, function(steps, tell)
 				--: is(steps, Steps)
 				--: is(tell, results.Told(Version))

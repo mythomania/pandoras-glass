@@ -14,8 +14,8 @@ local results = require("results")
 --: local Running = results.Running
 --: Kind = OneOf("sound", "midi")
 --: Direction = OneOf("gives", "takes")
---: Port = { owner_name = String, name = String, kind = Kind, direction = Direction, list_connected = Function({ results.Told(List(Port)) }, { Running }), connect = Function({ Port, results.Told(Nothing) }, { Running }), disconnect = Function({ Port, results.Told(Nothing) }, { Running }) }
+--: Port = { owner_name = String, name = String, kind = Kind, direction = Direction, list_connected = results.ReadOnly(Function({ results.Told(List(Port)) }, { Running })), connect = results.Idempotent(Function({ Port, results.Told(Nothing) }, { Running })), disconnect = results.Idempotent(Function({ Port, results.Told(Nothing) }, { Running })) }
 --: SomethingChanged = {}
---: Connections = { list_ports = Function({ results.Told(List(Port)) }, { Running }), follow = Function({ results.Follower(SomethingChanged) }, { Running }) }
+--: Connections = { list_ports = results.ReadOnly(Function({ results.Told(List(Port)) }, { Running })), follow = results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running })) }
 
 return {}

@@ -17,9 +17,9 @@ local results = require("results")
 --: local Nothing = results.Nothing
 --: KeptSecret = { password = results.Password(String) }
 --: Note = { name = String, content = results.Content(String) }
---: Secret = { name = String, find_notes = Function({ results.Told(List(Note)) }, { Running }), read_secret = Function({ results.Told(KeptSecret) }, { Running }), replace_secret = Function({ KeptSecret, results.Told(Nothing) }, { Running }), remove = Function({ results.Told(Nothing) }, { Running }) }
+--: Secret = { name = String, find_notes = results.ReadOnly(Function({ results.Told(List(Note)) }, { Running })), read_secret = results.ReadOnly(Function({ results.Told(KeptSecret) }, { Running })), replace_secret = results.Idempotent(results.Destructive(Function({ KeptSecret, results.Told(Nothing) }, { Running }))), remove = results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running }))) }
 --: NewSecret = { name = String, notes = List(Note), password = results.Password(String) }
---: OpenSecrets = { list = Function({ results.Told(List(Secret)) }, { Running }), add = Function({ NewSecret, results.Told(Secret) }, { Running }), lock = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: OpenSecrets = { list = results.ReadOnly(Function({ results.Told(List(Secret)) }, { Running })), add = Function({ NewSecret, results.Told(Secret) }, { Running }), lock = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))) }
 --: AreOpen = { is = "open", secrets = OpenSecrets }
 --: NeedsPassword = { is = "needs password", is_first = Boolean, go_on = Function({ KeptSecret, results.Told(Opening) }, { Running }) }
 --: Opening = OneOf(AreOpen, NeedsPassword)

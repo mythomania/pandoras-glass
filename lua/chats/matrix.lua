@@ -205,7 +205,7 @@ return function(options)
 			text = rest and rest:gsub("^\n", "") or text
 		end
 		local is_mine = event.sender == user
-		local message = { sender_name = event.sender, text = text, said_at_unix_seconds = event.origin_server_ts / 1000, is_mine = is_mine, answers = answers, file = file,
+		local message = { key = id, sender_name = event.sender, text = text, said_at_unix_seconds = event.origin_server_ts / 1000, is_mine = is_mine, answers = answers, file = file,
 			is_same_as = function(other) return ids[other] == id end,
 			reply = function(own, told)
 				local problem = problem_of(own)

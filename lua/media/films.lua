@@ -26,7 +26,7 @@ local M = {}
 --: Line = { at_seconds = Number, seconds = Optional(Number), text = results.Content(String) }
 --: TextLines = { is = "lines", lines = List(Line) }
 --: Between = { from_seconds = Number, to_seconds = Number }
---: GivenTexts = { is = "given", read = Function({ Between, results.Told(List(Line)) }, { results.Running }) }
+--: GivenTexts = { is = "given", read = results.ReadOnly(Function({ Between, results.Told(List(Line)) }, { results.Running })) }
 --: TextsInTime = { is = "in time", texts = Texts, from_seconds = Number }
 --: TextsPart = { texts = Texts, seconds = Number }
 --: TextSequence = { is = "sequence", parts = List(TextsPart) }
