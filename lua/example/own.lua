@@ -1,4 +1,4 @@
--- What a program is handed of its own store (docs/store.md, section 8): what is in it, and nothing that leads to a file or to another
+-- What a program is handed of its own store (docs/store.md, "A program's own store"): what is in it, and nothing that leads to a file or to another
 -- program's. It knows when something has to wait, or couldn't be stored, so that a view can tell the person.
 --
 --   own.new({ keeper, name, now_ms(), wake(f, time), log(message), ui }) -> own. keeper: things.store's. name: whose words the

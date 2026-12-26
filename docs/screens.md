@@ -142,7 +142,7 @@ I tried one effect only, and only operations that everyone rounds nearly alike. 
 
 ### What the window draws today
 
-A look (`web.md`, section 3) can say many things. In `draw/list.lua` all of them come from two operations, which came to the
+A look (`web.md`, "Looks") can say many things. In `draw/list.lua` all of them come from two operations, which came to the
 existing ones (fill, round rectangle, stroke, text, image) without changing those by a pixel.
 
 | Operation | What it is |
@@ -271,7 +271,7 @@ code. That library is loaded into the process that draws. It's built for glibc, 
 | **C. Our own Mesa for musl, in our process** | no, only the open drivers | 19 MB for AMD, 29 for Intel, 23 for NVIDIA; Alpine's build adds 189 MB of LLVM | everything of ours | works, wrong for the same reason |
 | **D. Our own Mesa in a separate process** | no | as C | as A | only as an addition to A |
 | **E. Talking to the kernel without a library** | in theory | a driver for each family of GPUs | the kernel. Our part would be checked Lua | not possible for us |
-| **F. The whole program on glibc** (`c.md`, section 9) | yes | a second LuaJIT | everything of ours | the binary is useful for A; the arrangement isn't |
+| **F. The whole program on glibc** (`c.md`, "Where a library and its headers come from") | yes | a second LuaJIT | everything of ours | the binary is useful for A; the arrangement isn't |
 | **G. No GPU of our own: hand Firefox's pictures on to the desktop** | yes | nothing | nothing new | can't bend or restyle, and ends at step 3 |
 
 **A was tried in full.** Section 3 has the numbers.

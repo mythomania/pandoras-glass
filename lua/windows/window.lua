@@ -185,6 +185,7 @@ function Window:be_where_it_was()
 	end
 end
 
+-- Windows says of each move, so for the most part nothing is left to tell.
 function Window:tell_place()
 	local pane, session = self.pane, self.opts.session
 	if not pane or not session or self.where.is ~= "ordinary" or pane.state ~= 0 then return end
@@ -219,6 +220,8 @@ function Window:room()
 	return math.floor(screen.free.w / screen.scale * MOST), math.floor(screen.free.h / screen.scale * MOST)
 end
 --: is_function(Window.room, { Window }, { Optional(Number), Optional(Number) })
+
+function Window:go_to() end
 
 function Window:own_size() return self.logical_w, self.logical_h end
 --: is_function(Window.own_size, { Window }, { Number, Number })

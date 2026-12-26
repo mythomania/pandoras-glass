@@ -14,12 +14,12 @@ local SINGLE = "'.', '%A' or '[^...]' without '*' or '+' behind it, which is one
 
 return function(pattern, use)
 	if pattern:find("[\128-\255][*+?-]") then
-		return nil, "a '*', '+', '-' or '?' after a letter that isn't ASCII"
+		return nil, "a '*', '+', '-' or '?' after a non-ASCII character"
 	end
 	local parts, at, captures, can_be_empty, single = {}, 1, 0, true, false
 	if pattern:sub(1, 1) == "^" then
 		if use == "all" then
-			return nil, "'^' where all matches are wanted"
+			return nil, "'^' in a search for all matches"
 		end
 		parts[1], at = "^", 2
 	end
@@ -36,7 +36,7 @@ return function(pattern, use)
 		local item, wide
 		if char == "(" or char == ")" then
 			if pattern:sub(at, at + 1) == "()" then
-				return nil, "'()', which gives a position"
+				return nil, "'()' position captures"
 			end
 			captures = captures + (char == "(" and 1 or 0)
 			parts[#parts + 1], at = char, at + 1
@@ -67,7 +67,7 @@ return function(pattern, use)
 			while pattern:sub(at, at) ~= "]" or at == first do
 				local one = pattern:sub(at, at)
 				if one:byte() >= 128 then
-					return nil, "letters that aren't ASCII in '[]'"
+					return nil, "non-ASCII characters in '[]'"
 				elseif one == "%" then
 					local letter = pattern:sub(at + 1, at + 1)
 					if letter:find("%w") then
@@ -109,7 +109,7 @@ return function(pattern, use)
 		end
 	end
 	if use == "all" and can_be_empty then
-		return nil, "a pattern that also matches nothing"
+		return nil, "a pattern that can match an empty string"
 	end
 	-- A line can't end in a regular expression.
 	local text = table.concat(parts):gsub("%c", function(char) return CONTROLS[char] or ("\\x%02x"):format(char:byte()) end)
