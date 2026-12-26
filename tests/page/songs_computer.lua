@@ -221,9 +221,9 @@ return function(command)
 	elseif what == "stop" then
 		is_held = false
 		now.work()
-		local n = number
+		-- What still waits is stored in here.
 		now.close()
-		start_again("stop", { n = n, files = store.files() })
+		if is_dead then start_again("kill", versions[#versions]) else start_again("stop", { n = number, files = store.files() }) end
 	elseif what == "cut" then
 		start_again("cut", lately()[math.max(1, #versions - tonumber(c))])
 	elseif what == "kill" then kill = tonumber(c)

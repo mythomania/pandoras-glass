@@ -1,6 +1,8 @@
 -- Hashes, for what a browser and a WebSocket need: SHA-1 (only for the handshake, RFC 6455, section 4.2.2) and SHA-256
 -- (FIPS 180-4), of short texts.
 --
+--   hash.sha256_in_pieces() -> { add(text), finish() -> the same as sha256 of all that was added }. finish is the last
+--
 --   hash.sha1(s), hash.sha256(s) -> their bytes; hash.hex(s); hash.base64(s); hash.from_base64(s)
 local bit = require("bit")
 
@@ -11,11 +13,14 @@ local byte, char, floor = string.byte, string.char, math.floor
 
 local function be(n) return char(band(rshift(n, 24), 255), band(rshift(n, 16), 255), band(rshift(n, 8), 255), band(n, 255)) end
 
--- Each block of 64 bytes as its 16 words.
+-- What comes behind so many bytes, to the end of the last block.
+local function ending(count)
+	--: is(count, Number)
+	return "\128" .. ("\0"):rep((55 - count) % 64) .. be(floor(count * 8 / 2 ^ 32)) .. be(tobit(count * 8 % 2 ^ 32))
+end
+-- Each block of 64 bytes as its 16 words. All of them are whole.
 local function blocks(s)
 	--: is(s, String)
-	local bits = #s * 8
-	s = s .. "\128" .. ("\0"):rep((55 - #s) % 64) .. be(floor(bits / 2 ^ 32)) .. be(tobit(bits % 2 ^ 32))
 	local all = {}
 	--: is(all, List(Map(Number, Number)))
 	for at = 1, #s, 64 do
@@ -33,7 +38,7 @@ end
 function M.sha1(s)
 	--: is(s, String)
 	local h0, h1, h2, h3, h4 = 0x67452301, tobit(0xEFCDAB89), tobit(0x98BADCFE), 0x10325476, tobit(0xC3D2E1F0)
-	for _, w in ipairs(blocks(s)) do
+	for _, w in ipairs(blocks(s .. ending(#s))) do
 		for i = 16, 79 do w[i] = rol(bxor(w[i - 3] or 0, w[i - 8] or 0, w[i - 14] or 0, w[i - 16] or 0), 1) end
 		local a, b, c, d, e = h0, h1, h2, h3, h4
 		for i = 0, 79 do
@@ -66,11 +71,10 @@ while #ROUND < 64 do
 	candidate = candidate + 1
 end
 
-function M.sha256(s)
-	--: is(s, String)
-	local h = {}
+-- h: what came of the blocks before, which is changed
+local function add_blocks(h, s)
 	--: is(h, List(Number))
-	for i, n in ipairs(START) do h[i] = n end
+	--: is(s, String)
 	for _, w in ipairs(blocks(s)) do
 		for i = 16, 63 do
 			local x, y = w[i - 15] or 0, w[i - 2] or 0
@@ -88,10 +92,33 @@ function M.sha256(s)
 		end
 		for i, n in ipairs(v) do h[i] = tobit((h[i] or 0) + n) end
 	end
-	local out = {}
-	--: is(out, List(String))
-	for i, n in ipairs(h) do out[i] = be(n) end
-	return table.concat(out)
+end
+
+function M.sha256_in_pieces()
+	local h, rest, count = {}, "", 0
+	--: is(h, List(Number))
+	for i, n in ipairs(START) do h[i] = n end
+	local function add(text)
+		--: is(text, String)
+		count = count + #text
+		text = rest .. text
+		local whole = #text - #text % 64
+		add_blocks(h, text:sub(1, whole))
+		rest = text:sub(whole + 1)
+	end
+	return { add = add, finish = function()
+		add_blocks(h, rest .. ending(count))
+		local out = {}
+		--: is(out, List(String))
+		for i, n in ipairs(h) do out[i] = be(n) end
+		return table.concat(out)
+	end }
+end
+function M.sha256(s)
+	--: is(s, String)
+	local all = M.sha256_in_pieces()
+	all.add(s)
+	return all.finish()
 end
 
 function M.hex(s)

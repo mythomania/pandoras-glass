@@ -9,8 +9,11 @@
 --     that it's still there when it's read
 --   html.quieted(page) -> the same page, changed: without what runs, loads another page or changes where addresses lead, and so that it stays without it if it's written and
 --     another engine reads it, with scripts or without. Pictures and styles stay, with their addresses: whoever shows it has to keep the network away from it
+--   html.reader(names), html.text(element), html.each(element, hear): pages.html_rough's, for feeds, stores and what is on a page, which work on net.xml's tree
+-- TODO: one reader for both. What html.read makes has all that the rough one has, but as another tree.
 local build = require("pages.html_tree")
 local charsets = require("pages.charsets")
+local rough = require("pages.html_rough")
 local tokens = require("pages.html_tokens")
 local tree = require("pages.tree")
 local utf8 = require("unicode.utf8")
@@ -324,5 +327,7 @@ function M.quieted(page)
 	return page
 end
 --: is_function(M.quieted, { tree.Page }, { tree.Page })
+
+M.reader, M.text, M.each = rough.reader, rough.text, rough.each
 
 return M

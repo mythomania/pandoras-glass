@@ -47,6 +47,7 @@ return {
 		["tools/inline.lua"] = true,
 		["tools/kernel/facts.lua"] = true,
 		["tests/locked/calls.lua"] = true,
+		["tests/late_language_server.lua"] = true,
 	},
 
 	-- Whose types check/all checks: all files in these directories, except those that can't be, each with the reason.
@@ -67,6 +68,7 @@ return {
 		["lua/apart/start.lua"] = "starts a program, with the FFI, dofile and loadfile",
 		["lua/apart/inside.lua"] = "takes the FFI, in the process of a library",
 		["lua/apart/lock.lua"] = "takes the FFI, in the process of a library",
+		["lua/apart/archives.lua"] = "calls C, whose values have no types, in the process of a library",
 		["lua/apart/gir.lua"] = "calls C, whose values have no types, in the process of a library",
 		["lua/apart/headers.lua"] = "calls C, whose values have no types, in the process of a library",
 	},

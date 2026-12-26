@@ -15,14 +15,15 @@ while read -r package variables; do
 		eval "[ -n \"\${${one%%=*}:-}\" ]" || missing="$missing $one"
 	done
 	[ -n "$missing" ] || continue
-	case $package in *^*) output=$package ;; *) output=$package^out ;; esac
-	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#$output" 2>/dev/null) || {
+	case $package in *^*) output=${package#*^} ;; *) output=out ;; esac
+	path=$(nix --extra-experimental-features "nix-command flakes" build $how --no-link --print-out-paths "nixpkgs#${package%^*}^$output" 2>/dev/null) || {
 		echo "tests/servers: there is no $package here" >&2
 		continue
 	}
 	for one in $missing; do echo "export ${one%%=*}='$path/${one#*=}'"; done
 done <<'END'
-openssh SFTP_SERVER=libexec/sftp-server SSH_KEYGEN=bin/ssh-keygen SSH_ADD=bin/ssh-add SSH_AGENT=bin/ssh-agent
+openssh SFTP_SERVER=libexec/sftp-server SSH_KEYGEN=bin/ssh-keygen SSH_ADD=bin/ssh-add SSH_AGENT=bin/ssh-agent SSH_PROGRAM=bin/ssh
+soft-serve SOFT_SERVE=bin/soft
 rclone RCLONE=bin/rclone
 versitygw VERSITYGW=bin/versitygw
 stalwart STALWART=bin/stalwart
@@ -34,8 +35,28 @@ git GIT=bin/git
 jujutsu JJ=bin/jj
 pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
+chromedriver CHROMEDRIVER=bin/chromedriver
+ungoogled-chromium CHROMIUM=bin/chromium
+aria2^bin ARIA2=bin/aria2c
+transmission_4 TRANSMISSION=bin/transmission-daemon
+yt-dlp YT_DLP=bin/yt-dlp
+hledger HLEDGER=bin/hledger
+osrm-backend OSRM=bin/osrm-routed
+butler BUTLER=bin/butler
+llama-cpp LLAMA_SERVER=bin/llama-server
+radicale RADICALE=bin/radicale
+sqlite^bin SQLITE=bin/sqlite3
+xandikos XANDIKOS=bin/xandikos
+tzdata ZONEINFO=share/zoneinfo
+tmsu TMSU=bin/tmsu
 zip ZIP_PROGRAM=bin/zip
 unzip UNZIP_PROGRAM=bin/unzip
+gnutar TAR=bin/tar
+asar ASAR=bin/asar
+_7zz SEVENZIP=bin/7zz
+zstd^bin ZSTD=bin/zstd
+libarchive^lib LIBARCHIVE=lib/libarchive.so.13
+bubblewrap BWRAP=bin/bwrap
 pandoc PANDOC=bin/pandoc
 typst TYPST=bin/typst
 libreoffice SOFFICE=bin/soffice
@@ -55,3 +76,25 @@ bubblewrap BWRAP=bin/bwrap
 stix-two STIX_TWO_MATH=share/fonts/opentype/STIXTwoMath-Regular.otf
 libertinus LIBERTINUS_MATH=share/fonts/opentype/LibertinusMath-Regular.otf
 END
+# A language model of 1 MB that tells children's stories, by Andrej Karpathy (MIT license): enough to see that a server of models is asked rightly.
+if [ -z "${LLAMA_MODEL:-}" ]; then
+	hash=0v95pp9jc10zv63y7h3kn56lcq2508309xjh6g8457qhsldvl317
+	model=$(nix-store --print-fixed-path sha256 $hash stories260K.gguf 2>/dev/null) || model=
+	[ -z "$model" ] || [ -e "$model" ] || [ "${1:-}" != get ] || nix-prefetch-url https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf $hash >&2 || true
+	if [ -n "$model" ] && [ -e "$model" ]; then echo "export LLAMA_MODEL='$model'"; else echo "tests/servers: there is no stories260K.gguf here" >&2; fi
+fi
+# run-game isn't published. It comes from its repository, which is beside that of this program or where RUN_GAME_SOURCE says, always at the same commit: other versions
+# tell other things. The repository is only read.
+if [ -z "${RUN_GAME:-}" ]; then
+	commit=4e46607541d89fbbbfc1b759d438d5c46b58970f
+	hash=0v9fb557g08cyswaahyjjnsdx0kmv7qvcn1akkn9ny8ppnbkfly3
+	path=$(nix-store --print-fixed-path --recursive sha256 $hash run-game 2>/dev/null) || path=
+	if [ -n "$path" ] && [ ! -e "$path" ] && [ "${1:-}" = get ]; then
+		here=$(cd "$(dirname "$0")" && pwd)
+		source=${RUN_GAME_SOURCE:-$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)/../../run-game}
+		unpacked=$(mktemp -d)
+		git -C "$source" archive --prefix=run-game/ $commit | tar x -C "$unpacked" && nix-store --add-fixed --recursive sha256 "$unpacked/run-game" >&2 || true
+		rm -r "$unpacked"
+	fi
+	if [ -n "$path" ] && [ -e "$path" ]; then echo "export RUN_GAME='$path/bin/run-game'"; else echo "tests/servers: there is no run-game here" >&2; fi
+fi

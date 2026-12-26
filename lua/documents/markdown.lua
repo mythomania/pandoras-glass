@@ -1346,7 +1346,7 @@ local function simply(mark, under, lose)
 			local sign = mark.is_alone and "$$" or "$"
 			return { opening = sign, closing = sign, instead = mark.source }
 		end
-		lose("the formula " .. under, "Markdown only has formulas in TeX")
+		lose("a formula", "Markdown only has formulas in TeX", under)
 	elseif mark.is == "citation" then
 		local parts = {}
 		--: is(parts, List(String))
@@ -1354,13 +1354,13 @@ local function simply(mark, under, lose)
 		return { opening = "[", closing = "]", instead = table.concat(parts, "; ") }
 	elseif mark.is == "comment" then
 		if not mark.text:find("--", 1, true) then return { opening = "<!-- " .. mark.text .. " -->", closing = "", instead = nil } end
-		lose("the comment " .. mark.text, "it has -- in it")
+		lose("a comment", "it has -- in it", mark.text)
 	elseif mark.is == "insertion" then return html.around(mark, under, lose)
 	elseif mark.is == "deletion" then return html.around(mark, under, lose)
 	elseif mark.is == "unknown" then
 		local tag = mark.what:match("^HTML: (.*)$")
 		if tag then return { opening = tag, closing = "", instead = nil } end
-		lose(mark.what, "it wasn't understood when it was read")
+		lose("something", "it wasn't understood when it was read", mark.what)
 	else return nil end
 	return nil
 end
@@ -1418,7 +1418,7 @@ function M.written(blocks, lose, first_note)
 			local signs = fence(own.text, 3)
 			text = signs .. (own.language or "") .. "\n" .. own.text .. (own.text ~= "" and "\n" or "") .. signs
 		elseif own and own.is == "heading" then
-			if own.level > 6 then lose(("level %d of %q"):format(own.level, own.text), "Markdown has six") end
+			if own.level > 6 then lose(("level %d of a heading"):format(own.level), "Markdown has six", own.text) end
 			text = ("#"):rep(math.min(own.level, 6)) .. " " .. inline(own, notes, false):gsub("\\\n", " "):gsub("(#+)$", "\\%1") .. (own.name and " {#" .. own.name .. "}" or "")
 		elseif own then
 			local first = own.marks[1]
@@ -1440,7 +1440,7 @@ function M.written(blocks, lose, first_note)
 			text = table.concat(items, is_loose and "\n\n" or "\n")
 		elseif block.is == "quote" then text = lines_with(M.joined(block.blocks, one, true), "> ", "> ")
 		elseif block.is == "group" then
-			if block.what ~= "HTML" then lose("that this is a " .. block.what, "Markdown has nothing for that") end
+			if block.what ~= "HTML" then lose("what a group is", "Markdown has nothing for that", block.what) end
 			text = M.joined(block.blocks, one, true)
 		elseif block.is == "table" then
 			local head, columns, is_simple = block.rows[1], 0, true
@@ -1472,7 +1472,7 @@ function M.written(blocks, lose, first_note)
 				text = table.concat(lines, "\n")
 			end
 		elseif block.is == "line" then text = "***"
-		elseif block.is == "unknown" then lose(block.what, "it wasn't understood when it was read")
+		elseif block.is == "unknown" then lose("something", "it wasn't understood when it was read", block.what)
 		else return nil end
 		if not text then return nil end
 		for _, note in ipairs(notes) do text = text .. "\n\n" .. note end
@@ -1652,7 +1652,7 @@ function M.writer(tools)
 		--: is(told, results.Told(results.WithLosses(String)))
 		local losses, title = {}, new.title
 		--: is(losses, List(results.Loss))
-		local text = M.written(new.blocks, function(what, why) losses[#losses + 1] = { what = what, why = why } end, 1)
+		local text = M.written(new.blocks, function(what, why, content) losses[#losses + 1] = { what = what, content = content, why = why } end, 1)
 		if title then text = '---\ntitle: "' .. title:gsub('["\n]', " ") .. '"\n---\n\n' .. text end
 		return results.later(tools, told, results.with_losses(text .. "\n", losses))
 	end }

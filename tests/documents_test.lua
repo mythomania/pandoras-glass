@@ -243,9 +243,20 @@ tests.a_log_has_what_was_done_and_not_what_was_written = with_world(function(wor
 	local own = IMPLS.markdown_watched(world)
 	local document = read(world, own)
 	change(world, document, new_text(only(document, "strong"), "very secret"))
+	-- What is lost is in the words of whoever wrote it, and so could be why something fails.
+	local lost = change(world, document, new_text(only(document, "me world, a stro"), "x"))
+	assert(#lost.losses > 0, "something is lost")
+	local failed = 0
+	for _, new in ipairs({ "very secret\n\n# very secret", "\n- very secret\n\n", "\0very secret" }) do
+		if world.ask(function(told) return document.change({ new_text(only(document, "Last"), new) }, told) end).is == "failed" then failed = failed + 1 end
+	end
+	assert(failed > 0, "something fails")
+	local writer = require("documents.document_watched").Writer(require("documents.plain").writer(world.tools), world.watcher)
+	local written = world.value(function(told) return writer.write({ format = writer.formats[1], title = nil, blocks = document.blocks }, told) end)
+	assert(#written.losses > 3, "a text alone loses a lot")
 	local text = world.texts_in_log()
 	assert(#world.log > 0, "there is a log")
-	for _, content in ipairs({ "very secret", "world", "Made up", "doe99", "example.org", "The note" }) do assert(not text:find(content, 1, true), content .. " is in the log") end
+	for _, content in ipairs({ "very secret", "world", "Made up", "doe99", "example.org", "The note", "strong word", "Last words" }) do assert(not text:find(content, 1, true), content .. " is in the log") end
 	assert(text:find("document.Document.change", 1, true), "what was done is in it")
 end)
 
@@ -308,7 +319,7 @@ tests.searching_in_many = with_world(function(world, eq)
 	local function shown(list)
 		local all = {}
 		for i, one in ipairs(world.value(function(told) return results.list_all(list, told) end)) do
-			local path = table.concat(one.folder_names, "/") .. (#one.folder_names > 0 and "/" or "") .. one.file.name
+			local path = table.concat(one.folder_names, "/") .. (#one.folder_names > 0 and "/" or "") .. one.placed.name
 			all[i] = path .. ":" .. (one.is == "found" and #one.passages or "?")
 		end
 		return table.concat(all, " ")
@@ -324,7 +335,7 @@ tests.searching_in_many = with_world(function(world, eq)
 	eq(#part.items, 1, "the first comes by itself")
 	local found = part.items[1]
 	local changed = change(world, found.document, new_text(found.passages[1], "sea")).value
-	world.value(function(told) return found.file.replace(changed.content, told) end)
+	world.value(function(told) return found.placed.file.replace(changed.content, told) end)
 	eq(support.files.read_file(own.path .. "/a.txt"), "The WORLD is there, and the sea again.\n", "in the file")
 	eq(shown(part.list_more), shown(part.list_more), "a part can be asked for twice")
 	local running

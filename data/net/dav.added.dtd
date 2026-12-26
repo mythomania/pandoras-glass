@@ -2,3 +2,5 @@
 <!ELEMENT resourcetype (collection?, urn:ietf:params:xml:ns:caldav:calendar?, urn:ietf:params:xml:ns:carddav:addressbook?)> <!-- property -->
 <!-- RFC 5397 and RFC 3744: where the calendars and address books of whoever asks begin. -->
 <!ELEMENT current-user-principal (href?)> <!-- property -->
+<!-- What isn't there comes with a status of 404 and nothing in it (RFC 4918, section 9.1), although RFC 4791 wants something in it. -->
+<!ELEMENT urn:ietf:params:xml:ns:caldav:supported-calendar-component-set (urn:ietf:params:xml:ns:caldav:comp*)> <!-- property -->

@@ -1,0 +1,86 @@
+# What this is, and what is settled
+
+Read this before anything else here. The quotes are the user's words. What stands without quotes is a conclusion drawn from
+them by an LLM, and can be wrong. If something contradicts a quote, the quote is right. Add new decisions here when they're made.
+
+## One thing, not apps
+
+- "i want an everything app". What is wrong with computers: "lack of automation. lack of direct manipulation. lack of history. lack
+  of uniform logging. etc etc". And: "apps ARE the issue".
+- "nothing was supposed to be its own program". Asked for a second and a third time: "why tf is bin/loose its own thing too", "why do
+  we have 7 million apps that are windows INSTEAD OF the everything app????"
+- So one program runs, and everything is in it. No kind of thing gets a window, a start command, a store or settings of its own. What
+  shows a document or a terminal is a part that can stand anywhere. There can be many windows, and each can show anything.
+- "why are there demos at all. why have we been overfitting on demos". No example programs, no made-up content as something to build
+  for, and no goal in numbers that nobody has. Tests make their own data and stay tests.
+- "design is meaningless if it's just substrate". Nothing is built before something real needs it.
+
+## Everything is an API
+
+- "everything is just api", "everything is just ocaps". On what computers lack: "lack of automation / just api", "lack of direct
+  manipulation / just api", "lack of history / just dip", "lack of uniform logging / just wrapping".
+- "if everything is just a fucking api what the fuck is so hard". When something seems to need a mechanism of its own, look first at
+  whether it's an ordinary function, and whether a standard has it already: "if we should already support http api wtf do we need to do
+  specially".
+- A window, a web page, a command line, HTTP and MCP are ways to reach the same functions. The user has built this twice, in
+  ~/git/rhizone/server-less and ~/git/rhizone/fractal. Start from those.
+- One rule instead of a list of cases. A special case for each kind of thing drew "oh my fucking god monkeypatches".
+- "thin client", and "not fucking vnc": on a phone the UI runs in the page and reacts at once, while data and work stay on the
+  computer. "reloading refetching everything is bad": what was seen is kept there, and only what changed is fetched.
+
+## Interfaces
+
+- "the goal here is the DIP": what uses a thing and what implements it both depend on the interface, and not on each other. It is not "this
+  code says what it needs, and anything that fits can be handed in" ("thats not what dip is").
+- An interface is a table with functions, never a bare function. "function names should be verbs", and names "should ideally be fully
+  self-descriptive".
+- What depends on where a thing is from is on the thing: "game.launch()". Its data is hidden in the closure, with no ids or
+  addresses for the caller to carry. But not everything one can do with a thing belongs on it: "not necessarily?", "its just dip".
+- Nothing empty. "A number that changes over time" was "slop"; for "Action": "is it a useful abstraction".
+- "obviously we'd have to be a superset of unshape, pandoc, settings, run-game, steam, ffmpeg, magick etc". The weakest impl doesn't
+  decide. What only some can do is Optional (interfaces.md).
+- An interface isn't derived from a button ("a button just calls functions") or from what one program offers.
+- Existing programs are impls, and the person can choose which. "never exposing raw programs". "swapped out" doesn't mean "delete
+  imagemagick". "we wouldnt specialcase nix".
+- Use what describes itself instead of bindings by hand: "dbus, openapi, mcp, symbols, manpages, --help, document format/protocol
+  formal specs, rfcs, etc etc".
+
+## Things
+
+- "folders are wrong". A file knows no name and no place, and is found by any metadata it has. A folder is a
+  special case.
+- Files can hold files: "tar, tar.gz, zip, rar, 7z, asar, zstd, jar, exe". That is a way of looking at a file, not a kind.
+- "web email is still email, web messaging is still messaging", and "the web isn't just [web thing 1] [web thing 2]".
+- "history is just a graph of values". Undo "depends on ***INTENT***".
+- Pasting works without a target, "nowhere in general", and not in a program for it.
+
+## The UI
+
+- "there is no correct ui", "direct manip applies to the ui itself too", "why would anything have one form".
+- "'direct manip' does not mean 'drag and drop and call it a day'".
+- "not ur place to design": where a published pattern exists (ARIA, the platforms' guidelines), use it. How it looks and feels is
+  settled with the user, on something they can open.
+- "dude i hope we dont manually virtualize": in a page, long lists are the browser's work.
+- Searching what is shown (Ctrl+F) belongs to the UI, for everything.
+
+## Safety
+
+- "taking away ambient authority, my beloved". Everything gets only what it is handed, already narrowed.
+- "make wrong stuff impossible to the fullest extent possible": no way around the checker, and no `any`.
+- The log keeps values and not text ("is logging text..."). Whoever reads it gets the rights that are in it: "that's just ocaps".
+  Private content is left out unless asked for.
+- An LLM "doesnt belong here", other than as one service behind an interface.
+
+## How to work on it
+
+- Ask what is meant when it isn't clear. "authority laundering": never pass off a conclusion as something the user said.
+- "it's safe to assume a llm is probably wrong so the goal here is to figure out how to build things in a way that doesn't fix any decision".
+- Look into the user's own projects under ~/git/rhizone before inventing something.
+- Nothing is deleted, overwritten or moved without their yes.
+
+## Where it stands, December 26, 2026
+
+There is nothing yet that can be opened and used. Interfaces and impls exist for a lot (interfaces.md, documents.md). What is missing is
+the one program: find something or paste it, see it, call what it can do. A page can't show real things yet.
+examples/, lua/example and bin/loose are what is left of separate programs. What is general in them is moved out, and nothing new may
+use them. Whether they're deleted then is the user's decision, and it's open.

@@ -1,0 +1,171 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "OSRM",
+  "version": "by hand, from https://project-osrm.org/docs/v5.24.0/api/, only what is used"
+ },
+ "paths": {
+  "/route/v1/{profile}/{coordinates}": {
+   "get": {
+    "operationId": "route",
+    "parameters": [
+     {
+      "name": "profile",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "coordinates",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "allowReserved": true
+     },
+     {
+      "name": "steps",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "name": "geometries",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "overview",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "alternatives",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "code"
+         ],
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "message": {
+           "type": "string"
+          },
+          "routes": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "distance",
+             "duration",
+             "geometry",
+             "legs"
+            ],
+            "properties": {
+             "distance": {
+              "type": "number"
+             },
+             "duration": {
+              "type": "number"
+             },
+             "geometry": {
+              "type": "object",
+              "required": [
+               "coordinates"
+              ],
+              "properties": {
+               "coordinates": {
+                "type": "array",
+                "items": {
+                 "type": "array",
+                 "items": {
+                  "type": "number"
+                 }
+                }
+               }
+              }
+             },
+             "legs": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "required": [
+                "steps"
+               ],
+               "properties": {
+                "steps": {
+                 "type": "array",
+                 "items": {
+                  "type": "object",
+                  "required": [
+                   "distance",
+                   "duration",
+                   "maneuver"
+                  ],
+                  "properties": {
+                   "distance": {
+                    "type": "number"
+                   },
+                   "duration": {
+                    "type": "number"
+                   },
+                   "name": {
+                    "type": "string"
+                   },
+                   "maneuver": {
+                    "type": "object",
+                    "required": [
+                     "location"
+                    ],
+                    "properties": {
+                     "location": {
+                      "type": "array",
+                      "items": {
+                       "type": "number"
+                      }
+                     },
+                     "type": {
+                      "type": "string"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

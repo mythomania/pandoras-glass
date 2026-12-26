@@ -47,7 +47,7 @@ function M.reader(options)
 						last = paragraph
 						words[#words + 1] = word
 						local percent = tonumber(sureness) or 0
-						if percent < SURE then losses[#losses + 1] = { what = ("what %q says"):format(word), why = ("this is only %d %% sure"):format(percent) } end
+						if percent < SURE then losses[#losses + 1] = { what = "what a word says", content = word, why = ("this is only %d %% sure"):format(percent) } end
 					end
 				end
 				flush()

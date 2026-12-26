@@ -21,5 +21,14 @@ return {
 	jj = { writes = { { command = "log", form = "json", words = { "--no-graph", "--template", "json(self) ++ \"\\n\"" }, from = "--template" } } },
 	sl = { help = "help", lists = "help commands", also = { "init" }, writes = { { command = "", form = "json", words = { "--template", "json" }, from = "--template" } } },
 	-- svn_error_codes.h, SVN_ERR_WC_LOCKED
+	-- src/github.com/oniony/TMSU/cli: these take a value, which its help doesn't show
+	tmsu = { help = "help", lists = "help --list", says = {
+		[""] = "Options:\n  -D, --database FILE  use the specified database\n  --color WHEN  colorize the output\n",
+		files = "Options:\n  -p, --path PATH  list only items under PATH\n  -s, --sort ORDER  sort output\n",
+		tag = "Options:\n  -t, --tags TAGS  the set of tags to apply\n  -f, --from SOURCE  copy tags from the SOURCE file\n  -w, --where QUERY  tags files matching QUERY\n",
+		tags = "Options:\n  -n, --name WHEN  when to print the file/value name\n",
+		untag = "Options:\n  -t, --tags TAGS  the set of tags to remove\n",
+		repair = "Options:\n  -p, --path PATH  limit repair to files in database under path\n",
+	} },
 	svn = { help = "help", busy = { "E155004" } },
 }

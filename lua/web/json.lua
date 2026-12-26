@@ -208,7 +208,9 @@ function M.number(n)
 	--: is(n, Number)
 	if n ~= n or n == HUGE or n == -HUGE then error("a number that isn't finite", 0) end
 	if n == floor(n) and n > -2 ^ 53 and n < 2 ^ 53 then return ("%d"):format(n) end
-	return ("%.17g"):format(n)
+	-- As few digits as give the same number again, so that 50.12 doesn't become 50.119999999999997.
+	local short = ("%.15g"):format(n)
+	return tonumber(short) == n and short or ("%.17g"):format(n)
 end
 
 function M.write(value)

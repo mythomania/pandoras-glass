@@ -11,7 +11,11 @@ local ROWS = { { "Pear", 3, "ripe" }, { "Plum", 12, "" }, { "Äpfel, rot", 0.5, 
 
 -- make(world) -> { tables, name: of the one with ROWS, can: what it can hold and do, content(): the bytes of it, others: changes as somebody else does it }
 local IMPLS = {}
-local function file_of(world, folder, name) return function(told) return require("folders.folder").find(folder, name, told) end end
+local function file_of(world, folder, name)
+	return function(told)
+		return require("folders.folder").find(folder, name, function(found) told(found.is == "done" and { is = "done", value = found.value.file } or found) end)
+	end
+end
 
 function IMPLS.csv(world)
 	local own = world.directory()
@@ -270,7 +274,8 @@ tests.formulas_and_moments_in_excel = with_world(function(world, eq)
 	eq(world.ask(function(told) return sum.change({ "sum", sum.values[2], 5 }, told) end).is, "failed", "others have this formula, too")
 	world.value(function(told) return sum.change({ "sum of it", sum.values[2], sum.values[3] }, told) end)
 	-- LibreOffice reads the file and calculates.
-	local program, place = assert(world.commands.open(world.need("soffice", "SOFFICE"))), world.commands.place(own.path, "write")
+	local commands = world.shut_in_commands()
+	local program, place = assert(commands.open(world.need("soffice", "SOFFICE"))), commands.place(own.path, "write")
 	local office = require("documents.libreoffice").tables({ tools = world.tools, program = program, work = { folder = world.folder(own.path), place = place } })
 	local formats = require("documents.formats")
 	local target

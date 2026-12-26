@@ -57,7 +57,7 @@ end
 --: is_function(kinds.Quoted, { Watcher }, { watching.Kind(chat.Quoted, Quoted) })
 function texts.Quoted(value)
 	--: is(value, Quoted)
-	return "Quoted { sender_name = " .. watching.optional_text(watching.quoted)(value.sender_name) .. ", text = " .. watching.optional_text(watching.content_text)(value.text) .. " }"
+	return watching.fields("Quoted", watching.field("sender_name", watching.optional_text(watching.quoted)(value.sender_name)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)))
 end
 
 function kinds.SentFile(watcher)
@@ -91,7 +91,7 @@ end
 --: is_function(kinds.SentFile, { Watcher }, { watching.Kind(chat.SentFile, chat.SentFile) })
 function texts.SentFile(value)
 	--: is(value, chat.SentFile)
-	return "SentFile { name = " .. watching.quoted(value.name) .. ", content_type = " .. watching.quoted(value.content_type) .. ", size_bytes = " .. watching.optional_text(watching.number_text)(value.size_bytes) .. " }"
+	return watching.fields("SentFile", watching.field("name", watching.quoted(value.name)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)))
 end
 function walks.SentFile(value, visitor)
 	--: is(value, chat.SentFile)
@@ -113,7 +113,7 @@ end
 --: is_function(kinds.NewFile, { Watcher }, { watching.Kind(chat.NewFile, NewFile) })
 function texts.NewFile(value)
 	--: is(value, NewFile)
-	return "NewFile { name = " .. watching.quoted(value.name) .. ", content_type = " .. watching.quoted(value.content_type) .. ", content = " .. watching.content_text(value.content) .. ", text = " .. watching.optional_text(watching.content_text)(value.text) .. " }"
+	return watching.fields("NewFile", watching.field("name", watching.quoted(value.name)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)))
 end
 
 function kinds.Reaction(watcher)
@@ -147,7 +147,7 @@ end
 --: is_function(kinds.Reaction, { Watcher }, { watching.Kind(chat.Reaction, chat.Reaction) })
 function texts.Reaction(value)
 	--: is(value, chat.Reaction)
-	return "Reaction { text = " .. watching.quoted(value.text) .. ", by_name = " .. watching.quoted(value.by_name) .. ", is_mine = " .. watching.boolean_text(value.is_mine) .. " }"
+	return watching.fields("Reaction", watching.field("text", watching.quoted(value.text)) .. watching.field("by_name", watching.quoted(value.by_name)) .. watching.field("is_mine", watching.boolean_text(value.is_mine)))
 end
 function walks.Reaction(value, visitor)
 	--: is(value, chat.Reaction)
@@ -222,7 +222,7 @@ end
 --: is_function(kinds.Message, { Watcher }, { watching.Kind(chat.Message, Message) })
 function texts.Message(value)
 	--: is(value, Message)
-	return "Message { sender_name = " .. watching.quoted(value.sender_name) .. ", text = " .. watching.content_text(value.text) .. ", said_at_unix_seconds = " .. watching.number_text(value.said_at_unix_seconds) .. ", is_mine = " .. watching.boolean_text(value.is_mine) .. ", answers = " .. watching.optional_text(texts.Quoted)(value.answers) .. ", file = " .. watching.optional_text(texts.SentFile)(value.file) .. " }"
+	return watching.fields("Message", watching.field("sender_name", watching.quoted(value.sender_name)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("said_at_unix_seconds", watching.number_text(value.said_at_unix_seconds)) .. watching.field("is_mine", watching.boolean_text(value.is_mine)) .. watching.field("answers", watching.optional_text(texts.Quoted)(value.answers)) .. watching.field("file", watching.optional_text(texts.SentFile)(value.file)))
 end
 function walks.Message(value, visitor)
 	--: is(value, Message)
@@ -258,7 +258,7 @@ end
 --: is_function(kinds.Said, { Watcher }, { watching.Kind(chat.Said, Said) })
 function texts.Said(value)
 	--: is(value, Said)
-	return "Said { message = " .. texts.Message(value.message) .. " }"
+	return watching.fields("Said", watching.field("message", texts.Message(value.message)))
 end
 function walks.Said(value, visitor)
 	--: is(value, Said)
@@ -292,7 +292,7 @@ end
 --: is_function(kinds.Edited, { Watcher }, { watching.Kind(chat.Edited, Edited) })
 function texts.Edited(value)
 	--: is(value, Edited)
-	return "Edited { message = " .. texts.Message(value.message) .. " }"
+	return watching.fields("Edited", watching.field("message", texts.Message(value.message)))
 end
 function walks.Edited(value, visitor)
 	--: is(value, Edited)
@@ -326,7 +326,7 @@ end
 --: is_function(kinds.Removed, { Watcher }, { watching.Kind(chat.Removed, Removed) })
 function texts.Removed(value)
 	--: is(value, Removed)
-	return "Removed { message = " .. texts.Message(value.message) .. " }"
+	return watching.fields("Removed", watching.field("message", texts.Message(value.message)))
 end
 function walks.Removed(value, visitor)
 	--: is(value, Removed)
@@ -361,7 +361,7 @@ end
 --: is_function(kinds.Reacted, { Watcher }, { watching.Kind(chat.Reacted, Reacted) })
 function texts.Reacted(value)
 	--: is(value, Reacted)
-	return "Reacted { message = " .. texts.Message(value.message) .. ", reaction = " .. texts.Reaction(value.reaction) .. " }"
+	return watching.fields("Reacted", watching.field("message", texts.Message(value.message)) .. watching.field("reaction", texts.Reaction(value.reaction)))
 end
 function walks.Reacted(value, visitor)
 	--: is(value, Reacted)
@@ -397,7 +397,7 @@ end
 --: is_function(kinds.TakenBack, { Watcher }, { watching.Kind(chat.TakenBack, TakenBack) })
 function texts.TakenBack(value)
 	--: is(value, TakenBack)
-	return "TakenBack { message = " .. texts.Message(value.message) .. ", reaction = " .. texts.Reaction(value.reaction) .. " }"
+	return watching.fields("TakenBack", watching.field("message", texts.Message(value.message)) .. watching.field("reaction", texts.Reaction(value.reaction)))
 end
 function walks.TakenBack(value, visitor)
 	--: is(value, TakenBack)
@@ -459,7 +459,7 @@ end
 --: is_function(kinds.Person, { Watcher }, { watching.Kind(chat.Person, chat.Person) })
 function texts.Person(value)
 	--: is(value, chat.Person)
-	return "Person { name = " .. watching.quoted(value.name) .. ", shown_name = " .. watching.optional_text(watching.quoted)(value.shown_name) .. ", is_me = " .. watching.boolean_text(value.is_me) .. " }"
+	return watching.fields("Person", watching.field("name", watching.quoted(value.name)) .. watching.field("shown_name", watching.optional_text(watching.quoted)(value.shown_name)) .. watching.field("is_me", watching.boolean_text(value.is_me)))
 end
 
 function kinds.Chat(watcher)
@@ -517,7 +517,7 @@ end
 --: is_function(kinds.Chat, { Watcher }, { watching.Kind(chat.Chat, chat.Chat) })
 function texts.Chat(value)
 	--: is(value, chat.Chat)
-	return "Chat { can_have_lines = " .. watching.boolean_text(value.can_have_lines) .. " }"
+	return watching.fields("Chat", watching.field("can_have_lines", watching.boolean_text(value.can_have_lines)))
 end
 function walks.Chat(value, visitor)
 	--: is(value, chat.Chat)
@@ -554,7 +554,7 @@ end
 --: is_function(kinds.Several, { Watcher }, { watching.Kind(chat.Several, Several) })
 function texts.Several(value)
 	--: is(value, Several)
-	return "Several { sent = " .. watching.list_text(texts.Message)(value.sent) .. ", unclear = " .. watching.optional_text(watching.quoted)(value.unclear) .. ", not_sent = " .. watching.list_text(watching.quoted)(value.not_sent) .. ", why = " .. watching.optional_text(watching.quoted)(value.why) .. " }"
+	return watching.fields("Several", watching.field("sent", watching.list_text(texts.Message)(value.sent)) .. watching.field("unclear", watching.optional_text(watching.quoted)(value.unclear)) .. watching.field("not_sent", watching.list_text(watching.quoted)(value.not_sent)) .. watching.field("why", watching.optional_text(watching.quoted)(value.why)))
 end
 function walks.Several(value, visitor)
 	--: is(value, Several)
@@ -562,19 +562,33 @@ function walks.Several(value, visitor)
 	watching.walk_list(walks.Message)(value.sent, visitor)
 end
 
+function M.SentFile(value, watcher)
+	--: is(value, chat.SentFile)
+	--: is(watcher, Watcher)
+	return kinds.SentFile(watcher).wrap(value)
+end
+--: is_function(M.SentFile, { chat.SentFile, Watcher }, { chat.SentFile })
+
+function M.Reaction(value, watcher)
+	--: is(value, chat.Reaction)
+	--: is(watcher, Watcher)
+	return kinds.Reaction(watcher).wrap(value)
+end
+--: is_function(M.Reaction, { chat.Reaction, Watcher }, { chat.Reaction })
+
+function M.Message(value, watcher)
+	--: is(value, chat.Message)
+	--: is(watcher, Watcher)
+	return kinds.Message(watcher).wrap(value)
+end
+--: is_function(M.Message, { chat.Message, Watcher }, { chat.Message })
+
 function M.Chat(value, watcher)
 	--: is(value, chat.Chat)
 	--: is(watcher, Watcher)
 	return kinds.Chat(watcher).wrap(value)
 end
 --: is_function(M.Chat, { chat.Chat, Watcher }, { chat.Chat })
-
-function M.Several(value, watcher)
-	--: is(value, chat.Several)
-	--: is(watcher, Watcher)
-	return kinds.Several(watcher).wrap(value)
-end
---: is_function(M.Several, { chat.Several, Watcher }, { chat.Several })
 
 function M.whole_Message(value)
 	--: is(value, Message)
@@ -645,4 +659,6 @@ function M.to_text(call)
 end
 --: is_function(M.to_text, { Call }, { String })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

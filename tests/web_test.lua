@@ -67,7 +67,7 @@ function T.json_from_strangers()
 	eq(json.read('"\\u0041\\ud83d\\ude00\\n"'), "A😀\n") eq(json.read(" -1.5e2 "), -150) eq(json.read("false"), false)
 	eq(1 / (json.read("-0") == 0 and 0 or 1) > 0, true)
 	assert(json.read(("["):rep(32) .. ("]"):rep(32)))
-	eq(json.text('a"\\\0\n'), '"a\\"\\\\\\u0000\\u000a"') eq(json.number(0.1), "0.10000000000000001") eq(json.number(2 ^ 52), "4503599627370496")
+	eq(json.text('a"\\\0\n'), '"a\\"\\\\\\u0000\\u000a"') eq(json.number(0.1), "0.1") eq(json.number(2 ^ 52), "4503599627370496")
 	for _, s in ipairs({ "\255", "\192\128", "\224\128\128", "\237\160\128", "\244\144\128\128", "a\195", "\128" }) do eq(json.is_utf8(s), false) end
 	for _, s in ipairs({ "", "abc", "é日😀x", "\237\159\191", "\244\143\191\191" }) do eq(json.is_utf8(s), true) end
 	for _, n in ipairs({ 0 / 0, 1 / 0, -1 / 0 }) do eq(attempt(function() return json.number(n) end), nil) end

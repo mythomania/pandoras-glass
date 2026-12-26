@@ -44,7 +44,7 @@ end
 --: is_function(kinds.Node, { Watcher }, { watching.Kind(syntax.Node, Node) })
 function texts.Node(value)
 	--: is(value, Node)
-	return "Node { what = " .. texts.What(value.what) .. ", called = " .. watching.quoted(value.called) .. ", from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", name = " .. watching.optional_text(watching.content_text)(value.name) .. ", is_wrong = " .. watching.boolean_text(value.is_wrong) .. ", nodes = " .. watching.list_text(texts.Node)(value.nodes) .. " }"
+	return watching.fields("Node", watching.field("what", texts.What(value.what)) .. watching.field("called", watching.quoted(value.called)) .. watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("name", watching.optional_text(watching.content_text)(value.name)) .. watching.field("is_wrong", watching.boolean_text(value.is_wrong)) .. watching.field("nodes", watching.list_text(texts.Node)(value.nodes)))
 end
 
 function kinds.Problem(watcher)
@@ -60,7 +60,7 @@ end
 --: is_function(kinds.Problem, { Watcher }, { watching.Kind(syntax.Problem, Problem) })
 function texts.Problem(value)
 	--: is(value, Problem)
-	return "Problem { from_byte = " .. watching.number_text(value.from_byte) .. ", to_byte = " .. watching.number_text(value.to_byte) .. ", message = " .. watching.content_text(value.message) .. " }"
+	return watching.fields("Problem", watching.field("from_byte", watching.number_text(value.from_byte)) .. watching.field("to_byte", watching.number_text(value.to_byte)) .. watching.field("message", watching.content_text(value.message)))
 end
 
 function kinds.Syntax(watcher)
@@ -76,7 +76,7 @@ end
 --: is_function(kinds.Syntax, { Watcher }, { watching.Kind(syntax.Syntax, Syntax) })
 function texts.Syntax(value)
 	--: is(value, Syntax)
-	return "Syntax { tree = " .. texts.Node(value.tree) .. ", problems = " .. watching.list_text(texts.Problem)(value.problems) .. " }"
+	return watching.fields("Syntax", watching.field("tree", texts.Node(value.tree)) .. watching.field("problems", watching.list_text(texts.Problem)(value.problems)))
 end
 
 function kinds.SyntaxReader(watcher)
@@ -111,7 +111,7 @@ end
 --: is_function(kinds.SyntaxReader, { Watcher }, { watching.Kind(syntax.SyntaxReader, syntax.SyntaxReader) })
 function texts.SyntaxReader(value)
 	--: is(value, syntax.SyntaxReader)
-	return "SyntaxReader { language_name = " .. watching.quoted(value.language_name) .. " }"
+	return watching.fields("SyntaxReader", watching.field("language_name", watching.quoted(value.language_name)))
 end
 function walks.SyntaxReader(value, visitor)
 	--: is(value, syntax.SyntaxReader)
@@ -139,4 +139,6 @@ function M.to_text(call)
 end
 --: is_function(M.to_text, { Call }, { String })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M

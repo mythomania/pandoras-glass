@@ -8,6 +8,7 @@
 --     Nothing comes from the network
 local changes = require("things.changes")
 local documents = require("documents.document")
+local files = require("files.file")
 local folders = require("folders.folder")
 local html = require("pages.html")
 local outside = require("pages.outside")
@@ -54,6 +55,17 @@ function M.document(reader, format)
 end
 --: is_function(M.document, { documents.Reader, documents.Format }, { Reading })
 
+-- The content, unless there is more of it. One byte more is asked for, as not every file says how large it is.
+local function read_at_most(file, most_bytes, told)
+	--: is(file, files.File); is(most_bytes, Number); is(told, results.Told(results.Content(String)))
+	return file.read_part({ from_byte = 0, count_bytes = most_bytes + 1 }, function(result)
+		--: is(result, results.Result(results.Content(String)))
+		if result.is == "done" then if #result.value > most_bytes then return told(results.failed("it is too large to be shown")) end else end
+		told(result)
+	end)
+end
+--: is_function(read_at_most, { files.File, Number, results.Told(results.Content(String)) }, { results.Running })
+
 local function read(self)
 	--: is(self, Following)
 	local options = self.options
@@ -81,15 +93,12 @@ local function read(self)
 		if found.is ~= "done" then return ended(results.why(found)) end
 		local entry = found.value
 		if entry.is ~= "file" then return ended(options.name .. " isn't a file") end
-		if entry.size_bytes > options.most_bytes then return ended(options.name .. " is too large to be shown") end
 		if self.is_closed then return ended(nil) end
-		steps.now(entry.read(function(result)
+		steps.now(read_at_most(entry.file, options.most_bytes, function(result)
 			--: is(result, results.Result(results.Content(String)))
 			if result.is ~= "done" then return ended(results.why(result)) end
 			if self.is_closed or self.is_due or result.value == self.content then return ended(nil) end
 			local content = result.value
-			-- It can have grown since it was found.
-			if #content > options.most_bytes then return ended(options.name .. " is too large to be shown") end
 			steps.now(options.read(content, function(made)
 				--: is(made, results.Result(Read))
 				if made.is ~= "done" then return ended(results.why(made)) end
@@ -176,8 +185,7 @@ function M.beside(tools, folder, most_bytes)
 				local entry = found.value
 				if entry.is == "folder" and i < #names then return go(entry, i + 1) end
 				if entry.is ~= "file" or i < #names then return told(results.failed(wanted.address .. " isn't a file")) end
-				if entry.size_bytes > most_bytes then return told(results.failed(wanted.address .. " is too large")) end
-				steps.now(entry.read(told))
+				steps.now(read_at_most(entry.file, most_bytes, told))
 			end))
 		end
 		--: is_function(go, { folders.Folder, Number }, {})

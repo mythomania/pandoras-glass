@@ -10,10 +10,11 @@ local samples = require("document_samples")(support)
 local tests = {}
 local function add(impls, checks) for name, test in pairs(neighbors.each(support, impls, checks)) do tests[name] = test end end
 
-local function options(world, name, variable)
+local function options(world, name, variable, commands)
+	commands = commands or world.commands
 	local own = world.directory()
-	local place = world.commands.place(own.path, "write")
-	return { tools = world.tools, program = assert(world.commands.open(world.need(name, variable))), place = place, work = { folder = world.folder(own.path), place = place }, path = own.path }
+	local place = commands.place(own.path, "write")
+	return { tools = world.tools, program = assert(commands.open(world.need(name, variable))), place = place, work = { folder = world.folder(own.path), place = place }, path = own.path }
 end
 local function pandoc_options(world, has_typst)
 	local own = options(world, "pandoc", "PANDOC")
@@ -30,7 +31,7 @@ local function original(world, name) return { content = samples.FORMATS[name](wo
 local function read(world, reader, what) return world.value(function(told) return reader.read(what, told) end) end
 local function named(losses)
 	local all = {}
-	for i, one in ipairs(losses) do all[i] = one.what .. " (" .. one.why .. ")" end
+	for i, one in ipairs(losses) do all[i] = one.what .. (one.content and ": " .. one.content:gsub("%s+", " ") or "") .. " (" .. one.why .. ")" end
 	return table.concat(all, "\n")
 end
 local function marks(document, is)
@@ -48,7 +49,7 @@ add(BOTH, { pandoc_and_we_read_the_same = function(world, what, eq)
 	if what.format.name ~= "Word (docx)" then eq(theirs.title, ours.title, "title") end
 	local is_said_so = named(comparing.lost(ours.blocks, theirs.blocks))
 	-- pandoc says less of these: it knows no citations in HTML, takes no title of a link in Word, and counts what looks like code there as nothing.
-	is_said_so = is_said_so:gsub("[^\n]*doe99[^\n]*\n?", ""):gsub("[^\n]*\"There\"[^\n]*\n?", ""):gsub("[^\n]*code[^\n]*\n?", ""):gsub("[^\n]*note[^\n]*\n?", what.format.name == "HTML" and "" or "%0"):gsub("[^\n]*note[^\n]*\n?", what.format.name == "EPUB" and "" or "%0")
+	is_said_so = is_said_so:gsub("[^\n]*doe99[^\n]*\n?", ""):gsub("[^\n]*: There [^\n]*\n?", ""):gsub("[^\n]*code[^\n]*\n?", ""):gsub("[^\n]*note[^\n]*\n?", what.format.name == "HTML" and "" or "%0"):gsub("[^\n]*note[^\n]*\n?", what.format.name == "EPUB" and "" or "%0")
 	eq(is_said_so, "", "what pandoc doesn't see")
 end })
 
@@ -76,7 +77,7 @@ end
 local CONVERTERS = {
 	pandoc = function(world) return { converter = require("documents.pandoc").converter(with_reader(pandoc_options(world, true), world)), checks = "Word (docx)" } end,
 	libreoffice = function(world)
-		local own = options(world, "soffice", "SOFFICE")
+		local own = options(world, "soffice", "SOFFICE", world.shut_in_commands())
 		own.reader = our_reader(world)
 		return { converter = require("documents.libreoffice").texts(own), checks = "Word (docx)" }
 	end,
@@ -151,7 +152,7 @@ tests.pandoc_fulfills_wishes = with_world(function(world, eq)
 	for _, name in ipairs({ "docx", "pdf", "html" }) do
 		local told = convert(pictured, formats[name], { pictures = world.folder(folder.path) })
 		local said = named(told.losses)
-		assert(said:find("picture ../x.png", 1, true) and said:find("picture https:", 1, true) and not said:find("a%20b", 1, true), name .. ": " .. said)
+		assert(said:find("picture: ../x.png", 1, true) and said:find("picture: https:", 1, true) and not said:find("a%20b", 1, true), name .. ": " .. said)
 	end
 	local in_word = convert(pictured, formats.docx, { pictures = world.folder(folder.path) }).value.content
 	local in_pdf = convert({ content = in_word, format = formats.docx }, formats.pdf).value.content
@@ -187,7 +188,7 @@ tests.others_read_what_we_changed_in_word_files = with_world(function(world, eq)
 	local gone, new = marks(theirs, "deletion")[1], marks(theirs, "insertion")[1]
 	eq(gone.by .. new.by .. new.at_unix_seconds, "AnnAnn1700000000", "a suggestion")
 	-- LibreOffice reads it too, and writes it as its own.
-	local own = options(world, "soffice", "SOFFICE")
+	local own = options(world, "soffice", "SOFFICE", world.shut_in_commands())
 	local office = require("documents.libreoffice").texts(own)
 	local made = world.value(function(told) return office.convert(order({ content = document.content, format = formats.docx }, assert(converters.target(office, formats.docx))), told) end)
 	eq(made.value.is_checked, false, "without a reader nobody knows")
@@ -197,6 +198,10 @@ tests.others_read_what_we_changed_in_word_files = with_world(function(world, eq)
 	local later = world.value(function(told) return again.change({ new_text(again, "very strong", "weak") }, told) end)
 	eq(#documents.find(later.value.blocks, "a weak word", false), 1, "changed again")
 	eq(#support.files.list(own.path), 0, "nothing is left")
+	-- One that could get at everything isn't started.
+	local loose = options(world, "soffice", "SOFFICE")
+	local refused = world.ask(function(told) return require("documents.libreoffice").texts(loose).convert(order({ content = document.content, format = formats.docx }, assert(converters.target(office, formats.docx))), told) end)
+	eq(refused.is .. refused.why, "failedLibreOffice has to be shut in", "not shut in")
 end)
 
 tests.what_is_in_a_pdf_and_in_a_picture = with_world(function(world, eq)

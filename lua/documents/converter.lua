@@ -25,9 +25,9 @@ local results = require("results")
 local M = {}
 
 --: Target = { format = documents.Format, looks = List(documents.Format), has_contents = Boolean, has_numbered_headings = Boolean, has_written_out_citations = Boolean, takes_pictures = Boolean }
---: Citing = { entries = String, style = Optional(String) }
---: Order = { original = documents.Original, target = Target, title = Optional(String), look = Optional(documents.Original), has_contents = Boolean, has_numbered_headings = Boolean, citing = Optional(Citing), pictures = Optional(folders.Folder) }
---: Converted = { content = String, format = documents.Format, is_checked = Boolean }
+--: Citing = { entries = results.Content(String), style = Optional(String) }
+--: Order = { original = documents.Original, target = Target, title = Optional(results.Content(String)), look = Optional(documents.Original), has_contents = Boolean, has_numbered_headings = Boolean, citing = Optional(Citing), pictures = Optional(folders.Folder) }
+--: Converted = { content = results.Content(String), format = documents.Format, is_checked = Boolean }
 --: Converter = { sources = List(documents.Format), targets = List(Target), convert = Function({ Order, results.Told(results.WithLosses(Converted)) }, { results.Running }) }
 
 function M.target(converter, format)
@@ -80,7 +80,7 @@ function M.from_reader_and_writer(tools, reader, writer)
 				for _, one in ipairs(written.value.losses) do losses[#losses + 1] = one end
 				if before.read_picture then
 					for _, block in ipairs(documents.texts(before.blocks)) do
-						for _, mark in ipairs(block.marks) do if mark.is == "picture" and not mark.address:find("^%a+:") then losses[#losses + 1] = { what = "the picture " .. mark.address, why = "only its address is in the new document" } else continue end end
+						for _, mark in ipairs(block.marks) do if mark.is == "picture" and not mark.address:find("^%a+:") then losses[#losses + 1] = { what = "a picture", content = mark.address, why = "only its address is in the new document" } else continue end end
 					end
 				end
 				local format = documents.format(reader.formats, order.target.format.name)
