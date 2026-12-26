@@ -20,6 +20,8 @@ local M = {}
 
 local sin, cos, tan, sqrt, max, min, pi = math.sin, math.cos, math.tan, math.sqrt, math.max, math.min, math.pi
 
+-- A camera of the file: where one can stand.
+--: Standing = { name = String, field = Number, pose = List(Number) }
 --: View = { target = List(Number), yaw = Number, pitch = Number, distance = Number, field = Number, pose = Optional(List(Number)), half = Optional(Number) }
 -- to_screen: from the scene to Vulkan's clip space (y down, depth 0 to 1). eye: where the viewer is.
 --: Projection = { to_screen = List(Number), eye = List(Number) }
@@ -94,13 +96,13 @@ function M.stand(pose, field, least, most, half)
 	--: is(least, List(Number)); is(most, List(Number))
 	local own = {}
 	--: is(own, List(Number))
-	for i = 1, 16 do own[i] = pose[i] or 0 end
 	for column = 0, 2 do
-		local axis = point(own, 4 * column + 1)
+		local axis = point(pose, 4 * column + 1)
 		local by = sqrt(dot(axis, axis))
 		if not (by > 0) or by == math.huge then return M.frame(least, most) end
-		own[4 * column + 1], own[4 * column + 2], own[4 * column + 3] = axis.x / by, axis.y / by, axis.z / by
+		for _, one in ipairs({ axis.x / by, axis.y / by, axis.z / by, pose[4 * column + 4] or 0 }) do own[#own + 1] = one end
 	end
+	for i = 13, 16 do own[#own + 1] = pose[i] or 0 end
 	local middle = sphere(least, most)
 	local eye, back = point(own, 13), point(own, 9)
 	-- The point that it circles when it's turned: the one on its line of sight that is nearest to the middle.
@@ -127,9 +129,10 @@ local function moved(view, target, distance, half)
 	if old then
 		local _, _, back = axes(view)
 		local eye = add(target, distance, back)
-		pose = {}
-		for i = 1, 12 do pose[i] = old[i] or 0 end
-		pose[13], pose[14], pose[15], pose[16] = eye.x, eye.y, eye.z, 1
+		local new = {} --: is(new, List(Number))
+		for i = 1, 12 do new[#new + 1] = old[i] or 0 end
+		for _, one in ipairs({ eye.x, eye.y, eye.z, 1 }) do new[#new + 1] = one end
+		pose = new
 	end
 	return { target = { target.x, target.y, target.z }, yaw = view.yaw, pitch = view.pitch, distance = distance, field = view.field, pose = pose, half = half }
 end

@@ -803,4 +803,4 @@ They're the differences between neighbors, as printable characters, as Git packs
 
 The encoding that was chosen is remembered with the window. It can only be changed when nothing is unsaved, as what was typed would be other characters. After that nothing can be undone from before, for the same reason.
 
-*Not built:* a web page of the program opens only UTF-8, as browsers read other encodings, but don't write them. The program's own settings have to be UTF-8.
+Web pages of the program do the same (docs/web.md). The program's own settings have to be UTF-8.

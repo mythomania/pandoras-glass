@@ -62,7 +62,7 @@ return function(o)
 	end, keep_in_trash = function(at, content, told)
 		local path = disk.path_of(at)
 		if not path then return told(NOT_HERE) end
-		trash.add(path, content, function(why) told(why) end)
+		trash.add(path, content, function(new_path, why) told(not new_path and why or nil) end)
 	end, copy = copy } --: is(files, doing.Files)
 	return files
 end

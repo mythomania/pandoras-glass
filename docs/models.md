@@ -264,8 +264,11 @@ a setting (1, 2 or 3).
 - **Small previews** (`Way.small`): the same drawer at the side asked for, with the opening view, from files up to 64 MiB. The card's memory for it
   is given back at once. Previews are only kept in memory today [R], so a model is drawn again after each start; keeping them on disk is open for
   pictures as well (media.md, "Thumbnails").
-- **A page in a browser** has its own list of Ways [R] and doesn't get this one in step 1. It could show the frames as pictures; the user asked for
-  the page to run its UI itself, which for models means WebGL and is a drawer of its own.
+- **A page in a browser** has the same Way. `model/opening.lua` opens a model by its path, and an Opener gives the Way its frames:
+  `everything/opening_models.lua` in windows, `page/everything/opening_models.js` in a page. The page has the camera and asks the computer for a
+  picture of each view (`everything/model_views.lua`), one at a time. A picture is a JPEG with the alpha as gray below the colors, and once the view rests, an
+  exact PNG. A device can have 3 models open at once; one that nobody has looked at for 5 minutes is closed, and opened again by the next view. If
+  only the model's file is shared, the files that it names aren't read. A WebGL drawer could take the place of the pictures behind the same Opener.
 
 ### Settings
 
@@ -382,7 +385,20 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    the longest 0.8 ms; a torus with a million triangles 45, the longest 8 ms. Models are drawn on the card that draws windows, and by the software driver if
    none does; `MODELS_ON` in the environment names another for trials.
 
-   Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; the size of textures isn't limited; a message
+   **"Strict" means 50 ms times the error of the estimate,** which a review put at 10 to 20, so about 1 s at worst against the 10 s after
+   which the kernel resets a card. What the estimate measures too low: the vertices of the measurement make triangles without area, which a card
+   throws away before it sets them up and rasterizes them, so a small triangle that is really drawn costs more than its vertices; the
+   measured vertices are scattered over 8 MB, and a file's can be scattered over 256 MiB; and the card is measured once, and may be clocked
+   down or hot later. Measuring small triangles that are drawn, and vertices over as much memory as a model may have, would tighten it.
+   Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
+   (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
+
+   **The count is far above the real cost:** every triangle counts as covering the whole rectangle of its run. On the built-in graphics that
+   doesn't matter. On the software driver a fragment costs 0.8 µs at worst, and one picture of 800 x 600 took 787 orders and 176 ms for the
+   small sample and 8,782 orders and 2.5 s for a million triangles, where it was about 10 ms and 200 ms before. The software driver has no
+   kernel that resets anything, so its limit is to come from the card's process and be far higher there.
+
+   Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;

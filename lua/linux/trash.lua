@@ -129,13 +129,14 @@ local function trash(o)
 		end)
 	end, add = function(path, content, told)
 		take_name(path, function(place, name)
-			if not place then return told(name) end
+			if not place then return told(nil, name) end
 			local add = o.at(place.things).add_file
-			if not add then return told("nothing can be written into " .. place.things) end
+			if not add then return told(nil, "nothing can be written into " .. place.things) end
 			add({ name = name, content = content }, function(added)
-				if added.is == "done" then return told(nil) end
-				forget(place.things .. "/" .. name)
-				told(results.why(added))
+				local new_path = place.things .. "/" .. name
+				if added.is == "done" then return told(new_path, "") end
+				forget(new_path)
+				told(nil, results.why(added))
 			end)
 		end)
 	end, delete = function(path, seen, told)

@@ -58,8 +58,8 @@ M.CONSTANTS = #M.constants + #M.reals
 -- longest: the most that the draws of an order may cost together (ms).
 --: Costs = { fragment = Number, vertex = Number, draw = Number, longest = Number }
 -- `longest` on a card, with much room to what a kernel allows, as a measurement can be off; and on a driver that calculates
--- on the processor, which nothing resets, so that only the time until its process is ended counts.
-M.ON_CARD, M.ON_PROCESSOR = 50, 2000
+-- on the processor, which nothing resets: none, and whoever fills orders there follows how long they take (model.card_drawer).
+M.ON_CARD, M.ON_PROCESSOR = 50, 1e12
 -- count: of vertices. w, h: of the scissor rectangle. At its edges, whole blocks of 2x2 are calculated.
 function M.cost(costs, count, w, h)
 	--: is(costs, Costs); is(count, Number); is(w, Number); is(h, Number)

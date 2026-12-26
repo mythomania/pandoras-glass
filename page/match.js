@@ -58,6 +58,9 @@ function write(node, text) {
 		while (same < most - from && before[before.length - 1 - same] === text[text.length - 1 - same]) same++;
 		if (/[\uDC00-\uDFFF]/.test(before[before.length - same] ?? "")) same--;
 		const to = before.length - same, inserted = text.slice(from, text.length - same), top = node.scrollTop;
+		const { selectionStart, selectionEnd, selectionDirection } = node;
+		/** The place in the new text. @param {number} at */
+		const moved = (at) => at <= from ? at : at >= to ? at + text.length - before.length : from + inserted.length;
 		/** Nobody has typed this. @param {Event} e */
 		const hush = (e) => e.stopImmediatePropagation();
 		addEventListener("input", hush, { capture: true });
@@ -66,6 +69,7 @@ function write(node, text) {
 		document.execCommand(inserted === "" ? "delete" : "insertText", false, inserted);
 		removeEventListener("input", hush, { capture: true });
 		removeEventListener("beforeinput", hush, { capture: true });
+		node.setSelectionRange(moved(selectionStart), moved(selectionEnd), selectionDirection);
 		node.scrollTop = top;
 	}
 	if (node.value !== text) node.value = text;

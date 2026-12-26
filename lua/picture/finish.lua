@@ -1,11 +1,6 @@
 -- The last steps from a picture as it's stored to one that can be drawn: smaller, its colors for the screen, times its alpha, and turned.
 -- Here and not where it's decoded, since Lua is slow there. A picture can be large, so all of it goes on for a while and then again.
 --
---   spread(way, w, h) -> where the pixels of a picture of w x h go when it's turned: first, right, down: pixel x, y goes to
---     first + x * right + y * down. way: 1 to 8, as EXIF counts how it's stored
---   as_stored(way, w, h, part) -> where a part as it's seen is in the picture as it's stored, which has w x h
---   grid(way, w, h, step_x, step_y) -> x, y: where blocks of this size, counted from the stored picture's first pixel, begin in the picture as it's seen: each a Step
---     Step: every: how far apart they are; first: where the first one begins, less than `every`
 --   finish(from, alpha, count, change, to, at, right, is_stored): from: count pixels in a row (as bind.memory's UInt32s, 0xAARRGGBB, not
 --     premultiplied). They go to `to`, premultiplied, the first one to at and each next one `right` further. alpha: their alpha
 --     from another picture, or nil. change: of picture.colors, or nil. is_stored (optional): not premultiplied and no color changed
@@ -18,42 +13,6 @@ local memories = require("bind.memory")
 
 local floor, min = math.floor, math.min
 
--- For each way: whether x becomes y, and whether x and y begin at the other end.
-local WAYS = { { false, false, false }, { false, true, false }, { false, true, true }, { false, false, true },
-	{ true, false, false }, { true, false, true }, { true, true, true }, { true, true, false } }
-
-local function spread(way, w, h)
-	--: is(way, Number)
-	--: is(w, Number)
-	--: is(h, Number)
-	local one = WAYS[way] or { false, false, false }
-	local swaps, from_right, from_bottom = one[1], one[2], one[3]
-	local right, down = swaps and h or 1, swaps and 1 or w
-	local first = (from_right and (w - 1) * right or 0) + (from_bottom and (h - 1) * down or 0)
-	return first, from_right and -right or right, from_bottom and -down or down
-end
---: is_function(spread, { Number, Number, Number }, { Number, Number, Number })
-
---: Area = { x = Number, y = Number, width = Number, height = Number }
---: Step = { every = Number, first = Number }
-
-local function as_stored(way, w, h, part)
-	--: is(way, Number); is(w, Number); is(h, Number); is(part, Area)
-	local _, right, down = spread(way, w, h)
-	local x, y, wide, high = part.x, part.y, part.width, part.height
-	if way > 4 then x, y, wide, high = y, x, high, wide end
-	return { x = right > 0 and x or w - x - wide, y = down > 0 and y or h - y - high, width = wide, height = high }
-end
---: is_function(as_stored, { Number, Number, Number, Area }, { Area })
-
-local function grid(way, w, h, step_x, step_y)
-	--: is(way, Number); is(w, Number); is(h, Number); is(step_x, Number); is(step_y, Number)
-	local _, right, down = spread(way, w, h)
-	local x, y = { every = step_x, first = right > 0 and 0 or w % step_x }, { every = step_y, first = down > 0 and 0 or h % step_y } --: is(x, Step); is(y, Step)
-	if way > 4 then return y, x end
-	return x, y
-end
---: is_function(grid, { Number, Number, Number, Number, Number }, { Step, Step })
 
 local function finish(from, alpha, count, change, to, at, right, is_stored)
 	--: is(is_stored, Optional(Boolean))
@@ -168,4 +127,4 @@ local function reducer(memory, w, h, to_w, to_h)
 	return setmetatable({ w = w, h = h, to_w = to_w, to_h = to_h, y = 0, to_y = 0, sums = memory.Doubles(to_w * 4), px = memory.UInt32s(to_w * to_h) }, Reducer)
 end
 
-return { spread = spread, as_stored = as_stored, grid = grid, finish = finish, is_mixed = is_mixed, reducer = reducer }
+return { finish = finish, is_mixed = is_mixed, reducer = reducer }

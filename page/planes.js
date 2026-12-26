@@ -3,7 +3,7 @@
 import * as changes from "./things/changes.js";
 import { plane_style } from "./ui/markup.js";
 import { origin } from "./match.js";
-import { Tiles } from "./tiles.js";
+import { Part, Tiles } from "./tiles.js";
 /** @import { Key, Press } from "./ui/control.js" */
 /** @import { At } from "./ui/place.js" */
 /** @import { Kept } from "./ui/kept.js" */
@@ -46,7 +46,7 @@ export class Planes {
 	#kept;
 	#soon;
 	// at: where it was when it was as wide as that.
-	/** @type {Map<HTMLElement, { reader: changes.Reader, style: string, at: Place | undefined, wide: number, tiles: Tiles | undefined }>} */
+	/** @type {Map<HTMLElement, { reader: changes.Reader, style: string, at: Place | undefined, wide: number, tiles: Tiles | Part | undefined }>} */
 	#all = new Map();
 	#sizes;
 	#pictures;
@@ -109,7 +109,7 @@ export class Planes {
 		const { stepped, share } = this.#pictures, of = el.picture === undefined ? undefined : stepped?.(el.picture);
 		if (known.tiles?.of !== of) {
 			known.tiles?.stop();
-			known.tiles = of && new Tiles(of, share);
+			known.tiles = of && ("address" in of ? new Part(of) : new Tiles(of, share));
 		}
 		changes.reading(known.reader, () => (plane.changes.read("wanted"), plane.follow(el), of?.changes.read(""), of && share(), true));
 		if (known.style !== style) node.style.cssText = known.style = style;
@@ -234,7 +234,7 @@ export function listen_to_planes(root, signal, settle) {
 		const el = plane_at(node)?.el, [x, y] = inside(node, e);
 		if (!el) return;
 		stand(node, el);
-		el.plane.is(el).drag?.({ x, y, w: node.clientWidth, h: node.clientHeight, start, ends, device: e.pointerType });
+		el.plane.is(el).drag?.({ x, y, w: node.clientWidth, h: node.clientHeight, start, ends, ctrl: e.ctrlKey, device: e.pointerType });
 		settle();
 	}
 	// A second finger came, or the browser took the pointer away.

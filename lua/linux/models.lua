@@ -32,11 +32,13 @@ function M.new(o)
 	local card, writer, which = nil, nil, o.which
 	--: is(card, Optional(cards.Card)); is(writer, Optional(card_writers.Writer))
 	local memory = o.card.memory
-	-- The card that draws windows, and the software driver if none does. MODELS_ON in the environment names another, as
-	-- linux.card's choose has it, for trials.
-	local function on(chosen)
-		--: is(chosen, String)
-		return o.card.getenv("MODELS_ON") or chosen ~= "none" and chosen or "software"
+	-- TODO: the card that draws windows (`chosen`), and the software driver if none does. Orders for a model have a
+	-- limit on a card now (gpu.solid), but with it a model of a million triangles is slower on the built-in graphics
+	-- that was tried than on the software driver (docs/models.md). Until that is repaired, always the software driver.
+	-- MODELS_ON in the environment names another, as linux.card's choose has it, for trials.
+	local function on(_)
+		--: is(_, String)
+		return o.card.getenv("MODELS_ON") or "software"
 	end
 	--: is_function(on, { String }, { String })
 	local function started()

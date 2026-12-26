@@ -8,7 +8,7 @@
 --   crop(jpeg, area, head, pause) -> the bytes of the new file. area: { x, y, width, height } as it's stored. head: segments with metadata. The density and the color profile are copied. pause(): called every few ms
 --     Raises an error if the file is damaged
 local bit = require("bit")
-local finishing = require("picture.finish")
+local turned = require("picture.turned")
 local in_jpeg = require("picture.metadata.in_jpeg")
 local memories = require("bind.memory")
 
@@ -180,7 +180,7 @@ return function(memory)
 	local function blocks(size, factor, step) return ceil(samples(size, factor, step) / 8) end
 	--: is_function(blocks, { Number, Number, Number }, { Number })
 	local function hidden(jpeg, area)
-		--: is(jpeg, Jpeg); is(area, finishing.Area)
+		--: is(jpeg, Jpeg); is(area, turned.Area)
 		local most = 0
 		local function count(from, size, all, factor, step)
 			--: is(from, Number); is(size, Number); is(all, Number); is(factor, Number); is(step, Number)
@@ -194,10 +194,10 @@ return function(memory)
 		end
 		return most
 	end
-	--: is_function(hidden, { Jpeg, finishing.Area }, { Number })
+	--: is_function(hidden, { Jpeg, turned.Area }, { Number })
 
 	local function crop(jpeg, area, head, pause)
-		--: is(jpeg, Jpeg); is(area, finishing.Area); is(head, String); is(pause, Function({}, {}))
+		--: is(jpeg, Jpeg); is(area, turned.Area); is(head, String); is(pause, Function({}, {}))
 		local s, components, step_x, step_y = jpeg.bytes, jpeg.components, jpeg.step_x, jpeg.step_y
 		local right, bottom = area.x + area.width, area.y + area.height
 		if area.x % step_x ~= 0 or area.y % step_y ~= 0 or area.x < 0 or area.y < 0 or right > jpeg.width or bottom > jpeg.height or area.width < 1 or area.height < 1 then
@@ -544,7 +544,7 @@ return function(memory)
 		return "\255\216" .. density .. head .. colors .. table.concat(quantizers) .. segment(is_baseline and SOF0 or SOF1, frame) .. segment(DHT, tables)
 			.. segment(SOS, scan_head .. "\0\63\0") .. table.concat(out) .. "\255\217"
 	end
-	--: is_function(crop, { Jpeg, finishing.Area, String, Function({}, {}) }, { String })
+	--: is_function(crop, { Jpeg, turned.Area, String, Function({}, {}) }, { String })
 
 	return { look = look, hidden = hidden, crop = crop }
 end
