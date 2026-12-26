@@ -195,13 +195,17 @@ function M.open(program, first, saved, told, as)
 		noted:wrote("done")
 		if own then program.kept_at_once(own) end
 	end
+	-- A change's text begins with a verb, as in "rename “sea”". What has none here is what an action is called.
+	local PAST = { copy = "Copied", create = "Created", move = "Moved", rename = "Renamed" } --: is(PAST, Map(String, String))
 	local function did(change, why)
 		--: is(change, Optional(Change))
 		--: is(why, String)
 		if change then
 			add_done(change)
 			show_brought(change, true)
-			say("Done: " .. change.text)
+			local verb, rest = change.text:match("^(%l+)( .+)$")
+			local past = verb and PAST[verb]
+			say(past and rest and past .. rest or "Done: " .. change.text)
 		end
 		if why ~= "" then say(why) end
 	end
