@@ -13,6 +13,7 @@
 -- compositor isn't back in time, the window gets a "close" event, with the reason
 -- in `dead`.
 local lists = require("draw.list")
+local placed = require("window.placed")
 local places = require("window.places")
 local popups = require("window.popup")
 local region = require("draw.region")
@@ -32,8 +33,8 @@ local LONGEST, EACH = 10000, 250
 -- If the compositor ends again this soon after a reconnect (ms), this window may be what crashes it, so it doesn't try again.
 local TOO_SOON = 5000
 
--- name: the session's id, as the compositor gave it
---: Named = { name = Optional(String) }
+-- name: the session's id, as the compositor gave it. place: where the window was last, for compositors that have no sessions.
+--: Named = { name = Optional(String), place = Optional(placed.Place) }
 
 -- opts for opening the window again with its current size, title and session.
 local function remembering(opts, w, h, title, named)
@@ -46,7 +47,12 @@ local function remembering(opts, w, h, title, named)
 			named.name = name
 			session.began(name)
 		end
-		like = { id = named.name, began = began }
+		local moved = function(place)
+			--: is(place, placed.Place)
+			named.place = place
+			session.moved(place)
+		end
+		like = { id = named.name, began = began, place = named.place, moved = moved, restored = session.restored }
 	end
 	local again = { title = title, width = w, height = h, min_width = opts.min_width, min_height = opts.min_height, size = nil, fit = opts.fit, session = like, touch = opts.touch,
 		bare = opts.bare, floats = opts.floats }
@@ -279,6 +285,12 @@ function Lasting:own_size() return self.inner:own_size() end
 function Lasting:modifiers() return self.inner:modifiers() end
 --: is_function(Lasting.modifiers, { Lasting }, { Boolean, Boolean, Boolean, Boolean })
 function Lasting:forget() self.inner:forget() end
+function Lasting:tell_place()
+	if not self.lost_at then self.inner:tell_place() end
+end
+function Lasting:go_to()
+	if not self.lost_at then self.inner:go_to() end
+end
 function Lasting:come_forward(token)
 	--: is(token, String)
 	if not self.lost_at then self.inner:come_forward(token) end
@@ -303,7 +315,7 @@ return function(open, system, opts, where)
 	--: is(opts, Options)
 	--: is(where, Optional(Where))
 	local session = opts.session
-	local named = { name = session and session.id }
+	local named = { name = session and session.id, place = session and session.place }
 	--: is(named, Named)
 	local first = remembering(opts, opts.width, opts.height, opts.title, named)
 	first.size = opts.size

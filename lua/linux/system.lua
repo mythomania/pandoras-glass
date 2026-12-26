@@ -358,11 +358,16 @@ return function(opts)
 		if not fd then return told(nil) end
 		opts.c.fcntl_F_SETFL(fd, opts.c.O_NONBLOCK)
 		local pieces, size = {}, 0 --: is(pieces, List(String))
-		local link = streams.link(connect_stream(fd), { got = function(data)
+		local stream = connect_stream(fd)
+		-- At once and not when the stream is next served: Hyprland takes the connection and then does nothing else until it has the question or 5 s are over (0.49).
+		if stream:write(text) ~= #text then
+			stream:close()
+			return told(nil)
+		end
+		streams.link(stream, { got = function(data)
 			size = size + #data
 			if size < MOST_ANSWERED then pieces[#pieces + 1] = data end
 		end, ended = function() told(size < MOST_ANSWERED and size > 0 and table.concat(pieces) or nil) end })
-		link:send(text)
 	end }) or nil
 
 	local function problem_with_window(where)
