@@ -267,7 +267,7 @@ things. Typed, it's written as JSONPath (RFC 9535), as far as that says the same
 somebody else has changed the file come from the text, and nothing here writes a file. It's also why all that isn't changed stays byte by byte: nothing ever writes the whole file from values.
 
 **A language** (`data/language.lua` has the interface; `json.lua`, `yaml.lua`, `toml.lua`, `ini.lua`) knows how it's written, and nothing else does; `data/languages.lua` knows which one a file is in, by its name. A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 stay as they are.
-JSON is read where it's looked at. The others are read whole, into a tree that `data/tree.lua` compares before and after each edit.
+JSON is read where it's looked at. The others are read into a tree that `data/tree.lua` compares before and after each edit; from 32 KB on in parts (see “Large files”). `data/rules.lua` says what a description means for what is there, for the tree and for the text.
 
 - **A new or changed value is written as its neighbors are:** quotes, spaces, one line or several, a comma after the last. If there are none, as the rest of the file.
 - **The result is read again before it counts,** and has to say what was meant and leave all else as it was (as `documents.source` does). If it doesn't, nothing is done, and the reason is said.
@@ -299,11 +299,29 @@ in brackets there. The tree makes a line only once it's asked for (`data/structu
 |---|---|---|---|
 | list of records, first look | 4 ms | 11 ms | 160 ms |
 | change a value, delete, move, undo | 1 to 2 ms | 1 to 2 ms | 1 to 2 ms |
-| look for all mistakes, once asked | 0.24 s | 1.1 s | 18 s |
+| look for all mistakes, in slices of 4 ms | | 1 s | |
 | 17,000 and 68,000 names in one record, a change | 40 to 80 ms | 0.2 to 0.4 s | |
 
-It was compared with the reader before it on random texts and changes, also broken ones: the same. *Missing:* looking for mistakes in slices, and all of this for YAML, TOML and INI, which are still read whole after each change. What does grow with the file: the first reading; a quote or `|` that is opened and not closed, as it changes what all that follows means; problems and conditions in all of it, which are looked
-for in slices, beginning with what is in sight. TOML's `[a.b]` can come in any order, so its headers are kept by their path; YAML's names for values, too. A file opens up to 4 MB now, which is the limit of `everything/open_text.lua`.
+It was compared with the reader before it on random texts and changes, also broken ones: the same. What does grow with the file: the first reading; a quote or `|` that is opened and not closed, as it changes what all that follows means; and looking for errors, which is done in slices of 4 ms, in files of any size. It stops when the text changes and goes on 0.3 s after the last change; until then the last number stays.
+A file opens up to 4 MB now, which is the limit of `everything/open_text.lua`.
+
+**YAML, TOML and INI** (`data/cuts.lua`, `data/split.lua`): a text from 32 KB on is cut in front of entries whose line can't belong to anything above, into parts of 8 KB or more, also inside of a long entry. A part is read when somebody looks at it, up to 8 are kept, and a change reads only its own one again. With 4 MB of each [T]:
+
+| | first reading | change a value | memory besides the text |
+|---|---|---|---|
+| YAML, 98,000 records in a list | 0.2 s | 3 ms | 35 MB |
+| YAML, a pnpm lockfile; Kubernetes | 0.2 s; 0.14 s | 3 ms | 27 MB; 25 MB |
+| TOML, a Cargo.lock | 0.12 s | 3 ms | 26 MB |
+| INI, 30,000 sections | 0.13 s | 1 ms | 38 MB |
+
+It was compared with reading the whole on random texts, edits and typing: the same, except that broken text can be split into entries in another way, and INI refuses a few additions at the end of the file less or more often. *Where the whole is still read after a change,* 0.2 to 0.7 s for each MB:
+
+- YAML with an alias (`*name`), as it means what stands anywhere above; with `%` directives or tabs in the indentation; with a name twice, or lines that begin less far in than others of the same.
+- TOML whose tables of one name stand in several places, as `[a.b]` can come in any order. A Cargo.lock and most settings are in order.
+- One entry of 64 KB or more without any in it that begin on lines of their own, such as a long list in brackets.
+- Once for a change that isn't inside of one entry: the name of a TOML table, or adding and deleting next to a long entry.
+
+Those that can't be cut open as text beyond 450 KB of YAML, 350 KB of TOML and 750 KB of INI, as before; the others up to 4 MB as a tree.
 
 ### What is allowed
 
@@ -323,7 +341,9 @@ Built, in the tree (`data/schemas.lua`, `schema_names.lua`, `description.lua`):
 - **What isn't checked is said** by "Next error" once there is none: `pattern`, `if`, `not`, `multipleOf`, `uniqueItems`, `contains`, `dependencies` and others, and which of several `patternProperties` a name fits. Records with more than 1000 entries aren't compared with what they could be.
 - **What isn't set** is seen with "Show unset fields".
 
-*Missing:* all of this in the text view, as no Helper is shown there yet; offering the names and values that other items of a list have; schemas written in YAML.
+**In the text** the same is a Helper (`data/helping.lua`, for `writing/helper.lua`, as language servers are): problems, with the choices as fixes; names and choices that can be there; and what they are for. To complete, it puts a word in that isn't in the text and reads that, so it works with a bracket, a value or a colon missing, the same way for each format. What the description finds is a doubt, what can't be read is a mistake.
+
+*Missing:* showing it, as the text view has no place for a Helper yet; offering the names and values that other items of a list have; schemas written in YAML.
 
 - **It's a Helper** (`writing.helper`: problems, completing, explaining), so the text control has all of it, too, with the same words.
 
@@ -365,10 +385,10 @@ its name. *Not tried.*
 ### In which order
 
 1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
-   3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked, and then stay known. Comments
-   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (`data/languages.lua` has the sizes: none of JSON that opens at all, 450 KB of YAML, 350 KB of TOML, 750 KB of INI). Then that is said, with "Show as tree". `views` in the settings says it for each format.
+   3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Comments
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (see “Large files”). Then that is said, with "Show as tree". `views` in the settings says it for each format.
 2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
-3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
+3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. Large ones are read in parts, see “Large files”.
 4. **Lists as tables.** Built: `data/records.lua` is a `tables.Table` over a list in the text, for `ui.grid`. A column for each name, in the order in which they come; the first 1000 records are looked through, others add theirs when they're read. A missing field is empty and null is pale; clearing a cell removes the field, and typing `null` writes one. Numbers
    stay as they're written. A record or list in a cell shows how it begins, and Enter goes to it in the tree. Several cells are one edit and one step to undo: 1000 cells in a list of 40,000 records take 0.13 s, 500 cells in 21 KB of YAML 0.03 s, sorting the 40,000 1.5 s in slices [T]. Tried with 8,000 random changes to JSON, YAML, TOML and JSON Lines, each read again. In TOML, a value
    can't take the place of a `[table]` of its own. *Missing:* columns for fields of inner records. **Descriptions** for any file: built in the tree, see “What is allowed”.

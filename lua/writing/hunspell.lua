@@ -82,7 +82,7 @@ function M.helper(options)
 		end, close = function(told)
 			is_old = true
 			return results.later(tools, told, results.nothing)
-		end, complete = nil, find_definitions = nil, find_uses = nil, explain = nil, rename = nil }
+		end, edit = nil, complete = nil, find_definitions = nil, find_uses = nil, explain = nil, rename = nil }
 	end
 	return { open = function(new, told)
 		local go = open_text

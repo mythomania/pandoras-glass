@@ -110,7 +110,7 @@ return function(tools, coloring, view_of, schemas_)
 			local chosen = nil --: is(chosen, Optional(String))
 			for _, one in ipairs({ "text", "tree", "table" }) do if saved.as == one then chosen = one end end
 			local wanted = chosen or view_of(format.id)
-			local is_large = wanted == nil and #text.begun > format.most_bytes
+			local is_large = wanted == nil and format.is_large(text.begun)
 			local is_text = wanted == "text" or is_large
 			if type(saved.scale) == "number" then scale = saved.scale end
 			local opened = nil --: is(opened, Optional(List(String)))
@@ -121,7 +121,7 @@ return function(tools, coloring, view_of, schemas_)
 				opened = all
 			end
 			local function hint() around.say(around.is_derived and "View only" or "View only. " .. (around.key("edit") or around.label("edit")) .. ": edit") end
-			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, say = around.say, key = around.key, opened = opened, only_looked = hint, is_derived = around.is_derived })
+			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, wake = tools.wake, say = around.say, key = around.key, opened = opened, only_looked = hint, is_derived = around.is_derived })
 			local list = structure.list
 			local searched = nil --: is(searched, Optional(fields.Field))
 
@@ -390,7 +390,7 @@ return function(tools, coloring, view_of, schemas_)
 					is_ours = true
 					structure.put(parts, after, kind)
 					is_ours = false
-				end }, changed = function(what) if grid then grid:heard(what) end end })
+				end }, changed = function(what) if grid then grid:heard(what) end end, say = around.say })
 				if not own.is_there() then return false end
 				local edit = around.key("edit")
 				local new = grids.new({ tools = tools, table = own.table(), writes = own.writes, saved = grid_was, say = around.say, view_only = "View only. " .. (edit and "Press " .. edit .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."), open = function(row, column)

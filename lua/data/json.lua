@@ -21,7 +21,7 @@ local pieces = require("text.pieces")
 --: local Edit = language.Edit
 --: local New = language.New
 --: local Part = edits.Part
---: Options = { has_lines = Boolean, is_loose = Boolean }
+--: Options = { has_lines = Boolean, is_loose = Boolean, pause = Optional(Function({}, {})) }
 --: Span = { from = Number, to = Number }
 -- Those of one list or record that go, by key, and between which places they are.
 --: Group = { now = Inside, gone = Set(String), from = Number, to = Number }
@@ -177,6 +177,7 @@ local function step_of(name) return "/" .. name:gsub("~", "~0"):gsub("/", "~1") 
 --: Some = { p = Number, index = Number, most = Number }
 local function read_inside(r, at, key, o, some)
 	--: is(r, Reader); is(at, Number); is(key, String); is(o, Options); is(some, Optional(Some))
+	local pause = o.pause
 	local kind = at == WHOLE and "file" or OPENS[byte_at(r, at + 1) or 0] or "file"
 	local items, entries, names, p, comments_seen = {}, {}, {}, at + 2, false
 	--: is(items, List(Entry)); is(entries, List(Entry)); is(names, Map(String, Number))
@@ -184,6 +185,7 @@ local function read_inside(r, at, key, o, some)
 	local before = nil --: is(before, Optional(Entry))
 	-- What comes after the last one, from where a comment behind it could stand.
 	while true do
+		if pause then pause() end
 		local found = {} --: is(found, List(Span))
 		local start = skip(r, p, found)
 		local c = byte_at(r, start)
@@ -593,18 +595,21 @@ return function(o)
 		local function head() return cut(r, 1, min(r.length, LINE)) end
 		--: is_function(head, {}, { String })
 		local mistakes, is_straight = nil, true --: is(mistakes, Optional(List(language.Mistake)))
-		local function find_mistakes()
+		local function find_mistakes(pause)
+			--: is(pause, Optional(Function({}, {})))
 			local there = mistakes
 			if there then return there end
 			local found = {} --: is(found, List(language.Mistake))
-			is_straight = look(r, WHOLE, r.length, "", o, known, found)
-			mistakes = found
+			-- Others read in between, so it has its own place in the text.
+			local own = pause and { has_lines = o.has_lines, is_loose = o.is_loose, pause = pause } or o --: is(own, Options)
+			local so = look(pause and reader(content) or r, WHOLE, r.length, "", own, known, found)
+			mistakes, is_straight = found, so
 			return found
 		end
-		--: is_function(find_mistakes, {}, { List(language.Mistake) })
+		--: is_function(find_mistakes, { Optional(Function({}, {})) }, { List(language.Mistake) })
 		if before then mistakes = carried(r, inside, known, before) end
 		local doc = nil --: is(doc, Optional(Doc))
-		local own = { content = content, between = function(from, to) return cut(r, from + 1, to) end, whole = function() return pieces.whole(content) end, inside = inside, around = around, mistakes = find_mistakes, found = function() return is_straight and mistakes or nil end, set = function(entry, source)
+		local own = { content = content, between = function(from, to) return cut(r, from + 1, to) end, whole = function() return pieces.whole(content) end, inside = inside, around = around, mistakes = find_mistakes, apart = function() return read(content, nil) end, found = function() return is_straight and mistakes or nil end, set = function(entry, source)
 			--: is(entry, Entry); is(source, String)
 			local now = above(entry)
 			if not now then return nil, FAILED end
@@ -625,10 +630,10 @@ return function(o)
 			-- What is broken may become several, or something that is less broken, as long as it's that alone.
 			local by, at = #first.inserted - #first.removed, w.lo + first.pos
 			if first.inserted == first.removed then return nil, why end
-			find_mistakes()
+			find_mistakes(nil)
 			local then_ = read(changed(content, w.lo, made), { doc = was, from = at, to = at + #first.removed, by = by })
 			local there = then_.inside(now.at, now.key)
-			if there.is_closed ~= now.is_closed or there.ends ~= now.ends + by or #then_.mistakes() > #find_mistakes() then return nil, why end
+			if there.is_closed ~= now.is_closed or there.ends ~= now.ends + by or #then_.mistakes(nil) > #find_mistakes(nil) then return nil, why end
 			local new = there.entry(entry.index)
 			return { parts = { { pos = at, removed = first.removed, inserted = first.inserted } }, key = new and new.key, after = new and new.value_from or now.at, lost = 0 }, nil
 		end, set_all = function(all)

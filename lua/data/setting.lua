@@ -100,7 +100,7 @@ function M.differences(spoken, before, after)
 	--: is(spoken, Language); is(before, String); is(after, String)
 	local a, b = language.read_text(spoken, before:find("%S") and before or "{}"), language.read_text(spoken, after:find("%S") and after or "{}")
 	local from, to = top_of(a), top_of(b)
-	if not from or not to or #a.mistakes() > 0 or #b.mistakes() > 0 then return nil end
+	if not from or not to or #a.mistakes(nil) > 0 or #b.mistakes(nil) > 0 then return nil end
 	local out = {} --: is(out, List(Difference))
 	-- x: nil if there was no such record.
 	local function compare(x, y, names)
