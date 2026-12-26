@@ -53,3 +53,16 @@ dies and is started again all the time is "running" whenever one looks, so its s
 - `Computer` can be turned off. `PowerSupply` is only looked at, and can be handed to anybody.
 - What takes up the space on a disk is asked of a `Folder`, so it works for a server's too.
 - Passwords: `Secrets` lists names. What is secret is told only by `read_secret` of one, in a field that no watcher is shown.
+
+## What the impls showed
+
+- **Screens.** Two desktops know in different ways whether somebody else has rearranged the screens: wlroots by a number that changes each time, Mutter by one that only
+  changes with the screens that there are. The interface promises it, so Mutter's impl compares the arrangement itself. Mutter wants a main screen, which no other
+  desktop has; it stays the one it is and isn't in the interface. A screen that is asleep is still "shown": that it's dark isn't told.
+- **Sound.** A volume is one number. That one side is louder than the other is kept, but can't be asked or changed. WirePlumber's own program makes both sides
+  the same when it sets a volume, so the impl sets each channel.
+- **A screen's light.** `ddcutil` speaks to three or more monitors at the same time when it looks for them, which can crash a graphics card. So what is on a cable is
+  read from the kernel, and one monitor after the other is spoken to.
+- **Notifications.** On a desktop, the program that shows them says what became of each. A push service only says that it has passed it on, so a reaction can be
+  "handed on", with a way to take it back. That something was seen on another device is told only by such a service.
+- **Secrets.** Notes about a secret are asked for one by one, as KeePass's program needs a run for each; a list has only names.
