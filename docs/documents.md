@@ -136,7 +136,8 @@ chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one 
 
 - **Drawing.** In a window, the cells in sight are one drawing, and only what is typed into or has a thing in it is an element. Glide had an element for each: "Once you need to load/unload hundreds of DOM elements per frame nothing can save you"
   ([R](https://github.com/glideapps/glide-data-grid)). In a page it's a `table` with the rows and columns around what is in sight.
-- **Scrolling** holds on to a row and a column. All rows have one height, a line of text. The thumb goes by the part of the whole that the source says. A browser can't show an element higher than about 33 million pixels, and those who recalculated the scroll
+- **Scrolling** holds on to a row and a column. Rows can differ in height (`rows.ht`, wrapped texts), and nobody goes through those before to know where one is: heights are only added up for the up to 800 rows that are here, and where these are in the whole is
+  a part of the whole, by rows, as the source says. So a jump is as quick as with one height, and the thumb is off by as much as the rows before differ. A wrapped text is as high as its lines in the width that its column has; that is only measured for rows that are here. The thumb goes by the part of the whole that the source says. A browser can't show an element higher than about 33 million pixels, and those who recalculated the scroll
   position beyond that write "it will never feel natural" ([R](https://deephaven.io/blog/2022/01/24/displaying-a-quadrillion-rows/)). So a page of more than 500,000 rows has a bar of ours. *Not tried.*
 - **Too long for its cell:** a text goes on over empty cells beside it, as titles in sheets rely on that; else it's cut. A number or a date is never cut, as a part of it is another one: it shows as "####", or with fewer digits behind the point where a sheet doesn't say how it's to be written, as spreadsheets do. The active cell shows all of it.
 - **Widths** are those that the file says, or by the names and the first rows read, up to 40 letters. A column gets wider if what comes needs it, as a number that is cut is another number, and never narrower by itself. By hand at the edge of a column's name; a double click fits it to what is in sight. They belong to the window, not to the file.
@@ -182,7 +183,7 @@ What is copied and pasted in the same table stays the kind that it was. *Not bui
 Shown: formats of numbers (digits, thousands, percent, currencies, dates, negative ones), colors of the ground and the letters, bold, slanted, the edge it stands at, merged cells, widths, hidden rows and columns (as a line where they are; they can be shown), what stays in sight.
 A dark look keeps a cell's own color and picks letters that can be read on it.
 
-**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes, heights of rows; groups that fold; fractions as such. They stay in the
+**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes; groups that fold; fractions as such. They stay in the
 file untouched. Also not there: adding, removing and moving columns, joining tables, sums by group in the window.
 
 ### Small, in a folder

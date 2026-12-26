@@ -156,6 +156,29 @@ local function laid_in(known, m, text, is_bold, most)
 end
 --: is_function(laid_in, { Laid, Measures, String, Boolean, Optional(Number) }, { layouts.Layout })
 
+-- A text in as many lines as it needs in this width.
+local function wrapped_in(known, m, text, is_bold, side, width)
+	--: is(known, Laid); is(m, Measures); is(text, String); is(is_bold, Boolean); is(side, String); is(width, Number)
+	width = max(1, floor(width))
+	local name = ("w%s %s %d "):format(is_bold and "b" or "r", side, width) .. text
+	local layout = known.by[name]
+	if not layout then
+		if known.count > MOST_LAID then known.by, known.count = {}, 0 end
+		local own = is_bold and m.bold or m.style
+		layout = layouts.new(text, { fonts = own.fonts, size = own.size, align = side == "middle" and "center" or side == "end" and "right" or nil })
+		layout:set_width(width, width)
+		known.by[name], known.count = layout, known.count + 1
+	end
+	return layout
+end
+--: is_function(wrapped_in, { Laid, Measures, String, Boolean, String, Number }, { layouts.Layout })
+local function wrappable(text)
+	--: is(text, String)
+	if #text > 4000 then text = text:sub(1, 4000):gsub("[\192-\255][\128-\191]*$", "") end
+	return (text:gsub("\r\n?", "\n"):gsub("[%z\1-\9\11-\31]", " "))
+end
+--: is_function(wrappable, { String }, { String })
+
 -- One line: what is behind a line end is only seen where there is room for it.
 local function one_line(text)
 	--: is(text, String)
@@ -221,6 +244,16 @@ end
 --: is_function(fitted, { Laid, Measures, Optional(tables.Value), Optional(tables.Look), String, Boolean, Number }, { layouts.Layout })
 
 -- What is in a cell of w by h.
+-- How far below the upper edge of a cell a text of a height begins.
+local function down_in(m, look, h, high)
+	--: is(m, Measures); is(look, Optional(tables.Look)); is(h, Number); is(high, Number)
+	if h <= m.line then return (h - high) / 2 end
+	local upright = look and look.upright
+	-- What doesn't fit is seen from its beginning.
+	return high > h - m.pad and m.pad or upright == "top" and m.pad or upright == "middle" and (h - high) / 2 or h - high - m.pad
+end
+--: is_function(down_in, { Measures, Optional(tables.Look), Number, Number }, { Number })
+
 local function draw_value(list, known, m, colors, value, look, column, text, x, y, w, h, room)
 	--: is(list, display.DisplayList); is(known, Laid); is(m, Measures); is(colors, Colors); is(value, Optional(tables.Value)); is(look, Optional(tables.Look)); is(column, tables.Column); is(text, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(room, Number)
 	local side, is_bold = side_of(value, look, column), look ~= nil and look.is_bold == true
@@ -236,7 +269,16 @@ local function draw_value(list, known, m, colors, value, look, column, text, x, 
 	end
 	local is_old = look ~= nil and look.is_old == true
 	if is_old then color = thin(color, 0.6) end
-	draw_text(list, layout, at, y + h / 2 + m.base - base_of(layout), color, is_old or look ~= nil and look.is_slanted == true, is_bold and m.again or 0)
+	if h < m.line * 0.6 then return end
+	if look and look.is_wrapped and not is_measured(value, column) then
+		local whole = wrapped_in(known, m, wrappable(text), is_bold, side, w - 2 * m.gap)
+		local own, top = display.new(), y + down_in(m, look, h, whole.height)
+		draw_text(own, whole, x + m.gap, top, color, is_old or look.is_slanted == true, is_bold and m.again or 0)
+		if top + whole.height <= y + h then return list:group(own, {}) end
+		return list:group(own, { cut = { x = x, y = y, w = w, h = h } })
+	end
+	local line_high = 2 * (m.line / 2 - m.pad)
+	draw_text(list, layout, at, y + down_in(m, look, h, line_high) + line_high / 2 + m.base - base_of(layout), color, is_old or look ~= nil and look.is_slanted == true, is_bold and m.again or 0)
 end
 --: is_function(draw_value, { display.DisplayList, Laid, Measures, Colors, Optional(tables.Value), Optional(tables.Look), tables.Column, String, Number, Number, Number, Number, Number }, {})
 
@@ -323,13 +365,14 @@ local function draw_numbers(self, list, region)
 	list:fill(0, 0, region.w, region.h, thin(colors.ink, 0.045))
 	for _, one in ipairs(region.rows) do
 		local y, number = one.y * m.line - region.dy, one.line.row.number
-		if grid:is_row_chosen(one.line) then list:fill(0, y, region.w, m.line, thin(colors.accent, 0.16)) end
-		if number then
+		local high = one.h * m.line
+		if grid:is_row_chosen(one.line) then list:fill(0, y, region.w, high, thin(colors.accent, 0.16)) end
+		if number and high >= m.line * 0.6 then
 			local layout = laid_in(self.laid, m, ("%d"):format(number), false, nil)
-			list:text(layout, self.is_rtl and m.gap or region.w - m.gap - layout.width, y + m.line / 2 + m.base - base_of(layout), thin(colors.ink, 0.5))
+			list:text(layout, self.is_rtl and m.gap or region.w - m.gap - layout.width, y + high / 2 + m.base - base_of(layout), thin(colors.ink, 0.5))
 		end
 		local mark = mark_of(one.line.row, colors)
-		if mark then list:fill(self.is_rtl and 0 or region.w - 4, y, 3, m.line - 1, mark) end
+		if mark then list:fill(self.is_rtl and 0 or region.w - 4, y, 3, high - 1, mark) end
 		if one.line.is_after_hidden then list:fill(0, y - 1, region.w, 2, thin(colors.ink, 0.4)) end
 	end
 	list:fill(self.is_rtl and 0 or region.w - 1, 0, 1, region.h, thin(colors.ink, 0.2))
@@ -366,19 +409,19 @@ local function draw_cells(self, list, region, is_focused)
 	local active, box = seen.active, nil
 	--: is(box, Optional(Function({}, {})))
 	for _, row in ipairs(region.rows) do
-		local y, line = row.y * m.line - region.dy, row.line
+		local y, line, high = row.y * m.line - region.dy, row.line, row.h * m.line
 		local open = {}
 		--: is(open, Set(Number))
 		for i, one in ipairs(region.columns) do
 			local x, w = place_of(self, one, region)
-			local h, index = m.line, one.index
+			local h, index = high, one.index
 			local top, from = y, line
 			local name = (line.row.number or "") .. " " .. index
 			local area = areas.at[name]
 			if areas.parts[name] and not area then continue end
 			if area then
 				local first = line.row.number or 0
-				h, top = (area.to_number - area.from_number + 1) * m.line, y - (first - area.from_number) * m.line
+				if area.to_number > area.from_number then h, top = grid:span_high(area.from_number, area.to_number + 1) * m.line, y - grid:span_high(area.from_number, first) * m.line end
 				x = x - pixels(m, offsets[index] or 0) + pixels(m, offsets[area.from_column] or 0)
 				w = pixels(m, offsets[area.to_column + 1] or 0) - pixels(m, offsets[area.from_column] or 0)
 				index = area.from_column
@@ -390,7 +433,7 @@ local function draw_cells(self, list, region, is_focused)
 			if grid:is_chosen(line, one.index) then list:fill(place(x, w), top, w, h, thin(colors.accent, 0.16)) end
 			-- A text goes on over the empty cells behind it.
 			local room = w
-			if text ~= "" and area == nil and side_of(value, look, one.column) == "start" and not is_measured(value, one.column) then
+			if text ~= "" and area == nil and side_of(value, look, one.column) == "start" and not is_measured(value, one.column) and not (look and look.is_wrapped) then
 				local wide = laid_in(self.laid, m, one_line(text), look ~= nil and look.is_bold == true, nil).width + 2 * m.gap
 				for k = i + 1, #region.columns do
 					local other = region.columns[k]
@@ -414,7 +457,8 @@ local function draw_cells(self, list, region, is_focused)
 			end
 			if active and active.key == line.row.key and active.column == one.index then
 				local whole = tables.text(tables.given(value))
-				local is_cut = text ~= "" and (laid_in(self.laid, m, one_line(text), look ~= nil and look.is_bold == true, nil).width + 2 * m.gap > room or whole:find("[\r\n]") ~= nil)
+				local is_wrapped = look ~= nil and look.is_wrapped == true and not is_measured(value, one.column)
+				local is_cut = text ~= "" and is_wrapped and look ~= nil and wrapped_in(self.laid, m, wrappable(text), look.is_bold == true, side_of(value, look, one.column), w - 2 * m.gap).height > h or text ~= "" and not is_wrapped and (laid_in(self.laid, m, one_line(text), look ~= nil and look.is_bold == true, nil).width + 2 * m.gap > room or whole:find("[\r\n]") ~= nil)
 				box = function()
 					local wide, high = w, h
 					if is_cut then
@@ -435,9 +479,9 @@ local function draw_cells(self, list, region, is_focused)
 		end
 		local mark, unsaved = mark_of(line.row, colors), line.row.unsaved
 		if unsaved and mark then
-			if unsaved.is == "removed" then list:fill(0, y + floor(m.line / 2), region.w, 1, thin(colors.ink, 0.6)) end
+			if unsaved.is == "removed" then list:fill(0, y + floor(high / 2), region.w, 1, thin(colors.ink, 0.6)) end
 			-- Where rows have no numbers, it's said at the edge.
-			if self.gutter == 0 and region.dx == 0 then list:fill(self.is_rtl and region.w - 3 or 0, y, 3, m.line - 1, mark) end
+			if self.gutter == 0 and region.dx == 0 then list:fill(self.is_rtl and region.w - 3 or 0, y, 3, high - 1, mark) end
 		end
 		if line.is_after_hidden then list:fill(0, y - 1, region.w, 1, thin(colors.ink, 0.3)) end
 	end
@@ -468,6 +512,27 @@ end
 
 -- Its element -----------------------------------------------------------------------------------------------------------------------
 
+-- As the file says, or as what is wrapped in it needs. In whole pixels, so that lines between rows look the same.
+local function high_of(self, line)
+	--: is(self, Shown); is(line, grids.Line)
+	local row, m, grid = line.row, self.measures, self.grid
+	local out, looks, areas = row.high or 1, row.looks, grid.shape.merged
+	if looks and not row.is_high_fixed then
+		for i, look in ipairs(looks) do
+			local index = line.first + i - 1
+			local w, text = (grid.offsets[index + 1] or 0) - (grid.offsets[index] or 0), look.is_wrapped and grids.text_of(row, index, line.first) or ""
+			-- A short text without line ends is in one line anyway.
+			if text ~= "" and w > 0 and (#text > w * 0.6 or text:find("\n", 1, true)) and not is_measured(row.values[i], grid.table.columns[index] or { id = "", name = "" }) then
+				local is_merged, number = false, row.number or 0
+				for _, one in ipairs(areas) do is_merged = is_merged or number >= one.from_number and number <= one.to_number and index >= one.from_column and index <= one.to_column end
+				if not is_merged then out = max(out, (wrapped_in(self.laid, m, wrappable(text), look.is_bold == true, side_of(row.values[i], look, grid.table.columns[index] or { id = "", name = "" }), pixels(m, w) - 2 * m.gap).height + 2 * m.pad) / m.line) end
+			end
+		end
+	end
+	return max(1, floor(out * m.line + 0.5)) / m.line
+end
+--: is_function(high_of, { Shown, grids.Line }, { Number })
+
 function M.new(grid, options)
 	--: is(grid, grids.Grid); is(options, Options)
 	local own, laid = measures(options.person, options.small or SIZE, options.small ~= nil), { by = {}, count = 0 }
@@ -478,6 +543,8 @@ function M.new(grid, options)
 	--: is(self.typed, Optional(grids.Typed)); is(self.field, Optional(fields.Field)); is(self.typed_at, Optional(Box)); is(self.typed_arrange, Optional(elements.Arrange))
 	--: is(self.regions, List(Region)); is(self.draws, List(elements.Draw)); is(self.seen, Optional(grids.Seen)); is(self.laid, Laid); is(self.is, Optional(controls.Is)); is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.arrange, Optional(elements.Arrange)); is(self.menu, Optional(Function({ controls.Press }, {})))
 	--: is(self.resizing, Optional(Number)); is(self.dragging, Optional(timers.Timer)); is(self.finger, Optional(controls.Pointing)); is(self.sizing, Optional(timers.Timer)); is(self.searched, searching.Searched)
+	grid.high = function(line) return high_of(self, line) end
+	grid:stack()
 	return self
 end
 
@@ -509,7 +576,7 @@ local function lay_out(self)
 		m.head = has_names and m.line or 0
 	end
 	local w, h = room_of(self)
-	local held_w, held_h = min(w, pixels(m, seen.fixed_letters)), min(h, seen.fixed_rows * m.line)
+	local held_w, held_h = min(w, pixels(m, seen.fixed_letters)), min(h, seen.fixed_high * m.line)
 	local fixed, moving, held, others = {}, {}, {}, {}
 	--: is(fixed, List(grids.SeenColumn)); is(moving, List(grids.SeenColumn)); is(held, List(grids.SeenRow)); is(others, List(grids.SeenRow))
 	for _, one in ipairs(seen.columns) do if one.is_fixed then fixed[#fixed + 1] = one else moving[#moving + 1] = one end end
@@ -557,7 +624,7 @@ local function arranged(self)
 		widths = function() return 12 * self.measures.letter, 80 * self.measures.letter end,
 		place = function(children, room)
 			--: is(children, elements.Items); is(room, elements.Room)
-			local all = self.measures.head + max(1, self.grid.count or #self.grid.lines) * self.measures.line + 1 + dresses.BAR
+			local all = self.measures.head + max(1, (self.grid.count or #self.grid.lines) - #self.grid.lines + (self.grid.tops[#self.grid.lines + 1] or 0)) * self.measures.line + 1 + dresses.BAR
 			local h = self.grows and min(all, room.h or all) or room.h or all
 			has_room(self, room.w, h)
 			for i = 1, children.count do
@@ -635,13 +702,15 @@ local function typed_of(self)
 	for _, one in ipairs(seen.columns) do if one.index == typed.column then column = one end end
 	for _, region in ipairs(self.regions) do
 		if region.what ~= "cells" or not column then continue end
-		local is_in, y = false, nil
+		local is_in, y, high = false, nil, m.line
 		--: is(y, Optional(Number))
 		for _, one in ipairs(region.columns) do is_in = is_in or one == column end
-		for _, one in ipairs(region.rows) do if one.line.row.key == typed.key then y = one.y * m.line - region.dy + region.y end end
+		for _, one in ipairs(region.rows) do if one.line.row.key == typed.key then y, high = one.y * m.line - region.dy + region.y, one.h * m.line end end
 		if is_in and y then
 			local x, w = place_of(self, column, region)
-			local at = { x = region.x + x, y = y, w = w, h = m.line, wanted = 0, most = max(w, self.w - self.gutter) } --: is(at, Box)
+			local looks = typed.row.looks
+			local look = looks and looks[typed.column - typed.first + 1]
+			local at = { x = region.x + x, y = y, w = w, h = high, wanted = 0, most = look and look.is_wrapped and w or max(w, self.w - self.gutter) } --: is(at, Box)
 			self.typed_at = at
 		end
 	end
@@ -874,7 +943,7 @@ local function make(self)
 	--: is(places, List(String))
 	for i, one in ipairs(self.regions) do places[i] = ("%g %g %g %g"):format(one.x, one.y, one.w, one.h) end
 	places[#places + 1] = typed and "typed" or ""
-	places[#places + 1] = ("%g %d"):format(self.gutter, self.grows and (grid.count or #grid.lines) or 0)
+	places[#places + 1] = ("%g %g"):format(self.gutter, self.grows and (grid.count or #grid.lines) + (grid.tops[#grid.lines + 1] or 0) or 0)
 	local now = table.concat(places, ",")
 	local is, arrange = self.is or is_of(self), now == self.places and self.arrange or arranged(self)
 	self.places = now

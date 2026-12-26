@@ -14,9 +14,9 @@
 --     first_row_as_names, read_column_as: the same table seen another way, where the file doesn't say which is right. is_first_row_names: how it is now. nil: there's no doubt
 --   Rows: from, to: which part of all rows these are, 0 to 1, or about. is_first, is_last: none is before the first of them, none after the last. They are in the order that was asked for, whatever the place
 --   Row: key: which one it is, until something is changed. at: more than that of each row before it, for the same question; nothing else can be known by it. Always there in Rows. number: what formulas and people call it, nil: nothing. values: those of the columns that were asked for. It is as it was when it was read. looks: for each value how it's shown there,
---     is_hidden: not at all. unsaved: what is another one here than in the file (tables.changed)
+--     high: how high it is, in usual rows; is_high_fixed: also if what is in it needs more. is_hidden: not at all. unsaved: what is another one here than in the file (tables.changed)
 --     values can be private, also the numbers, which have no type of their own for that: nothing here tells one in a `why`, and a wrapper for logs has to leave `values` out as a whole
---   Look: text: the value as the format there writes it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". format: how other values are written there (tables.number_format). is_old: a result that may be another one by now, as something was changed that isn't saved. of_text: a part of the row's text is written so, and not all of it
+--   Look: text: the value as the format there writes it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". upright: where a text stands in a higher row; nil: at its bottom. is_wrapped: goes on in the next line where the column ends. format: how other values are written there (tables.number_format). is_old: a result that may be another one by now, as something was changed that isn't saved. of_text: a part of the row's text is written so, and not all of it
 --   Shape: widths: of columns, in letters. merged: areas shown as one cell, that of their first row and column; rows by their number. rows_in_sight, columns_in_sight: so many of the first ones stay there. hidden: columns. left_out: what the file
 --     has besides that isn't told here
 --   Writes: what takes the changes that somebody makes in a table that they see (ui.grid); each call is one step to undo. nil and why, if it can't be
@@ -58,10 +58,10 @@ local M = {}
 --: Kind = OneOf("text", "number", "boolean", "nothing", "bytes", "integer", "moment", "formula")
 --: Reads = OneOf("number", "moment")
 --: Column = { id = String, name = String, letter = Optional(String), reads = Optional(Reads), is_fixed = Optional(Boolean), holds = Optional(Kind) }
---: Look = { text = Optional(String), fill = Optional(Number), ink = Optional(Number), is_bold = Optional(Boolean), is_slanted = Optional(Boolean), align = Optional(String), format = Optional(String), is_old = Optional(Boolean) }
+--: Look = { text = Optional(String), fill = Optional(Number), ink = Optional(Number), is_bold = Optional(Boolean), is_slanted = Optional(Boolean), align = Optional(String), upright = Optional(OneOf("top", "middle")), is_wrapped = Optional(Boolean), format = Optional(String), is_old = Optional(Boolean) }
 -- columns: those with another value here. others: what somebody else has written there since, by column; it has to be settled before saving.
 --: Unsaved = { is = OneOf("changed", "new", "removed"), columns = Set(Number), others = Map(Number, Value) }
---: Row = { key = results.Key(String), at = Optional(Number), number = Optional(Number), values = List(Value), looks = Optional(List(Look)), is_hidden = Optional(Boolean), unsaved = Optional(Unsaved) }
+--: Row = { key = results.Key(String), at = Optional(Number), number = Optional(Number), values = List(Value), looks = Optional(List(Look)), is_hidden = Optional(Boolean), high = Optional(Number), is_high_fixed = Optional(Boolean), unsaved = Optional(Unsaved) }
 --: Rows = { rows = List(Row), from = Number, to = Number, is_first = Boolean, is_last = Boolean }
 -- key: for "after", "before" and "from". part: for "about".
 --: Place = { is = OneOf("first", "last", "after", "before", "from", "about"), key = Optional(String), part = Optional(Number) }

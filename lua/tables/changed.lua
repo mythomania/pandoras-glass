@@ -92,7 +92,7 @@ local function look_over(self, look, value, is_changed)
 			text, ink = written, color or ink
 		end
 	end
-	return { text = text, fill = look and look.fill, ink = ink, is_bold = look and look.is_bold, is_slanted = look and look.is_slanted, align = look and look.align, format = look and look.format, is_old = is_old or nil }
+	return { text = text, fill = look and look.fill, ink = ink, is_bold = look and look.is_bold, is_slanted = look and look.is_slanted, align = look and look.align, upright = look and look.upright, is_wrapped = look and look.is_wrapped, format = look and look.format, is_old = is_old or nil }
 end
 --: is_function(look_over, { Changed, Optional(tables.Look), Optional(Value), Boolean }, { tables.Look })
 
@@ -119,7 +119,7 @@ local function over(self, source, first)
 		local unsaved = nil
 		--: is(unsaved, Optional(tables.Unsaved))
 		if entry then unsaved = { is = entry.is_removed and "removed" or "changed", columns = columns, others = entry.others } end
-		out = { key = source.key, at = source.at, number = source.number, values = values, looks = looks, is_hidden = source.is_hidden, unsaved = unsaved }
+		out = { key = source.key, at = source.at, number = source.number, values = values, looks = looks, is_hidden = source.is_hidden, high = source.high, is_high_fixed = source.is_high_fixed, unsaved = unsaved }
 	end
 	self.sources[out], self.firsts[out] = source, first
 	return out
