@@ -14,6 +14,7 @@
 --   field:shown() -> a number that changes with each edit; parts that read it are described again
 --   field:ask(): requests the focus; field.asks: true until it has it
 --   field:select(anchor, caret) -> whether these positions exist; if not, nothing changes. field:selection() -> anchor, caret. In bytes, also in web pages
+--   field:show_caret(): scrolls it into view, with some of what is around it, although the field doesn't have the focus; as soon as the field is shown
 --   field:replace_with(text): sets a new text by replacing only the differences, so that the caret keeps its place in the rest
 --     field:become(version): the same with a Version, such as of a long text that was read in parts
 --   field:can_step(is_forth), field:step(is_forth): undo and redo
@@ -85,7 +86,7 @@ function M.new(o, saved)
 	local help = nil
 	--: is(help, Optional(field_help.Help))
 	return setmetatable({ on = on, help = help, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
-		asks = false, worn = worn, finds = finds }, Field)
+		asks = false, sought = false, worn = worn, finds = finds }, Field)
 end
 
 -- nil for a password, which must never be exposed.
@@ -113,6 +114,13 @@ function Field:select(anchor, caret)
 	return true
 end
 --: is_function(Field.select, { Field, Number, Number }, { Boolean })
+
+function Field:show_caret()
+	local worn = self.worn
+	if worn then worn.editor.wants_sight = true else self.sought = true end
+	self:touched()
+end
+--: is_function(Field.show_caret, { Field }, {})
 
 function Field:selection() return self.on.anchor, self.on.caret end
 --: is_function(Field.selection, { Field }, { Number, Number })

@@ -93,13 +93,14 @@ end
 -- text is in the node's list. stamp: of the field when the caret was last scrolled into view.
 -- aside: the column of the base, if it's shown beside this text (text.comparison): where its text begins, where it ends, and where the column of this text begins.
 --: Aside = { left = Number, finish = Number, other = Number }
---: Typing = { slide = Number, aside = Optional(Aside), top = Number, bottom = Number, stamp = Optional(Number) }
+-- across: how far a text whose lines aren't wrapped is scrolled sideways; nil: they are.
+--: Typing = { slide = Number, across = Optional(Number), aside = Optional(Aside), top = Number, bottom = Number, stamp = Optional(Number) }
 
 local function typing_of(node)
 	--: is(node, Node)
 	local typing = node.typing
 	if not typing then
-		typing = { slide = 0, aside = nil, top = 0, bottom = 0, stamp = nil }
+		typing = { slide = 0, across = nil, aside = nil, top = 0, bottom = 0, stamp = nil }
 		--: is(typing, Typing)
 		node.typing = typing
 	end
@@ -469,7 +470,7 @@ local function settle_text(node, el, old)
 	if not old or old.kind ~= "text" then return end
 	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor or el.marks ~= old.marks
 	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors or el.halo ~= old.halo then node.list = nil end
-	if other or el.numbers ~= old.numbers or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection or el.selection_line ~= old.selection_line then
+	if other or el.numbers ~= old.numbers or el.shows ~= old.shows or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection or el.selection_line ~= old.selection_line then
 		node.list = nil
 		if el.editor and el.editor.on.multiline then unfit(node) end
 	end
@@ -658,6 +659,12 @@ local function place_long(node, el, on, w)
 	local aside = { left = gutter, finish = half, other = half + gap } --: is(aside, Aside)
 	typing.aside = is_beside and aside or nil
 	typing.slide = is_beside and -(half + gap + gutter) or -gutter
+	if el.shows and not el.shows.wraps and not on.comparison then
+		typing.across = typing.across or 0
+		typing.slide = typing.across - gutter
+		return on:set_width(nil)
+	end
+	typing.across = nil
 	on:set_width(max(1, is_beside and half - gutter or w - CARET - gutter))
 end
 --: is_function(place_long, { Node, elements.Text, editor.Editor, Number }, {})
@@ -1291,6 +1298,33 @@ local function show(node, y, h)
 	end
 end
 
+-- Scrolls a text whose lines aren't wrapped sideways. How far is known from the lines that are laid out. Returns whether it moved.
+local function slide_to(node, on, across)
+	--: is(node, Node); is(on, editor.Editor); is(across, Number)
+	local typing, widest = typing_of(node), 0 --: is(widest, Number)
+	local before = typing.across
+	if not before then return false end
+	local gutter = before - typing.slide
+	for _, line in ipairs(on.layout.lines) do widest = max(widest, line.x + line.width) end
+	across = max(0, min(across, widest + CARET - (node.w - gutter)))
+	if across == before then return false end
+	typing.across, typing.slide, node.list = across, across - gutter, nil
+	node.hub.stale = true
+	return true
+end
+--: is_function(slide_to, { Node, editor.Editor, Number }, { Boolean })
+-- So that the caret is visible, with some letters beside it.
+local function show_across(node, on)
+	--: is(node, Node); is(on, editor.Editor)
+	local typing, x = typing_of(node), (on:caret_rect())
+	local across = typing.across
+	if not across or not x then return end
+	local room = node.w - (across - typing.slide) - CARET
+	local beside = min(room / 4, 4 * (on.parts and on.parts.letter or 0))
+	slide_to(node, on, max(x + beside - room, min(across, max(0, x - beside))))
+end
+--: is_function(show_across, { Node, editor.Editor }, {})
+
 local function on_stamp(el)
 	--: is(el, elements.Element)
 	if el.kind == "text" then return el.stamp end
@@ -1310,7 +1344,10 @@ local function show_focus(hub)
 			on.wants_sight = false
 			local _, y, h = on:caret_rect()
 			-- With some of what is around it.
-			if y and h then show(long, y - 3 * h, 7 * h) end
+			if y and h then
+				show(long, y - 3 * h, 7 * h)
+				show_across(long, on)
+			end
 		end
 	end
 	if not node then return end
@@ -1321,7 +1358,10 @@ local function show_focus(hub)
 		typing.stamp = stamp
 		if not moved and wanted ~= node.path then return end
 		local _, y, h = on:caret_rect()
-		if y and h then show(node, y, h) end
+		if y and h then
+			show(node, y, h)
+			if on.on.multiline then show_across(node, on) end
+		end
 	elseif wanted == node.path then
 		show(node, 0, node.h)
 	end
@@ -1671,8 +1711,9 @@ local function draw_problem(list, kind, x, y, w, color)
 end
 --: is_function(draw_problem, { display.DisplayList, String, Number, Number, Number, Number }, {})
 
--- What is folded, and, while the pointer is over the text, what can be.
-local function draw_folds(list, node, el, on, first, last, left)
+-- What is folded, and, while the pointer is over the text, what can be. inside: for what is within the lines; list: for the signs beside them.
+local function draw_folds(list, inside, node, el, on, first, last, left, gutter)
+	--: is(inside, display.DisplayList); is(gutter, Number)
 	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(on, editor.Editor); is(first, Number); is(last, Number); is(left, Number)
 	local folding, is_over = on.folding, node.hub.hovered == node.path
 	if not folding or not is_over and #folding.folded == 0 then return end
@@ -1681,16 +1722,23 @@ local function draw_folds(list, node, el, on, first, last, left)
 		if one.is_folded then
 			local dots = sign_layout(el.style, "⋯")
 			-- An eighth of the text's color, so that it's seen on any background.
-			list:round_rect(one.x + left, one.y + 1, one.w, one.h - 2, 3, el.color % 0x1000000 + 0x20000000)
-			list:text(dots, one.x + left + (one.w - dots.width) / 2, one.y, el.color, nil, el.halo)
+			inside:round_rect(one.x + left, one.y + 1, one.w, one.h - 2, 3, el.color % 0x1000000 + 0x20000000)
+			inside:text(dots, one.x + left + (one.w - dots.width) / 2, one.y, el.color, nil, el.halo)
 		end
 		if one.is_folded or is_over then
 			local sign = sign_layout(el.style, one.is_folded and "▸" or "▾")
-			list:text(sign, sign_x(el, sign, left), one.top, quiet, nil, el.halo)
+			list:text(sign, sign_x(el, sign, gutter), one.top, quiet, nil, el.halo)
 		end
 	end
 end
---: is_function(draw_folds, { display.DisplayList, Node, elements.Text, editor.Editor, Number, Number, Number }, {})
+--: is_function(draw_folds, { display.DisplayList, display.DisplayList, Node, elements.Text, editor.Editor, Number, Number, Number, Number }, {})
+
+-- For signs that stand for something in the text, such as a space.
+local function dimmed(color)
+	--: is(color, Number)
+	return color % 0x1000000 + 0x70000000
+end
+--: is_function(dimmed, { Number }, { Number })
 
 -- Only draws the lines from node.top to node.bottom, because texts can have any length.
 local function draw_lines(list, node, el, on)
@@ -1701,6 +1749,10 @@ local function draw_lines(list, node, el, on)
 	local layout, typing = on.layout, typing_of(node)
 	local shown = on:visible(max(0, typing.top), max(0, typing.bottom))
 	local left = -typing.slide
+	-- Where the text begins if it isn't scrolled sideways. Then the lines are cut off there.
+	local gutter, beside = left + (typing.across or 0), list
+	if typing.across then list = display.new() end
+	local shows = el.shows
 	local changes, aside = shown.changes, typing.aside
 	local other = aside and aside.other or 0
 	if changes then
@@ -1715,6 +1767,14 @@ local function draw_lines(list, node, el, on)
 		local found = code_colors.found(el.color)
 		for _, r in ipairs(on:found_boxes(shown.first, shown.last)) do list:fill(r.x + left, r.y, r.w, r.h, found) end
 	end
+	if shows and shows.same then
+		local same = code_colors.same(el.color)
+		for _, r in ipairs(on:same_boxes(shown.first, shown.last)) do list:fill(r.x + left, r.y, r.w, r.h, same) end
+	end
+	if shows and shows.guides and not aside then
+		local faint = code_colors.faint(el.color)
+		for _, r in ipairs(on:guides(shown.first, shown.last)) do list:fill(floor(r.x + left), r.y, r.w, r.h, faint) end
+	end
 	fill_selected(list, el, shown.pair, left)
 	fill_selected(list, el, shown.selection, left)
 	local wanted = el.colors
@@ -1728,6 +1788,17 @@ local function draw_lines(list, node, el, on)
 			if el.numbers and line.rstart == 0 and not line.par.is_continued then draw_number(list, el, same.number, aside.left, line.top, line.ascent, el.numbers) end
 		end
 	end
+	if shows and shows.spaces then
+		local quiet = dimmed(el.color)
+		for _, r in ipairs(on:blanks(shown.first, shown.last)) do
+			local y = r.y + r.h / 2
+			if r.is_tab then
+				local to = r.x + left + max(4, r.w - 3)
+				list:stroke({ r.x + left + 2, y, to, y }, 1, quiet)
+				list:stroke({ to - 3, y - 3, to, y, to - 3, y + 3 }, 1, quiet)
+			else list:round_rect(r.x + left + r.w / 2 - 1, y - 1, 2, 2, 1, quiet) end
+		end
+	end
 	for _, r in ipairs(shown.underline) do list:fill(r.x + left, r.y + r.h - 2, r.w, 1, el.color) end
 	for _, r in ipairs(shown.highlight) do list:fill(r.x + left, r.y + r.h - 3, r.w, 2, el.color) end
 	local color = el.caret
@@ -1738,7 +1809,7 @@ local function draw_lines(list, node, el, on)
 		local plus = sign_layout(el.style, "+")
 		for _, r in ipairs(changes.added) do list:text(plus, sign_x(el, plus, left), r.y, el.color, nil, el.halo) end
 	end
-	draw_folds(list, node, el, on, shown.first, shown.last, left)
+	draw_folds(beside, list, node, el, on, shown.first, shown.last, left, gutter)
 	if on.help then
 		local by_kind = code_colors.problems(el.color)
 		for _, one in ipairs(on:problem_marks(shown.first, shown.last)) do
@@ -1746,6 +1817,7 @@ local function draw_lines(list, node, el, on)
 		end
 		for _, one in ipairs(on:folded_problems(shown.first, shown.last)) do draw_problem(list, one.kind, one.mark.x + left, one.mark.y + one.mark.h - 3, one.mark.w, by_kind[one.kind] or el.color) end
 	end
+	if beside ~= list then beside:group(list, { cut = { x = gutter - CARET, y = max(0, typing.top), w = max(0, node.w - gutter + CARET), h = max(0, typing.bottom - max(0, typing.top)), round = 0 } }) end
 	local quiet, parts = el.numbers, on.parts
 	if not quiet or not parts then return end
 	local first, own = layout.lines[shown.first], parts:line_number(on.on.caret)
@@ -1754,7 +1826,7 @@ local function draw_lines(list, node, el, on)
 		local line, before = layout.lines[i], layout.lines[i - 1]
 		if line and not line.par.is_continued and (not before or before.par ~= line.par) and line.rstart == 0 then
 			local is_own = number == own and node.hub.focus == node.path
-			draw_number(list, el, number, left, line.top, line.ascent, is_own and el.color or quiet)
+			draw_number(beside, el, number, gutter, line.top, line.ascent, is_own and el.color or quiet)
 		end
 		local below = layout.lines[i + 1]
 		if below and not below.par.is_continued and line and below.par ~= line.par then number = below.par.skipped > 0 and parts:line_number(below.start) or number + 1 end
@@ -2119,6 +2191,12 @@ function UI:scroll(path, dy, dx)
 	if not node or not seen then return false end
 	local key, offset, x = seen.at.key, seen.at.offset, seen.at.x
 	go_to(node, seen, key, seen.at.index, offset - dy, x and x - (dx or 0) * (self.hub.person.rtl and -1 or 1))
+	if dx and dx ~= 0 then
+		for long in pairs(self.hub.longs) do
+			local on = self.hub.by_path[long.path] == long and lies_inside(long, node) and long_editor(long.el)
+			if on and slide_to(long, on, (typing_of(long).across or 0) + dx) then return true end
+		end
+	end
 	return seen.at.key ~= key or seen.at.offset ~= offset or seen.at.x ~= x
 end
 

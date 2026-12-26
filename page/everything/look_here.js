@@ -181,14 +181,14 @@ export function look_here({ look, computer, share, changed }) {
 const object = (fields) => ({ is: "object", fields: new Map(fields.flatMap(([name, one]) => one === undefined ? [] : [[name, one]])) });
 
 /** As in look.json. @param {Partial} one */
-function partial_json({ colors, opacity, contrast, sizes, help, behind, blur, through, sort, filter, layout }) {
+function partial_json({ colors, opacity, contrast, sizes, help, editor, behind, blur, through, sort, filter, layout }) {
 	/** @param {Map<string, Json> | undefined} all */
 	const some = (all) => all && all.size > 0 ? object([...all]) : undefined;
 	/** What is empty says something here: no filter, where the type has one. @param {Map<string, Json> | undefined} all */
 	const words = (all) => all && object([...all]);
 	return object([
 		["colors", some(new Map([...colors].map(([name, color]) => [name, looks.hex(color % 2 ** 24 + 0xff000000)])))],
-		["opacity", some(opacity)], ["contrast", some(contrast)], ...sizes, ["help", some(help)],
+		["opacity", some(opacity)], ["contrast", some(contrast)], ...sizes, ["help", some(help)], ["editor", some(editor)],
 		["behind", behind], ["blur", blur], ["through", through], ["sort", words(sort)], ["filter", words(filter)], ["layout", words(layout)],
 	]);
 }

@@ -340,8 +340,8 @@ return function(o)
 				below[#below + 1] = { kind = "button", key = key, look = sheet.choice, text = text, off = off, press = press }
 			end
 			if deletes then
-				-- First, so that a second click on "Delete matches…" deletes nothing.
-				button("keep", "Cancel", is_applying, function() set_deletes(false) end)
+				-- First, so that a second click on "Delete matches…" deletes nothing. It has the same key, so that it gets the keyboard focus from there.
+				button("delete", "Cancel", is_applying, function() set_deletes(false) end)
 				button("apply", "Delete matches", not can_apply(), apply)
 			else
 				if replaces() then button("apply", "Replace", not can_apply(), apply) else button("delete", around.label("delete_matches"), not is_ready(), function() set_deletes(true) end) end

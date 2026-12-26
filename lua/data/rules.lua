@@ -66,17 +66,24 @@ function M.new(spoken, description)
 		return #all > 0 and "Missing: " .. table.concat(all, ", ") .. "." or nil
 	end
 	--: is_function(missing, { Doc, Entry, Optional(Type) }, { Optional(String) })
-	local function said(now, inside, within, one)
+	-- Its type, what it's for, and what only the description finds wrong with it.
+	local function judged(now, inside, within, one)
 		--: is(now, Doc); is(inside, Inside); is(within, Optional(Type)); is(one, Entry)
-		local why, name = one.why, one.name
-		if not within or one.kind == "comment" then return nil, nil, why end
+		local why, name = nil, one.name --: is(why, Optional(String))
+		if not within or one.kind == "comment" then return nil, nil, nil end
 		local own_type, about = child(inside, within, name)
 		-- "$schema" and YAML's "<<" are about the file itself.
-		if not why and name ~= "$schema" and name ~= "<<" then
-			if not own_type then why = "Unknown name."
+		if name ~= "$schema" and name ~= "<<" then
+			if not own_type then why = not one.why and "Unknown name." or nil
 			elseif one.kind ~= "mistake" and one.kind ~= "same" then why = descriptions.wrong(own_type, one.kind, language.holds_others(one) and "" or (spoken.typed_of(now, one))) or missing(now, one, own_type) end
 		end
 		return own_type, about, why
+	end
+	--: is_function(judged, { Doc, Inside, Optional(Type), Entry }, { Optional(Type), Optional(String), Optional(String) })
+	local function said(now, inside, within, one)
+		--: is(now, Doc); is(inside, Inside); is(within, Optional(Type)); is(one, Entry)
+		local own_type, about, why = judged(now, inside, within, one)
+		return own_type, about, why and one.why and why .. " " .. one.why or why or one.why
 	end
 	--: is_function(said, { Doc, Inside, Optional(Type), Entry }, { Optional(Type), Optional(String), Optional(String) })
 	-- What only the description finds wrong, in all that is in one.
@@ -88,8 +95,8 @@ function M.new(spoken, description)
 			pause()
 			local one = inside.item(i)
 			if not one or one.kind == "comment" then continue end
-			local own_type, _, why = said(now, inside, within, one)
-			if why and not one.why then out[#out + 1] = { at = one.value_from, why = why, entry = one, type = own_type } end
+			local own_type, _, why = judged(now, inside, within, one)
+			if why then out[#out + 1] = { at = one.value_from, why = why, entry = one, type = own_type } end
 			local is_top = inside.at == language.WHOLE and inside.count == 1 and language.holds_others(one)
 			if language.holds_others(one) and one.count > 0 then look(now, now.inside(one.value_from, one.key), is_top and within or own_type, out, pause) end
 		end

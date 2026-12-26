@@ -46,6 +46,7 @@ local function matches(text, words)
 	return true
 end
 --: is_function(matches, { String, String }, { Boolean })
+M.matches = matches
 
 function M.open(o)
 	--: is(o, Options)
