@@ -117,9 +117,11 @@ part, parts = tonumber(part), tonumber(parts)
 assert(part and part >= 1 and part <= parts, "TESTS_PART is written like 2/5")
 local count = 0
 local passed, failed, skipped = 0, 0, 0
-for _, file in ipairs(lines('ls "$1"', here)) do
+-- Those in tests/vm change the computer that they run on, so only tests/in_vm runs them, in one that is made up.
+local own = os.getenv("TESTS_IN_VM") and here .. "/vm" or here
+for _, file in ipairs(lines('ls "$1"', own)) do
 	if file:match("_test%.lua$") then
-		local tests = modules.load(here .. "/" .. file)(support)
+		local tests = modules.load(own .. "/" .. file)(support)
 		local names = {}
 		for name in pairs(tests) do names[#names + 1] = name end
 		table.sort(names)

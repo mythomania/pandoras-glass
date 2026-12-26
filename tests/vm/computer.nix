@@ -1,0 +1,129 @@
+# A computer for the tests of what no test may do to the one it runs on: it has disks, a Wi-Fi with an access point, a battery and Bluetooth, all made
+# up by the kernel or by QEMU, and the real programs that look after them. tests/in_vm starts it.
+{ pkgs, lib, modulesPath, ... }:
+let
+  bluez = pkgs.bluez.overrideAttrs (old: {
+    configureFlags = old.configureFlags ++ [ "--enable-testing" ];
+    doCheck = false;
+    postInstall = (old.postInstall or "") + "install -m 755 emulator/btvirt $out/bin/btvirt";
+  });
+in
+{
+  imports = [ "${modulesPath}/virtualisation/qemu-vm.nix" ];
+  system.stateVersion = lib.trivial.release;
+  networking.hostName = "made-up";
+  documentation.enable = false;
+  boot.kernelModules = [ "test_power" "mac80211_hwsim" "hci_vhci" "snd-dummy" ];
+  boot.extraModprobeConfig = "options mac80211_hwsim radios=4";
+  boot.kernelParams = [ "console=ttyS0" "quiet" ];
+
+  virtualisation = {
+    graphics = false;
+    memorySize = 2048;
+    cores = 2;
+    diskSize = 2048;
+    # Nothing in it can reach anything outside.
+    restrictNetwork = true;
+    sharedDirectories.everything = { source = "$EVERYTHING"; target = "/everything"; };
+    sharedDirectories.outcome = { source = "$OUTCOME"; target = "/outcome"; writable = true; };
+    qemu.options = [
+      "-device qemu-xhci,id=xhci"
+      "-drive if=none,id=stick,file=$OUTCOME/stick.img,format=raw"
+      "-device usb-storage,bus=xhci.0,drive=stick,id=stickdevice,removable=on,serial=MADEUP1"
+      "-drive if=none,id=second,file=$OUTCOME/second.img,format=raw"
+      "-device virtio-blk-pci,drive=second,serial=MADEUP2"
+      "-qmp unix:$OUTCOME/qmp,server=on,wait=off"
+    ];
+  };
+
+  networking.networkmanager.enable = true;
+  networking.networkmanager.unmanaged = [ "interface-name:wlan1" "interface-name:wlan2" "interface-name:wlan3" "interface-name:eth*" ];
+  # The module for virtual computers turns it off.
+  systemd.services.wpa_supplicant = {
+    wantedBy = [ "multi-user.target" ];
+    before = [ "NetworkManager.service" ];
+    serviceConfig = { Type = "dbus"; BusName = "fi.w1.wpa_supplicant1"; ExecStart = "${pkgs.wpa_supplicant}/bin/wpa_supplicant -u"; };
+  };
+  # On its own radio, beside the wpa_supplicant of NetworkManager.
+  services.dbus.packages = [ pkgs.iwd pkgs.wpa_supplicant ];
+  systemd.services.iwd = {
+    after = [ "systemd-modules-load.service" ];
+    serviceConfig = { Type = "dbus"; BusName = "net.connman.iwd"; ExecStart = "${pkgs.iwd}/libexec/iwd --phys phy1"; StateDirectory = "iwd"; };
+  };
+  # Two of them: one with a password and one without.
+  systemd.services.access-points = {
+    after = [ "systemd-modules-load.service" ];
+    serviceConfig.ExecStart = "${pkgs.hostapd}/bin/hostapd ${pkgs.writeText "access-points.conf" ''
+      interface=wlan2
+      driver=nl80211
+      hw_mode=g
+      channel=1
+      ssid=Made up
+      wpa=2
+      wpa_key_mgmt=WPA-PSK
+      rsn_pairwise=CCMP
+      wpa_passphrase=made up password
+    ''} ${pkgs.writeText "open-point.conf" ''
+      interface=wlan3
+      driver=nl80211
+      hw_mode=g
+      channel=6
+      ssid=Open to all
+    ''}";
+  };
+  services.dnsmasq = {
+    enable = true;
+    resolveLocalQueries = false;
+    settings = { port = 0; interface = [ "wlan2" "wlan3" ]; dhcp-range = [ "10.9.0.10,10.9.0.99,1h" "10.8.0.10,10.8.0.99,1h" ]; bind-dynamic = true; };
+  };
+  networking.interfaces.wlan2.ipv4.addresses = [ { address = "10.9.0.1"; prefixLength = 24; } ];
+  networking.interfaces.wlan3.ipv4.addresses = [ { address = "10.8.0.1"; prefixLength = 24; } ];
+
+  hardware.bluetooth.enable = true;
+  hardware.bluetooth.settings.General.ControllerMode = "dual";
+  hardware.bluetooth.package = bluez;
+  # Two radios that hear each other, both in this computer.
+  systemd.services.made-up-radios = {
+    before = [ "bluetooth.service" ];
+    after = [ "systemd-modules-load.service" ];
+    serviceConfig.ExecStart = "${bluez}/bin/btvirt -l2";
+  };
+  services.upower.enable = true;
+  services.udisks2.enable = true;
+  security.polkit.enable = true;
+  virtualisation.podman.enable = true;
+  environment.systemPackages = with pkgs; [ iw jq ];
+
+  systemd.services.made-up = {
+    description = "A service that is made up";
+    serviceConfig.ExecStart = "${pkgs.coreutils}/bin/sleep infinity";
+  };
+  systemd.services.breaks = {
+    description = "A service that always breaks";
+    serviceConfig = { ExecStart = "${pkgs.coreutils}/bin/false"; Restart = "always"; RestartSec = "200ms"; };
+    startLimitBurst = 1000;
+  };
+  systemd.services.fails = { serviceConfig = { Type = "oneshot"; ExecStart = "${pkgs.coreutils}/bin/false"; }; };
+  systemd.services.nightly = { serviceConfig = { Type = "oneshot"; ExecStart = "${pkgs.coreutils}/bin/true"; }; };
+  systemd.timers.nightly = { description = "Something each night"; wantedBy = [ "timers.target" ]; timerConfig = { OnCalendar = "*-*-* 03:00:00"; Persistent = false; }; };
+  systemd.timers.fails = { description = "Something that fails"; wantedBy = [ "timers.target" ]; timerConfig = { OnCalendar = "hourly"; Persistent = true; }; };
+
+  # Everything is ready, or as ready as it gets, before the tests begin.
+  systemd.services.tests = {
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "NetworkManager.service" "iwd.service" "made-up-radios.service" "access-points.service" "bluetooth.service" "udisks2.service" "upower.service" ];
+    after = [ "NetworkManager.service" "iwd.service" "made-up-radios.service" "access-points.service" "bluetooth.service" "udisks2.service" "upower.service" "multi-user.target" ];
+    path = with pkgs; [ bash util-linux systemd coreutils findutils gnugrep gnused gawk procps podman networkmanager iw bluez ];
+    unitConfig.DefaultDependencies = true;
+    serviceConfig = { Type = "oneshot"; StandardOutput = "journal+console"; StandardError = "journal+console"; TimeoutStartSec = "infinity"; };
+    script = ''
+      # Whatever happens, it ends.
+      trap "systemctl poweroff --no-block" EXIT
+      result=0
+      TESTS_IN_VM=1 /everything/bin/luajit /everything/tests/run.lua $(cat /outcome/wanted) > /outcome/printed 2>&1 || result=$?
+      echo "$result" > /outcome/result
+      journalctl -b --no-pager > /outcome/journal
+      sync
+    '';
+  };
+}

@@ -13,6 +13,7 @@
 --     run(is_done): until that is true, while sockets are heard; an error after a while
 --     ask(start) -> the Result that start(told) tells. An error if it's told before start returns, or twice
 --     value(start) -> its value, or an error with what else it was
+--     also_close(close): called by close, the last first
 --     close()
 local M = {}
 
@@ -163,6 +164,7 @@ function M.new(support)
 		if result.is ~= "done" then error(result.is .. ": " .. (result.why or ""), 2) end
 		return result.value
 	end
+	function world.also_close(close) closing[#closing + 1] = close end
 	function world.close()
 		for i = #closing, 1, -1 do closing[i]() end
 		closing = {}

@@ -19,6 +19,7 @@ printed=$TESTS_APART/printed
 			*) echo "1/1 $name: " ;;
 		esac
 	done
+	echo "1/1 vm: "
 	echo "1/1 page: the_look_of_what_comes_later"
 	for browser in chromium firefox; do
 		for part in each_word each_word_of_others each_condition each_condition_of_others a_rule_over_a_kind the_focus the_songs the_controls \
@@ -27,7 +28,7 @@ printed=$TESTS_APART/printed
 	done
 } | here=$here xargs -d "\n" -P "$((($(nproc) + 3) / 4))" -I{} sh -c '
 	result=0
-	printed=$(TESTS_PART="${1%% *}" "$here/../bin/luajit" "$here/run.lua" "${1#* }" 2>&1) || result=$?
+	if [ "$1" = "1/1 vm: " ]; then printed=$("$here/in_vm" 2>&1) || result=$?; else printed=$(TESTS_PART="${1%% *}" "$here/../bin/luajit" "$here/run.lua" "${1#* }" 2>&1) || result=$?; fi
 	printf "%s\n%s\n" "$1" "$printed"
 	exit "$result"' sh {} > "$printed" 2>&1 &
 running=$!

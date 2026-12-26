@@ -32,6 +32,9 @@ git GIT=bin/git
 jujutsu JJ=bin/jj
 pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
+mpd MPD=bin/mpd
+mpv MPV_WITH_MPRIS=bin/mpv
+mpvScripts.mpris MPV_MPRIS=share/mpv/scripts/mpris.so
 zip ZIP_PROGRAM=bin/zip
 unzip UNZIP_PROGRAM=bin/unzip
 END
