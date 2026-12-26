@@ -1,10 +1,35 @@
--- Made by tools/commands/typed.lua from 37 sources, svn add.help to svn upgrade.help. Change that or its sources, not this.
+-- Made by tools/commands/typed.lua from 38 sources, svn add.help to svn upgrade.help. Change that or its sources, not this.
 local words = require("commands.words")
 local places = require("commands.places")
 
 --: local Place = places.Place
 --: local Call = words.Call
 local M = {}
+
+--: OfSvn = { is = "svn", words = List(String), places = List(Place) }
+--: extends(OfSvn, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "svn", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSvn })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("svn", {  }, list)
+	 end
+	--: is_function(command.call, { List(OfSvn) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSvn })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSvn })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSvn })
+	M.itself = command
+end
 
 --: OfSvnAdd = { is = "svn add", words = List(String), places = List(Place) }
 --: extends(OfSvnAdd, words.Argument)
