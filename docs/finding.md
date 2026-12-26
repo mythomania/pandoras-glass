@@ -120,7 +120,10 @@ It's in memory. Whoever keeps the conditions, such as our store, hands them over
 - **Only "not", or nothing at all** goes through everything, and mostly finds nearly everything. Sets of conditions like that are checked for each thing.
 - **Conditions at a start:** all are filed once, as they have to be read then anyway.
 - **One letter** is in most words, and finds most things. The first of them come at once.
-- **A notebook** still reads all its notes when it's opened, as links are only known once all are. While somebody follows it, which the index does, it isn't listed again for each thing that is asked for.
+- **A notebook** still reads all its notes when it's opened, as links are only known once all are. While somebody follows it, which the index does, only the notes that were changed are read again, in files and in our own store. Then the table of what there is gets copied, which grows with the number of notes, but reads none of them. If a name or a day is another one, all links are looked at again, as they can lead elsewhere. Notion and Joplin don't say here which note was changed, so theirs are listed again, and those with a new version read.
+- **A log in files** is read backwards from its end, page after page, so a search for something rare or long ago reads all that is newer. Lines are mostly in the order of time, so a time could be found by halving; that isn't built.
+- **TMSU** is asked by the first condition that names a tag or a property. If only words are given, the tags of all files that have some are read.
+- **A file of marks** is read again only if it's another one. Finding in it goes through all marks in memory.
 - **A feed** can only be asked for all, so finding in it asks once for each part of what is found.
 
 **On disk:** 1.7 times the texts, with 742 files of our own code and docs. The folded texts are most of it, as they are kept whole to check what stands next to each other. As numbers of words, which was the first plan, it would be about as large as the texts, estimated, but slower to check. In Chinese or Japanese it's
@@ -131,5 +134,6 @@ it's in the cache directory and in no backup.
 at once when the program itself deletes something (`take_out`), else once the index hears of it. What is on an encrypted or removable disk, or needs a password, isn't filed elsewhere unless the user wants it: without having been told that they do,
 `indexed.new` gives no index for such a place, nor for one of which nobody knows. `sys.place_of` says what a folder is on. If a whole disk is encrypted and the index is on it as well, nothing leaves it. Passwords are never filed.
 If the person takes back that a disk stays here or that they want an index, whoever opened it calls `give_up`, which deletes the file. So that has to be kept with the index: which disk it's for.
+Where the program has a list of the disks that stay here, whoever opens an index gives it to `place_of` as well, and listens to it: a disk that is taken back is when `give_up` is due.
 
 **Up to the user:** which places are filed with the texts of their files. Until they say, only those that they have opened as a source (`read_text_if` in `lua/folders/finding.lua`).
