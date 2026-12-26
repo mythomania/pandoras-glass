@@ -565,7 +565,7 @@ local LEFT_OUT = { { "conditionalFormatting", "colors and icons that depend on w
 --: is(LEFT_OUT, List(List(String)))
 local function shape_of(held)
 	--: is(held, Held)
-	local shape = { widths = {}, merged = {}, rows_in_sight = 0, columns_in_sight = 0, hidden = {}, left_out = {} } --: is(shape, tables.Shape)
+	local shape = { widths = {}, rows_in_sight = 0, columns_in_sight = 0, hidden = {} } --: is(shape, tables.Shape)
 	for one in held.before:gmatch("<col%s[^>]*>") do
 		if type(one) == "string" then
 			local from, to, width = tonumber(one:match('%smin="(%d+)"') or ""), tonumber(one:match('%smax="(%d+)"') or ""), tonumber(one:match('%swidth="([%d%.]+)"') or "")
@@ -578,16 +578,22 @@ local function shape_of(held)
 	end
 	local pane = held.before:match("<pane%s[^>]*>")
 	if pane and pane:find('%sstate="frozen') then shape.columns_in_sight, shape.rows_in_sight = tonumber(pane:match('%sxSplit="(%d+)') or "") or 0, tonumber(pane:match('%sySplit="(%d+)') or "") or 0 end
-	for one in held.after:gmatch('<mergeCell%s+ref="([%u%d:]+)"') do
-		if type(one) == "string" then
-			local from_column, from_row, to_column, to_row = one:match("^(%u+)(%d+):(%u+)(%d+)$")
-			if from_column and to_column then shape.merged[#shape.merged + 1] = { from_number = tonumber(from_row or "") or 1, to_number = tonumber(to_row or "") or 1, from_column = column_of(from_column), to_column = column_of(to_column) } end
-		end
-	end
-	for _, one in ipairs(LEFT_OUT) do if held.after:find("<" .. (one[1] or "") .. "[%s/>]") then shape.left_out[#shape.left_out + 1] = one[2] or "" end end
 	return shape
 end
 --: is_function(shape_of, { Held }, { tables.Shape })
+local function extras_of(held)
+	--: is(held, Held)
+	local extras = { merged = {}, left_out = {} } --: is(extras, tables.Extras)
+	for one in held.after:gmatch('<mergeCell%s+ref="([%u%d:]+)"') do
+		if type(one) == "string" then
+			local from_column, from_row, to_column, to_row = one:match("^(%u+)(%d+):(%u+)(%d+)$")
+			if from_column and to_column then extras.merged[#extras.merged + 1] = { from_number = tonumber(from_row or "") or 1, to_number = tonumber(to_row or "") or 1, from_column = column_of(from_column), to_column = column_of(to_column) } end
+		end
+	end
+	for _, one in ipairs(LEFT_OUT) do if held.after:find("<" .. (one[1] or "") .. "[%s/>]") then extras.left_out[#extras.left_out + 1] = one[2] or "" end end
+	return extras
+end
+--: is_function(extras_of, { Held }, { tables.Extras })
 
 -- Whether the first row has names: a text in each column, none twice, and something else than texts below them, or another look.
 local function has_names_at_first(rows, count)
@@ -649,11 +655,14 @@ local function table_of(tools, book, sheet, held, first_rows, has_names)
 	end } })
 	local result = { name = sheet.name, columns = columns, kinds = KINDS, adds = "at the end", removes = false, are_keys_places = true, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = function(told)
 		--: is(told, results.Told(tables.Shape))
+		return results.later(tools, told, results.done(shape_of(held)))
+	end, read_extras = function(told)
+		--: is(told, results.Told(tables.Extras))
 		tools.wake(function()
 			held.ensure(function() return false end, function()
 				local trouble = held.trouble
 				if trouble then return told(trouble) end
-				told(results.done(shape_of(held)))
+				told(results.done(extras_of(held)))
 			end)
 		end, tools.now_ms())
 		return results.steps().running

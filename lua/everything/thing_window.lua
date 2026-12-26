@@ -73,6 +73,7 @@ local M = {}
 -- at: where it stands in the window; nil: where the name of the window's own thing is
 --: Typed = { at = Optional(ui_windows.Box), is_wide = Boolean, label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
 --: extends(ui_windows.Box, besides.Box)
+--: extends(ui_windows.Box, controls.Box)
 
 -- How long something said stays (ms).
 local SAID_MS = 5000
@@ -646,7 +647,8 @@ function M.open(program, first, saved, told)
 		--: is(event, bindings.Event)
 		local now_menu, now_inside = menu, inside
 		if not now_menu or not now_inside or typed then return false end
-		local what = meant(event, nil)
+		local what, point = meant(event, nil), view and view.point
+		if point and what[1] == mine and event.x and event.y and not event.on then point(now_inside.box, event.x, event.y) end
 		local actions, order = actions_for(what)
 		local contexts, id = contexts_of(what)
 		local initial, items = {}, {}
@@ -802,7 +804,7 @@ function M.open(program, first, saved, told)
 		if not now then return { kind = "drawing", w = 1, h = 1, draw = function() end, args = {} } end
 		local style, colors = person.style(15), colors_now()
 		local ed = typing.wear(now.field, style)
-		local field = { kind = "text", key = "field", text = now.field.on.text, style = style, color = colors.ink, halo = colors.halo, editor = ed, stamp = now.field:shown(), selection = colors.marked, caret = colors.ink,
+		local field = { kind = "text", key = "field", text = now.field.on:text(), style = style, color = colors.ink, halo = colors.halo, editor = ed, stamp = now.field:shown(), selection = colors.marked, caret = colors.ink,
 			is = typing.edit({ name = now.label, field = now.field, done = function(how)
 				if how == "left" then return end
 				local text = now.field:text()
@@ -1168,7 +1170,7 @@ function M.open(program, first, saved, told)
 				if not new.is_paper or seen.window >= 1 or not seen.blurs.window then return nil end
 				return is_free and seen.round.window or 0
 			end, frame = function(root) return root end, paused = program.save, used = program.save, log = program.log,
-			root = shown.new({ person = person, kept = kept, page = function() return program.layout(new.page(), items) end, large = new.large, pictures = new.pictures }),
+			root = shown.new({ person = person, kept = kept, page = function() return program.layout(new.page(), items) end, large = new.large, pictures = new.pictures, documents = new.documents }),
 			passing = { under = function(paths)
 				over_paths = paths
 				local own_things = new.things
@@ -1261,7 +1263,7 @@ function M.open(program, first, saved, told)
 			end, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
 				local one = people[id]
 				return one and one.label or id
-			end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
+			end, key = function(id) return bindings.shown(program.bindings, id) end, at = function() return mine.at end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
 			put_in_trash = function(bytes, hear) program.doing.put_in_trash(mine.at, bytes, function(why) hear(why) end) end,
 			small = program.small, small_again = program.small_again, run = function(id, what) run(id, what, { via = "key", at = nil }, nil) end, begins = function(hear)
 				reach.call(part.at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)

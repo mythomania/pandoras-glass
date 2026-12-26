@@ -37,8 +37,8 @@ local max, min, huge = math.max, math.min, math.huge
 -- a logical one has. changes: "" when it would draw something else.
 --: Large = { changes = changes.Changes, draw = Method({ display.DisplayList, Number, Number, controls.Box, Number }, {}) }
 -- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.part's Part is one.
--- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched.
---: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched) }
+-- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched. is_still: it's as large as it says and never scrolls, so it has no bar.
+--: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), is_still = Optional(Boolean) }
 --: Options = { large = Optional(Function({ String }, { Optional(Large) })), person = elements.Person, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { Shown })), open = Optional(Function({ String }, {})) }
 
 --: local Ink = dresses.Ink
@@ -116,7 +116,7 @@ local function beside_bar(most)
 	}
 end
 --: is_function(beside_bar, { Optional(Number) }, { elements.Arrange })
-local WHOLE, PART = beside_bar(nil), beside_bar(TABLE * 16)
+local WHOLE, PART, STILL = beside_bar(nil), beside_bar(TABLE * 16), arrange.behind(0, 0)
 
 -- In a box of w by h. A mark without corners is a dot.
 local function draw_mark(list, mark, w, h, color)
@@ -565,10 +565,10 @@ function M.new(o)
 		local mask, may = met(worn, near_of("field", el.look, around, path .. (several and "/all/all" or "") .. "/field", false, el.states))
 		local rule = rule_of(worn, mask)
 		local ink = inked(around.ink, rule)
-		local style = dresser.style(ink, el.letters, el.tab)
+		local style = dresser.style(ink, el.letters, el.tab, el.hangs)
 		local ed = typing.wear(field, style)
-		local text = { kind = "text", key = "field", text = field.on.text, style = style, color = ink.color.value, halo = ink.halo, editor = ed,
-			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = rule.selected and rule.selected.value or dresses.selected(ink.color.value, ink.halo), caret = ink.color.value,
+		local text = { kind = "text", key = "field", text = several and "" or field.on:text(), style = style, color = ink.color.value, halo = ink.halo, editor = ed,
+			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = rule.selected and rule.selected.value or dresses.selected(ink.color.value, ink.halo), caret = ink.color.value, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }
@@ -905,6 +905,7 @@ function M.new(o)
 		if el.look then error("the document " .. el.document .. " looks as it says itself, not as a look does", 0) end
 		local one, path = documents(el.document), around.path .. "/" .. tree.step(el.key)
 		named[path] = el.document
+		if one.is_still then return { kind = "group", key = el.key, arrange = STILL, children = { one:element("document", false) } } end
 		return { kind = "group", key = el.key, arrange = fills_page and WHOLE or PART, clip = { border = 0, round = 0 }, children = { one:element("document", not fills_page), thumb_of(el.label, one.bar, around.ink, path) } }
 	end
 	--: is_function(document_of, { Around, things.Document, Boolean }, { elements.Element })

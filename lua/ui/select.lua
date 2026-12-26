@@ -110,6 +110,8 @@ function Select:list()
 	local o = self.o
 	return {
 		role = "listbox", name = o.name, focusable = true, active = self.active, asked = self.asked, asks = self.asks,
+		-- They are for the list as long as it's open, whatever they do in the window.
+		keeps = function(e) return e.key == "escape" or e.key == "enter" end,
 		choice = { many = false, keys = function()
 			local value = o.value()
 			return value and { value } or {}

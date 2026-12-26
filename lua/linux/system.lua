@@ -31,6 +31,7 @@
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
 --       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     open_database(path) -> a tables.sqlite Asking for an SQLite database that can come from anybody, in processes of its own (linux.databases)
 --     place_of(path, directory, staying) -> a finding.indexed Place: what `path` is on, for what is known of it and kept in `directory` (finding.indexed's PlaceOf)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
@@ -74,6 +75,7 @@ local desktops_of = require("linux.desktops")
 local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
+local databases = require("linux.databases")
 local dbus = require("input.dbus")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
@@ -453,6 +455,7 @@ return function(opts)
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		place_of = place_of,
 		staying = function(path)
 			--: is(path, String)

@@ -66,7 +66,7 @@ A row of a spreadsheet can't be removed: whatever speaks of the rows below it wo
 
 ## Seeing, moving through and changing tables
 
-Built: the interface and what is behind it; the control in a window for looking, moving, choosing, sorting, filtering, finding and copying text; the looks of sheets; the small look. Not yet: `tables/changed.lua`, typing, pasting and saving; the cells for screen readers, who only get the active one; HTML when copying; the page. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
+Built: the interface and what is behind it; the control in a window for viewing, sorting, filtering, finding, copying, editing and saving; the formatting of sheets; the view in the app (`everything/ways/table.lua`) and the previews in folders. Not yet: the page. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
 
 ### Asking for the rows that are in sight
 
@@ -164,7 +164,7 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
-What is copied and pasted in the same table stays the kind that it was. *Not built:* HTML, and our own form for other windows; so between two windows what looks like a number is one.
+What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. *Not built:* pasting HTML, so from other programs what looks like a number is one.
 
 **Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
 
@@ -178,6 +178,8 @@ What is copied and pasted in the same table stays the kind that it was. *Not bui
 - **Opening the file** shows the sheet that was open when it was saved, as the file says so. A database doesn't, so it shows its tables, each by its small look; with only one, that one. VisiData begins with the list, too ([R](https://www.visidata.org/man/)).
 - **From one to the next:** Ctrl+Page Down; or the finder, where the tables of the file one is in come first; or up to the list. The name of the window says both: "Budget › Costs".
 
+*Built so far:* one window for the file, with a pop-up menu for the table above the cells, Ctrl+Page Up and Down, and "Show all tables" for the list. Changes in all its tables are saved together. A table isn't a thing of its own yet, so the finder doesn't know it and it can't be opened in a second window.
+
 ### What a sheet says of its look
 
 Shown: formats of numbers (digits, thousands, percent, currencies, dates, negative ones), colors of the ground and the letters, bold, slanted, the edge it stands at, merged cells, widths, hidden rows and columns (as a line where they are; they can be shown), what stays in sight.
@@ -189,7 +191,7 @@ file untouched. Also not there: adding, removing and moving columns, joining tab
 ### Small, in a folder
 
 The first rows and columns in letters that can be read, about 6 by 3, and not a picture of the whole made small. CSV: the first MB, by which it is also guessed what the columns read as. SQLite: the first rows of its first table. xlsx: the list of the archive at its end, the workbook, the looks, and of the sheet and the texts only as
-much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_shown`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. For that `Way.small` needs to read a part of the file; now it only has the beginning or all of it.
+much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_shown`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. `tables/first.lua` reads 14 rows of 10 columns into memory and closes the file; if the first table of a database is empty, it tries the next ones, up to 5. After 4 seconds a preview is given up.
 
 ### In which order
 
@@ -274,7 +276,7 @@ purpose.
 
 ### Large files
 
-What is in sight is read, and what was changed. For that, the tree of pieces that the text is going to have also keeps what each piece means for the structure, for each state that it can begin in, such as within a text: how it changes the depth, the
+What is in sight is read, and what was changed. For that, the tree of pieces that the text has can also keep what each piece means for the structure, for each state that it can begin in, such as within a text: how it changes the depth, the
 lowest depth in it, and how many commas are there. The branches add that up, so "item 40,000", "what is around this place" and "where does this end" go down the tree. In YAML the depth is how far in a line begins.
 
 | JSON in pieces of 1 KB, plain Lua [T] | 2.2 MB | 57 MB, 500,000 records |
@@ -363,46 +365,76 @@ How it looks is best settled on the first version.
 
 ## Writing in a text, code included
 
-**Colors, tabs, fixed-width letters and texts that are only for reading are built; the rest is designed.** It's about the one text control (`text.edit`, `text.editor`, `ui.field`, `ui.typing`), so notes and mails get all of it. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran; **[R]** read
+**Colors, long texts, tabs, hanging indents, monospace fonts and read-only texts are built; the rest is designed.** It's about the one text control (`text.edit`, `text.editor`, `ui.field`, `ui.typing`), so notes and mails get all of it. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran; **[R]** read
 in the source named, **[M]** from memory; the rest is concluded.
 
-### What is so today
+### Long texts
 
-Not every line is broken again at each letter, only the paragraph with the letter. But every line is placed again, the whole text is copied, and each letter that has been laid out is kept as tables, seen or not. [T]
+A keystroke takes as long in a file of 100 MB as in one of 1 KB. Measured with `text.editor` at a width of 800 pixels, on the CPU alone [T]:
 
-| | opening | a letter typed | memory |
-|---|---|---|---|
-| 0.8 MB, 10,000 lines | 0.4 s | 2.3 ms | 256 MB |
-| 3.9 MB, 50,000 lines | 2.2 s | 17.5 ms | 1,270 MB |
-| one line of 100,000 letters | 26 ms | 37 ms | 26 MB |
+| | open | keystroke | jump to the middle | new width | memory |
+|---|---|---|---|---|---|
+| code, 4.2 MB, 50,000 lines | 47 ms | 0.2 ms | 10 ms | 5 ms | 5 MB |
+| code, 100 MB, 1,200,000 lines | 0.8 s | 0.2 ms | 7 ms | 3 ms | 50 MB, without the text itself |
+| one line of 1 MB | 12 ms | 1.5 ms, at first up to 18 | 3 ms | 4 ms | 8 MB |
 
-So a line of a million letters would take about a third of a second for each, by that. 
+Before, 3.9 MB took 2.2 s to open, 17.5 ms per keystroke and 1.3 GB.
 
-**What letters look like is a choice, and nothing relies on them being of one width:** code begins with the system's fixed-width font (`letters = "fixed"`), and even there Japanese, emoji and letters from another font are wider. So places are
+**The font is a choice, and nothing relies on a fixed width:** code uses the system's monospace font by default (`letters = "fixed"`), and even there Japanese, emoji and glyphs from fallback fonts are wider. So positions are
 measured, never counted. A tab goes to the next stop from the beginning of its line, also after wrapping; stops are 8 or `tab` spaces apart, as measured in the font, and one that is nearer than half a digit is skipped, as in CSS Text 3.
 
-### How a text is kept
+### Text storage
 
-**A tree of pieces** (`text/pieces.lua`), each about 1 KB and also cut within long lines. Each branch knows how many bytes, ends of lines and halves of UTF-16 are below it. So changing something, finding line 40,000 and saying a place as a
-language server or a page counts it all take as long as the tree is deep.
+**A persistent balanced tree** (`text/pieces.lua`) of strings of about 1 KB, also cut within long lines. An edit makes a new tree that shares all but the pieces around the edit. So keeping the text as it was in the file, as a server knows it or as
+it is being saved costs nothing, and comparing two states only looks at what they don't share.
 
-**It's a value:** a change gives another text that shares all pieces but the changed ones. So having the text as it was in the file, as a server knows it or as it is being saved costs nothing. Whether two of them differ is found by looking
-only at what they don't share. A text is only put together in one piece where a file or a whole answer needs it: `text.edit` gets `length()` and `between(a, b)`, and `on.text` goes.
+**Measures** are sums over the pieces, each calculated once and kept: line ends and UTF-16 units for positions in the way of a language server, and the sizes that heights are estimated from. Anything that can be joined can be one, such as the
+nesting depth of brackets. Finding line 40,000 takes 4 µs.
 
-**An edit has several parts,** `{ pos, removed, inserted }` each, and there are several selections. A letter with three cursors, a line that is moved and a rename are one step to undo. One selection is what there is today.
+**`text.edit`** has the tree as `on.content`, and `on:length()` and `on:between(from, to)`. `on:text()` joins all of it into one string, which is fine for a field of one line and 2 ms per edit for 4 MB. `ui.field` tells of a change with a function
+that returns the text, so it is only joined if somebody wants it.
 
-*Not chosen:* a list of lines, which VS Code gave up for its memory: 600 MB for 35 MB ([R](https://code.visualstudio.com/blogs/2018/03/23/text-buffer-reimplementation)); and pieces that point into the old file, as those only get more
-with each edit.
+**An edit has several parts,** `{ pos, removed, inserted }` each, and there are several selections. Typing with three cursors, moving a line and renaming are one undo step each.
 
-### How it's broken into lines
+*Not chosen:* a list of lines, which VS Code gave up for its memory: 600 MB for 35 MB ([R](https://code.visualstudio.com/blogs/2018/03/23/text-buffer-reimplementation)); and a piece table that points into the original file, as it only gets more
+fragmented with each edit.
 
-**Only what is in sight, and a screen more on each side.** All else is a stretch with a guessed height, in a tree of heights. What is seen holds on to its first line, as lists do (ui.md, "Layout"), so nothing moves when a
-guess turns out wrong; only the thumb of the scroll bar does. Where lines aren't wrapped and have one height, nothing is guessed. What is far away is forgotten again.
+### Layout and wrapping
 
-**A paragraph of more than 8 KB is laid out in pieces,** cut where a line may break. In a wrapped text one line in about a hundred may end early there, and what is written from right to left is only put in order within a piece.
-In return all of it is seen: VS Code stops drawing a line after 10,000 letters ([R](https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/editorOptions.ts), `stopRenderingLineAfter`).
+**Only the viewport is laid out, plus one more on each side** (`text/long.lua`). The height of the rest is estimated from the number of paragraphs and their lengths, so the estimate is exact where lines aren't wrapped and use one font. When real
+heights replace estimated ones, the first visible line stays where it is and the scroll position is corrected; only the thumb of the scroll bar moves. The same holds when the width changes, or when something above is edited. What is more than four
+viewports away is dropped again.
 
-**Folded lines** have no height. **Tabs** go to the next stop. **Numbers of lines** are drawn beside the lines in sight.
+**A paragraph of more than 6 KB is laid out in chunks of 4 KB,** cut where a line may break. One line in about 50 can end early there, and bidi reordering ends at the cut. In return all of a long line is shown: VS Code stops rendering a line after
+10,000 characters ([R](https://github.com/microsoft/vscode/blob/main/src/vs/editor/common/config/editorOptions.ts), `stopRenderingLineAfter`).
+
+**Hanging indents:** a wrapped line starts at the indentation of the line it belongs to, by half the width at most. `hangs = true` on a field; for code.
+
+**Bold and italic** come from the same marks as the colors, by name (`code_colors.emphasis`): emphasis and headings in Markdown, and in other markup whose grammar has such names. The faces are those of the font's own family; if it has none, HarfBuzz
+makes them bolder or slanted. Letters can get wider when their marks arrive, so a paragraph may wrap anew then; the first visible line stays where it is. Marks don't overlap, so bold within italic is shown as bold alone.
+
+Not built: long lines without wrapping, which would need the same horizontally; and folded lines. A field of one line is still laid out as a whole.
+
+### Several selections, and line commands
+
+`text.edit` has a list of selections (`on.selected`), the main one last; `on.anchor` and `on.caret` are the main one's. Selections that overlap become one. Each edit applies to all of them and is one undo step, which also restores the selections. Pasting as many lines as there are selections gives each its line. Alt+click adds a caret or removes one.
+
+What the keys do in a text are commands in `ui.text_commands`, each with an id, default keys, and a label if it makes sense in a menu; `ui.typing` itself only handles typed letters. `typing.actions(field)` returns the commands with a label that the field has, for menus and the palette; `typing.bind(own)` sets a person's own keys, by id.
+
+| Command | Keys |
+|---|---|
+| Select next match, Select all matches | Ctrl+D, Ctrl+Shift+L |
+| Add cursor above, below | Ctrl+Alt+Up, Ctrl+Alt+Down |
+| Move lines up, down | Alt+Up, Alt+Down |
+| Duplicate, delete, join lines | Alt+Shift+Down, Ctrl+Shift+K, Ctrl+J |
+| Indent, Unindent | Ctrl+], Ctrl+[; in code also Tab, Shift+Tab |
+| Toggle comment, Go to matching bracket (code only) | Ctrl+/, Ctrl+Shift+\ |
+
+`field:write_as({ line, around, indent })` marks a field as code. Then Tab indents, Enter keeps the indentation of the line, the bracket at the caret and its partner are highlighted, and lines can be commented. Ctrl+Tab moves the focus out of the field. One step of indentation is what the text already uses, else `indent`, else a tab. Brackets in strings and comments don't match those outside, as far as the colors are known.
+
+Line numbers are drawn beside the text if the element has `numbers`. Wrapped lines have none, and the text can't be selected with them.
+
+Accessibility (AT-SPI), the input method and what is kept between starts only know the main selection.
 
 ### Where the colors come from
 
@@ -478,7 +510,7 @@ Marks are a list for what is in sight and 8 KB around it (`writing.coloring`), s
 
 An answer is about the text as it was asked. The edits since then are applied to it. Nothing waits for an answer: drawing takes the marks that are there.
 
-**A color never changes how wide something is.** So marks can give a color, a ground and a line below, but no weight and no size: else lines would jump when the answer comes.
+**A color never changes how wide something is.** Marks can give a color, but no size, and bold or italic only where the text itself means it (Markdown): otherwise lines would jump when the answer comes.
 
 The display list says it: a line of text gets a list of `{ from, to, color }`. The painter for graphics cards doesn't read it yet, and pages don't have colors yet.
 
@@ -504,8 +536,7 @@ The Helpers that exist (`writing.helper`) stay the interface. It's changed in tw
 | uses | the palette, with the line of each |
 | renaming | the name is typed in its place. All places are shown before anything happens. The new names are in the texts, but in no file until all are saved, by one action; until then the files that aren't open count as unsaved too, and one sees which they are |
 
-Each is an action like all others, with an id, and says what it needs: a text, a place, a new name. So is "comment out", "move the line", "another cursor at the next same word", "select more". `ui.typing` gives them out, and their keys move
-from its code into the bindings; it keeps only letters, and what an input method says.
+Each is an action like all others, with an id, and says what it needs: a text, a place, a new name.
 
 **A change over many files** is a list of edits by file, applied with one step in each text's history and one Change that takes all back. If one of the files has changed meanwhile, nothing is applied.
 
@@ -542,8 +573,8 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 ### In which order
 
 1. **Colors,** on the text as it is now, up to 4 MB, and with them languages within others. Built.
-2. **The tree of pieces, and lines only where they are seen.** Then the 4 MB go.
-3. **Several selections, and what is done to lines:** commenting, moving, indenting, brackets, numbers of lines. All as actions.
+2. **Long texts:** the tree of pieces, layout of the viewport alone, hanging indents, and bold and italic. Built.
+3. **Several selections, and line commands:** commenting, moving, indenting, matching brackets, line numbers. All as actions. Built.
 4. **Comparing, and seeing edits before they're made.** To be designed before it's built. What the user was told of it:
    - Comparing is one action on two things, or on a thing and an earlier one of itself: from a repository, from the program's history, or the file while something isn't saved. For texts: in one text or beside each other, by words within
      changed lines, with what is the same folded, and what differs taken over one by one in either direction, as ordinary edits that can be undone. It must not take the square of the text's length. What belongs to texts stays apart from the
@@ -555,6 +586,44 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 5. **The server:** problems, completing, definitions; then uses and renaming over many files.
 6. **The page.**
 7. **Folding.** What comparing needs of it comes with that.
+
+### Comparing, and previewing edits
+
+**Proposed, not built.**
+
+**One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
+
+```lua
+--: EditedText = { address = String, content = String }           -- the text the entries were made for
+--: EditPart = { text = Number, from_byte = Number, to_byte = Number, replacement = String }   -- text: index in texts
+--: EditEntry = { label = Optional(String), parts = List(EditPart) }
+--: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry) }
+```
+
+A part names its text, and not the other way around, so that one entry can move something from one file to another. An entry is applied as a whole or not at all. Entries don't overlap. JSON, YAML and settings give the label, such as `services.web.image`; without one the list shows the changed line.
+
+**Diff** (`text.difference`). Lines are compared by number, not by content. Equal ends are cut off; lines that occur once in both texts are anchors (patience diff); between anchors runs Myers' algorithm in linear space, with a limit on the number of steps, beyond which the region counts as replaced. So time is O(n log n) plus the limit times n, and memory is linear. Within a changed region the same runs over the words of `documents.comparing.pieces`, unless it is longer than 64 KB. It runs in slices between frames; until it is done, the text is shown without marks. After an edit only the region between the nearest unchanged anchors is compared again. `documents.comparing` can use it in place of its own, which stores a table for each step.
+
+**View.** The current text stays the usual field: editable, colored, with undo.
+
+- **Inline:** removed lines are shown between the lines, read-only. **Side by side:** two fields that scroll together, with gaps so that equal lines are level.
+- Changed lines have a background, changed words a stronger one, and the gutter shows + and −, so nothing depends on color alone.
+- Unchanged parts are folded to one row, such as "124 unchanged lines", which expands when clicked. Three lines around each change stay.
+
+All of this needs one addition to `text.long`: a row of a given height that stands for the paragraphs from a to b. With an empty range it is a removed block or a gap; otherwise it is a fold. Folding (step 7) uses the same.
+
+**Applying.** Each entry has Apply (a proposal) or Revert (a difference to an earlier version), and there is Apply All. Each is one edit in the history of the text. The other direction is offered if the other text can be changed too.
+
+**Many files.** The list of entries is grouped by file, each with a checkbox that is on at first; selecting one shows its text. Applying changes the texts, not the files; files that aren't open count as unsaved, as with renaming. It is one undo step: undoing it takes back every text, and is refused with the names of the files if a later edit touches the same place.
+
+**A text that has changed since.** The base is compared with the current text. Entries in unchanged places move along; the others are shown as "Text has changed" and can't be applied.
+
+**Commands:** `compare` (needs another thing or version), `compare_saved` (the file, while there are unsaved changes), `next_change`, `previous_change`, `apply_change`, `revert_change`, `apply_all_changes`. `compare` asks a table of comparers by kind of thing, so pictures, tables and folders can have their own; texts are the first.
+
+**Depends on the user:**
+
+1. Inline or side by side at first? Suggested: side by side if the window has room for two texts of 80 characters, otherwise inline.
+2. Do differences only in whitespace count? Suggested: yes, with a setting to hide them.
 
 ### What is decided
 
