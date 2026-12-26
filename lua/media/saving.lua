@@ -8,7 +8,8 @@
 --   FilmSaver: formats: likewise
 --     save({ film, to, format, quality, … }, told): the File that `to` made of it. Its Running has progress in pictures, or seconds if there is no picture. Everything is painted and mixed with what the saver was given
 --       quality: "exact": pictures with 16 bits and samples as floats; "at most": no more bytes than this, and as good as can be expected then; "bits per second": about as many as that on
---         average, for the pictures and for each sound
+--         average, for the pictures and for each sound; "alike": the smallest that was found where some pictures, spread over the film, have at least this similarity (media.finding) to what
+--         was painted. Only these are compared, so others can be a little less alike. Sounds aren't compared: they get what is usually taken for good. Fails without pictures
 --       pictures_per_second: nil: the film's own. Each picture is what is seen in the middle of its time
 --       samples_per_second: nil for 48000. channels: nil: those that each sound has
 --   FilmCutter: works on files, as nothing is encoded again and so nothing is lost
@@ -39,7 +40,7 @@ local M = {}
 -- most_sounds, has_...: what a file of this format can have
 --: FilmFormat = { name = String, ending = String, has_picture = Boolean, has_opacity = Boolean, most_sounds = Number, has_subtitles = Boolean, has_chapters = Boolean, has_cover = Boolean, can_be_exact = Boolean, can_be_smaller = Boolean }
 --: BitsPerSecond = { is = "bits per second", pictures = Number, each_sound = Number }
---: FilmQuality = OneOf(Exact, AtMost, BitsPerSecond)
+--: FilmQuality = OneOf(Exact, AtMost, BitsPerSecond, Alike)
 --: FilmToSave = { film = films.Film, to = NewFile, format = FilmFormat, quality = FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
 --: FilmSaver = { name = String, formats = List(FilmFormat), save = Function({ FilmToSave, results.Told(results.WithLosses(files.File)) }, { results.Running }) }
 --: FileToCut = { file = files.File, to = NewFile, from_seconds = Number, to_seconds = Number }
@@ -93,6 +94,7 @@ function M.problem_of_film(how, formats)
 	if not is_known then return "this saver doesn't write " .. format.name end
 	if quality.is == "exact" and not format.can_be_exact then return format.name .. " can't be exact" end
 	if quality.is == "bits per second" and not format.can_be_smaller then return format.name .. " is always exact" end
+	if quality.is == "alike" and not (film.picture and format.has_picture) then return "how alike two sounds are can't be measured here" end
 	if film.picture and format.has_picture and not (how.pictures_per_second or film.pictures_per_second) then return "nobody says how many pictures a second it needs" end
 	if not (film.picture and format.has_picture) and #film.sounds == 0 then return "there's nothing to save" end
 	return nil

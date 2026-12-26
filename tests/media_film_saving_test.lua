@@ -13,6 +13,7 @@ local memory, eq = support.memory, support.eq
 
 local function mixer(world) return require("media.own_mixer")(world.tools, memory) end
 local function painter(world) return require("media.own_painter")(world.tools, memory, support.hb) end
+local function finder(world) return require("media.own_finder")(world.tools, memory).pictures end
 local function shop(world, name, variable)
 	local path, own = world.need(name, variable), world.directory()
 	return workshops.new({ tools = world.tools, program = assert(world.shut_in_commands().open(path)), place = world.shut_in_commands().place(own.path, "write"), folder = world.folder(own.path), environment = {} }), own
@@ -21,7 +22,7 @@ local SAVERS, SAVES, CUTTERS, CUTS = {}, {}, {}, {}
 function SAVERS.of_our_own(world) return wav.saver({ tools = world.tools, memory = memory, mixer = mixer(world) }) end
 function SAVERS.of_ffmpeg(world)
 	local own, place = shop(world, "ffmpeg", "FFMPEG")
-	return require("media.ffmpeg_saver")({ workshop = own, memory = memory, painter = painter(world), mixer = mixer(world) }), place
+	return require("media.ffmpeg_saver")({ workshop = own, memory = memory, painter = painter(world), mixer = mixer(world), finder = finder(world) }), place
 end
 
 function CUTTERS.of_our_own(world) return wav.cutter(world.tools) end
@@ -184,6 +185,32 @@ function ONLY.a_film_smaller(world)
 	film.pictures_per_second = nil
 	local own = world.directory()
 	eq(world.ask(function(told) return saver.save(wanted_file(world, { film = film, format = format_of(saver, "H.264 in MP4"), quality = { is = "at most", bytes = 10000 } }, world.folder(own.path)), told) end).is, "failed")
+end
+function ONLY.a_film_as_alike_as_wanted(world)
+	local saver = SAVERS.of_ffmpeg(world)
+	local film = whole_film()
+	-- They would be most of it.
+	film.sounds = {}
+	for _, name in ipairs({ "H.264 in MP4", "VP9 in WebM" }) do
+		local format, sizes = format_of(saver, name), {}
+		for i, wanted in ipairs({ 0.8, 0.97 }) do
+			local both = save(world, saver, film, { format = format, quality = { is = "alike", similarity = wanted } })
+			sizes[i] = both.value.size_bytes
+			local opened = open(world, both.value)
+			-- Those that were compared are, and others about so.
+			for _, n in ipairs({ 2, 7, 12, 37, 4, 20 }) do
+				local painted, saved = paint(world, film.picture, n / 10 + 0.05), paint(world, opened.picture, n / 10 + 0.05)
+				local similarity = world.value(function(told) return finder(world).measure_similarity({ one = painted, other = saved }, told) end)
+				assert(similarity >= wanted - (n % 5 == 2 and 0.002 or 0.03), ("%s: picture %d: %g and not %g"):format(name, n, similarity, wanted))
+			end
+		end
+		assert(sizes[1] < sizes[2] * 0.9, table.concat(sizes, " and "))
+		local why = world.ask(function(told) return saver.save(wanted_file(world, { film = film, format = format, quality = { is = "alike", similarity = 1 } }, world.folder(world.directory().path)), told) end)
+		eq(why.is, "failed")
+	end
+	local exact = save(world, saver, film, { format = format_of(saver, "FFV1 in Matroska"), quality = { is = "alike", similarity = 0.9 } })
+	eq(images.difference(paint(world, open(world, exact.value).picture, 1.71), paint(world, film.picture, 1.75)).largest, 0)
+	eq(world.ask(function(told) return saver.save(wanted_file(world, { film = sound_film(1, changing(1)), format = format_of(saver, "Opus"), quality = { is = "alike", similarity = 0.9 } }, world.folder(world.directory().path)), told) end).is, "failed")
 end
 function ONLY.sound_smaller(world)
 	local saver = SAVERS.of_ffmpeg(world)

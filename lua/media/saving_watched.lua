@@ -323,7 +323,8 @@ function texts.FilmQuality(value)
 	--: is(value, saving.FilmQuality)
 		if value.is == "exact" then return texts.Exact(value)
 		elseif value.is == "at most" then return texts.AtMost(value)
-		else return texts.BitsPerSecond(value) end
+		elseif value.is == "bits per second" then return texts.BitsPerSecond(value)
+		else return texts.Alike(value) end
 end
 
 function kinds.FilmToSave(watcher)

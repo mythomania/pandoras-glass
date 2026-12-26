@@ -1,10 +1,12 @@
 -- Saves films and sounds with FFmpeg.
 --
---   ffmpeg_saver({ workshop, memory, painter, mixer }) -> a FilmSaver (media.saving). workshop: media.workshop's, with the program `ffmpeg`. painter, mixer: what makes the pictures and samples
+--   ffmpeg_saver({ workshop, memory, painter, mixer, finder }) -> a FilmSaver (media.saving). workshop: media.workshop's, with the program `ffmpeg`. painter, mixer: what makes the pictures and samples.
+--     finder: a PictureFinder, which says how alike the pictures are that were saved
 --   Sounds are mixed first, then pictures are painted, one at a time, while FFmpeg takes them. To keep to a size, all is encoded twice, and again if that wasn't enough; until then the
---   pictures are in a file that loses nothing, which needs its room
+--   pictures are in a file that loses nothing, which needs its room. For a likeness it's found out with a few seconds of it how good they have to be, and then all is encoded once, mostly
 local ffmpeg = require("commands.made.ffmpeg")
 local films = require("media.films")
+local finding = require("media.finding")
 local files = require("files.file")
 local images = require("media.images")
 local memories = require("bind.memory")
@@ -21,10 +23,13 @@ local workshops = require("media.workshop")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: Options = { workshop = workshops.Workshop, memory = memories.Memory, painter = painting.Painter, mixer = mixing.Mixer }
+--: Options = { workshop = workshops.Workshop, memory = memories.Memory, painter = painting.Painter, mixer = mixing.Mixer, finder = finding.PictureFinder }
 --: Arguments = List(ffmpeg.OfFfmpeg)
 -- One of two times that something is encoded. name: that of what the first tells the second
 --: Pass = { number = Number, name = String }
+-- A picture that is compared: number: of all from 0 on. name: of the file with what was painted. from, to: the pictures around it that are encoded to find out how good they have to be, and
+-- at: which one of all these it is
+--: Compared = { number = Number, name = String, from = Number, to = Number, at = Number }
 -- pictures, sound, texts: FFmpeg's names of the encoders. rates: the samples per second that the sound's knows, or nil for any. muxer: FFmpeg's name of the format
 --: Kind = { format = saving.FilmFormat, muxer = String, pictures = Optional(String), pixels = String, sound = String, rates = Optional(List(Number)), most_channels = Number, least_sound = Number, most_sound = Number, texts = Optional(String), more = List(String) }
 
@@ -37,6 +42,10 @@ local TRIES, AIM = 5, 0.97
 local GOOD_SOUND, SOUND_SHARE = 128000, 0.25
 -- Below this there's no picture any more (bits per second).
 local LEAST_PICTURES = 2000
+-- How many pictures are compared for a likeness, and how much is encoded around each to find out (seconds).
+local COMPARED, AROUND = 8, 1
+-- How much better it's encoded each time that the whole isn't as alike as these pieces were: half as many bits more, about.
+local BETTER = 3
 -- How many times as long as the film lasts one pass of encoding it can take.
 local SLOWEST = 200
 -- How many pictures there are at most between two that stand for themselves, where one can go to and cut (seconds).
@@ -132,6 +141,7 @@ return function(options)
 		if problem or not found then return results.later(tools, told, results.failed(problem or "")) end
 		local kind = found
 		local format, quality, losses, progress = kind.format, how.quality, saving.losses_of_film(how), results.steps_with_progress()
+		local is_exact = quality.is == "exact" or quality.is == "alike" and not format.can_be_smaller
 		local picture = kind.pictures and film.picture or nil
 		local count_of_sounds = min(#film.sounds, format.most_sounds)
 		if kind.muxer == "mp4" then
@@ -166,10 +176,28 @@ return function(options)
 			end
 			--: is_function(finish, { String }, {})
 
-			-- Puts everything into one file. source: arguments for the pictures' input, or nil. bits: nil: as they are
-			local function arguments(source, picture_bits, sound_bits, pass, name)
+			-- crf: the encoders' own number for how good it is, from 0, the best. bits: per second
+			local function encoded_with(bits, crf)
+				--: is(bits, Optional(Number))
+				--: is(crf, Optional(Number))
+				local list = { "-g", ("%d"):format(max(1, floor(APART * picture_rate + 0.5))) } --: is(list, List(String))
+				local function add(...) for _, one in ipairs({ ... }) do list[#list + 1] = one end end
+				--: is_function(add, { Rest(String) }, {})
+				if bits then add("-b:v:0", ("%d"):format(bits)) end
+				if crf then
+					add("-crf:v:0", ("%d"):format(crf))
+					-- Otherwise it's only the best that there can be within its usual number of bits.
+					if kind.pictures == "libvpx-vp9" then add("-b:v:0", "0") end
+				end
+				if kind.pictures == "libvpx-vp9" then add("-row-mt", "1", "-cpu-used", "2") end
+				return list
+			end
+			--: is_function(encoded_with, { Optional(Number), Optional(Number) }, { List(String) })
+
+			-- Puts everything into one file. source: arguments for the pictures' input, or nil. encoding: of encoded_with; nil: nothing is lost. sound_bits: nil: as it is
+			local function arguments(source, encoding, sound_bits, pass, name)
 				--: is(source, Optional(Arguments))
-				--: is(picture_bits, Optional(Number))
+				--: is(encoding, Optional(List(String)))
 				--: is(sound_bits, Optional(Number))
 				--: is(pass, Optional(Pass))
 				--: is(name, String)
@@ -184,10 +212,7 @@ return function(options)
 					for _, one in ipairs(source) do list[#list + 1] = one end
 					inputs = 1
 					map("-map", "0:v:0", "-c:v:0", kind.pictures or "")
-					if picture_bits then
-						map("-b:v:0", ("%d"):format(picture_bits), "-g", ("%d"):format(max(1, floor(APART * picture_rate + 0.5))))
-						if kind.pictures == "libvpx-vp9" then map("-row-mt", "1", "-cpu-used", "2") end
-					else map("-pix_fmt:v:0", kind.pixels) end
+					for _, one in ipairs(encoding or { "-pix_fmt:v:0", kind.pixels }) do map(one) end
 					map("-threads", "4")
 					if pass then map("-pass", ("%d"):format(pass.number), "-passlogfile", pass.name) end
 				end
@@ -228,7 +253,7 @@ return function(options)
 				add("-fflags", "+bitexact", "-f", kind.muxer, name)
 				return command.call(list)
 			end
-			--: is_function(arguments, { Optional(Arguments), Optional(Number), Optional(Number), Optional(Pass), String }, { words.Call })
+			--: is_function(arguments, { Optional(Arguments), Optional(List(String)), Optional(Number), Optional(Pass), String }, { words.Call })
 
 			local function sound_within(bits) return floor(max(kind.least_sound, min(kind.most_sound, bits))) end
 			--: is_function(sound_within, { Number }, { Number })
@@ -263,15 +288,94 @@ return function(options)
 					end
 					--: is_function(look, {}, {})
 					if not source then return bench.run(arguments(nil, nil, sound_bits, nil, name), nil, look) end
-					local log = bench.name("log")
-					bench.run(arguments(source, picture_bits, sound_bits, { number = 1, name = log }, name), nil, function()
-						bench.run(arguments(source, picture_bits, sound_bits, { number = 2, name = log }, name), nil, look)
+					local log, encoding = bench.name("log"), encoded_with(picture_bits, nil)
+					bench.run(arguments(source, encoding, sound_bits, { number = 1, name = log }, name), nil, function()
+						bench.run(arguments(source, encoding, sound_bits, { number = 2, name = log }, name), nil, look)
 					end)
 				end
 				--: is_function(try, {}, {})
 				try()
 			end
 			--: is_function(encode_smaller, { Optional(String) }, {})
+
+			-- The smallest whose compared pictures are at least so alike to what was painted.
+			local function encode_alike(master, wanted, width, height, compared)
+				--: is(master, String)
+				--: is(wanted, Number)
+				--: is(width, Number)
+				--: is(height, Number)
+				--: is(compared, List(Compared))
+				local size, sound_bits = width * height * 8, sound_within(GOOD_SOUND)
+				-- next_: whether all are alike enough. in_whole: whether it's the whole film
+				local function judge(name, in_whole, next_)
+					--: is(name, String)
+					--: is(in_whole, Boolean)
+					--: is(next_, Function({ Boolean }, {}))
+					local chosen, raw = {}, bench.name("raw")
+					--: is(chosen, List(String))
+					for i, one in ipairs(compared) do chosen[i] = ("eq(n,%d)"):format(in_whole and one.number or one.at) end
+					bench.run(command.call({ command.hide_banner(), command.loglevel("error"), command.i(name), command.raw("-map"), command.raw("0:v:0"),
+						command.vf(("select='%s',scale=in_color_matrix=bt709:in_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=gbrp16le,crop=%d:%d:0:0:exact=1"):format(table.concat(chosen, "+"), width, height)),
+						command.raw("-fps_mode"), command.raw("passthrough"), command.f("rawvideo"), command.pix_fmt("rgba64le", nil), command.raw(raw) }), nil, function()
+						bench.find(raw, function(file)
+							local function go_on(i)
+								--: is(i, Number)
+								local one = compared[i]
+								if not one then return next_(true) end
+								bench.steps.now(file.read_part({ from_byte = (i - 1) * size, count_bytes = size }, function(part)
+									if part.is ~= "done" then return bench.tell(part) end
+									bench.find(one.name, function(painted) bench.steps.now(painted.read(function(before)
+										if before.is ~= "done" then return bench.tell(before) end
+										local frame = { left_px = 0, top_px = 0, width_px = width, height_px = height } --: is(frame, images.Frame)
+										local first, second = images.of_text(memory, frame, before.value), images.of_text(memory, frame, part.value)
+										if not first or not second then return bench.tell(results.failed("FFmpeg saved another film")) end
+										bench.steps.now(options.finder.measure_similarity({ one = first, other = second }, function(similarity)
+											if similarity.is ~= "done" then return bench.tell(similarity) end
+											if similarity.value < wanted then return next_(false) end
+											go_on(i + 1)
+										end))
+									end)) end)
+								end))
+							end
+							--: is_function(go_on, { Number }, {})
+							go_on(1)
+						end)
+					end)
+				end
+				--: is_function(judge, { String, Boolean, Function({ Boolean }, {}) }, {})
+
+				local function encode_whole(crf)
+					--: is(crf, Number)
+					local name = bench.name(format.ending)
+					bench.run(arguments({ command.i(master) }, encoded_with(nil, crf), sound_bits, nil, name), nil, function()
+						judge(name, true, function(is_enough)
+							if is_enough then return finish(name) end
+							if crf == 0 then return bench.tell(results.failed(format.name .. " can't be as alike as this")) end
+							encode_whole(max(0, crf - BETTER))
+						end)
+					end)
+				end
+				--: is_function(encode_whole, { Number }, {})
+				local around = {} --: is(around, List(String))
+				for i, one in ipairs(compared) do around[i] = ("between(n,%d,%d)"):format(one.from, one.to) end
+				-- best: one that is good enough. worst: one that isn't
+				local function search(best, worst)
+					--: is(best, Number)
+					--: is(worst, Number)
+					if worst - best <= 1 then return encode_whole(best) end
+					local crf, name = floor((best + worst) / 2), bench.name("mkv")
+					local list = { command.hide_banner(), command.loglevel("error"), command.i(master), command.vf(("select='%s',setpts=N/(%.9g*TB)"):format(table.concat(around, "+"), picture_rate)), command.raw("-r"), command.raw(("%.9g"):format(picture_rate)),
+						command.c(kind.pictures or "", "v") } --: is(list, Arguments)
+					for _, one in ipairs(encoded_with(nil, crf)) do list[#list + 1] = command.raw(one) end
+					for _, one in ipairs({ command.raw("-threads"), command.raw("4"), command.f("matroska"), command.raw(name) }) do list[#list + 1] = one end
+					bench.run(command.call(list), nil, function()
+						judge(name, false, function(is_enough) if is_enough then search(crf, worst) else search(best, crf) end end)
+					end)
+				end
+				--: is_function(search, { Number, Number }, {})
+				search(0, kind.pictures == "libx264" and 52 or 64)
+			end
+			--: is_function(encode_alike, { String, Number, Number, Number, List(Compared) }, {})
 
 			local function paint_all(shown)
 				--: is(shown, pictures.Picture)
@@ -282,7 +386,22 @@ return function(options)
 				local source = { command.f("rawvideo"), command.pix_fmt("rgba64le", nil), command.s(("%dx%d"):format(width, height), nil), command.raw("-framerate"), command.raw(("%.9g"):format(picture_rate)), command.i("pipe:0") } --: is(source, Arguments)
 				local call, name = nil, ""
 				--: is(call, Optional(words.Call))
-				if quality.is == "exact" then
+				-- Those that are compared, by their numbers.
+				local compared, by_number, half = {}, {}, floor(picture_rate * AROUND / 2)
+				--: is(compared, List(Compared))
+				--: is(by_number, Map(Number, Compared))
+				local is_alike = quality.is == "alike" and not is_exact
+				if is_alike then
+					local before, count = 0, min(COMPARED, total_pictures)
+					for i = 1, count do
+						local own, last = floor((i - 0.5) * total_pictures / count), compared[i - 1]
+						local from, to = max(last and last.to + 1 or 0, own - half), min(total_pictures - 1, own + half)
+						local one = { number = own, name = bench.name("raw"), from = from, to = to, at = before + own - from } --: is(one, Compared)
+						before = before + to - from + 1
+						compared[i], by_number[own] = one, one
+					end
+				end
+				if is_exact then
 					name = bench.name(format.ending)
 					call = arguments(source, nil, nil, nil, name)
 				else
@@ -307,20 +426,22 @@ return function(options)
 							local black = images.on_black(memory, image)
 							if black ~= image then is_clear, image = true, black end
 						end
+						local content, kept = images.text(image), by_number[number]
 						number = number + 1
 						progress.tell_progress({ done = number, total = total_pictures, unit = "pictures" })
-						give(images.text(image))
+						if kept then return bench.add(kept.name, content, function() give(content) end) end
+						give(content)
 					end))
 				end, function()
 					if is_clear then losses[#losses + 1] = { what = "what could be seen through its pictures", why = format.name .. " has no opacity here. There's black behind them now" } end
-					if quality.is == "exact" then finish(name) else encode_smaller(name) end
+					if is_exact then finish(name) elseif quality.is == "alike" then encode_alike(name, quality.similarity, width, height, compared) else encode_smaller(name) end
 				end)
 			end
 			--: is_function(paint_all, { pictures.Picture }, {})
 
 			local function encode()
 				if picture then return paint_all(picture) end
-				if quality.is ~= "exact" then return encode_smaller(nil) end
+				if not is_exact then return encode_smaller(nil) end
 				local name = bench.name(format.ending)
 				bench.run(arguments(nil, nil, nil, nil, name), nil, function() finish(name) end)
 			end
