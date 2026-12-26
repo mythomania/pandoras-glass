@@ -61,10 +61,11 @@ local function open(around, coloring, join, told, given_encoding)
 		--: is(coming, Optional(Version)); is(theirs, Optional(Version)); is(trouble, Optional(String))
 		-- is_said: that it's saved is still to be read.
 		-- starts_over: it reads otherwise now, so nothing that was done to it can be undone.
-		local is_again, is_said, starts_over, told_closed = false, false, false, nil
+		-- is_unwritable: trouble is about a character that this encoding doesn't have.
+		local is_again, is_said, is_unwritable, starts_over, told_closed = false, false, false, false, nil
 		-- Which version of the file `given` is.
 		local version = around.version and around.version() --: is(version, Optional(String))
-		--: is(is_again, Boolean); is(is_said, Boolean); is(starts_over, Boolean); is(told_closed, Optional(Function({}, {})))
+		--: is(is_again, Boolean); is(is_said, Boolean); is(is_unwritable, Boolean); is(starts_over, Boolean); is(told_closed, Optional(Function({}, {})))
 		local field = nil --: is(field, Optional(fields.Field))
 		local applying = nil --: is(applying, Optional(way.Applying))
 		local function typed() return field and field:version() or given end
@@ -90,7 +91,7 @@ local function open(around, coloring, join, told, given_encoding)
 		--: is_function(is_changed, {}, { Boolean })
 		local function wrong(why)
 			--: is(why, Optional(String))
-			trouble = why
+			trouble, is_unwritable = why, false
 			noted:wrote("trouble")
 		end
 		-- Whoever closed it hears once nothing more is going to be written.
@@ -127,11 +128,12 @@ local function open(around, coloring, join, told, given_encoding)
 			coming, version = content, nil
 			-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
 			around.note()
-			encoding.replace(content, form, function(result, is_unwritable)
+			encoding.replace(content, form, function(result, lacks_some)
 				coming = nil
 				-- Whatever the file is by now, this content can't be written.
-				if result.is ~= "done" and is_unwritable then
+				if result.is ~= "done" and lacks_some then
 					wrong("Not saved: " .. results.why(result))
+					is_unwritable = true
 					if is_again then
 						is_again = false
 						look_again(nil, false)
@@ -227,6 +229,7 @@ local function open(around, coloring, join, told, given_encoding)
 		local on = kept:field("text", { content = given, multiline = true, can_change = around.part.can.replace == true, now_ms = around.now_ms, changed = function()
 			noted:wrote("unsaved")
 			if applying then applying.changed() end
+			if is_unwritable and not is_changed() then wrong(nil) end
 			if is_said then
 				is_said = false
 				around.say("")
