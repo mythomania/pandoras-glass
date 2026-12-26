@@ -341,7 +341,9 @@ return function(library, wanted)
 			local made = object_of(fn.result) and releaser(fn.result) and has_word(fn.name, MAKING)
 			-- A struct that shows what is in it, with addresses, is most often a list of settings, which is read at once.
 			local is_settings = to and to.record and to.record.is_complete and not is_plain(to) and not releaser(param.type)
-			if made and not is_text(param.type) and not is_settings then return "is_kept_by(" .. subject .. ", result)", "what is made of something may go on using it" end
+			-- `int *error` is a place for a number, and what is made has no use for it later.
+			local is_place = is_number(param.type) and not is_const(param.type)
+			if made and not is_text(param.type) and not is_settings and not is_place then return "is_kept_by(" .. subject .. ", result)", "what is made of something may go on using it" end
 			local object = first_object(fn, index)
 			if object and object < index and not is_text(param.type) and not object_of(param.type) and is_const(param.type) and has_word(fn.name, KEEPING) then
 				return "is_kept_by(" .. subject .. ", p" .. object .. ")", "what is set in something may stay in use"

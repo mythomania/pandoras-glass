@@ -1,5 +1,5 @@
 -- Libraries of this system, each in a process of its own: whatever its description gets wrong, whatever a broken file does to it, and however long it
--- takes, the program goes on. It says "gone" then, and can be started again. docs/connections-c.md
+-- takes, the program goes on. It says "gone" then, and can be started again.
 --
 --   libraries(opts) -> start; opts: { c, memory, architecture, root, socket, now_ms, log }, as linux.system has them
 --   start(what) -> a Library, or nil and why. what: a What
@@ -97,8 +97,8 @@ end
 --: is_function(fields, { Map(String, Value) }, { Value })
 
 -- What the kernel is told to refuse, in the numbers of this machine.
-local function limits(c, architecture, root, may)
-	--: is(c, libc.Library); is(architecture, String); is(root, String); is(may, May)
+local function limits(c, architecture, root, may, library)
+	--: is(c, libc.Library); is(architecture, String); is(root, String); is(may, May); is(library, String)
 	local refused = { c.SYS_ptrace, c.SYS_process_vm_readv, c.SYS_process_vm_writev, c.SYS_process_madvise, c.SYS_kcmp, c.SYS_pidfd_getfd, c.SYS_bpf, c.SYS_perf_event_open, c.SYS_userfaultfd,
 		c.SYS_io_uring_setup, c.SYS_io_uring_enter, c.SYS_io_uring_register, c.SYS_add_key, c.SYS_request_key, c.SYS_keyctl, c.SYS_mount, c.SYS_umount2, c.SYS_move_mount, c.SYS_fsopen, c.SYS_fsmount,
 		c.SYS_open_tree, c.SYS_mount_setattr, c.SYS_pivot_root, c.SYS_chroot, c.SYS_setns, c.SYS_unshare, c.SYS_execve, c.SYS_execveat, c.SYS_init_module, c.SYS_finit_module, c.SYS_delete_module,
@@ -113,6 +113,8 @@ local function limits(c, architecture, root, may)
 	end
 	if may.events then domains[#domains + 1] = c.AF_NETLINK end
 	local own = { root .. "/lua" }
+	-- Whoever names a file as the library lets it be read.
+	if library:find("^/") then own[#own + 1] = library end
 	for _, one in ipairs(OF_THE_SYSTEM) do own[#own + 1] = one end
 	return fields({ read = texts(may.read), write = texts(may.write), sockets = texts(may.sockets), libraries = texts(own), calls = numbers(refused), domains = numbers(domains),
 		landlock = fields({ create = c.SYS_landlock_create_ruleset, add = c.SYS_landlock_add_rule, restrict = c.SYS_landlock_restrict_self }), architecture = ARCHITECTURES[architecture] or 0,
@@ -285,7 +287,7 @@ local function start(self)
 	for name, list in pairs(what.more) do more[name] = texts(list) end
 	change(self, "starting", nil)
 	say(self, "start", 0, "", { fields({ how = what.how, name = what.name, version = what.version, path = what.path, directories = texts(what.directories), environment = fields(environment),
-		more = fields(more), architecture = self.opts.architecture, limits = limits(c, self.opts.architecture, self.opts.root, what.may) }) })
+		more = fields(more), architecture = self.opts.architecture, limits = limits(c, self.opts.architecture, self.opts.root, what.may, what.library) }) })
 	return nil
 end
 

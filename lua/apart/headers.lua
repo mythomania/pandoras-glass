@@ -6,7 +6,7 @@
 -- library.call's names: a function of C; "(constant)" with a name; "(functions)": all that can be called; "Struct.field", which reads or sets a field of an object.
 -- What goes in: memory that C reads is a String, or Items of numbers. For memory that C writes: how many elements, or what is in it at first; it comes back after
 -- the other results. A struct is Fields; a function a Hearer. What C is told of lengths comes from the memory, and isn't given.
-local ffi_ = require("ffi")
+local ffi_, collect = ...
 local claims = require("bind.claims")
 local conventions = require("bind.conventions")
 local expressions = require("bind.expressions")
@@ -56,7 +56,7 @@ return function(outside)
 		if dropped >= DROPS then
 			dropped = 0
 			thing = nil
-			collectgarbage()
+			collect()
 		end
 	end
 
@@ -266,6 +266,12 @@ return function(outside)
 		return param.how == "memory" and param.writes and not param.is_read and param.least <= 1 and own.layouts[param.memory] ~= nil
 	end
 
+	-- Whether a struct is only numbers. Left out, one that C can write to is most likely a place for a result.
+	local function is_place(param, own)
+		local layout = param.how == "memory" and param.writes and param.least <= 1 and own.layouts[param.memory]
+		return layout and not layout.links and not layout.has_addresses or false
+	end
+
 	function library.call(_, name, given, done)
 		local word = WORDS[name]
 		if word then return done(word(given)) end
@@ -283,7 +289,11 @@ return function(outside)
 				taken = taken + 1
 				local value = given[taken]
 				if value == nil then value = NONE end
-				made, comes_back = from_value(value, plan, own)
+				if (value == NONE or type(value) == "table" and value.kind == "none") and is_place(plan, own) then
+					made, comes_back = own.new[plan.memory](1), true
+				else
+					made, comes_back = from_value(value, plan, own)
+				end
 			end
 			arguments[plan.index], count = made, math.max(count, plan.index)
 			if comes_back then back[#back + 1] = made end

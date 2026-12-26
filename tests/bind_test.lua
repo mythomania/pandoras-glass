@@ -181,8 +181,8 @@ T["an address of a socket is bytes, and as long as they are"] = function()
 	eq(errno, K.EINVAL)
 	refused("Descriptor expected", c.connect, 3, view("\1\0/nowhere\0"))
 	assert(c.close(fd))
-	-- Netlink, and UDP.
-	refused("one of the values", c.socket, 16, K.SOCK_STREAM, 0)
+	-- Bluetooth, and UDP.
+	refused("one of the values", c.socket, 31, K.SOCK_STREAM, 0)
 	refused("only the flags", c.socket, 2, 2, 0)
 end
 

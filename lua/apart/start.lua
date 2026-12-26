@@ -27,12 +27,12 @@ local function texts(value)
 	return list
 end
 
-load_here("inside")({ ffi = ffi, read = read, fd = 3, open = function(message, tools)
+load_here("inside")({ ffi = ffi, read = read, fd = 3, time = os.time, open = function(message, tools)
 	local settings = message.values[1].fields
 	for name, value in pairs(settings.environment.fields) do ffi.C.apart_setenv(name, value, 1) end
 	local lock = load_here("lock")
 	local limits = settings.limits.fields
-	local library = load_here(settings.how)({ ffi = ffi, read = read, root = root, directories = texts(settings.directories), kinds = dofile(root .. "/lua/apart/kinds.lua"),
+	local library = load_here(settings.how, ffi, collectgarbage)({ ffi = ffi, read = read, root = root, directories = texts(settings.directories), kinds = dofile(root .. "/lua/apart/kinds.lua"),
 		ask = tools.ask, log = tools.log, settings = settings, compile = loadstring, uncompiled = jit.off, require = _G.require,
 		lock = function()
 			lock(ffi, { read = texts(limits.read), write = texts(limits.write), sockets = texts(limits.sockets), libraries = texts(limits.libraries), calls = texts(limits.calls),

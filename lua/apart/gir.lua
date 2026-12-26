@@ -6,7 +6,7 @@
 --   library.load(name, version, path) -> true, or raises. path: of the typelib, or nil
 --   library.call(id, name, values, done) -> how to stop it, or nil. done(results) may come later. Raises { kind, text, domain, code }
 --   library.describe(name), library.drop(id), library.step(fd, ms) -> whether there is something to read at fd
-local ffi_ = require("ffi")
+local ffi_, collect = ...
 local typelib = require("apart.typelib")
 local values = require("apart.values")
 

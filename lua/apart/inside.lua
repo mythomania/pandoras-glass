@@ -53,7 +53,7 @@ return function(outside)
 	end
 
 	local asked = 0
-	local function now_ms() return os.time() * 1000 end
+	local function now_ms() return outside.time() * 1000 end
 	local library
 	-- Asks a function of the program. An answer comes between other messages, which wait until the library is back.
 	local function ask(hearer, list, wants_answer)
