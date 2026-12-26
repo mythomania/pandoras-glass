@@ -134,29 +134,41 @@ end
 
 -- How it looks -----------------------------------------------------------------------------------------
 --
--- What the person has otherwise is a file for them to read and change. It's made when they first change something.
+-- What the person has otherwise is a file for them to read and change. It's made when they first change something, or open the settings.
 local settings = assert(sys.own_path("settings"))
 local look_path = settings .. "/look.json"
 local look
+-- Where it's written: what a link leads to, if that can be; not one that Home Manager has put there, where what is changed would be gone with the next switch.
+local function look_target()
+	if not sys.files.is_link(look_path) then return look_path, nil end
+	local target = sys.files.realpath(look_path)
+	if target and sys.files.can_write(target) and sys.files.can_write((target:match("^(.*)/"))) then return target, nil end
+	return nil, "look.json is a link to " .. tostring(target or sys.files.read_link(look_path)) .. ", which is read-only. Changes apply here, but can't be saved."
+end
 local function write_look(bytes)
-	-- Such as one that Home Manager has put there: what is changed here would be gone with the next switch.
-	if sys.files.is_link(look_path) then return false, look_path .. " is a link to " .. tostring(sys.files.read_link(look_path)) .. ". Edit that file instead." end
+	local target = look_target()
+	if not target then return false, "Can't save look.json: it's a link to a read-only file. Your changes still apply." end
 	local there, why = sys.files.make_private(settings)
 	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
-	local ok, trouble = sys.replace_file(look_path, bytes)
+	local ok, trouble = sys.replace_file(target, bytes)
 	return ok == true, trouble and "Can't save look.json: " .. trouble or ""
 end
-look = require("everything.look").new({ first = shipped.look, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
+look = require("everything.look").new({ first = shipped.look, ids = { "folder", "picture", "data", "text", "unknown" }, problem = function()
+	local _, why = look_target()
+	return why
+end, now_ms = sys.now_ms, wake = sys.wake, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
 	log(why)
 	if program then program.say(why) end
 end })
 local function look_file()
+	look.flush()
 	if not sys.files.kind(look_path) then
-		local ok, why = write_look(look.text())
+		local ok, why = write_look("{}\n")
 		if not ok then return nil, why end
 		look.again()
 	end
-	return look_path, ""
+	-- What is opened is never a link.
+	return sys.files.realpath(look_path) or look_path, ""
 end
 -- The folder may not be there yet.
 local function follow_look()
@@ -176,7 +188,7 @@ local coloring = { languages = sys.languages, colorer = sys.colorer(function() r
 local ways = {
 	require("everything.ways.folder")({ blank = blank }),
 	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
-	require("everything.ways.data")(coloring),
+	require("everything.ways.data")(coloring, function() return "tree" end),
 	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }
@@ -188,7 +200,7 @@ program = require("everything.program").new({ reach = reach, types = types, ways
 		return surface
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
-	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file,
+	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 
