@@ -580,6 +580,31 @@ local function serve(now, bases, devices, keep)
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return read_settings(look_path) end })
 end
+-- The folders that the person named as notebooks: { "folders": [ { "path": "/home/me/Notes" } ] }. Nothing looks for notebooks by itself.
+local notebooks_path = settings .. "/notebooks.json"
+local function notebook_folders()
+	local json = require("web.json")
+	local read = json.read_any(sys.files.read_file(notebooks_path) or "")
+	local list = type(read) == "table" and read.is == "object" and read.fields.folders
+	local out = {}
+	for _, one in ipairs(type(list) == "table" and list.is == "list" and list.items or {}) do
+		local path = type(one) == "table" and one.is == "object" and one.fields.path
+		if type(path) == "string" then out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path } end
+	end
+	return out
+end
+local notebooks = { has = function(path)
+	for _, one in ipairs(notebook_folders()) do if one.path == path then return true end end
+	return false
+end, set = function(path, is_one)
+	local folders = {}
+	for _, one in ipairs(notebook_folders()) do if one.path ~= path then folders[#folders + 1] = { is = "object", fields = { path = one.path } } end end
+	if is_one then folders[#folders + 1] = { is = "object", fields = { path = path } } end
+	local there, why = sys.files.make_private(settings)
+	if not there then return "Can't create " .. settings .. ": " .. tostring(why) end
+	local ok, trouble = sys.replace_file(sys.files.realpath(notebooks_path) or notebooks_path, require("web.json").write_any({ is = "object", fields = { folders = { is = "list", items = folders } } }) .. "\n")
+	return not ok and "Can't save notebooks.json: " .. tostring(trouble) or nil
+end }
 local sharing_path, devices_path = settings .. "/sharing.json", state .. "/devices.json"
 sharing = sharings.new({ read = function() return read_settings(sharing_path) end, write = function(text) return write_settings(sharing_path, "sharing.json", text) end, read_devices = function() return saving.read(devices_path) end, write_devices = function(text)
 	saving.replace(devices_path, text, function(ok, trouble)
@@ -684,6 +709,7 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
+	notebooks = notebooks,
 	anywhere = (function()
 		-- Starting the program again calls up the search window, which every desktop can bind a key to. Nothing is written into a desktop's settings from here.
 		local command = sys.files.realpath(root .. "/bin/everything") or root .. "/bin/everything"
@@ -701,6 +727,14 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		for _, one in ipairs({ { id = "calculator", load = function() return require("readings.calculation").reading end }, { id = "units", load = function() return require("readings.units").reading end } }) do
 			local said = shipped.sources[one.id]
 			if said then out[#out + 1] = searched.of_reading(one.id, said.label, said.scope, one.load) end
+		end
+		local notes = shipped.sources.notes
+		if notes then
+			out[#out + 1] = require("everything.notes_source")({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, open = function(path, title) program.open(on_disk.at_of(reach, path), title) end, at_of = function(path) return on_disk.at_of(reach, path) end,
+				open_notebook = function(path, name, told)
+					local tools = { now_ms = sys.now_ms, wake = sys.wake }
+					return require("notes.obsidian").open({ tools = tools, clock = require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), name = name, folder = disk.at(path), boards = require("boards.canvas").reader(tools), unfinished = nil }, told)
+				end })
 		end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications
