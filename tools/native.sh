@@ -28,7 +28,7 @@ case "$host" in
 esac
 target=${1:-$host}
 [ $# -gt 0 ] && shift
-libs=${*:-zlib harfbuzz box2d box3d ffmpeg rows}
+libs=${*:-zlib harfbuzz box2d box3d ffmpeg rows tls}
 
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
@@ -158,6 +158,15 @@ build_ffmpeg() {
 		-Wl,--whole-archive libavformat/libavformat.a libavcodec/libavcodec.a libswscale/libswscale.a \
 		libswresample/libswresample.a libavutil/libavutil.a -Wl,--no-whole-archive libavfilter/libavfilter.a \
 		"$prefix/lib/libdav1d.a" "$prefix/lib/libz.a" -lm
+}
+
+# Mbed TLS behind tls.c, whose functions are all that is exported. Without MBEDTLS_NO_UDBL_DIVISION it needs a function of the
+# compiler's own library. tls_config.h says what is left out of it.
+build_tls() {
+	src=$(fetch mbedtls "$work")
+	shared libtls.so -I"$src/include" -I"$src/library" -I"$here/../data/c/tls" -I"$src/3rdparty/everest/include" -I"$src/3rdparty/p256-m" \
+		-fvisibility=hidden -DMBEDTLS_NO_UDBL_DIVISION "-DMBEDTLS_USER_CONFIG_FILE=\"$here/tls_config.h\"" -Wl,-z,defs "$src"/library/*.c \
+		"$src/3rdparty/p256-m/p256-m_driver_entrypoints.c" "$src/3rdparty/p256-m/p256-m/p256-m.c" "$here/tls.c"
 }
 
 # SQLite behind rows.c, whose functions are all that is exported. One process has one thread for it. A write-ahead log is

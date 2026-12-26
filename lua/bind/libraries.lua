@@ -43,6 +43,10 @@ return function(root)
 			directories = { c .. "rows/", c .. "libc/ARCH/", c .. "libc/" }, defines = {},
 			claims = { c .. "claims/rows/looked-up.claims" },
 			root = root, kept = c .. "kept/rows.ARCH", builds = {} },
+		tls = { name = "tls", version = "tls 1", headers = { "tls.h" },
+			directories = { c .. "tls/", c .. "libc/ARCH/", c .. "libc/" }, defines = {},
+			claims = { c .. "claims/tls/looked-up.claims" },
+			root = root, kept = c .. "kept/tls.ARCH", builds = {} },
 	}
 	--: is(list, Map(String, Entry))
 	return list
