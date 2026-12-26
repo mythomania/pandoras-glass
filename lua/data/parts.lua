@@ -5,6 +5,7 @@
 --   parts.margin(text, at) -> the space at the beginning of its line, whether nothing else is before it there, and where the line begins. lines_between(text, from, to): from 1, and with `to`
 --   parts.step_in(text): how much further in each level is. put_at(source, space, step): a source of several lines, as it's written where a line begins with `space`
 --   parts.move(text, a, b): these two, one after the other in the text, in each other's place. It goes by first, to, comma and last, so it's for all languages
+--   parts.quoted(text)
 --   In brackets: parts.remove(text, inside, gone) -> parts, how many comments go along. gone: by key, also comments
 --     parts.add(text, inside, after, sources, space, in_lines). parts.are_in_lines(text, inside)
 local edits = require("text.edit")
@@ -19,7 +20,7 @@ local M = {}
 local byte, max, min, sub = string.byte, math.max, math.min, string.sub
 local NEWLINE, STEP = 10, "  "
 
-M.FAILED = "Can't do this here without changing something else. Use the text view."
+M.FAILED = "This change isn't possible in the tree. Edit the file as text."
 
 function M.lines_between(text, from, to)
 	--: is(text, String); is(from, Number); is(to, Number)
@@ -27,6 +28,17 @@ function M.lines_between(text, from, to)
 	return count
 end
 --: is_function(M.lines_between, { String, Number, Number }, { Number })
+
+-- In the double quotes that JSON, YAML and TOML have alike.
+local ESCAPES = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\t"] = "\\t", ["\r"] = "\\r", ["\b"] = "\\b", ["\f"] = "\\f" } --: is(ESCAPES, Map(String, String))
+function M.quoted(text)
+	--: is(text, String)
+	return '"' .. text:gsub('["\\%z\1-\31]', function(c)
+		--: is(c, String)
+		return ESCAPES[c] or ("\\u%04x"):format(byte(c) or 0)
+	end) .. '"'
+end
+--: is_function(M.quoted, { String }, { String })
 
 -- The space at the beginning of the line that a place is in, and whether nothing but space is before it there.
 function M.margin(text, at)

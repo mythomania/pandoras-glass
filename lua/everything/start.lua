@@ -197,7 +197,7 @@ require("ui.desktop_shade")(sys.bus("session").service("org.freedesktop.portal.D
 local ways = {
 	require("everything.ways.folder")({ blank = blank }),
 	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
-	require("everything.ways.data")(),
+	require("everything.ways.data")(function() return "tree" end),
 	require("everything.ways.text")(),
 	require("everything.ways.unknown")(),
 }

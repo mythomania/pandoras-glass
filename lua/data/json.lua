@@ -126,7 +126,7 @@ local function value_at(text, p)
 	if kind then
 		local closed, count = bracket_end(text, p)
 		if not closed then return kind, #text, count, "Missing closing " .. (CLOSER[kind] or "") end
-		if CLOSES[byte(text, closed) or 0] ~= kind then return kind, closed, count, "Closed with the wrong bracket: expected " .. (CLOSER[kind] or "") end
+		if CLOSES[byte(text, closed) or 0] ~= kind then return kind, closed, count, "Wrong closing bracket: expected " .. (CLOSER[kind] or "") end
 		return kind, closed, count, nil
 	end
 	local last = (find(text, '[%s,{}%[%]":]', p) or #text + 1) - 1
@@ -289,15 +289,7 @@ end
 -- Writing --------------------------------------------------------------------------------------
 -- In here, places are those of data.language: from 0, and `to` isn't one of it any more.
 
-local ESCAPES = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\t"] = "\\t", ["\r"] = "\\r", ["\b"] = "\\b", ["\f"] = "\\f" } --: is(ESCAPES, Map(String, String))
-local function quoted(text)
-	--: is(text, String)
-	return '"' .. text:gsub('["\\%z\1-\31]', function(c)
-		--: is(c, String)
-		return ESCAPES[c] or ("\\u%04x"):format(byte(c) or 0)
-	end) .. '"'
-end
---: is_function(quoted, { String }, { String })
+local quoted = parts.quoted
 
 local function colon_of(text, inside)
 	--: is(text, String); is(inside, Inside)
@@ -524,8 +516,11 @@ return function(o)
 		local source = sub(text, entry.value_from + 1, entry.value_to)
 		if entry.kind ~= "text" then return source, true end
 		local said = json.read(source)
-		if type(said) ~= "string" or said:find("[%z\1-\31]") then return source, true end
+		if type(said) ~= "string" or said:find("[%z\1-\31]") then return source, true, type(said) == "string" and said or nil end
 		return said, false
+	end, glimpse = function(text, entry)
+		--: is(text, String); is(entry, Entry)
+		return (sub(text, entry.value_from + 1, min(entry.value_to, entry.value_from + 400)):gsub("%s+", " "))
 	end, source_of = function(typed, kind)
 		--: is(typed, String); is(kind, String)
 		if kind == "text" then return quoted(typed), "text" end

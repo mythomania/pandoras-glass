@@ -7,7 +7,7 @@
 --     line(key) -> Line; whoever asks while drawing is told when it's another one. title(entry) -> what a person calls it
 --     let_change(so), can_change(). typing() -> what is being typed, or nil: for a field in the place of what it's for, whose `done` is done(how). give_up() -> whether something was being typed, which is as before now
 --     active() -> the entry that is meant. path() -> where that is, as people write it. chosen() -> all that are meant
---     typed_of(entry): as the language has it. to_text(): the caret of the text goes to where one is here. from_text(): the other way. toggle(key): opens or closes it. press(key): as Enter does there. source(entry): as it's written
+--     shown(entry): a value as it's seen in a line, a text only in quotes where it could be taken for something else. can_be(entry, kind): whether make(kind) can do it. typed_of(entry): as the language has it. to_text(): the caret of the text goes to where one is here. from_text(): the other way. toggle(key): opens or closes it. press(key): as Enter does there. source(entry): as it's written
 --     change(what): the "name" or the "value" is typed; yes becomes no. make(kind): "text" or "number" of what is there. add(), move(by), find(text), next_mistake(). remove(), removing(): what that does, in
 --     words, or nil if there's nothing to remove
 --     mistakes() -> how many there are, or nil if that would take long; wrong() -> what is wrong with the file as a whole, or nil
@@ -37,6 +37,15 @@ local ALL_OPEN, SMALL_BYTES = 30, 16384
 local MOST_FOR_MISTAKES = 2 ^ 19
 -- The key of what isn't in the text yet; no key of an entry begins so.
 local NEW = "new"
+
+-- So many bytes of a value are seen; all of it where it's typed.
+local LONG, SHORT = 400, 32
+
+local function begin_of(text, most)
+	--: is(text, String); is(most, Number)
+	return #text > most and text:sub(1, most):gsub("[\192-\255]?[\128-\191]*$", "") .. "…" or text
+end
+--: is_function(begin_of, { String, Number }, { String })
 
 local function holds_others(one)
 	--: is(one, Entry)
@@ -285,10 +294,11 @@ function M.new(o)
 		if one.kind == "yes or no" then
 			local said = o.language.typed_of(doc.text, one)
 			local edit, why = doc.set(one, said:lower() == "true" and "false" or "true")
-			apply(edit, why, "editing " .. title(one), nil)
+			apply(edit, why, "edit " .. title(one), nil)
 			return
 		end
 		local said = o.language.typed_of(doc.text, one)
+		if one.kind == "same" then o.say("Replaces the reference " .. said .. " here only.") end
 		type_at(one.key, "value", said, one, nil)
 	end
 	--: is_function(change, { String }, {})
@@ -304,23 +314,23 @@ function M.new(o)
 				return false
 			end
 			local edit, no = doc.add(new.in_at, new.in_key, new.after, { { name = new.name, source = typed_source } })
-			return apply(edit, no, "adding " .. (new.name and "“" .. new.name .. "”" or "an item"), nil)
+			return apply(edit, no, "add " .. (new.name and "“" .. new.name .. "”" or "an item"), nil)
 		end
 		if not one then return true end
 		if now.what == "name" then
 			if text == one.name then return true end
 			local edit, no = doc.rename(one, text)
-			return apply(edit, no, "renaming " .. title(one), nil)
+			return apply(edit, no, "rename " .. title(one), nil)
 		end
 		local said, is_source = o.language.typed_of(doc.text, one)
 		if text == said then return true end
-		local typed_source, why = o.language.source_of(text, is_source and "" or one.kind)
+		local typed_source, why = o.language.source_of(text, one.kind == "text" and is_source and "" or one.kind)
 		if not typed_source then
 			o.say(why or "")
 			return false
 		end
 		local edit, no = doc.set(one, typed_source)
-		return apply(edit, no, "editing " .. title(one), nil)
+		return apply(edit, no, "edit " .. title(one), nil)
 	end
 	--: is_function(commit, { Typing }, { Boolean })
 	local function done(how)
@@ -391,7 +401,7 @@ function M.new(o)
 		local pieces, why = o.language.pieces(text, inside.kind == "record")
 		if not pieces then return o.say(why or "") end
 		local edit, no = doc.add(inside.at, inside.key, after, pieces)
-		apply(edit, no, "pasting", nil)
+		apply(edit, no, "paste entries", nil)
 	end
 	local function names_of(all)
 		--: is(all, List(Entry))
@@ -412,7 +422,7 @@ function M.new(o)
 		if #all == 0 then return nil end
 		local edit, why = doc.remove(all)
 		local said = removal(all, edit and edit.lost or 0)
-		if not apply(edit, why, "deleting " .. names_of(all), nil) then return nil end
+		if not apply(edit, why, "delete " .. names_of(all), nil) then return nil end
 		return said
 	end
 	--: is_function(remove, { List(Entry) }, { Optional(String) })
@@ -438,7 +448,7 @@ function M.new(o)
 			end
 		end
 		local edit, why = doc.move(one, by)
-		apply(edit, why, "moving " .. title(one), now_open)
+		apply(edit, why, "move " .. title(one), now_open)
 	end
 	--: is_function(move, { Number }, {})
 	local function make(kind)
@@ -450,7 +460,7 @@ function M.new(o)
 		local new_source, why = o.language.source_of(said, kind)
 		if not new_source then return o.say(why or "") end
 		local edit, no = doc.set(one, new_source)
-		apply(edit, no, "editing " .. title(one), nil)
+		apply(edit, no, "edit " .. title(one), nil)
 	end
 	--: is_function(make, { String }, {})
 
@@ -610,9 +620,19 @@ function M.new(o)
 	end, typed_of = function(one)
 		--: is(one, Entry)
 		return o.language.typed_of(doc.text, one)
-	end, source = function(one)
+	end, can_be = function(one, kind)
+		--: is(one, Entry); is(kind, String)
+		return o.language.source_of((o.language.typed_of(doc.text, one)), kind) ~= nil
+	end, shown = function(one)
 		--: is(one, Entry)
-		return doc.text:sub(one.value_from + 1, one.value_to)
+		if holds_others(one) then return begin_of(o.language.glimpse(doc.text, one), SHORT) end
+		local source = begin_of(doc.text:sub(one.value_from + 1, one.value_to), LONG)
+		if one.kind ~= "text" then return source end
+		local said, is_source, lines = o.language.typed_of(doc.text, one)
+		if lines and not lines:find("[%z\1-\8\11-\31]") then return begin_of(lines:gsub("\n+$", ""), LONG) end
+		if is_source or said == "" or said:find("^%s") or said:find("%s$") then return source end
+		local _, would_be = o.language.source_of(said, "")
+		return would_be == "text" and begin_of(said, LONG) or source
 	end, out = function()
 		up_to_date()
 		local out = {} --: is(out, List(String))

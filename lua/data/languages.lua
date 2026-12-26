@@ -1,0 +1,106 @@
+-- Which language a file with data is in, by its name, and what is pasted from another one.
+--
+--   languages.of(name) -> a Language (data.language), or nil if nothing here can read such a file
+local language = require("data.language")
+local new_ini = require("data.ini")
+local new_json = require("data.json")
+local parts = require("data.parts")
+local toml = require("data.toml")
+local tree = require("data.tree")
+local yaml = require("data.yaml")
+
+local M = {}
+
+--: local Language = language.Language
+--: local Node = tree.Node
+--: local Inline = tree.Inline
+
+-- A value of any language as JSON.
+local function json_inline(node)
+	--: is(node, Node)
+	local out = {} --: is(out, List(String))
+	if node.kind == "record" or node.kind == "list" then
+		for i, one in ipairs(node.items) do
+			local own, why = json_inline(one)
+			if not own then return nil, why end
+			out[i] = node.kind == "record" and parts.quoted(one.entry.name or "") .. ": " .. own or own
+		end
+		if node.kind == "list" then return "[" .. table.concat(out, ", ") .. "]", nil end
+		return #out == 0 and "{}" or "{ " .. table.concat(out, ", ") .. " }", nil
+	elseif node.kind == "nothing" then return "null", nil
+	elseif node.kind == "yes or no" then return node.value:lower(), nil
+	elseif node.kind == "same" then
+		local other = node.same
+		if not other then return nil, "JSON has nothing like *" .. node.value .. "." end
+		return json_inline(other)
+	elseif node.kind == "number" then
+		local source = node.value:gsub("_", ""):gsub("^%+", "")
+		if source:find("^%-?0$") or source:find("^%-?[1-9]%d*$") or source:find("^%-?%d+%.%d+$") and not source:find("^%-?0%d") or source:find("^%-?[1-9]%d*%.?%d*[eE][-+]?%d+$") and not source:find("%.[eE]") then return source, nil end
+		return nil, "JSON has no number like " .. node.value .. "."
+	elseif node.kind == "mistake" then return nil, node.entry.why or "" end
+	return parts.quoted(node.value), nil
+end
+--: is(json_inline, Inline)
+
+-- The same language, which also takes what is written as YAML (and so as JSON) or as TOML.
+local function open_to_others(own, inline)
+	--: is(own, Language); is(inline, Inline)
+	local pieces = own.pieces
+	local out = { read = own.read, source_of = own.source_of, typed_of = own.typed_of, glimpse = own.glimpse, copied = own.copied, pieces = function(pasted, needs_names)
+		--: is(pasted, String); is(needs_names, Boolean)
+		local known, why = pieces(pasted, needs_names)
+		if known then return known, nil end
+		for _, nodes in ipairs({ toml.nodes, yaml.nodes }) do
+			local read = nodes(pasted)
+			local top = read and read.root.items[1]
+			if not top or not tree.is_holder(top) or #top.items == 0 or needs_names and top.kind ~= "record" then continue end
+			local new = {} --: is(new, List(language.New))
+			for i, one in ipairs(needs_names and top.items or { top }) do
+				local source, no = inline(one)
+				if not source then return nil, no end
+				new[i] = { name = needs_names and one.entry.name or nil, source = source }
+			end
+			return new, nil
+		end
+		return nil, why
+	end } --: is(out, Language)
+	return out
+end
+--: is_function(open_to_others, { Language, Inline }, { Language })
+
+local by_ending, by_name = {}, {}
+--: is(by_ending, Map(String, Language)); is(by_name, Map(String, Language))
+local function add(own, endings, names)
+	--: is(own, Language); is(endings, String); is(names, String)
+	for one in endings:gmatch("%S+") do by_ending[one] = own end
+	for one in names:gmatch("%S+") do by_name[one] = own end
+end
+
+add(open_to_others(new_json({ has_lines = false, is_loose = false }), json_inline), "json geojson topojson jsonld webmanifest ipynb har gltf webapp avsc", "flake.lock")
+-- JSON Lines: https://jsonlines.org
+add(open_to_others(new_json({ has_lines = true, is_loose = false }), json_inline), "jsonl ndjson", "")
+add(open_to_others(new_json({ has_lines = false, is_loose = true }), json_inline), "jsonc code-workspace", "")
+add(open_to_others(yaml.language, yaml.inline), "yaml yml", ".clang-format .clang-tidy")
+add(open_to_others(toml.language, toml.inline), "toml", "cargo.lock poetry.lock uv.lock pdm.lock")
+
+local ini = new_ini({ comments = "#;", sections = true, equals = " = ", separators = "=:", is_shell = false, continues = false, is_indented = true })
+add(ini, "ini cfg", ".editorconfig .gitmodules .gitconfig .npmrc")
+-- https://specifications.freedesktop.org/desktop-entry-spec/latest/
+add(new_ini({ comments = "#", sections = true, equals = "=", separators = "=", is_shell = false, continues = false, is_indented = false }), "desktop directory theme", "")
+-- systemd.syntax(7)
+add(new_ini({ comments = "#;", sections = true, equals = "=", separators = "=", is_shell = false, continues = true, is_indented = false }), "service socket timer mount automount swap target path slice scope network netdev link nspawn", "")
+add(new_ini({ comments = "#!", sections = false, equals = "=", separators = "=:", is_shell = false, continues = true, is_indented = false }), "properties", "")
+local env = new_ini({ comments = "#", sections = false, equals = "=", separators = "=", is_shell = true, continues = false, is_indented = false })
+add(env, "env", "")
+
+function M.of(name)
+	--: is(name, String)
+	name = (name:match("[^/]*$") or name):lower()
+	local known = by_name[name] or by_ending[name:match("%.([%w%-]+)$") or ""]
+	if known then return known end
+	-- .env.local, .env.production
+	return name:find("^%.env%.") and env or nil
+end
+--: is_function(M.of, { String }, { Optional(Language) })
+
+return M

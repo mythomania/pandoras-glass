@@ -427,7 +427,7 @@ flow = function(r, p, col)
 		-- What closes it may stand as far in as the name does; most programs take that.
 		if q > r.stop or far and far <= col and not (c == closer and far == col) then return ended(last, missing) end
 		if c == closer then return ended(q, nil) end
-		if c == CLOSE_LIST or c == CLOSE_RECORD then return ended(q, "Closed with the wrong bracket: expected " .. (is_list and "]" or "}") .. ".") end
+		if c == CLOSE_LIST or c == CLOSE_RECORD then return ended(q, "Wrong closing bracket: expected " .. (is_list and "]" or "}") .. ".") end
 		if c == COMMA then
 			if before and not before.entry.comma then
 				before.entry.comma, before.entry.last = q - 1, q
@@ -712,7 +712,7 @@ function M.read(text)
 		local nl = find(text, "\n", at, true)
 		local next_ = nl and nl + 1 or #text + 1
 		local c = byte(text, at)
-		if c == DASH and find(text, "^%-%-%-[ \t\r\n]", at) or c == DASH and sub(text, at) == "---" then
+		if c == DASH and sub(text, at, at + 2) == "---" and is_space(byte(text, at + 3)) then
 			if is_begun or find(sub(text, from, at - 1), "[^%s]") then
 				if is_begun or not find("\n" .. sub(text, from, at - 1):gsub("\n%%[^\n]*", "\n"), "\n[ \t]*[^%s#]") then
 					if is_begun then document(from, at - 1, true)
@@ -720,7 +720,7 @@ function M.read(text)
 				else document(from, at - 1, false) end
 			end
 			is_begun, is_named, from = true, true, at + 3
-		elseif c == 46 and (find(text, "^%.%.%.[ \t\r\n]", at) or sub(text, at) == "...") then
+		elseif c == 46 and sub(text, at, at + 2) == "..." and is_space(byte(text, at + 3)) then
 			document(from, at - 1, is_begun)
 			is_begun, from = false, at + 3
 		end

@@ -3,7 +3,7 @@
 --   yaml.language: a Language
 --   yaml.text_source(text, like, in_brackets) -> how a text is written: plain where nobody can take it for something else, or in the quotes of `like` (tree.Node's styles). nil and why: YAML can't have it
 --   yaml.name_source(name) -> how a name is written
---   yaml.inline(node) -> a value in one line, from the nodes of any language
+--   yaml.inline: a tree.Inline, which always can
 --   yaml.nodes(pasted) -> the Read of a text that somebody has pasted, or nil if it isn't YAML; and the text that its places are of
 local edits = require("text.edit")
 local json = require("web.json")
@@ -49,7 +49,7 @@ function M.text_source(text, like, in_brackets)
 	if like ~= '"' and is_plain(text, in_brackets) then return text, nil end
 	if like ~= '"' and can_be_single and find(text, '["\\]') and not find(text, "'", 1, true) then return single, nil end
 	-- A text of JSON is one of YAML.
-	return json.text(text), nil
+	return parts.quoted(text), nil
 end
 --: is_function(M.text_source, { String, String, Boolean }, { Optional(String), Optional(String) })
 local text_source = M.text_source
@@ -61,7 +61,7 @@ local function name_as(name, like, in_brackets)
 	local is_quoted = first == '"' or first == "'"
 	-- `8080:` beside `9090:`, and `on:`, which has always been written so.
 	if not is_quoted and name ~= "" and (reader.kind_of(like) ~= "text" and reader.kind_of(like) == reader.kind_of(name) or like:lower() == name:lower() or reader.is_date(like) and reader.is_date(name)) then return name end
-	return text_source(name, is_quoted and first or "plain", in_brackets) or json.text(name)
+	return text_source(name, is_quoted and first or "plain", in_brackets) or parts.quoted(name)
 end
 --: is_function(name_as, { String, String, Boolean }, { String })
 function M.name_source(name)
@@ -78,13 +78,14 @@ local function inline(node)
 	elseif node.kind == "list" then
 		for i, one in ipairs(node.items) do out[i] = inline(one) end
 		return "[" .. table.concat(out, ", ") .. "]"
-	elseif node.kind == "text" then return (node.tag ~= "" and node.tag .. " " or "") .. (text_source(node.value, node.style == "'" and "'" or "plain", true) or json.text(node.value))
+	elseif node.kind == "text" then return (node.tag ~= "" and node.tag .. " " or "") .. (text_source(node.value, node.style == "'" and "'" or "plain", true) or parts.quoted(node.value))
 	elseif node.kind == "same" then return "*" .. node.value
 	elseif node.kind == "nothing" then return "null" end
 	return node.value
 end
 --: is_function(inline, { Node }, { String })
-M.inline = inline
+function M.inline(node) return inline(node), nil end
+--: is(M.inline, tree.Inline)
 
 -- Places ----------------------------------------------------------------------------------------------
 
@@ -342,7 +343,7 @@ end, typed_of = function(text, entry)
 	if entry.kind ~= "text" then return source, true end
 	local node = value(source)
 	if not node or node.tag ~= "" then return source, true end
-	if find(node.value, "[%z\1-\31]") then return json.text(node.value), true end
+	if find(node.value, "[%z\1-\31]") then return parts.quoted(node.value), true, node.value end
 	return node.value, false
 end, copied = function(text, nodes)
 	--: is(text, String); is(nodes, List(Node))
