@@ -1,6 +1,6 @@
 -- Shows files with structured data, such as JSON, as a tree, as a table for a list of records (data.records), or as text. All of them are views of one open text (everything.open_text), so they share undo and saving.
 --
---   data(tools, coloring, view_of) -> a Way. coloring: as for open_text.open. view_of(format): "tree" or "text", as set by the user for files of that format; nil: as a tree, unless the file is too large to edit quickly that way. The view
+--   data(tools, coloring, view_of, schemas) -> a Way. coloring: as for open_text.open. view_of(format): "tree" or "text", as set by the user for files of that format; nil: as a tree, unless the file is too large to edit quickly that way. The view
 --     that was selected for a file is stored with its window
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -17,6 +17,7 @@ local looks = require("ui.looks")
 local open_text = require("everything.open_text")
 local records = require("data.records")
 local results = require("results")
+local schemas = require("data.schemas")
 local selections = require("window.selections")
 local settings = require("data.setting")
 local shown = require("ui.shown")
@@ -27,6 +28,8 @@ local way = require("everything.way")
 
 --: local Entry = language.Entry
 --: extends(grid_shown.Shown, shown.Shown)
+-- known: data.schemas'. path_of(at): the path of the file on disk, or nil. These change the settings: choose(path, address): selects a schema for a file; address nil: removes that selection. allow(host): allows downloads from there. is_chosen(path): whether one is selected. follow(f) -> stop: calls f() after the settings have changed.
+--: Schemas = { known = schemas.Schemas, path_of = Function({ String }, { Optional(String) }), choose = Function({ String, Optional(String) }, { Optional(String) }), is_chosen = Function({ String }, { Boolean }), allow = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- The list that is shown as a table.
 --: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.Shown }
 
@@ -78,7 +81,11 @@ local function at_level(name, level, color)
 end
 --: is_function(at_level, { String, Number, Optional(looks.Color) }, { looks.Rule })
 
-return function(tools, coloring, view_of)
+-- So many bytes at the beginning of a file, and so many of the first entries, are looked at for the schema that it names.
+local BEGINS, FIRST = 4096, 100
+
+return function(tools, coloring, view_of, schemas_)
+	--: is(schemas_, Schemas)
 	--: is(tools, results.Tools); is(coloring, open_text.Coloring); is(view_of, Function({ String }, { Optional(String) }))
 	local function open(around, told)
 		--: is(around, way.Around)
@@ -224,6 +231,74 @@ return function(tools, coloring, view_of)
 				own:ask()
 				noted:wrote("page")
 			end
+			-- The schema ------------------------------------------------------------------------------
+			local found, is_getting, is_put_off, wants_more, shows_unset = nil, false, saved.no_schema == true, false, saved.unset == true --: is(found, Optional(schemas.Found))
+			local tried = {} --: is(tried, Set(String))
+			local function here() return schemas_.path_of(around.at()) end
+			--: is_function(here, {}, { Optional(String) })
+			local function told_schema() end
+			local function get(all, said)
+				--: is(all, List(String)); is(said, Optional(String))
+				if is_getting then return end
+				is_getting = true
+				noted:wrote("page")
+				schemas_.known.get(all, function(why)
+					is_getting = false
+					if why then around.say(why) elseif said then around.say(said) end
+					told_schema()
+				end)
+			end
+			--: is_function(get, { List(String), Optional(String) }, {})
+			-- Which schema it goes by now. Only the tree has a use for it.
+			function told_schema()
+				if is_text or around.applied then return end
+				local doc, named = structure.doc(), nil --: is(named, Optional(String))
+				local whole = doc.inside(language.WHOLE, "")
+				local top = whole.entry(1)
+				local inside = top and top.kind == "record" and doc.inside(top.value_from, top.key) or whole
+				for i = 1, math.min(FIRST, inside.count) do
+					local one = inside.entry(i)
+					if one and one.name == "$schema" and one.kind == "text" then named = structure.typed_of(one) end
+				end
+				local before, now = found, schemas_.known.find(format.id, here(), doc.between(0, math.min(BEGINS, #doc.whole())), named)
+				found = now
+				if not before or before.description ~= now.description then structure.describe(now.description) end
+				local all = {} --: is(all, List(String))
+				for _, one in ipairs(now.needs) do if schemas_.known.is_always(one) and not tried[one] then tried[one], all[#all + 1] = true, one end end
+				if #all > 0 then get(all, nil) end
+				noted:wrote("page")
+			end
+			local function schema_things(sheet)
+				--: is(sheet, looks.Sheet)
+				local out, now = {}, found --: is(out, List(things.Thing))
+				if not now or around.applied then return out end
+				if is_getting then return { { kind = "text", key = "schema", look = sheet.path, text = "Downloading schema…" } } end
+				if now.why then out[1] = { kind = "text", key = "schema_wrong", look = sheet.trouble, text = now.why } end
+				if #now.needs == 0 or is_put_off and not wants_more or now.description and not wants_more then return out end
+				-- The whole address, as asking there tells whoever is there that this file was opened.
+				out[#out + 1] = { kind = "text", key = "schema", look = sheet.path, text = (now.description and "Related schemas:\n" or now.origin == "file" and "Schema named in this file: " or "Schema for files with this name: ") .. table.concat(now.needs, "\n") }
+				local function button(key, text_, press)
+					--: is(key, String); is(text_, String); is(press, Function({}, {}))
+					out[#out + 1] = { kind = "button", key = key, look = sheet.choice, text = text_, press = press }
+				end
+				--: is_function(button, { String, String, Function({}, {}) }, {})
+				button("schema_get", "Download", function() get(now.needs, nil) end)
+				local site = schemas_.known.site(now.needs[1] or "")
+				local is_one = true
+				for _, one in ipairs(now.needs) do is_one = is_one and schemas_.known.site(one) == site end
+				if is_one then button("schema_always", "Always download from " .. site, function()
+					local why = schemas_.allow(site)
+					if why then around.say(why) end
+					get(now.needs, nil)
+				end) end
+				button("schema_not", "Not now", function()
+					is_put_off, wants_more = true, false
+					noted:wrote("page")
+					around.keep()
+				end)
+				return out
+			end
+			--: is_function(schema_things, { looks.Sheet }, { List(things.Thing) })
 			local function structure_page()
 				local sheet, now = around.seen("data", around.thing).data(scale), searched
 				local top, path, wrong, many = text.top(sheet), structure.path(), structure.wrong(), structure.mistakes()
@@ -238,6 +313,7 @@ return function(tools, coloring, view_of)
 					end }
 				end
 				top[#top + 1] = { kind = "text", key = "path", look = sheet.path, text = path == "" and "Whole file" or path }
+				for _, one in ipairs(schema_things(sheet)) do top[#top + 1] = one end
 				local about = structure.about()
 				if about then top[#top + 1] = { kind = "text", key = "about", look = sheet.path, text = about } end
 				if wrong then top[#top + 1] = { kind = "text", key = "wrong", look = sheet.trouble, text = wrong } end
@@ -352,25 +428,32 @@ return function(tools, coloring, view_of)
 				local was_text = is_text
 				is_text, is_large, chosen = as == "text", false, as
 				if now then now.tools = tools_now() end
-				if as == "tree" then if was_text then structure.from_text() else list:ask() end end
+				if as == "tree" then
+					if was_text then structure.from_text() else list:ask() end
+					told_schema()
+				end
 				noted:wrote("page")
 				around.keep()
 			end
 			-- The text was changed by undo, or by another program.
-			local is_coming = false
+			local is_coming, is_others = false, false
 			text.field.on:follow(function()
-				if is_ours or not seen or is_coming then return end
-				is_coming = true
+				if is_coming then return end
+				is_coming, is_others = true, not is_ours
 				tools.wake(function()
 					is_coming = false
 					local now = seen
-					if not now then return end
+					if not now then return told_schema() end
+					if not is_others then return end
 					if now.records.is_there() then now.records.read_again() else show("tree") end
 				end, tools.now_ms())
 			end)
 			local list_was = saved.list
 			if chosen == "table" and type(list_was) == "string" and open_list(list_was, saved.grid) then structure.go_to(list_was)
 			elseif is_text then text.field:ask() else structure.from_text() end
+			structure.show_unset(shows_unset)
+			told_schema()
+			local stop_following = schemas_.follow(told_schema)
 			history.can = function(is_forth)
 				if not text.history.can(is_forth) then return false end
 				local on = text.field.on
@@ -432,6 +515,7 @@ return function(tools, coloring, view_of)
 			end, close = function(tell)
 				local now = seen
 				if now then now.shown:end_typing() end
+				stop_following()
 				text.close(tell)
 			end, closing = text.closing, unsaved = text.unsaved, out = function()
 				if not is_text then structure.to_text() end
@@ -440,6 +524,8 @@ return function(tools, coloring, view_of)
 				for i, key in ipairs(is_text and opened or structure.out()) do open_now[i] = key end
 				local fields_, now = { scale = scale, as = chosen, open = { is = "list", items = open_now } }, seen --: is(fields_, Map(String, json.Json))
 				if now then fields_.list, fields_.grid = now.key, now.grid:out() end
+				if is_put_off then fields_.no_schema = true end
+				if shows_unset then fields_.unset = true end
 				return text.out(fields_)
 			end, actions = function()
 				local out = text.actions()
@@ -470,7 +556,35 @@ return function(tools, coloring, view_of)
 				add("as_text", function() show("text") end)
 				if list_here() then add("list_as_table", function() show("table") end) end
 				add("find_entry", search)
-				if structure.mistakes() ~= 0 then add("next_mistake", structure.next_mistake) end
+				if structure.mistakes() ~= 0 or found and found.description then add("next_mistake", structure.next_mistake) end
+				local about, path = found, here()
+				if about and not around.applied then
+					if about.description then add(shows_unset and "hide_unset" or "show_unset", function()
+						shows_unset = not shows_unset
+						structure.show_unset(shows_unset)
+						around.keep()
+					end) end
+					if #about.needs > 0 and (about.description or is_put_off) and not wants_more then add("more_schemas", function()
+						wants_more = true
+						noted:wrote("page")
+					end) end
+					if #about.uses > 0 then add("update_schema", function() get(about.uses, "Schema updated") end) end
+				end
+				if path and not around.applied then
+					out[#out + 1] = { id = "choose_schema", needs = { { name = "text", wants = "text" } }, run = function(given, context)
+						local address = given.text
+						if type(address) == "string" and address:find("%S") then
+							local why, now_ = schemas_.choose(path, (address:gsub("^%s+", ""):gsub("%s+$", ""))), found
+							is_put_off = false
+							if why then around.say(why) elseif now_ and now_.origin == "file" then around.say("The schema named in the file comes first.") end
+						end
+						context.finish()
+					end }
+					if schemas_.is_chosen(path) then add("remove_schema", function()
+						local why = schemas_.choose(path, nil)
+						if why then around.say(why) end
+					end) end
+				end
 				if one then add("copy_entry_path", function()
 					around.copy(selections.text(structure.path()))
 					around.say("Copied: " .. structure.path())

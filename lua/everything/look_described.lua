@@ -1,6 +1,7 @@
 -- The allowed content of look.json, with a description of each setting (data.description).
 --
 --   look_described(ids) -> its type. ids: the ids of the Ways, which can each have their own look
+local descriptions = require("data.description")
 local languages = require("data.languages")
 local types = require("net.types")
 
@@ -24,7 +25,7 @@ end
 
 return function(ids)
 	--: is(ids, List(String))
-	local color, part, ratio, size = { is = "text", format = "color" }, number(0, 1), number(1, 21), number(0, 4)
+	local color, part, ratio, size = { is = "text", format = "color", pattern = descriptions.SIX_DIGITS }, number(0, 1), number(1, 21), number(0, 4)
 	--: is(color, Type)
 	local partial = record({
 		field("letters", number(0.5, 4), "Text size, relative to normal."),
@@ -57,6 +58,8 @@ return function(ids)
 	local views = {} --: is(views, List(types.Field))
 	for i, one in ipairs(languages.formats) do views[i] = field(one.id, { is = "text", choices = { "tree", "text" } }, one.label .. " files. Not set: as a tree, or as text if the file is so large that the tree is slow.") end
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
+	local formats = {} --: is(formats, List(types.Field))
+	for i, one in ipairs(languages.formats) do formats[i] = field(one.id, { is = "boolean" }, "Use schemas for " .. one.label .. " files.") end
 	return record({
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
 		field("all", partial, "Everywhere."),
@@ -65,5 +68,11 @@ return function(ids)
 		field("types", { is = "record", fields = of_types, others = partial }, "By type of file."),
 		field("things", { is = "record", fields = {}, others = partial }, "By file or folder, with its path as the name."),
 		field("views", record(views), "How data files open, by format."),
+		field("schemas", record({
+			field("on", { is = "boolean" }, "Use schemas, which say what can be in a data file."),
+			field("formats", record(formats), "By format."),
+			field("files", { is = "record", fields = {}, others = { is = "text" } }, "Name or pattern such as *.app.json, and the address or path of its schema, or none."),
+			field("sites", { is = "record", fields = {}, others = { is = "boolean" } }, "Sites from which schemas are always downloaded without asking."),
+		}), "Schemas of data files."),
 	})
 end

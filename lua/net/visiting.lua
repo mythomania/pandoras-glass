@@ -2,6 +2,7 @@
 --
 --   visiting(options) -> a Visitor. options: { tools, reach_of, headers, keeps_cookies }
 --     tools: net.http's, with unix_time. reach_of(scheme, host, port) -> a Reach, or nil: whoever visits may not go there. Redirections go through it, too
+--     follows(address): whether it goes on there after a redirection; nil: always
 --     headers: sent everywhere, such as { "User-Agent", ... }. keeps_cookies: whether it's told again to a site what it wanted to be told, as long as this is
 --   Visitor:
 --     ask(request, hearing) -> a Running. request: { method, address, headers, body }: an addresses' Address. hearing: { head(address, head), body(bytes),
@@ -18,7 +19,7 @@ local streams = require("net.streams")
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
 --: extends(Tools, http.Tools)
 --: extends(Tools, results.Tools)
---: Options = { tools = Tools, reach_of = Function({ String, String, Number }, { Optional(streams.Reach) }), headers = List(http.Header), keeps_cookies = Boolean }
+--: Options = { tools = Tools, reach_of = Function({ String, String, Number }, { Optional(streams.Reach) }), headers = List(http.Header), keeps_cookies = Boolean, follows = Optional(Function({ Address }, { Boolean })) }
 --: Request = { method = String, address = Address, headers = List(http.Header), body = String }
 --: Hearing = { head = Function({ Address, http.Head }, {}), body = Function({ String }, {}), ended = Function({ Optional(results.Trouble) }, {}) }
 --: Fetched = { address = Address, content_type = String, content = String }
@@ -134,6 +135,11 @@ return function(options)
 						return
 					end
 					if not other.fragment then other.fragment = address.fragment end
+					local follows = options.follows
+					if follows and not follows(other) then
+						next_ = function() finish(results.failed("it leads to another address: " .. addresses.write(other))) end
+						return
+					end
 					local keeps = head.status == 307 or head.status == 308
 					next_ = function() go(keeps and method or method == "HEAD" and "HEAD" or "GET", other, keeps and body or "", step + 1) end
 					return
