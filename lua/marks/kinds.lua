@@ -5,7 +5,7 @@
 --   kinds.mails(tools, mailboxes): by what other mails call them when they answer them, so also once it's in another one of these mailboxes. One without that isn't taken
 --   kinds.messages(tools, chats): { name, chat } each: by who said it, and when. Only where chat.list_messages is there
 --   kinds.files(folder): PlacedFiles, by the names that lead to them from this folder. One that was renamed isn't found again; what is said about a file can also be on
---     the File itself, as its details, which stay with it wherever it is
+--     the File itself, as its properties, which stay with it wherever it is
 --   For all: looking for it can take as long as listing what there is.
 local chat_messages = require("chats.chat")
 local folders = require("folders.folder")

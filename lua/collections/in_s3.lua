@@ -1,9 +1,9 @@
 -- A bucket in a store that is compatible with S3, as what it is: objects, each with a key, and what is said about them (files.s3_objects). There are no folders in it: a "/"
 -- in a key is a character as any other.
 --
---   in_s3({ tools, connection, bucket, key_detail }) -> a collection.Collection. key_detail: what the detail is called that says an object's key, such as "key"
+--   in_s3({ tools, connection, bucket, key_property }) -> a collection.Collection. key_property: what the property is called that says an object's key, such as "key"
 --
--- A new file must have that detail, and it fails if there is an object with this key already. The store can only list keys, so finding reads two answers for
+-- A new file must have that property, and it fails if there is an object with this key already. The store can only list keys, so finding reads two answers for
 -- each object whose key fits.
 local collections = require("files.collection")
 local outcomes = require("services.outcomes")
@@ -15,7 +15,7 @@ local services = require("net.service")
 local times = require("services.times")
 local files = require("files.file")
 
---: Options = { tools = results.Tools, connection = services.Connection, bucket = String, key_detail = String }
+--: Options = { tools = results.Tools, connection = services.Connection, bucket = String, key_property = String }
 --: local Running = results.Running
 --: local Found = s3_objects.Found
 
@@ -30,8 +30,8 @@ end
 
 return function(options)
 	--: is(options, Options)
-	local tools, connection, bucket, key_detail = options.tools, options.connection, options.bucket, options.key_detail
-	local objects = s3_objects.new({ tools = tools, connection = connection, bucket = bucket, key_detail = key_detail })
+	local tools, connection, bucket, key_property = options.tools, options.connection, options.bucket, options.key_property
+	local objects = s3_objects.new({ tools = tools, connection = connection, bucket = bucket, key_property = key_property })
 
 	-- fits(key): whether to tell this one
 	local function list(fits, token, told)
@@ -51,12 +51,12 @@ return function(options)
 	end
 	--: is_function(list, { Function({ String }, { Boolean }), Optional(String), results.Told(results.Part(files.File)) }, { Running })
 
-	local function placed(details)
-		--: is(details, List(property.Property))
-		local wanted, why = objects.about_of(details)
+	local function placed(properties)
+		--: is(properties, List(property.Property))
+		local wanted, why = objects.about_of(properties)
 		if not wanted then return nil, why end
 		local key = wanted.key
-		if not key or key == "" then return nil, "a file needs a " .. key_detail .. " there" end
+		if not key or key == "" then return nil, "a file needs a " .. key_property .. " there" end
 		return { key = key, about = wanted.about }
 	end
 	--: is_function(placed, { List(property.Property) }, { Optional({ key = String, about = s3_objects.About }), Optional(String) })
@@ -65,21 +65,21 @@ return function(options)
 
 	local own = { find = function(wanted, told)
 		local of_key = {} --: is(of_key, List(property.Condition))
-		for _, one in ipairs(wanted.conditions) do if name_of(one) == key_detail then of_key[#of_key + 1] = one end end
+		for _, one in ipairs(wanted.conditions) do if name_of(one) == key_property then of_key[#of_key + 1] = one end end
 		local only = { words = "", conditions = of_key } --: is(only, property.Wanted)
 		return collections.filter(function(listed)
-			return list(function(key) return property.fits({ { is = "text", name = key_detail, text = key } }, only) end, nil, listed)
+			return list(function(key) return property.fits({ { is = "text", name = key_property, text = key } }, only) end, nil, listed)
 		end, wanted, told)
 	end, add_file = function(file, told)
-		local wanted, why = placed(file.details)
+		local wanted, why = placed(file.properties)
 		if not wanted then return results.later(tools, told, results.failed(why or "")) end
 		local steps, key = results.steps(), wanted.key
 		objects.write(steps, key, key, file.content, nil, wanted.about, making(key), told)
 		return steps.running
-	end, add_file_in_pieces = function(details, told)
-		local wanted, why = placed(details)
+	end, add_file_in_pieces = function(properties, told)
+		local wanted, why = placed(properties)
 		if not wanted then return results.later(tools, told, results.failed(why or "")) end
 		return objects.beginning(wanted.key, wanted.key, nil, wanted.about, making(wanted.key))(told)
-	end, list_detail_names = function(told) return collections.list_names(function(listed) return list(function() return true end, nil, listed) end, told) end } --: is(own, collections.Collection)
+	end, list_property_names = function(told) return collections.list_names(function(listed) return list(function() return true end, nil, listed) end, told) end } --: is(own, collections.Collection)
 	return own
 end

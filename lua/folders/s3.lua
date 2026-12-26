@@ -26,7 +26,7 @@ return function(options)
 	--: is(options, Options)
 	local tools, connection, bucket = options.tools, options.connection, options.bucket
 	local M = {}
-	local objects = s3_objects.new({ tools = tools, connection = connection, bucket = bucket, key_detail = nil })
+	local objects = s3_objects.new({ tools = tools, connection = connection, bucket = bucket, key_property = nil })
 	local places, there, trouble, write, beginning = objects.places, s3_objects.there, s3_objects.trouble, objects.write, objects.beginning
 
 	-- next_ is told whether any name begins with it, but for one that is `but` itself.

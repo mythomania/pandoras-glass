@@ -3,16 +3,16 @@
 --
 --   Collection:
 --     find(wanted, told): in no particular order, each once, even if there are several reasons for it. property.anything finds all
---     add_file(file, told): with these details. If it can't have one of them, it fails, and nothing is added
---     add_file_in_pieces(details, told): the same with a Writing, for what is too much to have at once
---     list_detail_names(told): what files in it are said to have
+--     add_file(file, told): with these properties. If it can't have one of them, it fails, and nothing is added
+--     add_file_in_pieces(properties, told): the same with a Writing, for what is too much to have at once
+--     list_property_names(told): what files in it are said to have
 --
 -- Some keep only texts, or only one of each name but for tags; then adding anything else fails, and so nothing else is found there. A File's own functions say how
--- details are changed. To take a file out, take the detail from it by which it's found (file.remove_detail). file.delete_everywhere deletes it.
+-- properties are changed. To take a file out, take the property from it by which it's found (file.remove_property). file.delete_everywhere deletes it.
 --
 -- For impls that can't look something up:
 --   collection.filter(list, wanted, told): lists all with list(told), a Part of Files at a time, and tells those that fit
---   collection.list_names(list, told): the names of all details that these have
+--   collection.list_names(list, told): the names of all properties that these have
 local files = require("files.file")
 local finding = require("finding.finding")
 local property = require("finding.property")
@@ -21,11 +21,11 @@ local results = require("results")
 local M = {}
 
 --: local Running = results.Running
---: NewFile = { content = results.Content(String), details = List(property.Property) }
---: Collection = { find = Function({ property.Wanted, results.Told(results.Part(files.File)) }, { Running }), add_file = Optional(Function({ NewFile, results.Told(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })), list_detail_names = Optional(Function({ results.Told(List(String)) }, { Running })) }
+--: NewFile = { content = results.Content(String), properties = List(property.Property) }
+--: Collection = { find = Function({ property.Wanted, results.Told(results.Part(files.File)) }, { Running }), add_file = Optional(Function({ NewFile, results.Told(files.File) }, { Running })), add_file_in_pieces = Optional(Function({ List(property.Property), results.Told(files.Writing) }, { Running })), list_property_names = Optional(Function({ results.Told(List(String)) }, { Running })) }
 --: extends(Collection, finding.Findable(files.File))
 
--- take(file, details) for each, one after the other; then next_()
+-- take(file, properties) for each, one after the other; then next_()
 local function look_at(steps, all, take, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(all, List(files.File))
@@ -38,12 +38,12 @@ local function look_at(steps, all, take, fail, next_)
 		at = at + 1
 		local file = all[at]
 		if not file then return next_() end
-		local list_details = file.list_details
-		if not list_details then
+		local list_properties = file.list_properties
+		if not list_properties then
 			take(file, {})
 			return go_on()
 		end
-		steps.now(list_details(function(known)
+		steps.now(list_properties(function(known)
 			if known.is ~= "done" then return fail(known) end
 			take(file, known.value)
 			go_on()
@@ -67,7 +67,7 @@ function M.filter(list, wanted, told)
 			local own = list_more
 			more = function(more_told) return M.filter(own, wanted, more_told) end
 		end
-		look_at(steps, listed.value.items, function(file, details) if property.fits(details, wanted) then found[#found + 1] = file end end, told, function() told(results.part(found, more)) end)
+		look_at(steps, listed.value.items, function(file, properties) if property.fits(properties, wanted) then found[#found + 1] = file end end, told, function() told(results.part(found, more)) end)
 	end))
 	return steps.running
 end
@@ -81,8 +81,8 @@ function M.list_names(list, told)
 	steps.now(results.list_all(list, function(listed)
 		--: is(listed, results.Result(List(files.File)))
 		if listed.is ~= "done" then return told(listed) end
-		look_at(steps, listed.value, function(_, details)
-			for _, one in ipairs(details) do
+		look_at(steps, listed.value, function(_, properties)
+			for _, one in ipairs(properties) do
 				if not seen[one.name] then names[#names + 1], seen[one.name] = one.name, true end
 			end
 		end, told, function()

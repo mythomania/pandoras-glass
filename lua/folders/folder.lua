@@ -25,7 +25,7 @@
 --   A name is bytes, without "/" and "\0", and isn't "", "." or "..". Some folders can't have every name: they fail, and say why.
 --
 -- What is made of these, for any folder. The Running of all that copies has progress:
---   folder.add_copy(file, place, told): a file with this content. Lost can be that it's a program, and its details. When it was changed is always lost
+--   folder.add_copy(file, place, told): a file with this content. Lost can be that it's a program, and its properties. When it was changed is always lost
 --   folder.copy_folder(from, place, most_bytes, told): a folder with all that is in `from`. Lost can be links, also those that lead out of what is copied, what is neither
 --     file, folder nor link, that several places had the same file, and what is lost with add_copy. most_bytes: it fails before there is more than that; nil: any amount. What
 --     was copied until then stays
@@ -130,11 +130,11 @@ local function add_what_is_known(steps, from, to, next_)
 			next_(losses)
 		end))
 	end
-	local list_details = from.list_details
-	if not list_details then return add_program() end
-	steps.now(list_details(function(listed)
+	local list_properties = from.list_properties
+	if not list_properties then return add_program() end
+	steps.now(list_properties(function(listed)
 		if listed.is ~= "done" then
-			lose("its details", results.why(listed))
+			lose("its properties", results.why(listed))
 			return add_program()
 		end
 		local left, seen = listed.value, {}
@@ -142,19 +142,19 @@ local function add_what_is_known(steps, from, to, next_)
 		local at = 0
 		local function go_on()
 			at = at + 1
-			local detail = left[at]
-			if not detail then return add_program() end
-			local name = detail.name
-			local add = to.set_detail
-			if seen[name] then add = to.add_another_detail end
+			local this_property = left[at]
+			if not this_property then return add_program() end
+			local name = this_property.name
+			local add = to.set_property
+			if seen[name] then add = to.add_another_property end
 			seen[name] = true
 			if not add then
-				lose("the detail " .. name, "files there can't have it")
+				lose("the property " .. name, "files there can't have it")
 				return go_on()
 			end
-			steps.now(add(detail, function(added)
+			steps.now(add(this_property, function(added)
 				if added.is == "done" then return go_on() end
-				lose("the detail " .. name, results.why(added))
+				lose("the property " .. name, results.why(added))
 				go_on()
 			end))
 		end
@@ -247,7 +247,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 			end)
 		end
 		-- Without a size it's read in pieces.
-		local own = { is_same_as = file.is_same_as, size_bytes = nil, is_program = file.is_program, loses_if_changed = {}, list_details = file.list_details, read_part = read_part, read = file.read } --: is(own, files.File)
+		local own = { is_same_as = file.is_same_as, size_bytes = nil, is_program = file.is_program, loses_if_changed = {}, list_properties = file.list_properties, read_part = read_part, read = file.read } --: is(own, files.File)
 		own.read = function(content_told) return files.read_whole(own, content_told) end
 		return own
 	end

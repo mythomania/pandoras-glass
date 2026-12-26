@@ -1,14 +1,14 @@
 -- The objects of a bucket in a store that is compatible with S3 (net.smithy, data/net/s3.json), as Files. Which of them are shown, and how they are found, is the
 -- matter of folders.s3 and collections.in_s3.
 --
---   s3_objects.new({ tools, connection, bucket, key_detail }) -> Objects. key_detail: what the detail is called that says an object's key; nil: it isn't one
+--   s3_objects.new({ tools, connection, bucket, key_property }) -> Objects. key_property: what the property is called that says an object's key; nil: it isn't one
 --     file(key, found) -> a File, whose identity is its key
 --     write(steps, key, name, content, before, about, make, told), beginning(key, name, before, about, make)(told): at once, and with a Writing. told gets make(found)
 --     delete(key, found, told)
---     about_of(details) -> { key, about }, or nil and why the store can't have them
+--     about_of(properties) -> { key, about }, or nil and why the store can't have them
 --   s3_objects.trouble(outcome, or_else): what it is if the store only does it on a condition. or_else: if that wasn't so
 --
--- What is known about an object, as details: its tags; "Content-Type"; and what its owner says with "x-amz-meta-" before the name, as in the store's own answers. The last
+-- What is known about an object, as properties: its tags; "Content-Type"; and what its owner says with "x-amz-meta-" before the name, as in the store's own answers. The last
 -- two can only be given together with the content, so a File can't change them. All are texts, one for each name, as files.named_texts has them. A tag of the store that is
 -- called as one of these two or as the key isn't told. Replacing the content keeps them all. Tags can only be written all at once: if somebody else changes one in the same moment, one of the two is lost.
 local files = require("files.file")
@@ -21,7 +21,7 @@ local results = require("results")
 local s3 = require("services.s3")
 local services = require("net.service")
 
---: Options = { tools = results.Tools, connection = services.Connection, bucket = String, key_detail = Optional(String) }
+--: Options = { tools = results.Tools, connection = services.Connection, bucket = String, key_property = Optional(String) }
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Outcome = services.Outcome
@@ -67,14 +67,14 @@ end
 
 function S.new(options)
 	--: is(options, Options)
-	local tools, connection, bucket, key_detail = options.tools, options.connection, options.bucket, options.key_detail
+	local tools, connection, bucket, key_property = options.tools, options.connection, options.bucket, options.key_property
 	local M, places, waiting = {}, places_of.new(), {}
 	--: is(waiting, Map(String, List(Function({}, {}))))
 	M.places = places
 
 	local function is_fixed(name)
 		--: is(name, String)
-		return name == key_detail or name == CONTENT_TYPE or name:sub(1, #METADATA) == METADATA
+		return name == key_property or name == CONTENT_TYPE or name:sub(1, #METADATA) == METADATA
 	end
 
 	-- What is said about it, if it's still this one.
@@ -97,17 +97,17 @@ function S.new(options)
 	end
 	--: is_function(look_up, { results.Steps, String, Found, Function({ results.Trouble }, {}), Function({ About }, {}) }, {})
 
-	local function details_of(key, about)
+	local function properties_of(key, about)
 		--: is(key, String)
 		--: is(about, About)
-		local details = {} --: is(details, List(property.Property))
-		if key_detail then details[1] = { is = "text", name = key_detail, text = key } end
-		if about.content_type then details[#details + 1] = { is = "text", name = CONTENT_TYPE, text = about.content_type } end
-		for name, text in pairs(about.metadata) do details[#details + 1] = { is = "text", name = METADATA .. name, text = text } end
-		for _, one in ipairs(about.tags) do if not is_fixed(one.Key) then details[#details + 1] = named_texts.read({ name = one.Key, text = one.Value }) end end
-		return details
+		local properties = {} --: is(properties, List(property.Property))
+		if key_property then properties[1] = { is = "text", name = key_property, text = key } end
+		if about.content_type then properties[#properties + 1] = { is = "text", name = CONTENT_TYPE, text = about.content_type } end
+		for name, text in pairs(about.metadata) do properties[#properties + 1] = { is = "text", name = METADATA .. name, text = text } end
+		for _, one in ipairs(about.tags) do if not is_fixed(one.Key) then properties[#properties + 1] = named_texts.read({ name = one.Key, text = one.Value }) end end
+		return properties
 	end
-	--: is_function(details_of, { String, About }, { List(property.Property) })
+	--: is_function(properties_of, { String, About }, { List(property.Property) })
 	local function named(tags)
 		--: is(tags, List(s3.Tag))
 		local all = {} --: is(all, List(named_texts.NamedText))
@@ -116,17 +116,17 @@ function S.new(options)
 	end
 	--: is_function(named, { List(s3.Tag) }, { List(named_texts.NamedText) })
 
-	function M.about_of(details)
-		--: is(details, List(property.Property))
+	function M.about_of(properties)
+		--: is(properties, List(property.Property))
 		local key, seen, about = nil, {}, { tags = {}, metadata = {}, content_type = nil }
 		--: is(key, Optional(String)); is(seen, Set(String)); is(about, About)
-		for _, one in ipairs(details) do
+		for _, one in ipairs(properties) do
 			local new, why = named_texts.write(one)
 			if not new then return nil, why end
 			local name, text = new.name, new.text
 			if seen[name] then return nil, "files there can have " .. name .. " only once" end
 			seen[name] = true
-			if name == key_detail then key = text
+			if name == key_property then key = text
 			elseif name == CONTENT_TYPE then about.content_type = text
 			elseif name:sub(1, #METADATA) == METADATA then
 				local own = name:sub(#METADATA + 1)
@@ -295,15 +295,15 @@ function S.new(options)
 		--: is(key, String)
 		--: is(found, Found)
 		--: is(how, named_texts.How)
-		return function(detail, told)
+		return function(this_property, told)
 			return in_turn(key, function(steps, tell)
 				look_up(steps, key, found, tell, function(about)
 					local is_there = false
-					for _, one in ipairs(details_of(key, about)) do is_there = is_there or named_texts.is_same(one, detail) end
+					for _, one in ipairs(properties_of(key, about)) do is_there = is_there or named_texts.is_same(one, this_property) end
 					local is_removing = how == "remove"
-					if is_there ~= is_removing and (is_removing or is_fixed(detail.name)) then return tell(results.nothing) end
-					if is_fixed(detail.name) then return tell(results.failed(detail.name .. " can't be changed in this store without writing the file anew")) end
-					local wanted, why = named_texts.change(named(about.tags), how, detail)
+					if is_there ~= is_removing and (is_removing or is_fixed(this_property.name)) then return tell(results.nothing) end
+					if is_fixed(this_property.name) then return tell(results.failed(this_property.name .. " can't be changed in this store without writing the file anew")) end
+					local wanted, why = named_texts.change(named(about.tags), how, this_property)
 					if not wanted then return tell(results.failed(why or "")) end
 					if #wanted.put + #wanted.take == 0 then return tell(results.nothing) end
 					local taken, tags = {}, {}
@@ -360,13 +360,13 @@ function S.new(options)
 			end,
 			-- An object has only this name.
 			delete_everywhere = function(told) return M.delete(key, found, told) end,
-			list_details = function(told)
+			list_properties = function(told)
 				local steps = results.steps()
-				look_up(steps, key, found, told, function(about) told(results.done(details_of(key, about))) end)
+				look_up(steps, key, found, told, function(about) told(results.done(properties_of(key, about))) end)
 				return steps.running
 			end,
-			set_detail = changing(key, found, "set"), add_another_detail = changing(key, found, "add another"),
-			remove_detail = changing(key, found, "remove"),
+			set_property = changing(key, found, "set"), add_another_property = changing(key, found, "add another"),
+			remove_property = changing(key, found, "remove"),
 		})
 	end
 	--: is_function(M.file, { String, Found, Optional(Latest) }, { files.File })

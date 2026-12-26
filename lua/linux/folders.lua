@@ -8,7 +8,7 @@
 -- then, that one stays. Another change in the moment between looking and renaming isn't noticed. What was sent to the disk can't be stopped any more, so a
 -- change that waits for a disk that is gone is told once that is back. Only following changes waits for the disk itself, once, at its start.
 -- A File that is renamed keeps its rights, a new one gets 0644, and links are never followed.
--- Details are extended attributes, "user.NAME" to other programs (files.named_texts): texts of any bytes. Other programs keep them if they change the file in place, but
+-- Properties are extended attributes, "user.NAME" to other programs (files.named_texts): texts of any bytes. Other programs keep them if they change the file in place, but
 -- some lose them.
 local apart_values = require("apart.values")
 local disk_work = require("linux.disk_work")
@@ -287,31 +287,31 @@ return function(options)
 					end)
 					return { stop = function() end }
 				end } --: is(own, files.File)
-			own.list_details = function(told)
+			own.list_properties = function(told)
 				return looking(function(tell)
-					ask("details", { full, status_value(status) }, false, tell, function(values)
-						local found, details = values[1], {}
-						--: is(details, List(property.Property))
+					ask("properties", { full, status_value(status) }, false, tell, function(values)
+						local found, properties = values[1], {}
+						--: is(properties, List(property.Property))
 						for _, one in ipairs(type(found) == "table" and found.kind == "items" and found.items or {}) do
 							local own_name, text = nil, nil
 							--: is(own_name, Optional(Value)); is(text, Optional(Value))
 							if type(one) ~= "table" then own_name = nil
 							elseif one.kind == "fields" then own_name, text = one.fields.name, one.fields.text
 							else own_name = nil end
-							if type(own_name) == "string" and type(text) == "string" then details[#details + 1] = named_texts.read({ name = own_name, text = text }) end
+							if type(own_name) == "string" and type(text) == "string" then properties[#properties + 1] = named_texts.read({ name = own_name, text = text }) end
 						end
-						tell(results.done(details))
+						tell(results.done(properties))
 					end)
 				end, told)
 			end
-			local function changing(how) return function(detail, told)
-				local _, why = named_texts.write(detail)
+			local function changing(how) return function(this_property, told)
+				local _, why = named_texts.write(this_property)
 				-- What it can't have it doesn't have.
-				if why or detail.is ~= "text" then return results.later(tools, told, how == "remove" and results.nothing or results.failed(why or "")) end
-				return change("change_details", { full, status_value(status), how, detail.name, detail.text }, told)
+				if why or this_property.is ~= "text" then return results.later(tools, told, how == "remove" and results.nothing or results.failed(why or "")) end
+				return change("change_properties", { full, status_value(status), how, this_property.name, this_property.text }, told)
 			end end
 			--: is_function(changing, { String }, { Function({ property.Property, results.Told(Nothing) }, { Running }) })
-			own.set_detail, own.add_another_detail, own.remove_detail = changing("set"), changing("add another"), changing("remove")
+			own.set_property, own.add_another_property, own.remove_property = changing("set"), changing("add another"), changing("remove")
 			if status.places <= 1 then
 				own.delete_everywhere = function(told)
 					ask("delete", { full, status_value(status) }, true, told, function()

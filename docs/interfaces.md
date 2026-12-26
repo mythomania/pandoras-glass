@@ -97,8 +97,8 @@ Each is in its file, with what it promises. Why they are so:
 
 What a file is, what holds it, and what is in it are three questions, each with an interface of its own.
 
-**File** (`lua/files/file.lua`) has content, and what is known about it: how large it is, when it was changed, and any **details** that somebody or some
-program gave it, such as a tag, a rating or who is on a picture. A detail is a `property.Property` (docs/finding.md), as with everything that can be found. It knows no name and no place: the same file can be in two folders, have ten tags, and be a part of an
+**File** (`lua/files/file.lua`) has content, and what is known about it: how large it is, when it was changed, and any **properties** that somebody or some
+program gave it, such as a tag, a rating or who is on a picture. A property is a `property.Property` (docs/finding.md), as with everything that can be found. It knows no name and no place: the same file can be in two folders, have ten tags, and be a part of an
 album. `replace` fails if the file isn't the one that was told any more, so nothing is lost that nobody has seen. What only looks at files, such as a
 printer or a picture viewer, depends on this and nothing else.
 
@@ -110,7 +110,7 @@ printer or a picture viewer, depends on this and nothing else.
   What is told is a **PlacedFile**: the name, what can be done with the place, such as `rename` and `move_to`, and in the field `file` the File. Only what is about folders
   depends on it.
 
-**Taking away and deleting.** `file.remove_detail(tag)` takes a tag from a file, and `placed.remove` takes it out of the folder. The file is only gone if it wasn't anywhere else.
+**Taking away and deleting.** `file.remove_property(tag)` takes a tag from a file, and `placed.remove` takes it out of the folder. The file is only gone if it wasn't anywhere else.
 `file.delete_everywhere` deletes the file, whatever has it. It isn't there where that can't be done, as for a file with several names on a disk: nobody knows the others.
 
 **Changing a file and then its place.** `file.replace` tells a new File, and knows nothing of places. `placed.rename`, `placed.move_to` and `placed.remove` still work after it,
