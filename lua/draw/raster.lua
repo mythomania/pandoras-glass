@@ -16,13 +16,14 @@ local blends = require("draw.blend")
 local covers = require("draw.cover")
 local paints = require("draw.paint")
 local memory = require("bind.memory")
+local painters = require("draw.painter")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs
 local huge = math.huge
 
 --: local Pixels = memory.UInt32s
---: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, new = memory.Memory, spares = Map(Number, Surface) }
+--: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, new = memory.Memory, spares = Map(Number, Surface), painter = Optional(painters.Painter) }
 --: Image = { px = Pixels, w = Number, h = Number }
 
 local M = {}
@@ -34,7 +35,7 @@ function M.new(new, w, h)
 	local spares = {}
 	--: is(spares, Map(Number, Surface))
 	local s = { px = new.UInt32s(w * h), w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w),
-		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), new = new, spares = spares }
+		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), new = new, spares = spares, painter = nil }
 	--: is(s, Surface)
 	return s
 end
