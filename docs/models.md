@@ -1,7 +1,8 @@
 # 3D models
 
 A design from 2026-12-27, written by an LLM. **Built so far:** the card draws triangles with depth (`lua/gpu/solid.lua`, the step "solid" of `lua/gpu/card.lua`), tried
-with made-up meshes and measured. The reader is being built. The drawer, the Way and all of "In the app" aren't begun. What the user said is in
+with made-up meshes and measured; and the `Scene` and the glTF reader (`lua/model/scene.lua`, `lua/model/gltf.lua`), tried with made-up and hostile
+models. Nothing joins the two yet: the reader's process, the drawer, the Way and all of "In the app" aren't begun. What the user said is in
 everything.md: a "3d model preview" is wanted, after GPU rendering; and on the two ways of drawing: "we'd need to support both software and hardware
 rendering anyway right? although if hardware rendering is easier software can go in backlog, idk up to u". The coordinator decided from that: drawing
 through the app's own Vulkan code comes first, on a software Vulkan driver (lavapipe) only, and drawing without Vulkan comes later.
@@ -75,7 +76,23 @@ opens as a picture. Not part of this.
 - **A `Buffer` says where bytes come from:** a range of the file itself (the binary part of a `.glb`), a file beside it, or bytes that the reader had to
   make. The reader makes bytes only where the file's can't be used as they are: sparse accessors, `data:` addresses, offsets that aren't aligned.
 - **Each drawer reads a `View` in its own way:** the shader on the card, a loop on the processor.
-- **`least` and `most`** of a primitive are calculated by us from its positions. What the file claims isn't used.
+- **`least` and `most`** of a primitive are calculated by us from its positions, by `scene.check_primitive` when our process has the bytes; until then
+  they're nil. What the file claims isn't used.
+
+**As built, and different from the sketch above** (the header of `lua/model/scene.lua` has the types):
+
+- Indices into the Scene's lists count from 1, byte offsets from 0. A `View`'s `kind` is a name ("float32", "uint16", …). A "beside" buffer's `name` is a
+  list of names, one for each folder and the file.
+- `gltf.read(source, most_made)` reads ranges of the file through `source`, so the geometry never passes through the reader: only the header, the
+  JSON, and what it has to make bytes from.
+- A made buffer carries its bytes in the Scene. All of them together may have 256 MiB, a limit that can be given.
+- **A sparse or unaligned accessor whose bytes are in another file isn't shown,** and the window says so: the reader reads no other file. It would
+  need the caller to hand in those files, or the substitution to be carried as data and applied by our process. Not built.
+- `scene.check_primitive(primitive, bytes)` checks indices and positions in pieces: 19 to 30 ms for 3 million indices and 600,000 vertices, the longest
+  piece 3.6 ms.
+- What a drawer can't show yet (skins, animations, shape keys, points and lines) isn't among the reader's `lacks`; the drawer or the Way says that.
+- `web/json.lua` stops at a depth of 32, so a file with deeper JSON is refused as a whole. A chain of 200,000 nodes (8.7 MB of JSON) is read in
+  about 1 s, half of it in `json.read`, with LuaJIT's compiler or without.
 
 ## Reading a file that comes from anywhere
 
@@ -137,7 +154,8 @@ Each entry of `lacks` has a text for the user. One or two are shown in the windo
 | a required extension that changes how geometry is stored: `KHR_draco_mesh_compression`, `EXT_meshopt_compression` without uncompressed bytes | no picture | "Can't show this model: it's compressed with Draco, which isn't supported." |
 | the same, not required (the file also has plain bytes) | the plain bytes | none |
 | any other required extension we don't know | no picture. Guessing what it changes could show something wrong | "Can't show this model: it needs “NAME”, which isn't supported." |
-| textures only as KTX2 (`KHR_texture_basisu`), WebP or AVIF where FFmpeg can't read them | the material's plain color | "3 textures aren't shown: KTX2 isn't supported." |
+| textures only as KTX2 (`KHR_texture_basisu`), WebP or AVIF where FFmpeg can't read them, required or not | the material's plain color | "3 textures aren't shown: KTX2 isn't supported." |
+| a required `KHR_materials_*` other than unlit, or required `KHR_lights_punctual` | no picture, as for any required extension we don't have | names it |
 | `KHR_mesh_quantization` | supported: it only allows other number types, which a `View` has anyway | |
 | `KHR_texture_transform` | supported, as ignoring it puts textures in the wrong place | |
 | `KHR_materials_unlit` | supported: the color without light | |
@@ -332,7 +350,8 @@ make a frame depend on what is seen; each primitive has its box for that, and it
 
 ## In which order
 
-1. **The reader and the `Scene`,** with models written by hand or generated. Nothing of the app is touched. *Being built.*
+1. **The reader and the `Scene`,** with models written by hand or generated. Nothing of the app is touched. *Built.* It doesn't run in a locked
+   process yet: `gltf.read` takes a source that gives ranges of the file, which a descriptor or a string can be.
 2. **The step "solid",** into memory. *Built and measured* (above); Khronos' validation layers, with synchronization, were silent on lavapipe.
 3. **The drawer and the Way:** `lua/model/on_card.lua`, a card process for models, opening, turning, zoom, cameras, messages for what is missing, small previews,
    settings. Tried in a private compositor.
