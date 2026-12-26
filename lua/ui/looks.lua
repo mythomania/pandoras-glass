@@ -13,7 +13,9 @@
 -- A rule that is named like a kind holds for all things of that kind. The one that a thing names lies over it.
 -- Lengths are in heights of the person's text: 1 is 16 pixels at the usual size. What concerns text (size, color, halo, weight,
 -- align) holds for all that is inside, too, until something there says its own; nothing else is passed on.
+local highlights = require("ui.highlight")
 local lays = require("ui.lays")
+local texts = require("unicode.texts")
 
 local M = {}
 
@@ -93,6 +95,37 @@ function M.color(name, value)
 	return { name = name, value = value }
 end
 --: is_function(M.color, { String, Number }, { Color })
+
+local HEX = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f" } --: is(HEX, List(String))
+local VALUES = {} --: is(VALUES, Map(String, Number))
+for i, digit in ipairs(HEX) do VALUES[digit] = i - 1 end
+
+-- As in CSS: "#20242b", or "#20242b80" for one that is seen through.
+function M.hex(value)
+	--: is(value, Number)
+	local out, a = "#", math.floor(value / 2 ^ 24) % 256
+	for _, byte in ipairs({ math.floor(value / 2 ^ 16) % 256, math.floor(value / 2 ^ 8) % 256, value % 256 }) do out = out .. (HEX[math.floor(byte / 16) + 1] or "") .. (HEX[byte % 16 + 1] or "") end
+	return a == 255 and out or out .. (HEX[math.floor(a / 16) + 1] or "") .. (HEX[a % 16 + 1] or "")
+end
+--: is_function(M.hex, { Number }, { String })
+
+-- The opaque color with these six digits.
+function M.of_hex(digits)
+	--: is(digits, String)
+	local out = 255
+	for digit in digits:gmatch("%x") do out = out * 16 + (VALUES[texts.fold(digit)] or 0) end
+	return out
+end
+--: is_function(M.of_hex, { String }, { Number })
+
+-- The background of selected text of the color `ink`, and the color of a line around it, or nil for none. halo: the color around the letters: what is behind isn't known then, and the two can be recognized over anything (ui.highlight).
+function M.selected(ink, halo)
+	--: is(ink, Number); is(halo, Optional(Number))
+	if not halo then return ink % 2 ^ 24 + 0x40 * 2 ^ 24, nil end
+	local found = highlights.of(ink, halo, ink)
+	return found.fill, found.edge
+end
+--: is_function(M.selected, { Number, Optional(Number) }, { Number, Optional(Number) })
 
 M.INK, M.NONE = M.color("currentcolor", 0xff000000), M.color("transparent", 0)
 -- Dark in light, so that it can be seen on any picture.

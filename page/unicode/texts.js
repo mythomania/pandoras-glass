@@ -17,6 +17,14 @@ export function fold(text) {
 }
 
 /**
+ * Capital letters for a to z, and nothing else.
+ * @param {string} text
+ */
+export function capital(text) {
+	return text.replace(/[a-z]+/g, (letters) => letters.toUpperCase());
+}
+
+/**
  * Whether text is part again and again, at least once.
  * @param {string} text
  * @param {string} part
@@ -34,6 +42,15 @@ export function repeats(text, part) {
 export function first(text, count) {
 	// A character is one or two units.
 	return Array.from(text.slice(0, 2 * count)).slice(0, count).join("");
+}
+
+/**
+ * Its last characters, likewise.
+ * @param {string} text
+ * @param {number} count
+ */
+export function last(text, count) {
+	return Array.from(text.slice(-2 * count)).slice(-count).join("");
 }
 
 const utf8 = new TextEncoder();

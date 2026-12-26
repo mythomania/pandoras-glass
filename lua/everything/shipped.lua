@@ -1,7 +1,7 @@
 -- What the program begins with, as data, and the only place where any of it is said: what people can do and what that is called, by which keys and movements, where it is in the marking menu, and
 -- what is around a thing. All of it a person can have otherwise: what they have changed is kept beside it and lies over it.
 local bindings = require("ui.bindings")
-local looks = require("everything.look")
+local looks = require("everything.look_layers")
 
 local M = {}
 
@@ -40,6 +40,8 @@ M.people = {
 	as_text = { label = "Show as text", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
 	as_table = { label = "Show as table", is_here = true },
+	-- One list in a file that is seen as a tree, where Ctrl+T is for the text.
+	list_as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
 	change_name = { label = "Rename", is_here = true },
 	add_entry = { label = "Add entry", is_here = true },
@@ -65,6 +67,7 @@ M.people = {
 	remove_rows = { label = "Delete rows", is_here = true },
 	edit_cell = { label = "Edit cell", is_here = true },
 	copy_cells = { label = "Copy cells", is_here = true },
+	paste_cells = { label = "Paste cells", is_here = true },
 	next_table = { label = "Next table", is_here = true },
 	previous_table = { label = "Previous table", is_here = true },
 	show_tables = { label = "Show all tables", is_here = true },
@@ -84,6 +87,8 @@ M.people = {
 	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
 	look_usual = { label = "Reset appearance of this window", is_here = true },
 	edit_look = { label = "Appearance settings…", is_here = true },
+	open_with = { label = "Add Everything to “Open with” menus", is_here = true },
+	not_open_with = { label = "Remove Everything from “Open with” menus", is_here = true },
 	larger = { label = "Zoom in", is_here = true },
 	smaller = { label = "Zoom out", is_here = true },
 	reset_zoom = { label = "Reset zoom", words = "actual original normal size 100%", is_here = true },
@@ -107,6 +112,7 @@ local WORDS = {
 	save_copy = "save as a new file duplicate",
 	as_structure = "structure",
 	as_table = "grid rows columns",
+	list_as_table = "grid rows columns records",
 	change_value = "change the value",
 	change_name = "change the name",
 	add_entry = "new insert",
@@ -134,18 +140,23 @@ local WORDS = {
 	look_for_all = "let everything look like one",
 	look_usual = "let look like the others",
 	edit_look = "change look as a text settings colors theme opacity transparency",
+	open_with = "open with register default program file types explorer",
+	not_open_with = "open with unregister default program file types explorer",
 }
 for id, words in pairs(WORDS) do
 	local person = M.people[id]
 	if person then person.words = words end
 end
 
+-- The endings of files that it's offered for by the system, with those of the languages.
+M.opens = "png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
+
 -- What only a window can do with a control beside a thing, for whoever points at the control.
 M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window" }
 --: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "apply": those controls beside a thing, with ":click"
--- or ":drag"; "thing:drag": what is under the pointer is pulled away. A Way's page and its lists have the keys of their own kind (ARIA) besides.
+-- or ":drag"; "thing:drag": what is under the pointer is pulled away. "mouse", "pen", "touch", "reader": with that, on something in the thing, with ":click" or ":double". A Way's page and its lists have the keys of their own kind (ARIA) besides.
 M.bindings = {
 	{ id = "quit", scope = "thing", keys = { "ctrl+q" }, in_text = true },
 	{ id = "quit", scope = "palette", keys = { "ctrl+q" }, in_text = true },
@@ -171,7 +182,8 @@ M.bindings = {
 	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
-	{ id = "open", scope = "thing", keys = { "enter" } },
+	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
+	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
 	{ id = "add_folder", scope = "thing", keys = { "ctrl+shift+n" } },

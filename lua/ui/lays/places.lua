@@ -7,7 +7,8 @@ local types = require("ui.lays.types")
 
 local huge, max, min = math.huge, math.max, math.min
 
---: Places = { kind = "places", gap = Optional(Number), columns = List(types.Size), lines = List(List(String)) }
+-- to_end: height that is left over goes above the first line instead of being shared by all.
+--: Places = { kind = "places", to_end = Optional(Boolean), gap = Optional(Number), columns = List(types.Size), lines = List(List(String)) }
 -- The columns and rows that a name covers.
 --: Span = { from = Number, to = Number, top = Number, bottom = Number }
 -- The space that is needed in the tracks from first to last: at least a, preferably b.
@@ -22,8 +23,8 @@ local function parts(need, gap, first, last, from, to, tracks)
 	--: is(gap, Number)
 	--: is(first, Number)
 	--: is(last, Number)
-	--: is(from, List(Number))
-	--: is(to, List(Number))
+	--: is(from, Map(Number, Number))
+	--: is(to, Map(Number, Number))
 	--: is(tracks, List(Track))
 	local left, open, more = need - (last - first) * gap, 0, {}
 	--: is(more, Map(Number, Number))
@@ -58,7 +59,7 @@ local function parts(need, gap, first, last, from, to, tracks)
 	end
 	return more
 end
---: is_function(parts, { Number, Number, Number, Number, List(Number), List(Number), List(Track) }, { Map(Number, Number) })
+--: is_function(parts, { Number, Number, Number, Number, Map(Number, Number), Map(Number, Number), List(Track) }, { Map(Number, Number) })
 
 -- The minimum size of each track, and the size up to which it grows.
 local function sized(tracks, gap, needs)
@@ -66,8 +67,8 @@ local function sized(tracks, gap, needs)
 	--: is(gap, Number)
 	--: is(needs, List(Need))
 	local base, limit, longest = {}, {}, 1
-	--: is(base, List(Number))
-	--: is(limit, List(Number))
+	--: is(base, Map(Number, Number))
+	--: is(limit, Map(Number, Number))
 	for i, track in ipairs(tracks) do base[i], limit[i] = track.fixed or 0, track.fixed or huge end
 	local function shares(need)
 		--: is(need, Need)
@@ -88,7 +89,7 @@ local function sized(tracks, gap, needs)
 	end
 	-- Children that span several tracks, starting with those that span two. All with the same span start from the same sizes, and the largest result is used.
 	local function grow(sizes, more)
-		--: is(sizes, List(Number))
+		--: is(sizes, Map(Number, Number))
 		--: is(more, Map(Number, Number))
 		for i in ipairs(tracks) do sizes[i] = (sizes[i] or 0) + (more[i] or 0) end
 	end
@@ -114,8 +115,8 @@ local function sized(tracks, gap, needs)
 		for i in ipairs(tracks) do free[i] = limit[i] == huge end
 		for step = 1, 2 do
 			local now, to = {}, {}
-			--: is(now, List(Number))
-			--: is(to, List(Number))
+			--: is(now, Map(Number, Number))
+			--: is(to, Map(Number, Number))
 			for i in ipairs(tracks) do
 				now[i] = limit[i] == huge and base[i] or limit[i] or 0
 				to[i] = free[i] and huge or now[i] or 0
@@ -149,7 +150,7 @@ local function sized(tracks, gap, needs)
 	end
 	return base, limit
 end
---: is_function(sized, { List(Track), Number, List(Need) }, { List(Number), List(Number) })
+--: is_function(sized, { List(Track), Number, List(Need) }, { Map(Number, Number), Map(Number, Number) })
 
 return function(o)
 	--: is(o, Places)
@@ -205,8 +206,8 @@ return function(o)
 
 	-- The widths of the columns. room: the width without gaps.
 	local function widths(least, most, room)
-		--: is(least, List(Number))
-		--: is(most, List(Number))
+		--: is(least, Map(Number, Number))
+		--: is(most, Map(Number, Number))
 		--: is(room, Number)
 		local left, open = room, true
 		for c = 1, count do left = left - (least[c] or 0) end
@@ -242,7 +243,7 @@ return function(o)
 		end
 		return least
 	end
-	--: is_function(widths, { List(Number), List(Number), Number }, { List(Number) })
+	--: is_function(widths, { Map(Number, Number), Map(Number, Number), Number }, { Map(Number, Number) })
 
 	local arrangement = {
 		widths = function(kids)
@@ -286,31 +287,36 @@ return function(o)
 			end
 			local highs = sized(rows, gap, high_needs)
 			local high = max(0, #lines - 1) * gap
-			for _, h in ipairs(highs) do high = high + h end
+			for l = 1, #lines do high = high + (highs[l] or 0) end
 			local more, ys, y = max(0, (room.h or 0) - high) / max(1, #lines), {}, 0
+			if o.to_end then more, y = 0, max(0, (room.h or 0) - high) end
 			--: is(ys, List(Number))
-			for l, h in ipairs(highs) do highs[l], ys[l], y = h + more, y, y + h + more + gap end
+			for l = 1, #lines do
+				local h = (highs[l] or 0) + more
+				highs[l], ys[l], y = h, y, y + h + gap
+			end
 			for i = 1, kids.count do
 				local s = span_of(kids, i)
 				local top = ys[s.top] or 0
 				kids.put(i, xs[s.from] or 0, top + ((ys[s.bottom] or 0) + (highs[s.bottom] or 0) - top - (hs[i] or 0)) / 2, ws[i] or 0, nil)
 			end
-			return high + more * #lines
+			return o.to_end and max(high, room.h or 0) or high + more * #lines
 		end,
 		css = function()
 			local names, tracks = {}, {}
 			--: is(names, List(String))
 			--: is(tracks, List(String))
 			for l, line in ipairs(lines) do names[l] = '"' .. table.concat(line, " ") .. '"' end
-			for c, column in ipairs(o.columns) do
-				if column.kind == "fixed" then tracks[c] = types.rem(column.size)
-				elseif column.kind == "fit" then tracks[c] = "minmax(auto, max-content)"
-				else tracks[c] = ("%gfr"):format(column.of) end
+			for _, column in ipairs(o.columns) do
+				if column.kind == "fixed" then tracks[#tracks + 1] = types.rem(column.size)
+				elseif column.kind == "fit" then tracks[#tracks + 1] = "minmax(auto, max-content)"
+				else tracks[#tracks + 1] = types.number(column.of) .. "fr" end
 			end
 			local css = { "display: grid", "grid-template: " .. table.concat(names, " ") .. " / " .. table.concat(tracks, " "),
 				"align-items: center" }
 			--: is(css, List(String))
-			if gap > 0 then css[4] = "gap: " .. types.rem(gap) end
+			if o.to_end then css[#css + 1] = "align-content: end" end
+			if gap > 0 then css[#css + 1] = "gap: " .. types.rem(gap) end
 			return css
 		end,
 	}

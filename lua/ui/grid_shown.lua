@@ -17,6 +17,7 @@ local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
 local copied = require("tables.copied")
+local copied_page = require("tables.copied_page")
 local display = require("draw.list")
 local dresses = require("ui.dress")
 local elements = require("ui.elements")
@@ -62,6 +63,14 @@ local DARK, LIGHT = 0xff1c1c1e, 0xfff4f4f5
 local MOST_LAID = 4000
 
 local WHOLE, PADDED, SIDE_BY_SIDE = arranges.behind(0, 0), arranges.behind(8, 3), arranges.row(6)
+-- As wide as it wants to be, in the middle at the bottom.
+local AT_BOTTOM = { widths = function() return 0, 0 end, place = function(children, room)
+	local child = children.at(1)
+	local _, wish = child:widths()
+	local w, h = child:measure(math.min(room.w, wish), nil)
+	child:put(math.floor((room.w - w) / 2), math.max(0, (room.h or h) - h - 2 * dresses.BAR))
+	return room.w, room.h or h
+end } --: is(AT_BOTTOM, elements.Arrange)
 -- What is behind, what is above, and the cells in the rest of the room.
 local BELOW = {
 	widths = function(children) return children.at(3):widths() end,
@@ -1031,6 +1040,26 @@ function Shown:offered(cut)
 end
 --: is_function(Shown.offered, { Shown, Boolean }, { Optional(selections.Offered) })
 
+-- Whichever says most about the cells.
+function Shown:take(given)
+	--: is(given, selections.Given)
+	local grid = self.grid
+	local function as_text() selections.read_text(given, function(text) if text then grid:paste(text) end end) end
+	--: is_function(as_text, {}, {})
+	if given.types[copied.OWN] then
+		return given.read(copied.OWN, function(text)
+			local rows = text and copied.read(text)
+			if rows then grid:paste_values(rows, nil) else as_text() end
+		end)
+	end
+	if not given.types["text/html"] then return as_text() end
+	given.read("text/html", function(text)
+		local cells = text and copied_page.read(text)
+		if cells then grid:paste_values(cells.rows, cells.typed) else as_text() end
+	end)
+end
+--: is_function(Shown.take, { Shown, selections.Given }, {})
+
 function Shown:point_at(x, y)
 	--: is(x, Number); is(y, Number)
 	local row, column = under(self, x, y)
@@ -1075,13 +1104,7 @@ local function is_of(self)
 		if cut and (text or not self.grid.can_change) then self.grid:empty("cut") end
 		return text
 	end, paste = function(text) self.grid:paste(text) end, offers = function(cut) return offered_of(self, cut) end, takes = function(given)
-		if not given.types[copied.OWN] then return selections.read_text(given, function(text)
-			if text then self.grid:paste(text) end
-		end) end
-		given.read(copied.OWN, function(text)
-			local rows = text and copied.read(text)
-			if rows then self.grid:paste_values(rows) end
-		end)
+		self:take(given)
 	end, context = function(p)
 		local menu = self.menu
 		if not menu then return end
@@ -1148,7 +1171,18 @@ local function make(self)
 	is.value = about.column ~= "" and about.column .. (about.number and " " .. about.number or "") .. ": " .. about.text or nil
 	local back = { kind = "drawing", w = 0, h = 0, args = { colors.ground }, draw = draw_back }
 	--: is(back, elements.Element)
-	local cells = { kind = "group", key = "grid", is = not self.options.small and is or nil, arrange = WHOLE, clip = { border = 0, round = self.options.small and self.options.small.round or 0 }, children = { { kind = "group", key = "cells", arrange = arrange, children = children } } }
+	local inner = { { kind = "group", key = "cells", arrange = arrange, children = children } } --: is(inner, List(elements.Element))
+	local waiting, part = grid:waiting()
+	if waiting then
+		local text = waiting .. (part and " " .. part .. "%" or "")
+		local cancel = { kind = "group", key = "cancel", arrange = PADDED, clip = { border = 0, round = 0 }, is = behaviors.button({ name = "Cancel", press = function() grid:cancel() end }), children = { { kind = "drawing", w = 0, h = 0, draw = draw_chip, args = { colors.solid } }, { kind = "text", text = "Cancel (Esc)", style = m.style, color = colors.solid } } }
+		--: is(cancel, elements.Element)
+		local told = { kind = "group", key = "waiting", arrange = AT_BOTTOM, children = { { kind = "group", arrange = PADDED, clip = { border = 0, round = 0 }, children = { { kind = "drawing", w = 0, h = 0, draw = draw_problem, args = { colors.ink } },
+			{ kind = "group", arrange = SIDE_BY_SIDE, children = { { kind = "group", arrange = PADDED, children = { { kind = "drawing", w = 0, h = 0, draw = draw_problem, args = { colors.ink } }, { kind = "text", key = "how far", text = text, style = m.style, color = colors.solid } } }, cancel } } } } } }
+		--: is(told, elements.Element)
+		inner[2] = told
+	end
+	local cells = { kind = "group", key = "grid", is = not self.options.small and is or nil, arrange = WHOLE, clip = { border = 0, round = self.options.small and self.options.small.round or 0 }, children = inner }
 	--: is(cells, elements.Element)
 	if #grid.conditions == 0 then return { kind = "group", key = "table", arrange = WHOLE, children = { back, cells } } end
 	local chips = {}

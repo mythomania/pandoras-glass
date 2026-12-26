@@ -11,7 +11,6 @@
 --   dresser.scrolls(worn, mask, may, ink, scrolled) -> element: the same around a view, with a scroll bar where it doesn't fit, or two
 --   dresser.ink(size, color, weight, align, halo), dresser.inked(ink, rule), dresser.style(ink, letters, tab, hangs): what is passed on to texts inside
 --   dresser.text(words, ink, key, is) -> element
-local highlights = require("ui.highlight")
 local bars = require("ui.bar")
 local display = require("draw.list")
 local controls = require("ui.control")
@@ -103,15 +102,6 @@ function M.thin(value, part)
 	return floor(255 * part + 0.5) * 2 ^ 24 + value % 2 ^ 24
 end
 --: is_function(M.thin, { Number, Number }, { Number })
-
--- What is behind selected letters of that color, and the color of a line around it, or nil for none. halo: what is around the letters: then nobody knows what is behind, and it's recognized over anything (ui.highlight).
-function M.selected(ink, halo)
-	--: is(ink, Number); is(halo, Optional(display.Halo))
-	if not halo then return M.thin(ink, 0.25), nil end
-	local found = highlights.of(ink, halo.color, ink)
-	return found.fill, found.edge
-end
---: is_function(M.selected, { Number, Optional(display.Halo) }, { Number, Optional(Number) })
 
 -- Whether it is drawn as one picture.
 local function is_whole(w)
@@ -1095,14 +1085,14 @@ function M.new(o)
 	end
 	--: is_function(main, { Worn, Number, Number, Ink, String, List(elements.Element), elements.Arrange }, { elements.Element })
 
-	local function text_in(words, ink, key, is)
+	local function text_in(words, ink, key, is, letters)
 		--: is(words, String)
 		--: is(ink, Ink)
-		--: is(key, Optional(String))
+		--: is(key, Optional(String)); is(letters, Optional(String))
 		--: is(is, Optional(controls.Is))
-		return { kind = "text", key = key, is = is, text = words, style = style_of(ink), color = ink.color.value, halo = ink.halo, wide = true }
+		return { kind = "text", key = key, is = is, text = words, style = style_of(ink, letters), color = ink.color.value, halo = ink.halo, wide = true }
 	end
-	--: is_function(text_in, { String, Ink, Optional(String), Optional(controls.Is) }, { elements.Element })
+	--: is_function(text_in, { String, Ink, Optional(String), Optional(controls.Is), Optional(String) }, { elements.Element })
 
 	return { em = em, of = dress_of, wear = wear, met = met, rule = rule_of, box = box, scrolls = scrolls, ink = ink_of, inked = ink_in, style = style_of,
 		text = text_in, picture = pictures, pictured = pictured, square = square, around_main = around_main, main = main, drawings = drawings }

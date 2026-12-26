@@ -1,12 +1,13 @@
 -- The languages that texts can be in, as data: how one recognizes a text of each, and what there is to color it with.
 --
---   languages.shipped(directory, libraries) -> those that come with the program. directory: data/languages; libraries: where their grammars are
+--   languages.shipped(directory, libraries, ending) -> those that come with the program. directory: data/languages; libraries: where their grammars are, each a file named like its language with this ending
 --   languages.of(list, name, text) -> the first that a file with this name is in, by its ending or its whole name, or else by its first line ("#!/bin/sh"). nil if none is. Then the one around it, if
 --     its name tells that, too: "page.html.j2" is a template for HTML
 --   languages.called(list, name) -> the one that has this name, or that a text calls so, as after ``` in Markdown
 --
 -- A person's own come before the shipped ones in a list, so theirs count. One takes a line of data; to be colored, also the library of a grammar for tree-sitter, and queries that name what is in it.
 local shipped = require("writing.shipped_languages")
+local texts = require("unicode.texts")
 
 local M = {}
 
@@ -26,20 +27,20 @@ local function words(text)
 end
 --: is_function(words, { Optional(String) }, { List(String) })
 
-function M.shipped(directory, libraries)
-	--: is(directory, String); is(libraries, String)
+function M.shipped(directory, libraries, ending)
+	--: is(directory, String); is(libraries, String); is(ending, String)
 	local out = {} --: is(out, List(Language))
-	for i, said in ipairs(shipped) do
+	for i, said in ipairs(shipped.all) do
 		local name = said.name
 		local queries = words(said.queries or "highlights ours")
 		for j, query in ipairs(queries) do queries[j] = directory .. "/" .. (query:find("/", 1, true) and query or name .. "/" .. query) .. ".scm" end
 		out[i] = { name = name, label = said.label, endings = words(said.endings), files = words(said.files), programs = words(said.programs), also = words(said.also), line = said.line, around = said.around,
-			grammar = { file = libraries .. "/" .. name .. ".so.gz", symbol = "tree_sitter_" .. name:gsub("%-", "_"), queries = queries, first_wins = said.first_wins or false,
+			grammar = { file = libraries .. "/" .. name .. ending, symbol = "tree_sitter_" .. name:gsub("%-", "_"), queries = queries, first_wins = said.first_wins or false,
 				inner = directory .. "/" .. name .. "/injections.scm", within = words(said.within), is_shipped = true }, is_hidden = said.is_hidden or false, is_template = said.is_template or false }
 	end
 	return out
 end
---: is_function(M.shipped, { String, String }, { List(Language) })
+--: is_function(M.shipped, { String, String, String }, { List(Language) })
 
 local function has(list, wanted)
 	--: is(list, List(String)); is(wanted, String)
@@ -51,11 +52,12 @@ local function by_name(list, name)
 	--: is(list, List(Language)); is(name, String)
 	for _, one in ipairs(list) do if has(one.files, name) then return one, name:match("^(.+)%.[^.]*$") end end
 	-- The longest ending that somebody knows: "d.ts" before "ts".
-	local at = name:find(".", 1, true)
-	while at do
-		local ending = name:sub(at + 1):lower()
-		for _, one in ipairs(list) do if has(one.endings, ending) then return one, name:sub(1, at - 1) end end
-		at = name:find(".", at + 1, true)
+	local before, after = name:match("^([^.]*)%.(.*)$")
+	while before and after do
+		local ending = texts.fold(after)
+		for _, one in ipairs(list) do if has(one.endings, ending) then return one, before end end
+		local more, rest = after:match("^([^.]*)%.(.*)$")
+		before, after = more and before .. "." .. more, rest
 	end
 	return nil, nil
 end
@@ -81,7 +83,7 @@ end
 
 function M.called(list, name)
 	--: is(list, List(Language)); is(name, String)
-	name = name:lower()
+	name = texts.fold(name)
 	for _, one in ipairs(list) do if one.name == name then return one end end
 	for _, one in ipairs(list) do if has(one.also, name) then return one end end
 	return nil

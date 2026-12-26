@@ -50,24 +50,31 @@ export class Planes {
 	#all = new Map();
 	#sizes;
 	#pictures;
+	#root;
+	#prefix;
 
 	/**
+	 * @param {HTMLElement} root
+	 * @param {string} prefix what the ids in it begin with
+	 * @param {AbortSignal | undefined} signal
 	 * @param {Kept} kept
 	 * @param {() => void} soon to be called when update() has something to do
 	 * @param {Pictures} pictures
 	 */
-	constructor(kept, soon, pictures) {
+	constructor(root, prefix, signal, kept, soon, pictures) {
+		this.#root = root;
+		this.#prefix = prefix;
 		this.#kept = kept;
 		this.#soon = soon;
 		this.#pictures = pictures;
 		this.#sizes = new ResizeObserver((entries) => {
 			for (const { target } of entries) if (target instanceof HTMLElement && target.isConnected) this.#put(target, true);
 		});
-		document.addEventListener("scroll", ({ target }) => {
+		root.addEventListener("scroll", ({ target }) => {
 			const known = target instanceof HTMLElement ? this.#all.get(target) : undefined, on = known && target instanceof HTMLElement ? target.firstElementChild : null;
 			if (known && on && target instanceof HTMLElement && Math.abs(on.getBoundingClientRect().width - known.wide) < 0.5) known.at = place_of(target, on);
 			if (known && target instanceof HTMLElement) known.tiles?.draw(target);
-		}, { capture: true, passive: true });
+		}, { capture: true, passive: true, signal });
 	}
 
 	/** Brings all of them up to date. */
@@ -78,7 +85,7 @@ export class Planes {
 			this.#all.delete(node);
 			this.#sizes.unobserve(node);
 		}
-		for (const node of document.querySelectorAll("figure")) {
+		for (const node of this.#root.querySelectorAll("figure")) {
 			const known = this.#all.get(node), at = plane_at(node);
 			if (!at || (known && !known.reader.changed && known.style === plane_style(at.el))) continue;
 			this.#put(node);
@@ -95,7 +102,7 @@ export class Planes {
 		if (!el || !on) return;
 		let known = this.#all.get(node);
 		/** @type {At | undefined} */
-		const before = known ? is_resized ? known.at : undefined : this.#kept.place(node.id);
+		const before = known ? is_resized ? known.at : undefined : this.#kept.place(node.id.slice(this.#prefix.length));
 		if (!known) this.#all.set(node, known = { reader: changes.reader(this.#soon), style: "", at: undefined, wide: 0, tiles: undefined });
 		const { x = 0, offset: y } = before ?? place_of(node, on);
 		const { plane } = el, style = plane_style(el);
@@ -128,8 +135,8 @@ export class Planes {
 		for (const [node] of this.#all) {
 			const on = node.firstElementChild;
 			if (!on || !node.isConnected) continue;
-			this.#kept.place(node.id).set(place_of(node, on));
-			this.#kept.let_go(node.id);
+			this.#kept.place(node.id.slice(this.#prefix.length)).set(place_of(node, on));
+			this.#kept.let_go(node.id.slice(this.#prefix.length));
 		}
 	}
 }
@@ -192,19 +199,21 @@ const SLOP = { mouse: 4, pen: 6, touch: 10 };
 
 /**
  * Has them made larger and smaller, and moved with the pointer.
+ * @param {HTMLElement} root
+ * @param {AbortSignal | undefined} signal
  * @param {() => void} settle called after something was done
  */
-export function listen_to_planes(settle) {
-	document.addEventListener("wheel", (e) => {
+export function listen_to_planes(root, signal, settle) {
+	root.addEventListener("wheel", (e) => {
 		// Browsers also say so of two fingers on a touchpad.
 		const at = e.ctrlKey ? plane_at(e.target) : undefined;
 		if (!at) return;
 		e.preventDefault();
 		at.el.plane.is(at.el).zoom?.(e.deltaY, ...inside(at.node, e));
 		settle();
-	}, { capture: true, passive: false });
+	}, { capture: true, passive: false, signal });
 
-	document.addEventListener("pointerdown", (e) => {
+	root.addEventListener("pointerdown", (e) => {
 		if (held && !held.up && held.id !== e.pointerId) return give_up();
 		held = undefined;
 		const at = plane_at(e.target);
@@ -214,7 +223,7 @@ export function listen_to_planes(settle) {
 		// Not on its bars.
 		if (x < 0 || y < 0 || x >= at.node.clientWidth || y >= at.node.clientHeight) return;
 		held = { node: at.node, id: e.pointerId, from: e, moved: false, up: false };
-	}, { capture: true });
+	}, { capture: true, signal });
 	/**
 	 * @param {HTMLElement} node
 	 * @param {PointerEvent} e
@@ -235,7 +244,7 @@ export function listen_to_planes(settle) {
 		plane_at(held.node)?.el.plane.let_go();
 		settle();
 	}
-	document.addEventListener("pointermove", (e) => {
+	root.addEventListener("pointermove", (e) => {
 		if (held?.id !== e.pointerId || held.up) return;
 		const { node, from } = held;
 		if (!held.moved) {
@@ -246,15 +255,15 @@ export function listen_to_planes(settle) {
 			drag(node, from, true);
 		}
 		drag(node, e, false);
-	}, { capture: true });
-	document.addEventListener("pointerup", (e) => {
+	}, { capture: true, signal });
+	root.addEventListener("pointerup", (e) => {
 		if (held?.id !== e.pointerId || held.up) return;
 		held.up = true;
 		if (held.moved) drag(held.node, e, false, true);
-	}, { capture: true });
-	document.addEventListener("pointercancel", (e) => { if (held?.id === e.pointerId) give_up(); }, { capture: true });
+	}, { capture: true, signal });
+	root.addEventListener("pointercancel", (e) => { if (held?.id === e.pointerId) give_up(); }, { capture: true, signal });
 	// The browser would carry the picture away.
-	document.addEventListener("dragstart", (e) => { if (plane_at(e.target)) e.preventDefault(); }, { capture: true });
+	root.addEventListener("dragstart", (e) => { if (plane_at(e.target)) e.preventDefault(); }, { capture: true, signal });
 
 	// Two fingers. How far apart they are, and where their middle is.
 	/** @type {{ apart: number, x: number, y: number } | undefined} */
@@ -268,11 +277,11 @@ export function listen_to_planes(settle) {
 		const [x, y] = inside(node, { clientX: (a.clientX + b.clientX) / 2, clientY: (a.clientY + b.clientY) / 2 });
 		return { apart: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), x, y };
 	}
-	for (const type of /** @type {const} */ (["touchstart", "touchend", "touchcancel"])) document.addEventListener(type, ({ target, touches }) => {
+	for (const type of /** @type {const} */ (["touchstart", "touchend", "touchcancel"])) root.addEventListener(type, ({ target, touches }) => {
 		const at = plane_at(target);
 		pinch = at && touches.length === 2 ? between(at.node, touches) : undefined;
-	}, { capture: true, passive: true });
-	document.addEventListener("touchmove", (e) => {
+	}, { capture: true, passive: true, signal });
+	root.addEventListener("touchmove", (e) => {
 		const at = plane_at(e.target), before = pinch;
 		if (!at || !before || e.touches.length !== 2) return;
 		if (e.cancelable) e.preventDefault();
@@ -282,7 +291,7 @@ export function listen_to_planes(settle) {
 		plane.by(pinch.apart / before.apart, pinch.x, pinch.y);
 		plane.move(before.x - pinch.x, before.y - pinch.y);
 		settle();
-	}, { capture: true, passive: false });
+	}, { capture: true, passive: false, signal });
 }
 
 /**

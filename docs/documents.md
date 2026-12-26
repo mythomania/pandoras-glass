@@ -71,7 +71,7 @@ Built: the interface and what is behind it; the control in a window for viewing,
 ### Asking for the rows that are in sight
 
 - **A place is a row, not a number:** the first or last ones, those before, after or from a row, or about a part of the whole, for the scroll bar. SQLite: "OFFSET requires time proportional to the offset value" ([R](https://sqlite.org/rowvalue.html)); it
-  advises to remember the last row that was seen. The views here hold on to an item anyway. How many rows there are is a question of its own, and nothing waits for it.
+  advises to remember the last row that was seen. The views here hold on to an item anyway. How many rows there are is a question of its own, and nothing waits for it. Sorting and filtering say how far they are after 0.4 s, and can be canceled with Escape or a button; the rows from before stay in sight until then. [T] A million rows of CSV (43 MB) take 6 to 9 s, in slices of 6 ms, and the longest anybody else waited was 0.1 s. A million rows of SQLite take 2 s, in a process of its own, which can't say how far it is.
 - **An order that the source can't walk,** as there's no index for it, and conditions are answered once, and the keys of the rows are kept as long as the Table is. Then each part is as quick as the first. For a million rows in SQLite: 260 ms once, instead of
   56 ms for each part. [T]
 - **A column has an `id`:** its name, or with its letter if the name is empty or there twice. That is the property's name in a condition.
@@ -92,7 +92,7 @@ SQLite is C, and the file can come from anybody. So it's opened by the `librows.
 - **Looking can't write.** The kernel doesn't let that process, and it's opened only for reading. A change has a process of its own, which gets the directory, as SQLite makes a journal there, and ends with it.
 - **What the file brings** can't do anything outside of it: no function that does is there, SQLite is built with `trusted_schema` off, and extensions can't be loaded. A trigger that wants more makes the change fail, and nothing of it is written. A view that asks for a function that isn't there can't be opened, and says so; the other tables can. [T]
 - **Two lanes:** what somebody who moves through a table waits for, and what can go through all rows, such as counting and sorting. Each has a process, which ends 5 s after its last question. SQLite can't be told anything while it works, so stopping ends the process. [T]
-- **A write-ahead log** needs files beside the database even for reading. If another program has it open, they are there. If nobody has, it's read without them; if there's a log that a stopped program has left, with it. Nothing is written in either case. [T] If a program begins meanwhile, a new process is started, once, and then it's "not now".
+- **A write-ahead log** needs files beside the database even for reading. If another program has it open, they are there. If nobody has, it's read without them; if there's a log that a stopped program has left, with it. Nothing is written in either case. [T] If a program begins meanwhile, a new process is started, once, and then it's "not now". What another program has saved only in the log is seen as well: the log is followed, and the database is read again, at most once a second.
 - **Not there:** tables of the modules FTS3, FTS4 and R*Tree, which our SQLite is built without; they say so when they are opened. The content of more than 16 KB of bytes: only their size is read, and such a cell can be replaced, but not copied. After a program was stopped in the middle of a change without a write-ahead log, only one that may write can take that back, so it's said, and not done by looking. Encrypted databases. On Windows nothing can lock a process in yet, so databases don't open there.
 - Foreign keys are kept while something is changed, as the database says so: a row that others belong to can't be removed, or they go with it.
 
@@ -166,7 +166,7 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
 **A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. *Not built:* files that aren't UTF-8, in either view, and as text those above 4 MB.
 
-What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. *Not built:* pasting HTML, so from other programs what looks like a number is one.
+What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. From other programs, a table in HTML is pasted as cells (`tables/copied_page.lua`), if there is nothing but that table; else the text is. LibreOffice and Excel say there which cells are texts, and LibreOffice the numbers as they are and not as they are shown. The page is read only as text: nothing runs, nothing is loaded, and what begins with "=" stays a text, since a formula could send cells to somebody.
 
 **Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
 
@@ -232,7 +232,7 @@ That settings are data with a description of what is allowed, and so need no edi
 ### What one sees and does
 
 **A data file opens as what is in it:** a line for each entry, its name on the left and its value on the right, further in for each level. Lists and records open and close; a closed one shows how it begins and how many are in it. Comments stand
-where they are in the file, pale. A list of records is a table (`ui/grid.lua`). "Show as text" and "Show as structure" (Ctrl+T) change to the other in the same window, at the same entry. Both can also be open side by side.
+where they are in the file, pale. A list of records can be shown as a table ("Show as table"). "Show as text" and "Show as tree" (Ctrl+T) change to the other in the same window, at the same entry. Both can also be open side by side.
 
 **While it's edited** ("Edit", as everywhere), each value is changed in its place, by what it is: yes or no by a press, one of several by picking, a number, a text or a color by typing. What is typed stays the kind that it was, if it can be read
 as that; "Change to text" and "Change to number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as this file's language, else as JSON, YAML or TOML, and written as this file writes it; into INI and its like only what is written so.
@@ -287,9 +287,18 @@ lowest depth in it, and how many commas are there. The branches add that up, so 
 | put right after a change in one piece | 14 µs | 14 µs |
 | memory besides the text | 0.4 MB | 6 MB |
 
-Only adding up and counting were tried, and only for JSON. What does grow with the file: the first reading; a quote or `|` that is opened and not closed, as it changes what all that follows means; problems and conditions in all of it, which are looked
-for in slices, beginning with what is in sight. TOML's `[a.b]` can come in any order, so its headers are kept by their path; YAML's names for values, too. Until the text has its tree, all of it is read again after each change, up to the 4 MB that are
-the limit for texts now.
+**Built for JSON** (`data/brackets.lua`), with commas and what is irregular in each piece, but only for the state that it really begins in. A list of 32 KB or more, and a file with a value on each line, is read only where somebody looks, as long as it's plain: no comments of its own and nothing missing. All else is read a whole list or record at a time, passing over what is
+in brackets there. The tree makes a line only once it's asked for (`data/structure.lua`), and mistakes that are known are carried on after a change, by looking around it. Tried without a window, with 50 lines read again after each change [T]:
+
+| | 1 MB | 4 MB | 57 MB |
+|---|---|---|---|
+| list of records, first look | 4 ms | 11 ms | 160 ms |
+| change a value, delete, move, undo | 1 to 2 ms | 1 to 2 ms | 1 to 2 ms |
+| look for all mistakes, once asked | 0.24 s | 1.1 s | 18 s |
+| 17,000 and 68,000 names in one record, a change | 40 to 80 ms | 0.2 to 0.4 s | |
+
+It was compared with the reader before it on random texts and changes, also broken ones: the same. *Missing:* looking for mistakes in slices, and all of this for YAML, TOML and INI, which are still read whole after each change. What does grow with the file: the first reading; a quote or `|` that is opened and not closed, as it changes what all that follows means; problems and conditions in all of it, which are looked
+for in slices, beginning with what is in sight. TOML's `[a.b]` can come in any order, so its headers are kept by their path; YAML's names for values, too. A file opens up to 4 MB now, which is the limit of `everything/open_text.lua`.
 
 ### What is allowed
 
@@ -340,11 +349,13 @@ its name. *Not tried.*
 ### In which order
 
 1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
-   3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked (0.5 s for 2.6 MB), else after each change. Comments
-   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (`data/languages.lua` has the sizes: 1 MB of JSON, 450 KB of YAML, 350 KB of TOML, 750 KB of INI). Then that is said, with "Show as tree". `views` in the settings says it for each format.
+   3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked, and then stay known. Comments
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (`data/languages.lua` has the sizes: none of JSON that opens at all, 450 KB of YAML, 350 KB of TOML, 750 KB of INI). Then that is said, with "Show as tree". `views` in the settings says it for each format.
 2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
 3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
-4. **Descriptions** for any file, in structure and text. **Lists as tables,** once the grid edits.
+4. **Lists as tables.** Built: `data/records.lua` is a `tables.Table` over a list in the text, for `ui.grid`. A column for each name, in the order in which they come; the first 1000 records are looked through, others add theirs when they're read. A missing field is empty and null is pale; clearing a cell removes the field, and typing `null` writes one. Numbers
+   stay as they're written. A record or list in a cell shows how it begins, and Enter goes to it in the tree. Several cells are one edit and one step to undo: 1000 cells in a list of 40,000 records take 0.13 s, 500 cells in 21 KB of YAML 0.03 s, sorting the 40,000 1.5 s in slices [T]. Tried with 8,000 random changes to JSON, YAML, TOML and JSON Lines, each read again. In TOML, a value
+   can't take the place of a `[table]` of its own. *Missing:* columns for fields of inner records. **Descriptions** for any file, in structure and text.
 5. **Changing many.** Then **large files,** with the tree of the text. Then **settings of other programs.** Then **the page.**
 
 **Agreed with those who work beside this.** *Tables:* the grid is handed what it writes to, so that a list in JSON, and a CSV that is open as text, become edits of that text; `tables.table` gets values for "not there" and for a list or record in a cell.

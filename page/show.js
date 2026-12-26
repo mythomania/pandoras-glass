@@ -8,13 +8,12 @@ import { leave, match, match_all, origin } from "./match.js";
 import { Planes, has_way, key_on, listen_to_planes, plane_at, press_on } from "./planes.js";
 import { Rows } from "./rows.js";
 import { look_after_place } from "./seen.js";
-import { hold_still, uncover } from "./still.js";
+import { Port } from "./port.js";
 /** @import { Place } from "./rows.js" */
 /** @import { Is, Key } from "./ui/control.js" */
 /** @import { Kept } from "./ui/kept.js" */
 /** @import { Field } from "./ui/field.js" */
 /** @import { Pictures } from "./planes.js" */
-/** @import { Sheet } from "./ui/looks.js" */
 /** @import { Item, Page, Table, Thing } from "./ui/things.js" */
 
 const KEYS = new Map(Object.entries({
@@ -27,7 +26,7 @@ const KEYS = new Map(Object.entries({
  * @param {KeyboardEvent} e
  * @returns {Key}
  */
-function key_of(e) {
+export function key_of(e) {
 	// AltGr is told as Ctrl and Alt together, but only types.
 	const types = e.getModifierState("AltGraph");
 	return {
@@ -67,17 +66,21 @@ function is_typing(key, has_lines, can_change) {
  */
 
 /**
- * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. stepped, share: as Pictures in planes.js. styles: the style sheet of each look. noted: called when something may have changed that is
- * worth keeping. What is given back puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and
+ * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. stepped, share: as Pictures in planes.js. wear: puts the style sheet of its look in place, as in sheets.js. noted: called when something may have changed that is
+ * worth keeping. keep() puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and
  * what is selected in fields. What was kept before is there again at the start.
- * @param {{ kept: Kept, page: () => Page, styles: Map<Sheet, HTMLLinkElement>, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], stepped?: Pictures["stepped"], share?: Pictures["share"], noted?: () => void }} options
- * @returns {() => void}
+ * root: the element that has the page in it; prefix: what all ids in that begin with, if it isn't the only page in the document; signal: aborted when it's gone.
+ * @param {{ root?: HTMLElement, prefix?: string, signal?: AbortSignal, kept: Kept, page: () => Page, wear: (page: Page) => boolean, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], stepped?: Pictures["stepped"], share?: Pictures["share"], noted?: () => void, menu?: (x: number, y: number) => void }} options
+ * menu(x, y): opens another menu where what is there has none of its own; not on fields, links and selected text, whose menus are the browser's.
+ * open_menu(id, x, y): the menu of the thing with that id, there in the browser's window.
+ * @returns {{ keep: () => void, open_menu: (id: string, x: number, y: number) => void }}
  */
-export function show({ kept, page, styles, pictures, documents, stepped, share = () => 1, noted = () => {} }) {
+export function show({ root = document.body, prefix = "", signal, kept, page, wear, pictures, documents, stepped, share = () => 1, noted = () => {}, menu: other_menu }) {
+	const port = new Port(root, signal);
 	const asking = kept.asking(), timers = kept.timers();
 	const is_rtl = document.dir === "rtl";
 	/** @type {markup.Options} */
-	const options = { pictures, documents, is_stepped: (name) => stepped?.(name) !== undefined, rows: () => [1, 0] };
+	const options = { prefix, pictures, documents, is_stepped: (name) => stepped?.(name) !== undefined, rows: () => [1, 0] };
 	/** @type {Map<string, Shown>} */
 	const tables = new Map();
 	/** @type {Map<string, { menu: menus.Menu, owner: Thing }>} */
@@ -94,10 +97,11 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 		queueMicrotask(update);
 	}
 	const reader = changes.reader(soon);
-	const planes = new Planes(kept, soon, { stepped, share });
+	const planes = new Planes(root, prefix, signal, kept, soon, { stepped, share });
 
 	function update() {
 		is_due = false;
+		if (signal?.aborted) return;
 		is_updating = true;
 		const focused = document.activeElement;
 		const list_with_focus = list_around(focused);
@@ -110,13 +114,13 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 			if (list) list.asks = false;
 		}
 		for (const [id, { menu }] of opened) show_menu(id, menu);
-		for (const node of document.querySelectorAll("input, textarea")) {
+		for (const node of root.querySelectorAll("input, textarea")) {
 			if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) field_of(node)?.select_again(node);
 			give_focus(node);
 		}
 		focus_again();
-		for (const node of document.querySelectorAll("iframe")) fit(node);
-		for (const node of document.querySelectorAll("dialog")) {
+		for (const node of root.querySelectorAll("iframe")) fit(node);
+		for (const node of root.querySelectorAll("dialog")) {
 			const from = origin(node)?.from;
 			if (from?.is !== "dialog" || from.dialog.open === node.open) continue;
 			if (from.dialog.open) node.showModal();
@@ -133,7 +137,7 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 	 * @returns {Place | undefined}
 	 */
 	function kept_place(id, shows) {
-		const { key, index, offset } = kept.place(`${id} ${shows ?? ""}`);
+		const { key, index, offset } = kept.place(`${id.slice(prefix.length)} ${shows ?? ""}`);
 		return key === undefined || index <= 1 ? undefined : { id: key, index, top: offset, first: index };
 	}
 	/**
@@ -143,7 +147,7 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 	 * @param {Place | undefined} place
 	 */
 	function keep_place(id, shows, place) {
-		const name = `${id} ${shows ?? ""}`;
+		const name = `${id.slice(prefix.length)} ${shows ?? ""}`;
 		kept.place(name).set(place && place.index > 1 ? { key: place.id, index: place.index, offset: place.top } : { index: 1, offset: 0 });
 		kept.let_go(name);
 	}
@@ -154,8 +158,8 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 		// A line stands for its list, which says itself which one is active.
 		const path = node?.localName === "tr" ? node.closest("table")?.id : node?.id;
 		// While the window hasn't the focus, the page still says who has it there.
-		if (!wanted) kept.set_focus(path || undefined, is_by_key);
-		for (const one of document.querySelectorAll("input, textarea")) {
+		if (!wanted && root.contains(node)) kept.set_focus(path?.startsWith(prefix) ? path.slice(prefix.length) || undefined : undefined, is_by_key);
+		for (const one of root.querySelectorAll("input, textarea")) {
 			if (one instanceof HTMLInputElement || one instanceof HTMLTextAreaElement) field_of(one)?.note(one);
 		}
 	}
@@ -186,23 +190,18 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 			// Nothing is there that could stay where it is.
 			|| now.main.kind === "table" && now.main.source.count() === 0;
 		// Otherwise the browser holds on to something, too.
-		document.documentElement.style.overflowAnchor = "none";
-		const let_go = hold_still(is_other);
+		port.node.style.overflowAnchor = "none";
+		const let_go = port.hold_still(is_other);
 		// Before another look moves them. The line that was active: what has changed may have made another one that.
 		const places = new Map([...tables].map(([id, { rows, active }]) => [id, rows.place(active)]));
-		if (document.title !== now.title) document.title = now.title;
-		for (const [sheet, link] of styles) {
-			const media = sheet === now.look ? "all" : "not all";
-			if (link.media === media) continue;
-			link.media = media;
-			for (const { rows } of tables.values()) rows.forget_heights();
-		}
+		if (root === document.body && document.title !== now.title) document.title = now.title;
+		if (wear(now)) for (const { rows } of tables.values()) rows.forget_heights();
 		const old = new Map([...tables].map(([id, table]) => [id, table.shows]));
-		const y = scrollY;
-		match_all(document.body, made.pieces);
+		const { y } = port;
+		match_all(root, made.pieces);
 		// Firefox 160 can go to the beginning of a short page when something in its top goes.
-		if (scrollY !== y) scrollTo(0, y);
-		for (const node of document.querySelectorAll("table")) {
+		if (port.y !== y) port.to(y);
+		for (const node of root.querySelectorAll("table")) {
 			const from = origin(node)?.from;
 			if (from?.is === "thing" && from.thing.kind === "table") update_table(node, from.thing, from.before, places.get(node.id));
 		}
@@ -210,7 +209,7 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 			if (!document.getElementById(id)) tables.delete(id);
 		}
 		let_go();
-		document.documentElement.style.overflowAnchor = "";
+		port.node.style.overflowAnchor = "";
 		look_after_place();
 	}
 
@@ -223,7 +222,7 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 	function update_table(node, el, before, place) {
 		let table = tables.get(node.id);
 		if (!table) {
-			const rows = new Rows(node, el, (id, index) => {
+			const rows = new Rows(node, port, el, (id, index) => {
 				const wanted = markup.row(now, tables.get(node.id)?.el ?? el, id, index, options, before);
 				if (wanted.kind === "words") throw new Error("a line is an element");
 				return wanted;
@@ -243,7 +242,7 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 			Object.assign(table, asked_of(el));
 			const before = kept_place(node.id, el.shows);
 			rows.go(before);
-			if (!before) scrollTo(0, 0);
+			if (!before) port.to(0);
 		} else rows.go(place);
 	}
 
@@ -282,9 +281,9 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 
 	function focus_again() {
 		if (!wanted) return;
-		const { activeElement } = document, { path, by_key } = wanted;
+		const { activeElement } = document, { by_key } = wanted, path = prefix + wanted.path;
 		// The person was faster.
-		if (activeElement && activeElement !== document.body && !activeElement.matches("[autofocus]") && !tables.has(activeElement.id)) return void (wanted = undefined);
+		if (activeElement && activeElement !== root && activeElement !== document.body && !activeElement.matches("[autofocus]") && !tables.has(activeElement.id)) return void (wanted = undefined);
 		const node = document.getElementById(path), table = tables.get(path);
 		if (!(node instanceof HTMLElement)) return;
 		wanted = undefined;
@@ -421,11 +420,11 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 	 * @param {(e: DocumentEventMap[K]) => void} act
 	 */
 	function on(type, act) {
-		document.addEventListener(type, (e) => {
+		root.addEventListener(type, (e) => {
 			if (is_updating) return;
 			act(e);
 			settle();
-		}, { capture: true });
+		}, { capture: true, signal });
 	}
 
 	/**
@@ -495,7 +494,8 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 				return { node, open: () => open_menu(thing, node.id, before, [x, y]) };
 			}
 		}
-		return undefined;
+		if (!other_menu || !(target instanceof Element) || target.closest("menu") || !getSelection()?.isCollapsed) return undefined;
+		return { node: target, open: () => other_menu(x, y) };
 	}
 
 	// Safari on iPhones and iPads sends no contextmenu for a long press (bugs.webkit.org/show_bug.cgi?id=213953), so it is
@@ -530,17 +530,17 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 			settle();
 		}, HOLD_MS);
 	}
-	document.addEventListener("pointermove", ({ clientX, clientY }) => {
+	root.addEventListener("pointermove", ({ clientX, clientY }) => {
 		if (hold && !hold.held && Math.hypot(clientX - hold.x, clientY - hold.y) > HOLD_NEAR) let_go();
-	}, { capture: true });
+	}, { capture: true, signal });
 	// A browser that begins to scroll cancels it.
-	for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => {
+	for (const type of ["pointerup", "pointercancel"]) root.addEventListener(type, () => {
 		const one = hold;
 		if (!one?.held) return let_go();
 		// What the browser makes of the press still follows: a click, and closing the menu, as the finger came up beside it.
 		setTimeout(() => { if (hold === one) let_go(); }, 100);
-	}, { capture: true });
-	document.addEventListener("touchend", (e) => { if (hold?.held && e.cancelable) e.preventDefault(); }, { capture: true, passive: false });
+	}, { capture: true, signal });
+	root.addEventListener("touchend", (e) => { if (hold?.held && e.cancelable) e.preventDefault(); }, { capture: true, passive: false, signal });
 
 	/**
 	 * How it was pressed. A screen reader's press comes without a pointer; those of keys don't get here, as keydown took them.
@@ -552,6 +552,19 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 			x: 0, y: 0, w: 0, h: 0, count: e.detail, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey,
 			device: pointer || (e.detail === 0 ? "reader" : "mouse"),
 		};
+	}
+
+	/**
+	 * The row that a press there is one on: what is in it can be pressed by itself only if it's a control. A link leads to what the row stands for.
+	 * @param {EventTarget | null} target
+	 */
+	function row_at(target) {
+		for (let at = origin(target); at; at = origin(at.node.parentElement)) {
+			const { node, from } = at;
+			if (from.is === "row") return { node, from };
+			if (from.is !== "thing" || !["group", "heading", "link", "picture", "text"].includes(from.thing.kind)) return undefined;
+		}
+		return undefined;
 	}
 
 	// A press beside an open menu only closes it, as in a window.
@@ -575,9 +588,10 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 		const at = origin(e.target);
 		if (at?.from.is === "item" && at.from.item.off) return e.preventDefault();
 		// Shift and a second press would select text.
-		if (at?.from.is !== "row" || !at.from.table.list || (!e.shiftKey && e.detail < 2)) return;
+		const row = row_at(e.target);
+		if (!row?.from.table.list || (!e.shiftKey && e.detail < 2)) return;
 		e.preventDefault();
-		if (at.node instanceof HTMLElement) at.node.focus({ preventScroll: true });
+		if (row.node instanceof HTMLElement) row.node.focus({ preventScroll: true });
 	});
 	on("click", (e) => {
 		if (is_closing || hold?.held) {
@@ -591,8 +605,13 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 			if (pressed.node instanceof HTMLElement && x >= left && x < right && y >= top && y < bottom) return pressed.node.click();
 		}
 		const from = origin(e.target)?.from;
-		if (from?.is === "row") {
-			from.table.list?.row(from.id).press?.(press_of(e));
+		const row = row_at(e.target);
+		if (row) {
+			// With these keys, a link is the browser's.
+			const is_link = from?.is === "thing" && from.thing.kind === "link";
+			if (is_link && (e.ctrlKey || e.metaKey || e.altKey)) return;
+			if (is_link) e.preventDefault();
+			row.from.table.list?.row(row.from.id).press?.(press_of(e));
 		} else if (from?.is === "item") {
 			// The menu says whether its submenu is open.
 			if (from.item.items) e.preventDefault();
@@ -617,10 +636,10 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 	}
 	/** @type {{ node: Element | undefined, is: Is | undefined, x: number, y: number }} */
 	let over = { node: undefined, is: undefined, x: 0, y: 0 };
-	document.addEventListener("pointermove", (e) => {
+	root.addEventListener("pointermove", (e) => {
 		const { x: from_x, y: from_y } = over;
 		Object.assign(over, { x: e.clientX, y: e.clientY });
-		const open = e.pointerType === "touch" ? [] : [...document.querySelectorAll("menu:popover-open")];
+		const open = e.pointerType === "touch" ? [] : [...root.querySelectorAll("menu:popover-open")];
 		if (open.length === 0 && !over.is) return;
 		const is = open.length > 0 ? item_at(e.target) : undefined, node = is && origin(e.target)?.node;
 		if (node !== over.node) over.is?.left?.();
@@ -664,13 +683,13 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 
 	// The rest of the page follows in the next frame: Firefox brings the caret into view only after this event, and scrolls
 	// anywhere if the page is another one by then.
-	document.addEventListener("keydown", (e) => {
-		if (e.target instanceof HTMLInputElement && field_of(e.target) && is_typing(key_of(e), false)) uncover(e.target);
+	root.addEventListener("keydown", (e) => {
+		if (e.target instanceof HTMLInputElement && field_of(e.target) && is_typing(key_of(e), false)) port.uncover(e.target);
 	});
-	document.addEventListener("input", ({ target }) => {
+	root.addEventListener("input", ({ target }) => {
 		const field = field_of(target);
 		if (!field || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
-		uncover(target);
+		port.uncover(target);
 		if (!is_due) requestAnimationFrame(() => is_due && update());
 		is_due = true;
 		field.on.text = target.value;
@@ -753,7 +772,7 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 		const wanted = (key.ctrl ? "ctrl+" : "") + (key.alt ? "alt+" : "") + (key.shift ? "shift+" : "") + (key.super ? "super+" : "") + key.key;
 		// Also taken if the button is off: a browser would undo in a field that somebody was in before.
 		let is_known = false;
-		for (const node of (document.querySelector("dialog:modal") ?? document).querySelectorAll("[aria-keyshortcuts]")) {
+		for (const node of (root.querySelector("dialog:modal") ?? root).querySelectorAll("[aria-keyshortcuts]")) {
 			const from = origin(node)?.from;
 			if (from?.is !== "thing" || from.thing.kind !== "button" || !from.thing.keys?.includes(wanted)) continue;
 			is_known = true;
@@ -788,15 +807,21 @@ export function show({ kept, page, styles, pictures, documents, stepped, share =
 	});
 
 	// The person may have been faster than this script. The program hears of it as if it were done now.
-	const done = [...document.querySelectorAll("input, textarea, select, details, menu:popover-open")].flatMap((node) => redo(node) ?? []);
+	const done = [...root.querySelectorAll("input, textarea, select, details, menu:popover-open")].flatMap((node) => redo(node) ?? []);
 	update();
 	for (const again of done) again();
 	settle();
-	document.addEventListener("scroll", noted, { capture: true, passive: true });
-	listen_to_planes(settle);
-	document.addEventListener("selectionchange", noted);
-	for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, () => wanted = undefined, { capture: true });
-	return keep;
+	root.addEventListener("scroll", noted, { capture: true, passive: true, signal });
+	listen_to_planes(root, signal, settle);
+	document.addEventListener("selectionchange", noted, { signal });
+	for (const type of ["pointerdown", "keydown"]) root.addEventListener(type, () => wanted = undefined, { capture: true, signal });
+	return {
+		keep,
+		open_menu(id, x, y) {
+			const at = origin(document.getElementById(id));
+			if (at?.from.is === "thing") open_menu(at.from.thing, id, at.from.before, [x, y]);
+		},
+	};
 }
 
 /** Which frames are looked after already. @type {WeakSet<HTMLIFrameElement>} */

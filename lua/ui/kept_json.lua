@@ -54,7 +54,10 @@ end
 local function write_selections(all)
 	--: is(all, List(edits.Selection))
 	local out = {} --: is(out, List(Json))
-	for _, one in ipairs(all) do out[#out + 1], out[#out + 2] = one.anchor, one.caret end
+	for _, one in ipairs(all) do
+		out[#out + 1] = one.anchor
+		out[#out + 1] = one.caret
+	end
 	return list(out)
 end
 --: is_function(write_selections, { List(edits.Selection) }, { Json })
@@ -64,7 +67,11 @@ local function write_edits(all)
 	local out = {} --: is(out, List(Json))
 	for i, one in ipairs(all) do
 		local parts = {} --: is(parts, List(Json))
-		for _, part in ipairs(one.parts) do parts[#parts + 1], parts[#parts + 2], parts[#parts + 3] = part.pos, part.removed, part.inserted end
+		for _, part in ipairs(one.parts) do
+			parts[#parts + 1] = part.pos
+			parts[#parts + 1] = part.removed
+			parts[#parts + 1] = part.inserted
+		end
 		out[i] = list({ one.kind, one.at, list(parts), write_selections(one.before), write_selections(one.after) })
 	end
 	return list(out)
@@ -82,17 +89,17 @@ end
 local function read_edits(value)
 	--: is(value, Optional(Json))
 	local out = {} --: is(out, List(edits.Edit))
-	for i, one in ipairs(values.items(value)) do
+	for _, one in ipairs(values.items(value)) do
 		local v = values.items(one)
 		if type(v[3]) == "string" then
 			-- The format until December 2026, when an edit had a single change.
-			out[i] = { kind = values.text(v[1]), parts = { { pos = values.number(v[2]), removed = values.text(v[3]), inserted = values.text(v[4]) } },
+			out[#out + 1] = { kind = values.text(v[1]), parts = { { pos = values.number(v[2]), removed = values.text(v[3]), inserted = values.text(v[4]) } },
 				before = { { anchor = values.number(v[5]), caret = values.number(v[6]) } }, after = { { anchor = values.number(v[7]), caret = values.number(v[8]) } }, at = values.number(v[9]) }
 		else
 			local p, parts = values.items(v[3]), {} --: is(parts, List(edits.Part))
 			for j = 1, #p, 3 do parts[#parts + 1] = { pos = values.number(p[j]), removed = values.text(p[j + 1]), inserted = values.text(p[j + 2]) } end
 			if #parts == 0 then error("an edit without a place", 0) end
-			out[i] = { kind = values.text(v[1]), parts = parts, before = read_selections(v[4]), after = read_selections(v[5]), at = values.number(v[2]) }
+			out[#out + 1] = { kind = values.text(v[1]), parts = parts, before = read_selections(v[4]), after = read_selections(v[5]), at = values.number(v[2]) }
 		end
 	end
 	return out

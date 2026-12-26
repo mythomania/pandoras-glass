@@ -1,8 +1,8 @@
 -- The style sheet of a look (ui.looks), as somebody would write it by hand: what ui.dress does in a window, said in CSS.
 -- tests/page_test.lua compares both. Get it from ui.page.
 --
---   styles.css(page, pictures) -> the style sheet of the look of that page, for what is in it. pictures(name): of the
---     pictures that the look names
+--   styles.css(page, pictures, within) -> the style sheet of the look of that page, for what is in it. pictures(name): of the
+--     pictures that the look names. within: a selector: only for the page that is in such an element, as one of several in a document (ui.markup's prefix)
 --   styles.BASE: what is the same for all pages, to be loaded before that
 local lays = require("ui.lays")
 local looks = require("ui.looks")
@@ -13,7 +13,7 @@ local types = require("ui.lays.types")
 
 local M = {}
 
-local rem = types.rem
+local rem, plain_number, percent = types.rem, types.number, types.percent
 
 
 
@@ -29,13 +29,13 @@ local TICK, DASH = marks.polygon(marks.of("tick", false)), marks.polygon(marks.o
 M.BASE = [[
 @layer base {
 	*, ::before, ::after { box-sizing: border-box; }
-	body, h1, p, td, menu, fieldset, dialog, figure { margin: 0; padding: 0; border: 0; }
+	body, h1, p, pre, td, menu, fieldset, dialog, figure { margin: 0; padding: 0; border: 0; }
 	/* Browsers don't agree on what a fieldset does with more height than it needs. */
 	fieldset, dialog, menu { align-content: start; }
 	fieldset { min-inline-size: auto; }
 	html { text-align: left; font-family: system-ui, sans-serif; }
 	html:dir(rtl) { text-align: right; }
-	h1, p, td, li, a, span, button, input, textarea, select, summary { unicode-bidi: plaintext; }
+	h1, p, pre, td, li, a, span, button, input, textarea, select, summary { unicode-bidi: plaintext; }
 	h1, button, input, textarea, select { font: inherit; }
 	a { color: inherit; text-decoration: none; }
 	button, input, textarea, select {
@@ -47,7 +47,8 @@ M.BASE = [[
 		background: none;
 		text-align: inherit;
 	}
-	h1, p, td, a, span, button, summary { overflow-wrap: break-word; }
+	h1, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
+	pre { font-family: ui-monospace, monospace; font-size: 1em; tab-size: 4; }
 	::selection { background: var(--selected, color-mix(in srgb, currentcolor 25%, transparent)); }
 
 	/* Who has the keys is always seen (WCAG 2.4.7). A look can show it in another way. */
@@ -56,7 +57,7 @@ M.BASE = [[
 		outline-offset: -2px;
 	}
 
-	header, main, aside, div, tbody, tr, menu, fieldset, details, details::details-content, dialog[open], td:has(> *) {
+	header, main, section, aside, nav, div, tbody, tr, menu, fieldset, details, details::details-content, dialog[open], td:has(> *) {
 		display: grid;
 		grid-template-columns: 100%;
 	}
@@ -72,9 +73,9 @@ M.BASE = [[
 	}
 	textarea { display: block; height: 10em; overflow: auto; resize: none; }
 	iframe { display: block; width: 100%; height: 10em; max-height: 20em; border: 0; }
-	body:has(> main > :is(textarea, figure, iframe)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
-	main > :is(textarea, figure) { height: auto; }
-	main > iframe { height: 100%; max-height: none; }
+	:is(body, article):has(> :is(main, section) > :is(textarea, figure, iframe)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
+	:is(main, section) > :is(textarea, figure) { height: auto; }
+	:is(main, section) > iframe { height: 100%; max-height: none; }
 	body:has(> header + main + aside) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; }
 	body:has(> aside) > header { grid-column: 1 / -1; }
 	aside { overflow: auto; align-content: start; }
@@ -138,8 +139,8 @@ M.BASE = [[
 		appearance: none;
 
 		&::before { content: ""; }
-		&:checked::before, &.mixed::before { background: currentcolor; clip-path: TICK; }
-		&.mixed::before { clip-path: DASH; }
+		&:checked::before, &.mixed::before { background: currentcolor; clip-path: ]] .. TICK .. [[; }
+		&.mixed::before { clip-path: ]] .. DASH .. [[; }
 	}
 	[type="radio"]:checked::before { clip-path: circle(25%); }
 
@@ -156,18 +157,18 @@ M.BASE = [[
 		width: .625em;
 		height: .625em;
 		background: currentcolor;
-		clip-path: DOWN;
+		clip-path: ]] .. DOWN .. [[;
 	}
-	details:not([open]) > summary::before { clip-path: BESIDE; }
-	details:not([open]) > summary:dir(rtl)::before { clip-path: BACK; }
+	details:not([open]) > summary::before { clip-path: ]] .. BESIDE .. [[; }
+	details:not([open]) > summary:dir(rtl)::before { clip-path: ]] .. BACK .. [[; }
 	details:not([open])::details-content { display: none; }
 
 	menu { list-style: none; }
 	li { display: grid; grid-template-columns: 100%; }
 	[aria-haspopup="menu"]::after, [aria-checked]::after { margin-inline-start: auto; }
-	menu [aria-haspopup="menu"]::after { clip-path: BESIDE; }
-	menu [aria-haspopup="menu"]:dir(rtl)::after { clip-path: BACK; }
-	[aria-checked]::after { width: .75em; height: .75em; clip-path: TICK; }
+	menu [aria-haspopup="menu"]::after { clip-path: ]] .. BESIDE .. [[; }
+	menu [aria-haspopup="menu"]:dir(rtl)::after { clip-path: ]] .. BACK .. [[; }
+	[aria-checked]::after { width: .75em; height: .75em; clip-path: ]] .. TICK .. [[; }
 	[aria-checked="false"]::after { visibility: hidden; }
 	[popover] {
 		position-area: block-end span-inline-end;
@@ -209,12 +210,11 @@ M.BASE = [[
 
 	table, td { display: block; }
 	table { flex: 0 1 20rem; max-height: 20rem; overflow: auto; contain: inline-size; contain-intrinsic-inline-size: 20rem; }
-	main > table { max-height: none; overflow: visible; contain: none; }
+	:is(main, section) > table { max-height: none; overflow: visible; contain: none; }
 	thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 	tr { cursor: default; }
 }
 ]]
-M.BASE = M.BASE:gsub("%u%u%u%u+", { TICK = TICK, DASH = DASH, DOWN = DOWN, BESIDE = BESIDE, BACK = BACK })
 
 -- What has the rule that is named like a kind, in the order in which they are written.
 local KINDS = { "page", "top", "heading", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "unfold", "summary",
@@ -353,17 +353,11 @@ end
 
 
 
-local function hex(value)
-	--: is(value, Number)
-	local a, rgb = math.floor(value / 2 ^ 24) % 256, value % 2 ^ 24
-	return a == 255 and ("#%06x"):format(rgb) or ("#%06x%02x"):format(rgb, a)
-end
-
 -- areas: rules that are also the name of a place. nested: rules under which some arrangement has places and another hasn't,
 -- so that a name of a place counts only in some of them. kinds: of what has a rule. lays: all that can arrange what is in things of a rule.
 -- elements: what stands for a kind. layered: something has more than a color behind it; framed: and something a frame.
 -- page_layers: how many layers lie behind the page, at most. under: they can be seen behind those of the top.
---: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.Lay)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean }
+--: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, Boolean), fits = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.Lay)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean }
 
 local function selector_of(on, name)
 	--: is(on, Sheet)
@@ -386,7 +380,10 @@ local function color(on, c)
 	if c == looks.INK then return "currentcolor" elseif c == looks.NONE then return "transparent" end
 	local known = on.known[c.name]
 	if known and known ~= c.value then error("two colors are called " .. c.name, 0) end
-	if not known then on.known[c.name], on.colors[#on.colors + 1] = c.value, ("--%s: %s"):format(c.name, hex(c.value)) end
+	if not known then
+		local said = ("--%s: %s"):format(c.name, looks.hex(c.value))
+		on.known[c.name], on.colors[#on.colors + 1] = c.value, said
+	end
 	return "var(--" .. c.name .. ")"
 end
 
@@ -413,6 +410,31 @@ local function places_of(lay)
 	return names
 end
 --: is_function(places_of, { Optional(lays.Lay) }, { List(String) })
+
+local function is_share(size)
+	--: is(size, Optional(types.Size))
+	if size and size.kind == "share" then return true else return false end
+end
+--: is_function(is_share, { Optional(types.Size) }, { Boolean })
+local function is_fit(size)
+	--: is(size, Optional(types.Size))
+	if size and size.kind == "fit" then return true else return false end
+end
+--: is_function(is_fit, { Optional(types.Size) }, { Boolean })
+-- Those in a column that is as wide as what is in it, between two that share the rest.
+local function fitted_in(lay)
+	--: is(lay, lays.Lay)
+	local out = {}
+	--: is(out, List(String))
+	if lay.kind ~= "places" then return out end
+	for _, line in ipairs(lay.lines) do
+		for i, name in ipairs(line) do
+			if name ~= "." and is_share(lay.columns[i - 1]) and is_fit(lay.columns[i]) and is_share(lay.columns[i + 1]) then out[#out + 1] = name end
+		end
+	end
+	return out
+end
+--: is_function(fitted_in, { lays.Lay }, { List(String) })
 
 -- Those that cover several columns of which one is a share. Browsers don't agree on whether the room around what is in them
 -- counts for the columns, unless their least width is said.
@@ -482,7 +504,7 @@ local function arranged(on, lay, name, base)
 end
 --: is_function(arranged, { Sheet, lays.Lay, String, Optional(lays.Lay) }, { List(String) })
 
-local function inset(text) return (("\n" .. text):gsub("\n([^\n])", "\n\t%1"):sub(2)) end
+local function inset(text) return (text:gsub("^([^\n]+)", "\t%1"):gsub("\n([^\n]+)", "\n\t%1")) end
 --: is_function(inset, { String }, { String })
 
 local function block(selector, declarations, blocks)
@@ -496,12 +518,6 @@ local function block(selector, declarations, blocks)
 	return selector .. " {\n" .. table.concat(parts, "\n\n") .. "\n}"
 end
 --: is_function(block, { String, List(String), List(String) }, { String })
-
-local function percent(x)
-	--: is(x, Number)
-	if x == 0 then return "0" end
-	return (("%.3f"):format(x * 100):gsub("0+$", ""):gsub("%.$", "")) .. "%"
-end
 
 local function stops_of(on, stops)
 	--: is(on, Sheet)
@@ -523,7 +539,7 @@ end
 local function address_of(on, name)
 	--: is(on, Sheet)
 	--: is(name, String)
-	local address = picture_of(on, name).address:gsub('["\\\n]', { ['"'] = "%22", ["\\"] = "%5C", ["\n"] = "" })
+	local address = picture_of(on, name).address:gsub('"', "%%22"):gsub("\\", "%%5C"):gsub("\n", "")
 	return 'url("' .. address .. '")'
 end
 
@@ -532,12 +548,12 @@ local function layer_of(on, layer)
 	--: is(on, Sheet)
 	--: is(layer, looks.Layer)
 	if layer.kind == "linear" then
-		return ("%slinear-gradient(%gdeg, %s)"):format(layer.repeats and "repeating-" or "", layer.angle, stops_of(on, layer.stops)), "0 0", "auto", "repeat"
+		return ("%slinear-gradient(%sdeg, %s)"):format(layer.repeats and "repeating-" or "", plain_number(layer.angle), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
 	elseif layer.kind == "radial" then
 		return ("%sradial-gradient(%s %s at %s %s, %s)"):format(layer.repeats and "repeating-" or "", percent(layer.rx), percent(layer.ry), percent(layer.x),
 			percent(layer.y), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
 	elseif layer.kind == "conic" then
-		return ("conic-gradient(from %gdeg at %s %s, %s)"):format(layer.angle, percent(layer.x), percent(layer.y), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
+		return ("conic-gradient(from %sdeg at %s %s, %s)"):format(plain_number(layer.angle), percent(layer.x), percent(layer.y), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
 	elseif layer.kind == "whole" then return address_of(on, layer.picture), "center", "contain", "no-repeat"
 	elseif layer.kind == "filling" then return address_of(on, layer.picture), "center", "cover", "no-repeat"
 	elseif layer.kind == "tiled" then
@@ -557,9 +573,6 @@ local function sides_of(numbers, unit)
 end
 --: is_function(sides_of, { List(Number), Function({ Number }, { String }) }, { String })
 
-local function plain_number(n) return ("%g"):format(n) end
---: is_function(plain_number, { Number }, { String })
-
 -- How many layers a rule has behind it, at most.
 local function most_layers(rule)
 	--: is(rule, Optional(looks.Rule))
@@ -569,6 +582,14 @@ local function most_layers(rule)
 	return most
 end
 --: is_function(most_layers, { Optional(looks.Rule) }, { Number })
+
+local function times(text, count)
+	--: is(text, String); is(count, Number)
+	local out = ""
+	for _ = 1, count do out = out .. text end
+	return out
+end
+--: is_function(times, { String, Number }, { String })
 
 -- The image of no layer, its position, size and repeat.
 local NOTHING = { "none", "0 0", "auto", "repeat" }
@@ -592,12 +613,12 @@ local function layers_of(on, layers, kind, out)
 			out[#out + 1] = ("border-image: %s %s fill / %s%s"):format(address_of(on, layer.picture), sides_of(layer.cut, plain_number), sides_of(layer.sides, rem),
 				layer.tiled and " round" or "")
 		elseif layer then
-			local n = #images + 1
-			images[n], places[n], sizes[n], repeats[n] = layer_of(on, layer)
+			local image, place, size, repeated = layer_of(on, layer)
+			images[#images + 1], places[#places + 1], sizes[#sizes + 1], repeats[#repeats + 1] = image, place, size, repeated
 		end
 	end
 	if on.framed and not framed and kind ~= "front" then out[#out + 1] = "border-image: none" end
-	if #images == 0 then images[1], places[1], sizes[1], repeats[1] = NOTHING[1], NOTHING[2], NOTHING[3], NOTHING[4] end
+	if #images == 0 then images[1], places[1], sizes[1], repeats[1] = "none", "0 0", "auto", "repeat" end
 	local names = { "image", "position", "size", "repeat" }
 	for i, all in ipairs({ images, places, sizes, repeats }) do
 		local name, said = names[i] or "", table.concat(all, ", ")
@@ -608,13 +629,13 @@ local function layers_of(on, layers, kind, out)
 		elseif on.under and kind == "top" then said = said .. (", var(--page-%s, %s)"):format(name, NOTHING[i] or "") end
 		out[#out + 1] = ("background-%s: %s"):format(name, said)
 	end
-	if kind == "one_of" then out[#out + 1] = "background-origin: padding-box, padding-box" .. (", border-box"):rep(#images - 1)
+	if kind == "one_of" then out[#out + 1] = "background-origin: padding-box, padding-box" .. times(", border-box", #images - 1)
 	elseif kind ~= "front" then out[#out + 1] = "background-origin: border-box" end
 	-- The picture behind the page stands still when it scrolls, as in a window.
 	if kind == "page" then out[#out + 1] = "background-attachment: fixed"
 	-- The top inherits that. More of them than there are images count for nothing.
 	elseif kind == "top" and on.page_layers > 0 then
-		out[#out + 1] = "background-attachment: scroll" .. (on.under and (", scroll"):rep(#images - 1) .. (", fixed"):rep(on.page_layers) or "")
+		out[#out + 1] = "background-attachment: scroll" .. (on.under and times(", scroll", #images - 1) .. times(", fixed", on.page_layers) or "")
 	end
 end
 --: is_function(layers_of, { Sheet, List(looks.Layer), String, List(String) }, {})
@@ -713,7 +734,7 @@ local function said(on, w, name, kind, first)
 			--: is(all, List(String))
 			for one, said in pairs(least) do
 				local selector = inner_of(on, kind, one)
-				if said == is_wide and selector:sub(1, 1) ~= "&" then all[#all + 1] = selector end
+				if said == is_wide and not selector:find("^&") then all[#all + 1] = selector end
 			end
 			table.sort(all)
 			-- Fields say it themselves.
@@ -740,13 +761,15 @@ local function said(on, w, name, kind, first)
 	if w.most_w then
 		local most = rem(w.most_w)
 		out[#out + 1] = "max-width: " .. (kind == "picture" and "min(100%, " .. most .. ")" or most)
+		-- A limit with a percentage doesn't count for the width of the column (CSS Sizing 3, section 5.2.2), so that can be wider than the picture.
+		if first and kind == "picture" and on.fits[name] then out[#out + 1] = "justify-self: center" end
 		if kind == "menu" then out[#out + 1] = "--most: " .. most end
 	end
 	if w.least_h then out[#out + 1] = "min-height: " .. rem(w.least_h) end
 	if w.most_h then
 		local high = "max-height: " .. rem(w.most_h)
 		-- What the page is about is as long as it is.
-		if kind == "table" then blocks[#blocks + 1] = "&:where(:not(main > *)) {\n\t" .. high .. ";\n}"
+		if kind == "table" then blocks[#blocks + 1] = "&:where(:not(:is(main, section) > *)) {\n\t" .. high .. ";\n}"
 		else
 			out[#out + 1] = high
 			if kind ~= "field" then out[#out + 1] = SCROLLS[kind] and "overflow: auto" or "overflow: clip" end
@@ -758,9 +781,9 @@ local function said(on, w, name, kind, first)
 	if w.color then out[#out + 1] = "color: " .. color(on, w.color) end
 	local halo = w.halo
 	if halo then
-		local one = ("0 0 %gem %s"):format(halo.wide * 1.5, color(on, halo.color))
+		local one = ("0 0 %sem %s"):format(plain_number(halo.wide * 1.5), color(on, halo.color))
 		-- One of them is too faint.
-		out[#out + 1] = "text-shadow: " .. (halo.wide > 0 and (one .. ", "):rep(3) .. one or "none")
+		out[#out + 1] = "text-shadow: " .. (halo.wide > 0 and times(one .. ", ", 3) .. one or "none")
 	end
 	if w.selected then out[#out + 1] = "--selected: " .. color(on, w.selected) end
 	if w.align then
@@ -782,9 +805,9 @@ local function said(on, w, name, kind, first)
 		out[#out + 1] = "outline-offset: -2px"
 	end
 	if w.shadows then out[#out + 1] = "box-shadow: " .. shadows_of(on, w.shadows) end
-	if w.solid then out[#out + 1] = ("opacity: %g"):format(w.solid) end
-	if w.turned then out[#out + 1] = ("rotate: %gdeg"):format(w.turned) end
-	if w.scaled then out[#out + 1] = ("scale: %g"):format(w.scaled) end
+	if w.solid then out[#out + 1] = "opacity: " .. plain_number(w.solid) end
+	if w.turned then out[#out + 1] = "rotate: " .. plain_number(w.turned) .. "deg" end
+	if w.scaled then out[#out + 1] = "scale: " .. plain_number(w.scaled) end
 	if w.blend then out[#out + 1] = "mix-blend-mode: " .. w.blend:gsub("_", "-") end
 	if w.cut then out[#out + 1] = "clip-path: " .. cut_of(w.cut) end
 	if w.front then
@@ -979,8 +1002,9 @@ local function leaves_room(top)
 end
 
 -- What the page is about is scrolled behind the top, also where that doesn't reach.
+-- After the selector of the page.
 local COVER = [=[
-body {
+ {
 	display: grid;
 	grid-template: auto 1fr / 100%;
 
@@ -1001,9 +1025,10 @@ header {
 local function no_pictures() return nil end
 --: is(no_pictures, Pictures)
 
-function M.css(page, pictures)
+function M.css(page, pictures, within)
 	--: is(page, things.Page)
 	--: is(pictures, Optional(Pictures))
+	--: is(within, Optional(String))
 	local uses, has = uses_of(page)
 	local sheet, used = looks.sheet(page.look), {}
 	--: is(used, Map(String, Boolean))
@@ -1021,9 +1046,10 @@ function M.css(page, pictures)
 	end
 	local look = with_focus(sheet, uses)
 	if has.planes and not look.draft then look.draft = looks.DRAFT end
-	local on = { look = look, colors = {}, known = {}, areas = {}, nested = {}, lays = {}, kinds = {}, elements = elements_of(has), pictures = pictures or no_pictures,
+	local on = { look = look, colors = {}, known = {}, areas = {}, fits = {}, nested = {}, lays = {}, kinds = {}, elements = elements_of(has), pictures = pictures or no_pictures,
 		layered = false, framed = false, page_layers = most_layers(look.page), under = false }
 	--: is(on, Sheet)
+	if within then on.elements.page = "&" end
 	on.under = on.page_layers > 0 and most_layers(look.top) > 0 and not (look.top and look.top.fill)
 	for name, rule in pairs(look) do
 		if ELEMENTS[name] then looks.check(name, rule) end
@@ -1042,12 +1068,14 @@ function M.css(page, pictures)
 		local all, ways = {}, {}
 		--: is(all, List(Condition))
 		--: is(ways, List(lays.Lay))
-		if rule.lay then ways[1] = rule.lay end
+		local lay = rule.lay
+		if lay then ways[1] = lay end
 		on.layered, on.framed = on.layered or rule.behind ~= nil, on.framed or has_frame(rule.behind)
-		for i, w in ipairs(rule.when or {}) do
-			all[i] = condition_of(w)
+		for _, w in ipairs(rule.when or {}) do
+			local condition = condition_of(w)
 			on.layered, on.framed = on.layered or w.behind ~= nil, on.framed or has_frame(w.behind)
-			if w.usual and ELEMENTS[name] then all[i] = { when = w, weak = true, selectors = 1 } end
+			if w.usual and ELEMENTS[name] then condition.weak, condition.selectors = true, 1 end
+			all[#all + 1] = condition
 			if w.lay then ways[#ways + 1] = w.lay end
 		end
 		conditions[name], on.lays[name] = all, ways
@@ -1078,6 +1106,7 @@ function M.css(page, pictures)
 	for name, ways in pairs(on.lays) do
 		for _, lay in ipairs(on.nested[name] and {} or ways) do
 			for _, one in ipairs(places_of(lay)) do on.areas[one] = true end
+			for _, one in ipairs(fitted_in(lay)) do on.fits[one] = true end
 		end
 	end
 	for _, all in pairs(conditions) do settle(all) end
@@ -1131,10 +1160,12 @@ function M.css(page, pictures)
 		if all then rules[#rules + 1] = written(on, kind, kind, all) end
 	end
 	for _, use in ipairs(uses) do rules[#rules + 1] = written(on, use.name, use.kinds[1] or "", conditions[use.name] or {}) end
-	if leaves_room(look.top) then rules[#rules + 1] = page.side and (COVER:gsub("\tgrid%-template: auto 1fr / 100%%;\n", "")) or COVER end
-	if #on.colors > 0 then table.insert(rules, 1, block(":root", on.colors, {})) end
+	if leaves_room(look.top) then rules[#rules + 1] = (within and "&" or "body") .. (page.side and (COVER:gsub("\tgrid%-template: auto 1fr / 100%%;\n", "")) or COVER) end
+	if #on.colors > 0 then table.insert(rules, 1, block(within and "&" or ":root", on.colors, {})) end
+	-- `:where` doesn't count, so what wins in BASE and in the look stays the same.
+	if within then return block(":where(" .. within .. ")", {}, rules) .. "\n" end
 	return table.concat(rules, "\n\n") .. "\n"
 end
---: is_function(M.css, { things.Page, Optional(Pictures) }, { String })
+--: is_function(M.css, { things.Page, Optional(Pictures), Optional(String) }, { String })
 
 return M

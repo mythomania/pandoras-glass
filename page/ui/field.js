@@ -3,6 +3,9 @@
 import { Changes } from "../things/changes.js";
 
 /** @typedef {{ anchor: number, caret: number }} Selection */
+/** @param {string} text */
+export const version = (text) => text;
+
 /** Of lua/text/edit.lua. @typedef {{ kind: string, parts: { pos: number, removed: string, inserted: string }[], before: Selection[], after: Selection[], at: number }} Edit */
 /**
  * As the window keeps it. Taking back is the browser's, so there is nothing of it here, and what a window has there isn't used.
@@ -90,6 +93,39 @@ export class Field {
 		node.setSelectionRange(Math.min(anchor, caret), Math.max(anchor, caret), caret < anchor ? "backward" : "forward");
 	}
 
+	/**
+	 * In bytes, as in a window. Whether both are places in the text.
+	 * @param {number} anchor
+	 * @param {number} caret
+	 */
+	select(anchor, caret) {
+		const bytes = new TextEncoder().encode(this.on.text);
+		if (![anchor, caret].every((at) => Number.isInteger(at) && at >= 0 && at <= bytes.length && ((bytes[at] ?? 0) & 0xc0) !== 0x80)) return false;
+		this.kept = [anchor, caret];
+		this.is_back = false;
+		return true;
+	}
+
+	/** @returns {[number, number]} */
+	selection() {
+		return this.kept ?? [0, 0];
+	}
+
+	/** @param {string} text */
+	replace_with(text) {
+		if (text === this.on.text) return;
+		this.on.set_text(text);
+		this.touched();
+	}
+
+	/** Undoing is the browser's. @param {boolean} _is_forth */
+	can_step(_is_forth) {
+		return false;
+	}
+
+	/** @param {boolean} _is_forth */
+	step(_is_forth) {}
+
 	text() {
 		this.#changes.read("");
 		return this.on.text;
@@ -116,6 +152,22 @@ export class Field {
 		if (this.#can_change === so) return;
 		this.#can_change = so;
 		this.touched();
+	}
+
+	/** Syntax highlighting, differences and indenting are only there in windows so far. @param {unknown} _colored */
+	color(_colored) {}
+	/** @param {unknown} _base */
+	compare(_base) {}
+	go_to_change() {}
+	/** @param {unknown} _code */
+	write_as(_code) {}
+
+	version() {
+		return this.on.text;
+	}
+	/** @param {string} version */
+	is_at(version) {
+		return this.on.text === version;
 	}
 
 	/** Whoever does something to `on` calls it afterwards. */
