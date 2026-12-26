@@ -10,6 +10,8 @@
 --   busy: Lua patterns of what it says when it could work later, as somebody else is using the same thing
 return {
 	brz = { help = "help", lists = "help commands" },
+	-- Its help leaves these out: @anthropic-ai/claude-agent-sdk 0.3.358, which starts it with them, resumeSessionAt in sdk.d.ts
+	claude = { says = { [""] = "Options:\n  --permission-prompt-tool <tool>  who is asked; stdio: whoever started it\n  --resume-session-at <uuid>  up to this message\n" } },
 	find = { zero = "\\0" },
 	-- timeline.c, find_option("format","F",1): it takes a value
 	fossil = { help = "help", lists = "help -a", says = { timeline = "Options:\n  -F, --format FORMAT  Entry format\n" } },
