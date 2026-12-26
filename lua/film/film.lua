@@ -54,13 +54,13 @@
 -- Times are seconds from where the film begins, which needn't be 0 in the file. A
 -- Number has 53 bits, so a time that comes from here says exactly which picture
 -- it was.
-local files = require("linux.files")
+local files = require("files.on_disk")
 local memories = require("bind.memory")
 local lock = require("locked.lock")
 local message = require("locked.message")
 local processes = require("locked.process")
 local raster = require("draw.raster")
-local sockets = require("linux.sockets")
+local waiting = require("waiting")
 local source = require("film.source")
 local styled = require("film.styled")
 
@@ -83,7 +83,7 @@ Request.__index = Request
 local function new_request() return setmetatable({ is_cancelled = false }, Request) end
 function Request:cancel() self.is_cancelled = true end
 
---: Options = { files = files.M, memory = memories.Memory, root = String, socket = sockets.M, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }) }
+--: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }) }
 --: From = { path = Optional(String), bytes = Optional(String) }
 --: extends(From, source.From)
 --: Size = { width = Number, height = Number }
@@ -200,7 +200,7 @@ function go_on(self, worker)
 	worker.is_busy = true
 	local process, why = worker.process, nil
 	if not process then
-		local work = { directory = opts.root .. "/lua/", module = "film/work", libraries = { "ffmpeg" }, film = file.fd,
+		local work = { directory = opts.root .. "/lua/", module = "film/work", libraries = { "ffmpeg" }, film = file,
 			limits = LIMITS, start_ms = START_MS }
 		--: is(work, processes.Work)
 		process, why = opts.start(work)

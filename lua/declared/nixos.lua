@@ -6,7 +6,7 @@
 -- Planning builds the system, which can take long and fills the store, but changes nothing of this computer. It has to ask what would be done with the services, which needs the rights of root, as carrying out does.
 -- A plan is about the system that was built for it, also if what is written down has changed since. What stops while it's carried out can be the program that this runs in: then nobody hears how it ended.
 -- Not told: what the scripts at activation do, what programs make of their new settings, and services that are new: NixOS only says so once they are started.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local declared = require("declared.declared")
 local generations = require("plans.generations")
 local made = require("commands.made.nix")

@@ -7,7 +7,7 @@
 -- what is in that new one. It has no current branch, only bookmarks that stay where they are. Here one of them is the current one and goes along with
 -- what is saved: the one that switch_to was last called of, which is kept as everything.branch in jj's settings of the repository, as long as it's at
 -- the newest version, or else the only one that is there. There may be none.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
 local git_login = require("repositories.git_login")

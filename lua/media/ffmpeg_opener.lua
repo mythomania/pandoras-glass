@@ -5,7 +5,7 @@
 --   It starts a program for each picture and each piece of sound, which takes 50 ms or more: it's for a few, and not for playing. The programs have to be shut in (linux.commands), as a file can
 --   be from anybody: they get that one file, which they can't change, and no network
 local copies_of = require("media.copies")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local ffmpeg = require("commands.made.ffmpeg")
 local films = require("media.films")
 local folders = require("folders.folder")

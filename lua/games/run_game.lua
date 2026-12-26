@@ -7,7 +7,7 @@
 --     folder_at(path) -> a Folder, for where run-game says that it keeps saves, or nil: then no game has any
 --
 -- What run-game can do besides, such as making translations, which costs money, and changing versions, isn't here.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local folders = require("folders.folder")
 local games = require("games.game")
 local json = require("web.json")

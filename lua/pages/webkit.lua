@@ -9,7 +9,7 @@
 -- the only one of these that doesn't rely on WebKit being right.
 -- Its drawing needs Mesa, also without a graphics card: on NixOS a wall has to let it read /run/opengl-driver.
 local asking = require("pages.asking")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local engine = require("pages.engine")
 local hash = require("web.hash")
 local json = require("web.json")

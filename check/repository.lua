@@ -21,6 +21,7 @@ return {
 	outside = {
 		["check/start.lua"] = true,
 		["examples/run.lua"] = true,
+		["lua/computer.lua"] = true,
 		["lua/linux.lua"] = true,
 		["lua/loose/start.lua"] = true,
 		["lua/sandbox.lua"] = true,
@@ -65,6 +66,7 @@ return {
 		["lua/bind/raw.lua"] = "calls C, whose values have no types",
 		["lua/bind/raw_linux.lua"] = "calls C, whose values have no types",
 		["lua/bind/raw_windows.lua"] = "calls C, whose values have no types",
+		["lua/computer.lua"] = "takes the FFI, files and the environment from LuaJIT",
 		["lua/linux.lua"] = "takes the FFI, files and the environment from LuaJIT",
 		["lua/loose/start.lua"] = "starts a program, with arg, io, os and dofile",
 		["lua/sandbox.lua"] = "loads the files of the program, with load",

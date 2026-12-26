@@ -10,8 +10,8 @@
 --     getenv(name) -> an environment variable, or nil
 --     root: the directory that holds native/ and data/
 --     app_id: the program's id, for the compositor, input methods and the sound server
---     font_cache: a file to keep what is known of the system's fonts in, or
---       nil for none: each start then reads them all when it first needs them
+--     name: what this program's own directories are called, or nil for none. What is known of the system's fonts is kept there; without, each start
+--       reads them all when it first needs them
 --     log(message): told of what goes wrong without stopping anything
 --   sys:
 --     now_ms(): a monotonic clock, milliseconds
@@ -44,10 +44,13 @@
 --     bus(which) -> a new connection to a bus of D-Bus, "session" or "system": a Bus of dbus.service, which hands out single programs.
 --       Whether it can be reached shows later: its state, and the problem of each call.
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
---     files: linux.files
+--     files: files.on_disk's Files
+--     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
+--       last, or "cache", for what can be made again
+--     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
 --     disk_folders() -> { at(path) -> a folder.Folder, close() }: linux.folders, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
---     passing(directory): linux.passing's, for files that other programs are to have
+--     passing(directory): files.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local c_harfbuzz = require("c.harfbuzz")
@@ -85,7 +88,7 @@ local networks = require("linux.network")
 local only_one = require("linux.only_one")
 local outline = require("text.outline")
 local paint = require("text.paint")
-local passing = require("linux.passing")
+local passing = require("files.passing")
 local path = require("path")
 local pictures = require("picture.picture")
 local png = require("draw.png")
@@ -103,7 +106,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, font_cache = Optional(String), log = Function({ String }, {}) }
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
@@ -135,6 +138,32 @@ return function(opts)
 			return opts.getenv(name)
 		end
 	end
+	local function directory_of(which, name)
+		--: is(which, OneOf("state", "cache")); is(name, String)
+		local home = env("HOME") or "/"
+		return path.join(which == "state" and (env("XDG_STATE_HOME") or path.join(home, ".local/state")) or env("XDG_CACHE_HOME") or path.join(home, ".cache"), name)
+	end
+	--: is_function(directory_of, { OneOf("state", "cache"), String }, { String })
+
+	local function own_directory(which)
+		--: is(which, OneOf("state", "cache"))
+		if not opts.name then return nil, "this program has no directories of its own" end
+		local directory = directory_of(which, opts.name)
+		local ok, why = file.make_private(directory)
+		return ok and directory or nil, why
+	end
+	--: is_function(own_directory, { OneOf("state", "cache") }, { Optional(String), Optional(String) })
+
+	local on_disk = file.on_disk()
+
+	-- tzset(3)
+	local function zone()
+		local name = (env("TZ") or ""):gsub("^:", "")
+		local from = name == "" and "/etc/localtime" or path.is_abs(name) and name or "/usr/share/zoneinfo/" .. name
+		return (file.read_file(from))
+	end
+	--: is_function(zone, {}, { Optional(String) })
+
 	-- The locale of characters and the language of the text shown.
 	local locale = env("LC_ALL") or env("LC_CTYPE") or env("LANG") or "C"
 
@@ -152,7 +181,7 @@ return function(opts)
 			realpath = file.realpath } })
 	local fonts_of_system = nil
 	if config then
-		local kept_in = opts.font_cache
+		local kept_in = opts.name and path.join(directory_of("cache", opts.name), "fonts")
 		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
 			files = { list = file.list, kind = file.kind, stat = file.stat, realpath = file.realpath,
 				open = function(p) return (open_font(p)) end },
@@ -318,10 +347,10 @@ return function(opts)
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 		log = log, name = opts.app_id, id = opts.app_id })
 
-	local picture = pictures({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms })
+	local picture = pictures({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms })
 
 	local rows = opts.rows
-	local open_store = rows and stores({ c = opts.c, memory = memory, library = rows, architecture = opts.architecture, root = opts.root, socket = socket, files = file,
+	local open_store = rows and stores({ c = opts.c, memory = memory, library = rows, architecture = opts.architecture, root = opts.root, socket = socket, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
 
@@ -336,7 +365,7 @@ return function(opts)
 		replace_file = file.replace_file,
 		open_store = open_store,
 		sound = output,
-		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms }),
+		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,
 		read_picture = picture.read,
 		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),
@@ -346,7 +375,9 @@ return function(opts)
 		web = servers.new({ listen = listen, wake = socket.wake, memory = memory, now_ms = process.now_ms, unix_time = process.unix_time, random = random, log = log }),
 		bus = open_bus,
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
-		files = file,
+		files = on_disk,
+		own_directory = own_directory,
+		zone = zone,
 		disk_folders = function()
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })
 			local disk = folders({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, watch = watch.file })
@@ -356,7 +387,7 @@ return function(opts)
 			end }
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
-		passing = function(directory) return passing.new({ files = file, unix_time = process.unix_time, directory = directory }) end,
+		passing = function(directory) return passing.new({ files = on_disk, unix_time = process.unix_time, directory = directory }) end,
 		unix_time = process.unix_time,
 		accessibility_bus = accessibility_bus,
 	}

@@ -4,7 +4,7 @@
 -- Git says neither what a setting can be nor what it is if nobody set it, so `allowed` is "anything", a value is a text as it's written, and the default isn't known. Nor does it
 -- say whether a setting can have several values: one that has several in a place is told as "texts". With included files, what is in them can be seen but not changed here.
 local git = require("commands.made.git")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local places = require("commands.places")
 local results = require("results")
 local running = require("repositories.running")

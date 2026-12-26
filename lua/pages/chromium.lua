@@ -9,7 +9,7 @@
 -- found, and a proxy where nobody listens for everything else. dns-prefetch, preconnect and what Chromium does for itself go past the first two. A program
 -- in a wall has no network at all, which is the only one of these that doesn't rely on Chromium being right.
 local asking = require("pages.asking")
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local engine = require("pages.engine")
 local hash = require("web.hash")
 local json = require("web.json")
