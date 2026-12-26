@@ -105,7 +105,6 @@ local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
 local media_of = require("linux.media")
-local models = require("linux.models")
 local players = require("film.player")
 local fonts_of = require("linux.fonts")
 local glyphs = require("text.glyphs")
@@ -434,7 +433,7 @@ return function(opts)
 	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
 		opts.architecture, own_data and own_data .. "/libraries")
 
-	local of_models = models.new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
+	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
 		log = log, files = file, getenv = opts.getenv, told = function(why) log("graphics card for models: " .. why) end, kept_in = function() return nil end },
 		share = function(size) return descriptor.shared_memory("model", size) end, which = wanted or "none", files = on_disk,
 		reading = { start = start, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms } })
