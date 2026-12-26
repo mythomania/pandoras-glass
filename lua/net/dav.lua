@@ -1,9 +1,9 @@
--- Files, calendars and contacts over HTTP: WebDAV (RFC 4918), CalDAV (RFC 4791), CardDAV (RFC 6352), and what changed since (RFC 6578).
+-- Files, calendars and contacts over HTTP: WebDAV (RFC 4918), CalDAV (RFC 4791), CardDAV (RFC 6352), what changed since (RFC 6578), and collections of a kind (RFC 5689).
 -- What is sent and what comes back is typed by the DTDs in these RFCs, which data/net has. Which method takes which of
 -- them, and which headers, they have in prose, so that is the table here.
 --
---   dav.service(texts, methods) -> a Read: { about, routes }, for net.routes, or rather dav.connect. texts: { dav, calendar, contacts, sync, added }: the
---     files rfc4918.dtd, rfc4791.dtd, rfc6352.dtd, rfc6578.dtd and dav.added.dtd. methods: http-methods.txt
+--   dav.service(texts, methods) -> a Read: { about, routes }, for net.routes, or rather dav.connect. texts: { dav, calendar, contacts, sync, kinds, added }: the
+--     files rfc4918.dtd, rfc4791.dtd, rfc6352.dtd, rfc6578.dtd, rfc5689.dtd and dav.added.dtd. methods: http-methods.txt
 --   dav.connect(tools, reach, read, options) -> a Connection (net.service). options: net.routes'; base has to be ""
 --
 -- A place is an "href", in the way the server writes them: a path, escaped. net.http's escape(path, "/") makes one. "props" are the names of
@@ -23,7 +23,7 @@ local M = {}
 
 --: local Json = json.Json
 --: local Type = types.Type
---: Texts = { dav = String, calendar = String, contacts = String, sync = String, added = String }
+--: Texts = { dav = String, calendar = String, contacts = String, sync = String, kinds = String, added = String }
 --: Read = { about = services.Service, routes = routes.Routes }
 
 local DAV, CALENDAR, CONTACTS = "DAV:", "urn:ietf:params:xml:ns:caldav", "urn:ietf:params:xml:ns:carddav"
@@ -39,15 +39,15 @@ local HEADERS = { depth = { "Depth", DEPTH }, destination = { "Destination", TEX
 	["if"] = { "If", TEXT }, ["if-match"] = { "If-Match", TEXT }, ["if-none-match"] = { "If-None-Match", TEXT }, range = { "Range", TEXT }, ["content-type"] = { "Content-Type", TEXT } }
 --: is(HEADERS, Map(String, { String, Type }))
 
--- name, method, headers ("!": required), the element that is sent, and the one that comes back. "bytes": the content itself.
---: Row = { name = String, method = String, headers = String, sends = Optional({ String, String }), gives = Optional({ String, String }), about = String }
+-- name, method, headers ("!": required), the element that is sent (is_bare: or nothing), and the one that comes back. "bytes": the content itself.
+--: Row = { name = String, method = String, headers = String, sends = Optional({ String, String }), gives = Optional({ String, String }), is_bare = Optional(Boolean), about = String }
 local TABLE = {
 	{ name = "propfind", method = "PROPFIND", headers = "depth", sends = { DAV, "propfind" }, gives = { DAV, "multistatus" }, about = "What is there, and its properties." },
 	{ name = "proppatch", method = "PROPPATCH", headers = "if", sends = { DAV, "propertyupdate" }, gives = { DAV, "multistatus" }, about = "Changes properties." },
 	{ name = "get", method = "GET", headers = "range if-none-match", gives = { "", "bytes" }, about = "The content." },
 	{ name = "head", method = "HEAD", headers = "", about = "Whether it's there, and as what." },
 	{ name = "put", method = "PUT", headers = "content-type if-match if-none-match if", sends = { "", "bytes" }, about = "Replaces the content, or makes it." },
-	{ name = "mkcol", method = "MKCOL", headers = "if", about = "Makes a collection." },
+	{ name = "mkcol", method = "MKCOL", headers = "if", sends = { DAV, "mkcol" }, is_bare = true, about = "Makes a collection; with \"mkcol\", one of a kind, such as an address book." },
 	{ name = "delete", method = "DELETE", headers = "if-match if", gives = { DAV, "multistatus" }, about = "With all that is in it." },
 	{ name = "copy", method = "COPY", headers = "destination! depth overwrite if", gives = { DAV, "multistatus" }, about = "" },
 	{ name = "move", method = "MOVE", headers = "destination! overwrite if", gives = { DAV, "multistatus" }, about = "" },
@@ -72,6 +72,7 @@ function M.service(texts, methods)
 	--: is(methods, String)
 	local reader = dtd.reader()
 	reader.read(texts.dav, DAV)
+	reader.read(texts.kinds, DAV)
 	reader.read(texts.added, DAV)
 	reader.read(texts.sync, DAV)
 	reader.read(texts.calendar, CALENDAR)
@@ -144,7 +145,7 @@ function M.service(texts, methods)
 			--: is(real, Type)
 			local is_asking = one.method == "PROPFIND" or one.method == "REPORT"
 			local type_ = is_asking and asking(real) or real
-			takes[#takes + 1] = { name = name, type = type_, is_required = true }
+			takes[#takes + 1] = { name = name, type = type_, is_required = not one.is_bare }
 			route.body = { field = name, media = "application/xml; charset=utf-8", type = type_, write = function(value)
 				local own = schema.fields(value) or NONE
 				local wanted = is_asking and schema.items(own.prop)

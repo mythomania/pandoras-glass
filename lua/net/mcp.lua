@@ -209,9 +209,14 @@ function M.connect(tools, carrier, done)
 		--: is(peer, Optional(rpc.Peer)); is(session, Optional(Session))
 		local function fail(why)
 			--: is(why, String)
-			if peer then peer.fail() end
-			if is_done then return lost(why) end
-			is_done = true
+			local own, was_done = peer, is_done
+			-- Whoever still waits for an answer calls this as well, and doesn't know why.
+			peer, is_done = nil, true
+			if own then own.fail() end
+			if was_done then
+				if own then lost(why) end
+				return
+			end
 			opened(nil, why)
 		end
 		local info, instructions, able = NONE, "", NONE

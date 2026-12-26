@@ -1,0 +1,3 @@
+<!-- From RFC5689 by tools/net/extract.lua. -->
+<!ELEMENT mkcol (set+)>
+<!ELEMENT mkcol-response (propstat+)>
