@@ -283,8 +283,8 @@ asking again is a 304; and after `Clear-Site-Data: "cache"` both are gone. Safar
 | asked again, nothing changed | 110 + 44 | 641 + 174 |
 | a change | 154 + 97 | 724 + 148 |
 
-*One folder with 12 pictures of 350 KB each, shown at 320 by 240, in Chromium* [T]: 87.5 KB when it's first opened, with all pictures; 2.7 KB after a reload, all of it there at once from the cache; 11.5 KB after one picture changed. Each time the computer reads and makes the small
-pictures anew, only to find that they are the same.
+*One folder with 12 pictures of 350 KB each, shown at 320 by 240, in Chromium* [T]: 87.5 KB when it's first opened, with all pictures; 2.7 KB after a reload, all of it there at once from the cache; 11.5 KB after one picture changed. The computer keeps the small
+pictures that it made last with the size and time of their files, so it doesn't make one again only to find that it's the same.
 
 A folder with 200 photos (made-up names, sizes and times) is 4.9 KB packed. Opened again: 0.2 KB. After one file changed: 4.9 KB again, as the list is another one; while it's open, `follow_changes` says the name, and that entry alone is about 0.4 KB. With 1,000 in one part it would be 23 KB, so a part has 200. A line of our own would save less than 0.2 KB for each call, and we'd have to build the cache, the comparing, resuming and the bytes beside it. That's why there is none.
 

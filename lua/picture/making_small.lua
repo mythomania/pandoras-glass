@@ -1,6 +1,9 @@
 -- Makes the small pictures of picture.small.
 --
+-- Those that it made last are kept, so that one that is asked for again, such as by a page that wants to know whether it's still the same, isn't made again.
+--
 --   making_small.new({ read_picture (linux.system's), memory }) -> a Smalls
+local files = require("files.file")
 local jpeg_file = require("picture.jpeg_file")
 local memories = require("bind.memory")
 local picture = require("picture.picture")
@@ -11,16 +14,46 @@ local source = require("film.source")
 
 local M = {}
 
+-- Of all that are kept (bytes): some thousands.
+local MOST = 64 * 1024 * 1024
+
 --: local Smalls = small.Smalls
+--: Made = { file = files.File, bytes = String }
 --: Tools = { read_picture = Function({ source.From, picture.Wanted, picture.Shown }, { picture.Request }), memory = memories.Memory }
 
 function M.new(o)
 	--: is(o, Tools)
 	local write_jpeg, write_png = jpeg_file(o.memory), png_file(o.memory)
+	-- By size and time of the file and the size of the picture; those in `before` are forgotten when `now` is half full.
+	local now, before, count = {}, {}, 0
+	--: is(now, Map(String, Made))
+	--: is(before, Map(String, Made))
+	local function keep(name, made)
+		--: is(name, String)
+		--: is(made, Made)
+		if now[name] then return end
+		if count + #made.bytes > MOST / 2 then before, now, count = now, {}, 0 end
+		now[name], count = made, count + #made.bytes
+	end
 	local function read(wanted, told)
 		--: is(wanted, small.Wanted)
 		--: is(told, results.Told(results.Content(String)))
+		local file, made_of = wanted.file, nil
+		--: is(made_of, Optional(String))
+		local size, changed_at = file.size_bytes, file.changed_at_unix_seconds
+		-- Otherwise nobody knows whether it's still what it was made from.
+		if size and changed_at then made_of = ("%d %.17g %.17g %.17g"):format(size, changed_at, wanted.width, wanted.height) end
+		local name = made_of
+		local made = name and (now[name] or before[name])
 		local steps = results.steps()
+		if name and made then
+			local is_same = made.file.is_same_as(file)
+			if is_same then
+				keep(name, made)
+				told(results.done(made.bytes))
+				return steps.running
+			end
+		end
 		steps.now(wanted.file.read(function(got)
 			if got.is ~= "done" then return told(got) end
 			local is_over = false
@@ -30,7 +63,13 @@ function M.new(o)
 				if not image then return told(results.failed(why or "It can't be read.")) end
 				local is_opaque = true
 				for i = 0, image.w * image.h - 1 do is_opaque = is_opaque and image.px:get(i) % 2 ^ 32 >= 0xFF000000 end
-				told(results.done((is_opaque and write_jpeg or write_png)(image)))
+				local bytes = (is_opaque and write_jpeg or write_png)(image)
+				if name then
+					now[name] = nil
+					local own = { file = file, bytes = bytes } --: is(own, Made)
+					keep(name, own)
+				end
+				told(results.done(bytes))
 			end)
 			steps.now({ stop = function()
 				if is_over then return end
