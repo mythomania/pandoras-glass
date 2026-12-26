@@ -103,7 +103,7 @@ function M.open(sys, opts, where)
 	local hear = function() end --: is(hear, Function({ String, Popup }, {}))
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
 	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), where = there, title = opts.title, pane = nil, popups = above,
-		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.id, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
+		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, own_edges = false, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.id, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
 		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, is_closed = false }, Window)
 	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.dead, Optional(String))
 	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(String))
@@ -391,18 +391,37 @@ function Window:set_title(title)
 	if pane then self.sys.c.win_window_name(pane.window, title) end
 end
 
-function Window:begin_move()
-	local pane = self.pane
-	if pane and self.where.is == "ordinary" then self.sys.c.win_window_grab(pane.window, 0) end
+-- TODO: these three can be done here, too; until then the pointer is had everywhere, and what the system draws around it stays.
+function Window:takes(rects)
+	--: is(rects, Optional(List(popups.Rect)))
+	return
 end
 
-function Window:begin_resize(edge)
+function Window:edgeless(whether)
+	--: is(whether, Boolean)
+	return
+end
+
+function Window:keep_shape(whether)
+	--: is(whether, Boolean)
+	return
+end
+
+function Window:begin_move()
+	local pane = self.pane
+	if not pane or self.where.is ~= "ordinary" then return false end
+	self.sys.c.win_window_grab(pane.window, 0)
+	return true
+end
+
+function Window:begin_resize(edge, kept)
 	--: is(edge, String)
+	--: is(kept, Optional(Number))
 	local own, pane = EDGES[edge] or error("a window has no edge " .. edge), self.pane
 	if not pane or self.where.is ~= "ordinary" then return end
 	-- Windows asks for each step at once, on another thread, so it's told beforehand what `fit` makes of any.
-	local fit, shape = self.opts.fit, 0
-	if fit then
+	local fit, shape = self.opts.fit, kept or 0
+	if fit and not kept then
 		local w, h = fit(WIDE, NARROW)
 		local other_w, other_h = fit(NARROW, WIDE)
 		if w ~= WIDE or h ~= NARROW or other_w ~= NARROW or other_h ~= WIDE then shape = w / h end

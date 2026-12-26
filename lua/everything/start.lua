@@ -140,7 +140,6 @@ local function write_look(bytes)
 	return ok == true, trouble and "The look can't be written: " .. trouble or ""
 end
 look = require("everything.look").new({ first = shipped.look, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
-	why = "The look stays as it was. " .. why
 	log(why)
 	if program then program.say(why) end
 end })

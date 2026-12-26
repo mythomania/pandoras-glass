@@ -64,6 +64,8 @@ local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
 local companions = require("linux.companions")
 local connections = require("linux.connections")
+local hyprland = require("wayland.hyprland")
+local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
 local dbus = require("input.dbus")
@@ -119,6 +121,8 @@ local windows = require("window.window")
 
 -- Bytes of glyph images kept: several screens of text at high density.
 local GLYPH_BYTES = 32 * 1024 * 1024
+-- Of what Hyprland says of its windows, in bytes.
+local MOST_ANSWERED = 4 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
@@ -127,6 +131,7 @@ local BUS_MS = 250
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
+--: extends(connections.Connection, streams.Stream)
 --: extends(listeners.Listener, servers.Listener)
 --: extends(inflate.Decoder, http.Decoder)
 
@@ -331,6 +336,23 @@ return function(opts)
 	end
 	--: is_function(pins_by_tags, {}, { Boolean })
 
+	-- Hyprland's own socket: one question each, and its answer until it closes.
+	local signature, runtime_directory = env("HYPRLAND_INSTANCE_SIGNATURE"), env("XDG_RUNTIME_DIR")
+	local connect_stream = connections(opts.c, memory, socket)
+	local desktop = signature and runtime_directory and hyprland.new({ pid = opts.c.getpid(), log = log, ask = function(text, told)
+		--: is(text, String); is(told, Function({ Optional(String) }, {}))
+		local own = socket.connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock", false)
+		local fd = own and own.fd
+		if not fd then return told(nil) end
+		opts.c.fcntl_F_SETFL(fd, opts.c.O_NONBLOCK)
+		local pieces, size = {}, 0 --: is(pieces, List(String))
+		local link = streams.link(connect_stream(fd), { got = function(data)
+			size = size + #data
+			if size < MOST_ANSWERED then pieces[#pieces + 1] = data end
+		end, ended = function() told(size < MOST_ANSWERED and size > 0 and table.concat(pieces) or nil) end })
+		link:send(text)
+	end }) or nil
+
 	local function problem_with_window(where)
 		--: is(where, places.Where)
 		local connection, err = connect_compositor()
@@ -350,7 +372,7 @@ return function(opts)
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
-			app_id = opts.app_id, reads_tags = pins_by_tags, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			app_id = opts.app_id, hyprland = desktop, reads_tags = pins_by_tags, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
 					local t, why = compose.load()
@@ -394,7 +416,7 @@ return function(opts)
 		now_ms = process.now_ms,
 		memory = memory,
 		fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system }),
-		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
+		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES, memory),
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,

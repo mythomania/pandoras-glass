@@ -191,7 +191,7 @@ return function(opts)
 		unix_time = unix_time,
 		memory = memory,
 		fonts = fonts({ hb = hb, files = { open = open_font }, locale = files.about(c.WIN_LANGUAGE) or "C", system = fonts_of_system }),
-		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
+		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES, memory),
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,

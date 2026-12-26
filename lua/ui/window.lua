@@ -297,7 +297,7 @@ local function open_one(system, o, where)
 		local hovered = ui.hub.hovered
 		local node = hovered and ui.hub.by_path[hovered]
 		local is = node and node.el.is
-		local edge = win.csd and not win.maximized and edge_at(input.x, input.y, ui.w, ui.h)
+		local edge = (win.csd or win.own_edges) and not win.maximized and edge_at(input.x, input.y, ui.w, ui.h)
 		local wanted = edge and edge .. "_resize" or is and (is.cursor or is.edit and "text") or "default"
 		if wanted ~= shape then
 			shape = wanted
@@ -309,11 +309,11 @@ local function open_one(system, o, where)
 		--: is(e, windows.PointerButton)
 		local x, y, name = e.x / win.scale, e.y / win.scale, BUTTONS[e.button]
 		if not name then return end
-		if win.csd and e.down then
+		if (win.csd or win.own_edges) and e.down then
 			local edge = name == "left" and not win.maximized and edge_at(x, y, ui.w, ui.h)
 			if edge then
 				pulled = #edge == 1 and edge or ""
-				return win:begin_resize(edge)
+				return win:begin_resize(edge, o.shape and o.shape() or nil)
 			end
 			local under = input:at(x, y)[1]
 			local is = under and under.el.is
@@ -324,7 +324,8 @@ local function open_one(system, o, where)
 				if name ~= "left" then return end
 				if before and (e.time - before.time) % 2 ^ 32 < DOUBLE_MS and math.abs(x - before.x) + math.abs(y - before.y) < DOUBLE_NEAR then return win:maximize(not win.maximized) end
 				title_pressed = { x = x, y = y, time = e.time }
-				return win:begin_move()
+				win:begin_move()
+				return
 			end
 		end
 		if e.down then
@@ -394,6 +395,8 @@ local function open_one(system, o, where)
 		if with then with.show() end
 		resize()
 		ui:update()
+		local shape = o.shape
+		if shape then win:keep_shape(shape() ~= nil) end
 		local behind = o.behind
 		if behind then
 			local round = behind(win.can_blur, is_free())
