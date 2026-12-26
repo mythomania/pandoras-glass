@@ -90,7 +90,7 @@ If the address is `localhost`, no QR code is shown, because it would lead a phon
 
 "this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer.
 
-What works: folders, pictures and texts, in windows of their own. If the device may change things, also editing texts, creating, renaming, moving, copying, removing, undo, pasting, dragging and uploading files. Not yet in the page: sorting and filtering, appearance settings, editing pictures, "Save a copy", comparing versions of a text, and dragging files out to other programs.
+What works: folders, pictures and texts, in windows of their own; sorting, filtering and layout of folders; and appearance settings. If the device may change things, also editing texts, showing what was changed in them, "Save a copy", creating, renaming, moving, copying, removing, undo, pasting, dragging and uploading files. Not yet in the page: editing pictures, other text encodings, and dragging files out to other programs.
 
 **Search** is the same command palette as on the desktop (`everything/finder.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`everything/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
 
@@ -121,7 +121,11 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 - **`page/show.js` shows a page in any element.** `prefix` begins the IDs of each window, `page/port.js` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
   Width conditions of looks still refer to the browser's window, not to the window in the page (`@container`); no view of the app uses them yet.
   An `iframe` per window would have needed none of this, but menus would be cut off at the window's edge, and every window would load the program again.
-- **Transparency:** what is behind a window shows through it, blurred with `backdrop-filter`. Clicking through the transparent parts of a picture isn't there yet.
+- **Transparency:** what is behind a window shows through it, as opaque as `look.json` says, and as it is. It's only blurred (`backdrop-filter`) if `look.json` has `"blur": true`: without that setting it's up to the desktop, which a page doesn't know. A window with opacity 0 has no border and no shadow either. Clicking through the transparent parts of a picture isn't there yet.
+
+### Appearance settings
+
+The page begins with the computer's `look.json`. What is changed in the page (`page/everything/look_here.js`) lies over it and never changes that file: a phone may need something else, and a device that can only read can have its own appearance. It's kept in the browser's `localStorage`: the dark or light theme and the settings of everything and of types for all shares, those of single things by share. That includes how folders are sorted, filtered and laid out. "Reset the appearance in this browser" in the command palette removes it all.
 
 ### HTML
 
@@ -140,6 +144,7 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 
 - **Saving** fails if the file has changed since it was read. The page then offers to overwrite it or to load it, as the desktop does. A request that is sent again after a broken connection isn't carried out twice.
 - **Unsaved text** is kept in the browser's `localStorage` until it's saved, and is there again when the file is opened. If the browser refuses to keep it, the page says so.
+- **"Show changes"** lists what is different from the saved file beside the text, or below it in a narrow window, also while typing (`page/differences.js`, by lines). A button at each change goes to its place in the text. On the desktop the changes are shown in the text itself, which a `textarea` can't do.
 - **Uploading:** files and folders can be dropped, pasted or chosen with "Upload files…". Above 1 MB they are sent in pieces of 4 MB. Escape stops it. Dropped files never replace the page.
 - **Clipboard:** browsers don't pass on our own type everywhere, so the page also remembers what was copied in it. Files copied in other programs can be pasted if the browser hands them over.
 
@@ -149,7 +154,17 @@ The computer runs tree-sitter (`everything/coloring_texts.lua`) and answers with
 
 - After each pause in typing the whole text is sent, so texts longer than 262,144 characters stay plain.
 - Browsers without that API show plain text. With forced colors the text also stays plain.
-- Languages that were added on the computer aren't known to the page yet.
+- The page knows the languages that come with the program (`writing/languages.lua`). There is no way to add others yet, on the desktop either; once there is, the page needs their names and endings from the computer.
+
+### Errors, suggestions and explanations
+
+For data files (JSON, YAML, TOML and so on), the page shows the same help as a window (`page/helped.js`). The computer finds it (`everything/text_helping.lua`, `everything/helping_texts.lua`) and gets the file name and the whole text with each request, so texts longer than 262,144 characters get no help.
+
+- **Schemas:** the text comes from the device, so it decides neither what is read on the computer nor what is downloaded. Only schemas from the shipped list and schemas that were already downloaded are used, never local files or the user's own choices (`everything/device_helpers.lua`).
+- **Limits:** 1 MB per text, 4 requests at once, 10 s each.
+- **Markdown** in explanations is read on the computer and sent as paragraphs and runs of text. The page only creates elements with text from it. Links have no address and images are their alternative text.
+- **Drawing:** underlines are in a transparent copy of the text over the field, because Firefox can't underline with the Custom Highlight API. Accepting a suggestion uses `execCommand("insertText")`, so the browser can undo it.
+- On touch, tapping an underlined place shows its message and fixes.
 
 ### Input depends on the device, not on the page
 

@@ -3,7 +3,8 @@ local types = require("ui.lays.types")
 
 local max = math.max
 
---: Down = { kind = "down", gap = Optional(Number) }
+-- to_start: height that is left over stays empty at the end, instead of being shared among the children.
+--: Down = { kind = "down", gap = Optional(Number), to_start = Optional(Boolean) }
 
 return function(o)
 	--: is(o, Down)
@@ -27,18 +28,20 @@ return function(o)
 				local h = kids.height(i, w)
 				heights[i], high = h, high + h
 			end
-			local more, y = max(0, (room.h or 0) - high) / max(1, kids.count), 0
+			local left = max(0, (room.h or 0) - high)
+			local more, y = o.to_start and 0 or left / max(1, kids.count), 0
 			for i = 1, kids.count do
 				local h = (heights[i] or 0) + more
 				kids.put(i, 0, y, w, more > 0 and h or nil)
 				y = y + h + gap
 			end
-			return high + more * kids.count
+			return high + left
 		end,
 		css = function()
 			local css = { "display: grid", "grid-template-columns: 100%" }
 			--: is(css, List(String))
-			if gap > 0 then css[3] = "gap: " .. types.rem(gap) end
+			if o.to_start then css[#css + 1] = "align-content: start" end
+			if gap > 0 then css[#css + 1] = "gap: " .. types.rem(gap) end
 			return css
 		end,
 	}
