@@ -79,12 +79,19 @@ local function ascii(sym)
 	if cp and cp > 0x20 and cp < 0x7f then return string.char(cp):lower() end
 end
 
+-- The bits of a virtual modifier, and `real` as well unless the keymap ties it to a real one. In a keymap that Hyprland writes for a virtual keyboard, such as wtype's, it only stands for itself.
+local function mask_of(keymap, name, real)
+	--: is(keymap, xkb.Keymap); is(name, String); is(real, Number)
+	local mask = keymap:vmod_mask(name) or 0
+	return band(mask, 0xff) ~= 0 and mask or bor(mask, real)
+end
+--: is_function(mask_of, { xkb.Keymap, String, Number }, { Number })
+
 local function new(keymap, load_compose)
 	--: is(keymap, xkb.Keymap)
 	--: is(load_compose, Function({}, { Optional(compose.Table) }))
-	local alt, super = keymap:vmod_mask("Alt"), keymap:vmod_mask("Super")
 	return setmetatable({ keymap = keymap, load_compose = load_compose, compose = nil, mods = 0, group = 0,
-		alt_mask = (alt and alt ~= 0) and alt or MOD1, super_mask = (super and super ~= 0) and super or MOD4 }, Kb)
+		alt_mask = mask_of(keymap, "Alt", MOD1), super_mask = mask_of(keymap, "Super", MOD4) }, Kb)
 end
 
 function M.from_text(text, load_compose)

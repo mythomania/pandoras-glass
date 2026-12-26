@@ -64,6 +64,7 @@
 			if (wasActive && !isShown(w)) activate(topShown());
 			return {};
 		},
+		front: () => ({program: active() && String(active().desktopFileName || active().resourceClass)}),
 		focus: ({id}) => {
 			const w = own(id);
 			if (!w) return {problem: "the window isn't there"};

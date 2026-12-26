@@ -1,7 +1,7 @@
 -- Reads and sets window positions through our own JavaScript inside the desktop: data/kwin/placing.js in KWin, or the extension in data/gnome in GNOME Shell. Both use the same JSON format; the transport is provided by the caller.
 --
---   scripted.new({ name, keeps_press, popups_above, ask, log }) -> placing.Desktop. ask(request, told): both are JSON. told(answer) is called once; told(nil, why) if there was none
--- Requests: { "do": "look" }, { "do": "put", "id", "to" } or { "do": "focus", "id" }. to: placing.To, where `on` is the name of the screen. The answer to "look" is placing.Seen, where `visible` is a list. The others return {}. In case of an error, the answer is
+--   scripted.new({ name, tells_front, keeps_press, popups_above, ask, log }) -> placing.Desktop. ask(request, told): both are JSON. told(answer) is called once; told(nil, why) if there was none
+-- Requests: { "do": "look" }, { "do": "put", "id", "to" } { "do": "focus", "id" } or, if tells_front, { "do": "front" }, whose answer is { "program" }: the app id of the window that has the focus. to: placing.To, where `on` is the name of the screen. The answer to "look" is placing.Seen, where `visible` is a list. The others return {}. In case of an error, the answer is
 -- { "problem" }
 local json = require("web.json")
 local placed = require("window.placed")
@@ -13,7 +13,7 @@ local M = {}
 --: local Json = json.Json
 --: local Seen = placing.Seen
 --: Ask = Function({ String, Function({ Optional(String), Optional(String) }, {}) }, {})
---: Options = { name = String, keeps_press = Boolean, popups_above = Boolean, ask = Ask, log = Function({ String }, {}) }
+--: Options = { name = String, tells_front = Boolean, keeps_press = Boolean, popups_above = Boolean, ask = Ask, log = Function({ String }, {}) }
 
 local function box_of(value)
 	--: is(value, Optional(Json))
@@ -73,7 +73,9 @@ function M.new(o)
 		local fields = { workspace = to.workspace, floats = to.floats, is_sticky = to.is_sticky, on = on and on.name } --: is(fields, Map(String, Json))
 		if box then fields.box = { is = "object", fields = { x = box.x, y = box.y, w = box.w, h = box.h } } end
 		ask("put", { id = own.id, to = { is = "object", fields = fields } }, function() done() end)
-	end, focus = function(id) ask("focus", { id = id }, function() end) end }
+	end, focus = function(id) ask("focus", { id = id }, function() end) end, in_front = o.tells_front and function(told)
+		ask("front", {}, function(answer) told(text_or_nil(values.fields(answer).program)) end)
+	end or nil }
 end
 --: is_function(M.new, { Options }, { placing.Desktop })
 

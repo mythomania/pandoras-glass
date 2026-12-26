@@ -120,6 +120,7 @@ M.people = {
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
 	delete_copy = { label = "Delete copy", words = "remove clipboard", only_chosen = true },
 	erase_copy = { label = "Delete copy permanently…", words = "erase remove clipboard history", only_chosen = true },
+	leave_out_program = { label = "Don't remember copies from this program…", words = "exclude ignore block application clipboard history", only_chosen = true },
 	look_desktop = { label = "Use system theme", is_here = true },
 	behind_nothing = { label = "Show picture without background", is_here = true },
 	behind_color = { label = "Show picture on solid color", is_here = true },
