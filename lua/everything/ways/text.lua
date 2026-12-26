@@ -1,7 +1,8 @@
 -- Shows a text (everything.open_text).
 --
---   text(coloring) -> a Way. coloring: as for open_text.open
+--   text(coloring, help) -> a Way. coloring: as for open_text.open. help(around, field): gives the field of a text that was opened its help; nil: there is none
 local changes = require("things.changes")
+local fields = require("ui.field")
 local open_text = require("everything.open_text")
 local text_files = require("everything.text_files")
 local texts = require("unicode.texts")
@@ -17,8 +18,8 @@ local BEGINS = 65536
 -- The additional height while an error message is visible.
 local TROUBLE = 96
 
-return function(coloring)
-	--: is(coloring, open_text.Coloring)
+return function(coloring, help)
+	--: is(coloring, open_text.Coloring); is(help, Optional(Function({ way.Around, fields.Field }, {})))
 	local function small(begins, _, _, told)
 		--: is(begins, String)
 		--: is(told, Function({ Optional(way.Small) }, {}))
@@ -47,6 +48,7 @@ return function(coloring)
 				lines = lines + math.max(1, math.ceil(texts.size(line) / letters))
 				if lines > 40 then break end
 			end
+			if help then help(around, field) end
 			field:ask()
 			told({ page = function()
 				noted:read("scale")

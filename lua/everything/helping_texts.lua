@@ -3,10 +3,11 @@
 --   helping_texts(helper_of, tools) -> a TextHelping. helper_of(name) -> a Helper for a file with this name, or nil. It must read nothing that the text only names, as the text is the device's. tools: of results
 local helpers = require("writing.helper")
 local results = require("results")
+local short_markdown = require("documents.short_markdown")
 local text_helping = require("everything.text_helping")
 
 -- Of one text (bytes), and of what is told about it.
-local LONGEST, MOST = 2 ^ 20, 500
+local LONGEST, MOST, MOST_ABOUT = 2 ^ 20, 500, 1200
 -- So many are answered at once; after LONGEST_MS nothing more comes, and whoever is too many asks again after AGAIN_MS.
 local MOST_AT_ONCE, LONGEST_MS, AGAIN_MS = 4, 10000, 1000
 
@@ -20,9 +21,20 @@ return function(helper_of, tools)
 		return results.done(new)
 	end
 	--: is_function(choices_of, { List(text_helping.Choice) }, { results.Result(text_helping.Choices) })
+	local function read(about)
+		--: is(about, String)
+		local out = {} --: is(out, List(text_helping.Part))
+		for i, one in ipairs(short_markdown.parts(about, MOST_ABOUT)) do
+			local runs = {} --: is(runs, List(text_helping.Run))
+			for j, run in ipairs(one.runs) do runs[j] = { text = run.text, how = run.how } end
+			out[i] = { kind = one.kind, depth = one.depth, sign = one.sign, runs = runs }
+		end
+		return out
+	end
+	--: is_function(read, { String }, { List(text_helping.Part) })
 	local function explained(about)
 		--: is(about, String)
-		local new = { about = about } --: is(new, text_helping.Explanation)
+		local new = { about = read(about) } --: is(new, text_helping.Explanation)
 		return results.done(new)
 	end
 	--: is_function(explained, { String }, { results.Result(text_helping.Explanation) })
@@ -107,7 +119,7 @@ return function(helper_of, tools)
 						if fixes.is == "done" then
 							for _, fix in ipairs(fixes.value) do
 								local changes = changes_in(place.name, fix.changes)
-								if changes then out[#out + 1] = { label = fix.title, about = nil, changes = changes } end
+								if changes then out[#out + 1] = { label = fix.title, about = {}, changes = changes } end
 							end
 						else end
 						next_(i + 1)
@@ -135,7 +147,7 @@ return function(helper_of, tools)
 				for _, one in ipairs(result.value) do
 					if #out >= MOST then break end
 					local changes = changes_in(place.name, one.changes)
-					if changes then out[#out + 1] = { label = one.label, about = one.explanation, changes = changes } end
+					if changes then out[#out + 1] = { label = one.label, about = read(one.explanation or ""), changes = changes } end
 				end
 				told_one(choices_of(out))
 			end)

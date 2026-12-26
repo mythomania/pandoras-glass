@@ -26,6 +26,7 @@ import * as thing_windows from "./thing_window.js";
 import * as usages from "../actions/usage.js";
 import * as thing from "./thing.js";
 import * as text_colors_carried from "./text_colors_carried.js";
+import * as text_helping_carried from "./text_helping_carried.js";
 import * as tiles_carried from "../picture/tiles_carried.js";
 import * as languages from "../writing/languages.js";
 import files_there from "./files_there.js";
@@ -46,9 +47,10 @@ import { uploading } from "./uploading.js";
 /** @import { Thing } from "./thing.js" */
 /** @import { Seen } from "./seen.js" */
 /** @import { Own, Program } from "./thing_window.js" */
-/** @import { Way } from "./way.js" */
+/** @import { Around, Way } from "./way.js" */
 /** @import { Match, Search } from "./search.js" */
 /** @import { TextColors } from "./text_colors.js" */
+/** @import { TextHelping } from "./text_helping.js" */
 /** @import { Part, Result } from "../results.js" */
 
 /** How large thumbnails are (device pixels), and how many windows there are at most where only one is seen at a time. */
@@ -484,6 +486,17 @@ function color(what, told) {
 	colors.then(({ read }) => { if (!steps.is_stopped()) steps.now(read(what, told)); });
 	return steps.running;
 }
+/** @type {Promise<TextHelping>} */
+const helping = new Promise((resolve) => begin("helping", text_helping_carried.TextHelping(carrying), (found) => { if (found.is === "done") resolve(found.value); }));
+/** @param {Around} around @param {Field} field */
+function help(around, field) {
+	const { name } = around.thing, now = () => seen("data", around.at());
+	field.help_with({ name, wants: () => now().help, colors: () => now().marking, ask(act) {
+		const steps = results.steps();
+		helping.then((there) => { if (!steps.is_stopped()) steps.now(act(there)); });
+		return steps.running;
+	} });
+}
 begin("search", search_carried.Search(carrying), (found) => { if (found.is === "done") search = found.value; });
 begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 	if (tiles.is !== "done") return void document.body.append("why" in tiles ? tiles.why : "");
@@ -495,7 +508,7 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 			checkers.set(key, known);
 			return known;
 		},
-	}), text({ languages: languages.shipped("", "", ""), colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }), unknown());
+	}), text({ languages: languages.shipped("", "", ""), colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }, help), unknown());
 	// One after the other, so that they lie as they did.
 	const active = wanted(), all = shown.is_single() ? [] : were_open.filter((at) => at !== active);
 	/** @param {number} i */

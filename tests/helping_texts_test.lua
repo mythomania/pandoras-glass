@@ -46,7 +46,11 @@ function T.problems_fixes_suggestions_and_explanations()
 	local fixes = answer("list_fixes", { name = "a.json", text = text, at_byte = one.from_byte }).value.choices
 	eq(#fixes, 2)
 	eq(fixes[1].changes[1].text, '"red"')
-	eq(answer("explain", { name = "a.json", text = text, at_byte = text:find("color", 1, true) }).value.about:find("A **color**", 1, true) ~= nil, true)
+	local said = {}
+	for _, part in ipairs(answer("explain", { name = "a.json", text = text, at_byte = text:find("color", 1, true) }).value.about) do
+		for _, run in ipairs(part.runs) do said[#said + 1] = run.how .. ":" .. run.text end
+	end
+	eq(table.concat(said, "|"):find("plain:A |strong:color", 1, true) ~= nil, true)
 	local open = '{\n  "$schema": "https://example.com/s.json",\n  "c\n}\n'
 	local labels = {}
 	for i, choice in ipairs(answer("complete", { name = "a.json", text = open, at_byte = open:find('"c\n', 1, true) + 1 }).value.choices) do labels[i] = choice.label end

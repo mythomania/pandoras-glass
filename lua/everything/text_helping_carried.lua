@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "80749128"
+local VERSION = "fae3bfe5"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local TextHelping_of = weak.create() --: is(TextHelping_of, weak.Weak(carried.Entry, text_helping.TextHelping))
@@ -92,18 +92,57 @@ function M.Change(_)
 end
 --: is_function(M.Change, { carried.Side }, { carried.Carried(text_helping.Change) })
 
+function M.Run(_)
+	local function write(value, way)
+		--: is(value, text_helping.Run)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("how", carried.text.write(value.how, way .. "/how")) }) .. "}"
+	end
+	--: is_function(write, { text_helping.Run, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { text = carried.content.read(f.text), how = carried.text.read(f.how) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { text_helping.Run })
+	local function key() return nil end
+	--: is_function(key, { text_helping.Run }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Run, { carried.Side }, { carried.Carried(text_helping.Run) })
+
+function M.Part(side)
+	--: is(side, carried.Side)
+	local function write(value, way)
+		--: is(value, text_helping.Part)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("kind", carried.text.write(value.kind, way .. "/kind")), carried.field("depth", carried.number.write(value.depth, way .. "/depth")), carried.field("sign", carried.content.write(value.sign, way .. "/sign")), carried.field("runs", carried.list(M.Run(side), side).write(value.runs, way .. "/runs")) }) .. "}"
+	end
+	--: is_function(write, { text_helping.Part, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { kind = carried.text.read(f.kind), depth = carried.number.read(f.depth), sign = carried.content.read(f.sign), runs = carried.list(M.Run(side), side).read(f.runs) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { text_helping.Part })
+	local function key() return nil end
+	--: is_function(key, { text_helping.Part }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Part, { carried.Side }, { carried.Carried(text_helping.Part) })
+
 function M.Choice(side)
 	--: is(side, carried.Side)
 	local function write(value, way)
 		--: is(value, text_helping.Choice)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("label", carried.content.write(value.label, way .. "/label")), carried.field("about", carried.optional(carried.content).write(value.about, way .. "/about")), carried.field("changes", carried.list(M.Change(side), side).write(value.changes, way .. "/changes")) }) .. "}"
+		return "{" .. carried.join({ carried.field("label", carried.content.write(value.label, way .. "/label")), carried.field("about", carried.list(M.Part(side), side).write(value.about, way .. "/about")), carried.field("changes", carried.list(M.Change(side), side).write(value.changes, way .. "/changes")) }) .. "}"
 	end
 	--: is_function(write, { text_helping.Choice, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { label = carried.content.read(f.label), about = carried.optional(carried.content).read(f.about), changes = carried.list(M.Change(side), side).read(f.changes) }
+		return { label = carried.content.read(f.label), about = carried.list(M.Part(side), side).read(f.about), changes = carried.list(M.Change(side), side).read(f.changes) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { text_helping.Choice })
 	local function key() return nil end
@@ -172,17 +211,18 @@ function M.Choices(side)
 end
 --: is_function(M.Choices, { carried.Side }, { carried.Carried(text_helping.Choices) })
 
-function M.Explanation(_)
+function M.Explanation(side)
+	--: is(side, carried.Side)
 	local function write(value, way)
 		--: is(value, text_helping.Explanation)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("about", carried.content.write(value.about, way .. "/about")) }) .. "}"
+		return "{" .. carried.join({ carried.field("about", carried.list(M.Part(side), side).write(value.about, way .. "/about")) }) .. "}"
 	end
 	--: is_function(write, { text_helping.Explanation, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { about = carried.content.read(f.about) }
+		return { about = carried.list(M.Part(side), side).read(f.about) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { text_helping.Explanation })
 	local function key() return nil end
