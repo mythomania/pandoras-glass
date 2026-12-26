@@ -45,13 +45,12 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 ## Launcher
 The design is docs/launcher.md; section 5 there has the reasons.
 
-- **Other programs are listed as they are,** as things that can be started. docs/everything.md has, in the user's words, "never exposing raw programs" (of existing programs as implementations of interfaces) and "apps ARE the issue"; the launcher the user pointed to lists applications first. Taken: listed.
 - **The launcher is the search window of Ctrl+K,** with the same sources, not a smaller thing for programs only. Taken: the same window.
-- **Which sources are on at first.** Taken: files, actions, recent things, the app's windows, applications, games, calculator and units. Everything else is off until switched on; packages are only asked when "pkg" is typed.
+- **Which sources are on at first.** Taken: files, actions, recent things, the app's windows, games, calculator and units, and applications after all of these. Everything else is off until switched on; packages are only asked when "pkg" is typed.
 - **Sources that ask a server** (weather, stocks, web suggestions, some package searches) send what is typed. Taken: none is built. Planned: off at first, each says what it sends and to whom, and nothing is sent while typing, only on Enter.
 - **Staying without a window, and starting at login.** Taken: off unless switched on; no start at login.
 - **Starting other programs:** installed applications on Enter, started as the desktop would start them, not shut in. Taken: yes. A typed command line: not built. Entries that need a terminal: left out.
-- **An empty field** shows what is used most, of any source. The user's own launcher shows all applications by name. Taken: by use.
+- **An empty field** shows actions and recently opened things, as before. Taken: yes; never a list of programs.
 - **The key that calls it from anywhere.** Taken: Super+Space is proposed where the desktop asks; on Hyprland the app says which line to write and writes nothing itself.
 - **Words that address a search to one source.** Taken: those of the user's own launcher (`pkg`, `game`, `steam`), and `in:games` as the full form.
 - **Letters out of order,** so that "frfx" finds Firefox. Taken: no; parts of words in any order, and what is chosen often comes first.

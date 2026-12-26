@@ -1,6 +1,6 @@
 # Launcher
 
-A design, not a description of something built. The user asked: "launcher? see e.g. ~/.config/quickshell/io/search/ (but also actual prior art, maybe launchy and its plugins) for prior art". Everything else here was concluded by an LLM. Section 5 lists what depends on the user and isn't decided.
+A design; "As built" at the end says what of it exists. The user asked: "launcher? see e.g. ~/.config/quickshell/io/search/ (but also actual prior art, maybe launchy and its plugins) for prior art". Everything else here was concluded by an LLM. Section 5 lists what depends on the user and isn't decided.
 
 **[S]** was read in the program's source or official documentation on December 27, 2026. **[R]** was read in the user's reference, `~/.config/quickshell/io/search/`. **[C]** was read in this repository's code on `together` (1fba8dc4). Nothing was run or tried.
 
@@ -262,9 +262,9 @@ Each with what I'd take if they don't care.
 
 5. **Starting other programs.** Three separate things. (a) Installed applications from the desktop's menu, on Enter: *I'd take yes; without it this isn't a launcher.* (b) Shut in or not: the app can run programs in a sandbox (`lua/locked`). *I'd take: as the desktop would start them, not shut in, because a shut-in browser that can't see the user's profile isn't what they asked for.* (c) A typed command line, as rofi's run mode and KRunner's shell runner have: *I'd take: not at first. It runs anything with all the user's rights from a field that also searches, and one wrong Enter does it. If wanted: only inside a scope, never as a result among others.* And for entries with `Terminal=true`: *leave them out until the app's terminal has a view, then open them in that.*
 
-6. **Applications as raw programs.** docs/everything.md has "never exposing raw programs" and "apps ARE the issue", and the reference lists applications first. *I'd take: list them, as things with `start`, because the user pointed at a launcher that does. But I may be reading a tension into this that isn't there, or missing a real one.*
+6. **Applications as raw programs.** *Answered:* "tbf that's quickshell. in our case... applications probably an escape hatch" (docs/everything.md). So applications can be found and started, but the launcher isn't built around them: an empty field never lists programs, a thing or an action of ours comes before an application that fits equally well, and where the app has a way for a file itself, that comes first and the application is another way to open it ("Open with").
 
-7. **What an empty field shows.** The reference: all applications, alphabetically [R]. The app today: actions and recent things [C]. *I'd take: what is used most, of any source, so that it becomes the applications for somebody who uses it for those.*
+7. **What an empty field shows.** The reference: all applications, alphabetically [R]. The app today: actions and recent things [C]. *Taken: as today, after the answer to 6.*
 
 8. **The key.** Hyprland and GNOME let the user choose; Windows can't give Win+Space. *I'd take: propose Super+Space where the desktop asks, Alt+Space on Windows as Launchy and PowerToys Run do, and on Hyprland say which line to write.*
 
