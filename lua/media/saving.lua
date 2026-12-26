@@ -9,7 +9,7 @@
 --     save({ film, to, format, quality, … }, told): the File that `to` made of it. Its Running has progress in pictures, or seconds if there is no picture. Everything is painted and mixed with what the saver was given
 --       quality: "exact": pictures with 16 bits and samples as floats; "at most": no more bytes than this, and as good as can be expected then; "bits per second": about as many as that on
 --         average, for the pictures and for each sound; "alike": the smallest that was found where some pictures, spread over the film, have at least this similarity (media.finding) to what
---         was painted. Only these are compared, so others can be a little less alike. Sounds aren't compared: they get what is usually taken for good. Fails without pictures
+--         was painted. Only these are compared, as FFmpeg reads them, so others can be a little less alike, and so can they in a program that reads them otherwise. Sounds aren't compared: they get what is usually taken for good. Fails without pictures
 --       pictures_per_second: nil: the film's own. Each picture is what is seen in the middle of its time
 --       samples_per_second: nil for 48000. channels: nil: those that each sound has
 --   FilmCutter: works on files, as nothing is encoded again and so nothing is lost
@@ -37,8 +37,8 @@ local M = {}
 --: PictureSaver = { name = String, formats = List(PictureFormat), save = Function({ PictureToSave, results.Told(results.WithLosses(results.Content(String))) }, { results.Running }) }
 --: NewFile = { begin_writing = Function({ files.Coming, results.Told(files.Writing) }, { results.Running }) }
 
--- most_sounds, has_...: what a file of this format can have
---: FilmFormat = { name = String, ending = String, has_picture = Boolean, has_opacity = Boolean, most_sounds = Number, has_subtitles = Boolean, has_chapters = Boolean, has_cover = Boolean, can_be_exact = Boolean, can_be_smaller = Boolean }
+-- most_sounds, has_...: what a file of this format can have. picture_bits, sample_bits: for each color and each sample; exact is only as exact as that. 0: it has none, or no whole number of them
+--: FilmFormat = { name = String, ending = String, has_picture = Boolean, has_opacity = Boolean, most_sounds = Number, has_subtitles = Boolean, has_chapters = Boolean, has_cover = Boolean, can_be_exact = Boolean, can_be_smaller = Boolean, picture_bits = Number, sample_bits = Number }
 --: BitsPerSecond = { is = "bits per second", pictures = Number, each_sound = Number }
 --: FilmQuality = OneOf(Exact, AtMost, BitsPerSecond, Alike)
 --: FilmToSave = { film = films.Film, to = NewFile, format = FilmFormat, quality = FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }

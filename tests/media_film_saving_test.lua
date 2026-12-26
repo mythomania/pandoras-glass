@@ -212,6 +212,58 @@ function ONLY.a_film_as_alike_as_wanted(world)
 	eq(images.difference(paint(world, open(world, exact.value).picture, 1.71), paint(world, film.picture, 1.75)).largest, 0)
 	eq(world.ask(function(told) return saver.save(wanted_file(world, { film = sound_film(1, changing(1)), format = format_of(saver, "Opus"), quality = { is = "alike", similarity = 0.9 } }, world.folder(world.directory().path)), told) end).is, "failed")
 end
+function ONLY.pictures_that_move(world)
+	local saver = SAVERS.of_ffmpeg(world)
+	local own = world.directory()
+	local opener = require("media.magick_opener")(workshops.new({ tools = world.tools, program = assert(world.shut_in_commands().open(world.need("magick", "MAGICK"))), place = world.shut_in_commands().place(own.path, "write"), folder = world.folder(own.path), environment = {} }), memory)
+	local function check(both, film, wanted)
+		local opened = world.value(function(told) return opener.open(both.value, told) end).value
+		near(opened.picture.source.seconds, 4, 0.01)
+		for _, n in ipairs({ 2, 17, 37 }) do
+			local one, other = paint(world, film.picture, n / 10 + 0.05), paint(world, opened.picture, n / 10 + 0.05)
+			if wanted == 1 then assert(images.difference(one, other).largest <= 1 / 255 / 2 + 1e-6, "picture " .. n .. ": " .. images.difference(one, other).largest)
+			else
+				local similarity = world.value(function(told) return finder(world).measure_similarity({ one = one, other = other }, told) end)
+				-- It was found out with FFmpeg, and ImageMagick makes other colors for the pixels that share theirs.
+				assert(similarity >= wanted - 0.04, ("picture %d: %g and not %g"):format(n, similarity, wanted))
+			end
+		end
+	end
+	local film = whole_film()
+	film.sounds, film.subtitles, film.chapters, film.about, film.cover = {}, {}, {}, {}, nil
+	for _, name in ipairs({ "WebP that moves", "GIF that moves" }) do
+		local format = format_of(saver, name)
+		local both = save(world, saver, film, { format = format, quality = { is = "alike", similarity = 0.9 } })
+		eq(losses_of(both), "", name)
+		check(both, film, 0.9)
+		local most = math.floor(both.value.size_bytes * 0.8)
+		assert(save(world, saver, film, { format = format, quality = { is = "at most", bytes = most } }).value.size_bytes <= most, name)
+		eq(world.ask(function(told) return saver.save(wanted_file(world, { film = film, format = format, quality = { is = "at most", bytes = 100 } }, world.folder(world.directory().path)), told) end).is, "failed")
+	end
+	eq(world.ask(function(told) return saver.save(wanted_file(world, { film = film, format = format_of(saver, "GIF that moves"), quality = { is = "exact" } }, world.folder(world.directory().path)), told) end).is, "failed")
+	film.picture = { is = "faded", picture = film.picture, opacity = 0.5 }
+	local both = save(world, saver, film, { format = format_of(saver, "WebP that moves"), quality = { is = "exact" } })
+	eq(losses_of(both), "steps of its colors that are finer than 8 bits")
+	check(both, film, 1)
+	film.pictures_per_second = 24
+	eq(losses_of(save(world, saver, film, { format = format_of(saver, "GIF that moves"), quality = { is = "alike", similarity = 0.5 } })), "what could be seen through its pictures, when exactly each picture is seen")
+end
+function ONLY.flac(world)
+	local saver = SAVERS.of_ffmpeg(world)
+	local film = sound_film(3, changing(3), { title = "Three" })
+	local both = save(world, saver, film, { format = format_of(saver, "FLAC"), quality = { is = "exact" } })
+	eq(losses_of(both), "what is finer than 24 bits, or louder than 1")
+	local opened = open(world, both.value)
+	eq(opened.about.title, "Three")
+	local got, wanted = samples(world, opened.sounds[1].sound, 48000, 2, 0, 144000), samples(world, film.sounds[1].sound, 48000, 2, 0, 144000)
+	for i = 0, 287999, 41 do near(got:get(i), wanted:get(i), 2 ^ -23, "sample " .. i) end
+	-- What was that coarse before stays as it is.
+	film.sounds = opened.sounds
+	both = save(world, saver, film, { format = format_of(saver, "FLAC"), quality = { is = "exact" } })
+	eq(losses_of(both), "")
+	local again = samples(world, open(world, both.value).sounds[1].sound, 48000, 2, 0, 144000)
+	for i = 0, 287999, 41 do eq(again:get(i), got:get(i)) end
+end
 function ONLY.sound_smaller(world)
 	local saver = SAVERS.of_ffmpeg(world)
 	for _, name in ipairs({ "MP3", "Opus" }) do

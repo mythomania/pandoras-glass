@@ -22,7 +22,7 @@ local M = {}
 -- Where the samples of a file are, and all else that they need: `form`, the content of its "fmt " chunk.
 --: Found = { form = String, rate = Number, block = Number, from = Number, count = Number }
 
-local WAV = { name = "WAV", ending = "wav", has_picture = false, has_opacity = false, most_sounds = 1, has_subtitles = false, has_chapters = false, has_cover = false, can_be_exact = true, can_be_smaller = false } --: is(WAV, saving.FilmFormat)
+local WAV = { name = "WAV", ending = "wav", has_picture = false, has_opacity = false, most_sounds = 1, has_subtitles = false, has_chapters = false, has_cover = false, can_be_exact = true, can_be_smaller = false, picture_bits = 0, sample_bits = 32 } --: is(WAV, saving.FilmFormat)
 -- Multimedia Programming Interface and Data Specifications 1.0, "INFO List Chunk".
 local INFO = { title = "INAM", artist = "IART", comment = "ICMT", date = "ICRD", genre = "IGNR", copyright = "ICOP", album = "IPRD" } --: is(INFO, Map(String, String))
 local SECONDS, PIECE = 5, 2 ^ 22

@@ -56,18 +56,30 @@ local OF_AAC = { 7350, 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48
 
 local KINDS = {
 	{ muxer = "matroska", pictures = "ffv1", pixels = "gbrap16le", sound = "pcm_f32le", rates = nil, most_channels = 8, least_sound = 0, most_sound = 0, texts = "srt", more = {},
-		format = { name = "FFV1 in Matroska", ending = "mkv", has_picture = true, has_opacity = true, most_sounds = 32, has_subtitles = true, has_chapters = true, has_cover = false, can_be_exact = true, can_be_smaller = false } },
+		format = { name = "FFV1 in Matroska", ending = "mkv", has_picture = true, has_opacity = true, most_sounds = 32, has_subtitles = true, has_chapters = true, has_cover = false, can_be_exact = true, can_be_smaller = false, picture_bits = 16, sample_bits = 32 } },
 	{ muxer = "mp4", pictures = "libx264", pixels = "yuv420p", sound = "aac", rates = OF_AAC, most_channels = 8, least_sound = 16000, most_sound = 512000, texts = "mov_text", more = { "-movflags", "+faststart" },
-		format = { name = "H.264 in MP4", ending = "mp4", has_picture = true, has_opacity = false, most_sounds = 32, has_subtitles = true, has_chapters = true, has_cover = true, can_be_exact = false, can_be_smaller = true } },
+		format = { name = "H.264 in MP4", ending = "mp4", has_picture = true, has_opacity = false, most_sounds = 32, has_subtitles = true, has_chapters = true, has_cover = true, can_be_exact = false, can_be_smaller = true, picture_bits = 8, sample_bits = 0 } },
 	{ muxer = "webm", pictures = "libvpx-vp9", pixels = "yuv420p", sound = "libopus", rates = OF_OPUS, most_channels = 8, least_sound = 8000, most_sound = 512000, texts = "webvtt", more = {},
-		format = { name = "VP9 in WebM", ending = "webm", has_picture = true, has_opacity = false, most_sounds = 32, has_subtitles = true, has_chapters = true, has_cover = false, can_be_exact = false, can_be_smaller = true } },
+		format = { name = "VP9 in WebM", ending = "webm", has_picture = true, has_opacity = false, most_sounds = 32, has_subtitles = true, has_chapters = true, has_cover = false, can_be_exact = false, can_be_smaller = true, picture_bits = 8, sample_bits = 0 } },
 	{ muxer = "wav", pictures = nil, pixels = "", sound = "pcm_f32le", rates = nil, most_channels = 8, least_sound = 0, most_sound = 0, texts = nil, more = {},
-		format = { name = "WAV", ending = "wav", has_picture = false, has_opacity = false, most_sounds = 1, has_subtitles = false, has_chapters = false, has_cover = false, can_be_exact = true, can_be_smaller = false } },
+		format = { name = "WAV", ending = "wav", has_picture = false, has_opacity = false, most_sounds = 1, has_subtitles = false, has_chapters = false, has_cover = false, can_be_exact = true, can_be_smaller = false, picture_bits = 0, sample_bits = 32 } },
 	{ muxer = "mp3", pictures = nil, pixels = "", sound = "libmp3lame", rates = OF_MP3, most_channels = 2, least_sound = 32000, most_sound = 320000, texts = nil, more = {},
-		format = { name = "MP3", ending = "mp3", has_picture = false, has_opacity = false, most_sounds = 1, has_subtitles = false, has_chapters = true, has_cover = true, can_be_exact = false, can_be_smaller = true } },
+		format = { name = "MP3", ending = "mp3", has_picture = false, has_opacity = false, most_sounds = 1, has_subtitles = false, has_chapters = true, has_cover = true, can_be_exact = false, can_be_smaller = true, picture_bits = 0, sample_bits = 0 } },
 	{ muxer = "ogg", pictures = nil, pixels = "", sound = "libopus", rates = OF_OPUS, most_channels = 8, least_sound = 8000, most_sound = 512000, texts = nil, more = {},
-		format = { name = "Opus", ending = "opus", has_picture = false, has_opacity = false, most_sounds = 1, has_subtitles = false, has_chapters = true, has_cover = false, can_be_exact = false, can_be_smaller = true } },
+		format = { name = "Opus", ending = "opus", has_picture = false, has_opacity = false, most_sounds = 1, has_subtitles = false, has_chapters = true, has_cover = false, can_be_exact = false, can_be_smaller = true, picture_bits = 0, sample_bits = 0 } },
+	-- Its samples are whole numbers of 24 bits.
+	{ muxer = "flac", pictures = nil, pixels = "", sound = "flac", rates = nil, most_channels = 8, least_sound = 0, most_sound = 0, texts = nil, more = { "-sample_fmt", "s32", "-bits_per_raw_sample", "24" },
+		format = { name = "FLAC", ending = "flac", has_picture = false, has_opacity = false, most_sounds = 1, has_subtitles = false, has_chapters = false, has_cover = true, can_be_exact = true, can_be_smaller = false, picture_bits = 0, sample_bits = 24 } },
+	{ muxer = "webp", pictures = "libwebp_anim", pixels = "bgra", sound = "", rates = nil, most_channels = 0, least_sound = 0, most_sound = 0, texts = nil, more = { "-loop", "0" },
+		format = { name = "WebP that moves", ending = "webp", has_picture = true, has_opacity = true, most_sounds = 0, has_subtitles = false, has_chapters = false, has_cover = false, can_be_exact = true, can_be_smaller = true, picture_bits = 8, sample_bits = 0 } },
+	-- It can have pixels that nothing is seen of, but none that something shows through.
+	{ muxer = "gif", pictures = "gif", pixels = "bgra", sound = "", rates = nil, most_channels = 0, least_sound = 0, most_sound = 0, texts = nil, more = { "-loop", "0" },
+		format = { name = "GIF that moves", ending = "gif", has_picture = true, has_opacity = false, most_sounds = 0, has_subtitles = false, has_chapters = false, has_cover = false, can_be_exact = false, can_be_smaller = true, picture_bits = 8, sample_bits = 0 } },
 } --: is(KINDS, List(Kind))
+-- For each encoder: the first number of `level` that is worse than all it has. 0 is the best. For x264 and VP9 it's what they call crf; for WebP, 100 less its quality; for GIF, 3 colors fewer each time
+local WORST = { libx264 = 52, ["libvpx-vp9"] = 64, libwebp_anim = 101, gif = 85 } --: is(WORST, Map(String, Number))
+-- What has red, green and blue, and is as good as one number says, whatever its size.
+local PLAIN = { libwebp_anim = true, gif = true } --: is(PLAIN, Set(String))
 
 -- Chapters in FFmpeg's own text format of what is said of a file.
 local function escaped(text) return (text:gsub("[=;#\\\n]", "\\%0")) end
@@ -126,6 +138,7 @@ return function(options)
 			end
 		end
 		local picture = film.picture
+		if kind.pictures == "gif" and (how.pictures_per_second or film.pictures_per_second or 0) > 50 then return "programs show GIFs with more than 50 pictures a second slower than they should" end
 		if picture and kind.pictures and not pictures.frame_of(picture) then return "the picture has no edges" end
 		return nil
 	end
@@ -141,6 +154,7 @@ return function(options)
 		if problem or not found then return results.later(tools, told, results.failed(problem or "")) end
 		local kind = found
 		local format, quality, losses, progress = kind.format, how.quality, saving.losses_of_film(how), results.steps_with_progress()
+		local is_rounded = false
 		local is_exact = quality.is == "exact" or quality.is == "alike" and not format.can_be_smaller
 		local picture = kind.pictures and film.picture or nil
 		local count_of_sounds = min(#film.sounds, format.most_sounds)
@@ -154,6 +168,7 @@ return function(options)
 			for _, chapter in ipairs(film.chapters) do if chapter.title:sub(-1) == "\\" then losses[#losses + 1] = { what = "the \\ at the end of the chapter " .. chapter.title, why = "FFmpeg can't read that" } end end
 		end
 		local picture_rate = how.pictures_per_second or film.pictures_per_second or 1
+		if kind.pictures == "gif" and 100 % picture_rate ~= 0 then losses[#losses + 1] = { what = "when exactly each picture is seen", why = "GIF counts hundredths of a second" } end
 		local total_pictures = max(1, ceil(film.seconds * picture_rate - 1e-6))
 
 		progress.now(workshops.work(workshops.for_longer(workshop, film.seconds * SLOWEST), {}, function(bench)
@@ -176,23 +191,37 @@ return function(options)
 			end
 			--: is_function(finish, { String }, {})
 
-			-- crf: the encoders' own number for how good it is, from 0, the best. bits: per second
-			local function encoded_with(bits, crf)
+			-- level: see WORST. bits: per second. filters: what is done to the pictures before, or ""
+			local function encoded_with(bits, level, filters)
 				--: is(bits, Optional(Number))
-				--: is(crf, Optional(Number))
-				local list = { "-g", ("%d"):format(max(1, floor(APART * picture_rate + 0.5))) } --: is(list, List(String))
+				--: is(level, Optional(Number))
+				--: is(filters, String)
+				local list = {} --: is(list, List(String))
 				local function add(...) for _, one in ipairs({ ... }) do list[#list + 1] = one end end
 				--: is_function(add, { Rest(String) }, {})
+				if kind.pictures == "gif" then
+					local colors = ("split[a][b];[a]palettegen=max_colors=%d:reserve_transparent=0[c];[b][c]paletteuse"):format(256 - 3 * (level or 0))
+					add("-filter:v:0", filters == "" and colors or filters .. "," .. colors)
+					return list
+				end
+				if filters ~= "" then add("-filter:v:0", filters) end
+				if kind.pictures == "libwebp_anim" then
+					add("-quality:v:0", ("%d"):format(100 - (level or 0)), "-pix_fmt:v:0", "yuva420p")
+					return list
+				end
+				add("-g", ("%d"):format(max(1, floor(APART * picture_rate + 0.5))))
 				if bits then add("-b:v:0", ("%d"):format(bits)) end
-				if crf then
-					add("-crf:v:0", ("%d"):format(crf))
+				if level then
+					add("-crf:v:0", ("%d"):format(level))
 					-- Otherwise it's only the best that there can be within its usual number of bits.
 					if kind.pictures == "libvpx-vp9" then add("-b:v:0", "0") end
 				end
 				if kind.pictures == "libvpx-vp9" then add("-row-mt", "1", "-cpu-used", "2") end
 				return list
 			end
-			--: is_function(encoded_with, { Optional(Number), Optional(Number) }, { List(String) })
+			--: is_function(encoded_with, { Optional(Number), Optional(Number), String }, { List(String) })
+			local lossless = { "-pix_fmt:v:0", kind.pixels } --: is(lossless, List(String))
+			if kind.pictures == "libwebp_anim" then for _, one in ipairs({ "-lossless:v:0", "1", "-quality:v:0", "100" }) do lossless[#lossless + 1] = one end end
 
 			-- Puts everything into one file. source: arguments for the pictures' input, or nil. encoding: of encoded_with; nil: nothing is lost. sound_bits: nil: as it is
 			local function arguments(source, encoding, sound_bits, pass, name)
@@ -212,7 +241,7 @@ return function(options)
 					for _, one in ipairs(source) do list[#list + 1] = one end
 					inputs = 1
 					map("-map", "0:v:0", "-c:v:0", kind.pictures or "")
-					for _, one in ipairs(encoding or { "-pix_fmt:v:0", kind.pixels }) do map(one) end
+					for _, one in ipairs(encoding or lossless) do map(one) end
 					map("-threads", "4")
 					if pass then map("-pass", ("%d"):format(pass.number), "-passlogfile", pass.name) end
 				end
@@ -288,7 +317,7 @@ return function(options)
 					end
 					--: is_function(look, {}, {})
 					if not source then return bench.run(arguments(nil, nil, sound_bits, nil, name), nil, look) end
-					local log, encoding = bench.name("log"), encoded_with(picture_bits, nil)
+					local log, encoding = bench.name("log"), encoded_with(picture_bits, nil, "")
 					bench.run(arguments(source, encoding, sound_bits, { number = 1, name = log }, name), nil, function()
 						bench.run(arguments(source, encoding, sound_bits, { number = 2, name = log }, name), nil, look)
 					end)
@@ -297,6 +326,34 @@ return function(options)
 				try()
 			end
 			--: is_function(encode_smaller, { Optional(String) }, {})
+
+			-- The best of a PLAIN one that has no more bytes than this.
+			local function encode_within(master, most)
+				--: is(master, String)
+				--: is(most, Number)
+				local fits = nil --: is(fits, Optional(String))
+				-- better: a level that is too large. worse: one that fits, or that there isn't
+				local function search(better, worse)
+					--: is(better, Number)
+					--: is(worse, Number)
+					if worse - better <= 1 then
+						local found_one = fits
+						if not found_one then return bench.tell(results.failed("it can't be made as small as this")) end
+						return finish(found_one)
+					end
+					local level, name = floor((better + worse) / 2), bench.name(format.ending)
+					bench.run(arguments({ command.i(master) }, encoded_with(nil, level, ""), nil, nil, name), nil, function()
+						bench.find(name, function(file)
+							if (file.size_bytes or math.huge) > most then return search(level, worse) end
+							fits = name
+							search(better, level)
+						end)
+					end)
+				end
+				--: is_function(search, { Number, Number }, {})
+				search(-1, WORST[kind.pictures or ""] or 0)
+			end
+			--: is_function(encode_within, { String, Number }, {})
 
 			-- The smallest whose compared pictures are at least so alike to what was painted.
 			local function encode_alike(master, wanted, width, height, compared)
@@ -315,7 +372,9 @@ return function(options)
 					--: is(chosen, List(String))
 					for i, one in ipairs(compared) do chosen[i] = ("eq(n,%d)"):format(in_whole and one.number or one.at) end
 					bench.run(command.call({ command.hide_banner(), command.loglevel("error"), command.i(name), command.raw("-map"), command.raw("0:v:0"),
-						command.vf(("select='%s',scale=in_color_matrix=bt709:in_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=gbrp16le,crop=%d:%d:0:0:exact=1"):format(table.concat(chosen, "+"), width, height)),
+						-- An encoder can make one long picture of several that are the same.
+						command.vf(("fps=%.9g:start_time=0:round=near,select='%s',scale=%sflags=bicubic+accurate_rnd+full_chroma_int,format=%s,crop=%d:%d:0:0:exact=1"):format(picture_rate, table.concat(chosen, "+"),
+							PLAIN[kind.pictures or ""] and "" or "in_color_matrix=bt709:in_range=tv:", format.has_opacity and "gbrap16le" or "gbrp16le", width, height)),
 						command.raw("-fps_mode"), command.raw("passthrough"), command.f("rawvideo"), command.pix_fmt("rgba64le", nil), command.raw(raw) }), nil, function()
 						bench.find(raw, function(file)
 							local function go_on(i)
@@ -347,7 +406,7 @@ return function(options)
 				local function encode_whole(crf)
 					--: is(crf, Number)
 					local name = bench.name(format.ending)
-					bench.run(arguments({ command.i(master) }, encoded_with(nil, crf), sound_bits, nil, name), nil, function()
+					bench.run(arguments({ command.i(master) }, encoded_with(nil, crf, ""), sound_bits, nil, name), nil, function()
 						judge(name, true, function(is_enough)
 							if is_enough then return finish(name) end
 							if crf == 0 then return bench.tell(results.failed(format.name .. " can't be as alike as this")) end
@@ -363,17 +422,17 @@ return function(options)
 					--: is(best, Number)
 					--: is(worst, Number)
 					if worst - best <= 1 then return encode_whole(best) end
-					local crf, name = floor((best + worst) / 2), bench.name("mkv")
-					local list = { command.hide_banner(), command.loglevel("error"), command.i(master), command.vf(("select='%s',setpts=N/(%.9g*TB)"):format(table.concat(around, "+"), picture_rate)), command.raw("-r"), command.raw(("%.9g"):format(picture_rate)),
+					local crf, name = floor((best + worst) / 2), bench.name(format.ending)
+					local list = { command.hide_banner(), command.loglevel("error"), command.i(master), command.raw("-r"), command.raw(("%.9g"):format(picture_rate)),
 						command.c(kind.pictures or "", "v") } --: is(list, Arguments)
-					for _, one in ipairs(encoded_with(nil, crf)) do list[#list + 1] = command.raw(one) end
-					for _, one in ipairs({ command.raw("-threads"), command.raw("4"), command.f("matroska"), command.raw(name) }) do list[#list + 1] = one end
+					for _, one in ipairs(encoded_with(nil, crf, ("select='%s',setpts=N/(%.9g*TB)"):format(table.concat(around, "+"), picture_rate))) do list[#list + 1] = command.raw(one) end
+					for _, one in ipairs({ command.raw("-threads"), command.raw("4"), command.f(kind.muxer), command.raw(name) }) do list[#list + 1] = one end
 					bench.run(command.call(list), nil, function()
 						judge(name, false, function(is_enough) if is_enough then search(crf, worst) else search(best, crf) end end)
 					end)
 				end
 				--: is_function(search, { Number, Number }, {})
-				search(0, kind.pictures == "libx264" and 52 or 64)
+				search(0, WORST[kind.pictures or ""] or 0)
 			end
 			--: is_function(encode_alike, { String, Number, Number, Number, List(Compared) }, {})
 
@@ -383,7 +442,8 @@ return function(options)
 				if not own then return bench.tell(results.failed("the picture has no edges")) end
 				local number, is_clear, width, height = 0, false, own.width_px, own.height_px
 				if width < 1 or height < 1 then return bench.tell(results.failed("the picture is empty")) end
-				local source = { command.f("rawvideo"), command.pix_fmt("rgba64le", nil), command.s(("%dx%d"):format(width, height), nil), command.raw("-framerate"), command.raw(("%.9g"):format(picture_rate)), command.i("pipe:0") } --: is(source, Arguments)
+				local is_coarse, is_fine = format.picture_bits <= 8 and PLAIN[kind.pictures or ""] ~= nil, false
+				local source = { command.f("rawvideo"), command.pix_fmt(is_coarse and "rgba" or "rgba64le", nil), command.s(("%dx%d"):format(width, height), nil), command.raw("-framerate"), command.raw(("%.9g"):format(picture_rate)), command.i("pipe:0") } --: is(source, Arguments)
 				local call, name = nil, ""
 				--: is(call, Optional(words.Call))
 				-- Those that are compared, by their numbers.
@@ -412,8 +472,8 @@ return function(options)
 					else wide, high = width, height end
 					local list = { command.hide_banner(), command.loglevel("error") } --: is(list, Arguments)
 					for _, one in ipairs(source) do list[#list + 1] = one end
-					for _, one in ipairs({ command.vf(("format=gbrp16le,pad=%d:%d,scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=%s,setparams=range=tv:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709"):format(wide, high, kind.pixels)),
-						command.c("ffv1", "v"), command.f("matroska"), command.raw(name) }) do list[#list + 1] = one end
+					local change = is_coarse and "format=bgra" or ("format=gbrp16le,pad=%d:%d,scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=%s,setparams=range=tv:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709"):format(wide, high, kind.pixels)
+					for _, one in ipairs({ command.vf(change), command.c("ffv1", "v"), command.f("matroska"), command.raw(name) }) do list[#list + 1] = one end
 					call = command.call(list)
 				end
 				if not call then return end
@@ -426,15 +486,22 @@ return function(options)
 							local black = images.on_black(memory, image)
 							if black ~= image then is_clear, image = true, black end
 						end
-						local content, kept = images.text(image), by_number[number]
+						if is_coarse and is_exact and not is_fine then
+							for i = 0, width * height * 4 - 1 do if image.values:get(i) % 257 ~= 0 then is_fine = true end end
+						end
+						local content, kept = is_coarse and images.text_of_8_bits(memory, image) or images.text(image), by_number[number]
 						number = number + 1
 						progress.tell_progress({ done = number, total = total_pictures, unit = "pictures" })
-						if kept then return bench.add(kept.name, content, function() give(content) end) end
+						if kept then return bench.add(kept.name, images.text(image), function() give(content) end) end
 						give(content)
 					end))
 				end, function()
 					if is_clear then losses[#losses + 1] = { what = "what could be seen through its pictures", why = format.name .. " has no opacity here. There's black behind them now" } end
-					if is_exact then finish(name) elseif quality.is == "alike" then encode_alike(name, quality.similarity, width, height, compared) else encode_smaller(name) end
+					if is_fine then losses[#losses + 1] = { what = "steps of its colors that are finer than 8 bits", why = format.name .. " has no more" } end
+					if is_exact then finish(name)
+					elseif PLAIN[kind.pictures or ""] and quality.is == "at most" then encode_within(name, quality.bytes)
+					elseif PLAIN[kind.pictures or ""] and quality.is == "bits per second" then encode_within(name, quality.pictures * film.seconds / 8)
+					elseif quality.is == "alike" then encode_alike(name, quality.similarity, width, height, compared) else encode_smaller(name) end
 				end)
 			end
 			--: is_function(paint_all, { pictures.Picture }, {})
@@ -502,6 +569,14 @@ return function(options)
 					bench.steps.now(mixing.mix({ tools = tools, memory = memory, mixer = options.mixer }, { sound = track.sound, samples_per_second = rate, channels = channels, first = at, count = count }, function(result)
 						if result.is ~= "done" then return give(nil, result) end
 						at = at + count
+						if format.sample_bits == 24 and not is_rounded then
+							local values = result.value.values
+							for i = 0, count * channels - 1 do
+								local value = values:get(i) * 2 ^ 23
+								if value % 1 ~= 0 or value < -2 ^ 23 or value >= 2 ^ 23 then is_rounded = true end
+							end
+							if is_rounded then losses[#losses + 1] = { what = "what is finer than 24 bits, or louder than 1", why = format.name .. " only has that" } end
+						end
 						if not picture then progress.tell_progress({ done = before + at / rate, total = film.seconds * count_of_sounds, unit = "seconds" }) end
 						give(result.value.values:bytes():text(0, count * channels * 4), nil)
 					end))
