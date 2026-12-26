@@ -3,7 +3,7 @@ local keyboard = require("input.keyboard")
 local latin1 = require("window.latin1")
 local support = ...
 local xkb = require("input.xkb")
-local wire = require("window.wire")
+local wire = require("wayland.wire")
 
 local compositor = support.compositor
 local eq, draw, pick = support.eq, compositor.draw, compositor.pick

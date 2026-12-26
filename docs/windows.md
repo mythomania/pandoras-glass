@@ -42,7 +42,7 @@ loader for Vulkan, which is `vulkan-1.dll` there.
 - `lua/linux/files.lua`: types taken by film, picture, settings, things. In them: rights as bits, `user.*` attributes, links as the only links.
 - `lua/linux/sockets.lua`: types taken by dbus, film, picture, sounds. In them: descriptors that go along with bytes.
 - `lua/linux/terminal_programs.lua`, `helper.lua`, `machine.lua`: types taken by terminals, things and running.
-- `lua/window/*`: an impl for Wayland and the interface in one file. `lua/ui`, `lua/loose` and `lua/screens` take types from it.
+- `lua/window/*`: was an impl for Wayland and the interface in one file; now it is only the interface, and Wayland is in `lua/wayland`. `lua/ui`, `lua/loose` and `lua/screens` take types from it.
 - `lua/locked/*`: seccomp and Landlock; `lua/film` and `lua/picture` take its types.
 - `lua/apart/*`: libraries of the system as ELF, limits by Landlock. `lua/gpu/drivers.lua`: ELF, glibc's loader, manifests in `/usr/share`.
 - `lua/input/*`: xkb keymaps, compose files in `/usr/share/X11`, IBus. `lua/text/fontconfig.lua`: the fonts of the system.

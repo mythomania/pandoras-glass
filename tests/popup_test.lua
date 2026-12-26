@@ -1,7 +1,7 @@
 -- Popups (window.popup), on the compositor of tests/compositor.lua, which
 -- refuses what the text of xdg-shell calls an error.
 local support = ...
-local wire = require("window.wire")
+local wire = require("wayland.wire")
 
 local compositor = support.compositor
 local eq, draw, pick = support.eq, compositor.draw, compositor.pick
