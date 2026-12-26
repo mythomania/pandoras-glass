@@ -1,9 +1,9 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version musl 1.2.6
-entry libc musl 1.2.6 aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
+entry libc musl 1.2.6 aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file a2407ccede8e47850e8ee6af52d0f8cc2effa2e0
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 01e835e64191ea2d data/c/claims/libc/looked-up.claims
+input f9eb0d35d5e161ac data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -19,6 +19,8 @@ input 3b1c295fc87408bb data/c/libc/aarch64/bits/alltypes.h
 input b82a9a5a242eddd2 data/c/libc/aarch64/bits/dirent.h
 input 9a38f0ac6b92f162 data/c/libc/aarch64/bits/errno.h
 input ceb5428f7fbf13ab data/c/libc/aarch64/bits/fcntl.h
+input a5f831c79433abe0 data/c/libc/aarch64/bits/ioctl.h
+input f8bb92c91b3f5cc0 data/c/libc/aarch64/bits/ioctl_fix.h
 input f8bb92c91b3f5cc0 data/c/libc/aarch64/bits/limits.h
 input 4664b94f683a479d data/c/libc/aarch64/bits/mman.h
 input f8bb92c91b3f5cc0 data/c/libc/aarch64/bits/poll.h
@@ -57,6 +59,7 @@ input - data/c/libc/aarch64/stdlib.h
 input - data/c/libc/aarch64/string.h
 input - data/c/libc/aarch64/strings.h
 input - data/c/libc/aarch64/sys/inotify.h
+input - data/c/libc/aarch64/sys/ioctl.h
 input - data/c/libc/aarch64/sys/mman.h
 input - data/c/libc/aarch64/sys/prctl.h
 input - data/c/libc/aarch64/sys/resource.h
@@ -107,6 +110,7 @@ input e10c8ae7b4c98767 data/c/libc/stdlib.h
 input 4b8086f88151eee3 data/c/libc/string.h
 input 1e5d4b12666cc209 data/c/libc/strings.h
 input 0655d80b90cf1399 data/c/libc/sys/inotify.h
+input b805a578f25871d2 data/c/libc/sys/ioctl.h
 input 33ec5f9acc81a786 data/c/libc/sys/mman.h
 input 77fce72515a63c36 data/c/libc/sys/prctl.h
 input c4d2f0a91cca1c60 data/c/libc/sys/resource.h
@@ -282,6 +286,7 @@ needs statvfs	declare type_statvfs;declare statvfs;layout statvfs;
 needs strerror	declare strerror;
 needs symlink	declare symlink;
 needs sync	declare sync;
+needs syscall.SYS_ioctl	declare release_close;declare syscall_SYS_ioctl;kind Descriptor;release close;
 needs syscall.SYS_landlock_create_ruleset	declare type_landlock_ruleset_attr;declare release_close;declare syscall_SYS_landlock_create_ruleset;layout landlock_ruleset_attr;kind Descriptor;release close;
 needs syscall.SYS_landlock_restrict_self	declare syscall_SYS_landlock_restrict_self;kind Descriptor;
 needs syscall.SYS_pidfd_open	declare release_close;declare syscall_SYS_pidfd_open;kind Descriptor;release close;
@@ -384,17 +389,18 @@ call statvfs	55904 570
 call strerror	56475 357
 call symlink	56833 489
 call sync	57323 211
-call syscall.SYS_landlock_create_ruleset	57535 1091
-call syscall.SYS_landlock_restrict_self	58627 785
-call syscall.SYS_pidfd_open	59413 759
-call tcgetattr	60173 701
-call tcsetwinsize	60875 689
-call tzset	61565 213
-call unlink	61779 444
-call unlockpt	62224 503
-call vhangup	62728 401
-call waitpid	63130 771
-call write	63902 740
+call syscall.SYS_ioctl	57535 921
+call syscall.SYS_landlock_create_ruleset	58457 1091
+call syscall.SYS_landlock_restrict_self	59549 785
+call syscall.SYS_pidfd_open	60335 759
+call tcgetattr	61095 701
+call tcsetwinsize	61797 689
+call tzset	62487 213
+call unlink	62701 444
+call unlockpt	63146 503
+call vhangup	63650 401
+call waitpid	64052 771
+call write	64824 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -487,6 +493,7 @@ declare statvfs	int32_t @statvfs(const char *, void *) __asm__("statvfs");
 declare strerror	const char * @strerror(int32_t) __asm__("strerror");
 declare symlink	int32_t @symlink(const char *, const char *) __asm__("symlink");
 declare sync	void @sync(void) __asm__("sync");
+declare syscall_SYS_ioctl	int64_t @syscall_SYS_ioctl(int64_t, int32_t, int32_t, int32_t) __asm__("syscall");
 declare syscall_SYS_landlock_create_ruleset	int64_t @syscall_SYS_landlock_create_ruleset(int64_t, void *, uint64_t, uint32_t) __asm__("syscall");
 declare syscall_SYS_landlock_restrict_self	int64_t @syscall_SYS_landlock_restrict_self(int64_t, int32_t, uint32_t) __asm__("syscall");
 declare syscall_SYS_pidfd_open	int64_t @syscall_SYS_pidfd_open(int64_t, int32_t, uint32_t) __asm__("syscall");
@@ -520,27 +527,27 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	64643 466
-layout dirent	65110 864
-layout iovec	65975 1037
-layout landlock_ruleset_attr	67013 3979
-layout msghdr	70993 2792
-layout pollfd	73786 1642
-layout rlimit	75429 739
-layout siginfo_t	76169 2295
-layout sigset_t	78465 195
-layout sock_filter	78661 1692
-layout sock_fprog	80354 995
-layout stat	81350 3062
-layout statvfs	84413 1480
-layout termios	85894 817
-layout timespec	86712 759
-layout winsize	87472 1230
+layout cmsghdr	65565 466
+layout dirent	66032 864
+layout iovec	66897 1037
+layout landlock_ruleset_attr	67935 3979
+layout msghdr	71915 2792
+layout pollfd	74708 1642
+layout rlimit	76351 739
+layout siginfo_t	77091 2295
+layout sigset_t	79387 195
+layout sock_filter	79583 1692
+layout sock_fprog	81276 995
+layout stat	82272 3062
+layout statvfs	85335 1480
+layout termios	86816 817
+layout timespec	87634 759
+layout winsize	88394 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 88703
+values 89625
 
 -- accept4
 local core, library = ...
@@ -2459,6 +2466,32 @@ return function()
 	core.raise()
 end
 
+-- syscall.SYS_ioctl, which is C's syscall
+local core, library = ...
+local C = library.find("syscall_SYS_ioctl")
+local op_values = { [21569] = true }
+local flags_masks = { 256, 524288 }
+local flags_values = { [2] = true }
+
+return function(fd, op, flags)
+	core.sweep()
+	core.handle("syscall.SYS_ioctl, fd", library.kinds.Descriptor, fd)
+	core.choice("syscall.SYS_ioctl, op", op, op_values)
+	core.flags("syscall.SYS_ioctl, flags", flags, flags_masks, 0, flags_values)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back then call = core.calling(library, C, core.list(fd)) end
+	core.errno[0] = 0
+	local result = call(29, fd.cell.pointer, op, flags)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, reason ~= 0 and reason or nil
+	end
+	local o1 = core.object(library.kinds.Descriptor, result, library.endings.close, true, core.none, core.none)
+	core.raise()
+	return o1
+end
+
 -- syscall.SYS_landlock_create_ruleset, which is C's syscall
 local core, library = ...
 local C = library.find("syscall_SYS_landlock_create_ruleset")
@@ -3893,6 +3926,14 @@ constant FFDLY	32768
 constant FFSYNC	1052672
 constant FILENAME_MAX	4096
 constant FILESIZEBITS	64
+constant FIOASYNC	21586
+constant FIOCLEX	21585
+constant FIOGETOWN	35075
+constant FIONBIO	21537
+constant FIONCLEX	21584
+constant FIONREAD	21531
+constant FIOQSIZE	21600
+constant FIOSETOWN	35073
 constant FLUSHO	4096
 constant FNDELAY	2048
 constant FNONBLOCK	2048
@@ -4501,6 +4542,34 @@ constant NL_TEXTMAX	2048
 constant NOFLSH	128
 constant NSIG	65
 constant NZERO	20
+constant N_6PACK	7
+constant N_AX25	5
+constant N_CAIF	20
+constant N_GIGASET_M101	16
+constant N_GSM0710	21
+constant N_HCI	15
+constant N_HDLC	13
+constant N_IRDA	11
+constant N_MASC	8
+constant N_MOUSE	2
+constant N_NCI	25
+constant N_NULL	27
+constant N_PPP	3
+constant N_PPS	18
+constant N_PROFIBUS_FDL	10
+constant N_R3964	9
+constant N_SLCAN	17
+constant N_SLIP	1
+constant N_SMSBLOCK	12
+constant N_SPEAKUP	26
+constant N_STRIP	4
+constant N_SYNC_PPP	14
+constant N_TI_WL	22
+constant N_TRACEROUTER	24
+constant N_TRACESINK	23
+constant N_TTY	0
+constant N_V253	19
+constant N_X25	6
 constant OCRNL	8
 constant OFDEL	128
 constant OFILL	64
@@ -5002,6 +5071,11 @@ constant SECCOMP_FILTER_FLAG_TSYNC_ESRCH	16
 constant SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV	32
 constant SECCOMP_GET_ACTION_AVAIL	2
 constant SECCOMP_GET_NOTIF_SIZES	3
+constant SECCOMP_IOCTL_NOTIF_ADDFD	1075323139
+constant SECCOMP_IOCTL_NOTIF_ID_VALID	1074274562
+constant SECCOMP_IOCTL_NOTIF_RECV	3226476800
+constant SECCOMP_IOCTL_NOTIF_SEND	3222806785
+constant SECCOMP_IOCTL_NOTIF_SET_FLAGS	1074274564
 constant SECCOMP_IOC_MAGIC	33
 constant SECCOMP_MODE_DISABLED	0
 constant SECCOMP_MODE_FILTER	2
@@ -5084,6 +5158,65 @@ constant SIG_ATOMIC_MIN	-2147483648
 constant SIG_BLOCK	0
 constant SIG_SETMASK	2
 constant SIG_UNBLOCK	1
+constant SIOCADDDLCI	35200
+constant SIOCADDMULTI	35121
+constant SIOCADDRT	35083
+constant SIOCATMARK	35077
+constant SIOCDARP	35155
+constant SIOCDELDLCI	35201
+constant SIOCDELMULTI	35122
+constant SIOCDELRT	35084
+constant SIOCDEVPRIVATE	35312
+constant SIOCDIFADDR	35126
+constant SIOCDRARP	35168
+constant SIOCGARP	35156
+constant SIOCGIFADDR	35093
+constant SIOCGIFBR	35136
+constant SIOCGIFBRDADDR	35097
+constant SIOCGIFCONF	35090
+constant SIOCGIFCOUNT	35128
+constant SIOCGIFDSTADDR	35095
+constant SIOCGIFENCAP	35109
+constant SIOCGIFFLAGS	35091
+constant SIOCGIFHWADDR	35111
+constant SIOCGIFINDEX	35123
+constant SIOCGIFMAP	35184
+constant SIOCGIFMEM	35103
+constant SIOCGIFMETRIC	35101
+constant SIOCGIFMTU	35105
+constant SIOCGIFNAME	35088
+constant SIOCGIFNETMASK	35099
+constant SIOCGIFPFLAGS	35125
+constant SIOCGIFSLAVE	35113
+constant SIOCGIFTXQLEN	35138
+constant SIOCGPGRP	35076
+constant SIOCGRARP	35169
+constant SIOCGSTAMP	35078
+constant SIOCGSTAMPNS	35079
+constant SIOCPROTOPRIVATE	35296
+constant SIOCRTMSG	35085
+constant SIOCSARP	35157
+constant SIOCSIFADDR	35094
+constant SIOCSIFBR	35137
+constant SIOCSIFBRDADDR	35098
+constant SIOCSIFDSTADDR	35096
+constant SIOCSIFENCAP	35110
+constant SIOCSIFFLAGS	35092
+constant SIOCSIFHWADDR	35108
+constant SIOCSIFHWBROADCAST	35127
+constant SIOCSIFLINK	35089
+constant SIOCSIFMAP	35185
+constant SIOCSIFMEM	35104
+constant SIOCSIFMETRIC	35102
+constant SIOCSIFMTU	35106
+constant SIOCSIFNAME	35107
+constant SIOCSIFNETMASK	35100
+constant SIOCSIFPFLAGS	35124
+constant SIOCSIFSLAVE	35120
+constant SIOCSIFTXQLEN	35139
+constant SIOCSPGRP	35074
+constant SIOCSRARP	35170
+constant SIOGIFINDEX	35123
 constant SI_ASYNCIO	-4
 constant SI_ASYNCNL	-60
 constant SI_KERNEL	128
@@ -5650,6 +5783,10 @@ constant TAB1	2048
 constant TAB2	4096
 constant TAB3	6144
 constant TABDLY	6144
+constant TCFLSH	21515
+constant TCGETA	21509
+constant TCGETS	21505
+constant TCGETX	21554
 constant TCIFLUSH	0
 constant TCIOFF	2
 constant TCIOFLUSH	2
@@ -5762,6 +5899,18 @@ constant TCP_ZEROCOPY_RECEIVE	35
 constant TCSADRAIN	1
 constant TCSAFLUSH	2
 constant TCSANOW	0
+constant TCSBRK	21513
+constant TCSBRKP	21541
+constant TCSETA	21510
+constant TCSETAF	21512
+constant TCSETAW	21511
+constant TCSETS	21506
+constant TCSETSF	21508
+constant TCSETSW	21507
+constant TCSETX	21555
+constant TCSETXF	21556
+constant TCSETXW	21557
+constant TCXONC	21514
 constant TFO_COOKIE_UNAVAILABLE	1
 constant TFO_DATA_NOT_ACKED	2
 constant TFO_STATUS_UNSPEC	0
@@ -5774,6 +5923,80 @@ constant TH_SYN	2
 constant TH_URG	32
 constant TIMER_ABSTIME	1
 constant TIME_UTC	1
+constant TIOCCBRK	21544
+constant TIOCCONS	21533
+constant TIOCEXCL	21516
+constant TIOCGDEV	2147767346
+constant TIOCGETD	21540
+constant TIOCGEXCL	2147767360
+constant TIOCGICOUNT	21597
+constant TIOCGISO7816	2150126658
+constant TIOCGLCKTRMIOS	21590
+constant TIOCGPGRP	21519
+constant TIOCGPKT	2147767352
+constant TIOCGPTLCK	2147767353
+constant TIOCGPTN	2147767344
+constant TIOCGPTPEER	21569
+constant TIOCGRS485	21550
+constant TIOCGSERIAL	21534
+constant TIOCGSID	21545
+constant TIOCGSOFTCAR	21529
+constant TIOCGWINSZ	21523
+constant TIOCINQ	21531
+constant TIOCLINUX	21532
+constant TIOCMBIC	21527
+constant TIOCMBIS	21526
+constant TIOCMGET	21525
+constant TIOCMIWAIT	21596
+constant TIOCMSET	21528
+constant TIOCM_CAR	64
+constant TIOCM_CD	64
+constant TIOCM_CTS	32
+constant TIOCM_DSR	256
+constant TIOCM_DTR	2
+constant TIOCM_LE	1
+constant TIOCM_LOOP	32768
+constant TIOCM_OUT1	8192
+constant TIOCM_OUT2	16384
+constant TIOCM_RI	128
+constant TIOCM_RNG	128
+constant TIOCM_RTS	4
+constant TIOCM_SR	16
+constant TIOCM_ST	8
+constant TIOCNOTTY	21538
+constant TIOCNXCL	21517
+constant TIOCOUTQ	21521
+constant TIOCPKT	21536
+constant TIOCPKT_DATA	0
+constant TIOCPKT_DOSTOP	32
+constant TIOCPKT_FLUSHREAD	1
+constant TIOCPKT_FLUSHWRITE	2
+constant TIOCPKT_IOCTL	64
+constant TIOCPKT_NOSTOP	16
+constant TIOCPKT_START	8
+constant TIOCPKT_STOP	4
+constant TIOCSBRK	21543
+constant TIOCSCTTY	21518
+constant TIOCSERCONFIG	21587
+constant TIOCSERGETLSR	21593
+constant TIOCSERGETMULTI	21594
+constant TIOCSERGSTRUCT	21592
+constant TIOCSERGWILD	21588
+constant TIOCSERSETMULTI	21595
+constant TIOCSERSWILD	21589
+constant TIOCSER_TEMT	1
+constant TIOCSETD	21539
+constant TIOCSIG	1074025526
+constant TIOCSISO7816	3223868483
+constant TIOCSLCKTRMIOS	21591
+constant TIOCSPGRP	21520
+constant TIOCSPTLCK	1074025521
+constant TIOCSRS485	21551
+constant TIOCSSERIAL	21535
+constant TIOCSSOFTCAR	21530
+constant TIOCSTI	21522
+constant TIOCSWINSZ	21524
+constant TIOCVHANGUP	21559
 constant TMP_MAX	10000
 constant TOSTOP	256
 constant TRAP_BRANCH	3

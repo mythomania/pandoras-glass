@@ -1912,3 +1912,56 @@
 --:     documented("man-pages 6d4c5b67b948", "man2const/TCSETS.2const:185-186")
 --      On success, 0 is returned.
 --: end
+
+-- The other side of a pseudoterminal, to read and write: no path leads to it, so it's no way to write to any other file (docs/c.md, "Files that lead
+-- into memory"). As a system call, since what is said of `ioctl` itself is about calls that take an address.
+--: function c.syscall.SYS_ioctl(number, fd, op, flags)
+--:   is_case(number, SYS_ioctl)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCPKT.2const:48-50")
+--      int flags );
+--:   has_type(fd, "int")
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCPKT.2const:48-50")
+--      int flags );
+--:   has_type(op, "int")
+--:     seen_in_code("musl 1.2.6", "src/misc/ioctl.c:128")
+--      int ioctl(int fd, int req, ...)
+--:   is_one_of(op, TIOCGPTPEER)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCPKT.2const:134-142")
+--      open (with the given
+--:   has_type(flags, "int")
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCPKT.2const:48-50")
+--      int flags );
+--:   is_handle(fd, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCPKT.2const:135-137")
+--      that refers to a pseudoterminal master,
+--:   never_writes_to(fd)
+--:     seen_in_code("linux 7.3.5", "drivers/tty/pty.c:617-622")
+--      return FD_ADD(flags, ptm_open_peer_file(master, tty, flags));
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "drivers/tty/pty.c:590-606")
+--      file = dentry_open(&path, flags, current_cred());
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, O_RDWR)
+--:     documented("man-pages 6d4c5b67b948", "man2/open.2:117-118")
+--      must include one of the following access modes
+--:   is_flags(flags, O_NOCTTY, O_CLOEXEC)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCPKT.2const:138-140")
+--      open (with the given
+--:   is_handle(result, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCPKT.2const:141-142")
+--      and return a new file descriptor that refers to the peer
+-- What is written to it only reaches who has the master side.
+--:   is_new(result)
+--:     documented("man-pages 6d4c5b67b948", "man2const/TIOCPKT.2const:141-142")
+--      and return a new file descriptor that refers to the peer.
+--:   is_failure(-1)
+--:     documented("man-pages 6d4c5b67b948", "man2/ioctl.2:69-71")
+--      On error, \-1 is returned, and
+--:   sets_errno()
+--:     documented("man-pages 6d4c5b67b948", "man2/ioctl.2:69-71")
+--      is set to indicate the error.
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
+--: end
