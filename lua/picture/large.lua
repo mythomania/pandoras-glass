@@ -25,8 +25,13 @@ local max, min = math.max, math.min
 
 -- For the tiles of all pictures (bytes).
 local MOST = 2 ^ 28
--- The shortest time that one of several is seen (s).
-local SHORTEST = 0.02
+-- Browsers show the pictures of an animation that are meant to be seen for up to 10 ms for 100 ms, and many files are made for that: Firefox in image/FrameTimeout.h, Chromium in
+-- platform/graphics/deferred_image_decoder.cc.
+local TOO_SHORT, INSTEAD = 10, 100
+-- The next pictures are fetched for this long ahead (ms), but no more than this many bytes of them, and at least one.
+local AHEAD, MOST_AHEAD = 300, 2 ^ 25
+-- An animation that is later than this (ms) goes on from where it is instead of catching up. It wasn't seen meanwhile, or this computer is too slow for it.
+local LOST = 1000
 
 --: Source = { width = Number, height = Number, count = Number, has_alpha = Boolean, read = Method({ pictures.Wanted, pictures.Shown }, { pictures.Request }) }
 --: extends(pictures.Picture, Source)
@@ -105,19 +110,28 @@ function M.new(picture, all)
 	if inside then whole, part = inside.of, inside.part end
 	local shared = share_of(whole)
 	local large = setmetatable({ part = part, whole = whole, timers = all, viewer = steppeds.viewer({ of = shared.of, share = function() return 1 end, is_far = false }),
-		shared = shared, timer = nil, number = 0, why = nil, scaling = nil, changes = shared.of.changes, steps = nil }, Large)
+		shared = shared, timer = nil, number = 0, ends = nil, lengths = nil, bytes = 0, why = nil, scaling = nil, changes = shared.of.changes, steps = nil }, Large)
 	--: is(large.timer, Optional(timers.Timer))
+	-- ends: when the time of the picture is over, on the clock of the timers; nil: nothing has played yet. bytes: of what is seen of one picture
+	--: is(large.ends, Optional(Number))
+	--: is(large.lengths, Optional(List(Number)))
 	--: is(large.why, Optional(String))
 	--: is(large.scaling, Optional(scalings.Scaling))
 	--: is(large.steps, Optional(scaled.Steps))
 	local of = shared.of
 	-- What draws it asks here, so it's also known then whether the next of several can come.
 	local as = { width = of.width, height = of.height, last = of.last, changes = of.changes, tile = of.tile, look = function(seen, scale, number, is_moving)
-		local pieces, is_all = large.viewer.look(seen, scale, number, is_moving)
+		local pieces, is_all = large.viewer.look(seen, scale, number, is_moving, large:ahead())
 		local parts = {}
 		--: is(parts, List(scaled.Part))
-		for index, piece in ipairs(pieces) do parts[index] = { tile = piece.tile, image = piece.image, at = piece.at, box = piece.box } end
-		large:go_on(pieces[1] and pieces[1].image.length, is_all)
+		large.bytes = 0
+		for index, piece in ipairs(pieces) do
+			large.bytes = large.bytes + piece.image.w * piece.image.h * 4
+			parts[index] = { tile = piece.tile, image = piece.image, at = piece.at, box = piece.box }
+		end
+		local first = pieces[1]
+		if first then large.lengths = first.image.lengths end
+		if is_all then large:go_on() end
 		return parts, is_all
 	end }
 	--: is(as, scaled.Steps)
@@ -146,17 +160,48 @@ function Large:draw(list, w, h, seen, scale)
 		seen = box, scaling = self.scaling })
 end
 
--- The next of several is seen after `length` (s), once all of this one is there.
-function Large:go_on(length, is_all)
-	--: is(length, Optional(Number))
-	--: is(is_all, Boolean)
-	local whole = self.whole
-	if is_all and length and whole.count > 1 and not self.timer then
-		self.timer = self.timers:after(max(SHORTEST, length) * 1000, function()
-			self.timer, self.number = nil, (self.number + 1) % whole.count
-			self.changes:wrote("")
-		end)
+-- How long one of the pictures is seen (ms).
+function Large:length(number)
+	--: is(number, Number)
+	local lengths = self.lengths
+	local ms = (lengths and lengths[number + 1] or 0) * 1000
+	return ms <= TOO_SHORT and INSTEAD or ms
+end
+--: is_function(Large.length, { Large, Number }, { Number })
+
+-- How many of the next pictures are fetched now.
+function Large:ahead()
+	local count, ms = 0, 0
+	if not self.lengths or self.bytes == 0 then return 0 end
+	while count < self.whole.count - 1 and (count == 0 or ms < AHEAD and (count + 1) * self.bytes <= MOST_AHEAD) do
+		count = count + 1
+		ms = ms + self:length((self.number + count) % self.whole.count)
 	end
+	return count
+end
+--: is_function(Large.ahead, { Large }, { Number })
+
+-- Goes on to the picture whose time it is. The times are on a clock that began with the first picture, so one that was late doesn't delay those after it, and those whose time has
+-- passed are left out.
+local function advance(large)
+	--: is(large, Large)
+	local now = large.timers.now
+	local ends = large.ends or now
+	if now - ends > LOST then ends = now end
+	repeat
+		large.number = (large.number + 1) % large.whole.count
+		ends = ends + large:length(large.number)
+	until ends > now
+	large.timer, large.ends = nil, ends
+	large.changes:wrote("")
+end
+
+-- Called when all of the current picture is drawn, so nothing goes on while the window can't be seen.
+function Large:go_on()
+	if self.whole.count < 2 or self.timer or not self.lengths then return end
+	local ends = self.ends
+	local function run() advance(self) end
+	self.timer = ends and self.timers:at(ends, run) or self.timers:after(self:length(self.number), run)
 end
 
 function Large:stop()

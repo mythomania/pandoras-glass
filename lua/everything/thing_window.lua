@@ -409,9 +409,9 @@ function M.open(program, first, saved, told)
 		if look.is_dark() then offer("look_light", function() return look.by("light") end) else offer("look_dark", function() return look.by("dark") end) end
 		if look.said() then offer("look_desktop", function() return look.by(nil) end) end
 		add("marking_opacity", function(context)
-			ask_line(people.marking_opacity and people.marking_opacity.asks or "", ("%g"):format(seen_now().marking_opacity * 100), function(text)
-				local part = tonumber((text:gsub("%s*%%%s*$", "")))
-				if part and part >= 0 and part <= 100 then
+			ask_line(people.marking_opacity and people.marking_opacity.asks or "", tostring(math.floor(seen_now().marking_opacity * 1000 + 0.5) / 10), function(text)
+				local part = attempt(function() return json.read_any((text:gsub("[%s%%]+$", ""))) end)
+				if type(part) == "number" and part >= 0 and part <= 100 then
 					local step, why = look.change_all(function(partial) partial.opacity.marking = part / 100 end)
 					did(step and look_change("“" .. (people.marking_opacity and people.marking_opacity.label or "") .. "”", step) or nil, why)
 				else say("Enter a number from 0 to 100") end
