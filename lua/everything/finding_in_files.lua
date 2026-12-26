@@ -29,8 +29,8 @@ local way = require("everything.way")
 -- code: nil if it's no code.
 --: Language = { name = String, outer = Optional(String), code = Optional(fields.Code) }
 
--- WAITS_MS: after typing, until it's searched. SHOWS_MS: how often more matches are shown. SAID: how much of what was replaced is repeated. MOST_LINE: the most bytes of a line in the list
-local WAITS_MS, SHOWS_MS, SAID, MOST_LINE = 200, 100, 30, 200
+-- WAITS_MS: after typing, until it's searched. SHOWS_MS: how often more matches are shown. SAID: how much of what was replaced is repeated
+local WAITS_MS, SHOWS_MS, SAID = 200, 100, 30
 -- What a person rarely means, unless they say so: the files of Git itself.
 local EXCLUDED = ".git"
 local PROSE = { asciidoc = true, markdown = true, typst = true } --: is(PROSE, Set(String))
@@ -50,15 +50,6 @@ local function counted(count, one, many)
 	return count == 1 and "1 " .. one or count .. " " .. many
 end
 --: is_function(counted, { Number, String, String }, { String })
-local function line_of(content, from)
-	--: is(content, String); is(from, Number)
-	local start = from
-	while start > 0 and from - start < MOST_LINE and content:byte(start) ~= 10 do start = start - 1 end
-	local line = content:sub(start + 1, start + 2 * MOST_LINE):gsub("[\r\n].*$", ""):gsub("^%s+", "")
-	if #line > MOST_LINE then line = line:sub(1, MOST_LINE):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
-	return line
-end
---: is_function(line_of, { String, Number }, { String })
 
 return function(o)
 	--: is(o, Options)
@@ -113,7 +104,7 @@ return function(o)
 			local part = entry.parts[1]
 			if not part then return end
 			part.replacement = with.replaced(own.content, own.match, by)
-			entry.label = by == "" and line_of(own.content, own.match.from) or nil
+			entry.label = by == "" and edit_reviews.line(own.content, own.match.from, own.match.to, own.content:sub(own.match.from + 1, own.match.to)) or nil
 		end
 		--: is_function(put_replacement, { edit_set.EditEntry, Matched, matching.Matching, String }, {})
 		local function show(found, with)

@@ -27,7 +27,8 @@ local M = {}
 --: Level = { rules = ignoring.Rules, from = String, above = String }
 
 -- MOST: matches in all. MOST_BYTES: larger files aren't searched. MOST_RULES: a longer .gitignore isn't one.
-local MOST, MOST_BYTES, MOST_RULES, BEGINS = 5000, 4 * 2 ^ 20, 2 ^ 20, 4096
+-- BEGINS: how much of a file is read to see whether it's a text; one of up to SMALL is read at once.
+local MOST, MOST_BYTES, MOST_RULES, BEGINS, SMALL = 5000, 4 * 2 ^ 20, 2 ^ 20, 4096, 2 ^ 17
 M.MOST = MOST
 
 --: Told = results.Told(results.Part(folders.Entry))
@@ -91,7 +92,12 @@ function M.new(o)
 						if not is_wanted(one, name, now) then continue end
 						if one.is == "folder" and again then
 							out[#out + 1] = folders.subfolder(one.name, again(one, name .. "/", now), { told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
-						else out[#out + 1] = one end
+						elseif one.is == "file" then
+							-- Without list_properties, as no condition here is about any, and asking for them takes as long as reading a small file.
+							local file = one.file
+							local only_read = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, loses_if_changed = file.loses_if_changed, read = file.read, read_part = file.read_part } --: is(only_read, files.File)
+							out[#out + 1] = { is = "file", told_by = one.told_by, name = one.name, file = only_read, is_same_place = one.is_same_place }
+						else continue end
 					end
 					local list_more = nil --: is(list_more, Optional(Function({ Told }, { results.Running })))
 					if more then list_more = function(told_more) return more(hear(told_more, now)) end end
@@ -152,12 +158,19 @@ function M.new(o)
 
 		-- What was read to look for the text is kept until its file is told.
 		local known = weak_map() --: is(known, Map(files.File, Found))
-		local function found_in(content)
-			--: is(content, String)
-			local all, has_more = wanted.matching.find(content, MOST - count)
-			return { path = "", name = "", content = content, matches = all }, has_more
+		local function found_in(content, told)
+			--: is(content, String); is(told, Function({ Found, Boolean }, {}))
+			local step, is_stopped = wanted.matching.begin(content, math.max(0, MOST - count)), false
+			local function go_on()
+				if is_stopped then return end
+				local all, is_cut = step()
+				if all then return told({ path = "", name = "", content = content, matches = all }, is_cut) end
+				o.tools.wake(go_on, 0)
+			end
+			go_on()
+			return { stop = function() is_stopped = true end }
 		end
-		--: is_function(found_in, { String }, { Found, Boolean })
+		--: is_function(found_in, { String, Function({ Found, Boolean }, {}) }, { results.Running })
 		local has_more = false
 		local function read_text(file, _, told)
 			--: is(file, files.File); is(told, results.Told(Optional(results.Content(String))))
@@ -173,13 +186,7 @@ function M.new(o)
 				skipped.unreadable = skipped.unreadable + 1
 				told(results.done(nil))
 			end
-			own.now(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
-				if begun.is ~= "done" then return not_read(begun) end
-				local begins = begun.value
-				if not text_files.is_text(text_files.whole_letters(begins, BEGINS)) then
-					skipped.binary = skipped.binary + 1
-					return told(results.done(nil))
-				end
+			local function read_all()
 				own.now(file.read(function(read)
 					if read.is ~= "done" then return not_read(read) end
 					if not text_files.is_text(read.value) then
@@ -187,22 +194,31 @@ function M.new(o)
 						return told(results.done(nil))
 					end
 					local content = text_files.read(read.value)
-					local one, is_cut = found_in(content)
-					has_more = has_more or is_cut
-					if #one.matches == 0 then return told(results.done(nil)) end
-					count, known[file] = count + #one.matches, one
-					told(results.done(content))
+					own.now(found_in(content, function(one, is_cut)
+						has_more = has_more or is_cut
+						if #one.matches == 0 then return told(results.done(nil)) end
+						count, known[file] = count + #one.matches, one
+						told(results.done(content))
+					end))
 				end))
-			end))
+			end
+			if size <= SMALL then read_all() else
+				own.now(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
+					if begun.is ~= "done" then return not_read(begun) end
+					if text_files.is_text(text_files.whole_letters(begun.value, BEGINS)) then return read_all() end
+					skipped.binary = skipped.binary + 1
+					told(results.done(nil))
+				end))
+			end
 			return own.running
 		end
 		--: is(read_text, file_finding.ReadText)
 
 		-- Texts with unsaved changes come first, also those of files that aren't there any more.
 		local is_changed = {} --: is(is_changed, Set(String))
-		local function add_changed(levels)
-			--: is(levels, List(Level))
-			local paths, out = {}, {} --: is(paths, List(String)); is(out, List(Found))
+		local function add_changed(levels, told)
+			--: is(levels, List(Level)); is(told, Function({}, {}))
+			local paths, names, out = {}, {}, {} --: is(paths, List(String)); is(names, List(String)); is(out, List(Found))
 			for one in pairs(changed) do if one:sub(1, #root + 1) == root .. "/" then paths[#paths + 1] = one end end
 			table.sort(paths)
 			for _, one in ipairs(paths) do
@@ -215,19 +231,30 @@ function M.new(o)
 					is_out = is_out or ignoring.says(exclude, part, not is_last) == true or not wanted.has_hidden and is_hidden
 				end
 				if is_out or #include > 0 and not ignoring.is_in(include, name, false) then continue end
-				local own, is_cut = found_in(changed[one] or "")
-				has_more = has_more or is_cut
-				count = count + #own.matches
-				own.path, own.name = one, name
-				if #own.matches > 0 then out[#out + 1] = own end
+				names[#names + 1] = name
 			end
-			if #out > 0 then add(out) end
+			local function next_(i)
+				--: is(i, Number)
+				local name = names[i]
+				if not name then
+					if #out > 0 then add(out) end
+					return told()
+				end
+				steps.now(found_in(changed[root .. "/" .. name] or "", function(own, is_cut)
+					has_more = has_more or is_cut
+					count = count + #own.matches
+					own.path, own.name = root .. "/" .. name, name
+					if #own.matches > 0 then out[#out + 1] = own end
+					next_(i + 1)
+				end))
+			end
+			--: is_function(next_, { Number }, {})
+			next_(1)
 		end
-		--: is_function(add_changed, { List(Level) }, {})
+		--: is_function(add_changed, { List(Level), Function({}, {}) }, {})
 
 		local function begin(levels)
 			--: is(levels, List(Level))
-			add_changed(levels)
 			local again = without
 			if not again then return end
 			local findable = folder_finding.findable(o.tools, again(o.folder(path), "", levels), read_text)
@@ -277,7 +304,7 @@ function M.new(o)
 				take(1)
 			end
 			--: is(heard, results.Told(results.Part(folder_finding.Found)))
-			steps.now(findable.find(conditions, heard))
+			add_changed(levels, function() steps.now(findable.find(conditions, heard)) end)
 		end
 		--: is_function(begin, { List(Level) }, {})
 		if wanted.has_ignored then begin({}) else rules_above(begin) end

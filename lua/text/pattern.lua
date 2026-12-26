@@ -1,7 +1,9 @@
 -- Regular expressions, for people who look for something in a text. The time grows with the length of the text times that of the pattern, whatever both are: a place that was tried in vain isn't tried again.
 --
 --   pattern.new(source, ignores_case) -> Pattern, or nil and why not
---     pattern.find(text, from) -> Match or nil: the first one that begins at the byte `from` or later. text has to be prepared with pattern.seen, and Matches are about the same places in the original
+--     pattern.find(text, from, most) -> Match or nil: the first one that begins at the byte `from` or later. text has to be prepared with pattern.seen, and Matches are about the same places in the original.
+--       most: about how many steps it may take, one of which is a comparison of a character; nil: any number. Then nil and where to go on mean that it isn't finished. The third result is how many it took. One attempt is never interrupted, but it
+--       ends without a match after MOST_TRIED choices, such as how often something is repeated
 --     pattern.needs: something that occurs in every match, in small letters if it ignores case; or nil
 --   pattern.seen(text, ignores_case) -> the text as `find` wants it. It has as many bytes as before
 --   pattern.is_edge(text, at) -> whether the byte `at` isn't in the middle of a word. pattern.after(text, at) -> where the next character begins
@@ -45,7 +47,7 @@ local MOST_TIMES, MOST_STEPS = 1000, 20000
 --: Node = OneOf(Set_, At, Several, Group, Row, Either)
 -- A step of the program. set: takes one code point. at: a condition. split: to x first, then y. save: where a group begins or ends. jump: to x. match
 --: Step = { is = String, set = Optional(Set_), what = Optional(String), x = Number, y = Number }
---: Pattern = { find = Function({ String, Number }, { Optional(Match) }), needs = Optional(String), groups = Number }
+--: Pattern = { find = Function({ String, Number, Optional(Number) }, { Optional(Match), Optional(Number), Number }), needs = Optional(String), groups = Number }
 
 function M.seen(text, ignores_case)
 	--: is(text, String); is(ignores_case, Boolean)
@@ -412,8 +414,7 @@ local function beginnings(steps)
 end
 --: is_function(beginnings, { List(Step) }, { Optional(String) })
 
--- So many places that were tried in vain are remembered at once.
-local MOST_TRIED = 4000000
+local MOST_TRIED = 1000000
 
 function M.new(source, ignores_case)
 	--: is(source, String); is(ignores_case, Boolean)
@@ -425,24 +426,30 @@ function M.new(source, ignores_case)
 	steps[#steps + 1] = { is = "match", set = nil, what = nil, x = 0, y = 0 }
 	local begins, needs, count = beginnings(steps), needed(node), #steps
 
-	local function find(text, from)
-		--: is(text, String); is(from, Number)
-		-- By place and step, where it split before. That didn't lead to a match, or it would have ended there.
-		local tried, many = {}, 0 --: is(tried, Set(Number))
+	-- By place and step of the text that was searched last, where it split before. That didn't lead to a match, or it would have been forgotten.
+	local tried, many, tried_in, work = {}, 0, "", 0 --: is(tried, Set(Number))
+	local function find(text, from, most)
+		--: is(text, String); is(from, Number); is(most, Optional(Number))
+		if tried_in ~= text then tried, many, tried_in = {}, 0, text end
 		local start = from + 1
+		work = 0
 		while start <= #text + 1 do
+			if most and work > most then return nil, start - 1, work end
 			if begins then
 				local next_ = text:find(begins, start)
-				if not next_ then return nil end
+				if not next_ then break end
 				start = next_
 			end
+			-- Those from before can go, as nothing before the start is looked at any more.
+			if many > MOST_TRIED / 2 then tried, many = {}, 0 end
 			-- What is still to be tried: the step, the place, and how much of `undo` was there.
 			local open_step, open_at, open_undo, top = {}, {}, {}, 0 --: is(open_step, List(Number)); is(open_at, List(Number)); is(open_undo, List(Number))
 			local saved, undo_slot, undo_value, undone = {}, {}, {}, 0 --: is(saved, Map(Number, Number)); is(undo_slot, List(Number)); is(undo_value, List(Number))
 			local pc, at, is_open = 1, start, true
 			while is_open do
 				local step, fails = steps[pc], false
-				if not step then return nil end
+				work = work + 1
+				if not step then return nil, nil, work end
 				local is_, set = step.is, step.set
 				if set then
 					local point, size = point_at(text, at)
@@ -451,7 +458,7 @@ function M.new(source, ignores_case)
 					local key = at * count + pc
 					if tried[key] then fails = true else
 						many = many + 1
-						if many > MOST_TRIED then tried, many = {}, 0 end
+						if many > MOST_TRIED then is_open = false end
 						tried[key] = true
 						top = top + 1
 						open_step[top], open_at[top], open_undo[top] = step.y, at, undone
@@ -474,7 +481,8 @@ function M.new(source, ignores_case)
 						local a, b = saved[i * 2] or -1, saved[i * 2 + 1] or -1
 						if a > 0 and b >= a then found[i] = { from = a - 1, to = b - 1 } end
 					end
-					return { from = start - 1, to = at - 1, groups = found }
+					tried, many = {}, 0
+					return { from = start - 1, to = at - 1, groups = found }, nil, work
 				end
 				if fails then
 					if top == 0 then is_open = false else
@@ -491,9 +499,10 @@ function M.new(source, ignores_case)
 			local _, size = point_at(text, start)
 			start = start + max(1, size)
 		end
-		return nil
+		tried, many, tried_in = {}, 0, ""
+		return nil, nil, work
 	end
-	--: is_function(find, { String, Number }, { Optional(Match) })
+	--: is_function(find, { String, Number, Optional(Number) }, { Optional(Match), Optional(Number), Number })
 	return { find = find, needs = needs ~= "" and needs or nil, groups = groups }, nil
 end
 --: is_function(M.new, { String, Boolean }, { Optional(Pattern), Optional(String) })

@@ -4,15 +4,20 @@
 --     text; is_case: capitals matter; is_word: only whole words; is_pattern: text is a regular expression (text.pattern)
 --   own.conditions: what holds for the text of anything that has a match (finding.property), so that an index can say where to look. {} if nothing is known. It can hold for texts without a match
 --   own.find(content, most) -> the matches, at most that many, in order; and whether there are more. Empty ones are left out
+--   own.begin(content, most) -> step: the same in parts of a few ms, as an expression can take long. step() -> nil as long as it isn't finished, and then what find returns
 --   own.replaced(content, match, by) -> what the match becomes. In a regular expression, `by` can have $1 to $99 for groups, $& for the whole match, $$ for $, and \n and \t
 local pattern = require("text.pattern")
 local property = require("finding.property")
 
 local M = {}
 
+-- How much an expression does in one part (text.pattern).
+local STEPS = 100000
+
 --: extends(pattern.Match, pattern.Span)
 --: Sought = { text = String, is_case = Boolean, is_word = Boolean, is_pattern = Boolean }
---: Matching = { conditions = List(property.Condition), find = Function({ String, Number }, { List(pattern.Match), Boolean }), replaced = Function({ String, pattern.Match, String }, { String }) }
+--: Step = Function({}, { Optional(List(pattern.Match)), Boolean })
+--: Matching = { begin = Function({ String, Number }, { Step }), conditions = List(property.Condition), find = Function({ String, Number }, { List(pattern.Match), Boolean }), replaced = Function({ String, pattern.Match, String }, { String }) }
 
 function M.new(sought)
 	--: is(sought, Sought)
@@ -30,27 +35,45 @@ function M.new(sought)
 
 	local function next_match(text, from)
 		--: is(text, String); is(from, Number)
-		if expression then return expression.find(text, from) end
+		if expression then return expression.find(text, from, STEPS) end
 		local a, b = text:find(seen_text, from + 1, true)
-		return a and b and { from = a - 1, to = b, groups = {} } or nil
+		return a and b and { from = a - 1, to = b, groups = {} } or nil, nil, 0
 	end
-	--: is_function(next_match, { String, Number }, { Optional(pattern.Match) })
+	--: is_function(next_match, { String, Number }, { Optional(pattern.Match), Optional(Number), Number })
+	local function begin(content, most)
+		--: is(content, String); is(most, Number)
+		local out, at, text = {}, 0, pattern.seen(content, ignores_case) --: is(out, List(pattern.Match))
+		if needs and not text:find(expression and needs or seen_text, 1, true) then return function() return out, false end end
+		return function()
+			local work = 0
+			while work < STEPS do
+				if at > #text then return out, false end
+				local one, goes_on, took = next_match(text, at)
+				-- Of a plain text this is only what a match costs besides looking for it.
+				work = work + took + 100
+				if goes_on then
+					at = goes_on
+					return nil, false
+				end
+				if not one then return out, false end
+				local is_whole = not sought.is_word or pattern.is_edge(text, one.from) and pattern.is_edge(text, one.to)
+				if one.to > one.from and is_whole then
+					if #out >= most then return out, true end
+					out[#out + 1] = one
+					at = one.to
+				else at = pattern.after(text, one.from) end
+			end
+			return nil, false
+		end
+	end
+	--: is_function(begin, { String, Number }, { Step })
 	local function find(content, most)
 		--: is(content, String); is(most, Number)
-		local out, at = {}, 0 --: is(out, List(pattern.Match))
-		local text = pattern.seen(content, ignores_case)
-		if needs and not text:find(expression and needs or seen_text, 1, true) then return out, false end
-		while at <= #text do
-			local one = next_match(text, at)
-			if not one then break end
-			local is_whole = not sought.is_word or pattern.is_edge(text, one.from) and pattern.is_edge(text, one.to)
-			if one.to > one.from and is_whole then
-				if #out >= most then return out, true end
-				out[#out + 1] = one
-				at = one.to
-			else at = pattern.after(text, one.from) end
+		local step = begin(content, most)
+		while true do
+			local all, has_more = step()
+			if all then return all, has_more end
 		end
-		return out, false
 	end
 	--: is_function(find, { String, Number }, { List(pattern.Match), Boolean })
 	local function replaced(content, match, by)
@@ -86,7 +109,7 @@ function M.new(sought)
 		return table.concat(out)
 	end
 	--: is_function(replaced, { String, pattern.Match, String }, { String })
-	return { conditions = conditions, find = find, replaced = replaced }, nil
+	return { begin = begin, conditions = conditions, find = find, replaced = replaced }, nil
 end
 --: is_function(M.new, { Sought }, { Optional(Matching), Optional(String) })
 
