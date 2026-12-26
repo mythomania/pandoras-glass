@@ -99,6 +99,7 @@ local stores = require("linux.stores")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local places = require("window.places")
+local tagged = require("wayland.tagged")
 local window = require("wayland.window")
 local windows = require("window.window")
 
@@ -297,11 +298,26 @@ return function(opts)
 	end
 	--: is_function(connect_compositor, {}, { Optional(sockets.Socket), Optional(String) })
 
+	-- Whether GNOME's extension for that runs.
+	local function pins_by_tags()
+		local bus, is_there, is_answered = session_bus(), false, false
+		if not bus then return false end
+		local asked = { dbus_value.text(tagged.BUS_NAME) } --: is(asked, List(dbus_value.Value))
+		bus:call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", asked, function(reply)
+			--: is(reply, dbus.Reply)
+			is_answered, is_there = true, reply.ok and dbus_value.as_flag(reply.body[1]) == true
+		end)
+		bus:pump_until(function() return is_answered end, BUS_MS)
+		bus:close()
+		return is_there
+	end
+	--: is_function(pins_by_tags, {}, { Boolean })
+
 	local function problem_with_window(where)
 		--: is(where, places.Where)
 		local connection, err = connect_compositor()
 		if not connection then return err or "no Wayland compositor" end
-		return window.problem_with(connection, descriptor.close, where)
+		return window.problem_with(connection, descriptor.close, pins_by_tags, where)
 	end
 	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
@@ -316,7 +332,7 @@ return function(opts)
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
-			app_id = opts.app_id, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			app_id = opts.app_id, reads_tags = pins_by_tags, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
 					local t, why = compose.load()

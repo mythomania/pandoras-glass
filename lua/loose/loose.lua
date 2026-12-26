@@ -241,7 +241,7 @@ return function(o)
 			return nil
 		end
 		opened, win = new, new.copy
-		return { close = function() if not is_closed then new.close() end end, put = new.put, copy = new.copy, set_title = new.set_title }
+		return { close = function() if not is_closed then new.close() end end, put = new.put, copy = new.copy, set_title = new.set_title, size = new.size, forget = new.forget }
 	end
 	--: is_function(show_one, { holding.View }, { Optional(windows.Opened) })
 
