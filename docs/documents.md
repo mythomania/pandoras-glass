@@ -79,11 +79,22 @@ Built: the interface and what is behind it; the control in a window for looking,
 
 | | the end | sorting and filtering |
 |---|---|---|
-| **SQLite** | without reading what is between: the last 200 by key take 2 ms, most of which is starting the program, and by `OFFSET` 11 [T] | in SQL. A text that isn't ASCII is folded otherwise here than there, so SQL gives such rows as candidates, and `property.fits` decides. The answer is the same as everywhere |
+| **SQLite** | without reading what is between: the last 40 by key of a million take 1 ms, and the first question 3 ms, with starting the process [T] | in SQL. A text that isn't ASCII is folded otherwise here than there, so SQL gives such rows as candidates, and `property.fits` decides. The answer is the same as everywhere. A million rows are sorted in 1.5 s, and searched for a text in all their columns in 7 [T] |
 | **CSV** | needs one pass over the file: whether a line end is one depends on all quotation marks before it. The first rows are there at once, the pass goes on beside it (58 MB: 0.5 s in plain Lua [T]), and leaves where each 64th row begins. The file needn't fit into memory | by going through it once, in slices (`tables/walked.lua`) |
 | **xlsx** | needs one unpacking of that sheet, as deflate only goes forward; not of the others | the same |
 
 A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't read further, and says so. A Table shows the file as it was when it was opened.
+
+### A database of somebody else
+
+SQLite is C, and the file can come from anybody. So it's opened by the `librows.so` that comes with the program, in a process that is locked in (`apart/database.lua`, `tables/sqlite_apart.lua`): it reaches the file and what SQLite keeps beside it, and no network. No `sqlite3` has to be installed.
+
+- **Looking can't write.** The kernel doesn't let that process, and it's opened only for reading. A change has a process of its own, which gets the directory, as SQLite makes a journal there, and ends with it.
+- **What the file brings** can't do anything outside of it: no function that does is there, SQLite is built with `trusted_schema` off, and extensions can't be loaded. A trigger that wants more makes the change fail, and nothing of it is written. A view that asks for a function that isn't there can't be opened, and says so; the other tables can. [T]
+- **Two lanes:** what somebody who moves through a table waits for, and what can go through all rows, such as counting and sorting. Each has a process, which ends 5 s after its last question. SQLite can't be told anything while it works, so stopping ends the process. [T]
+- **A write-ahead log** needs files beside the database even for reading. If another program has it open, they are there. If nobody has, it's read without them; if there's a log that a stopped program has left, with it. Nothing is written in either case. [T] If a program begins meanwhile, a new process is started, once, and then it's "not now".
+- **Not there:** tables of the modules FTS3, FTS4 and R*Tree, which our SQLite is built without; they say so when they are opened. The content of more than 16 KB of bytes: only their size is read, and such a cell can be replaced, but not copied. After a program was stopped in the middle of a change without a write-ahead log, only one that may write can take that back, so it's said, and not done by looking. Encrypted databases. On Windows nothing can lock a process in yet, so databases don't open there.
+- Foreign keys are kept while something is changed, as the database says so: a row that others belong to can't be removed, or they go with it.
 
 ### Changing: beside the table, until Ctrl+S
 
@@ -97,12 +108,16 @@ Tables.change(changes, told)         -- all or nothing; tells how rows are calle
 ```
 
 - **If somebody else has changed the file or the database,** the rows that are still as they were seen don't mind. For those that aren't, nothing at all is written, both values are shown, and one chooses.
+  All that was seen of a row is compared, not only the cells that were changed. Where a key says only where a row is (CSV, sheets), the row is looked for by what was in it, so a line that somebody put before it isn't a conflict.
+- **What isn't saved is seen:** a bar beside the row, a corner in the cell, a line through a row that will be removed; it stays there until it's saved. The bar and the corner have another color where somebody else has written.
+- **A loss is known soon after the change that brings it,** and said from then on (`changed.lost`). If saving finds one that hasn't been said, it says it and writes nothing; done again, it writes.
+- **Who writes needn't be this.** The control gives what is typed to `tables.Writes`: these cells, these rows, each call one step to undo. `changed:writes()` is one; a file of JSON has its own.
 - **A database: the same.** All changes of all its tables are one transaction on Ctrl+S. Until then nothing is locked and nobody else sees anything of it. DB Browser for SQLite works that way for the person, too, but inside an open transaction
   ([R](https://github.com/sqlitebrowser/sqlitebrowser/wiki/Transactions)), which keeps other programs from writing [M]. Undo after Ctrl+S makes the opposite change, which again waits for Ctrl+S.
 - **What a cell can't hold is refused while typing,** with the reason beside it: a formula that other cells share, a calculated column, a value of another kind. What a database refuses by itself, such as a number that is there already, is only known on Ctrl+S.
 - **Rows of a sheet can't be removed or put in between,** as formulas would have to change with them; they can be emptied, and new ones go to the end. CSV and SQLite can.
 
-**Formulas.** The last result is shown, and its source in the cell while that is edited. After a change, all results of the workbook are marked as perhaps old: which ones depend on it isn't known without calculating.
+**Formulas.** The last result is shown, and its source in the cell while that is edited. After a change, all results of the workbook are pale and slanted, as they may be old: which ones depend on it isn't known without calculating.
 In the file they have to go. If they stay beside the request to calculate all again (`fullCalcOnLoad`), LibreOffice 26.8 shows the old ones as if they were right; without them it calculates. [T] So `xlsx` stays as it is there, and from the first change on
 it's said under the name: "Saving removes 214 results until Excel or LibreOffice has opened the file". A formula without a result is shown as its source, pale.
 
@@ -121,9 +136,10 @@ chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one 
 
 - **Drawing.** In a window, the cells in sight are one drawing, and only what is typed into or has a thing in it is an element. Glide had an element for each: "Once you need to load/unload hundreds of DOM elements per frame nothing can save you"
   ([R](https://github.com/glideapps/glide-data-grid)). In a page it's a `table` with the rows and columns around what is in sight.
-- **Scrolling** holds on to a row and a column. All rows have one height, a line of text. The thumb goes by the part of the whole that the source says. A browser can't show an element higher than about 33 million pixels, and those who recalculated the scroll
+- **Scrolling** holds on to a row and a column. Rows can differ in height (`rows.ht`, wrapped texts), and nobody goes through those before to know where one is: heights are only added up for the up to 800 rows that are here, and where these are in the whole is
+  a part of the whole, by rows, as the source says. So a jump is as quick as with one height, and the thumb is off by as much as the rows before differ. A wrapped text is as high as its lines in the width that its column has; that is only measured for rows that are here. The thumb goes by the part of the whole that the source says. A browser can't show an element higher than about 33 million pixels, and those who recalculated the scroll
   position beyond that write "it will never feel natural" ([R](https://deephaven.io/blog/2022/01/24/displaying-a-quadrillion-rows/)). So a page of more than 500,000 rows has a bar of ours. *Not tried.*
-- **Too long for its cell:** it goes on over empty cells beside it, as titles in sheets rely on that; else it's cut, and the active cell shows all of it.
+- **Too long for its cell:** a text goes on over empty cells beside it, as titles in sheets rely on that; else it's cut. A number or a date is never cut, as a part of it is another one: it shows as "####", or with fewer digits behind the point where a sheet doesn't say how it's to be written, as spreadsheets do. The active cell shows all of it.
 - **Widths** are those that the file says, or by the names and the first rows read, up to 40 letters. A column gets wider if what comes needs it, as a number that is cut is another number, and never narrower by itself. By hand at the edge of a column's name; a double click fits it to what is in sight. They belong to the window, not to the file.
 - **Staying in sight:** the names of the columns, and what the sheet says. "Keep in sight" does it for all above and before the active cell. If that takes more than half of the window, it scrolls along.
 - **Chosen** are areas, each from one row and column to another, so a million rows are as quick as one. Sorting or filtering leaves only the active cell chosen, as the same area would have other rows in it.
@@ -148,8 +164,11 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
+What is copied and pasted in the same table stays the kind that it was. *Not built:* HTML, and our own form for other windows; so between two windows what looks like a number is one.
 
-**Screen readers** get it as the table that lists are for Orca already, with each cell's column, row, value, whether it's a formula, chosen, or can't be changed. Cells aren't made for that. If nobody knows yet how many rows there are, it says that (`aria-rowcount="-1"`).
+**Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
+
+**Screen readers** get it as the table that lists are for Orca already, with each cell's column, row, text, whether it's chosen, and what isn't saved about it (`controls.Cells`). Cells aren't made for that; those that are here are asked for when a reader wants them. If nobody knows yet how many rows there are, it says that (`aria-rowcount="-1"`). *Not there:* whether a cell is a formula or can't be changed. *Not tried* with a real reader, only as AT-SPI answers.
 
 ### Between the tables of a file
 
@@ -164,7 +183,7 @@ chosen; what is larger than the table adds rows if it can, and else says so and 
 Shown: formats of numbers (digits, thousands, percent, currencies, dates, negative ones), colors of the ground and the letters, bold, slanted, the edge it stands at, merged cells, widths, hidden rows and columns (as a line where they are; they can be shown), what stays in sight.
 A dark look keeps a cell's own color and picks letters that can be read on it.
 
-**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes, heights of rows; groups that fold; fractions as such. They stay in the
+**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes of letters; groups that fold; fractions as such. They stay in the
 file untouched. Also not there: adding, removing and moving columns, joining tables, sums by group in the window.
 
 ### Small, in a folder
@@ -554,7 +573,7 @@ the system's fixed-width letters. These are settings by type, thing and spot, as
 
 Documents come from strangers, so LibreOffice and language servers only start as programs that are shut in (`program.is_shut_in`, linux.commands): no network, and only the files that they are given.
 Whoever needs more hands it in: a place in the `call` of a language server. What LibreOffice does with links to elsewhere depends on its version: 26.8 follows none when it converts, whether shut in or not. pandoc is always run with
-`--sandbox`, sqlite3 with `-safe`.
+`--sandbox`.
 
 ## Not built
 

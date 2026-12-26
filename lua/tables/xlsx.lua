@@ -33,7 +33,7 @@ local M = {}
 -- Where a cell is in a text, from its first byte to its last. shared: the text that isn't known yet.
 --: Cell = { column = Number, from = Number, to = Number, look = Number, value = Value, is_shared = Boolean, shared = Optional(Number) }
 -- A row in a text: from: its tag, inner: behind that, to: its last byte. is_single: it has no end tag
---: Line = { from = Number, inner = Number, to = Number, number = Number, is_single = Boolean, is_hidden = Boolean }
+--: Line = { from = Number, inner = Number, to = Number, number = Number, is_single = Boolean, is_hidden = Boolean, points = Optional(Number), is_high_fixed = Boolean }
 
 local KINDS = { "text", "number", "boolean", "nothing", "moment", "formula" } --: is(KINDS, List(tables.Kind))
 local DAY = 86400
@@ -141,7 +141,7 @@ local function next_line(text, at, last)
 		if not ends then return nil end
 		to = ends
 	end
-	return { from = from, inner = tag_to + 1, to = to, number = tonumber(inner:match('%sr=["\'](%d+)') or "") or last + 1, is_single = is_single, is_hidden = inner:find('%shidden=["\'][1t]') ~= nil }
+	return { from = from, inner = tag_to + 1, to = to, number = tonumber(inner:match('%sr=["\'](%d+)') or "") or last + 1, is_single = is_single, is_hidden = inner:find('%shidden=["\'][1t]') ~= nil, points = tonumber(inner:match('%sht=["\']([%d%.]+)') or ""), is_high_fixed = inner:find('%scustomHeight=["\'][1t]') ~= nil }
 end
 --: is_function(next_line, { String, Number, Number }, { Optional(Line) })
 
@@ -213,13 +213,13 @@ local function look_of(book, cell)
 	local value = cell.value
 	if type(value) == "table" then if value.is == "formula" then value = tables.given(value.result) else code = own.code end end
 	local text, ink = number_format.write(code or "", value)
-	if not text then return seen end
-	return { text = text, fill = seen.fill, ink = ink or seen.ink, is_bold = seen.is_bold, is_slanted = seen.is_slanted, align = seen.align }
+	return { text = text, format = code, fill = seen.fill, ink = ink or seen.ink, is_bold = seen.is_bold, is_slanted = seen.is_slanted, align = seen.align, upright = seen.upright, is_wrapped = seen.is_wrapped }
 end
 --: is_function(look_of, { Book, Cell }, { tables.Look })
 
-local function row_of(book, cells, line)
-	--: is(book, Book); is(cells, List(Cell)); is(line, Line)
+-- usual: how high rows are of which nothing is said, in points
+local function row_of(book, cells, line, usual)
+	--: is(book, Book); is(cells, List(Cell)); is(line, Line); is(usual, Number)
 	local values, looks, last, has_looks = {}, {}, 0, false
 	--: is(values, List(Value)); is(looks, List(tables.Look))
 	for _, one in ipairs(cells) do
@@ -235,9 +235,9 @@ local function row_of(book, cells, line)
 			values[one.column], looks[one.column] = one.value, look
 		end
 	end
-	return { key = ("%d"):format(line.number), number = line.number, values = values, looks = has_looks and looks or nil, is_hidden = line.is_hidden or nil }
+	return { key = ("%d"):format(line.number), number = line.number, values = values, looks = has_looks and looks or nil, is_hidden = line.is_hidden or nil, high = line.points and math.max(0.1, line.points / usual), is_high_fixed = line.is_high_fixed or nil }
 end
---: is_function(row_of, { Book, List(Cell), Line }, { tables.Row })
+--: is_function(row_of, { Book, List(Cell), Line, Number }, { tables.Row })
 
 -- 18.8.27: colors by number, of which the first eight are there twice.
 local INDEXED = "000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF 800000 008000 000080 808000 800080 008080 C0C0C0 808080 9999FF 993366 FFFFCC CCFFFF 660066 FF8080 0066CC CCCCFF " ..
@@ -302,10 +302,10 @@ local function read_looks(book, styles, theme)
 		local ink = font and color_of(tags.child(font, "color"), themes) or nil
 		-- Black is what nobody has chosen, and has to be seen on a dark ground, too.
 		if ink == 0xff000000 and not own_fill then ink = nil end
-		local align = alignment and tags.attribute(alignment, "horizontal")
-		local seen = { text = nil, fill = own_fill, ink = ink, is_bold = font and is_on(font, "b") or nil, is_slanted = font and is_on(font, "i") or nil, align = align == "left" and "start" or (align == "center" or align == "centerContinuous") and "middle" or align == "right" and "end" or nil }
+		local align, upright, wraps = alignment and tags.attribute(alignment, "horizontal"), alignment and tags.attribute(alignment, "vertical"), alignment and tags.attribute(alignment, "wrapText")
+		local seen = { text = nil, fill = own_fill, ink = ink, is_bold = font and is_on(font, "b") or nil, is_slanted = font and is_on(font, "i") or nil, align = align == "left" and "start" or (align == "center" or align == "centerContinuous") and "middle" or align == "right" and "end" or nil, upright = upright == "top" and "top" or (upright == "center" or upright == "justify" or upright == "distributed") and "middle" or nil, is_wrapped = (wraps == "1" or wraps == "true") or nil }
 		--: is(seen, tables.Look)
-		if not own_fill and not ink and not seen.is_bold and not seen.is_slanted and not seen.align then seen = PLAIN end
+		if not own_fill and not ink and not seen.is_bold and not seen.is_slanted and not seen.align and not seen.upright and not seen.is_wrapped then seen = PLAIN end
 		book.looks[i - 1] = { code = code, is_moment = code ~= nil and number_format.is_moment(code), seen = seen }
 	end
 end
@@ -516,6 +516,8 @@ local function read_between(tools, book, held, first, last, told)
 			local trouble = held.trouble
 			if trouble and held.count < last then return told(trouble) end
 			if first > held.count then return told(results.done(nil)) end
+			-- 18.3.1.81
+			local usual = math.max(1, tonumber(held.before:match('<sheetFormatPr[^>]-%sdefaultRowHeight="([%d%.]+)"') or "") or 15)
 			local function make(is_again)
 				--: is(is_again, Boolean)
 				local rows, most, mark = {}, 0, held.marks[math.floor((first - 1) / BLOCK) + 1]
@@ -532,7 +534,7 @@ local function read_between(tools, book, held, first, last, told)
 							for number = next_number, line.number - 1 do rows[#rows + 1] = { key = ("%d"):format(number), number = number, values = {} } end
 							local cells = cells_of(book, text, line)
 							for _, one in ipairs(cells) do most = math.max(most, one.shared or 0) end
-							rows[#rows + 1] = row_of(book, cells, line)
+							rows[#rows + 1] = row_of(book, cells, line, usual)
 							next_number = line.number + 1
 						end
 					else piece, at = piece + 1, 1 end
@@ -645,7 +647,7 @@ local function table_of(tools, book, sheet, held, first_rows, has_names)
 		local number = tonumber(key)
 		return number and number - skipped or nil
 	end } })
-	local result = { name = sheet.name, columns = columns, kinds = KINDS, adds = "at the end", removes = false, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = function(told)
+	local result = { name = sheet.name, columns = columns, kinds = KINDS, adds = "at the end", removes = false, are_keys_places = true, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = function(told)
 		--: is(told, results.Told(tables.Shape))
 		tools.wake(function()
 			held.ensure(function() return false end, function()
@@ -767,7 +769,9 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 	for _, row in ipairs(changes.changed) do
 		local own = of(tonumber(row.key) or 0)
 		for _, cell in ipairs(row.cells) do
-			own.was[#own.was + 1], own.new[cell.column] = cell, cell.value
+			own.was[#own.was + 1] = cell
+			if tables.same(cell.value, cell.was) then continue end
+			own.new[cell.column] = cell.value
 			local problem = tables.problem_of(sheet.name, KINDS, { cell.value })
 			if problem then return fail(results.failed(problem)) end
 		end
@@ -1027,8 +1031,10 @@ function M.tables(options)
 		--: is(all, List(tables.Changes)); is(told, results.Told(List(results.Loss)))
 		if #all == 0 then return results.later(tools, told, results.done({})) end
 		local steps, count = results.steps(), 0
-		tools.wake(function()
+		local function ask(is_again)
+			--: is(is_again, Boolean)
 			book_of(steps, told, function(book)
+				count = 0
 				local function go(i)
 					--: is(i, Number)
 					local sheet = book.sheets[i]
@@ -1039,7 +1045,12 @@ function M.tables(options)
 						return told(results.done(losses))
 					end
 					steps.now(book.archive.read(sheet.path, function(read)
-						if read.is ~= "done" then return told(read) end
+						if read.is ~= "done" then
+							-- Somebody has written the file since it was opened.
+							known = nil
+							if read.is == "stopped" or is_again then return told(read) end
+							return ask(true)
+						end
 						local _, found = read.value:gsub("<[%w_]*:?f[%s/>]", "")
 						count = count + found
 						go(i + 1)
@@ -1048,7 +1059,9 @@ function M.tables(options)
 				--: is_function(go, { Number }, {})
 				go(1)
 			end)
-		end, tools.now_ms())
+		end
+		--: is_function(ask, { Boolean }, {})
+		tools.wake(function() ask(false) end, tools.now_ms())
 		return steps.running
 	end, add_table = nil }
 end

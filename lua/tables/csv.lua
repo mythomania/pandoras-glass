@@ -316,7 +316,7 @@ local function make(tools, held, name, first, seen)
 		return make(tools, held, name, first, new)
 	end
 	--: is_function(again, { Seen }, { tables.Table })
-	local result = { name = name, columns = columns, kinds = KINDS, adds = "anywhere", removes = true, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = nil, is_first_row_names = seen.has_names,
+	local result = { name = name, columns = columns, kinds = KINDS, adds = "anywhere", removes = true, are_keys_places = true, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = nil, is_first_row_names = seen.has_names,
 		first_row_as_names = function(are_names, told)
 			--: is(told, results.Told(tables.Table))
 			return results.later(tools, told, results.done(again({ has_names = are_names, reads = {} })))
@@ -450,6 +450,7 @@ local function change(tools, look, options, changes, told)
 					return nil
 				end
 				for _, cell in ipairs(own.cells) do
+					if tables.text(cell.value) == tables.text(cell.was) then continue end
 					for k = #new + 1, cell.column do new[k] = "" end
 					local field = line.fields[cell.column]
 					new[cell.column] = written(cell.value, separator, field ~= nil and field.is_quoted)
