@@ -33,7 +33,7 @@ local M = {}
 --: Trouble = OneOf(Failed, NotNow, Unclear, Stopped)
 --: function Result(T) return OneOf(Done(T), Failed, NotNow, Unclear, Stopped) end
 --: function Told(T) return Function({ Result(T) }, {}) end
---: Progress = { done = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions") }
+--: Progress = { done = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions", "pictures", "seconds") }
 --: HearProgress = Function({ Progress }, {})
 --: Running = { stop = Function({}, {}), follow_progress = Optional(Function({ HearProgress }, {})) }
 --: Loss = { what = String, why = String }
