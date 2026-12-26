@@ -243,6 +243,12 @@ local function look_inside(options, archive_file, listing)
 		changes = changes + 1
 		came_at[path] = changes
 	end
+	-- The archive as it was at first is part of it, as the counting begins anew when somebody looks into it again.
+	local at_first = archive_file.version or ("%.0f %.9f"):format(archive_file.size_bytes or 0, archive_file.changed_at_unix_seconds or 0)
+	local function told_by(version)
+		--: is(version, Number)
+		return ("%s %.0f"):format(at_first, version)
+	end
 	-- What has this path, if it's still what was told.
 	local function still(path, version)
 		--: is(path, String)
@@ -252,6 +258,19 @@ local function look_inside(options, archive_file, listing)
 		return nil, name_of(path) .. " was changed since"
 	end
 	--: is_function(still, { String, Number }, { Optional(Item), Optional(String) })
+	-- Why it isn't the folder that was told. version: nil for the outermost, which there is always
+	local function problem_of_folder(path, version)
+		--: is(path, String)
+		--: is(version, Optional(Number))
+		if not version then return nil end
+		if not now.is_folder[path] then return name_of(path) .. " isn't there any more" end
+		if (came_at[path] or 0) ~= version then return name_of(path) .. " was changed since" end
+		return nil
+	end
+	--: is_function(problem_of_folder, { String, Optional(Number) }, { Optional(String) })
+	-- By which each that was given out is known again. None for the outermost.
+	local folder_versions = weak_map() --: is(folder_versions, Map(folders.Folder, Number))
+	local file_versions = weak_map() --: is(file_versions, Map(files.File, Number))
 
 	-- After the file was replaced by `new`.
 	local function take_over(steps, new, fail, next_)
@@ -344,15 +363,16 @@ local function look_inside(options, archive_file, listing)
 		--: is(path, String)
 		return now.found[path] ~= nil or now.is_folder[path] ~= nil
 	end
-	-- Why nothing can be put there, or nil. path: of a folder
-	local function problem_of(path, name)
-		--: is(path, String); is(name, String)
+	-- Why nothing can be put there, or nil. path, version: of a folder
+	local function problem_of(path, version, name)
+		--: is(path, String); is(version, Optional(Number)); is(name, String)
 		local full = path == "" and name or path .. "/" .. name
-		if path ~= "" and not now.is_folder[path] then return name_of(path) .. " isn't there any more" end
+		local problem = problem_of_folder(path, version)
+		if problem then return problem end
 		if is_there(full) then return "there is something called " .. name .. " already" end
 		return nil
 	end
-	--: is_function(problem_of, { String, String }, { Optional(String) })
+	--: is_function(problem_of, { String, Optional(Number), String }, { Optional(String) })
 
 	-- begin() -> the items that stay, or nil and why not
 	local function writing_into(begin, new, fail_told, next_)
@@ -515,6 +535,7 @@ local function look_inside(options, archive_file, listing)
 				end, told, function() told(results.done(changed())) end)
 			end
 		end
+		file_versions[file] = version
 		return places.file(path, file)
 	end
 	--: is_function(own.file, { String, Item, Latest }, { files.File })
@@ -536,46 +557,48 @@ local function look_inside(options, archive_file, listing)
 	end
 	--: is_function(removing, { String, Latest }, { Optional(Function({ results.Told(Nothing) }, { Running })) })
 
-	-- version: nil for a folder, which goes with all that is in it
-	local function rename(path, version, to_folder, to_name, told, next_)
+	-- is_folder: it goes with all that is in it. version: of what was told. to_version: of the folder that it's put into, or nil if that's the outermost or whichever it's in
+	local function rename(path, is_folder, version, to_folder, to_version, to_name, told, next_)
 		--: is(path, String)
-		--: is(version, Optional(Number))
+		--: is(is_folder, Boolean)
+		--: is(version, Number)
 		--: is(to_folder, Optional(String))
+		--: is(to_version, Optional(Number))
 		--: is(to_name, String)
 		--: is(told, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ String }, {}))
 		local to = to_folder == "" and to_name or (to_folder or "") .. "/" .. to_name
 		return change(function()
-			local problem = folders.problem_of_name(to_name) or not to_folder and "that folder isn't in this archive" or problem_of(to_folder or "", to_name)
+			local problem = folders.problem_of_name(to_name) or not to_folder and "that folder isn't in this archive" or problem_of(to_folder or "", to_version, to_name)
 			if problem then return nil, nil, problem end
-			if version then
-				local there, why = still(path, version)
-				if not there then return nil, nil, why end
-			elseif not now.is_folder[path] then return nil, nil, name_of(path) .. " isn't there any more" end
-			if not version and to:sub(1, #path + 1) == path .. "/" then return nil, nil, name_of(path) .. " can't be put into itself" end
+			local there, why = nil, problem_of_folder(path, version)
+			--: is(there, Optional(Item)); is(why, Optional(String))
+			if not is_folder then there, why = still(path, version) end
+			if why then return nil, nil, why end
+			if is_folder and to:sub(1, #path + 1) == path .. "/" then return nil, nil, name_of(path) .. " can't be put into itself" end
 			local kept = all_kept(nil)
 			for _, one in ipairs(kept) do
 				local clean = M.clean(one.item.path)
-				if clean == path then one.path = to elseif clean and not version and clean:sub(1, #path + 1) == path .. "/" then one.path = to .. clean:sub(#path + 1) end
+				if clean == path then one.path = to elseif clean and is_folder and clean:sub(1, #path + 1) == path .. "/" then one.path = to .. clean:sub(#path + 1) end
 			end
 			return kept, nil, nil
 		end, told, function()
 			places.renamed(path, to)
-			for there in pairs(now.found) do if there == to or there:sub(1, #to + 1) == to .. "/" then came(there) end end
+			for _, all in ipairs({ now.found, now.is_folder }) do for there in pairs(all) do if there == to or there:sub(1, #to + 1) == to .. "/" then came(there) end end end
 			next_(to)
 		end)
 	end
-	--: is_function(rename, { String, Optional(Number), Optional(String), String, Function({ results.Trouble }, {}), Function({ String }, {}) }, { Running })
+	--: is_function(rename, { String, Boolean, Number, Optional(String), Optional(Number), String, Function({ results.Trouble }, {}), Function({ String }, {}) }, { Running })
 
 	function own.placed(path, item)
 		--: is(path, String)
 		--: is(item, Item)
 		local latest = { version = came_at[path] or 0 } --: is(latest, Latest)
 		local file, count, kept_without = own.file(path, item, latest), count_places(item), without(path, latest)
-		local placed = { is = "file", name = name_of(path), file = file, is_same_place = places_of.never, count_places = count, remove = removing(path, latest) } --: is(placed, folders.PlacedFile)
+		local placed = { is = "file", told_by = told_by(latest.version), name = name_of(path), file = file, is_same_place = places_of.never, count_places = count, remove = removing(path, latest) } --: is(placed, folders.PlacedFile)
 		if can_change then
-			placed.rename = function(to, told) return rename(path, latest.version, above(path), to, told, function(there) told(results.done(placed_there(there))) end) end
-			placed.move_to = function(place, told) return rename(path, latest.version, places.path_of(place.folder), place.name, told, function(there) told(results.done(placed_there(there))) end) end
+			placed.rename = function(to, told) return rename(path, false, latest.version, above(path), nil, to, told, function(there) told(results.done(placed_there(there))) end) end
+			placed.move_to = function(place, told) return rename(path, false, latest.version, places.path_of(place.folder), folder_versions[place.folder], place.name, told, function(there) told(results.done(placed_there(there))) end) end
 			if count > 1 then
 				placed.make_separate = function(told)
 					local steps = results.steps_with_progress()
@@ -599,12 +622,13 @@ local function look_inside(options, archive_file, listing)
 
 	function own.subfolder(path)
 		--: is(path, String)
-		local name = name_of(path)
-		local more = { is_same_as = places_of.never, is_same_place = places_of.never } --: is(more, folders.InAnother)
+		local name, version = name_of(path), came_at[path] or 0
+		local more = { told_by = told_by(version), is_same_as = places_of.never, is_same_place = places_of.never } --: is(more, folders.InAnother)
 		if can_change then
 			more.remove_if_empty = function(told)
 				return change(function()
-					if not now.is_folder[path] then return nil, nil, name .. " isn't there any more" end
+					local problem = problem_of_folder(path, version)
+					if problem then return nil, nil, problem end
 					if now.names[path] then return nil, nil, name .. " isn't empty" end
 					return all_kept(path), nil, nil
 				end, told, function()
@@ -612,22 +636,26 @@ local function look_inside(options, archive_file, listing)
 					told(results.nothing)
 				end)
 			end
-			more.rename = function(to, told) return rename(path, nil, above(path), to, told, function(there) told(results.done(own.subfolder(there))) end) end
-			more.move_to = function(place, told) return rename(path, nil, places.path_of(place.folder), place.name, told, function(there) told(results.done(own.subfolder(there))) end) end
+			more.rename = function(to, told) return rename(path, true, version, above(path), nil, to, told, function(there) told(results.done(own.subfolder(there))) end) end
+			more.move_to = function(place, told) return rename(path, true, version, places.path_of(place.folder), folder_versions[place.folder], place.name, told, function(there) told(results.done(own.subfolder(there))) end) end
 		end
-		return places.subfolder(path, folders.subfolder(name, own.folder(path), more))
+		local subfolder = folders.subfolder(name, own.folder(path, version), more)
+		folder_versions[subfolder] = version
+		return places.subfolder(path, subfolder)
 	end
 	--: is_function(own.subfolder, { String }, { folders.Subfolder })
 
 	local function link(path, item)
 		--: is(path, String)
 		--: is(item, Item)
-		return { is = "link", name = name_of(path), leads_to = item.leads_to or "", remove = removing(path, { version = came_at[path] or 0 }) }
+		return { is = "link", told_by = told_by(came_at[path] or 0), name = name_of(path), leads_to = item.leads_to or "", remove = removing(path, { version = came_at[path] or 0 }) }
 	end
 	--: is_function(link, { String, Item }, { folders.Link })
 
-	function own.folder(path)
+	-- version: nil for the outermost
+	function own.folder(path, version)
 		--: is(path, String)
+		--: is(version, Optional(Number))
 		local function full(name)
 			--: is(name, String)
 			return path == "" and name or path .. "/" .. name
@@ -639,7 +667,7 @@ local function look_inside(options, archive_file, listing)
 			if not item then return own.subfolder(one) end
 			if item.is == "file" then return own.placed(one, item) end
 			if item.is == "link" then return link(one, item) end
-			return { is = "other", name = name, remove = removing(one, { version = came_at[one] or 0 }) }
+			return { is = "other", told_by = told_by(came_at[one] or 0), name = name, remove = removing(one, { version = came_at[one] or 0 }) }
 		end
 		--: is_function(entry, { String }, { folders.Entry })
 		-- next_: once it's sure that the archive is as it was read.
@@ -649,7 +677,8 @@ local function look_inside(options, archive_file, listing)
 			local steps = results.steps()
 			tools.wake(function()
 				if steps.is_stopped() then return told({ is = "stopped" }) end
-				if path ~= "" and not now.is_folder[path] then return told(results.failed(name_of(path) .. " isn't there any more")) end
+				local problem = problem_of_folder(path, version)
+				if problem then return told(results.failed(problem)) end
 				-- Somebody else can have changed it. Whoever reads would hear of that.
 				steps.now(now.file.read_part({ from_byte = 0, count_bytes = 1 }, function(first)
 					if first.is ~= "done" then return told(first) end
@@ -675,7 +704,7 @@ local function look_inside(options, archive_file, listing)
 		-- Nothing is put where something is, or into a folder that is gone.
 		local function free(name)
 			--: is(name, String)
-			local problem = folders.problem_of_name(name) or problem_of(path, name)
+			local problem = folders.problem_of_name(name) or problem_of(path, version, name)
 			if problem then return nil, problem end
 			return all_kept(nil), nil
 		end
@@ -729,6 +758,7 @@ local function look_inside(options, archive_file, listing)
 							local kept, why = free(new.name)
 							local there = now.found[from]
 							if not there then return nil, nil, "that file isn't in this archive" end
+							if (came_at[from] or 0) ~= file_versions[new.file] then return nil, nil, name_of(from) .. " was changed since" end
 							return kept, { path = full(new.name), is = "file", leads_to = nil, same_as = there, is_program = there.is_program == true, size_bytes = nil, content = nil }, why
 						end, told, function()
 							places.joined(full(new.name), from)
@@ -748,9 +778,9 @@ local function look_inside(options, archive_file, listing)
 		end
 		return places.folder(path, folder)
 	end
-	--: is_function(own.folder, { String }, { folders.Folder })
+	--: is_function(own.folder, { String, Optional(Number) }, { folders.Folder })
 
-	return { is = "folder", folder = own.folder(""), problems = now.problems, loses_if_changed = loses }
+	return { is = "folder", folder = own.folder("", nil), problems = now.problems, loses_if_changed = loses }
 end
 --: is_function(look_inside, { Options, files.File, Listing }, { insides.FolderInside })
 

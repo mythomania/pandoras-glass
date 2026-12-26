@@ -3,9 +3,14 @@
 --   webdav({ tools, connection, path }) -> a folder.Folder. path: on the server, with "/" at both ends, not escaped
 --
 -- What is written goes into ".NAME.part-..." beside it first and is moved then, as a server may keep the half of something that it didn't get whole.
--- If the connection ends just then, that one stays. Two things can't be asked of every server in one step: another change of a file in the
--- moment between looking and moving isn't noticed, and what somebody else puts into a folder between looking whether it's empty and
--- removing it is removed, too.
+-- If the connection ends just then, that one stays. A folder gets such a name before it's removed, so that nobody puts something in it after it was looked whether it's empty, as
+-- to remove one is to remove all that is in it. If the connection ends just then, it's called that.
+-- A file is removed and renamed on the condition that it's still the one with this ETag (If-Match). What can't be noticed:
+--   Of a folder most servers say nothing that stays the same but that it's one, so another in its place is taken for it (told_by)
+--   There are servers that don't look at that condition, such as rclone, and those that give no ETag, or a weak one, get none. There a file that comes in the moment between looking and removing is
+--     removed, and one that is renamed in such a moment gets its name back only if it has another size
+--   What somebody else writes in the moment before a file is replaced is lost: the condition for what a MOVE replaces ("If") is refused by some servers, whatever is there
+--   Where a server doesn't rename folders, what is put into one between looking and removing is removed, too
 -- There's no writing in pieces, as a PUT is one request with all of it, and most servers don't take a part; nor links, programs, or being told of changes.
 local dav = require("services.dav")
 local files = require("files.file")
@@ -22,8 +27,8 @@ local services = require("net.service")
 --: Options = { tools = Tools, connection = services.Connection, path = String }
 --: local Running = results.Running
 --: local Nothing = results.Nothing
--- tag: differs once the content does.
---: Found = { path = String, is_folder = Boolean, size = Number, changed_at = Optional(Number), tag = String }
+-- tag: differs once the content does. etag: that the server can compare, or nil
+--: Found = { path = String, is_folder = Boolean, size = Number, changed_at = Optional(Number), tag = String, etag = Optional(String) }
 --: Latest = { found = Found }
 
 local PROPERTIES = { prop = { "resourcetype", "getcontentlength", "getlastmodified", "getetag" } }
@@ -33,7 +38,7 @@ local function read(response)
 	--: is(response, dav.DAV_response)
 	local href = response.href and response.href[1]
 	if not href then return nil end
-	local found = { path = http.unescape((href:gsub("^%a[%w+.-]*://[^/]*", ""))), is_folder = false, size = 0, changed_at = nil, tag = "" }
+	local found = { path = http.unescape((href:gsub("^%a[%w+.-]*://[^/]*", ""))), is_folder = false, size = 0, changed_at = nil, tag = "", etag = nil }
 	--: is(found, Found)
 	local is_there = false
 	for _, some in ipairs(response.propstat or {}) do
@@ -43,6 +48,9 @@ local function read(response)
 			found.is_folder = prop.resourcetype ~= nil and prop.resourcetype.collection ~= nil
 			found.size = tonumber(prop.getcontentlength or "") or 0
 			found.changed_at = http.seconds(prop.getlastmodified or "")
+			local etag = prop.getetag
+			-- RFC 9110, section 13.1.1: a weak one is never the same.
+			found.etag = etag and etag:sub(1, 1) == '"' and etag or nil
 			found.tag = (prop.getetag or "") .. " " .. (prop.getcontentlength or "") .. " " .. (prop.getlastmodified or "")
 		end
 	end
@@ -126,22 +134,28 @@ return function(options)
 	end
 	--: is_function(write, { String, String, String, Optional(Found), Function({ Found }, { T }), results.Told(T) }, { Running })
 
-	local function remove(path, told)
-		--: is(path, String)
-		--: is(told, results.Told(Nothing))
-		return dav.delete(connection, { href = href(path) }, function(_, outcome)
-			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
-			places.removed((path:gsub("/$", "")))
-			told(results.nothing)
-		end)
+	local function changed(name)
+		--: is(name, String)
+		return results.failed(name .. " was changed since")
 	end
-	--: is_function(remove, { String, results.Told(Nothing) }, { Running })
+	-- Whether it's still what was listed, by all that the server says.
+	local function is_still(now, before)
+		--: is(now, Optional(Found)); is(before, Found)
+		return now ~= nil and now.is_folder == before.is_folder and (before.is_folder or now.tag == before.tag)
+	end
+	--: is_function(is_still, { Optional(Found), Found }, { Boolean })
+	-- What was listed as a folder.
+	local function the_folder(path)
+		--: is(path, String)
+		return { path = path, is_folder = true, size = 0, changed_at = nil, tag = "", etag = nil }
+	end
+	--: is_function(the_folder, { String }, { Found })
 
-	-- before: of a file, or nil for a folder. to: without a "/" at the end
+	-- before: what was listed there. to: without a "/" at the end
 	local function rename(path, name, before, to, to_name, told, next_)
 		--: is(path, String)
 		--: is(name, String)
-		--: is(before, Optional(Found))
+		--: is(before, Found)
 		--: is(to, String)
 		--: is(to_name, String)
 		--: is(told, Function({ results.Trouble }, {}))
@@ -154,26 +168,34 @@ return function(options)
 		end
 		local steps = results.steps()
 		look(steps, path, told, function(now)
-			if not now or now.is_folder ~= (before == nil) or before and now.tag ~= before.tag then return told(results.failed(name .. " was changed since")) end
+			if not is_still(now, before) then return told(changed(name)) end
 			-- rclone moves a folder over an empty one that is there, whatever `overwrite` says.
 			look(steps, to, told, function(other)
 				if other then return told(there(to_name)) end
-				local target = before and to or to .. "/"
-				steps.now(dav.move(connection, { href = href(path), destination = href(target), overwrite = "F" }, function(answer, outcome)
+				local target = before.is_folder and to .. "/" or to
+				steps.now(dav.move(connection, { href = href(path), destination = href(target), overwrite = "F", ["if-match"] = before.etag }, function(answer, outcome)
 					if not answer then
-						if outcome.is == "refused" and outcome.code == "412" then return told(there(to_name)) end
-						return told(outcomes.trouble(outcome, true))
+						if outcome.is ~= "refused" or outcome.code ~= "412" then return told(outcomes.trouble(outcome, true)) end
+						-- One of the two conditions.
+						return look(steps, to, told, function(since) told(since and there(to_name) or changed(name)) end)
 					end
-					places.renamed((path:gsub("/$", "")), to)
 					look(steps, target, function() told({ is = "unclear", why = "it was done, but can't be found" }) end, function(moved)
-						if moved then next_(moved) else told({ is = "unclear", why = "it was done, but it isn't there" }) end
+						if not moved then return told({ is = "unclear", why = "it was done, but it isn't there" }) end
+						-- Not the tag: nobody says that it stays the same.
+						if moved.is_folder ~= before.is_folder or moved.size ~= before.size and not moved.is_folder then
+							return steps.now(dav.move(connection, { href = href(target), destination = href(path), overwrite = "F" }, function(_, back)
+								told(results.failed(name .. " was changed since" .. (back.is == "answer" and "" or ". What had that name is called " .. to_name .. " now")))
+							end))
+						end
+						places.renamed((path:gsub("/$", "")), to)
+						next_(moved)
 					end)
 				end))
 			end)
 		end)
 		return steps.running
 	end
-	--: is_function(rename, { String, String, Optional(Found), String, String, Function({ results.Trouble }, {}), Function({ Found }, {}) }, { Running })
+	--: is_function(rename, { String, String, Found, String, String, Function({ results.Trouble }, {}), Function({ Found }, {}) }, { Running })
 	-- nil, and `told`, if it's of another server
 	local function into(place, told)
 		--: is(place, folders.NewPlace)
@@ -242,7 +264,7 @@ return function(options)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.PlacedFile) }, { Running })
 		return places.placed(path, {
-			is = "file", name = name, file = M.file(name, found, latest), is_same_place = places_of.never,
+			is = "file", told_by = (found.etag or found.changed_at) and found.tag or "", name = name, file = M.file(name, found, latest), is_same_place = places_of.never,
 			rename = function(to, told) return renamed(path:sub(1, #path - #name) .. to, to, told) end,
 			move_to = function(place, told)
 				local to = into(place, told)
@@ -252,8 +274,13 @@ return function(options)
 			remove = function(told)
 				local steps = results.steps()
 				look(steps, path, told, function(now)
-					if not now or now.is_folder or now.tag ~= latest.found.tag then return told(results.failed(name .. " was changed since")) end
-					steps.now(remove(path, told))
+					if not is_still(now, latest.found) then return told(changed(name)) end
+					steps.now(dav.delete(connection, { href = href(path), ["if-match"] = latest.found.etag }, function(_, outcome)
+						if outcome.is == "refused" and outcome.code == "412" then return told(changed(name)) end
+						if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
+						places.removed(path)
+						told(results.nothing)
+					end))
 				end)
 				return steps.running
 			end,
@@ -261,8 +288,10 @@ return function(options)
 	end
 	--: is_function(M.placed, { String, Found }, { folders.PlacedFile })
 
-	local function list(path, told)
+	-- name_there: that it was listed with; nil: the outermost, which somebody chose by its path
+	local function list(path, name_there, told)
 		--: is(path, String)
+		--: is(name_there, Optional(String))
 		--: is(told, results.Told(List(folders.Entry)))
 		return dav.propfind(connection, { href = href(path), depth = "1", propfind = PROPERTIES }, outcomes.expect(false, told, function(answer)
 			--: is(answer, dav.DAV_multistatus)
@@ -270,13 +299,14 @@ return function(options)
 			--: is(items, List(folders.Entry))
 			for _, response in ipairs(answer.response or {}) do
 				local found = read(response)
+				if name_there and found and not found.is_folder and found.path == path:sub(1, -2) then return told(changed(name_there)) end
 				local name = found and found.path:sub(1, #path) == path and found.path:sub(#path + 1):match("^([^/]+)/?$")
 				if found and name then items[#items + 1] = found.is_folder and M.subfolder(path .. name .. "/", name) or M.placed(name, found) end
 			end
 			told(results.done(items))
 		end))
 	end
-	--: is_function(list, { String, results.Told(List(folders.Entry)) }, { Running })
+	--: is_function(list, { String, Optional(String), results.Told(List(folders.Entry)) }, { Running })
 
 	function M.subfolder(path, name)
 		--: is(path, String)
@@ -285,17 +315,47 @@ return function(options)
 			--: is(to, String)
 			--: is(to_name, String)
 			--: is(told, results.Told(folders.Subfolder))
-			return rename(path, name, nil, to, to_name, told, function() told(results.done(M.subfolder(to .. "/", to_name))) end)
+			return rename(path, name, the_folder(path), to, to_name, told, function() told(results.done(M.subfolder(to .. "/", to_name))) end)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.Subfolder) }, { Running })
-		return places.subfolder((path:gsub("/$", "")), folders.subfolder(name, M.folder(path), { is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
-			local steps = results.steps()
-			-- To delete one is to delete all that is in it.
-			steps.now(list(path, function(listed)
-				if listed.is ~= "done" then return told(listed) end
-				if #listed.value > 0 then return told(results.failed(name .. " isn't empty")) end
-				steps.now(remove(path, told))
-			end))
+		return places.subfolder((path:gsub("/$", "")), folders.subfolder(name, M.folder(path, name), { told_by = "", is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
+			local steps, part = results.steps(), "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
+			local aside = path:sub(1, -#name - 2) .. part .. "/"
+			-- next_: if there is nothing in it. not_so: else
+			local function empty(from, not_so, next_)
+				--: is(from, String)
+				--: is(not_so, Function({ results.Trouble }, {}))
+				--: is(next_, Function({}, {}))
+				steps.now(list(from, name, function(listed)
+					if listed.is ~= "done" then return not_so(listed) end
+					if #listed.value > 0 then return not_so(results.failed(name .. " isn't empty")) end
+					next_()
+				end))
+			end
+			--: is_function(empty, { String, Function({ results.Trouble }, {}), Function({}, {}) }, {})
+			local function delete(from, not_so)
+				--: is(from, String)
+				--: is(not_so, Function({ results.Trouble }, {}))
+				steps.now(dav.delete(connection, { href = href(from) }, function(_, outcome)
+					if outcome.is ~= "answer" then return not_so(outcomes.trouble(outcome, true)) end
+					places.removed((path:gsub("/$", "")))
+					told(results.nothing)
+				end))
+			end
+			--: is_function(delete, { String, Function({ results.Trouble }, {}) }, {})
+			local function give_back(trouble)
+				--: is(trouble, results.Trouble)
+				steps.now(dav.move(connection, { href = href(aside), destination = href(path), overwrite = "F" }, function(_, outcome)
+					told(outcome.is == "answer" and trouble or results.failed(results.why(trouble) .. ". It's called " .. part .. " now"))
+				end))
+			end
+			empty(path, told, function()
+				steps.now(dav.move(connection, { href = href(path), destination = href(aside), overwrite = "F" }, function(_, outcome)
+					if outcome.is == "refused" then return delete(path, told) end
+					if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, true)) end
+					empty(aside, give_back, function() delete(aside, give_back) end)
+				end))
+			end)
 			return steps.running
 		end, rename = function(to, told) return renamed(path:sub(1, -#name - 2) .. to, to, told) end, move_to = function(place, told)
 			local to = into(place, told)
@@ -305,20 +365,28 @@ return function(options)
 	end
 	--: is_function(M.subfolder, { String, String }, { folders.Subfolder })
 
-	function M.folder(path)
+	-- name_there: as with list
+	function M.folder(path, name_there)
 		--: is(path, String)
+		--: is(name_there, Optional(String))
 		return places.folder((path:gsub("/$", "")), {
 			find_one = function(name, told)
 				if folders.problem_of_name(name) then return results.later(tools, told, results.done(nil)) end
 				local steps = results.steps()
 				look(steps, path .. name, told, function(now)
-					if not now then return told(results.done(nil)) end
+					if not now and not name_there then return told(results.done(nil)) end
+					if not now then
+						-- If that folder isn't there any more, nobody knows what is in it.
+						return look(steps, path, told, function(own)
+							if own and own.is_folder then told(results.done(nil)) else told(changed(name_there or "")) end
+						end)
+					end
 					told(results.done(now.is_folder and M.subfolder(path .. name .. "/", name) or M.placed(name, now)))
 				end)
 				return steps.running
 			end,
 			list = function(told)
-				return list(path, function(listed)
+				return list(path, name_there, function(listed)
 					if listed.is == "done" then told(results.part(listed.value, nil)) else told(listed) end
 				end)
 			end,
@@ -345,7 +413,7 @@ return function(options)
 			end,
 		})
 	end
-	--: is_function(M.folder, { String }, { folders.Folder })
+	--: is_function(M.folder, { String, Optional(String) }, { folders.Folder })
 
-	return M.folder(options.path)
+	return M.folder(options.path, nil)
 end

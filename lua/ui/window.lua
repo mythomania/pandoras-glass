@@ -59,11 +59,12 @@ local M = {}
 --: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
 -- What somebody adds to a window from outside, such as a menu around the pointer, what stands beside the thing, or what the keys do.
 -- Inside: what it has of the window. at(x, y): the paths of what lies there, from the inside out, in logical pixels. field(): whether a text is being typed.
+--   drawn(): how often the window was drawn by now. list(): what it shows, or nil before that
 --   drag(offered, popup): as window.window's, with a small picture of the whole window. cursor(shape): the pointer's over the window, until it moves
 -- With: event(e): each event before anybody else gets it; whether it was for it. after(e): each key and press that nobody else had a use for. show, is_drawn, next_ms: as those of ui.near.
 --   field(): a field of its own that the keys go to, where its text starts, and in which popup
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }) }
+--: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
 --: Size = { w = Number, h = Number }
 --: Options = { with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), first = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), edge = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), behind = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
@@ -276,7 +277,7 @@ local function open_one(system, o, where)
 		local hovered = ui.hub.hovered
 		local node = hovered and ui.hub.by_path[hovered]
 		local is = node and node.el.is
-		local edge = win.csd and not win.maximized and edge_at(input.x, input.y, ui.w, ui.h)
+		local edge = (win.csd or win.own_edges) and not win.maximized and edge_at(input.x, input.y, ui.w, ui.h)
 		local wanted = edge and edge .. "_resize" or is and (is.cursor or is.edit and "text") or "default"
 		if wanted ~= shape then
 			shape = wanted
@@ -288,11 +289,11 @@ local function open_one(system, o, where)
 		--: is(e, windows.PointerButton)
 		local x, y, name = e.x / win.scale, e.y / win.scale, BUTTONS[e.button]
 		if not name then return end
-		if win.csd and e.down then
+		if (win.csd or win.own_edges) and e.down then
 			local edge = name == "left" and not win.maximized and edge_at(x, y, ui.w, ui.h)
 			if edge then
 				pulled = #edge == 1 and edge or ""
-				return win:begin_resize(edge)
+				return win:begin_resize(edge, o.shape and o.shape() or nil)
 			end
 			local under = input:at(x, y)[1]
 			local is = under and under.el.is
@@ -303,7 +304,8 @@ local function open_one(system, o, where)
 				if name ~= "left" then return end
 				if before and (e.time - before.time) % 2 ^ 32 < DOUBLE_MS and math.abs(x - before.x) + math.abs(y - before.y) < DOUBLE_NEAR then return win:maximize(not win.maximized) end
 				title_pressed = { x = x, y = y, time = e.time }
-				return win:begin_move()
+				win:begin_move()
+				return
 			end
 		end
 		if e.down then
@@ -367,12 +369,15 @@ local function open_one(system, o, where)
 			-- A frame can be drawn again, or a resize follows.
 		end
 	end
+	local drawn = 0
 	local function show()
 		if menu and menu.gone then close_menu() end
 		if menu then menu:show() end
 		if with then with.show() end
 		resize()
 		ui:update()
+		local shape = o.shape
+		if shape then win:keep_shape(shape() ~= nil) end
 		local behind = o.behind
 		if behind then
 			local round = behind(win.can_blur, is_free())
@@ -384,6 +389,7 @@ local function open_one(system, o, where)
 			if list then
 				seen = list
 				win:show(list, changed)
+				drawn = drawn + 1
 				-- Another element may lie under the pointer now.
 				input:hover()
 				show_cursor()
@@ -434,7 +440,7 @@ local function open_one(system, o, where)
 			if wanted == shape then return end
 			shape = wanted
 			win:set_cursor(wanted)
-		end, drag = function(offered, popup)
+		end, drawn = function() return drawn end, list = function() return seen end, drag = function(offered, popup)
 			return win:drag(offered, seen and along_of(seen, 0, 0, ui.w, ui.h) or nil, popup)
 		end })
 	end

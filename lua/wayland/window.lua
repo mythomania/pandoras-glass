@@ -13,6 +13,7 @@
 --       log(message)
 --       read_keymap(text) -> keyboard, or nil and why (input.keyboard)
 --       cursor_image(shape, scale) -> image or nil (wayland.cursor_theme)
+--       hyprland: wayland.hyprland, or nil if that isn't who has the windows
 --       input_method(callbacks) -> an input method (input.input_method)
 --         for a compositor without text-input-v3
 --       app_id: the program's id, which also names the shared memory in /proc/<pid>/fd
@@ -23,6 +24,7 @@ local blurs = require("wayland.blur")
 local cards = require("linux.card")
 local connection = require("wayland.connection")
 local cursor = require("wayland.cursor")
+local hyprland = require("wayland.hyprland")
 local cursor_theme = require("wayland.cursor_theme")
 local descriptors = require("linux.descriptors")
 local input_methods = require("input.input_method")
@@ -72,7 +74,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Keyboard = keyboards.Kb
 --: local InputMethod = input_methods.IM
 
---: System = { app_id = String, reads_tags = Optional(Function({}, { Boolean })), socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
+--: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), reads_tags = Optional(Function({}, { Boolean })), socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.Options
 --: local Icon = windows.Icon
 --: local Event = windows.Event
@@ -97,6 +99,11 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: Here = { surface = Surface }
 -- What the pointer is on; popup: nil for the window.
 --: Target = { surface = Surface, popup = Optional(Popup) }
+
+-- How often the pointer is looked for while something behind the window has it (ms).
+local THROUGH_MS = 32
+-- How many windows there have been.
+local count = 0
 
 local M = {}
 local Window = {}
@@ -204,6 +211,10 @@ local function setup(conn, system, opts, where)
 		-- constrained: whether the compositor determines the size; pending:
 		-- until a configure; opened: whether the first is done with.
 		w = opts.width, h = opts.height, scale = 1, csd = true, configured = false, opened = false, constrained = false, maximized = false, can_blur = false, blurred = nil,
+		-- own: what Hyprland does for it. carrying: it goes with the pointer. pressed_beside: the button that is held was pressed on a popup.
+		own = nil, own_edges = false, carrying = nil, pressed_beside = false, 
+		-- taking: where it takes the pointer, nil: everywhere. through: it's let through just now, and looked for again at through_at. holds: how many buttons are held.
+		taking = nil, through = nil, through_at = 0, holds = 0, is_edgeless = false, keeps_shape = false, is_shown = false,
 		pending = nil, dead = nil,
 		-- Devices, made by the seat's. on: what the pointer is on; keyboard_on:
 		-- the id of the surface that has the keyboard; field: that of the
@@ -225,6 +236,7 @@ local function setup(conn, system, opts, where)
 		local present = seat
 		present.selections:hear(function(what, given, on, x, y)
 			local under, popup = self:find(on)
+			if under and not popup and what == "move" then self:look_through(x, y) end
 			if under then push(queue, { type = "drag", what = what, given = given, x = x * under.scale, y = y * under.scale, popup = popup }) end
 		end)
 		conn:adopt(present.id, function(opcode, m)
@@ -316,6 +328,7 @@ function Window:hear_surface()
 		elseif what == "showing" then
 			-- Nothing goes along with it.
 		elseif what == "shown" then
+			self.is_shown = true
 			self:let_grow()
 		elseif self.opened then
 			local is_ordinary = self.where.is == "ordinary"
@@ -405,6 +418,17 @@ function Window:be_toplevel(where)
 	conn:send(xdg_surface, 1, u32(toplevel)) -- get_toplevel
 	conn:send(toplevel, 2, wire.string(self.title)) -- set_title
 	conn:send(toplevel, 3, wire.string(self.system.app_id)) -- set_app_id
+	-- What tells it from the other windows of this program.
+	local tags, desktop = conn:global("xdg_toplevel_tag_manager_v1"), self.system.hyprland
+	if tags and desktop and not where then
+		count = count + 1
+		local tag = ("%s window %d"):format(self.system.app_id, count)
+		local manager = conn:bind(tags, 1)
+		conn:send(manager, 1, u32(toplevel) .. wire.string(tag)) -- set_toplevel_tag
+		conn:destroy(manager, 0)
+		self.own = desktop.window(tag)
+		self.own_edges = true
+	end
 	if not where then self:remember(toplevel) end
 	local remembered = self.remembered
 	if where then
@@ -562,7 +586,8 @@ function Window:toplevel_event(opcode, m)
 		local constrained, maximized = false, false
 		for k = 0, read_u32(m, 8) / 4 - 1 do
 			local state = read_u32(m, 12 + 4 * k)
-			maximized = maximized or state == 1
+			-- Hyprland says it of every window, so that none draws a frame of its own.
+			maximized = maximized or state == 1 and not self.own
 			if state == 1 or state == 2 or (state >= 5 and state <= 8) then constrained = true end
 		end
 		self.pending = { w = read_i32(m, 0), h = read_i32(m, 4), constrained = constrained, maximized = maximized }
@@ -740,7 +765,77 @@ function Window:blur(w, h, round)
 end
 --: is_function(Window.blur, { Window, Optional(Number), Number, Number }, { Boolean })
 
-function Window:begin_move() grab(self, 5, "") end
+function Window:takes(rects)
+	-- Its input region would have nobody get the pointer there.
+	if self.own then
+		self.taking = rects
+		return
+	end
+	local conn, id = self.conn, self.surface.id
+	local region = nil --: is(region, Optional(Number))
+	if rects then
+		local new = conn:new_id()
+		conn:send(self.shared.compositor, 1, u32(new)) -- create_region
+		for _, one in ipairs(rects) do conn:send(new, 1, u32(one.x) .. u32(one.y) .. u32(one.w) .. u32(one.h)) end -- add
+		region = new
+	end
+	conn:send(id, 5, u32(region or 0)) -- set_input_region
+	if region then conn:destroy(region, 0) end
+	if self.is_shown then self.surface:commit() end
+end
+--: is_function(Window.takes, { Window, Optional(List(window_popups.Rect)) }, {})
+
+-- Whether something at that place of it, in logical pixels, is for it.
+local function is_had(self, x, y)
+	--: is(self, Window); is(x, Number); is(y, Number)
+	local taking, surface = self.taking, self.surface
+	if not taking or x < 0 or y < 0 or x >= surface.logical_w or y >= surface.logical_h then return true end
+	for _, one in ipairs(taking) do if x >= one.x and x < one.x + one.w and y >= one.y and y < one.y + one.h then return true end end
+	for _, popup in ipairs(self.popups.list) do
+		local left, top = popup:position()
+		left, top = left / surface.scale, top / surface.scale
+		if x >= left and x < left + popup.surface.logical_w and y >= top and y < top + popup.surface.logical_h then return true end
+	end
+	return false
+end
+--: is_function(is_had, { Window, Number, Number }, { Boolean })
+
+function Window:look_through(x, y)
+	--: is(x, Number); is(y, Number)
+	local own = self.own
+	local now = self.system.now_ms()
+	-- Don't retry immediately after a failed attempt.
+	if not own or self.through or now < self.through_at or is_had(self, x, y) then return end
+	self.through_at = now + THROUGH_MS
+	self.through = own.let_through(x, y, function(at_x, at_y) return is_had(self, at_x, at_y) end, function() self.through = nil end)
+end
+
+function Window:begin_move()
+	local own = self.own
+	if own and self.pressed_beside then
+		self.carrying = own.carry()
+		return false
+	end
+	grab(self, 5, "")
+	return true
+end
+
+function Window:edgeless(whether)
+	--: is(whether, Boolean)
+	local own = self.own
+	-- Before the first frame was shown, nobody has such a window.
+	if not own or self.is_edgeless == whether or not self.is_shown or not self.surface:ready() then return end
+	self.is_edgeless = whether
+	own.bare(whether)
+end
+
+function Window:keep_shape(whether)
+	--: is(whether, Boolean)
+	local own = self.own
+	if not own or self.keeps_shape == whether or not self.is_shown or not self.surface:ready() then return end
+	self.keeps_shape = whether
+	own.keep_shape(whether)
+end
 
 function Window:show_menu(x, y)
 	--: is(x, Number); is(y, Number)
@@ -753,8 +848,16 @@ function Window:maximize(whether)
 	if toplevel then self.conn:send(toplevel, whether and 9 or 10) end -- set_maximized or unset_maximized
 end
 
-function Window:begin_resize(edge)
-	grab(self, 6, u32(EDGES[edge] or error("a window has no edge " .. tostring(edge))))
+function Window:begin_resize(edge, shape)
+	--: is(edge, String); is(shape, Optional(Number))
+	local own, opts = self.own, self.opts
+	local function begin() grab(self, 6, u32(EDGES[edge] or error("a window has no edge " .. tostring(edge)))) end
+	if not own or not shape or #edge ~= 1 then return begin() end
+	local how = { shape = shape, least_w = opts.min_width or 1, least_h = opts.min_height or 1 } --: is(how, hyprland.Shape)
+	self.carrying = own.pull(edge, how, function()
+		self.carrying = nil
+		begin()
+	end)
 end
 
 -- Pointer ---------------------------------------------------------------------
@@ -837,6 +940,9 @@ function Window:pointer_moved(m, o, time)
 	if not on then return end
 	local x, y = self:pointer_position(on)
 	push(self.queue, { type = "pointer_move", x = x, y = y, time = time, popup = on.popup })
+	if not on.popup and self.holds == 0 then self:look_through(self.pointer_x, self.pointer_y) end
+	local carrying = self.carrying
+	if carrying then carrying.step() end
 end
 
 function Window:pointer_event(seat, opcode, m)
@@ -851,6 +957,8 @@ function Window:pointer_event(seat, opcode, m)
 			--: is(on, Target)
 			self.on = on
 		end
+		-- Buttons keep the pointer where they were pressed, so with an enter none is held. Dragging something out of the window takes it away while one is, and nobody tells of the release.
+		self.holds = 0
 		self.cursor:entered(read_u32(m, 0))
 		self:pointer_moved(m, 8, nil)
 	elseif opcode == 1 then
@@ -862,7 +970,13 @@ function Window:pointer_event(seat, opcode, m)
 	elseif opcode == 3 then
 		local down = read_u32(m, 12) == 1
 		self.input_serial = read_u32(m, 0)
-		if down then self.button_serial, self.popups.serial = self.input_serial, self.input_serial end
+		if down then self.button_serial, self.popups.serial, self.pressed_beside = self.input_serial, self.input_serial, self.on ~= nil and self.on.popup ~= nil end
+		self.holds = max(0, self.holds + (down and 1 or -1))
+		local carrying = self.carrying
+		if carrying and not down then
+			self.carrying = nil
+			carrying.stop()
+		end
 		local button, on = BUTTONS[read_u32(m, 8)], self:pointed()
 		if button and on then
 			local x, y = self:pointer_position(on)
@@ -1161,6 +1275,7 @@ end
 function Window:deadline()
 	local at = self.held and self.held.at
 	local im = self.im and self.im:deadline()
+	if self.through then at = math.min(at or self.through_at, self.through_at) end
 	return at and im and math.min(at, im) or at or im
 end
 
@@ -1168,6 +1283,11 @@ function Window:run_timers()
 	local now = self.system.now_ms()
 	self:run_repeat(now)
 	if self.im then self.im:tick(now) end
+	local through = self.through
+	if through and now >= self.through_at then
+		self.through_at = now + THROUGH_MS
+		through.step()
+	end
 end
 
 function Window:poll(timeout_ms)

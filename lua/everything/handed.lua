@@ -3,7 +3,7 @@
 --   handed.offer(things, verb, path_of, shown, read) -> window.selections' Offered. verb: what happens to them where they are put: "copy", "take" (they go there), or "carry": the same, by the hand
 --     shown(path): how people and other programs write it. Whatever only takes text gets the paths
 --   handed.instead(offered, given, address) -> Offered: another content than the thing itself, for all but this program. address(name, content) -> that of a file with it, or nil
---   handed.OWN: the type of it. handed.read(text) -> verb and the addresses, or nil
+--   handed.OWN: the type of it. handed.read(text) -> verb and the addresses, or nil. They say which ones were seen
 local handing = require("loose.handing")
 local json = require("web.json")
 local selections = require("window.selections")
@@ -30,7 +30,7 @@ function M.offer(all, verb, path_of, shown, read)
 	local at, addresses, paths = {}, {}, {}
 	--: is(at, List(Json)); is(addresses, List(String)); is(paths, List(String))
 	for i, one in ipairs(all) do
-		at[i] = one.at
+		at[i] = one.seen
 		local path = path_of(one.at)
 		if path then addresses[#addresses + 1], paths[#paths + 1] = handing.address_of(path), shown(path) end
 	end

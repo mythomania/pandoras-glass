@@ -822,9 +822,11 @@
 --:   is_one_of(flags, O_RDONLY)
 --:     documented("man-pages 6d4c5b67b948", "man2/open.2:116-119")
 --      flags must include one of the following access modes: O_RDONLY, O_WRONLY, or O_RDWR.
---:   is_flags(flags, O_CLOEXEC, O_NONBLOCK, O_DIRECTORY, O_NOFOLLOW)
+--:   is_flags(flags, O_CLOEXEC, O_NONBLOCK, O_DIRECTORY, O_NOFOLLOW, O_PATH)
 --:     documented("man-pages 6d4c5b67b948", "man2/open.2:202")
 --      Enable the close-on-exec flag for the new file descriptor.
+--:     documented("man-pages 6d4c5b67b948", "man2/open.2:607-611")
+--      Obtain a file descriptor that can be used for two purposes:
 --:     documented("man-pages 6d4c5b67b948", "man2/open.2:561")
 --      When possible, the file is opened in nonblocking mode.
 --:   takes_any(path)
@@ -1096,7 +1098,50 @@
 --:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end
 
+--: function c.getxattr(path, name, val, size)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(path)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:866")
+--      CLASS(filename_maybe_null, filename)(pathname, at_flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_string(name)
+--:     documented("man-pages 6d4c5b67b948", "man2/getxattr.2:87")
+--      is a null-terminated string.
+--:   takes_any(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:619-620")
+--      if (error == 0 || error == sizeof(kname->name))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:617")
+--      strncpy_from_user(kname->name, name,
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(val)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:810")
+--      if (ctx->size && copy_to_user(ctx->value, kvalue, error))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
 --: function c.llistxattr(path, list, size)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(path)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:992")
+--      CLASS(filename_maybe_null, filename)(pathname, at_flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(list)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:943")
+--      if (size && copy_to_user(list, klist, error))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+--: function c.listxattr(path, list, size)
 --:   takes_any(path)
 --:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
 --      that is,
@@ -1155,7 +1200,73 @@
 --      one of the following values can be specified in
 --: end
 
+--: function c.setxattr(path, name, val, size, flags)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(path)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:726")
+--      CLASS(filename_maybe_null, filename)(pathname, at_flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_string(name)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:89")
+--      An extended attribute name is a null-terminated string.
+--:   takes_any(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:619-620")
+--      if (error == 0 || error == sizeof(kname->name))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:617")
+--      strncpy_from_user(kname->name, name,
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_length_of(size, val)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:95-98")
+--      binary data of specified length.
+--:     overrules("syzkaller a52fedbfba45", "man2/setxattr.2, which says so")
+--:   is_plain(val)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:95-98")
+--      binary data of specified length.
+--:   takes_any(val)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:95-98")
+--      binary data of specified length.
+--:   keeps_nothing(val)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:645")
+--      ctx->kvalue = vmemdup_user(ctx->cvalue, ctx->size);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, 0)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:100-105")
+--      the extended attribute will be created if it does not exist,
+--:   is_flags(flags, XATTR_CREATE, XATTR_REPLACE)
+--:     documented("man-pages 6d4c5b67b948", "man2/setxattr.2:100-114")
+--      one of the following values can be specified in
+--: end
+
 --: function c.lremovexattr(path, name)
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(path)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:1089")
+--      CLASS(filename_maybe_null, filename)(pathname, at_flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_string(name)
+--:     documented("man-pages 6d4c5b67b948", "man7/xattr.7:40")
+--      Attribute names are null-terminated strings.
+--:   takes_any(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:619-620")
+--      if (error == 0 || error == sizeof(kname->name))
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   keeps_nothing(name)
+--:     seen_in_code("linux 7.3.5", "fs/xattr.c:617")
+--      strncpy_from_user(kname->name, name,
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end
+
+--: function c.removexattr(path, name)
 --:   takes_any(path)
 --:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
 --      that is,
@@ -1235,9 +1346,11 @@
 --:   is_one_of(flags, 0)
 --:     documented("man-pages 6d4c5b67b948", "man2/rename.2:172-174")
 --      a call with a zero flags argument is equivalent to renameat().
---:   is_flags(flags, RENAME_NOREPLACE)
+--:   is_flags(flags, RENAME_NOREPLACE, RENAME_EXCHANGE)
 --:     documented("man-pages 6d4c5b67b948", "man2/rename.2:185-188")
 --      Don't overwrite newpath of the rename.
+--:     documented("man-pages 6d4c5b67b948", "man2/rename.2:177-181")
+--      Atomically exchange
 --: end
 
 --: function c.chmod(path, mode)
@@ -2110,4 +2223,36 @@
 --:   sets_errno()
 --:     documented("man-pages 6d4c5b67b948", "man2/setsid.2:38-42")
 --      On error, (pid_t) -1 is returned, and errno is set to indicate the error.
+--: end
+
+--: function c.statx(fd, path, flags, mask, stx)
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/statx.2:176-179")
+--      is an empty string (or NULL since Linux 6.11), operate on the file referred to by dirfd
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "fs/stat.c:818")
+--      return do_statx(dfd, name, flags, mask, buffer);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(path)
+--:     seen_in_code("linux 7.3.5", "fs/stat.c:813")
+--      CLASS(filename_maybe_null, name)(filename, flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, AT_EMPTY_PATH)
+--:     documented("man-pages 6d4c5b67b948", "man2/statx.2:173-179")
+--      is an empty string (or NULL since Linux 6.11), operate on the file referred to by dirfd
+--:   is_one_of(mask, STATX_BASIC_STATS)
+--:     documented("man-pages 6d4c5b67b948", "man2/statx.2:247-251")
+--      The mask argument to statx() is used to tell the kernel which fields the caller is interested in.
+--:   is_flags(mask, STATX_BTIME)
+--:     documented("man-pages 6d4c5b67b948", "man2/statx.2:269")
+--      Want stx_btime
+--:   keeps_nothing(stx)
+--:     seen_in_code("linux 7.3.5", "fs/stat.c:745")
+--      return copy_to_user(buffer, &tmp, sizeof(tmp)) ? -EFAULT : 0;
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
 --: end

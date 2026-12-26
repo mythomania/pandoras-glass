@@ -96,6 +96,8 @@ local function new(o)
 		--: is(one, thing.Thing)
 		local own = thing.part(o.types, one, "files.file.File") or thing.part(o.types, one, "folders.folder.Folder")
 		if not own then return nil end
+		local told_by = thing.told_by(one)
+		if told_by then return one.at .. " " .. told_by end
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
 		return one.at .. " " .. (type(changed) == "number" and tostring(changed) or "") .. " " .. (type(size) == "number" and tostring(size) or "")
 	end

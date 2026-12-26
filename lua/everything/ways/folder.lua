@@ -86,6 +86,7 @@ return function(o)
 		--: is_function(rule, { String }, { looks.Rule })
 		local function row(key)
 			--: is(key, String)
+			noted:read("entry " .. key)
 			local one, seen = by_name[key], nil
 			--: is(seen, Optional(things.Cell))
 			local small = one and around.small(one)
@@ -128,8 +129,14 @@ return function(o)
 		end
 		local function came(all)
 			--: is(all, Map(String, Thing))
+			local before = by_name
 			by_name, order = all, {}
-			for name in pairs(all) do order[#order + 1] = name end
+			for name, one in pairs(all) do
+				order[#order + 1] = name
+				local old = before[name]
+				-- Another one with the same name, or another content.
+				if old and old.seen ~= one.seen then noted:wrote("entry " .. name) end
+			end
 			table.sort(order, is_before)
 			noted:wrote("all")
 			choose_brought()

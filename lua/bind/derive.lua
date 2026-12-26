@@ -1068,7 +1068,7 @@ function Deriver:kind(name, is_number_, subject)
 		local kind = { name = name, is_number = is_number_ }
 		--: is(kind, Kind)
 		self.library.kinds[name] = kind
-		self.texts[name] = name .. " = { is_open = Method({}, { Boolean }) }"
+		self.texts[name] = name .. " = { is_open = Method({}, { Boolean })" .. (is_number_ and ", get_number = Method({}, { Number })" or "") .. " }"
 	elseif known.is_number ~= is_number_ then
 		self:unsupported("`" .. name .. "` is a number in one place and an address in another", subject)
 	end
