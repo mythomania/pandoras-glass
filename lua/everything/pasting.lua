@@ -234,6 +234,13 @@ function M.new(o)
 				end
 				local _, name = thing.place_of(place)
 				reach.find(place, function(other)
+					-- A folder has another address with each file in it, but it's still the one that was cut.
+					local own, now = nil, other.is == "done" and thing.read(o.types, other.value.type, other.value.value) or nil --: is(own, Optional(Thing))
+					for _, one in ipairs(verb == "take" and cut and cut.all or {}) do if o.key(one.at) == o.key(place) then own = one end end
+					if other.is == "done" and own and now and thing.part(o.types, now, "folders.folder.Folder") and thing.told_by(now) and thing.told_by(now) == thing.told_by(own) then
+						found[#found + 1] = { at = place, seen = other.value.at, type = now.type, name = now.name, value = now.value, can = now.can }
+						return ask(i + 1)
+					end
 					local called = "“" .. (name or "It") .. "”"
 					lost[#lost + 1] = other.is == "done" and called .. " was changed or replaced after it was cut, so it wasn't moved." or called .. " no longer exists."
 					ask(i + 1)

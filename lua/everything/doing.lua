@@ -19,7 +19,7 @@
 --     carry(thing, folder_at, name, trouble, told): moves it to another file system, after the usual way has failed with this trouble. told as for `copy`; if told(why, …), nothing has changed. nil: that wasn't the reason
 --     copy(thing, folder_at, name, told): with everything in it; the name must be free. told(nil, what it lost), or told(why, {}). Returns nil, and doesn't call told, if it can't copy between these places
 --
---   Actions apply to the exact version that was displayed (Thing's `seen`, also for target folders), and fail if something else is there now. Copying is the exception: it uses the current content, since nothing can be lost.
+--   Actions apply to the exact version that was displayed (Thing's `seen`), and fail if something else is there now. A folder counts as the same one however its content and its date have changed. Target folders go by their place. Copying is the exception: it uses the current content, since nothing can be lost.
 --   Undo finds things by name. Moving back accepts a file that was edited since, but not a different folder. Undoing an addition fails if the item was changed since.
 --   Nothing is overwritten: if a name is taken, a number is added. Removed things go to the system's trash.
 local described = require("web.described")
@@ -158,6 +158,15 @@ function M.new(o)
 		end)
 	end
 	--: is_function(look, { String, Function({ Optional(Thing), String }, {}) }, {})
+
+	-- The address of the version to change: the displayed one, or for a folder the current one if it's still that folder, because its date is in the address as well and changes with each file in it.
+	local function version_of(one, told)
+		--: is(one, Thing); is(told, Function({ String }, {}))
+		local told_by = thing.told_by(one)
+		if not told_by or not thing.part(types, one, "folders.folder.Folder") then return told(one.seen) end
+		look(thing.place(one.at), function(now) told(now and thing.told_by(now) == told_by and now.seen or one.seen) end)
+	end
+	--: is_function(version_of, { Thing, Function({ String }, {}) }, {})
 
 	-- Why an action on the displayed thing failed: `why`, or that something else is there now.
 	local function why_with(seen, name, why, told)
@@ -372,13 +381,13 @@ function M.new(o)
 			if running.is_stopped() then return done("Moving was stopped.") end
 			free_name(to_place, name, thing.part(types, one, "folders.folder.Folder") ~= nil, function(free, why)
 				if not free then return done(why) end
-				relocate(one.seen, folder_at, name, to_folder_at, free, running, function(trouble, told_by, lost)
+				version_of(one, function(seen) relocate(seen, folder_at, name, to_place, free, running, function(trouble, told_by, lost)
 					if trouble then return done(trouble) end
 					if lost then notes[#notes + 1] = "“" .. name .. "” was moved, but " .. lost end
 					steps[#steps + 1] = { folder_at = folder_at, name = name, to_folder_at = to_place, to_name = free, told_by = told_by }
 					moved[#moved + 1] = one
 					done(nil)
-				end)
+				end) end)
 			end)
 		end, function(why) told(#steps > 0 and moves(called(verb, moved), steps) or nil, why or notes[1] or "") end)
 		return running.running
@@ -395,11 +404,11 @@ function M.new(o)
 			if not one then return done(nil) end
 			local folder_at, name = thing.place_of(one.at)
 			if not folder_at or not name then return done("Only items in a folder can be moved to the trash.") end
-			throw_away(one.seen, folder_at, name, function(step, why)
+			version_of(one, function(seen) throw_away(seen, folder_at, name, function(step, why)
 				if not step then return done(why) end
 				steps[#steps + 1], moved[#moved + 1] = step, one
 				done(nil)
-			end)
+			end) end)
 		end, function(why) told(#steps > 0 and moves(called("move", moved) .. " to trash", steps) or nil, why or "") end)
 	end
 	--: is_function(remove, { List(Thing), Done }, {})
@@ -473,6 +482,7 @@ function M.new(o)
 	local function add(name, content, folder_at, told, properties)
 		--: is(name, String); is(content, Content); is(folder_at, String)
 		--: is(told, Added); is(properties, Optional(List(property.Text)))
+		folder_at = thing.place(folder_at)
 		add_all({ { name = name, is_folder = false, write = function(free, written)
 			if type(content) ~= "string" then return content(folder_at, free, written) end
 			reach.call(folder_at, "add_file", object({ name = free, content = content }), function(result)
@@ -736,10 +746,10 @@ function M.new(o)
 							else fields = {} end
 							given = object(fields)
 						end
-						reach.call(one.seen, name, given, function(result)
-							if result.is ~= "done" then return why_with(one.seen, one.name, results.why(result), told) end
+						version_of(one, function(seen) reach.call(seen, name, given, function(result)
+							if result.is ~= "done" then return why_with(seen, one.name, results.why(result), told) end
 							done(one, name, given or "", tell, function() told(nil) end)
-						end)
+						end) end)
 					end, function(why) finish(nil, why or "") end)
 				end }
 			end
