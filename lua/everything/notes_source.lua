@@ -6,7 +6,7 @@
 --     has_texts(path): whether the folder there has an index, so that texts are found in it
 --     look: everything.looking's find, with those folders as its roots. path_of(at) -> where a found file is on the disk, or nil
 --     read(folder, paths, told): the contents of those files of the folder, by path from there (notes.in_folder's read). Only asked for the rows of a kind that says its titles in the files
---     open(at, title): shows the note that is this file. A row has the file's address as its key, so that a note and its file are one row
+--     open(at, title): shows the note that is this file. A row has the file's path as its key, as the rows of files have, so that a note and its file are one row
 local looking = require("everything.looking")
 local note_files = require("everything.note_files")
 local results = require("results")
@@ -56,8 +56,8 @@ function M.new(o)
 	local function entry(note, content)
 		--: is(note, NoteFile); is(content, Optional(String))
 		local found, inside = note.found, note.from:match("^(.*)/[^/]*$")
-		local title = note_files.title(note.folder.kind, found.thing.name, content)
-		return { item = { key = found.thing.at, label = title, note = (inside and inside .. " · " or "") .. note.folder.name, run = function() o.open(found.thing.at, title) end }, fit = found.rank >= 4 and found.rank or nil, opens = found.thing.at }
+		local title = note_files.title(note.folder, note.from, content)
+		return { item = { key = o.path_of(found.thing.at) or found.thing.at, label = title, note = (inside and inside .. " · " or "") .. note.folder.name, run = function() o.open(found.thing.at, title) end }, fit = found.rank >= 4 and found.rank or nil, opens = found.thing.at }
 	end
 	--: is_function(entry, { NoteFile, Optional(String) }, { sources.Entry })
 	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)

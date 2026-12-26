@@ -99,3 +99,6 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **Dropping on empty space of the desktop** needs a surface of the app that also takes the clicks there. Taken: off until switched on, with a notice that says so.
 - **How large a dragged picture may be to be previewed before the drop.** Taken: 16 MB, `preview_drops_mb` in the settings. How large it is isn't known before it's read.
 - **A preview on empty space of the desktop, as the window that it would become.** Not built yet: only a line around the screen shows that a drop is accepted.
+
+## Checking
+- **The hand-written JavaScript of the page (`page/everything/start.js` and what's beside it) isn't seen by `check/all`.** A field that compiled modules need from it was missing once and broke every window of the page in two versions. TypeScript finds such a line (the files already declare their types in comments), but it isn't in the repository, and it finds 204 other errors today. Taken meanwhile: nothing is added to `check/all`; the app's agent runs TypeScript by hand and opens the page before each version. Open: add TypeScript as something the check needs, have our own checker read these files, or write less of the page by hand.

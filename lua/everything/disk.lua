@@ -27,7 +27,7 @@ function M.at_of(reach, path)
 end
 --: is_function(M.at_of, { reaching.Reach, String }, { String })
 
-function M.path_of(at)
+local function path_of(at)
 	--: is(at, String)
 	local opened, rest = at:match("^open/open_folder=([^/#]*)([^#]*)")
 	if not opened or not rest then return nil end
@@ -41,6 +41,19 @@ function M.path_of(at)
 		path, rest = path .. "/" .. percent.decoded(name), more
 	end
 	return path == "" and "/" or path
+end
+--: is_function(path_of, { String }, { Optional(String) })
+-- A window asks this of each of its things whenever it shows itself, and reading the address costs: the last answers are kept. elsewhere: those that aren't on the disk.
+local known, elsewhere, count, MOST_KNOWN = {}, {}, 0, 2000 --: is(known, Map(String, String)); is(elsewhere, Set(String))
+function M.path_of(at)
+	--: is(at, String)
+	if elsewhere[at] then return nil end
+	local path = known[at]
+	if path then return path end
+	if count >= MOST_KNOWN then known, elsewhere, count = {}, {}, 0 end
+	path, count = path_of(at), count + 1
+	if path then known[at] = path else elsewhere[at] = true end
+	return path
 end
 --: is_function(M.path_of, { String }, { Optional(String) })
 

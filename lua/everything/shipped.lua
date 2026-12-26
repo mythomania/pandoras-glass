@@ -28,6 +28,7 @@ M.people = {
 	find = { label = "Search files and actions…", is_here = true },
 	switch_window = { label = "Switch window…", words = "open windows list tabs go to", is_here = true },
 	switch_same = { label = "Switch to another window of this type…", words = "open windows list texts tabs go to", is_here = true },
+	restart = { label = "Restart to update", words = "new version upgrade quit reopen", is_here = true },
 	quit = { label = "Quit (windows reopen next time)", is_here = true, is_last = true },
 	-- These four are in the search window only, as they're about no window.
 	key_anywhere = { label = "Open search with a key from anywhere", words = "global shortcut hotkey launcher summon desktop", is_here = true },
@@ -420,8 +421,8 @@ M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_ri
 M.most_buttons = 5
 M.changes = { "save", "save_copy", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
--- Offered before the most used ones, whenever they can be done: they're about this thing only.
-M.offers = { "download_original" }
+-- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely.
+M.offers = { "restart", "download_original" }
 --: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
@@ -445,7 +446,7 @@ M.groups = {
 	{ label = "Playback", ids = "play_pause to_start back forward back_short forward_short back_long forward_long previous_picture next_picture mute louder quieter speed usual_speed faster slower sound_track next_sound_track subtitles next_subtitles" },
 	{ label = "View", ids = "as_text as_structure as_table as_graph show_font list_as_table find_entry find_in_files show_changes hide_changes larger smaller reset_zoom reset_view camera turn_left turn_right turn_up turn_down layout layout_tiles layout_list layout_for_all show_size show_date show_type filter filter_rows filter_none filter_always sort sort_by_name sort_by_date sort_by_size sort_by_type sort_ascending sort_descending names_natural names_plain folders_mixed folders_first sort_for_all sort_up sort_down sort_none next_table previous_table show_tables show_unset hide_unset show_line_numbers hide_line_numbers show_wrap hide_wrap show_indent_guides hide_indent_guides show_whitespace hide_whitespace show_same_word hide_same_word show_position hide_position show_position_always hide_position_always go_to_symbol magnifier fisheye glass gravity" },
 	{ label = "Appearance", ids = "more_clear less_clear all_clear marking_opacity hide_buttons show_buttons look_dark look_light look_desktop behind_nothing behind_color behind_checkerboard look_for_type look_for_all look_usual edit_look" },
-	{ label = "Program", ids = "find clipboard_history pick_color switch_window switch_same index_folder indexed_folders open_with not_open_with close quit" },
+	{ label = "Program", ids = "find clipboard_history pick_color switch_window switch_same index_folder indexed_folders open_with not_open_with close restart quit" },
 }
 --: is(M.groups, List({ label = String, ids = String }))
 

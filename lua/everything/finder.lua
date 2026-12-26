@@ -102,15 +102,15 @@ function M.open(o)
 			window.pass_on()
 			window.close()
 		end
-	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or is_searching and "Searching…" or said or status() or "No results for “" .. words .. "”" end, status = function() return not list and status() or nil end, ask = function(words, add)
-		if list then return list.ask(words, add) end
+	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or is_searching and "Searching…" or said or status() or "No results for “" .. words .. "”" end, status = function() return not list and status() or nil end, ask = function(words, add, later)
+		if list then return list.ask(words, add, later) end
 		local complete = o.complete
 		if complete and words:find("^[~/]") then
-			complete(words, function(all)
+			later(function() complete(words, function(all)
 				local out = {} --: is(out, List(palettes.Item))
 				for _, one in ipairs(all) do if one.is_folder or not wants_folder then out[#out + 1] = item_of(one, true) end end
 				add(out)
-			end)
+			end) end)
 			return nil
 		end
 		local asked, rest, is_named = sources.addressed(o.sources, words)
@@ -155,7 +155,7 @@ function M.open(o)
 				if left == 0 then is_searching = false end
 				if left == 0 and not is_any then add({}) elseif (why or is_slow) and changed then changed() end
 			end
-			local running = one.asked.ask(rest, function(entries)
+			local function ask() local running = one.asked.ask(rest, function(entries)
 				local items = {} --: is(items, List(palettes.Item))
 				for i, entry in ipairs(entries) do
 					local item = entry.item
@@ -174,7 +174,8 @@ function M.open(o)
 				is_any = true
 				add(items)
 			end, ended, function() if again then again() end end)
-			if running then stops[#stops + 1] = running end
+			if running then stops[#stops + 1] = running end end
+			if one.source.is_at_once then ask() else later(function() if not is_stopped then ask() end end) end
 		end
 		local wake = o.wake
 		if wake and #mine > 0 then wake(tell_slow, asked_at + SLOW_MS) end
