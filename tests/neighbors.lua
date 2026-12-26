@@ -19,6 +19,7 @@
 --     ask(start) -> the Result that start(told) tells. An error if it's told before start returns, or twice
 --     value(start) -> its value, or an error with what else it was
 --     close()
+--   neighbors.each(support, impls, checks) -> the tests: each check with each impl. neighbors.watched(impls, wrap): the same impls, each wrapped with the world's watcher
 local M = {}
 
 function M.new(support)
@@ -144,6 +145,11 @@ function M.new(support)
 			or name == "Windows program" and require("files.formats.windows_program") or name == "Linux program" and require("files.formats.linux_program")
 		return make(own)
 	end
+	local shut_in = nil
+	function world.shut_in_commands()
+		shut_in = shut_in or commands({ path = world.need("bwrap", "BWRAP"), reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } })
+		return shut_in
+	end
 	function world.run(is_done, what)
 		local last = processes.now_ms() + PATIENCE_MS
 		while not is_done() do
@@ -245,6 +251,18 @@ function M.add_watched(impls, name, wrap, field)
 end
 
 -- The tests of a file: each of `checks` for each of `impls`, as "check_name_of_impl". make(world) gives what the checks get after the world.
+-- wrap(impl, watcher): such as folder_watched.Folder. So the checks of an impl are those of its wrapper, too.
+function M.watched(impls, wrap)
+	local all = {}
+	for of, make in pairs(impls) do
+		all[of] = function(world)
+			local made = { make(world) }
+			return wrap(made[1], world.watcher), unpack(made, 2)
+		end
+	end
+	return all
+end
+
 function M.each(support, impls, checks)
 	local tests = {}
 	for of, make in pairs(impls) do

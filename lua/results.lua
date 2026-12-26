@@ -36,7 +36,7 @@ local M = {}
 --: Trouble = OneOf(Failed, NotNow, Unclear, Stopped)
 --: function Result(T) return OneOf(Done(T), Failed, NotNow, Unclear, Stopped) end
 --: function Told(T) return Function({ Result(T) }, {}) end
---: Progress = { done = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions") }
+--: Progress = { done = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions", "pictures", "seconds") }
 --: Running = { stop = Function({}, {}), follow_progress = Optional(Function({ Function({ Progress }, {}) }, {})) }
 --: Loss = { what = String, content = Optional(Content(String)), why = String }
 --: function WithLosses(T) return { value = T, losses = List(Loss) } end

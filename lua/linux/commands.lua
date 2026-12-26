@@ -29,13 +29,16 @@ local words = require("commands.words")
 -- The program that shuts others in, bubblewrap. reads: directories that every program may read, such as those with libraries
 --: Wall = { path = String, reads = List(String) }
 -- directory: where it runs. environment: more than all get. input: whether write is used; without, there's nothing to read.
--- network: whether it may use it, which only a Wall can refuse. notes_files: whether the Ending says which files changed
---: How = { directory = Place, environment = Optional(List(String)), input = Optional(Boolean), network = Optional(Boolean), notes_files = Optional(Boolean) }
+-- network: whether it may use it, which only a Wall can refuse. notes_files: whether the Ending says which files changed. limits: nil: none
+--: How = { directory = Place, environment = Optional(List(String)), input = Optional(Boolean), network = Optional(Boolean), notes_files = Optional(Boolean), limits = Optional(Limits) }
+-- memory_bytes: how much each of its processes can write to in memory; asking for more fails, and most programs end then. In a Wall, that's also how much there can be in its /tmp. seconds: it's
+-- stopped after so many; nil: it can go on. It's for programs that take more than they should, and no wall for one that wants to: it can start others
+--: Limits = { memory_bytes = Number, seconds = Optional(Number) }
 -- name: below its place. is_whole: whether all files could be looked at
 --: Change = { path = String, how = OneOf("new", "changed", "gone") }
 --: Changes = { list = List(Change), is_whole = Boolean }
--- code: what it returned, or nil if a signal ended it. stopped: whether stop() was called. files: if they were to be noted
---: Ending = { code = Optional(Number), signal = Optional(Number), stopped = Boolean, ms = Number, files = Optional(Changes) }
+-- code: what it returned, or nil if a signal ended it. stopped: whether stop() was called. is_too_long: whether it was stopped after the seconds of its limits. files: if they were to be noted
+--: Ending = { code = Optional(Number), signal = Optional(Number), stopped = Boolean, is_too_long = Boolean, ms = Number, files = Optional(Changes) }
 -- output: its descriptor 1. said: its descriptor 2, which people are to read. A run without `output` drops it
 --: On = { output = Optional(Function({ String }, {})), said = Optional(Function({ String }, {})), ended = Function({ Ending }, {}) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), environment = List(String), shut_in = Optional(Wall) }
@@ -52,6 +55,10 @@ local FIRST_LOOK, LAST_LOOK = 2, 50
 local GRACE_MS, LEFT_OPEN_MS = 3000, 500
 -- More files than this aren't looked at before and after a run.
 local MOST_FILES = 5000
+-- posix_spawn can't set limits, but every shell can: of the data segment, in KiB, which on Linux is all that is private and can be written to (getrlimit(2), RLIMIT_DATA).
+local SHELL = "/bin/sh"
+local function limited(limits) return { SHELL, "-c", ('ulimit -d %d && exec "$0" "$@"'):format(math.max(1, math.floor(limits.memory_bytes / 1024))) } end
+--: is_function(limited, { Limits }, { List(String) })
 
 return function(opts)
 	--: is(opts, Options)
@@ -133,10 +140,13 @@ return function(opts)
 		--: is(program, String)
 		--: is(call, Call)
 		--: is(how, How)
-		local list = { "bwrap", "--unshare-all", "--die-with-parent", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp" }
+		local list = { "bwrap", "--unshare-all", "--die-with-parent", "--proc", "/proc", "--dev", "/dev" }
 		local function add(...)
 			for _, word in ipairs({ ... }) do list[#list + 1] = word end
 		end
+		local limits = how.limits
+		if limits then add("--size", ("%d"):format(limits.memory_bytes)) end
+		add("--tmpfs", "/tmp")
 		if how.network then add("--share-net") end
 		for _, at in ipairs(wall.reads) do add("--ro-bind-try", at, at) end
 		local bound = {} --: is(bound, Map(String, String))
@@ -151,7 +161,9 @@ return function(opts)
 				end
 			end
 		end
-		add("--chdir", how.directory.path, "--", program)
+		add("--chdir", how.directory.path, "--")
+		if limits then for _, word in ipairs(limited(limits)) do add(word) end end
+		add(program)
 		return list
 	end
 
@@ -254,8 +266,13 @@ return function(opts)
 			if not places.is_given(place) then return nil, "nobody gave " .. place.path, "not_allowed" end
 			if place.access == "write" then writable[#writable + 1] = place end
 		end
-		local wall = opts.shut_in
-		local arguments = wall and shut(wall, self.path, call, how) or { self.name } --: is(arguments, List(String))
+		local wall, limits, start, arguments = opts.shut_in, how.limits, self.path, { self.name }
+		--: is(arguments, List(String))
+		if wall then start, arguments = wall.path, shut(wall, self.path, call, how)
+		elseif limits then
+			start, arguments = SHELL, limited(limits)
+			arguments[#arguments + 1] = self.path
+		end
 		for _, word in ipairs(call.words) do arguments[#arguments + 1] = word end
 		local environment = {} --: is(environment, List(String))
 		for _, entry in ipairs(opts.environment) do environment[#environment + 1] = entry end
@@ -303,7 +320,7 @@ return function(opts)
 		if ok and not wall then ok, why = c.posix_spawn_file_actions_addchdir_np(actions, how.directory.path) end
 		local began = opts.now_ms()
 		local pid = nil --: is(pid, Optional(Number))
-		if ok then pid, why = c.posix_spawn(wall and wall.path or self.path, actions, attributes, arguments, environment) end
+		if ok then pid, why = c.posix_spawn(start, actions, attributes, arguments, environment) end
 		c.posix_spawn_file_actions_destroy(actions)
 		c.posix_spawnattr_destroy(attributes)
 		if not pid then return give_up(why, "cannot start " .. self.name) end
@@ -312,7 +329,7 @@ return function(opts)
 		c.close(said_write)
 		if in_read then c.close(in_read) end
 
-		local run = setmetatable({ pid = id, from = { out_read, said_read }, told = {}, to = in_write, queue = {}, queued = 0, is_input_done = false, is_held = false, is_over = false, stop_at = nil,
+		local run = setmetatable({ pid = id, from = { out_read, said_read }, told = {}, to = in_write, queue = {}, queued = 0, is_input_done = false, is_held = false, is_over = false, is_too_long = false, stop_at = nil,
 			look_ms = FIRST_LOOK, look = function() end, room = opts.memory.Bytes(CHUNK) }, Run)
 		--: is(run.from, Map(Number, libc.Descriptor))
 		--: is(run.told, Map(Number, Function({ String }, {})))
@@ -328,6 +345,11 @@ return function(opts)
 			if not ending then
 				local gone, status = c.waitpid(id, c.WNOHANG)
 				if gone == 0 then
+					local seconds = limits and limits.seconds
+					if seconds and not run.stop_at and now - began >= seconds * 1000 then
+						run.is_too_long = true
+						return run:stop()
+					end
 					if run.stop_at and now >= run.stop_at then c.kill(-id, c.SIGKILL) end
 					socket.wake(run.look, now + run.look_ms)
 					run.look_ms = math.min(run.look_ms * 2, LAST_LOOK)
@@ -336,7 +358,7 @@ return function(opts)
 				-- WIFSIGNALED, WTERMSIG and WEXITSTATUS of sys/wait.h.
 				local signal = (status or 0) % 128
 				ended_at = now
-				ending = { code = signal == 0 and math.floor((status or 0) / 256) % 256 or nil, signal = signal > 0 and signal or nil, stopped = run.stop_at ~= nil, ms = now - began, files = nil }
+				ending = { code = signal == 0 and math.floor((status or 0) / 256) % 256 or nil, signal = signal > 0 and signal or nil, stopped = run.stop_at ~= nil and not run.is_too_long, is_too_long = run.is_too_long, ms = now - began, files = nil }
 				-- What it started and left behind goes with it if it was told to stop.
 				if run.stop_at then c.kill(-id, c.SIGKILL) end
 			end
