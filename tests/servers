@@ -32,6 +32,10 @@ git GIT=bin/git
 jujutsu JJ=bin/jj
 pijul PIJUL=bin/pijul
 subversion SVN=bin/svn SVNADMIN=bin/svnadmin SVNSERVE=bin/svnserve
+radicale RADICALE=bin/radicale
+xandikos XANDIKOS=bin/xandikos
+tzdata ZONEINFO=share/zoneinfo
 zip ZIP_PROGRAM=bin/zip
+
 unzip UNZIP_PROGRAM=bin/unzip
 END

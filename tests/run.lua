@@ -102,7 +102,18 @@ function support.program(variable, ...)
 		if path then return path end
 	end
 end
+-- Likewise a directory, or the first of these that has this file in it.
+function support.directory_of(variable, file, ...)
+	for _, path in ipairs({ os.getenv(variable) or "", ... }) do
+		local found = path ~= "" and io.open(path .. "/" .. file, "rb")
+		if found then
+			found:close()
+			return path
+		end
+	end
+end
 -- Where an error was, for a test that has to clean up before it passes it on.
+
 support.traceback = debug.traceback
 -- A number that whoever runs the tests can set in the environment.
 function support.setting(variable, usual) return tonumber(os.getenv(variable)) or usual end
