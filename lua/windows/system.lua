@@ -40,6 +40,7 @@ local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local texts = require("windows.texts")
 local thumbnails = require("picture.thumbnails")
+local trash = require("windows.trash")
 local turns_of = require("windows.turns")
 local waiting = require("waiting")
 local watching = require("windows.watching")
@@ -52,6 +53,7 @@ local windows = require("window.window")
 local GLYPH_BYTES = 32 * 1024 * 1024
 local NOT_YET = "that isn't there on Windows yet"
 
+--: Which = OneOf("state", "cache", "data", "settings")
 --: Options = { c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(on_disk.File, font_file.File)
 --: extends(inflate.Decoder, net_http.Decoder)
@@ -80,16 +82,23 @@ return function(opts)
 	local hb, unpacker = harfbuzz(opts.hb, memory), inflate(memory)
 	local images, outlines = png(memory, unpacker), outline(memory)
 
-	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid: what stays on this computer. "state" and "cache" are one for Windows.
+	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid. Only settings go along to other computers.
+	local function own_path(which)
+		--: is(which, Which)
+		local base = files.about(which == "settings" and c.WIN_SHARED_DATA or c.WIN_LOCAL_DATA)
+		if not opts.name or not base then return nil, "this program has no directories of its own" end
+		local own = path.join(base, opts.name)
+		return which == "settings" and own or path.join(own, which)
+	end
+	--: is_function(own_path, { Which }, { Optional(String), Optional(String) })
 	local function own_directory(which)
-		--: is(which, OneOf("state", "cache"))
-		local local_data = files.about(c.WIN_LOCAL_DATA)
-		if not opts.name or not local_data then return nil, "this program has no directories of its own" end
-		local directory = path.join(path.join(local_data, opts.name), which)
+		--: is(which, Which)
+		local directory, trouble = own_path(which)
+		if not directory then return nil, trouble end
 		local ok, why = disk.make_private(directory)
 		return ok and directory or nil, why
 	end
-	--: is_function(own_directory, { OneOf("state", "cache") }, { Optional(String), Optional(String) })
+	--: is_function(own_directory, { Which }, { Optional(String), Optional(String) })
 	local function zone()
 		local rule = files.about(c.WIN_ZONE)
 		return rule and zone_file(rule) or nil
@@ -200,6 +209,17 @@ return function(opts)
 		network = network,
 		files = disk,
 		own_directory = own_directory,
+		own_path = own_path,
+		home = files.about(c.WIN_HOME) or "/C:/",
+		trash = function(_) return trash({ c = c, memory = memory, turns = turns, files = disk }) end,
+		hear_shade = function(told)
+			--: is(told, Function({ Boolean }, {}))
+			local known = nil --: is(known, Optional(Number))
+			return turns.watch(function() return c.win_is_dark() ~= known end, function()
+				known = c.win_is_dark()
+				told(known == 1)
+			end)
+		end,
 		zone = zone,
 		small_looks = function(most_bytes)
 			--: is(most_bytes, Function({}, { Number }))

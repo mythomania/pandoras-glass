@@ -48,7 +48,10 @@
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     files: files.on_disk's Files
 --     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
---       last, or "cache", for what can be made again
+--       last, "cache", for what can be made again, "data", for what people keep with it, or "settings". own_path(which): the same, and it needn't be there
+--     home: the path of the person's own directory
+--     trash(at) -> files.trash' Trash. at: as disk_folders has it
+--     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
 --     small_looks(most_bytes) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. most_bytes(): so much of what this program made stays
 --     disk_folders() -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
@@ -105,6 +108,10 @@ local mounts = require("linux.mounts")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local thumbnails = require("picture.thumbnails")
+local trash = require("linux.trash")
+local zones = require("times.zones")
+local desktop_shade = require("ui.desktop_shade")
+local folder = require("folders.folder")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local window = require("wayland.window")
@@ -116,6 +123,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 local BUS_MS = 250
 
 --: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Which = OneOf("state", "cache", "data", "settings")
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
@@ -147,21 +155,31 @@ return function(opts)
 			return opts.getenv(name)
 		end
 	end
-	local function directory_of(which, name)
-		--: is(which, OneOf("state", "cache")); is(name, String)
-		local home = env("HOME") or "/"
-		return path.join(which == "state" and (env("XDG_STATE_HOME") or path.join(home, ".local/state")) or env("XDG_CACHE_HOME") or path.join(home, ".cache"), name)
+	-- XDG Base Directory Specification, 0.8
+	local home, own_name = env("HOME") or "/", opts.name
+	local function base(which)
+		--: is(which, Which)
+		if which == "state" then return env("XDG_STATE_HOME") or path.join(home, ".local/state") end
+		if which == "cache" then return env("XDG_CACHE_HOME") or path.join(home, ".cache") end
+		if which == "data" then return env("XDG_DATA_HOME") or path.join(home, ".local/share") end
+		return env("XDG_CONFIG_HOME") or path.join(home, ".config")
 	end
-	--: is_function(directory_of, { OneOf("state", "cache"), String }, { String })
+	--: is_function(base, { Which }, { String })
+	local function own_path(which)
+		--: is(which, Which)
+		if not own_name then return nil, "this program has no directories of its own" end
+		return path.join(base(which), own_name)
+	end
+	--: is_function(own_path, { Which }, { Optional(String), Optional(String) })
 
 	local function own_directory(which)
-		--: is(which, OneOf("state", "cache"))
-		if not opts.name then return nil, "this program has no directories of its own" end
-		local directory = directory_of(which, opts.name)
+		--: is(which, Which)
+		local directory, trouble = own_path(which)
+		if not directory then return nil, trouble end
 		local ok, why = file.make_private(directory)
 		return ok and directory or nil, why
 	end
-	--: is_function(own_directory, { OneOf("state", "cache") }, { Optional(String), Optional(String) })
+	--: is_function(own_directory, { Which }, { Optional(String), Optional(String) })
 
 	local on_disk = file.on_disk()
 
@@ -190,7 +208,8 @@ return function(opts)
 			realpath = file.realpath } })
 	local fonts_of_system = nil
 	if config then
-		local kept_in = opts.name and path.join(directory_of("cache", opts.name), "fonts")
+		local cache = own_path("cache")
+		local kept_in = cache and path.join(cache, "fonts")
 		fonts_of_system = system_fonts({ hb = hb, memory = memory, config = config,
 			files = { list = file.list, kind = file.kind, stat = file.stat, realpath = file.realpath,
 				open = function(p) return (open_font(p)) end },
@@ -395,12 +414,23 @@ return function(opts)
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
 		files = on_disk,
 		own_directory = own_directory,
+		own_path = own_path,
+		home = home,
+		trash = function(at)
+			--: is(at, Function({ String }, { folder.Folder }))
+			local clock = zone()
+			return trash({ at = at, files = on_disk, home = home, data = base("data"), user = opts.c.getuid(), zone = clock and zones.read("here", clock) or zones.utc, unix_time = process.unix_time })
+		end,
+		hear_shade = function(told)
+			--: is(told, Function({ Boolean }, {}))
+			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+		end,
 		zone = zone,
 		small_looks = function(most_bytes)
 			--: is(most_bytes, Function({}, { Number }))
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = on_disk, may_keep = mounts(on_disk).may_keep, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = directory_of("cache", "thumbnails"), own = own .. "/small looks",
+			return thumbnails.new({ files = on_disk, may_keep = mounts(on_disk).may_keep, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = path.join(base("cache"), "thumbnails"), own = own .. "/small looks",
 				name = opts.app_id, most_bytes = most_bytes, log = log })
 		end,
 		disk_folders = function()
