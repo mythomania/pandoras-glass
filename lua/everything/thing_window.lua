@@ -700,6 +700,7 @@ function M.open(program, first, saved, told)
 			if was_cut then
 				-- What isn't shown as cut any more must not be moved by pasting it.
 				if opened then opened.copy(program.offer(was_cut, "copy")) end
+				say("Cut canceled")
 				return true
 			end
 			local cancel = view and view.cancel
