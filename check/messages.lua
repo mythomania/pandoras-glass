@@ -99,11 +99,13 @@ local function difference_text(difference)
 	local part, got, wanted = difference.part, difference.got, difference.wanted
 	if part == "other" then
 		return "takes or returns something else"
+	elseif part == "fixed" then
+		return "can't be assigned"
 	elseif got == wanted then
 		-- Two functions, or two of a kind that isn't written out
 		return part .. " another " .. (got == "Function" and "function" or got)
 	elseif part == "is" then
-		return "is " .. a(got) .. ", not " .. a(wanted)
+		return "is " .. a(got) .. ", not " .. (difference.is_any and "just any function" or a(wanted))
 	elseif part == "takes count" then
 		return "takes " .. count_of(got, "argument") .. ", not " .. wanted
 	elseif part == "returns count" then

@@ -53,7 +53,7 @@
 --     for more than its fields. From there on it has all of them, as `self` in an initializer of Swift; later: the
 --     functions that are defined in it further down, by name
 --   shape: "list", "map" or "set", if it is a List, Map or Set of an annotation. file: that declares it or makes it
---   copy_of: what it was instantiated from, for errors. One that a declared type is made of has none.
+--   copy_of: what it was instantiated from, for javascript/proof.lua. One that a declared type is made of has none.
 --   instances: on a class, the type of its instances; class: on that one, the class. literals: what instances are made of
 local deep = require("deep")
 local in_order = require("in_order")
@@ -219,7 +219,7 @@ return function(state)
 	-- to be compared. Two files can each say one half of a circle. seen: what was looked at
 	local function as_parent(lower, upper, seen)
 		local source = lower.constructor or lower
-		if lower == upper or lower.constructor and source == upper.constructor then
+		if lower == upper or source == upper.constructor then
 			return lower
 		end
 		seen = seen or {}
@@ -232,7 +232,7 @@ return function(state)
 				end
 			end
 		end
-		return lower.bound and as_parent(lower.bound, upper, seen) or nil
+		return lower.bound and as_parent(lower.bound, upper, seen)
 	end
 	types.as_parent = as_parent
 
@@ -256,7 +256,7 @@ return function(state)
 				end
 			end
 		elseif kind == "table" then
-			if type.declared and not type.args or (type.level or type.adjusted) and (type.level or type.adjusted) <= level then
+			if (type.level or type.adjusted) and (type.level or type.adjusted) <= level then
 				return
 			end
 			-- Nothing is added to one without a level, a list or a demand, so once is enough: it can have parts twice.
@@ -284,11 +284,10 @@ return function(state)
 			end
 		else
 			-- One of an annotation can have the same part many times over.
-			local is_complete = kind == "function" and not type.site or kind == "union" and not type.unfinished
-			if is_complete and (type.adjusted or math.huge) <= level then
+			if (type.adjusted or math.huge) <= level then
 				return
 			end
-			type.adjusted = is_complete and level or nil
+			type.adjusted = level
 			types.each_part(type, function(part)
 				adjust(part, level)
 			end)
@@ -331,7 +330,7 @@ return function(state)
 					visit(type.args[index], true)
 				end
 			end
-		elseif kind == "union" and type.base and type.base.args then
+		elseif type.base and type.base.args then
 			visit(type.base, false)
 		elseif kind == "union" and not type.name then
 			pack(type.members, false)
@@ -496,7 +495,6 @@ return function(state)
 			for key, value in pairs(type) do
 				result[key] = value
 			end
-			result.compared = nil
 			copies[type], result.adjusted, result.copy_of = result, nil, type.copy_of or poly.level < math.huge and type or nil
 			count = count + 1
 			return result
@@ -522,9 +520,9 @@ return function(state)
 				return var()
 			elseif type.args then
 				local args = copy_pack(type.args)
-				copies[type] = args ~= type.args and types.apply(type.constructor, args) or type
+				copies[type] = types.apply(type.constructor, args)
 				return copies[type]
-			elseif kind == "union" and type.base and (type.base.args or not type.name) then
+			elseif kind == "union" and type.base then
 				return types.optional(copy(type.base))
 			elseif type.level and type.level <= poly.level or type.declared or kind == "union" and type.name then
 				return type
@@ -698,8 +696,7 @@ return function(state)
 			-- What a call demands of a function isn't what the function takes.
 			if kind == "function" and not one.direct or kind == "union"
 				or kind == "table" and (one.declared or one.open or one.index) then
-				if not found or not found.declared and one.declared
-					or found.declared and one.declared and as_parent(one, found) then
+				if not found or one.declared and (not found.declared or as_parent(one, found)) then
 					found = one
 				end
 			end
@@ -722,7 +719,10 @@ return function(state)
 			return nil
 		elseif kind == "param" then
 			-- It can be anything, but what was tested for nil is there. That it isn't `false` isn't kept.
-			return type.of and test.kind == "nil" and false or nil
+			if type.of and test.kind == "nil" then
+				return false
+			end
+			return nil
 		end
 		if test.kind == "truthy" then
 			if kind == "nil" then
@@ -760,12 +760,12 @@ return function(state)
 			constrain(literal(false), split.no, from, to)
 			return
 		end
-		local is_present = passed == nil and lhs.kind == "param" and types.not_nil(lhs)
+		local is_present = lhs.kind == "param" and not lhs.of and types.not_nil(lhs)
 		if passed ~= false then
-			constrain(is_present and split.test.kind ~= "nil" and is_present or lhs, split.yes, from, to)
+			constrain(split.test.kind ~= "nil" and is_present or lhs, split.yes, from, to)
 		end
 		if passed ~= true then
-			constrain(is_present and split.test.kind == "nil" and is_present or lhs, split.no, from, to)
+			constrain(split.test.kind == "nil" and is_present or lhs, split.no, from, to)
 		end
 	end
 
@@ -782,7 +782,7 @@ return function(state)
 		elseif right == "some" then
 			return left ~= "nil" and left ~= "top" and (left ~= "param" or lower.of ~= nil)
 		elseif upper.declared or upper.open then
-			if lower.kind == "function" and upper.kind == "function" and (lower.made_for or lower.is_argument) then
+			if upper.kind == "function" and (lower.made_for or lower.is_argument) then
 				return not lower.made_for or as_parent(lower.made_for, upper) ~= nil
 			end
 			local parent = as_parent(lower, upper)
@@ -815,8 +815,8 @@ return function(state)
 		if found and found.args and found.constructor.is_record and rhs.name then
 			-- The case has no name of its own.
 			local fail = state.fail
-			state.fail = function(kind, one, other, ...)
-				fail(kind, one, other == found and rhs or other, ...)
+			state.fail = function(kind, one, _, ...)
+				fail(kind, one, rhs, ...)
 			end
 			constrain(lhs, found, from, to)
 			state.fail = fail
@@ -1070,10 +1070,14 @@ return function(state)
 		return whole and whole.key and { kind = "key", file = site.file, node = whole.key, whole = whole } or site
 	end
 
-	-- Checks a key that is written in the program against what the index of a table takes.
-	local function constrain_key(key, table)
+	-- Checks a key that is written in the program against what the index of a table takes. demand?: the site that uses it,
+	-- which isn't state.site if the table only gets there now
+	local function constrain_key(key, table, demand)
 		local before = state.site
 		state.site = key_site(before)
+		if demand and state.site.node.value ~= key then
+			state.site = key_site(demand)
+		end
 		constrain(literal(key), index_of(table).key.set, state.site, state.site)
 		state.site = before
 	end
@@ -1152,8 +1156,8 @@ return function(state)
 	end
 
 	-- The entry of a table for a key that is known, or nil if there can't be one; and the table that it is in: for an
-	-- instance, that can be the class. is_set: it is needed to set it
-	local function field(table, key, is_set)
+	-- instance, that can be the class. is_set: it is needed to set it. demand: as constrain_key has it
+	local function field(table, key, is_set, demand)
 		local index = table.index
 		local entry = table.fields[key]
 		if entry then
@@ -1167,9 +1171,9 @@ return function(state)
 		end
 		-- Once a table has items of any key, a key that isn't set for sure is one of those.
 		local is_item = not table.open or table.bound or not table.class and (table.completed or not is_set)
-		if index and (table.is_map
+		if index and not (demand and demand.is_method and types.is_number(index.key.get)) and (table.is_map
 			or is_item and not (is_set and table.open and type(key) == "string" and not table.bound)) then
-			constrain_key(key, table)
+			constrain_key(key, table, demand)
 			return { get = index.value.get and optional(index.value.get), set = index.value.set }, table
 		elseif not table.open or table.closed or table.bound or not table.class and (table.completed or not is_set)
 			or not is_set and table.class.later[key] then
@@ -1193,7 +1197,7 @@ return function(state)
 
 	-- The type of what is read from a known field, which can be a scheme; or nil after an error
 	function types.read(table, key, wanted, from, to)
-		local entry, owner = field(table, key)
+		local entry, owner = field(table, key, false, to)
 		local later = table.open and not entry and (table.class or table).later[key]
 		if later then
 			state.fail("early", table, wanted, from, later, key)
@@ -1212,7 +1216,7 @@ return function(state)
 	-- Writes to a known field. from: where the value comes from, to: where the table does. is_followed: this runs in the
 	-- function that made the table, whenever the program gets here
 	function types.write(table, key, type, from, to, is_followed)
-		local entry, owner = field(table, key, true)
+		local entry, owner = field(table, key, true, from)
 		if not entry and is_followed and table.open and not table.class and not table.bound then
 			types.incomplete(table, key, state.site)
 			local value = var(table.level)
@@ -1534,7 +1538,7 @@ return function(state)
 		elseif right == "top" then
 			return
 		elseif left == "union" then
-			if lhs.args and rhs.args and lhs.constructor == rhs.constructor then
+			if lhs.args and lhs.constructor == rhs.constructor then
 				return constrain_args(lhs, rhs, lhs, from, to)
 			end
 			compare_once(lhs, rhs, function()
@@ -1601,7 +1605,7 @@ return function(state)
 			rhs.base = rhs.base or base
 		elseif left == "function" and right == "function" then
 			if rhs.declared then
-				lhs.made_for = lhs.made_for or lhs.is_argument and rhs or nil
+				lhs.made_for = lhs.made_for or lhs.is_argument and rhs
 				local own = as_parent(lhs.made_for or lhs, rhs)
 				if not own then
 					return state.fail("kind", lhs, rhs, from, to)
@@ -1609,13 +1613,7 @@ return function(state)
 					return own ~= rhs and constrain_args(own, rhs, lhs, from, to) or nil
 				end
 			end
-			if lhs.site or rhs.site or rhs.direct then
-				return constrain_function(lhs, rhs, from, to)
-			end
-			-- Both are written in an annotation, or of the library.
-			compare_once(lhs, rhs, function()
-				constrain_function(lhs, rhs, from, to)
-			end)
+			return constrain_function(lhs, rhs, from, to)
 		elseif left == "table" and right == "table" then
 			constrain_table(lhs, rhs, from, to)
 		elseif base_of(lhs) == STRING and right == "table" and next(rhs.fields) and not rhs.index and not rhs.declared

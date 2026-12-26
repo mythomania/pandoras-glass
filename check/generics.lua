@@ -28,9 +28,6 @@ return function(state, types)
 		return { kind = "param", name = name, level = level or 0 }
 	end
 	function types.not_nil(param)
-		if param.of then
-			return param
-		end
 		param.present = param.present or { kind = "param", name = param.name, level = param.level, of = param }
 		return param.present
 	end
@@ -52,8 +49,8 @@ return function(state, types)
 	end
 
 	-- What a type that is made of the params of a constructor is for these args.
-	local function substitute(type, constructor, args, copies)
-		copies = copies or {}
+	local function substitute(type, constructor, args)
+		local copies = {}
 		for index, param in ipairs(constructor.params) do
 			copies[param] = args[index]
 		end
@@ -70,15 +67,15 @@ return function(state, types)
 	end
 
 	local LAZY = { __index = function(type, key)
-		if key == "order" or key == "node" then
-			return type.constructor.body[key]
+		if key == "order" then
+			return type.constructor.body.order
 		elseif key ~= "fields" then
 			return nil
 		end
-		local fields, copies = {}, {}
+		local fields = {}
 		for name, entry in in_order(type.constructor.body.fields) do
 			local one = { tag = entry.tag, is_method = entry.is_method }
-			one.get = substitute(entry.get, type.constructor, type.args, copies)
+			one.get = substitute(entry.get, type.constructor, type.args)
 			one.set = entry.set and one.get
 			fields[name] = one
 		end
@@ -94,7 +91,7 @@ return function(state, types)
 			for key, value in pairs(type) do
 				result[key] = value
 			end
-			result.compared, result.adjusted, result.declared = nil, nil, true
+			result.adjusted, result.declared = nil, true
 			type = result
 		elseif kind == "union" and type.kind == "union" then
 			local union = types.new_union(constructor.name, constructor.name)
@@ -244,11 +241,7 @@ return function(state, types)
 
 	function types.finish(constructor, body)
 		constructor.body = body
-		each_field(constructor, function(type, is_set)
-			if not is_set then
-				note(type)
-			end
-		end)
+		each_field(constructor, note)
 		local use = growing(constructor)
 		constructor.is_wrong = use ~= nil
 		for _, one in ipairs(constructor.waiting) do
@@ -310,10 +303,10 @@ return function(state, types)
 				end
 				seen[is_in][type] = true
 				local way = is_in and "in" or "out"
-				if type.kind == "param" and place[type] and not place[type][way] then
+				if place[type] and not place[type][way] then
 					place[type][way], has_changed = true, true
 				end
-				for index, uses in ipairs(type.args and found[type.constructor] or {}) do
+				for index, uses in ipairs(found[type.constructor] or {}) do
 					if uses.out then
 						walk(type.args[index], is_in)
 					end
@@ -358,9 +351,6 @@ return function(state, types)
 		return true
 	end
 	function types.parent_at(type, index)
-		type.parents_made = type.parents_made or {}
-		type.parents_made[index] = type.parents_made[index]
-			or substitute(type.constructor.parents[index], type.constructor, type.args)
-		return type.parents_made[index]
+		return substitute(type.constructor.parents[index], type.constructor, type.args)
 	end
 end
