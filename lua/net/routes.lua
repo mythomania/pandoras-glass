@@ -290,6 +290,8 @@ local function read_body(text, media, reply, names)
 	local own = reply and reply.type or types.anything("the description has no such answer")
 	local nothing = { is = "null" }
 	--: is(nothing, Json)
+	-- What is only carried stays as it is, whatever is in it: a file can be JSON as well.
+	if types.flat(own, names).is == "bytes" then return text, notes end
 	if text == "" then return nothing, notes end
 	if not reply then notes[#notes + 1] = "the description has no such answer" end
 	local result = text
@@ -443,14 +445,16 @@ function M.connect(tools, reach, about, list, options)
 		end
 		local head, parts, size, items, collected = nil, {}, 0, nil, {}
 		--: is(head, Optional(http.Head)); is(parts, List(String)); is(items, Optional(Function({ String }, {}))); is(collected, List(Json))
-		local is_success, media, on_part = false, "", hearing.part
+		local is_success, is_carried, media, on_part = false, false, "", hearing.part
 		stop_request = http.ask(tools, reach, request, {
 			sent = function(done, all) if hearing.progress then hearing.progress(done, all) end end,
 			head = function(got)
 				head = got
 				is_success = got.status >= 200 and got.status < 300
 				media = got.headers["content-type"] or ""
-				if is_success and is_stream(media) then
+				local reply = reply_for(route, got.status, media)
+				is_carried = reply ~= nil and types.flat(reply.type, names).is == "bytes"
+				if is_success and is_stream(media) and not is_carried then
 					items = M.items(media, function(value)
 						if on_part then on_part(value) else collected[#collected + 1] = value end
 					end)
@@ -461,7 +465,7 @@ function M.connect(tools, reach, about, list, options)
 				size = size + #piece
 				if is_success and hearing.progress then hearing.progress(size, tonumber((head and head.headers["content-length"]) or "")) end
 				if items then return items(piece) end
-				local is_plain = not is_json(media) and not is_xml(media)
+				local is_plain = is_carried or not is_json(media) and not is_xml(media)
 				if is_success and is_plain and on_part then return on_part(piece) end
 				if size > MOST then
 					if stop_request then stop_request() end
@@ -484,6 +488,9 @@ function M.connect(tools, reach, about, list, options)
 					if reply and (reply.field or #reply.headers > 0) then
 						local fields = {}
 						--: is(fields, services.Arguments)
+						-- Where the body is one of the fields, the type of the whole is the operation's.
+						local own = services.operation(about, name)
+						local typed = types.as_record(types.flat(reply.type, names)) or own and types.as_record(types.flat(own.gives, names))
 						if reply.field then fields[reply.field] = value else fields = schema.fields(value) or fields end
 						for _, place in ipairs(reply.headers) do
 							local said = headers[place.name:lower()]
@@ -495,8 +502,7 @@ function M.connect(tools, reach, about, list, options)
 								end
 								fields[place.field] = { is = "object", fields = found }
 							elseif said then
-								local whole = types.as_record(types.flat(reply.type, names))
-								local field = whole and types.field(whole, place.field)
+								local field = typed and types.field(typed, place.field)
 								fields[place.field] = field and xml_values.read_word(said, types.flat(field.type, names)) or said
 							end
 						end

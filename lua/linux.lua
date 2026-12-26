@@ -43,7 +43,7 @@ return function(opts)
 	end
 	if opts.only_c then return { c = given.c, memory = given.memory, architecture = arch, libraries = own } end
 	for key, value in pairs(opts) do given[key] = value end
-	given.rows = own.rows
+	given.rows, given.tls = own.rows, own.tls
 	local sys = require("linux.system")(given)
 	sys.libraries = own
 	return sys

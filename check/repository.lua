@@ -30,6 +30,7 @@ return {
 		["tests/store/run.lua"] = true,
 		["tools/claims/keep.lua"] = true,
 		["tools/claims/write.lua"] = true,
+		["tools/net/extract.lua"] = true,
 		["lua/locked/start.lua"] = true,
 		["lua/things/helping_start.lua"] = true,
 		["tests/locked/calls.lua"] = true,

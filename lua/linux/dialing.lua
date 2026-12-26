@@ -217,11 +217,12 @@ return function(opts)
 	end
 	--: is_function(open, { String, Number, streams.Opened }, { Function({}, {}) })
 
-	return function(host, port)
+	local function to(host, port)
 		--: is(host, String)
 		--: is(port, Number)
 		assert(port > 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
 		return { name = host .. ":" .. port, open = function(done) return open(host, port, done) end }
 	end
-
+	--: is_function(to, { String, Number }, { streams.Reach })
+	return to
 end
