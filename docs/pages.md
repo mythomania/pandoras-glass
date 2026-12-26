@@ -20,7 +20,7 @@ HTML ─────────────────────────
 `viewing.new(options)` holds the state of a displayed document: selection, search, unsupported features. It's the same in windows and web pages, where it's the kind `document` (`ui.things`). `pages.part` turns it into an element that scrolls by itself and,
 unless it's the main content, is at most 20 em high. Links are passed to `options.follow`. `pages.following` reloads a file when it changes and keeps the reading position; `following.beside` restricts loading to the document's directory.
 
-- **Unsupported CSS** is ignored, as in browsers. `viewing:missing()` returns a message such as "Not shown as it is meant to be: display: flex (12 places)".
+- **Unsupported CSS** is ignored, as in browsers. `viewing:missing()` returns a message such as "Not fully supported on this page: display: flex (12 places)".
 - **Engine fallback** is optional: `pages.borrowed`, with `when` set to `"if needed"` or `"always"`. The native rendering is shown until the engine is ready, and again if it fails.
 - **In a web page**, the document is displayed in an iframe by the browser itself, so its own search works. Chromium lays out all of Moby Dick (1.5 MB) in about 60 ms.
 - **In a window**, layout is incremental, because of whole books: Moby Dick takes 2.1 s in one go, but 15 to 90 ms until the first screen appears.

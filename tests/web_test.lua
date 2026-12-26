@@ -360,7 +360,7 @@ function T.a_change_that_never_says_how_it_ended()
 	desk.clock.now = 59000 desk.line:turn() eq(#desk.songs.done, 1) eq(one.code, nil)
 	one.got = {}
 	desk.clock.now = 60000 desk.line:turn()
-	eq(table.concat(one.got), '[["refused",1,"It took too long, so it isn\'t known whether this was done."],["done",2]]')
+	eq(table.concat(one.got), '[["refused",1,"The connection timed out. The change may or may not have been made."],["done",2]]')
 	local first = desk.songs.ends[1]
 	assert(first) first(nil)
 	eq(say(desk, one, "[]"), "", "too late")
@@ -381,7 +381,7 @@ function T.a_change_that_takes_very_long()
 	for i = 10, 11 do
 		desk.clock.now = i * 30000 say(desk, one, "[]")
 	end
-	assert(table.concat(one.got):find('["refused",1,"It took too long', 1, true)) eq(#desk.songs.done, 2)
+	assert(table.concat(one.got):find('["refused",1,"The connection timed out', 1, true)) eq(#desk.songs.done, 2)
 end
 
 -- Many of them don't fill the memory while the first one takes long.

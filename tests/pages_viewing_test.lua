@@ -284,7 +284,7 @@ function CHECKS.with_an_engine(world, source, eq)
 	own.viewing:show({ is = "page", html = "<div style='display: grid'>a</div>" })
 	own.trial:settle()
 	eq(opened ~= nil, true, "now it is")
-	eq(own.viewing:missing(), "Not shown as it is meant to be: display: grid", "what is missing")
+	eq(own.viewing:missing(), "Not fully supported on this page: display: grid", "what is missing")
 end
 
 -- What is wider than its room is moved from side to side by itself.
@@ -349,7 +349,7 @@ function CHECKS.searched(world, source, eq)
 	-- Another text; what isn't there.
 	trial:key("f", "ctrl")
 	trial:type("nowhere")
-	eq(status(), "Nothing found")
+	eq(status(), "No results")
 	trial:key("f", "ctrl")
 	trial:type("longest")
 	eq(status():match("^1 of 1") ~= nil, true, status())
@@ -371,7 +371,7 @@ function CHECKS.searched(world, source, eq)
 	trial:key("f", "ctrl")
 	trial:need("textbox", "Find in The UI")
 	trial:type("screen reader")
-	eq(status():find("so far") ~= nil or status() == "Searching", true, "in parts: " .. status())
+	eq(status():find("so far") ~= nil or status() == "Searching…", true, "in parts: " .. status())
 	for _ = 1, 200 do trial:wait(1) end
 	local count = tonumber(status():match("of (%d+):"))
 	local text = support.read(support.root .. "/docs/ui.md"):rep(8):lower():gsub("%s+", " ")
