@@ -7,8 +7,9 @@
 --     grid: where the edges of an area can be so that it can be saved like this; nil: anywhere
 --     show(part or nil, timers, told) -> Showing: that part, or the whole picture. told(): `solid` is available now
 --     again(around, is_anew, hear): checks the file again. is_anew: reopens it even if it's unchanged
---     crop(part, is_png, give): give(new): the part as a file, or nil. is_png: it has to be a PNG; otherwise it's one unless can_save. new: bytes, is_png; lost: a message about what the file has and this one doesn't, or nil
---     without(part or nil, give): that part, or the whole picture, without metadata. give(content, is_png, said): as in picture.metadata.removing; nil: not supported
+--     crop(part, is_png, give): give(new): the part as a file, or nil. is_png: it has to be a PNG; otherwise it's one unless can_save. new: content: of the file, or what writes it, if it's on another computer; is_png; lost: a message about what the file has and this one doesn't, or nil
+--     without(part or nil, give): that part, or the whole picture, without metadata. give(content, is_png, said), content: as in New: as in picture.metadata.removing; nil: not supported
+--       replace: nil: the content is here. Otherwise it's on the computer of the file: puts it there, and what was there before into the trash. told(before, said): that back in its place, as another Replace, and what the user should know, or ""; told(nil, why)
 --   Again: opened: the new picture. gone: why the file can't be read. why: why it can be read but not shown. All nil: the picture is unchanged
 --   Showing: solid: picture.solid, for an animated picture with transparency
 local changes = require("things.changes")
@@ -31,8 +32,9 @@ local way = require("everything.way")
 --: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }) }
 --: Showing = { large = shown.Large, solid = Optional(Solid), stop = Function({}, {}) }
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
---: New = { bytes = String, is_png = Boolean, lost = Optional(String) }
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({ Part }, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Boolean, Function({ Optional(New) }, {}) }, {}), without = Optional(Function({ Optional(Part), Function({ Optional(String), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+--: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
+--: New = { content = way.Content, is_png = Boolean, lost = Optional(String), replace = Optional(Replace) }
+--: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({ Part }, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Boolean, Function({ Optional(New) }, {}) }, {}), without = Optional(Function({ Optional(Part), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener }
 
@@ -143,6 +145,8 @@ return function(o)
 					return change_of(values.text(f.text), part_of(f.before), part_of(f.after))
 				end
 				--: is_function(again, { Json }, { way.Change })
+				-- The part that is to be left of the file's next content.
+				local next_part = nil --: is(next_part, Optional(pictures.Part))
 				local function look_again(is_anew, done)
 					--: is(is_anew, Boolean); is(done, Function({ Optional(String) }, {}))
 					token = token + 1
@@ -163,7 +167,9 @@ return function(o)
 						picture = new
 						local is_as_large = new.width == whole.width and new.height == whole.height
 						whole = { x = 0, y = 0, width = new.width, height = new.height }
-						look_at(was_cropped and is_as_large and part or whole)
+						local wanted = next_part
+						next_part = nil
+						look_at(wanted and part_of(part_json(wanted)) or was_cropped and is_as_large and part or whole)
 						before.close()
 						done(nil)
 					end)
@@ -206,18 +212,57 @@ return function(o)
 					end)
 				end
 				--: is_function(replace, { String, String, pictures.Part }, {})
+				-- The same if the new content is on the computer of the file.
+				local function replace_there(put, old_part)
+					--: is(put, Replace); is(old_part, pictures.Part)
+					local new_part = { x = 0, y = 0, width = old_part.width, height = old_part.height } --: is(new_part, pictures.Part)
+					local before, after, said = nil, nil, "" --: is(before, Optional(Replace)); is(after, Optional(Replace))
+					local function run(one, new, done)
+						--: is(one, Optional(Replace)); is(new, pictures.Part); is(done, Function({ Optional(Replace), Optional(String) }, {}))
+						if not one then return done(nil, "The other version isn't there anymore.") end
+						next_part = new
+						one(function(other, why)
+							if not other then
+								next_part = nil
+								return done(nil, why)
+							end
+							look_again(true, function(trouble)
+								around.note()
+								said = why
+								done(other, trouble)
+							end)
+						end)
+					end
+					--: is_function(run, { Optional(Replace), pictures.Part, Function({ Optional(Replace), Optional(String) }, {}) }, {})
+					run(put, new_part, function(other, why)
+						if not other then return around.say("Not saved: " .. (why or "")) end
+						before = other
+						around.say(why or said ~= "" and "Saved. " .. said or "Saved.")
+						around.did({ text = "save", back = function(done) run(before, old_part, function(again_, trouble)
+							after = again_
+							done(trouble)
+						end) end, forth = function(done) run(after, new_part, function(again_, trouble)
+							before = again_
+							done(trouble)
+						end) end })
+					end)
+				end
+				--: is_function(replace_there, { Replace, pictures.Part }, {})
 				local function save()
 					local old, old_part, its = picture.content, part, picture
 					picture.crop(part, false, function(new)
 						if not new then return around.say("Can't read the picture.") end
 						if new.is_png ~= its.is_png then return around.say("Not saved, because the file is damaged. You can save a copy instead.") end
-						local lost, confirm = new.lost, around.confirm
-						if not lost then return replace(old, new.bytes, old_part) end
+						local lost, confirm, content, there = new.lost, around.confirm, new.content, new.replace
+						local function go()
+							if there then replace_there(there, old_part) elseif type(content) == "string" then replace(old, content, old_part) end
+						end
+						if not lost then return go() end
 						if not confirm then return around.say("Not saved, because some data would be lost. " .. lost) end
 						confirm({ question = "Replace “" .. around.thing.name .. "”?", about = lost:gsub(",\n", ", ") .. "\nThe original will be moved to the trash.", yes = "Replace", run = function()
 							-- It may have been closed or changed while the question was open.
 							if is_closed or picture ~= its or part ~= old_part then return around.say("Not saved, because the picture has changed. Try again.") end
-							replace(old, new.bytes, old_part)
+							go()
 						end })
 					end)
 				end
@@ -281,7 +326,12 @@ return function(o)
 					end, given = function()
 						if not is_cropped() then return nil end
 						-- Few programs can paste anything but PNG.
-						return { name = cropped_name(true), type = "image/png", write = function(give) picture.crop(part, true, function(new) give(new and new.bytes) end) end }
+						return { name = cropped_name(true), type = "image/png", write = function(give)
+							picture.crop(part, true, function(new)
+								local content = new and new.content
+								give(type(content) == "string" and content or nil)
+							end)
+						end }
 					end, out = function()
 						local kept_part, steps = part, {}
 						--: is(steps, List(Json))
@@ -327,7 +377,7 @@ return function(o)
 							-- Encoding a large picture takes a few seconds.
 							around.say("Saving a copy…")
 							picture.crop(part, false, function(new)
-								if new then around.add(cropped_name(new.is_png), new.bytes, new.lost) else around.say("Can't read the picture.") end
+								if new then around.add(cropped_name(new.is_png), new.content, new.lost) else around.say("Can't read the picture.") end
 								context.finish()
 							end)
 						end } } --: is(out, List(invoking.Action))

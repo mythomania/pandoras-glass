@@ -417,13 +417,20 @@ local ways = {
 -- Off until the person turns it on.
 local tiles
 -- What each device has done, for as long as the program runs.
-local histories = {}
+local histories, made_pictures = {}, {}
 local function begin_shared(now, gives, device, is_private)
 	local shared_folder = require("everything.shared_folder")
 	histories[device] = histories[device] or shared_folder.history()
 	local change = nil
 	if sharings.may_change(now, gives, is_private) then
 		change = { only_saves = false, trash = trash, at = disk.at, copy = disk.copy, keep = now.keeps_versions and trash.add or nil }
+	end
+	local editing = require("everything.editing_pictures")
+	made_pictures[device] = made_pictures[device] or editing.made()
+	local function edits_of(shared)
+		local put_over = shared.put_over
+		return put_over and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, made = made_pictures[device], put_over = put_over,
+			without = require("picture.metadata.removing")({ reading = metadata, open = sys.open_picture, png = require("draw.png_file")(sys.memory), cropping = cropping }) })
 	end
 	local function limited(folder, path, only_saves)
 		if change then change.only_saves = only_saves end
@@ -434,12 +441,12 @@ local function begin_shared(now, gives, device, is_private)
 	local place, name = (path or ""):match("^(.*)/([^/]+)$")
 	if kind == "dir" then
 		local own = limited(disk.at(path), path, false)
-		return { folder = own.folder, name = name or "/", can_change = change ~= nil, files = own.files, removed = own.removed }
+		return { folder = own.folder, name = name or "/", can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own) }
 	end
 	if kind == "file" and name then
 		place = place == "" and "/" or place
 		local own = limited(require("folders.single")(disk.at(place), name), place, true)
-		return { folder = own.folder, can_change = change ~= nil, name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
+		return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
 	end
 	return nil, (name or "What was shared") .. " isn't there anymore."
 end

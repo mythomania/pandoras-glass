@@ -7,7 +7,7 @@
 --   Doing: each function calls told once: told(change), or told(nil, why). If only some of several things could be changed, told(change, why) gets the change for those
 --     actions_of(things, told) -> the actions that support all of these. told(change, why) is called after each action. The parameters of a function become the needs of its action, except those that are fields of the thing
 --     move(things, folder_at, verb, told); copy(things, folder_at, told) -> a Running, folders with everything in them; remove(things, told)
---     add(name, content, folder_at, told): told(change, "", at). add_all(all, folder_at, told): the same for several, as one change; at: of the last one
+--     add(name, content, folder_at, told): told(change, "", at). content: a text, or a function that writes the file: content(folder_at, name, told); told(nil), or told(why). add_all(all, folder_at, told): the same for several, as one change; at: of the last one
 --       New: name, which gets a number if it's taken. write(name, told): writes it, with the name that it gets; told(nil), or told(why)
 --     again(data): restores a change from its `kept` (way.Change), after a restart; nil: it isn't from here
 --     put_in_trash(at, content, told): moves this content to the trash, as if the thing at that address had been deleted with it. told(nil), or told(why)
@@ -47,7 +47,8 @@ local M = {}
 --: New = { name = String, is_folder = Boolean, write = Function({ String, Told }, {}) }
 --: Added = Function({ Optional(Change), String, String }, {})
 --: Options = { files = Files, reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), another = Function({ String }, {}) }
---: Doing = { actions_of = Function({ List(Thing), Done }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, {}), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, String, String, Added, Optional(List(property.Text)) }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), again = Function({ Json }, { Optional(Change) }) }
+--: Content = OneOf(String, Function({ String, String, Told }, {}))
+--: Doing = { actions_of = Function({ List(Thing), Done }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, {}), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved, and where it is now.
 -- is_back: it was already moved back when undoing the others failed. told_by: its version after the last move; nil: unknown.
 --: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String, is_back = Optional(Boolean), told_by = Optional(String) }
@@ -445,9 +446,10 @@ function M.new(o)
 
 	-- properties: for the new file; one that can't be kept there is left out.
 	local function add(name, content, folder_at, told, properties)
-		--: is(name, String); is(content, String); is(folder_at, String)
+		--: is(name, String); is(content, Content); is(folder_at, String)
 		--: is(told, Added); is(properties, Optional(List(property.Text)))
 		add_all({ { name = name, is_folder = false, write = function(free, written)
+			if type(content) ~= "string" then return content(folder_at, free, written) end
 			reach.call(folder_at, "add_file", object({ name = free, content = content }), function(result)
 				if result.is ~= "done" then return why_into(folder_at, results.why(result), written) end
 				local all = properties or {}
@@ -462,7 +464,7 @@ function M.new(o)
 			end)
 		end } }, folder_at, told)
 	end
-	--: is_function(add, { String, String, String, Added, Optional(List(property.Text)) }, {})
+	--: is_function(add, { String, Content, String, Added, Optional(List(property.Text)) }, {})
 
 	-- The content of an item that isn't on a disk of this computer, or goes to such a place.
 	local function copy_content(one, folder_at, told)

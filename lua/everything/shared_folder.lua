@@ -6,11 +6,13 @@
 --       only_saves: files can only be saved over, as when a single one is shared (folders.single)
 --       trash: files.trash'. at(path) -> a folder.Folder. copy(entry, place, told): of folders.on_disk
 --       keep(path, content, told): keeps the content that a file had before the device wrote to it; told(why): why it can't, or nil. nil: that isn't wanted
---   Shared: folder. files: everything.remote_files', removed: the folder with what it has moved to the trash; both nil if files can only be saved
+--   Shared: put_over(file, content, told): replaces what one of its files has, and keeps that even if it's from this device already (everything.editing_pictures); nil: the device can only read
+--     folder. files: everything.remote_files', removed: the folder with what it has moved to the trash; both nil if files can only be saved
 --
 -- A device that can change things saves, adds, renames and moves files and folders, all of it within the shared folder, and moves them to the trash. It can't delete anything, make a file
 -- executable, change properties, or make links, which could lead outside. Links aren't followed anyway (folders.on_disk), and where one leads isn't told if that is outside.
 -- What a file had is kept once for each series of saves by this device: not if the current content is from this device already.
+local editing_pictures = require("everything.editing_pictures")
 local files = require("files.file")
 local folders = require("folders.folder")
 local remote_files = require("everything.remote_files")
@@ -25,7 +27,7 @@ local M = {}
 --: Copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(Running) })
 --: Change = { copy = Copy, only_saves = Boolean, trash = trashes.Trash, at = Function({ String }, { folders.Folder }), keep = Optional(Function({ String, String, Function({ Optional(String) }, {}) }, {})) }
 --: Options = { folder = folders.Folder, path = String, history = History, tools = results.Tools, change = Optional(Change) }
---: Shared = { folder = folders.Folder, files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder) }
+--: Shared = { folder = folders.Folder, files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), put_over = Optional(editing_pictures.PutOver) }
 --: Place = { folder = folders.Folder, path = String }
 -- Where something is again that was in the trash.
 --: Back = { path = String, name = String }
@@ -45,6 +47,7 @@ function M.new(o)
 	-- What is behind the folders and files that were given out.
 	local places, own_files, placed = weak_map(), weak_map(), weak_map()
 	--: is(places, Map(folders.Folder, Place)); is(own_files, Map(files.File, files.File)); is(placed, Map(folders.PlacedFile, folders.PlacedFile))
+	local paths = weak_map() --: is(paths, Map(files.File, String))
 	local own_folders = weak_map() --: is(own_folders, Map(folders.Subfolder, folders.Subfolder))
 
 	local function file_of(file, path)
@@ -75,7 +78,7 @@ function M.new(o)
 				return steps.running
 			end
 		end
-		own_files[given] = file
+		own_files[given], paths[given] = file, path
 		return given
 	end
 	--: is_function(file_of, { files.File, String }, { files.File })
@@ -193,7 +196,34 @@ function M.new(o)
 		return { is = "other", is_hidden = one.is_hidden, told_by = one.told_by, name = one.name }
 	end
 	local folder = folder_of(o.folder, o.path)
-	if not change or not arranges then return { folder = folder, files = nil, removed = nil } end
+	local function put_over(file, content, told)
+		--: is(file, files.File); is(content, String); is(told, results.Told(editing_pictures.Replaced))
+		local own, path = own_files[file], paths[file]
+		local replace, keep = own and own.replace, change and change.keep
+		if not own or not path or not replace then return results.later(o.tools, told, results.failed("This file can't be changed.")) end
+		local steps = results.steps()
+		steps.now(own.read(function(before)
+			if before.is ~= "done" then return told(before) end
+			local function write()
+				if steps.is_stopped() then return told({ is = "stopped" }) end
+				steps.now(replace(content, function(result)
+					if result.is ~= "done" then return told(result) end
+					history.written[path] = result.value.version
+					local replaced = { before = before.value, is_in_trash = keep ~= nil } --: is(replaced, editing_pictures.Replaced)
+					told(results.done(replaced))
+				end))
+			end
+			if not keep then return write() end
+			keep(path, before.value, function(why)
+				if why then return told(results.failed("Not saved, because the original can't be moved to the trash: " .. why)) end
+				write()
+			end)
+		end))
+		return steps.running
+	end
+	--: is(put_over, editing_pictures.PutOver)
+	if not change then return { folder = folder, files = nil, removed = nil, put_over = nil } end
+	if not arranges then return { folder = folder, files = nil, removed = nil, put_over = put_over } end
 
 	-- Something in the trash, by the name that `put_in_trash` gave for it.
 	local function find_thrown(id, told)
@@ -299,7 +329,7 @@ function M.new(o)
 			end)
 		end)
 		return { stop = function() end }
-	end } }
+	end }, put_over = put_over }
 end
 --: is_function(M.new, { Options }, { Shared })
 

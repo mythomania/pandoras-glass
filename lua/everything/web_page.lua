@@ -15,6 +15,8 @@ local looking = require("everything.looking")
 local pages = require("ui.page")
 local reaching = require("web.reaching")
 local search_carried = require("everything.search_carried")
+local picture_edits = require("everything.picture_edits")
+local picture_edits_carried = require("everything.picture_edits_carried")
 local remote_files = require("everything.remote_files")
 local remote_files_carried = require("everything.remote_files_carried")
 local searches = require("everything.search")
@@ -28,7 +30,7 @@ local tiles_of = require("picture.tiles")
 
 local M = {}
 
---: Beginning = { folder = folders.Folder, name = String, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder) }
+--: Beginning = { folder = folders.Folder, name = String, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits) }
 --: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, helping = text_helping.TextHelping, script = String, look = Function({}, { Optional(String) }) }
 
 local AT, REMOVED = "shared", "removed"
@@ -81,7 +83,8 @@ function M.serve(o)
 		if not one then return nil end
 		local search = o.search({ at = AT, name = one.name, folder = one.folder })
 		local begins = { search = function(side) return search_carried.Search(side).write(search, "search") end, [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_carried.TextColors(side).write(o.colors, "colors") end, helping = function(side) return text_helping_carried.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.Beginnings)
-		local own_files, removed = one.files, one.removed
+		local own_files, removed, edits = one.files, one.removed, one.edits
+		if edits then begins.edits = function(side) return picture_edits_carried.PictureEdits(side).write(edits, "edits") end end
 		if own_files and removed then
 			begins.files = function(side) return remote_files_carried.RemoteFiles(side).write(own_files, "files") end
 			begins[REMOVED] = function(side) return folder_carried.Folder(side).write(removed, REMOVED) end

@@ -7,6 +7,7 @@ import file_types from "../files/file_types.js";
 import folder_types from "../folders/folder_types.js";
 import * as bindings from "../ui/bindings.js";
 import * as file_carried from "../files/file_carried.js";
+import * as folder_carried from "../folders/folder_carried.js";
 import * as following from "./following.js";
 import * as json from "../web/json.js";
 import * as looking from "./look_layers.js";
@@ -25,6 +26,7 @@ import * as slots from "../actions/slots.js";
 import * as thing_windows from "./thing_window.js";
 import * as usages from "../actions/usage.js";
 import * as thing from "./thing.js";
+import * as picture_edits_carried from "./picture_edits_carried.js";
 import * as text_colors_carried from "./text_colors_carried.js";
 import * as text_helping_carried from "./text_helping_carried.js";
 import * as tiles_carried from "../picture/tiles_carried.js";
@@ -122,8 +124,8 @@ const here = look_here({ look, computer, share: first.name, changed: dress });
 // These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 const bound = bindings.bind(shipped.bindings, new Map(["larger", "smaller", "reset_zoom", "reload"].map((id) => [id, []])));
 // What isn't there in a page yet, and what this device isn't allowed to do.
-const WITHOUT = ["quit", "edit_look", "edit", "save_without_metadata", "change_encoding",
-	...(first.can_change ? [] : ["save"]), ...(first.can_arrange ? [] : ["take", "put", "upload", "save_copy"])];
+const WITHOUT = ["quit", "edit_look", "change_encoding",
+	...(first.can_change ? [] : ["save", "edit", "crop"]), ...(first.can_arrange ? [] : ["take", "put", "upload", "save_copy", "save_without_metadata"])];
 const people = new Map([...shipped.people].filter(([id, one]) => (first.can_change || !one.of_interface) && !WITHOUT.includes(id)));
 
 /** @param {string} at */
@@ -302,10 +304,14 @@ function take(given, folder, from) {
 		pasted.add(`Text ${stamp}.txt`, text, folder_at, from, undefined, undefined, undefined);
 	});
 }
+/** @param {{ question: string, about?: string, yes: string, run: () => void }} asked */
+function ask_first({ question, about, yes, run }) {
+	if (confirm([question, ...about ? [about] : [], `“OK” means “${yes}”.`].join("\n\n"))) run();
+}
 /** @type {Program} */
 const program = {
 	reach, types, ways, people, bindings: bound, follow, look: { ...look, ...here, again_from: () => undefined },
-	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: (at) => is_removed(at) ? "In the trash" : undefined, file_with: () => undefined, files_at: () => undefined, indexing_of: () => undefined, confirm: undefined,
+	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: (at) => is_removed(at) ? "In the trash" : undefined, file_with: () => undefined, files_at: () => undefined, indexing_of: () => undefined, confirm: ask_first,
 	clock, written, cut: pasted.cut, stop_copying: (own) => uploads.stop(own) || pasted.stop_copying(own),
 	add: (name, content, folder_at, own, said) => pasted.add(name, content, folder_at, own, undefined, said, undefined), kept_at_once: keep,
 	edited(own, name, _how, _edit, field) {
@@ -446,7 +452,10 @@ begin("search", search_carried.Search(carrying), (found) => { if (found.is === "
 begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 	if (tiles.is !== "done") return void document.body.append("why" in tiles ? tiles.why : "");
 	ways.push(folder({ blank }), picture({
-		opener: opening_pictures({ tiles: tiles.value, file_of }),
+		opener: opening_pictures({
+			tiles: tiles.value, file_of, edits: first.can_change ? new Promise((resolve) => begin("edits", picture_edits_carried.PictureEdits(carrying), (found) => { if (found.is === "done") resolve(found.value); })) : undefined,
+			folder_at: (at, told) => reach.find(at, (found) => found.is === "done" ? told(folder_carried.Folder(carrying).read(found.value.value), "") : told(undefined, "why" in found ? found.why : "")),
+		}),
 		checkers(one, other) {
 			const key = `${one} ${other}`, square = '<path d="M0 0h32v32H0zM32 32h32v32H32z"';
 			const known = checkers.get(key) ?? { address: address_of(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><path fill="${looks.hex(other)}" d="M0 0h64v64H0z"/>${square} fill="${looks.hex(one)}"/></svg>`), w: 64, h: 64 };

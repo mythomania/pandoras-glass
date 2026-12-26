@@ -9,7 +9,7 @@
 --     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said; nil: it becomes a PNG in any case. is_bare: without any metadata
 --     new: bytes, is_png. lost: what the new file doesn't have, for the user, or nil
 local cropping = require("picture.metadata.cropping")
-local finishing = require("picture.finish")
+local turned = require("picture.turned")
 local icc = require("picture.metadata.icc")
 local in_png = require("picture.metadata.in_png")
 local jpeg_crops = require("picture.jpeg_crop")
@@ -33,7 +33,7 @@ local PHOTOMETRIC, SEPARATED = 262, 5
 --: Wanted = { picture = pictures.Picture, bytes = String, jpeg = Optional(jpeg_crops.Jpeg), part = pictures.Part, is_bare = Boolean }
 --: New = { bytes = String, is_png = Boolean, lost = Optional(String) }
 --: Told = Function({ Optional(New), Optional(String) }, {})
---: Cropping = { look = Function({ String }, { Optional(jpeg_crops.Jpeg) }), grid = Function({ pictures.Picture, jpeg_crops.Jpeg }, { finishing.Step, finishing.Step }), is_whole = Function({ pictures.Picture, jpeg_crops.Jpeg, pictures.Part }, { Boolean }), crop = Function({ Wanted, Told }, {}) }
+--: Cropping = { look = Function({ String }, { Optional(jpeg_crops.Jpeg) }), grid = Function({ pictures.Picture, jpeg_crops.Jpeg }, { turned.Step, turned.Step }), is_whole = Function({ pictures.Picture, jpeg_crops.Jpeg, pictures.Part }, { Boolean }), crop = Function({ Wanted, Told }, {}) }
 
 function M.new(o)
 	--: is(o, Options)
@@ -55,13 +55,13 @@ function M.new(o)
 	end
 	--: is_function(run, { Function({ Function({}, {}) }, {}), Function({ Optional(String) }, {}) }, {})
 
-	local function stored(picture, jpeg, part) return finishing.as_stored(picture.way, jpeg.width, jpeg.height, part) end
-	--: is_function(stored, { pictures.Picture, jpeg_crops.Jpeg, pictures.Part }, { finishing.Area })
+	local function stored(picture, jpeg, part) return turned.as_stored(picture.way, jpeg.width, jpeg.height, part) end
+	--: is_function(stored, { pictures.Picture, jpeg_crops.Jpeg, pictures.Part }, { turned.Area })
 	local function grid(picture, jpeg)
 		--: is(picture, pictures.Picture); is(jpeg, jpeg_crops.Jpeg)
-		return finishing.grid(picture.way, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
+		return turned.grid(picture.way, jpeg.width, jpeg.height, jpeg.step_x, jpeg.step_y)
 	end
-	--: is_function(grid, { pictures.Picture, jpeg_crops.Jpeg }, { finishing.Step, finishing.Step })
+	--: is_function(grid, { pictures.Picture, jpeg_crops.Jpeg }, { turned.Step, turned.Step })
 	local function is_whole(picture, jpeg, part)
 		--: is(picture, pictures.Picture); is(jpeg, jpeg_crops.Jpeg); is(part, pictures.Part)
 		local area = stored(picture, jpeg, part)

@@ -4,7 +4,7 @@
 --     cropping: picture.crop_file's
 local crop_files = require("picture.crop_file")
 local croppeds = require("picture.cropped")
-local finishing = require("picture.finish")
+local turned = require("picture.turned")
 local in_png = require("picture.metadata.in_png")
 local larges = require("picture.large")
 local pictures = require("picture.picture")
@@ -22,11 +22,10 @@ local views = require("everything.ways.picture")
 local way = require("everything.way")
 
 --: Options = { open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping }
---: extends(finishing.Step, planes.Step)
+--: extends(turned.Step, planes.Step)
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.Large, shown.Large)
 --: extends(croppeds.Cropped, larges.Source)
---: extends(crop_files.New, views.New)
 
 -- An animation (PNG, third edition, 5.6) would lose all images but the first.
 local function is_still_png(bytes)
@@ -107,7 +106,7 @@ return function(o)
 		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, can_save = function(part)
 			return is_png or jpeg ~= nil and o.cropping.is_whole(picture, jpeg, part)
 		end, show = show, again = again, crop = function(part, is_png_wanted, give)
-			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = not is_png_wanted and jpeg or nil, part = part, is_bare = false }, function(made) give(made) end)
+			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = not is_png_wanted and jpeg or nil, part = part, is_bare = false }, function(made) give(made and { content = made.bytes, is_png = made.is_png, lost = made.lost }) end)
 		end, without = function(part, give) without(bytes, part, function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
 		--: is(new, views.Opened)
 		return new
