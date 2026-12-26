@@ -365,6 +365,8 @@ function FontList:itemize(cps, scripts, gb, language)
 
 	local function choose(cluster, after)
 		--: is(cluster, Cluster)
+		-- Tabs and line breaks aren't drawn. The few fonts that have a glyph for them would get the text after them, too.
+		if (cluster.needs[1] or 0) < 0x20 then return self.primary end
 		for _, face in ipairs(self.faces) do
 			if suits(self, face, cluster, langs) then return face end
 		end
