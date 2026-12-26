@@ -16,6 +16,7 @@ local edits = require("text.edit")
 local fields = require("ui.field")
 local journals = require("everything.journal")
 local json = require("web.json")
+local pieces = require("text.pieces")
 local values = require("web.values")
 
 local M = {}
@@ -127,11 +128,11 @@ function M.new(o)
 		repeat go_on(now) until begun[1] ~= now or o.now_ms() >= until_ms
 		if #begun > 0 then o.wake(begin_more, o.now_ms() + 1) end
 	end
-	local function begin(one, saved)
-		--: is(one, Live); is(saved, edits.Saved)
+	local function begin(one, state)
+		--: is(one, Live); is(state, edits.State)
 		local entry = entry_of(one.key)
 		finish(entry.texts[one.name])
-		local number, why, rest = journal:begin(one.key, one.name, saved)
+		local number, why, rest = journal:begin(one.key, one.name, state)
 		check(number ~= nil, why)
 		if not number then return end
 		local before = entry.texts[one.name]
@@ -148,7 +149,7 @@ function M.new(o)
 		if before then journal:forget(before) end
 		o.changed()
 	end
-	--: is_function(begin, { Live, edits.Saved }, {})
+	--: is_function(begin, { Live, edits.State }, {})
 	local function write(one, step)
 		--: is(one, Live); is(step, journals.Step)
 		local number = one.number
@@ -202,7 +203,7 @@ function M.new(o)
 		adopt = function(key, name, saved)
 			local one = { key = key, name = name, number = nil, waiting = nil, since = 0 } --: is(one, Live)
 			live[key .. "\n" .. name] = one
-			begin(one, { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
+			begin(one, { content = pieces.of(saved.text), anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
 		end,
 		heard = function(key, name, how, edit, field)
 			local one = live[key .. "\n" .. name]
@@ -212,22 +213,20 @@ function M.new(o)
 			end
 			if how == "anew" then
 				one.waiting = nil
-				local saved = one.number and field.on:out()
-				if saved then begin(one, saved) end
+				if one.number then begin(one, field.on:state()) end
 				return
 			end
 			if not one.number then
-				local saved = field.on:out()
-				if not saved then return end
+				local state = field.on:state()
 				if how == "new" then
 					-- Save the state from before this step.
-					table.remove(saved.done)
-					saved.text = edits.taken_back(saved.text, edit)
+					table.remove(state.done)
+					state.content = edits.taken_back(state.content, edit)
 					local before = edit.before[#edit.before]
-					if before then saved.anchor, saved.caret = before.anchor, before.caret end
+					if before then state.anchor, state.caret = before.anchor, before.caret end
 					wait(one, { is = "new", edit = edit })
 				end
-				begin(one, saved)
+				begin(one, state)
 			elseif how == "new" then
 				settle_one(one)
 				wait(one, { is = "new", edit = edit })

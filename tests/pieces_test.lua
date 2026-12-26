@@ -10,13 +10,14 @@ local BITS = { "a", "word ", "\n", "\r\n", "\r", "é", "日本", "👩", "\128\1
 
 local function deep(all) return math.max(1, all.height) end
 
-function T.edits_give_what_they_give_on_a_string()
+-- From nothing on, and from a string that is long enough to stay one.
+local function edited(text)
 	local seed = 7
 	local function random(n)
 		seed = (seed * 1103515245 + 12345) % 2147483648
 		return math.floor(seed / 65536) % n
 	end
-	local text, all = "", pieces.of("")
+	local all = pieces.of(text)
 	local states = {}
 	for i = 1, 3000 do
 		local from = random(#text + 1)
@@ -46,6 +47,11 @@ function T.edits_give_what_they_give_on_a_string()
 	for _, one in ipairs(states) do assert(pieces.whole(one.all) == one.text, "older states stay") end
 	assert(deep(all) < 2 * math.log(#text / 256 + 2) / math.log(2), "it stays balanced")
 	eq(pieces.is_equal(all, pieces.replaced(all, 10, 11, "\1")), false)
+	local other = pieces.replaced(pieces.of(text .. ("end "):rep(200000)), 300000, 300010, "other")
+	local shared = pieces.sharing(other, all)
+	assert(pieces.whole(shared) == pieces.whole(other), "sharing changes nothing")
 end
+function T.edits_give_what_they_give_on_a_string() edited("") end
+function T.edits_of_a_long_string() edited(("é one line\r\nand 👩 another\n"):rep(20000)) end
 
 return T

@@ -1,11 +1,18 @@
 -- Searches a source with an index: the properties of its things are indexed once, and updated when they change. docs/finding.md explains the design.
 --
---   indexed.new({ tools, filed, source, place, is_wanted, log }) -> { findable, look_again, take_out, give_up, close }, or nil and why
+--   indexed.new({ tools, filed, source, place, is_wanted, log, changed }) -> an Indexed, or nil and why
 --     place: a Place, for where the things are stored: is_encrypted, is_removable, needs_password: nil if unknown. If any of these is true or unknown, an index is only created if the user has allowed it for
 --       this source (is_wanted), because the content could then be read from this computer's own disk
 --       disk: its id in files.staying. If the user revokes that the disk is permanent, the owner of this index has to call give_up. nil: unknown, or not on a disk
---     filed: the index file for this source (finding.indexes). source: a finding.sources Source(T). log(line): never contains content of things
+--     filed: the index file for this source (finding.indexes). source: a finding.sources Source(T). log(line): never contains content of things. changed() (optional): state() may be another now
+--   Indexed:
 --     findable: returns the same as checking each thing (finding.by_asking). Each result was just fetched from the source again, and still matches. Until everything is indexed, the losses say what is missing
+--     find_below(below, conditions, told, is_as_filed): as findable.find, only for things whose keys begin with `below`. is_as_filed: those that fitted when they were indexed, without another look: for what source.said tells
+--     state(): is_whole: there has been a complete pass, so that the index knows everything but changes. is_known: all changes since are known. is_heard: and later ones will be. is_working. why: why it can't go on for now, or nil
+--     find_several(keys, told): the things themselves, as in finding.sources
+--     list_left(most, told): keys of things whose texts aren't in the index in their current state, at most that many. To find in them, they have to be read
+--     count(names, told): finding.filing's
+--     hold(so): from now on, texts aren't read for the index, and a first pass doesn't go on. Changes are still noticed, so what list_left tells stays complete
 --     close(): stops indexing. The index is kept for the next time
 --
 --       If there may be changes since the source was last checked, there is a loss with that time (since_unix_seconds)
@@ -31,8 +38,10 @@ local M = {}
 -- With a Staying, disks that are marked as permanent don't count as removable.
 --: PlaceOf = Function({ String, String, Optional(staying.Staying) }, { Place })
 --: Place = { is_encrypted = Optional(Boolean), is_removable = Optional(Boolean), needs_password = Optional(Boolean), disk = Optional(String) }
---: function Options(T) return { tools = Tools, place = Place, is_wanted = Boolean, filed = filing.Filed, source = sources.Source(T), log = Function({ String }, {}) } end
---: function Indexed(T) return { findable = finding.Findable(T), look_again = Function({ results.Told(results.Nothing) }, { Running }), take_out = Function({ List(String), results.Told(results.Nothing) }, { Running }),
+--: State = { is_whole = Boolean, is_known = Boolean, is_heard = Boolean, is_working = Boolean, why = Optional(String) }
+--: function Options(T) return { changed = Optional(Function({}, {})), tools = Tools, place = Place, is_wanted = Boolean, filed = filing.Filed, source = sources.Source(T), log = Function({ String }, {}) } end
+--: function Indexed(T) return { find_below = Function({ String, List(property.Condition), results.Told(results.Part(T)), Optional(Boolean) }, { Running }), state = Function({}, { State }), list_left = Function({ Number, results.Told(List(String)) }, { Running }),
+--:     count = Function({ List(String), results.Told(filing.Counts) }, { Running }), hold = Function({ Boolean }, {}), find_several = sources.FindSeveral(T), findable = finding.Findable(T), look_again = Function({ results.Told(results.Nothing) }, { Running }), take_out = Function({ List(String), results.Told(results.Nothing) }, { Running }),
 --:     give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}) } end
 
 local function why_not(place)
@@ -56,9 +65,15 @@ function M.new(options)
 	if reason and not options.is_wanted then return nil, reason .. ", so its content is only indexed if you allow it" end
 	local tools, filed, source = options.tools, options.filed, options.source
 	-- Whether changes are known: false until the first complete pass since the start, and after a gap in change notifications.
-	local is_known = false
+	-- has_begun: whether is_whole is known. current: what was taken from the queue and isn't in the index yet.
+	local is_known, is_whole, is_held, has_begun, current = false, false, false, false, {}
+	--: is(is_whole, Boolean); is(is_held, Boolean); is(has_begun, Boolean); is(current, List(String))
 	local is_closed, is_busy, is_pass_wanted, are_texts_wanted, steps, last_why, following = false, false, true, true, results.steps(), nil, nil
 	--: is(is_closed, Boolean); is(is_busy, Boolean); is(is_pass_wanted, Boolean); is(are_texts_wanted, Boolean); is(last_why, Optional(String)); is(following, Optional(Running))
+	local function say_changed()
+		local changed = options.changed
+		if changed and not is_closed then changed() end
+	end
 	-- The things that may have changed, in order and without duplicates.
 	local queue, is_queued, listing_losses = {}, {}, {}
 	--: is(queue, List(String)); is(is_queued, Set(String)); is(listing_losses, List(results.Loss))
@@ -95,8 +110,9 @@ function M.new(options)
 	end
 
 	local function ended()
-		is_busy, last_why = false, nil
+		is_busy, last_why, current = false, nil, {}
 		wake(0)
+		say_changed()
 	end
 	local function fail(trouble)
 		--: is(trouble, results.Trouble)
@@ -105,6 +121,9 @@ function M.new(options)
 		local why = results.why(trouble)
 		if why ~= last_why then options.log("the index isn't complete for now: " .. why) end
 		last_why = why
+		-- The index can have been made anew, or another copy of the program can have written to it.
+		is_pass_wanted = true
+		say_changed()
 		wake(trouble.is == "not now" and trouble.again_in_ms or AGAIN_MS)
 	end
 	--: is_function(fail, { results.Trouble }, {})
@@ -194,6 +213,13 @@ function M.new(options)
 		--: is(losses, List(results.Loss)); is(is_all, Boolean)
 		steps.now(filed.begin_pass(function(begun)
 			if begun.is ~= "done" then return again(begun) end
+			is_whole = begun.value.is_whole
+			if is_held and not is_whole then
+				is_pass_wanted, is_busy = true, false
+				tell_served({ is = "not now", why = "indexing is paused", again_in_ms = AGAIN_MS })
+				return say_changed()
+			end
+			say_changed()
 			local known = { token = without(begun.value.token), list_stamps = function(keys, told)
 				return filed.stamps(keys, function(stamps)
 					if stamps.is ~= "done" then return told(stamps) end
@@ -218,7 +244,7 @@ function M.new(options)
 								local more = new.list_more
 								if more then return steps.now(more(hear)) end
 								steps.now(filed.end_pass(with(new.token), is_all, looked_at, filed_or_fail(function()
-									listing_losses, is_known = losses, not is_pass_wanted
+									listing_losses, is_known, is_whole = losses, not is_pass_wanted, true
 									if not following then tools.wake(ask_again, tools.now_ms() + source.again_ms) end
 									ended()
 									tell_served(results.nothing)
@@ -283,6 +309,8 @@ function M.new(options)
 					local function next_text()
 						at = at + 1
 						local text = (unread or {})[at]
+						local said = source.said
+						if not text and said then for _, own in ipairs(said(thing)) do all[#all + 1] = own end end
 						if not text then return steps.now(filed.put({ { key = key, stamp = with(stamp), properties = all, unread = {} } }, filed_or_fail(ended))) end
 						return steps.now(text.read(function(read)
 							if read.is ~= "done" then return trouble(read) end
@@ -301,9 +329,13 @@ function M.new(options)
 
 	work = function()
 		if is_closed or is_busy then return end
-		if not is_pass_wanted and #queue == 0 and not are_texts_wanted then return end
+		if is_held and is_pass_wanted and not is_whole and has_begun then return end
+		if not is_pass_wanted and #queue == 0 and (is_held or not are_texts_wanted) then return end
 		is_busy = true
-		if is_pass_wanted then return list_changes() end
+		if is_pass_wanted then
+			has_begun = true
+			return list_changes()
+		end
 		if #queue == 0 then return read_texts() end
 		local some = {}
 		--: is(some, List(String))
@@ -312,11 +344,12 @@ function M.new(options)
 			is_queued[key] = nil
 			some[#some + 1] = key
 		end
+		current = some
 		look_again(some)
 	end
 
-	local function find(conditions, told)
-		--: is(conditions, List(property.Condition)); is(told, results.Told(results.Part(T)))
+	local function find_below(below, conditions, told, is_as_filed)
+		--: is(is_as_filed, Optional(Boolean)); is(below, String); is(conditions, List(property.Condition)); is(told, results.Told(results.Part(T)))
 		local function hear(asking, tell, is_first)
 			--: is(asking, results.Steps); is(tell, results.Told(results.Part(T))); is(is_first, Boolean)
 			return function(answer)
@@ -368,7 +401,7 @@ function M.new(options)
 							if not why then others[#others + 1] = key end
 							return next_one()
 						end
-						if one.stamp ~= "" and known and with(one.stamp) == known.stamp then
+						if is_as_filed or one.stamp ~= "" and known and with(one.stamp) == known.stamp then
 							all[#all + 1] = thing
 							return next_one()
 						end
@@ -392,9 +425,11 @@ function M.new(options)
 		end
 		--: is_function(hear, { results.Steps, results.Told(results.Part(T)), Boolean }, { results.Told(filing.Answer) })
 		local asking = results.steps()
-		asking.now(filed.search(conditions, hear(asking, told, true)))
+		asking.now(filed.search(conditions, below, hear(asking, told, true)))
 		return asking.running
 	end
+	--: is_function(find_below, { String, List(property.Condition), results.Told(results.Part(T)), Optional(Boolean) }, { Running })
+	local function find(conditions, told) return find_below("", conditions, told) end
 	--: is_function(find, { List(property.Condition), results.Told(results.Part(T)) }, { Running })
 
 	local follow = source.follow
@@ -421,7 +456,23 @@ function M.new(options)
 		for _, told in ipairs(all) do told({ is = "stopped" }) end
 		tell_served({ is = "stopped" })
 	end
-	return { findable = { find = find }, look_again = function(told)
+	return { find_several = source.find_several, find_below = find_below, state = function() return { is_whole = is_whole, is_known = is_known, is_heard = source.is_heard(), is_working = is_busy, why = last_why } end, count = filed.count, hold = function(so)
+		is_held = so
+		if not is_busy then wake(0) end
+	end, list_left = function(most, told)
+		return filed.list_left(most, function(listed)
+			if listed.is ~= "done" then return told(listed) end
+			local all, taken = {}, {}
+			--: is(all, List(String)); is(taken, Set(String))
+			local waiting_keys = source.list_waiting
+			for _, list in ipairs({ queue, current, waiting_keys and waiting_keys() or {}, listed.value }) do
+				for _, key in ipairs(list) do
+					if not taken[key] and #all < most then all[#all + 1], taken[key] = key, true end
+				end
+			end
+			told(results.done(all))
+		end)
+	end, findable = { find = find }, look_again = function(told)
 		waiting[#waiting + 1] = told
 		is_pass_wanted = true
 		if not is_busy then wake(0) end

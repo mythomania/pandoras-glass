@@ -31,6 +31,9 @@ local BUTTONS = { "left", "middle", "right" }
 --: Pointer = Function({ String, Number, Number, windows.Event }, { Boolean })
 --: Options = { copy_text = Function({ String, String }, {}), win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), kept = keeping.Kept, root = Function({ String }, { elements.Element }), place = Place, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
 
+-- How far one step of a wheel scrolls (logical pixels), as in ui.window.
+local STEP = 108
+
 local Near = {}
 Near.__index = Near
 
@@ -103,6 +106,8 @@ function Near:event(e)
 		local x, y, name = e.x / popup.scale, e.y / popup.scale, BUTTONS[e.button]
 		local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time } --: is(how, inputs.How)
 		if name and e.down then input:down(x, y, name, how) elseif name then input:up(x, y, name) end
+	elseif e.type == "scroll" then
+		input:wheel(e.x / popup.scale, e.y / popup.scale, e.steps_y and e.steps_y * STEP or e.dy / popup.scale, e.steps_x and e.steps_x * STEP or e.dx / popup.scale)
 	else return true end
 	return true
 end
@@ -152,6 +157,7 @@ function Near:next_ms() return self.o.kept:timers():run(self.o.now_ms()) end
 
 function Near:close()
 	self.gone = true
+	self.ui:close()
 	self.popup:close()
 end
 

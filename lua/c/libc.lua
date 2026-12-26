@@ -311,6 +311,7 @@ local memory = require("bind.memory")
 --: 	renameat2 = Function({ Descriptor, String, Descriptor, String, Number }, { Boolean, Optional(Number) }),
 --: 	rmdir = Function({ String }, { Boolean, Optional(Number) }),
 --: 	sendmsg = Function({ Descriptor, msghdr, Number }, { Optional(Number), Optional(Number) }),
+--: 	setpriority = Function({ Number, Number, Number }, { Boolean, Optional(Number) }),
 --: 	setrlimit = Function({ Number, rlimit }, { Boolean, Optional(Number) }),
 --: 	setsid = Function({}, { Optional(Number), Optional(Number) }),
 --: 	setsockopt_NETLINK_ADD_MEMBERSHIP = Function({ Descriptor, Number, View }, { Optional(Number), Optional(Number) }),

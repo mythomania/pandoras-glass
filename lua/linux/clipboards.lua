@@ -1,6 +1,7 @@
 -- Opens the clipboard of the desktop (clipboard.system_clipboard) in the first way that works here.
 --
 --   clipboards(options) -> { open, name_of }; options: connect() -> a wayland.connection of its own that is served while the program waits, or nil. pipes: linux.descriptors'. wake, now_ms: as in linux.system
+--     app_id: of this program. desktop: linux.desktops' other(), which may know the window in front
 --     c, memory, socket: as linux.connections has them. connect_to(path): a socket that doesn't block, connected to that file, or nil. getenv, read_file, list: as in linux.files. log(message)
 --   open(can_start_x11) -> a SystemClipboard, or nil if this desktop has none for programs without focus. GNOME only has one for X11, and starts XWayland for whoever connects to it: only if can_start_x11
 --   name_of(id) -> what people call a program that a Change names (linux.program_names)
@@ -11,6 +12,7 @@ local libc = require("c.libc")
 local memories = require("bind.memory")
 local selections = require("wayland.selections")
 local path = require("path")
+local placing = require("wayland.placing")
 local program_names = require("linux.program_names")
 local sockets = require("linux.sockets")
 local streams = require("linux.connections")
@@ -18,7 +20,7 @@ local system_clipboard = require("clipboard.system_clipboard")
 local x11 = require("x11.clipboard")
 
 --: extends(connections.Connection, selections.Connection); extends(streams.Connection, x11.Stream)
---: Options = { app_id = String, connect = Function({}, { Optional(connections.Connection), Optional(String) }), c = libc.Library, memory = memories.Memory, socket = sockets.M, connect_to = Function({ String }, { Optional(sockets.Socket), Optional(String) }), getenv = Function({ String }, { Optional(String) }),
+--: Options = { app_id = String, desktop = Optional(placing.Desktop), connect = Function({}, { Optional(connections.Connection), Optional(String) }), c = libc.Library, memory = memories.Memory, socket = sockets.M, connect_to = Function({ String }, { Optional(sockets.Socket), Optional(String) }), getenv = Function({ String }, { Optional(String) }),
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), log = Function({ String }, {}), pipes = descriptors.M, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
 return function(o)
@@ -31,9 +33,15 @@ return function(o)
 		local id = seat and conn:bind(seat, 1)
 		local in_front = fronts.new(conn)
 		local found = id and selections.of_desktop(conn, id, o.pipes, function(fn) o.wake(fn, o.now_ms()) end, function()
-			local program = in_front and in_front()
-			-- Our own copies are recognized, so this one is from a program in the background.
-			return program ~= o.app_id and program or nil
+			-- A password manager may hide its window right after copying.
+			local now = in_front and in_front()
+			return function(told)
+				local desktop = o.desktop
+				local ask = desktop and desktop.in_front
+				-- Our own copies are recognized, so with our window in front it's from a program in the background.
+				if in_front or not ask then return told(now ~= o.app_id and now or nil, true) end
+				ask(function(program) told(program ~= o.app_id and program or nil, true) end)
+			end
 		end)
 		if not found then
 			conn:close()

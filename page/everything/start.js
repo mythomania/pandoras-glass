@@ -247,7 +247,7 @@ function clock() {
 /** @type {Program} */
 const program = {
 	reach, types, ways, people, bindings: bound, follow, look: { ...look, has_own: () => false, said: () => undefined, again_from: () => undefined, seen, change, for_folders },
-	files_at: () => undefined, clock, cut: { has: () => false, begin: () => () => {}, stop: () => undefined }, stop_copying: () => false,
+	files_at: () => undefined, indexing_of: () => undefined, clock, cut: { has: () => false, begin: () => () => {}, stop: () => undefined }, stop_copying: () => false,
 	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: () => undefined, file_with: () => undefined,
 	add() {}, kept_at_once() {}, edited() {}, texts: () => new Map(), adopt() {}, open_look() {}, first_slots: shipped.slots, layout: arounds.nothing,
 	doing: { actions_of: () => [], move: (_, _to, _verb, told) => told(undefined, cannot), copy(_, _to, told) {

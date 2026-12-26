@@ -114,5 +114,12 @@ export function digest(text) {
 	return last.digest;
 }
 
+/** Of a version of ui/field.js. */
+export const digest_of = digest;
+/** @param {string} said @param {string} content */
+export const is_of = (said, content) => said === content || said === digest(content);
+
 /** @param {string} said @param {string} text */
 export function is_digest_of(said, text) { return said === digest(text); }
+// Of what fields.version gives, which is the text itself here.
+export { digest as digest_of, is_digest_of as is_of };
