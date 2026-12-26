@@ -120,7 +120,7 @@ function M.new(picture, all)
 	--: is(large.steps, Optional(scaled.Steps))
 	local of = shared.of
 	-- What draws it asks here, so it's also known then whether the next of several can come.
-	local as = { width = of.width, height = of.height, last = of.last, changes = of.changes, tile = of.tile, look = function(seen, scale, number, is_moving)
+	local as = { is_animated = whole.count > 1, width = of.width, height = of.height, last = of.last, changes = of.changes, tile = of.tile, look = function(seen, scale, number, is_moving)
 		local pieces, is_all = large.viewer.look(seen, scale, number, is_moving, large:ahead())
 		local parts = {}
 		--: is(parts, List(scaled.Part))
