@@ -331,6 +331,9 @@ local function open_one(system, o, where)
 			if not left then return end
 			e = left
 		end
+		-- Several events can come between two frames. Who has the focus is what the one before has led to, and not what was drawn last.
+		local is_typed = e.type == "key" or e.type == "ime"
+		if is_typed then ui:update() end
 		if e.type == "pointer_button" then
 			if e.down and not e.popup then input:by_pointer() end
 		else
