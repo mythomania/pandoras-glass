@@ -113,6 +113,10 @@ M.people = {
 	less_clear = { label = "Make window less transparent", is_here = true },
 	look_dark = { label = "Use dark theme", is_here = true },
 	look_light = { label = "Use light theme", is_here = true },
+	clipboard_history = { label = "Clipboard history", words = "copies copied paste earlier manager", is_here = true },
+	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
+	delete_copy = { label = "Delete copy", words = "remove clipboard", only_chosen = true },
+	erase_copy = { label = "Delete copy permanently…", words = "erase remove clipboard history", only_chosen = true },
 	look_desktop = { label = "Use system theme", is_here = true },
 	behind_nothing = { label = "Show picture without background", is_here = true },
 	behind_color = { label = "Show picture on solid color", is_here = true },
@@ -234,6 +238,10 @@ M.bindings = {
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
+	{ id = "delete_copy", scope = "thing", keys = { "delete" } },
+	{ id = "erase_copy", scope = "thing", keys = { "shift+delete" } },
+	{ id = "clipboard_history", scope = "thing", keys = { "ctrl+alt+v" }, in_text = true },
+	{ id = "paste_as", scope = "thing", keys = { "ctrl+shift+v" }, in_text = true },
 	{ id = "add_folder", scope = "thing", keys = { "ctrl+shift+n" } },
 	{ id = "take", scope = "thing", keys = { "ctrl+x" } },
 	{ id = "copy", scope = "thing", keys = { "ctrl+c" } },
@@ -294,6 +302,21 @@ picture.behind = "nothing"
 all.through, picture.through = false, true
 M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)
+
+-- The clipboard settings, as they are written into clipboard.json when the user opens them (clipboard.rules says what can be in it). The first rule that matches a copy counts.
+M.clipboard = [[
+{
+	"rules": [
+		{ "when": { "secret": true }, "remember": "no" },
+		{ "when": { "origin": "this program", "encrypted": true }, "remember": "until the program ends" },
+		{ "when": { "origin": "this program", "removable": true }, "remember": "until the program ends" },
+		{ "when": {}, "remember": "on disk", "days": 30 }
+	],
+	"other_programs": false,
+	"largest_format_mib": 64,
+	"all_mib": 2048
+}
+]]
 
 -- What is around a thing, by the name of one of everything.around: nothing.
 M.around = "nothing"

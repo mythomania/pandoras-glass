@@ -1056,7 +1056,7 @@ local function offered_of(self, cut)
 	--: is(types, List(String))
 	local text = selections.text("")
 	for _, one in ipairs(text.types) do types[#types + 1] = one end
-	return { types = types, ended = id and function()
+	return { types = types, keeps = { copied.OWN, text.types[1] or "" }, ended = id and function()
 		grid:end_cut(id)
 		local now = cut_last
 		if now and now.id == id then cut_last = nil end

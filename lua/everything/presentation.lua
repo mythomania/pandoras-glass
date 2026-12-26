@@ -4,7 +4,7 @@
 --   presentation.open_palette(options) -> a PaletteWindow above the windows, or nil and why there is none
 --     PaletteOptions: page, pictures, commands: ui.palette's. takes(given): whether something can be pasted or dropped there, as in ui.window's Passing; take(given)
 --       closed(lost): it's gone; lost: why, if the desktop is
---     PaletteWindow: close(). pass_on(): the next window can come to the front because of what was just pressed
+--     PaletteWindow: close(). copy(offered): to the clipboard; also works while one of its items runs. pass_on(): the next window can come to the front because of what was just pressed
 --   presentation.REMEMBERED: the names of what it wants to have again after a new start (options.remembered), such as the position on the screen
 --   Options: view: what is shown. page(): its content, with what the layout puts around it. seen(): how it looks at the moment. first: its size to begin with
 --     controls(): what there is besides the content. Which side it's on, when it's visible, and which gesture does what is up to the presentation
@@ -51,7 +51,7 @@ local M = {}
 --: Window = { open_chooser = Function({ String }, {}), close = Function({}, {}), forget = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), reshape = Function({ planes.Within, Function({}, {}) }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), clipboard = Function({}, { Optional(selections.Given) }),
 --:   at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), List(markings.Item), markings.Chosen }, {}), hide_controls = Function({}, { Boolean }), move = Function({}, { Boolean }), drag = Function({ selections.Offered, Optional(String) }, { Boolean }), tools = List(Tool) }
 --: PaletteOptions = { title = String, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = bindings.Commands, seen = Function({}, { seens.Seen }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given }, {}), closed = Function({ Optional(String) }, {}) }
---: PaletteWindow = { close = Function({}, {}), pass_on = Function({}, {}) }
+--: PaletteWindow = { close = Function({}, {}), copy = Function({ selections.Offered }, {}), pass_on = Function({}, {}) }
 --: Presentation = { REMEMBERED = List(String), open_palette = Function({ PaletteOptions }, { Optional(PaletteWindow), Optional(String) }), open = Function({ Options }, { Optional(Window), Optional(String) }) }
 
 return M
