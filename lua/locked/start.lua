@@ -6,7 +6,7 @@
 --
 -- MODULE is what the process is for, a file of DIRECTORY (which ends in "/"),
 -- after those of lua/: it returns function(sys) -> prepare, of locked.child.
--- sys: { c, memory, libraries }. LIBRARY: names in native/, as for linux.lua.
+-- sys: { c, memory, libraries }. LIBRARY: as for linux.lua.
 -- The rest is what locked.child gets.
 local root, directory, module, parent, most_memory, most_file = ...
 

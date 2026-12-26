@@ -216,6 +216,7 @@ return function(opts)
 		end,
 		sound = output,
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = function() return nil, NOT_YET end, now_ms = now_ms }),
+		problem_with_films = function() return NOT_YET end,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages"),
 		colorer = function(_) return { open = function(_, _, _) return nil end } end,
 		open_picture = picture.open,

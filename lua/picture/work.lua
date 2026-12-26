@@ -4,8 +4,10 @@
 -- Everything here is as it's stored: not turned, with the colors of the file, and transparent pixels with their own colors. The other side
 -- does the rest, because Lua is slow in here (docs/media.md, "Pictures").
 --
---   "about" wide, high -> size, size of the profile. Written: what is in it (picture.picture reads it), each text followed by a zero byte,
---     and an ICC profile. wide, high: how large the picture is wanted at most, or 0. Then it may be decoded smaller
+--   "about" wide, high, is_small -> size, size of the profile, lacks. Written: what is in it (picture.picture reads it), each text followed by a zero byte,
+--     and an ICC profile. wide, high: how large the picture is wanted at most, or 0. Then it may be decoded smaller.
+--     is_small: 1 if this process has the small FFmpeg. If the full one may do better, lacks isn't 0, and nothing is written: 1: this can't
+--     read such a file, 2: it can't decode what is in it
 --   "piece" number, x, y, w, h, to_w, to_h, how. This part of the picture (the first is 0) will be asked for in this size.
 --     x, y, w and h are for the whole size, whatever it was decoded in. how: 1 if no colors are to be converted, and 2
 --     more if each pixel is to be the mean of those that it covers, and not made from its neighbors, too
@@ -635,13 +637,16 @@ return function(sys)
 		local function about(numbers)
 			--: is(numbers, List(Number))
 			local wide, high = numbers[1] or 0, numbers[2] or 0
-			local film = opener.open(true)
+			local is_small = numbers[3] == 1
+			local film = is_small and attempt(function() return opener.open(true) end) or not is_small and opener.open(true) or nil
+			if not film then return { 0, 0, 1 } end
 			local source, alpha_source, format = choose(film)
 			local track, tiles = source.track, source.tiles
 			local stream = f.AVFormatContext_streams(film, tiles and tiles.streams[1] or track)
 			local params = stream and f.AVStream_codecpar(stream)
 			local id = params and f.AVCodecParameters_codec_id(params) or 0
 			f.avformat_close_input(film)
+			if is_small and not f.avcodec_find_decoder(id) then return { 0, 0, 2 } end
 			local list = { "0" }
 			--: is(list, List(String))
 			if not tiles and (MOVING[format] or format:find("mov", 1, true)) then list = times(track) end

@@ -35,6 +35,7 @@
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
+--     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
 --     play_film(film, options): film.player's play, with the sound above
@@ -84,6 +85,7 @@ local dbus_value = require("input.dbus_value")
 local descriptors = require("linux.descriptors")
 local files = require("linux.files")
 local films = require("film.film")
+local libraries_of = require("film.libraries")
 local players = require("film.player")
 local font_file = require("text.font_file")
 local fontconfig = require("text.fontconfig")
@@ -471,7 +473,9 @@ return function(opts)
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
 		log = log, name = opts.app_id, id = opts.app_id })
 
-	local picture = pictures({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms })
+	local own_data = own_path("data")
+	local ffmpeg = libraries_of.find({ files = on_disk, root = opts.root, architecture = opts.architecture, folder = own_data and own_data .. "/libraries" })
+	local picture = pictures({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms, libraries = ffmpeg })
 
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
@@ -501,7 +505,11 @@ return function(opts)
 			end })
 		end,
 		sound = output,
-		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
+		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms, libraries = ffmpeg }),
+		problem_with_films = function()
+			local _, missing = ffmpeg.full()
+			return missing
+		end,
 		open_picture = picture.open,
 		read_picture = picture.read,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
