@@ -89,4 +89,20 @@ function T.parts_of_a_long_string()
 	end
 end
 
+function T.code_points()
+	local utf8 = require("unicode.utf8")
+	local text = ("a é\n日本語 👩‍👧x"):rep(9000)
+	local _, starts = utf8.decode(text)
+	local all = pieces.replaced(pieces.of(text), starts[5001], starts[5003], "")
+	all = pieces.replaced(all, starts[5001], starts[5001], text:sub(starts[5001] + 1, starts[5003]))
+	assert(pieces.whole(all) == text)
+	for i = 1, #starts + 20, 37 do
+		local at = starts[math.min(i, #starts)]
+		assert(pieces.point_start(all, i - 1) == at)
+		assert(pieces.points_before(all, at) == math.min(i, #starts) - 1)
+	end
+	-- Within one: that one.
+	assert(pieces.points_before(all, 3) == 2)
+end
+
 return T

@@ -7,6 +7,8 @@
 --     and their indices change with show, replace and set_width
 --   all:show(top, bottom) -> by: lays out this part and as much again on both sides. y coordinates are corrected as soon as real heights replace estimated
 --     ones above them: by is how far the content has moved down since the last call, so whoever scrolls it moves the viewport down as much
+--     all:top() -> Top: the first visible line and how far it begins below the top of what was shown last. all:begin_at(top): the next call of show scrolls there, whatever it's called with.
+--     A place in pixels isn't the same one in another layout of the text, as most heights are estimated
 --   all:height(): of the whole text, partly estimated
 --   all:replace(from, to, text), all:set_width(width): the first visible line stays where it is, except for what show then returns
 --   all:line_number(at): of the line with the byte at `at`, from 1
@@ -33,6 +35,8 @@ local segment = require("unicode.segment")
 local utf8 = require("unicode.utf8")
 
 local M = {}
+
+--: Top = { at = Number, over = Number }
 
 local floor, huge, max, min = math.floor, math.huge, math.max, math.min
 local byte = string.byte
@@ -139,7 +143,8 @@ function M.new(content, style, before)
 	local emphasis = nil --: is(emphasis, Optional(Function({ Number, Number }, { List(layout.Emphasis) })))
 	local rows, known_rows, spare = {}, nil, {}
 	--: is(rows, List(Row)); is(known_rows, Optional(List(KnownRow))); is(spare, Map(Number, layout.Para))
-	return setmetatable({ content = content, rows = rows, known_rows = known_rows, spare = spare, emphasis = emphasis, style = style, seen = layout.part(style), other = other, asked = 0, width = width,
+	local wanted = nil --: is(wanted, Optional(Top))
+	return setmetatable({ content = content, wanted = wanted, over = 0, rows = rows, known_rows = known_rows, spare = spare, emphasis = emphasis, style = style, seen = layout.part(style), other = other, asked = 0, width = width,
 		line_height = line or ascent + descent, letter = sample:intrinsic_width() / (#SAMPLE * 4 - 1), anchor = anchor, moved = 0, high = LEAST_HEIGHT }, Long)
 end
 
@@ -467,8 +472,32 @@ local function byte_at(self, y)
 end
 --: is_function(byte_at, { Long, Number }, { Number })
 
+local function near(self, at)
+	--: is(self, Long); is(at, Number)
+	for _, part in ipairs({ self.seen, self.other or self.seen }) do
+		if holds(part, at) then
+			local index = part:par_at(at).index
+			if (index > 1 or part.from_byte == 0) and (index < #part.pars or not has_after(self, part)) then return part end
+		end
+	end
+	local part = layout.part(self.style)
+	part.max_width = self.width or huge
+	begin(self, part, at)
+	grow(self, part, 1, 1)
+	place(self, part)
+	self.other, self.asked = part, at
+	return part
+end
+--: is_function(near, { Long, Number }, { layout.Layout })
+
 function Long:show(top, bottom)
 	--: is(top, Number); is(bottom, Number)
+	local wanted = self.wanted
+	if wanted then
+		self.wanted = nil
+		local to = near(self, min(wanted.at, self.content.bytes)):line_of(min(wanted.at, self.content.bytes), "down").top - wanted.over
+		return to - top + self:show(to, to + bottom - top)
+	end
 	local seen, anchor, other = self.seen, self.anchor, self.other
 	local high = max(bottom - top, 1)
 	self.high = max(high, LEAST_HEIGHT)
@@ -505,7 +534,16 @@ function Long:show(top, bottom)
 	end
 	local line = seen:line_at_y(top + by + 0.5)
 	anchor.at, anchor.y, self.moved = line.start, line.top, 0
+	self.over = line.top - top - by
 	return by
+end
+
+function Long:top() return self.wanted or { at = self.anchor.at, over = self.over } end
+--: is_function(Long.top, { Long }, { Top })
+
+function Long:begin_at(top)
+	--: is(top, Top)
+	self.wanted = top
 end
 
 function Long:height()
@@ -731,23 +769,6 @@ end
 -- Positions ---------------------------------------------------------------------
 
 -- A part in which the block with `at` and those beside it are laid out.
-local function near(self, at)
-	--: is(self, Long); is(at, Number)
-	for _, part in ipairs({ self.seen, self.other or self.seen }) do
-		if holds(part, at) then
-			local index = part:par_at(at).index
-			if (index > 1 or part.from_byte == 0) and (index < #part.pars or not has_after(self, part)) then return part end
-		end
-	end
-	local part = layout.part(self.style)
-	part.max_width = self.width or huge
-	begin(self, part, at)
-	grow(self, part, 1, 1)
-	place(self, part)
-	self.other, self.asked = part, at
-	return part
-end
---: is_function(near, { Long, Number }, { layout.Layout })
 
 -- Until found(part) returns something, more is laid out in this direction, in a part of its own. nil at the end of the text.
 local function further(self, at, dir, found)
