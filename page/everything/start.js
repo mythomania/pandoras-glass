@@ -527,7 +527,7 @@ const helping = new Promise((resolve) => begin("helping", text_helping_carried.T
 /** @param {Around} around @param {Field} field */
 function help(around, field) {
 	const { name } = around.thing, now = () => seen("data", around.at());
-	field.help_with({ name, wants: () => now().help, colors: () => now().marking, ask(act) {
+	field.help_with({ name, wants: () => now().help, colors: () => now().panel, ask(act) {
 		const steps = results.steps();
 		helping.then((there) => { if (!steps.is_stopped()) steps.now(act(there)); });
 		return steps.running;

@@ -117,6 +117,10 @@ function Popup:show(list, changed)
 	if self.is_told then self.pane:show(list, changed) end
 end
 
+-- What lies behind it is blurred by nobody here.
+function Popup:blur() return false end
+--: is_function(Popup.blur, { Popup, List(popups.Part) }, { Boolean })
+
 function Popup:open_popup(place)
 	--: is(place, Place)
 	return self.popups:open(self, place)

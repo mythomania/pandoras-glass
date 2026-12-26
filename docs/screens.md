@@ -254,7 +254,7 @@ One thread, 3840×2160 at scale 2, on a machine that was busy otherwise, so give
 - **Memory:** each group within a group that is cut, let through or blended takes one more picture of the window's size (32 MB at 4K), once it's
   used for the first time.
 
-**Left out:** blurring what is behind (glass) and other filters, perspective, dashed borders and sides of different colors, gradients in other color spaces, and
+**Left out:** perspective, dashed borders and sides of different colors, gradients in other color spaces, and
 pictures enlarged without smoothing.
 
 ## 2. The way to the driver
@@ -1003,7 +1003,7 @@ Agreed with the agent for `on-windows`, who knows it from documentation and hasn
 | memory of the process and on the card | how many masks are kept |
 | copying a film at 4K | whether it needs a shorter way to the card |
 
-**Not in it:** glass and other effects, decoding films on the card, other programs' windows, X11.
+**Not in it:** decoding films on the card, other programs' windows, X11.
 
 ## 8. What the user decides
 
