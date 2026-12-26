@@ -93,6 +93,9 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
   below", and "multiple layers to scratch off". "you mean images are fields??": an image is a function from a place to a color, so layers, masks, areas that lead somewhere and how deep
   something is scratched off are fields as well. What was scratched off is kept, forgotten or grows back: somebody may "want to scratch it off every time".
 - Comparing two versions of a picture: "the standard way is one of those bars you can drag", and "imagine lasso tool mask". Which area shows which version is a field, too.
+- Of low priority, by the user's word: "armature, rigging, drawing guides (perspective, ortho etc)" and "midi controllers". A "3d model preview" is wanted, and comes after drawing on the graphics card;
+  ~/git/rhizone/unshape has glTF, meshes and rigs.
+- "diff tool", and "previewing edits": the same view, of now and before, or of now and what would be.
 - Turning and scaling a whole window, momentum, controls dragged "to another monitor for funsies", see-through things that one clicks through "for art references", sounds "for arbitrary
   things", "file bundle".
 
