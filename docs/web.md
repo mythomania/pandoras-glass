@@ -99,7 +99,7 @@ bin/everything web=~/Pictures              # shares it until the program ends, a
 bin/everything change=~/Pictures           # the same, and the browser can change it
 ```
 
-- `page/app` builds the page's program when sharing is turned on, if the sources have changed since; that takes about 40 seconds. The result is in the cache directory.
+- `page/app` builds the page's program when sharing is turned on, if the sources have changed since; that takes about 40 seconds. The result is in the cache directory. It runs through `/bin/sh` with tools from PATH (find, sort, awk and others); the work itself is two Lua scripts, so it could run on the repository's LuaJIT alone, without a shell.
 - `lua/everything/web_page.lua` serves the page and says what a device can reach.
 - `page/everything/start.js` is the page's program: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
 - `page/everything/page_presentation.js` shows the windows.
