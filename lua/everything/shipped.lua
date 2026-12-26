@@ -434,6 +434,7 @@ M.sources = {
 	program = { label = "Program", scope = { "program", "setting", "settings" } },
 	calculator = { label = "Calculator", scope = { "calc", "=" } },
 	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
+	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
 } --: is(M.sources, Map(String, Source))
 
 -- What is around a thing, by the name of one of everything.around: nothing.

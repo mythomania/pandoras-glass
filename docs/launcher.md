@@ -294,3 +294,43 @@ Each with what I'd take if they don't care.
 Launchy 2.5: [plugin_interface.h](https://sources.debian.org/src/launchy/2.5-3/Plugin%20API/plugin_interface.h), [catalog.cpp](https://sources.debian.org/src/launchy/2.5-3/src/catalog.cpp). KRunner: [abstractrunner.h](https://invent.kde.org/frameworks/krunner/-/raw/master/src/abstractrunner.h), [org.kde.krunner1.xml](https://invent.kde.org/frameworks/krunner/-/raw/master/src/data/org.kde.krunner1.xml). GNOME: [org.gnome.ShellSearchProvider2.xml](https://gitlab.gnome.org/GNOME/gnome-shell/-/raw/main/data/dbus-interfaces/org.gnome.ShellSearchProvider2.xml), [search.js](https://gitlab.gnome.org/GNOME/gnome-shell/-/raw/main/js/ui/search.js). Albert: [include/albert](https://github.com/albertlauncher/albert/tree/main/include/albert). Ulauncher: [extensions](https://docs.ulauncher.io/en/stable/extensions/intro.html), [hotkey in Wayland](https://github.com/Ulauncher/Ulauncher/wiki/Hotkey-In-Wayland). rofi: [rofi-script.5](https://github.com/davatorium/rofi/blob/next/doc/rofi-script.5.markdown), [rofi.1](https://github.com/davatorium/rofi/blob/next/doc/rofi.1.markdown). Alfred: [Script Filter JSON](https://www.alfredapp.com/help/workflows/inputs/script-filter/json/), [universal actions](https://www.alfredapp.com/help/features/universal-actions/). Raycast: [manifest](https://developers.raycast.com/information/manifest), [action panel](https://developers.raycast.com/api-reference/user-interface/action-panel). Spotlight: [Siri Suggestions and privacy](https://www.apple.com/legal/privacy/data/en/siri-suggestions-search/). PowerToys Run: [documentation](https://learn.microsoft.com/en-us/windows/powertoys/run), [Wox.Plugin](https://github.com/microsoft/PowerToys/tree/main/src/modules/launcher/Wox.Plugin), [MainViewModel.cs](https://github.com/microsoft/PowerToys/blob/main/src/modules/launcher/PowerLauncher/ViewModel/MainViewModel.cs). Quicksilver: [concepts](https://qsapp.com/manual/getting-started/concepts-and-terminology/). fuzzel: [fuzzel.1](https://man.archlinux.org/man/fuzzel.1.en). anyrun: [repository](https://github.com/anyrun-org/anyrun). walker: [repository](https://github.com/abenz1267/walker).
 
 Starting programs: [Desktop Entry Specification](http://specifications.freedesktop.org/desktop-entry/latest/), [systemd for desktop environments](https://systemd.io/DESKTOP_ENVIRONMENTS/), [xdg-activation-v1](https://wayland.app/protocols/xdg-activation-v1), [Windows application registration](https://learn.microsoft.com/en-us/windows/win32/shell/app-registration). Keys and places: [portal GlobalShortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html), [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey), [wlr-layer-shell](https://wayland.app/protocols/wlr-layer-shell-unstable-v1).
+
+## As built
+
+On branch `launcher`, December 27, 2026. Tried once each in a private headless sway 1.12 with software rendering, with made-up files; nothing was tried on a real desktop, in a browser, or on Windows.
+
+**The list of sources** (`lua/everything/sources.lua`). The search window (`everything/finder.lua`) takes a list of `Source` and no longer names any itself. Actions, recently opened things, files, and the program's own two switches are four sources built in `everything/program.lua`, where the window is opened; calculator, units and applications come from `everything/start.lua`. Labels and scope words are data in `shipped.sources`. The page in a browser has the first three (`page/everything/start.js`).
+
+| Design | Built | Differs |
+|---|---|---|
+| `open(tools)` on first use | yes; `tools` has `copy(text)` | an unavailable source is only said inside its scope; there is no list of sources to show it in |
+| `scope`, `in:` | yes: "file notes", "in:files notes" | the scope isn't shown as a label in the field |
+| `asked` "when named" | in the type; no source uses it yet | |
+| `sends` | not built, as nothing that asks a server is | |
+| `is_on` | not built: every source is on | |
+| `default` action per type | not built: each source says what Enter does | so a result's other actions aren't offered either |
+| Order: fit, use for this text, source | yes (`sources.fit`, `sources.rank`, `sources.chosen`) | with nothing typed, actions and recent things keep their old order, as `a73b444c073794419` asked |
+| A status line for sources that look or failed | not built | "Searching…" as before; a failed source is silent outside its scope |
+| First part only, more on scroll | not built | the files source has its own limits; names are now limited per rank |
+
+**What was chosen** is kept in `open.json` under `chosen`: for at most 200 typed texts, and at most 1,000 things for any text. Lists that replace the sources (clipboard history, window switching) aren't counted.
+
+**Readings** (`lua/readings/`): `Reading` is `read(text) -> answers`, a function that only computes. The design's Offer and Thing aren't there, because nothing built needs them: no source is slow or far. `calculation.lua` and `units.lua` are loaded when a text is first read.
+
+**Sources with a `Findable`: none was connected.** "Only needs a place in the list" in section 2 was wrong. Games, mail, calendars, people and the rest have a Findable, but none has an address that the windows can reach (`begins` in `start.lua` has only the opener for folders), a Way to show it, or an account or folder that somebody set. Each needs those first. The app's own open windows needed nothing: a found file that is open goes to its window.
+
+**Summoning.**
+- A second start of `bin/everything` took 69 to 78 ms until it returned (five runs; LuaJIT alone starts in 4 to 6 ms). Nearly all of it is loading the system module before the running instance is looked for. Nothing was done about it.
+- It now closes the search window if that is open.
+- "Open search with a key from anywhere" in the search window turns on following `keys.keys` (`sys.keys`, the portal). The preferred key is Super+Space. If the desktop gives a key, a message says how it's pressed; otherwise it says which command to set a key for, and on Hyprland which line to write. Nothing is written into any desktop's settings. **The portal path wasn't tried:** the private sway has no portal, so only the message for "no key" was seen.
+- The search window still opens as an ordinary window. Opening it pinned isn't built.
+
+**Staying without windows:** "Keep running when all windows are closed" in the search window, off by default, kept in `open.json`. With it, the main loop waits instead of ending, and "Quit" ends it. Tried: all windows closed, the process stayed, a second start brought up search, Quit ended it. Starting at login isn't built. clipboard.md's setting of the same name should become this one.
+
+**Applications** (`lua/applications/`): `Application` with `start`; `desktop_entries.lua` reads the menu's .desktop files (shared with the games' reader through `programs/desktop_entry.lua`); `starting.lua` runs one through `/bin/sh`, detached, in a systemd scope `app-everything-NAME-N.scope` where the user's systemd can be reached. The source (`everything/application_source.lua`) is the last one, gives nothing for an empty field, reads the list when first asked and keeps a trigram index of it (`finding.by_pieces`).
+- Tried with one made-up entry that creates a file in the trial's own folder: found by name and by keyword, started on Enter; an entry with `Terminal=true` wasn't listed.
+- Not tried: the systemd scope (the private session has no user systemd), real applications, many entries.
+- Not built: `DBusActivatable`, the activation token, the entry's `Actions`, entries in subfolders, Windows. "Open with" in the app registers the app with Windows' menus; it doesn't open a thing in another program, so an application isn't offered as another way to open a file yet.
+- `sys.commands(environment)` is new in `linux/system.lua`: until now the program's system module could run no other program. It isn't shut in.
+
+**Known rough edges:** the message window cuts a text of more than two lines, which the hint with the command's path is. An answer's row says "Press Enter to copy" in its note, as there is no place for what Enter does.
