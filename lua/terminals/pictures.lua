@@ -128,11 +128,13 @@ function Pictures:read(content)
 	end
 	--: is_function(number, { String }, { Number })
 	local id, named, action, quiet = number("i"), number("I"), keys.a or "t", number("q")
+	-- Who gives no number wants no answer, and the one that the picture gets here is nobody's business.
+	local asked = id
 	local function answer(text)
 		--: is(text, String)
-		if id == 0 and named == 0 or quiet == 2 or quiet == 1 and text == "OK" then return nil end
+		if asked == 0 and named == 0 or quiet == 2 or quiet == 1 and text == "OK" then return nil end
 		local place = number("p")
-		return "\27_G" .. (id ~= 0 and ("i=%d"):format(id) or "") .. (named ~= 0 and (id ~= 0 and "," or "") .. ("I=%d"):format(named) or "") .. (place ~= 0 and (",p=%d"):format(place) or "")
+		return "\27_G" .. (asked ~= 0 and ("i=%d"):format(asked) or "") .. (named ~= 0 and (asked ~= 0 and "," or "") .. ("I=%d"):format(named) or "") .. (place ~= 0 and (",p=%d"):format(place) or "")
 			.. ";" .. text .. "\27\\"
 	end
 	--: is_function(answer, { String }, { Optional(String) })
