@@ -14,7 +14,8 @@
 --   Mod: turn_on(told), turn_off(told): for the next time that it's launched. Mod is told again as it is then
 --   Language: tag: as BCP 47 has it, "en"; nil: as it is by itself. choose(tag, told): nil where it can only be seen
 --   Way: choose(told): launch does it this way from now on
---   Library: list_games(told): in no particular order. Lost is what is there, but can't be understood
+--     key: which one of its library it is, also after a new start and with another title
+--   Library: list_games(told): in no particular order. Lost is what is there, but can't be understood. find_one(key, told): the Entry with this key, as it is now, or nil if there is none
 --
 --   game.properties_of(about) -> as finding.property has them, with the names "title", "tag", "note", "played_seconds" and "last_played_at"
 --   game.findable(library) -> a finding.Findable of its Entries
@@ -35,8 +36,8 @@ local M = {}
 --: Mod = { name = String, description = String, is_on = Boolean, turn_on = results.Idempotent(Function({ results.Told(Mod) }, { Running })), turn_off = results.Idempotent(Function({ results.Told(Mod) }, { Running })) }
 --: Language = { tag = Optional(String), choose = Optional(results.Idempotent(Function({ Optional(String), results.Told(Nothing) }, { Running }))) }
 --: Way = { name = String, is_chosen = Boolean, choose = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: Entry = { about = About, game = Optional(Game), install = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), uninstall = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), saves = Optional(folders.Folder), list_mods = Optional(results.ReadOnly(Function({ results.Told(List(Mod)) }, { Running }))), language = Optional(Language), ways = List(Way) }
---: Library = { name = String, list_games = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Entry))) }, { Running })) }
+--: Entry = { key = results.Key(String), about = About, game = Optional(Game), install = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), uninstall = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), saves = Optional(folders.Folder), list_mods = Optional(results.ReadOnly(Function({ results.Told(List(Mod)) }, { Running }))), language = Optional(Language), ways = List(Way) }
+--: Library = { name = String, list_games = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Entry))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Entry)) }, { Running })) }
 
 -- What only has a title.
 function M.about(title)

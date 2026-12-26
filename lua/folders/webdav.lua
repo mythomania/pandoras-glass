@@ -308,6 +308,15 @@ return function(options)
 	function M.folder(path)
 		--: is(path, String)
 		return places.folder((path:gsub("/$", "")), {
+			find_one = function(name, told)
+				if folders.problem_of_name(name) then return results.later(tools, told, results.done(nil)) end
+				local steps = results.steps()
+				look(steps, path .. name, told, function(now)
+					if not now then return told(results.done(nil)) end
+					told(results.done(now.is_folder and M.subfolder(path .. name .. "/", name) or M.placed(name, now)))
+				end)
+				return steps.running
+			end,
 			list = function(told)
 				return list(path, function(listed)
 					if listed.is == "done" then told(results.part(listed.value, nil)) else told(listed) end

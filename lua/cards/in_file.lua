@@ -108,21 +108,39 @@ local function with(whole, uid, new, kind)
 end
 --: is_function(with, { Whole, String, Optional(String), Kind }, { String })
 
-function M.only_read(read, kind)
-	--: is(read, Function({ results.Told(String) }, { Running }))
-	--: is(kind, Kind)
-	return { list = function(_, told)
+-- list and find_one of what is in the text that read tells.
+local function reading(read, kind, make)
+	--: is(read, Function({ results.Told(String) }, { Running })); is(kind, Kind); is(make, Function({ String, String }, { Card }))
+	local function look(told, next_)
+		--: is(told, Function({ results.Trouble }, {})); is(next_, Function({ Map(String, String), List(String) }, {}))
 		return read(function(result)
 			if result.is ~= "done" then return told(result) end
 			local whole = split(result.value, kind)
 			if not whole then return told(results.failed(not_whole(kind))) end
-			local texts, order = cards_in(whole, kind)
+			next_(cards_in(whole, kind))
+		end)
+	end
+	--: is_function(look, { Function({ results.Trouble }, {}), Function({ Map(String, String), List(String) }, {}) }, { Running })
+	return { list = function(_, told)
+		return look(told, function(texts, order)
 			local all = {}
 			--: is(all, List(Card))
-			for i, uid in ipairs(order) do all[i] = { key = uid, text = texts[uid] or "" } end
+			for i, uid in ipairs(order) do all[i] = make(uid, texts[uid] or "") end
 			told(results.done(all))
 		end)
+	end, find_one = function(key, told)
+		return look(told, function(texts)
+			local text = texts[key]
+			told(results.done(text and make(key, text)))
+		end)
 	end }
+end
+--: is_function(reading, { Function({ results.Told(String) }, { Running }), Kind, Function({ String, String }, { Card }) }, { card.Cards })
+
+function M.only_read(read, kind)
+	--: is(read, Function({ results.Told(String) }, { Running }))
+	--: is(kind, Kind)
+	return reading(read, kind, function(uid, text) return { key = uid, text = text } end)
 end
 --: is_function(M.only_read, { Function({ results.Told(String) }, { Running }), Kind }, { card.Cards })
 
@@ -164,18 +182,9 @@ function M.of(options)
 	end
 	--: is_function(make, { String, String }, { Card })
 
-	return { list = function(_, told)
-		return file.read(function(read)
-			if read.is ~= "done" then return told(read) end
-			local whole = split(read.value, kind)
-			if not whole then return told(results.failed(not_whole(kind))) end
-			local texts, order = cards_in(whole, kind)
-			local all = {}
-			--: is(all, List(Card))
-			for i, uid in ipairs(order) do all[i] = make(uid, texts[uid] or "") end
-			told(results.done(all))
-		end)
-	end, add = function(new, told) return change(new.uid, nil, new.text, tell(new.uid, told)) end, remove_all = file.remove }
+	local own = reading(file.read, kind, make)
+	own.add, own.remove_all = function(new, told) return change(new.uid, nil, new.text, tell(new.uid, told)) end, file.remove
+	return own
 end
 --: is_function(M.of, { Options }, { card.Cards })
 

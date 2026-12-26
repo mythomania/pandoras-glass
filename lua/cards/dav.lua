@@ -82,8 +82,9 @@ function M.cards(options)
 	end
 	--: is_function(make, { String, String, String }, { Card })
 
-	return { list = function(wanted, told)
-		local function hear(answer)
+	local function hearing(told)
+		--: is(told, results.Told(List(Card)))
+		return outcomes.expect(false, told, function(answer)
 			--: is(answer, dav.DAV_multistatus)
 			local all = {}
 			--: is(all, List(Card))
@@ -97,17 +98,36 @@ function M.cards(options)
 				end
 			end
 			told(results.done(all))
-		end
+		end)
+	end
+	local function query(filter, told)
+		--: is(filter, dav.Urn_ietf_params_xml_ns_caldav_comp_filter); is(told, results.Told(List(Card)))
+		return dav.calendar_query(connection, { href = href(options.path), depth = "1", ["calendar-query"] = { prop = { "getetag", "calendar-data" },
+			filter = { ["comp-filter"] = { name = "VCALENDAR", ["comp-filter"] = { filter } } } } }, hearing(told))
+	end
+	--: is_function(query, { dav.Urn_ietf_params_xml_ns_caldav_comp_filter, results.Told(List(Card)) }, { Running })
+
+	return { list = function(wanted, told)
 		if kind == "contacts" then
-			return dav.addressbook_query(connection, { href = href(options.path), depth = "1", ["addressbook-query"] = { prop = { "getetag", "address-data" }, filter = {} } }, outcomes.expect(false, told, hear))
+			return dav.addressbook_query(connection, { href = href(options.path), depth = "1", ["addressbook-query"] = { prop = { "getetag", "address-data" }, filter = {} } }, hearing(told))
 		end
 		local from, before = wanted.from_unix_seconds, wanted.before_unix_seconds
 		local range = nil
 		--: is(range, Optional(dav.Urn_ietf_params_xml_ns_caldav_time_range))
 		if from and before then range = { start = utc(from), ["end"] = utc(before) } end
-		return dav.calendar_query(connection, { href = href(options.path), depth = "1", ["calendar-query"] = { prop = { "getetag", "calendar-data" },
-			filter = { ["comp-filter"] = { name = "VCALENDAR", ["comp-filter"] = { { name = wanted.component, ["time-range"] = range } } } } } }, outcomes.expect(false, told, hear))
-	end, add = function(new, told)
+		return query({ name = wanted.component, ["time-range"] = range }, told)
+	end, find_one = function(key, told)
+		-- Another path would be none of these cards.
+		if key:sub(1, #options.path) ~= options.path or not key:find("^[^/]+$", #options.path + 1) then return results.later(options.tools, told, results.done(nil)) end
+		return dav.get(connection, { href = href(key) }, function(got, outcome)
+			if outcome.is == "refused" and (outcome.code == "404" or outcome.code == "410") then return told(results.done(nil)) end
+			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, false)) end
+			local text, tag = got and got.content, got and got.etag
+			if text and tag then told(results.done(make(key, text, tag))) else told(results.failed("the server doesn't say which version it is")) end
+		end)
+	end, list_parts = kind == "calendar" and function(uid, told)
+		return query({ name = "VTODO", ["prop-filter"] = { { name = "RELATED-TO", ["text-match"] = { [""] = uid } } } }, told)
+	end or nil, add = function(new, told)
 		-- What others called it can have anything in it.
 		return put(options.path .. new.uid:gsub("[^%w@._-]", "-"):sub(1, 200) .. ending, new.text, nil, told)
 	end, remove_all = function(told)

@@ -236,7 +236,7 @@ Neither project has this: their functions are fixed, and a thing is an id among 
 
 **The address of a thing is the way to it:** `home/list/Pictures/list/sea.jpg/file`. In a URL it's one part, percent-encoded, so that OpenAPI can describe `/{at}/list`.
 
-- **Which one in a list** says a field that the interface marks: `name = results.Key(String)` in a folder, an `id` for a mail, a message and a version, which they don't have yet. Without such a field a thing can be reached as long as the computer keeps the answer that it came in.
+- **Which one in a list** says a field that the interface marks: `name = results.Key(String)` in a folder, `key` elsewhere. `find_one(key, told)` beside the list tells that one, so nobody goes through the list again (finding.md). Without such a field a thing can be reached as long as the computer keeps the answer that it came in.
 - **The computer keeps the things that it gave lately, and may forget any of them.** Then it goes the way again. So nobody has to say when the page is done with a thing, and an address is still good after the program was started again.
 - **Nothing is overwritten that nobody has seen.** `at` ends in a short hash of the values that the thing was told with. If the way leads to one with other values, the call fails: "it was changed since". A list has no such values, so it's always as it is now.
 - **What a change gives** can't be reached a second time by doing it again. Its address begins with the call's, `calls/{key}/…`, and it's kept until the page has been gone for an hour. A Writing that isn't finished by then is given up. After a restart of the program: "look again".

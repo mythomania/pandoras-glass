@@ -28,9 +28,15 @@ ask for things by it, whether the thing is a file, a mail, a game or a person, a
   a note or a tag is a property of it there. It's a Findable, too. `take_out` takes it off this shelf; the thing is still there. Deleting the thing
   is a function of the thing.
 
-What each has to know: a shelf has to come back to the thing later. How that goes is the matter of whoever knows the kind of thing, who hands in
-two functions: `note(thing, told)`, a text to keep, and `find(note, told)`. No caller sees the text. `lua/marks/kinds.lua` has them for pages, games, mails, messages and files,
-and `kinds.things` makes one shelf for all of these (`lua/marks/things.lua`).
+**Coming back to a thing** is there once. What holds things marks what tells each from the others (`results.Key`), and has `find_one(key, told)`, which tells the thing with that key, or nil: there is none now. On a disk, a server and in our store that is a
+single step; where a source only gives everything, such as a feed or a statement of a bank, it goes through that. So nobody has a search of their own for it:
+
+- **Addresses** (`lua/web/reaching.lua`): for "one of this list, by its key" the way calls `find_one` in place of the list.
+- **Shelves:** a thing is marked with what it's in, so what a shelf keeps is the name of that and the key. `lua/marks/kinds.lua` has two functions for each kind: `note(thing)` and `find(note, told)`. No caller sees the text.
+  Of a mail it's what other mails call it, as that stays when it's moved to another mailbox. `kinds.things` makes one shelf for pages, games, mails, messages and files (`lua/marks/things.lua`).
+- **The index** below.
+
+Some keys are only as good as the source: a line of a todo.txt and a booking without a number are known by what they say, and are others once that changes; a note in a folder is its place there. A message on IRC has none.
 
 A mailbox, a shelf, a collection of files, a notebook and a deck of cards are Findables by themselves. Games, people, events, tasks, entries of feeds, bookings and offers become one with `findable` of each
 interface, which lists all and looks at each; a store is asked for the texts. There is no other way to search in any of them.
@@ -39,7 +45,7 @@ What a folder adds to that is names and places: it isn't needed to find anything
 
 ## Not going through everything
 
-**Designed, not built, and nothing here is measured.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
+**Designed, and nothing here is measured. Built is only what says so.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
 
 ### Which things fit: one index for whatever can't search by itself
 
@@ -63,9 +69,7 @@ Scripts without spaces have pairs of characters instead of words, as our store d
 them can. "not" never leads. Each thing that fits is then fetched, and if it has changed since, it's filed again and looked at again. So nothing is told that doesn't fit.
 
 **Back to the thing.** What is filed is the way to it: the `results.Key` of each step, as in the addresses of `lua/web/carried.lua`. It's a way inside of the source, so it gives no right that the source doesn't.
-- Games, people, events, tasks, notes, entries of feeds, bookings and sessions have no `Key` yet. They need one, or the note that `lua/marks/kinds.lua` makes of some.
-- Following a way goes through each list on it now. What has a `Key` needs a function that gets one by it, `find_one(key, told)`: on a disk, a server and in our store that is a single step. Shelves and pages (`marks.Kind`, `web.reaching`) need the same one, so then
-  coming back to a thing is there once, not three times.
+- Each step is a `find_one`, above. That is built.
 
 **Following.** A source says for each thing what tells whether it's another one now, without reading it: size and time of a file, `ETag`, the version of a note, the key of a mail. How the text was read counts, too, so a better reader reads again.
 - While it's followed, only what changed is filed. `follow_changes` of a folder is about that folder alone, so it takes one for each folder.

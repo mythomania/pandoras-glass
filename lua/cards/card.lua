@@ -3,6 +3,8 @@
 --
 --   Cards:
 --     list(wanted, told): at least those that have the component in it, and any part between the two times. It can be more
+--     find_one(key, told): nil if there is none with this key now
+--     list_parts(uid, told): at least those whose RELATED-TO is this. nil where they'd only be found among all
 --     add(card, told): uid: the UID or, of a person, what is as good as one. nil where one can only read
 --     remove_all(told): with where they are
 --   Card: key: the same for the same thing, as long as it's there. replace, remove: fail if the text isn't what it was any more
@@ -16,7 +18,7 @@ local M = {}
 --: Card = { key = String, text = String, replace = Optional(Function({ String, results.Told(Card) }, { Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
 --: NewCard = { uid = String, text = String }
 --: Wanted = { component = String, from_unix_seconds = Optional(Number), before_unix_seconds = Optional(Number) }
---: Cards = { list = Function({ Wanted, results.Told(List(Card)) }, { Running }), add = Optional(Function({ NewCard, results.Told(Card) }, { Running })), remove_all = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
+--: Cards = { list = Function({ Wanted, results.Told(List(Card)) }, { Running }), find_one = Function({ String, results.Told(Optional(Card)) }, { Running }), list_parts = Optional(Function({ String, results.Told(List(Card)) }, { Running })), add = Optional(Function({ NewCard, results.Told(Card) }, { Running })), remove_all = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
 --: Changed = { is = OneOf("added", "changed", "removed"), card = Card }
 
 function M.followed(tools, poll_ms, list, given)

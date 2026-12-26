@@ -11,6 +11,7 @@ local html = require("documents.html")
 local documents = require("documents.document")
 local joining = require("documents.joining")
 local keepings = require("notes.keeping")
+local distinct_keys = require("finding.keys")
 local notebooks = require("notes.notebook")
 local plain = require("things.plain")
 local property = require("finding.property")
@@ -367,10 +368,7 @@ return function(options)
 			end)
 		end
 		--: is_function(find, { results.Steps, Function({ results.Trouble }, {}), Function({ Index, Head }, {}) }, {})
-		local own = { title = read.title, properties = read.properties, day = read.day, is_same_as = function(other)
-			local known = notes_told[other]
-			return known ~= nil and known.who == who
-		end, read = function(told)
+		local own = { key = head.key, title = read.title, properties = read.properties, day = read.day, read = function(told)
 			local steps = results.steps()
 			find(steps, told, function(index, now) told(results.done(make_page(index, now))) end)
 			return steps.running
@@ -504,7 +502,7 @@ return function(options)
 				local there = now.by_key[head.key]
 				local page = there and make_page(now, there)
 				local own = page and page.tasks[math.min(number, #page.tasks)]
-				local gone = { title = task.title, notes = "", labels = task.labels, is_done = task.is_done, comes_back = false, parts = {} } --: is(gone, tasks.Task)
+				local gone = { key = "", title = task.title, notes = "", labels = task.labels, is_done = task.is_done, comes_back = false, parts = {} } --: is(gone, tasks.Task)
 				if doing.is == "remove" then told(results.done(gone))
 				elseif own then told(results.done(own.task))
 				else told({ is = "unclear", why = CHANGED }) end
@@ -514,20 +512,21 @@ return function(options)
 	end
 	--: is_function(do_task, { String, String, keepings.RawTask, keepings.Doing, results.Told(tasks.Task) }, { Running })
 
-	local function make_task(head, raw)
-		--: is(head, Head); is(raw, keepings.RawTask)
+	-- key: which of the note's
+	local function make_task(head, raw, key)
+		--: is(head, Head); is(raw, keepings.RawTask); is(key, String)
 		local function doing(what)
 			--: is(what, keepings.Doing)
 			return function(told) return do_task(head.key, head.content, raw, what, told) end
 		end
 		--: is_function(doing, { keepings.Doing }, { Function({ results.Told(tasks.Task) }, { Running }) })
-		return { title = raw.title, notes = "", due = raw.due, priority = raw.priority, labels = raw.labels, is_done = raw.is_done, done_at_unix_seconds = raw.done_at_unix_seconds, comes_back = raw.comes_back, parts = {},
+		return { key = key .. " " .. head.key, title = raw.title, notes = "", due = raw.due, priority = raw.priority, labels = raw.labels, is_done = raw.is_done, done_at_unix_seconds = raw.done_at_unix_seconds, comes_back = raw.comes_back, parts = {},
 			finish = raw.can_finish and doing({ is = "finish" }) or nil, reopen = doing({ is = "reopen" }), change = function(changes, told) return doing({ is = "change", changes = changes })(told) end, remove = function(told)
 				--: is(told, results.Told(Nothing))
 				return doing({ is = "remove" })(function(result) if result.is == "done" then told(results.nothing) else told(result) end end)
 			end }
 	end
-	--: is_function(make_task, { Head, keepings.RawTask }, { tasks.Task })
+	--: is_function(make_task, { Head, keepings.RawTask, String }, { tasks.Task })
 
 	make_page = function(index, head)
 		--: is(index, Index); is(head, Head)
@@ -558,7 +557,9 @@ return function(options)
 			else to = { is = "unknown", why = meaning.why } end
 			links[i] = { block = link.block, from_byte = link.from_byte, to_byte = link.to_byte, property_name = link.property_name, is_embedded = link.is_embedded, to = to }
 		end
-		for i, raw in ipairs(read.tasks) do all[i] = { block = raw.block, task = make_task(head, raw) } end
+		-- By the line that says it, so that it's another one once that changes.
+		local distinct = distinct_keys.new()
+		for i, raw in ipairs(read.tasks) do all[i] = { block = raw.block, task = make_task(head, raw, (distinct(distinct_keys.of_content({ raw.block and head.content:sub(raw.from_source + 1, raw.to_source) or "" })):gsub(" ", "-"))) } end
 		local own = { note = note, document = read.document, links = links, sayings = read.sayings, tasks = all, board = read.board } --: is(own, Page)
 		return own
 	end
@@ -1020,6 +1021,13 @@ return function(options)
 				if property.fits(known, wanted) then all[#all + 1] = note end
 			end
 			told(results.part(all, nil))
+		end)
+		return steps.running
+	end, find_one = function(key, told)
+		local steps = results.steps()
+		load(steps, told, function(index)
+			local head = index.by_key[key]
+			told(results.done(head and make_note(head)))
 		end)
 		return steps.running
 	end, write_down = function(text, told)

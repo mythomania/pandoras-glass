@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "d511f867"
+local VERSION = "cc866589"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local NewFileWriting_of = weak.create() --: is(NewFileWriting_of, weak.Weak(carried.Entry, folder.NewFileWriting))
@@ -252,8 +252,13 @@ function M.Folder(side)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
 		local own_list = value.list
-		calls["list"] = { does = "reads", call = function(_, own_way, hear)
+		calls["list"] = { does = "reads", one = "find_one", call = function(_, own_way, hear)
 			return carried.give(own_list, carried.part(M.Entry(side), side), own_way, hear)
+		end }
+		local own_find_one = value.find_one
+		calls["find_one"] = { does = "reads", call = function(given, own_way, hear)
+			local own_given = carried.text.read(given)
+			return carried.give(function(told) return own_find_one(own_given, told) end, carried.optional(M.Entry(side)), own_way, hear)
 		end }
 		local own_add_file = value.add_file
 		if own_add_file then
@@ -310,6 +315,7 @@ function M.Folder(side)
 		local can = carried.names(f.can)
 		local own = {
 			list = function(told) return carried.ask(side, at, "list", "reads", nil, carried.part(M.Entry(side), side), told) end,
+			find_one = function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Entry(side)), told) end,
 			add_file = can["add_file"] and function(given, told) return carried.ask(side, at, "add_file", "changes", M.NewFile(side).write(given, ""), M.PlacedFile(side), told) end or nil,
 			add_file_in_pieces = can["add_file_in_pieces"] and function(given, told) return carried.ask(side, at, "add_file_in_pieces", "changes", M.ComingFile(side).write(given, ""), M.NewFileWriting(side), told) end or nil,
 			add_same_file = can["add_same_file"] and function(given, told) return carried.ask(side, at, "add_same_file", "changes", M.NewPlaceOfFile(side).write(given, ""), M.PlacedFile(side), told) end or nil,
@@ -356,8 +362,13 @@ function M.Subfolder(side)
 			end }
 		end
 		local own_list = value.list
-		calls["list"] = { does = "reads", call = function(_, own_way, hear)
+		calls["list"] = { does = "reads", one = "find_one", call = function(_, own_way, hear)
 			return carried.give(own_list, carried.part(M.Entry(side), side), own_way, hear)
+		end }
+		local own_find_one = value.find_one
+		calls["find_one"] = { does = "reads", call = function(given, own_way, hear)
+			local own_given = carried.text.read(given)
+			return carried.give(function(told) return own_find_one(own_given, told) end, carried.optional(M.Entry(side)), own_way, hear)
 		end }
 		local own_add_file = value.add_file
 		if own_add_file then
@@ -422,6 +433,7 @@ function M.Subfolder(side)
 			rename = can["rename"] and function(given, told) return carried.ask(side, at, "rename", "changes", carried.text.write(given, ""), M.Subfolder(side), told) end or nil,
 			move_to = can["move_to"] and function(given, told) return carried.ask(side, at, "move_to", "changes", M.NewPlace(side).write(given, ""), M.Subfolder(side), told) end or nil,
 			list = function(told) return carried.ask(side, at, "list", "reads", nil, carried.part(M.Entry(side), side), told) end,
+			find_one = function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Entry(side)), told) end,
 			add_file = can["add_file"] and function(given, told) return carried.ask(side, at, "add_file", "changes", M.NewFile(side).write(given, ""), M.PlacedFile(side), told) end or nil,
 			add_file_in_pieces = can["add_file_in_pieces"] and function(given, told) return carried.ask(side, at, "add_file_in_pieces", "changes", M.ComingFile(side).write(given, ""), M.NewFileWriting(side), told) end or nil,
 			add_same_file = can["add_same_file"] and function(given, told) return carried.ask(side, at, "add_same_file", "changes", M.NewPlaceOfFile(side).write(given, ""), M.PlacedFile(side), told) end or nil,

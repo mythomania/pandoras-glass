@@ -15,7 +15,7 @@ local xml = require("net.xml")
 local M = {}
 
 --: local Amount = amounts.Amount
---: Statement = { account = String, balance = Optional(accounts.Balance), bookings = List(accounts.Booking) }
+--: Statement = { account = String, balance = Optional(accounts.Balance), bookings = List(accounts.Said) }
 --: Columns = { day = String, amount = String, with = Optional(String), text = Optional(String), currency = Optional(String) }
 --: Table = { starts_with = String, separator = String, columns = Columns, day_form = String, decimal = OneOf(",", "."), account = String, currency = String }
 
@@ -119,7 +119,7 @@ local function mt940(text)
 		elseif last then last.value = last.value .. "\n" .. line end
 	end
 	local own, currency, booking = nil, "", nil
-	--: is(own, Optional(Statement)); is(booking, Optional(accounts.Booking))
+	--: is(own, Optional(Statement)); is(booking, Optional(accounts.Said))
 	local function short_day(short)
 		--: is(short, String)
 		return day_of("20" .. short)

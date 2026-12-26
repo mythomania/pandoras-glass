@@ -443,26 +443,37 @@ return function(options)
 				end)
 			end
 			--: is_function(adding, { String }, { Function({ results.Told(folders.NewFileWriting) }, { Running }) })
+			local function entry(one)
+				--: is(one, Value)
+				local status = disk_work.to_status(one)
+				local name, leads_to = nil, nil
+				--: is(name, Optional(Value)); is(leads_to, Optional(Value))
+				if type(one) ~= "table" then name = nil
+				elseif one.kind == "fields" then name, leads_to = one.fields.name, one.fields.leads_to
+				else name = nil end
+				if not status or type(name) ~= "string" then return nil end
+				local full = below .. name
+				if status.kind == "file" then return M.placed(full, name, status) end
+				if status.kind == "dir" then return M.subfolder(full, name) end
+				if status.kind == "link" then return { is = "link", name = name, leads_to = type(leads_to) == "string" and leads_to or "", remove = removable(full) } end
+				return { is = "other", name = name, remove = removable(full) }
+			end
+			--: is_function(entry, { Value }, { Optional(folders.Entry) })
 			local own = {
+				find_one = function(name, told)
+					if folders.problem_of_name(name) then return results.later(tools, told, results.done(nil)) end
+					return looking(function(tell)
+						ask("find_one", { path, name }, false, tell, function(values) tell(results.done(entry(values[1] or NONE))) end)
+					end, told)
+				end,
 				list = function(told)
 					return looking(function(tell)
 						ask("list", { path }, false, tell, function(values)
 							local found, items = values[1], {}
 							--: is(items, List(folders.Entry))
 							for _, one in ipairs(type(found) == "table" and found.kind == "items" and found.items or {}) do
-								local status = disk_work.to_status(one)
-								local name, leads_to = nil, nil
-								--: is(name, Optional(Value)); is(leads_to, Optional(Value))
-								if type(one) ~= "table" then name = nil
-								elseif one.kind == "fields" then name, leads_to = one.fields.name, one.fields.leads_to
-								else name = nil end
-								if status and type(name) == "string" then
-									local full = below .. name
-									if status.kind == "file" then items[#items + 1] = M.placed(full, name, status)
-									elseif status.kind == "dir" then items[#items + 1] = M.subfolder(full, name)
-									elseif status.kind == "link" then items[#items + 1] = { is = "link", name = name, leads_to = type(leads_to) == "string" and leads_to or "", remove = removable(full) }
-									else items[#items + 1] = { is = "other", name = name, remove = removable(full) } end
-								end
+								local read = entry(one)
+								if read then items[#items + 1] = read end
 							end
 							tell(results.part(items, nil))
 						end)

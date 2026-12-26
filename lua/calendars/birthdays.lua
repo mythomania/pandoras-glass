@@ -9,6 +9,18 @@ local zones = require("times.zones")
 
 --: local Event = calendars.Event
 
+-- nil if there is none in that year.
+local function birthday_in(person, year)
+	--: is(person, people.Person); is(year, Number)
+	local birthday = person.birthday
+	if not birthday then return nil end
+	local born, day = birthday.year, { year = year, month = birthday.month, day = birthday.day } --: is(day, days.Day)
+	if born and year < born or not days.is_real(day) then return nil end
+	return { key = year .. " " .. person.key, icalendar = nil, title = person.name, when = { is = "days", first_day = day, last_day = day }, place = "", notes = born and tostring(year - born) or "", link = "", labels = {}, is_busy = false, is_canceled = false, guests = {},
+		organizer = nil, reminders = {}, series = nil, change = nil, remove = nil, answer = nil }
+end
+--: is_function(birthday_in, { people.Person, Number }, { Optional(Event) })
+
 return function(book, here)
 	--: is(book, people.AddressBook)
 	--: is(here, zones.Zone)
@@ -23,26 +35,27 @@ return function(book, here)
 			local all, starts = {}, {}
 			--: is(all, List(Event)); is(starts, Map(Event, Number))
 			for _, person in ipairs(listed.value.value) do
-				local birthday = person.birthday
-				if birthday then
-					local born = birthday.year
-					for year = born and math.max(born, first.year) or first.year, last.year do
-						local day = { year = year, month = birthday.month, day = birthday.day } --: is(day, days.Day)
-						if days.is_real(day) then
-							local clock = days.number(day) * 86400
-							local from, to = zones.unix_seconds(here, clock), zones.unix_seconds(here, clock + 86400)
-							if from < period.before_unix_seconds and to > period.from_unix_seconds then
-								local event = { icalendar = nil, title = person.name, when = { is = "days", first_day = day, last_day = day }, place = "", notes = born and tostring(year - born) or "", link = "", labels = {}, is_busy = false, is_canceled = false, guests = {},
-									organizer = nil, reminders = {}, series = nil, change = nil, remove = nil, answer = nil } --: is(event, Event)
-								all[#all + 1] = event
-								starts[event] = from
-							end
-						end
+				for year = first.year, last.year do
+					local event, birthday = birthday_in(person, year), person.birthday
+					if not event or not birthday then continue end
+					local clock = days.number({ year = year, month = birthday.month, day = birthday.day }) * 86400
+					local from, to = zones.unix_seconds(here, clock), zones.unix_seconds(here, clock + 86400)
+					if from < period.before_unix_seconds and to > period.from_unix_seconds then
+						all[#all + 1] = event
+						starts[event] = from
 					end
 				end
 			end
 			table.sort(all, function(a, b) return (starts[a] or 0) < (starts[b] or 0) end)
 			told(results.with_losses(all, listed.value.losses))
+		end)
+	end, find_one = function(key, told)
+		--: is(key, String); is(told, results.Told(Optional(Event)))
+		local year, own = key:match("^(%d+) (.*)$")
+		return book.find_one(own or "", function(found)
+			if found.is ~= "done" then return told(found) end
+			local person = found.value
+			told(results.done(person and birthday_in(person, tonumber(year or "") or 0)))
 		end)
 	end }
 end

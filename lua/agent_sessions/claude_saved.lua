@@ -320,7 +320,7 @@ return function(options)
 		end
 		--: is_function(follow, { Function({ results.Follower(String) }, { Running }), results.Follower(sessions.Happening) }, { Running })
 
-		local session = { about = about, is_same_as = known.is_session(id), list_entries = list_entries, find_usage = find_usage, follow = folder_changes and function(follower)
+		local session = { key = id, about = about, list_entries = list_entries, find_usage = find_usage, follow = folder_changes and function(follower)
 			return follow(folder_changes, follower)
 		end } --: is(session, sessions.Session)
 		known.session(id, session)
@@ -368,7 +368,17 @@ return function(options)
 	end
 	--: is_function(find_about, { listing.Found, results.Told(listing.Made(sessions.Session)) }, { Running })
 
-	return { list_sessions = function(told)
+	return { find_one = function(key, told)
+		if not key:find("^%x+%-[%x%-]+$") then return results.later(tools, told, results.done(nil)) end
+		local steps = results.steps()
+		steps.now(listing.find_one(folder, key .. ".jsonl", 1, function(found)
+			if found.is ~= "done" then return told(found) end
+			local one = found.value
+			if not one then return told(results.done(nil)) end
+			steps.now(find_about(one, function(made) if made.is == "done" then told(results.done(made.value.item)) else told(made) end end))
+		end))
+		return steps.running
+	end, list_sessions = function(told)
 		--: is(told, results.Told(results.Part(sessions.Session)))
 		local steps = results.steps()
 		steps.now(listing.newest_first(folder, "^%x+%-[%x%-]+%.jsonl$", 1, function(result)

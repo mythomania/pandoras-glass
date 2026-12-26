@@ -158,6 +158,13 @@ return function(c, memory)
 	end
 	--: is_function(M.status, { String }, { Optional(Status), Optional(String) })
 
+	-- That nothing has this path: not that it can't be looked at.
+	function M.is_free(p)
+		--: is(p, String)
+		local ok, reason = c.lstat(named(p), c.new.stat(1))
+		return not ok and reason == c.ENOENT
+	end
+
 	-- "dir", "file" (anything else that exists) or nil, following links.
 	function M.kind(p)
 		--: is(p, String)

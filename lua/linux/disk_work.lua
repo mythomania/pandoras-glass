@@ -3,7 +3,7 @@
 --
 --   disk_work(files, memory, random) -> does(name, given) -> values, or nil and why not. files: linux.files
 --     status(path): a Status as Fields, or NONE
---     list(path): Items of Fields: a Status with a name, and leads_to for a link
+--     list(path): Items of Fields: a Status with a name, and leads_to for a link. find_one(path, name): one of these, or NONE
 --     read(path, status, from, count): fails if the file isn't as in status. status NONE: whatever it is now
 --     begin(path): starts a file beside this one, ".NAME.part-...": its path. write(part, bytes). give_up(part)
 --     finish(part, path, before): puts it there -> Status. before: the Status of what it replaces; NONE: nothing may be there
@@ -103,6 +103,22 @@ local function work(disk, memory, random)
 		if now then return { to_value(now) }, nil end
 		return { NONE }, nil
 	end
+	local function named(full, name, status)
+		--: is(full, String); is(name, String); is(status, Status)
+		local own = to_value(status)
+		own.fields.name = name
+		if status.kind == "link" then own.fields.leads_to = disk.read_link(full) or "" end
+		return own
+	end
+	function does.find_one(given)
+		local folder, name = text(given[1]), text(given[2])
+		local full = folder .. (folder:sub(-1) == "/" and "" or "/") .. name
+		local now, why = disk.status(full)
+		if now then return { named(full, name, now) }, nil end
+		-- Without the folder nobody knows what is in it.
+		if disk.is_free(full) and disk.status(folder) then return { NONE }, nil end
+		return nil, why
+	end
 	function does.list(given)
 		local path = text(given[1])
 		local found, why = disk.list(path)
@@ -113,12 +129,7 @@ local function work(disk, memory, random)
 			local full = path .. (path:sub(-1) == "/" and "" or "/") .. one.name
 			-- nil: it was removed since.
 			local status = disk.status(full)
-			if status then
-				local own = to_value(status)
-				own.fields.name = one.name
-				if status.kind == "link" then own.fields.leads_to = disk.read_link(full) or "" end
-				items[#items + 1] = own
-			end
+			if status then items[#items + 1] = named(full, one.name, status) end
 		end
 		return { { kind = "items", items = items } }, nil
 	end

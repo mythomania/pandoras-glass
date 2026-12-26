@@ -32,6 +32,10 @@ local function in_folder(options)
 	--: is(options, Options)
 	local tools, folder, ending = options.tools, options.folder, options.ending
 	local add_file = folder.add_file
+	local function is_card(name)
+		--: is(name, String)
+		return name:sub(-#ending):lower() == ending and name:sub(1, 1) ~= "."
+	end
 	return { list = function(_, told)
 		local steps, all = results.steps(), {}
 		--: is(all, List(card.Card))
@@ -40,7 +44,7 @@ local function in_folder(options)
 			if listed.is ~= "done" then return told(listed) end
 			local left = {}
 			--: is(left, List(folders.PlacedFile))
-			for _, one in ipairs(listed.value) do if one.is == "file" then if one.name:sub(-#ending):lower() == ending and one.name:sub(1, 1) ~= "." then left[#left + 1] = one end else continue end end
+			for _, one in ipairs(listed.value) do if one.is == "file" then if is_card(one.name) then left[#left + 1] = one end else continue end end
 			local function go_on()
 				local placed = left[#left]
 				if not placed then return told(results.done(all)) end
@@ -54,6 +58,16 @@ local function in_folder(options)
 			end
 			--: is_function(go_on, {}, {})
 			go_on()
+		end))
+		return steps.running
+	end, find_one = function(key, told)
+		if not is_card(key) then return results.later(tools, told, results.done(nil)) end
+		local steps = results.steps()
+		steps.now(folder.find_one(key, function(found)
+			if found.is ~= "done" then return told(found) end
+			local placed = found.value
+			if not placed or placed.is ~= "file" then return told(results.done(nil)) end
+			steps.now(placed.file.read(function(read) if read.is == "done" then told(results.done(make(tools, placed, placed.file, read.value))) else told(read) end end))
 		end))
 		return steps.running
 	end, add = add_file and function(new, told)

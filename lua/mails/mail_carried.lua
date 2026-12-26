@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "402a9ea9"
+local VERSION = "2c0b13fc"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Attachment_of = weak.create() --: is(Attachment_of, weak.Weak(carried.Entry, mail.Attachment))
@@ -220,7 +220,6 @@ function M.Mail(side)
 		local can = carried.names(f.can)
 		local own = {
 			key = carried.text.read(f.key),
-			is_same_as = function(other) return carried.is_same(at, Mail_at.get(other)) end,
 			sender = carried.optional(M.Person(side)).read(f.sender),
 			recipients = carried.list(M.Person(side), side).read(f.recipients),
 			copy_recipients = carried.list(M.Person(side), side).read(f.copy_recipients),
@@ -358,13 +357,23 @@ function M.Mailbox(side)
 		if at then return carried.reference(at, {  }) end
 		local calls = {} --: is(calls, Map(String, carried.Callable))
 		local own_list_mails = value.list_mails
-		calls["list_mails"] = { does = "reads", call = function(_, own_way, hear)
+		calls["list_mails"] = { does = "reads", one = "find_one", call = function(_, own_way, hear)
 			return carried.give(own_list_mails, carried.part(M.Mail(side), side), own_way, hear)
+		end }
+		local own_find_one = value.find_one
+		calls["find_one"] = { does = "reads", call = function(given, own_way, hear)
+			local own_given = carried.text.read(given)
+			return carried.give(function(told) return own_find_one(own_given, told) end, carried.optional(M.Mail(side)), own_way, hear)
+		end }
+		local own_find_one_by_message_id = value.find_one_by_message_id
+		calls["find_one_by_message_id"] = { does = "reads", call = function(given, own_way, hear)
+			local own_given = carried.text.read(given)
+			return carried.give(function(told) return own_find_one_by_message_id(own_given, told) end, carried.optional(M.Mail(side)), own_way, hear)
 		end }
 		local own_follow_new_mails = value.follow_new_mails
 		calls["follow_new_mails"] = { does = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_new_mails, M.Mail(side), own_way, hear) end }
 		local own_find = value.find
-		calls["find"] = { does = "reads", call = function(given, own_way, hear)
+		calls["find"] = { does = "reads", one = "find_one", call = function(given, own_way, hear)
 			local own_given = carried.list(property_carried.Condition(side), side).read(given)
 			return carried.give(function(told) return own_find(own_given, told) end, carried.part(M.Mail(side), side), own_way, hear)
 		end }
@@ -413,6 +422,8 @@ function M.Mailbox(side)
 			name = carried.text.read(f.name),
 			is_for = M.MailboxUse(side).read(f.is_for),
 			list_mails = function(told) return carried.ask(side, at, "list_mails", "reads", nil, carried.part(M.Mail(side), side), told) end,
+			find_one = function(given, told) return carried.ask(side, at, "find_one", "reads", carried.text.write(given, ""), carried.optional(M.Mail(side)), told) end,
+			find_one_by_message_id = function(given, told) return carried.ask(side, at, "find_one_by_message_id", "reads", carried.text.write(given, ""), carried.optional(M.Mail(side)), told) end,
 			follow_new_mails = function(follower) return carried.follow(side, at, "follow_new_mails", M.Mail(side), follower) end,
 			find = function(given, told) return carried.ask(side, at, "find", "reads", carried.list(property_carried.Condition(side), side).write(given, ""), carried.part(M.Mail(side), side), told) end,
 			add_draft = can["add_draft"] and function(given, told) return carried.ask(side, at, "add_draft", "changes", M.NewMail(side).write(given, ""), M.Mail(side), told) end or nil,

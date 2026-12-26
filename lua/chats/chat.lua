@@ -7,6 +7,7 @@
 --     list_people(told): who is there, also those who don't look right now, where they still belong to it
 --     follow_messages(follower) -> a Running: hears what happens from now on, one's own doing, too, wherever that was done
 --     list_messages(told): the newest first, as they are now. nil where nobody keeps them; chats.remembered makes a Chat that does
+--     find_one(key, told): the Message with this key, as it is now, or nil if it was removed. nil where list_messages is
 --   Happening.is:
 --     "said": message
 --     "edited": message, as it is now
@@ -44,7 +45,7 @@ local M = {}
 --: TakenBack = { is = "reaction taken back", message = Message, reaction = Reaction }
 --: Happening = OneOf(Said, Edited, Removed, Reacted, TakenBack)
 --: Person = { name = String, shown_name = Optional(String), is_me = Boolean }
---: Chat = { can_have_lines = Boolean, send_text = Function({ results.Content(String), results.Told(Message) }, { Running }), send_file = Optional(Function({ NewFile, results.Told(Message) }, { Running })), list_people = results.ReadOnly(Function({ results.Told(List(Person)) }, { Running })), follow_messages = results.ReadOnly(Function({ results.Follower(Happening) }, { Running })), list_messages = Optional(results.ReadOnly(Function({ results.Told(results.Part(Message)) }, { Running }))) }
+--: Chat = { can_have_lines = Boolean, send_text = Function({ results.Content(String), results.Told(Message) }, { Running }), send_file = Optional(Function({ NewFile, results.Told(Message) }, { Running })), list_people = results.ReadOnly(Function({ results.Told(List(Person)) }, { Running })), follow_messages = results.ReadOnly(Function({ results.Follower(Happening) }, { Running })), list_messages = Optional(results.ReadOnly(Function({ results.Told(results.Part(Message)) }, { Running }))), find_one = Optional(results.ReadOnly(Function({ String, results.Told(Optional(Message)) }, { Running }))) }
 
 --: Several = { sent = List(Message), unclear = Optional(String), not_sent = List(String), why = Optional(String) }
 

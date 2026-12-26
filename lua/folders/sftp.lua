@@ -316,6 +316,24 @@ return function(options)
 		end
 		--: is_function(adding, { String }, { Function({ results.Told(folders.NewFileWriting) }, { Running }) })
 		return places.folder(path, {
+			find_one = function(name, told)
+				if folders.problem_of_name(name) then return results.later(tools, told, results.done(nil)) end
+				local steps, full = results.steps(), path .. "/" .. name
+				steps.now(sftp.lstat(connection, { path = full }, function(attributes, outcome)
+					if not attributes then return told(outcome.is == "refused" and outcome.code == "NO_SUCH_FILE" and results.done(nil) or outcomes.trouble(outcome, false)) end
+					local kind = kind_of(attributes)
+					if kind == FILE then return told(results.done(M.placed(full, name, attributes))) end
+					if kind == FOLDER then return told(results.done(M.subfolder(full, name))) end
+					if kind ~= LINK then
+						local other = { is = "other", name = name, remove = function(gone) return remove(full, gone) end } --: is(other, folders.Other)
+						return told(results.done(other))
+					end
+					steps.now(sftp.readlink(connection, { path = full }, outcomes.expect(false, told, function(leads_to)
+						told(results.done(link(full, name, leads_to[1] and leads_to[1].filename or "")))
+					end)))
+				end))
+				return steps.running
+			end,
 			list = function(told)
 				local steps, is_over = results.steps(), false
 				steps.now(sftp.list(connection, { path = path }, outcomes.expect(false, told, function(listed)

@@ -187,7 +187,7 @@ function M.task_list(options)
 		end
 		local priority, done_at = tonumber(fields.text(own, "PRIORITY")) or 0, fields.first(own, "COMPLETED")
 		local done_moment = done_at and found.moments(done_at)[1]
-		return { title = fields.text(own, "SUMMARY"), notes = fields.text(own, "DESCRIPTION"), due = due, priority = priority >= 1 and priority <= 4 and "high" or priority == 5 and "normal" or priority >= 6 and priority <= 9 and "low" or nil,
+		return { key = found.card.key, title = fields.text(own, "SUMMARY"), notes = fields.text(own, "DESCRIPTION"), due = due, priority = priority >= 1 and priority <= 4 and "high" or priority == 5 and "normal" or priority >= 6 and priority <= 9 and "low" or nil,
 			labels = fields.texts(own, "CATEGORIES"), is_done = fields.text(own, "STATUS"):upper() == "COMPLETED", done_at_unix_seconds = done_moment and fields.unix_seconds(done_moment, here) or nil,
 			comes_back = fields.first(own, "RRULE") ~= nil, parts = inner,
 			finish = replace and function(told) return edited(function(_, new)
@@ -254,25 +254,77 @@ function M.task_list(options)
 
 	local function look(told) return cards.list({ component = "VTODO", from_unix_seconds = nil, before_unix_seconds = nil }, told) end
 	--: is_function(look, { results.Told(List(card.Card)) }, { Running })
-	return { name = options.name, list_tasks = function(told)
+	-- What is part of these, and of those, by the uid of what they are part of.
+	local function put_parts(parts, all)
+		--: is(parts, Map(String, List(Read))); is(all, List(Read))
+		for _, one in ipairs(all) do
+			if one.part_of == one.uid then continue end
+			local list = parts[one.part_of] or {}
+			parts[one.part_of] = list
+			list[#list + 1] = one
+		end
+	end
+	local function read_all(listed)
+		--: is(listed, List(card.Card))
+		local all, losses = {}, {}
+		--: is(all, List(Read)); is(losses, List(results.Loss))
+		for _, one in ipairs(listed) do
+			local found = read(one)
+			if found then all[#all + 1] = found else losses[#losses + 1] = { what = one.key, why = "it isn't a task" } end
+		end
+		return all, losses
+	end
+	--: is_function(read_all, { List(card.Card) }, { List(Read), List(results.Loss) })
+	local function find_one(key, told)
+		--: is(key, String); is(told, results.Told(Optional(Task)))
+		local steps, parts, list_parts = results.steps(), {}, cards.list_parts
+		--: is(parts, Map(String, List(Read)))
+		steps.now(cards.find_one(key, function(got)
+			if got.is ~= "done" then return told(got) end
+			local there = got.value
+			if not there then return told(results.done(nil)) end
+			local found = read(there)
+			if not found then return told(results.failed("it isn't a task")) end
+			local outer = found
+			if not list_parts then
+				return steps.now(look(function(listed)
+					if listed.is ~= "done" then return told(listed) end
+					put_parts(parts, (read_all(listed.value)))
+					told(results.done(make(outer, parts, 0)))
+				end))
+			end
+			local ask, left, seen = list_parts, { outer.uid }, { [outer.uid] = true }
+			--: is(left, List(String)); is(seen, Set(String))
+			local function go_on()
+				local uid = table.remove(left)
+				if not uid then return told(results.done(make(outer, parts, 0))) end
+				steps.now(ask(uid, function(listed)
+					if listed.is ~= "done" then return told(listed) end
+					local own = {}
+					--: is(own, List(Read))
+					for _, one in ipairs((read_all(listed.value))) do
+						if one.part_of == uid and not seen[one.uid] then
+							own[#own + 1], left[#left + 1], seen[one.uid] = one, one.uid, true
+						end
+					end
+					put_parts(parts, own)
+					go_on()
+				end))
+			end
+			--: is_function(go_on, {}, {})
+			go_on()
+		end))
+		return steps.running
+	end
+	--: is_function(find_one, { String, results.Told(Optional(Task)) }, { Running })
+	return { name = options.name, find_one = find_one, list_tasks = function(told)
 		return look(function(listed)
 			if listed.is ~= "done" then return told(listed) end
-			local all, there, parts, outer, losses = {}, {}, {}, {}, {}
-			--: is(all, List(Read)); is(there, Set(String)); is(parts, Map(String, List(Read))); is(outer, List(Task)); is(losses, List(results.Loss))
-			for _, one in ipairs(listed.value) do
-				local found = read(one)
-				if found then
-					all[#all + 1] = found
-					there[found.uid] = true
-				else losses[#losses + 1] = { what = one.key, why = "it isn't a task" } end
-			end
-			for _, one in ipairs(all) do
-				if there[one.part_of] and one.part_of ~= one.uid then
-					local list = parts[one.part_of] or {}
-					parts[one.part_of] = list
-					list[#list + 1] = one
-				end
-			end
+			local there, parts, outer = {}, {}, {}
+			--: is(there, Set(String)); is(parts, Map(String, List(Read))); is(outer, List(Task))
+			local all, losses = read_all(listed.value)
+			for _, one in ipairs(all) do there[one.uid] = true end
+			put_parts(parts, all)
 			for _, one in ipairs(all) do if not there[one.part_of] or one.part_of == one.uid then outer[#outer + 1] = make(one, parts, 0) end end
 			told(results.with_losses(outer, losses))
 		end)
