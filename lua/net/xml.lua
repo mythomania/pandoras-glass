@@ -177,11 +177,14 @@ function M.write(element)
 	--: is_function(prefix, { String }, { String })
 	local parts = {}
 	--: is(parts, List(String))
-	local function one(own, is_top)
+	-- Elements have no prefixes, but say where the namespace changes: some servers give back what was in an element without what was around it.
+	-- outer: the namespace around it, or nil at the top.
+	local function one(own, outer)
 		--: is(own, Element)
-		--: is(is_top, Boolean)
-		local name = prefix(own.space) .. own.name
+		--: is(outer, Optional(String))
+		local is_top, name = outer == nil, own.name
 		parts[#parts + 1] = "<" .. name
+		if own.space ~= (outer or "") then parts[#parts + 1] = ' xmlns="' .. own.space:gsub('[<>&"\r\n\t]', ESCAPES) .. '"' end
 		-- Filled in once all namespaces are known.
 		local place = #parts + 1
 		if is_top then parts[place] = "" end
@@ -197,7 +200,7 @@ function M.write(element)
 		else
 			parts[#parts + 1] = ">"
 			for _, node in ipairs(own.nodes) do
-				if node.is == "text" then parts[#parts + 1] = node.text:gsub("[<>&\r]", ESCAPES) else one(node.element, false) end
+				if node.is == "text" then parts[#parts + 1] = node.text:gsub("[<>&\r]", ESCAPES) else one(node.element, own.space) end
 			end
 			parts[#parts + 1] = "</" .. name .. ">"
 		end
@@ -208,8 +211,8 @@ function M.write(element)
 			parts[place] = table.concat(said)
 		end
 	end
-	--: is_function(one, { Element, Boolean }, {})
-	one(element, true)
+	--: is_function(one, { Element, Optional(String) }, {})
+	one(element, nil)
 	return '<?xml version="1.0" encoding="utf-8"?>' .. table.concat(parts)
 end
 --: is_function(M.write, { Element }, { String })

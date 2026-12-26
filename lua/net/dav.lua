@@ -173,7 +173,12 @@ function M.service(texts, methods)
 		elseif gives then
 			-- All went well, with nothing to say, or it says for each what happened.
 			result = { is = "either", types = { { is = "named", name = dtd.name(gives[1], gives[2]) }, { is = "null" } } }
-			route.answers[1] = { status = "2XX", media = "application/xml", type = { is = "named", name = dtd.name(gives[1], gives[2]) }, headers = {} }
+			local is_status = gives[2] == "multistatus"
+			route.answers[1] = { status = is_status and "207" or "2XX", media = "application/xml", type = { is = "named", name = dtd.name(gives[1], gives[2]) }, headers = {} }
+			-- What some say for people, such as "Created".
+			if is_status then route.answers[2] = { status = "2XX", media = "*/*", type = types.anything("nothing that matters"), headers = {} } end
+			if is_status then result = { is = "named", name = dtd.name(gives[1], gives[2]) } end
+			if one.method ~= "PROPFIND" and one.method ~= "REPORT" and is_status then result = { is = "either", types = { result, types.anything("all went well") } } end
 		else
 			local told = { { name = "etag", type = TEXT, is_required = false }, { name = "dav", type = TEXT, is_required = false }, { name = "allow", type = TEXT, is_required = false }, { name = "length", type = TEXT, is_required = false },
 				{ name = "content-type", type = TEXT, is_required = false } }
