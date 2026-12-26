@@ -103,6 +103,7 @@ if sys.files.make_private(stores_at) then keeper, why_no_store = sys.open_store(
 if not keeper then log("The clipboard history is only kept until the program ends: " .. tostring(why_no_store)) end
 local tools_ = { now_ms = sys.now_ms, wake = sys.wake }
 local clipboard_rules = require("clipboard.rules")
+local settings_text = require("clipboard.settings_text")
 local json = require("web.json")
 local NONE = { rules = {}, other_programs = false, most_format_bytes = 0, most_bytes = 0 }
 local first_rules = assert(clipboard_rules.read(json.read_any(shipped.clipboard), NONE))
@@ -233,8 +234,8 @@ local clipboard_path = settings .. "/clipboard.json"
 -- The clipboard of the desktop, once it's open; nil: there is none that programs without focus can use.
 local desktop
 local function watch_desktop()
-	if desktop or not copies or not sys.open_clipboard then return end
-	desktop = sys.open_clipboard(own_rules.other_programs)
+	if desktop or not copies or not sys.clipboards then return end
+	desktop = sys.clipboards.open(own_rules.other_programs)
 	if desktop then copies.watch(desktop) end
 end
 local function read_rules()
@@ -261,20 +262,31 @@ end
 local function open_clipboard_settings()
 	if clipboard_file() then program.open(on_disk.at_of(reach, sys.files.realpath(clipboard_path) or clipboard_path), "clipboard.json") end
 end
--- Changes only this value in the file, so that the rest stays as the user wrote it.
-local function remember_others(is_on)
+-- Saves another text of the settings, if it's valid and `is_right` finds in it what was to be changed. Returns whether that worked.
+local function change_clipboard(change, is_right)
 	local path = clipboard_file()
-	if not path then return end
-	local text, value = sys.files.read_file(path) or "", tostring(is_on)
-	local new, count = text:gsub('("other_programs"%s*:%s*)%l+', "%1" .. value, 1)
-	if count == 0 then new = text:gsub("{(%s*)(.?)", function(space, next_) return '{\n\t"other_programs": ' .. value .. (next_ == "}" and "\n}" or "," .. space .. next_) end, 1) end
+	if not path then return false end
+	local new = change(sys.files.read_file(path) or "")
+	if not new then return program.say("The rule in clipboard.json was changed by hand, so please change it there") end
 	local read, why = clipboard_rules.read(json.read_any(new), first_rules)
-	if read and read.other_programs ~= is_on then why = "clipboard.json has an unexpected structure" end
+	if read and not is_right(read) then why = "clipboard.json has an unexpected structure" end
 	local ok = not why
 	if ok then ok, why = sys.replace_file(path, new) end
 	if not ok then return program.say("Can't save the clipboard settings: " .. tostring(why)) end
 	read_rules()
+	return true
+end
+local function remember_others(is_on)
+	if not change_clipboard(function(text) return settings_text.with_others(text, is_on) end, function(read) return read.other_programs == is_on end) then return end
 	program.say(not is_on and "Copies from other programs are no longer remembered" or desktop and "Copies from other programs are remembered now" or "This desktop doesn't tell programs what other programs copy")
+end
+local function leave_out(id, is_so)
+	local name = sys.clipboards.name_of(id)
+	if not change_clipboard(function(text)
+		if is_so then return settings_text.excluding(text, id, shipped.clipboard) end
+		return settings_text.including(text, id)
+	end, function(read) return clipboard_rules.leaves_out(read, id) == is_so end) then return end
+	program.say(is_so and "Copies from " .. name .. " are no longer remembered" or "Copies from " .. name .. " are remembered again")
 end
 -- look.json can be a link, and other programs change the file that it leads to.
 local target, stop_target
@@ -444,7 +456,7 @@ for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
 for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
 local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
-copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):gsub(".", function(c) return ("%02x"):format(c:byte()) end), others = sys.open_clipboard and { is_on = function() return own_rules.other_programs end, set = remember_others } or nil,
+copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):gsub(".", function(c) return ("%02x"):format(c:byte()) end), others = sys.clipboards and { is_on = function() return own_rules.other_programs end, set = remember_others, name_of = sys.clipboards.name_of, leaves_out = function(id) return clipboard_rules.leaves_out(own_rules, id) end, leave_out = leave_out } or nil,
 	history = history, reach = reach, path_of = on_disk.path_of, shown = sys.files.shown, read_file = sys.files.read_file, file_with = function(name, content)
 		local path = file_with(name, content)
 		return path and require("loose.handing").address_of(path)

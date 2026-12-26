@@ -105,7 +105,7 @@ function seen(type, at) {
 // These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 const bound = bindings.bind(shipped.bindings, new Map(["larger", "smaller", "reset_zoom", "reload"].map((id) => [id, []])));
 // What isn't there in a page yet, or needs more than reading.
-const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "edit", "take", "put", "save_copy"];
+const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "edit", "take", "put", "save_copy", "sort", "filter", "marking_opacity", "filter_always"];
 const people = new Map([...shipped.people].filter(([id, one]) => !one.of_interface && !WITHOUT.includes(id)));
 
 /** @param {string} at */
@@ -118,10 +118,12 @@ const wanted = () => location.search ? decodeURIComponent(location.search.slice(
 const windows = new Map();
 /** What each had, with those that are gone. @type {Map<string, json.Json>} */
 const kept = new Map();
+// Each connection has a path of its own, and all of them share the storage.
+const STORED = `windows ${location.pathname}`;
 /** The last ones that were open, the active one last. @type {string[]} */
 let were_open = [];
 try {
-	const [value] = json.read(sessionStorage.getItem("windows") ?? "null");
+	const [value] = json.read(sessionStorage.getItem(STORED) ?? "null");
 	if (typeof value === "object" && value.is === "object") {
 		const { open, kept: all } = Object.fromEntries(value.fields);
 		if (typeof all === "object" && all.is === "object") for (const [at, one] of all.fields) kept.set(at, one);
@@ -134,7 +136,7 @@ function save() {
 	for (const [at, own] of windows) kept.set(at, own.out());
 	/** @type {json.Json} */
 	const value = { is: "object", fields: new Map([["open", { is: "list", items: [...windows.keys()] }], ["kept", { is: "object", fields: kept }]]) };
-	sessionStorage.setItem("windows", json.write(value));
+	sessionStorage.setItem(STORED, json.write(value));
 }
 addEventListener("pagehide", save);
 
@@ -179,14 +181,81 @@ const usage = usages.new(new Map(), () => {});
 
 const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0, follow });
 
+/** @typedef {import("./look_layers.js").Partial} Partial */
+/** @type {() => Partial} */
+const nothing_said = () => ({ colors: new Map(), opacity: new Map(), contrast: new Map(), sizes: new Map(), behind: undefined, blur: undefined, through: undefined, sort: undefined, filter: undefined });
+// How folders are sorted and filtered is only changed for this tab: the computer's look.json stays as it is.
+/**
+ * @param {string} at
+ * @param {(partial: Partial) => void} f
+ * @returns {[undefined, string]}
+ */
+function change(at, f) {
+	const layers = look.own(), one = layers.things.get(at) ?? nothing_said();
+	f(one);
+	layers.things.set(at, one);
+	look.set(layers);
+	keep_arranged();
+	return [undefined, ""];
+}
+/**
+ * @param {string} at
+ * @param {string} what "sort" or "filter"
+ * @returns {[undefined, string]}
+ */
+function for_folders(at, what) {
+	const layers = look.own(), from = layers.things.get(at);
+	if (what === "sort") layers.all.sort = from?.sort;
+	else layers.all.filter = from?.filter;
+	for (const one of layers.things.values()) {
+		if (what === "sort") one.sort = undefined;
+		else one.filter = undefined;
+	}
+	look.set(layers);
+	keep_arranged();
+	return [undefined, ""];
+}
+const ARRANGED = `arranged ${location.pathname}`;
+function keep_arranged() {
+	const { all, things } = look.own();
+	/** @type {[string, Partial][]} */
+	const each = [["", all], ...things];
+	const said = each.map(([at, { sort, filter }]) => [at, sort && [...sort], filter && [...filter]]);
+	sessionStorage.setItem(ARRANGED, JSON.stringify(said));
+}
+try {
+	/** @type {[string, [string, string][] | null, [string, string][] | null][]} */
+	const said = JSON.parse(sessionStorage.getItem(ARRANGED) ?? "[]");
+	const layers = look.own();
+	for (const [at, sort, filter] of said) {
+		const one = at === "" ? layers.all : layers.things.get(at) ?? nothing_said();
+		if (sort) one.sort = new Map(sort);
+		if (filter) one.filter = new Map(filter);
+		if (at !== "") layers.things.set(at, one);
+	}
+	look.set(layers);
+} catch (error) {
+	console.warn("Can't read how folders were sorted.", error);
+}
+
+/** In seconds since 1970, with the midnight of this device. */
+function clock() {
+	const now = new Date();
+	return { now: now.getTime() / 1000, midnight: new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000 };
+}
+
 /** @type {Program} */
 const program = {
-	reach, types, ways, people, bindings: bound, follow, look: { ...look, has_own: () => false, said: () => undefined, again_from: () => undefined, seen },
+	reach, types, ways, people, bindings: bound, follow, look: { ...look, has_own: () => false, said: () => undefined, again_from: () => undefined, seen, change, for_folders },
+	files_at: () => undefined, clock, cut: { has: () => false, begin: () => () => {}, stop: () => undefined }, stop_copying: () => false,
 	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: () => undefined, file_with: () => undefined,
 	add() {}, kept_at_once() {}, edited() {}, texts: () => new Map(), adopt() {}, open_look() {}, first_slots: shipped.slots, layout: arounds.nothing,
-	doing: { actions_of: () => [], move: (_, _to, _verb, told) => told(undefined, cannot), copy: (_, _to, told) => told(undefined, cannot), remove: (_, told) => told(undefined, cannot), add: (_, _content, _to, told) => told(undefined, cannot, ""), put_in_trash: (_, _bytes, told) => told(cannot), again: () => undefined },
+	doing: { actions_of: () => [], move: (_, _to, _verb, told) => told(undefined, cannot), copy(_, _to, told) {
+		told(undefined, cannot);
+		return { stop() {} };
+	}, remove: (_, told) => told(undefined, cannot), add: (_, _content, _to, told) => told(undefined, cannot, ""), put_in_trash: (_, _bytes, told) => told(cannot), again: () => undefined },
 	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person, now_ms, log: console.warn, save,
-	open: ({ at }) => go(at), find, pick_folder: (_, got) => got(undefined), folders: () => 0, asked: undefined, offer: handed.offer, takes: () => undefined, take() {},
+	open: ({ at }) => go(at), open_as: ({ at }) => go(at), find, pick_folder: (_, got) => got(undefined), folders: () => 0, asked: undefined, offer: handed.offer, takes: () => undefined, take() {},
 	gone(own, _, out) {
 		for (const [at, one] of windows) if (one === own) {
 			kept.set(at, out);
@@ -229,7 +298,7 @@ function looked_for(words, add, ended) {
 	function hear(result) {
 		if (result.is !== "done") return ended();
 		const { items, list_more } = result.value;
-		add(items.map(({ at, name, is_folder, places, line }) => ({ thing: { at, seen: at, type: is_folder ? "folders.folder.Subfolder" : "folders.folder.PlacedFile", name, value: new Map(), can: new Map() }, places, line })));
+		add(items.map(({ at, name, is_folder, places, line }) => ({ thing: { at, seen: at, type: is_folder ? "folders.folder.Subfolder" : "folders.folder.PlacedFile", name, value: new Map(), can: new Set() }, places, line })));
 		if (list_more) running = list_more(hear);
 		else ended();
 	}
@@ -270,7 +339,7 @@ function open(at, then = () => {}) {
 		if (!one) return fail("unsupported type.");
 		const own_name = one.name || name;
 		shown.name({ id: at, above: () => above(at) });
-		thing_windows.open(program, { at, seen: found.value.at, type: one.type, name: own_name, value: one.value, can: new Map() }, kept.get(at), (own, why) => {
+		thing_windows.open(program, { at, seen: found.value.at, type: one.type, name: own_name, value: one.value, can: new Set() }, kept.get(at), (own, why) => {
 			if (!own) return fail(why);
 			coming.delete(at);
 			windows.set(at, own);
@@ -299,7 +368,7 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 			checkers.set(key, known);
 			return known;
 		},
-	}), text({ languages: languages.shipped("", ""), colorer: { open: () => undefined } }), unknown());
+	}), text({ languages: languages.shipped("", "", ""), colorer: { open: () => undefined } }), unknown());
 	// One after the other, so that they lie as they did.
 	const active = wanted(), all = shown.is_single() ? [] : were_open.filter((at) => at !== active);
 	/** @param {number} i */

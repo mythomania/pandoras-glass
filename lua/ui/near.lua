@@ -2,7 +2,7 @@
 -- the caller passes on the keys that are meant for it.
 --
 --   near.open(options) -> near, or nil and an error. options:
---     root: the content. kept: its ui.kept. place: the position, as for open_popup in window.window, without a size
+--     root: the content. kept: its ui.kept. copy_text(which, text): as in ui.window's Inside. place: the position, as for open_popup in window.window, without a size
 --     pointer(what, x, y, e) -> whether the event was handled: called for pointer events before the content gets them: "enter", "move", "leave", "press", "release". x, y: from the window's top left corner, in
 --       logical pixels. cursor(shape): called when the pointer's shape changes
 --   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
@@ -29,7 +29,7 @@ local BUTTONS = { "left", "middle", "right" }
 
 --: Place = { rect = popups.Rect, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)) }
 --: Pointer = Function({ String, Number, Number, windows.Event }, { Boolean })
---: Options = { win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), kept = keeping.Kept, root = Function({ String }, { elements.Element }), place = Place, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
+--: Options = { copy_text = Function({ String, String }, {}), win = windows.Window, person = elements.Person, now_ms = Function({}, { Number }), kept = keeping.Kept, root = Function({ String }, { elements.Element }), place = Place, cursor = Function({ String }, {}), pointer = Optional(Pointer) }
 
 local Near = {}
 Near.__index = Near
@@ -62,7 +62,7 @@ function M.open(o)
 	ui:update()
 	local popup, why = win:open_popup(whole_place(o.place, wants.w * win.scale, wants.h * win.scale))
 	if not popup then return nil, why end
-	local input = inputs.new(ui, o.now_ms, { set = function(which, text) win:set_clipboard(which, text) end, get = function(which, fn) win:get_clipboard(which, fn) end })
+	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:get_clipboard(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
 	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, gone = false, is_inside = false }, Near)
 end

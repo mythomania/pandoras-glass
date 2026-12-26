@@ -115,9 +115,9 @@ try { kept = localStorage.getItem(name); } catch {}
 const keep = (path) => { try { if (path) localStorage.setItem(name, path); else localStorage.removeItem(name); } catch {} };
 const enter = async () => {
 	says.textContent = "Connecting…";
-	// One that is connected already isn't connected a second time.
-	if (kept && (await fetch(kept, { method: "HEAD" })).ok) return location.replace(kept);
 	const answer = await fetch(`${base}enter`, { method: "POST", body: word });
+	// The same link again, such as from the history.
+	if (!answer.ok && kept && (await fetch(kept, { method: "HEAD" })).ok) return location.replace(kept);
 	if (!answer.ok) return says.textContent = "This link has expired or was already used. Create a new one on the computer.";
 	const path = await answer.text();
 	keep(path);

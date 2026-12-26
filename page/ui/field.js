@@ -25,10 +25,16 @@ export const version = (text) => text;
  * @property {string | undefined} [text]
  * @property {boolean} [multiline]
  * @property {boolean} [can_change]
+ * @property {boolean} [password]
  * @property {((text: () => string) => void) | undefined} [changed] told of another text, but not of the one that it begins with
  */
 
+/** @typedef {{ line?: string, around?: string[], indent?: string }} Code */
+/** @typedef {{ from_byte: number, to_byte: number, text: string }} Place */
+
 export class Field {
+	/** Lines are only folded in windows. @type {undefined} */
+	folding;
 	#changes = new Changes();
 	#has_lines;
 	#can_change;
@@ -51,8 +57,19 @@ export class Field {
 			select_all() {
 				this.is_selected = true;
 			},
+			multiline: this.#has_lines,
+			/** What changes is written down only by windows. @type {((how: string, edit: Edit) => void) | undefined} */
+			heard: undefined,
+			/** In bytes, as in a window. @param {number} from @param {number} to */
+			between(from, to) {
+				return new TextDecoder().decode(new TextEncoder().encode(this.text).subarray(from, to));
+			},
 			/** @param {string} text */
 			set_text(text) {
+				this.text = text;
+			},
+			/** @param {string} text */
+			start_over(text) {
 				this.text = text;
 			},
 		};

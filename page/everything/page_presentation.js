@@ -361,10 +361,9 @@ export function presentation(shared) {
 			},
 			// The person says how large windows are here, and not what is in them.
 			reshape: (_, cannot) => cannot(),
-			copy(offered) {
-				const type = selections.text_type(new Map(offered.types.map((one) => [one, true])));
-				if (type !== undefined) offered.write(type, (text) => { if (text !== undefined && !copy(text)) shared.log("The browser didn't allow copying."); });
-			},
+			copy: (offered) => copy_offered(offered, shared.log),
+			// Sorting and filtering have no panel in a page yet; start.js leaves out what would open one.
+			open_chooser() {},
 			clipboard: () => undefined, copied: (hear) => hear(undefined),
 			at(x, y) {
 				const { left, top } = root.getBoundingClientRect(), out = [];
@@ -449,7 +448,17 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
 		e.preventDefault();
 		e.stopPropagation();
 	}, { capture: true, signal });
-	return [{ close: () => dialog.close(), pass_on() {} }, undefined];
+	return [{ close: () => dialog.close(), pass_on() {}, copy: (offered) => copy_offered(offered, console.warn) }, undefined];
+}
+
+/**
+ * Copies the text of what is offered, if it has any.
+ * @param {Parameters<Window["copy"]>[0]} offered
+ * @param {(text: string) => void} log
+ */
+function copy_offered(offered, log) {
+	const type = selections.text_type(new Map(offered.types.map((one) => [one, true])));
+	if (type !== undefined) offered.write(type, (text) => { if (text !== undefined && !copy(text)) log("The browser didn't allow copying."); });
 }
 
 /**
