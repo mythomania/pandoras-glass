@@ -39,7 +39,7 @@ input - data/c/libc/x86_64/stddef.h
 input - data/c/libc/x86_64/stdint.h
 input 9dcaa915305eb50f lua/bind/cells.lua
 input 37ad74b737b3d894 lua/bind/checks.lua
-input 3216aebfdd6122e0 lua/bind/claims.lua
+input 940424081a60d4fe lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
 input b44eaf99926a12b3 lua/bind/core.lua
 input 711e8372b5d2b004 lua/bind/declarations.lua
@@ -55,7 +55,7 @@ input c57ce773f892eca3 lua/bind/passing.lua
 input effe131cea756357 lua/bind/plan.lua
 input 2ad2a6726a494ad0 lua/bind/platforms.lua
 input bb770ef781b66f55 lua/bind/preprocess.lua
-input 24620106805daf7d lua/bind/raw.lua
+input 2f588ec70539473a lua/bind/raw.lua
 input a8eca12cc9cabc54 lua/bind/raw_linux.lua
 input 11e600d673f482fc lua/bind/raw_windows.lua
 input 22266a8a33757514 lua/bind/records.lua

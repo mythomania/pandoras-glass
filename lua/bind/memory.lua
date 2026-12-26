@@ -1,7 +1,7 @@
 -- The types of the memory that lua/bind/core.lua makes, for everything that computes on pixels and bytes. A memory knows
 -- its size, and each access is checked: one outside of it is an error that says where. Indexes count elements from 0.
 -- There's no pointer and no pointer arithmetic: a function is given a memory and an index, or a `part`. LuaJIT frees it
--- when nothing has it any more. docs/c.md, section 3, says what this costs.
+-- when nothing has it any more. docs/c.md, "Performance", says what this costs.
 --
 -- memory(made) -> what core.lua made, with these types. made: its `memory`
 -- memory.UInt32s(size) and so on -> a new one, all zeros. memory.view(s) -> the bytes of a String, not copied, to read
