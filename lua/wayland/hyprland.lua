@@ -6,8 +6,8 @@
 --     own.carry() -> Carry: the window goes with the pointer from now on, until stop(). step(): the pointer has moved. One that lies in a row with others changes places with them
 --     own.pull(side, { shape, least_w, least_h }, tiled) -> Carry: its side "n", "e", "s" or "w" goes with the pointer from now on, and it stays `shape` times as wide as it's high; the opposite side stays where it
 --       is. tiled(): it's called instead where it lies in a row with others, whose sizes are Hyprland's. Needed because Hyprland, told to keep a shape, takes the larger of both sizes, so that a side can't be pushed in
---     own.let_through(is_had, done) -> Carry: the pointer is on a place of the window that it doesn't want, so whatever is behind gets it, until step() finds it where is_had(x, y) is true, in logical pixels of the
---       window; done() then. Needed because Hyprland finds a floating window by its box, whatever its input region (ViewHitTester.cpp, windowAtInternal), and then nobody gets the pointer
+--     own.let_through(x, y, is_had, done) -> Carry: the pointer is at x, y (logical pixels in the window), where the window doesn't want it. Passes it to the window behind until step() finds it where
+--       is_had(x, y) is true, then calls done(). Also ends if the window moves, is hidden or can't be found. Call step() regularly: Hyprland has no event for cursor motion outside the window. Needed because Hyprland finds a floating window by its box, whatever its input region (ViewHitTester.cpp, windowAtInternal), and then nobody gets the pointer
 --     own.keep_shape(whether): it's as wide for its height as before however it's resized, also by Hyprland's own keys
 --     own.bare(whether): it has no border, shadow, blur or round corners of Hyprland's
 --
@@ -28,12 +28,16 @@ local abs, floor, max = math.abs, math.floor, math.max
 --: Found = { address = String, x = Number, y = Number, w = Number, h = Number, floats = Boolean }
 --: Carry = { step = Function({}, {}), stop = Function({}, {}) }
 --: Shape = { shape = Number, least_w = Number, least_h = Number }
---: Own = { carry = Function({}, { Carry }), let_through = Function({ Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}) }
+-- Cursor position, and the window's position once its animation has ended.
+--: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
+--: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}) }
 --: Hyprland = { window = Function({ String }, { Own }) }
 
 
--- After how many looks for the pointer it's looked again where the window is.
-local AGAIN = 25
+-- AGAIN: polls between two checks of whether the window's workspace is visible. RESTING: polls without movement until polling slows down.
+local AGAIN, RESTING = 30, 60
+-- Tolerated difference between the reported and the actual window position, in pixels, since the cursor moves between the event and the answer.
+local UNDER_WAY = 40
 
 local function rounded(v) return floor(v + 0.5) end
 --: is_function(rounded, { Number }, { Number })
@@ -244,48 +248,120 @@ function M.new(o)
 	end
 	--: is_function(carry, { String, Optional(String), Optional(Shape), Optional(Function({}, {})) }, { Carry })
 
-	local function let_through(tag, is_had, done)
-		--: is(tag, String); is(is_had, Function({ Number, Number }, { Boolean })); is(done, Function({}, {}))
-		local own, is_busy, is_over, is_alone, steps = nil, true, false, false, 0 --: is(own, Optional(Found))
-		local function stop()
-			local found = own
+	-- Reads the cursor and window position in one batch, so that both are from the same moment. told(nil): no such window, or the answer couldn't be parsed.
+	local function glance(address, told)
+		--: is(address, String); is(told, Function({ Optional(Glance) }, {}))
+		o.ask("[[BATCH]]j/cursorpos;j/clients", function(answer)
+			--: is(answer, Optional(String))
+			if not answer then return told(nil) end
+			-- Matched with patterns instead of parsed as JSON, since this is polled. Quotes inside titles are escaped, so a title can't match.
+			local x, y = answer:match('"x":%s*(-?%d+),%s*"y":%s*(-?%d+)')
+			local _, from = answer:find('"address": "' .. address .. '"', 1, true)
+			if not from then return told(nil) end
+			local left, top = answer:match('"at":%s*%[(-?%d+),%s*(-?%d+)%]', from)
+			local workspace = answer:match('"workspace":%s*{.-"name":%s*"(.-)"%s*}', from)
+			local now_x, now_y, at_x, at_y = tonumber(x), tonumber(y), tonumber(left), tonumber(top)
+			if not now_x or not now_y or not at_x or not at_y or not workspace then
+				complain("where a window is can't be read")
+				return told(nil)
+			end
+			told({ x = now_x, y = now_y, left = at_x, top = at_y, workspace = workspace, floats = answer:match('"floating":%s*(%a+)', from) == "true" })
+		end)
+	end
+	--: is_function(glance, { String, Function({ Optional(Glance) }, {}) }, {})
+	-- Whether a workspace is visible on any monitor. If that can't be determined, false.
+	local function is_seen(workspace, told)
+		--: is(workspace, String); is(told, Function({ Boolean }, {}))
+		o.ask("j/monitors", function(answer)
+			--: is(answer, Optional(String))
+			for name in (answer or ""):gmatch('Workspace":%s*{.-"name":%s*"(.-)"%s*}') do if name == workspace then return told(true) end end
+			told(false)
+		end)
+	end
+	--: is_function(is_seen, { String, Function({ Boolean }, {}) }, {})
+	-- Hyprland only re-evaluates which window is under the cursor when it moves, so move a resting cursor to where it already is. 0.49 ignores a move to the same pixel, hence the detour. It also leaves the keyboard focus alone
+	-- until the next real motion.
+	local function nudge(at)
+		--: is(at, Glance)
+		say("moving the pointer", { ("/dispatch hl.dsp.cursor.move({ x = %d, y = %d })"):format(at.x, at.y), ("[[BATCH]]/dispatch movecursor %d %d;/dispatch movecursor %d %d"):format(at.x + 1, at.y, at.x, at.y) }, nothing)
+	end
+	--: is_function(nudge, { Glance }, {})
+
+	local function let_through(tag, x, y, is_had, done)
+		--: is(tag, String); is(x, Number); is(y, Number); is(is_had, Function({ Number, Number }, { Boolean })); is(done, Function({}, {}))
+		-- is_on: whether no_focus is set. is_new: is_on just changed and the cursor hasn't moved since. still: number of polls without any movement.
+		local own, is_busy, is_over, is_alone, is_on, is_new, steps, still, last = nil, true, false, false, false, false, 0, 0, nil
+		--: is(own, Optional(Found)); is(last, Optional(Glance))
+		local function finish()
 			if is_over then return end
 			is_over = true
-			if found then set(found, "no_focus", "unset", "nofocus", nothing) end
+			local found = own
+			if found and is_on then set(found, "no_focus", "unset", "nofocus", nothing) end
 			done()
 		end
-		--: is_function(stop, {}, {})
+		--: is_function(finish, {}, {})
+		local function turn(found, on)
+			--: is(found, Found); is(on, Boolean)
+			is_on, is_new = on, true
+			set(found, "no_focus", on and "1" or "unset", "nofocus", function(ok)
+				is_busy = false
+				if not ok then finish() end
+			end)
+		end
+		--: is_function(turn, { Found, Boolean }, {})
 		find(tag, function(found)
-			-- Behind one that lies in a row with others there is none.
-			if not found or not found.floats then
+			if is_over then return end
+			if not found then return finish() end
+			own = found
+			-- Nothing is behind a tiled window.
+			if not found.floats then
 				is_alone, is_busy = true, false
 				return
 			end
-			own = found
-			set(found, "no_focus", "1", "nofocus", function() is_busy = false end)
+			glance(found.address, function(now)
+				if is_over then return end
+				-- Hyprland reports the target of a move animation, not the current position. If that contradicts the pointer position in the window, an animation is running: do nothing.
+				if not now or abs(now.x - x - now.left) > UNDER_WAY or abs(now.y - y - now.top) > UNDER_WAY then return finish() end
+				last = now
+				turn(found, true)
+			end)
 		end)
 		return { step = function()
-			if is_busy or is_over then return end
+			local found = own
+			if is_busy or is_over or not found then return end
 			steps = steps + 1
-			-- It can float later on.
-			if is_alone then return steps >= AGAIN and stop() or nil end
-			is_busy = true
-			local function look()
-				point(function(x, y)
-					is_busy = false
-					local found = own
-					if not found or not x or is_had(x - found.x, y - found.y) then stop() end
-				end)
+			if is_alone then
+				-- It may have been made floating.
+				if steps >= AGAIN then finish() end
+				return
 			end
-			-- It can be moved meanwhile, such as by a key.
-			if steps % AGAIN ~= 0 then return look() end
-			find(tag, function(found)
-				own = found or own
-				look()
+			if still > RESTING and steps % 3 ~= 0 then return end
+			is_busy = true
+			glance(found.address, function(now)
+				is_busy = false
+				local before = last
+				if is_over then return end
+				if not now or not now.floats or not before then return finish() end
+				last = now
+				local has_moved, is_pointed = now.left ~= before.left or now.top ~= before.top, now.x ~= before.x or now.y ~= before.y
+				still = (has_moved or is_pointed) and 0 or still + 1
+				-- A moving window takes the pointer, and decides again from its own motion events.
+				local on = not has_moved and not is_had(now.x - now.left, now.y - now.top)
+				if on ~= is_on then
+					is_busy = true
+					return turn(found, on)
+				end
+				if is_new then
+					is_new = false
+					if not is_pointed then nudge(now) end
+				end
+				if not is_on then return finish() end
+				-- The workspace may have been switched.
+				if steps % AGAIN == 0 then is_seen(now.workspace, function(seen) if not seen then finish() end end) end
 			end)
-		end, stop = stop }
+		end, stop = finish }
 	end
-	--: is_function(let_through, { String, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry })
+	--: is_function(let_through, { String, Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry })
 
 	local function bare(tag, whether)
 		--: is(tag, String); is(whether, Boolean)
@@ -310,7 +386,7 @@ function M.new(o)
 
 	return { window = function(tag)
 		--: is(tag, String)
-		return { let_through = function(is_had, done) return let_through(tag, is_had, done) end, carry = function() return carry(tag, nil, nil, nil) end, pull = function(side, how, tiled) return carry(tag, side, how, tiled) end, keep_shape = function(whether) keep_shape(tag, whether) end, bare = function(whether) bare(tag, whether) end }
+		return { let_through = function(x, y, is_had, done) return let_through(tag, x, y, is_had, done) end, carry = function() return carry(tag, nil, nil, nil) end, pull = function(side, how, tiled) return carry(tag, side, how, tiled) end, keep_shape = function(whether) keep_shape(tag, whether) end, bare = function(whether) bare(tag, whether) end }
 	end }
 end
 --: is_function(M.new, { Options }, { Hyprland })

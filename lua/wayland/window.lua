@@ -98,7 +98,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: Target = { surface = Surface, popup = Optional(Popup) }
 
 -- How often the pointer is looked for while something behind the window has it (ms).
-local THROUGH_MS = 40
+local THROUGH_MS = 32
 -- How many windows there have been.
 local count = 0
 
@@ -793,9 +793,11 @@ end
 function Window:look_through(x, y)
 	--: is(x, Number); is(y, Number)
 	local own = self.own
-	if not own or self.through or is_had(self, x, y) then return end
-	self.through = own.let_through(function(at_x, at_y) return is_had(self, at_x, at_y) end, function() self.through = nil end)
-	self.through_at = self.system.now_ms() + THROUGH_MS
+	local now = self.system.now_ms()
+	-- Don't retry immediately after a failed attempt.
+	if not own or self.through or now < self.through_at or is_had(self, x, y) then return end
+	self.through_at = now + THROUGH_MS
+	self.through = own.let_through(x, y, function(at_x, at_y) return is_had(self, at_x, at_y) end, function() self.through = nil end)
 end
 
 function Window:begin_move()

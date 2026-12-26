@@ -1,4 +1,4 @@
--- Where something is in a picture that one sees through in places, coarsely: for a window that lets the pointer through where there's nothing.
+-- Coarse opaque area of an animated picture with transparency, over all frames, for a window that lets the pointer through elsewhere. For still pictures, draw.filled is exact.
 --
 --   solids.new(picture, told) -> solid; picture: one, or anything that is read like one. One that moves is there wherever one of its frames is. told(): once it's known
 --   solid:rects(x, y, scale, leeway, w, h) -> where that is in a room of w by h that shows the picture from x, y on, each of its pixels as large as scale: whole numbers, `leeway` more around each, so
@@ -15,7 +15,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 -- It's read as large as this at most, and that many of its pixels in each direction are one cell: a line of one pixel in a picture of 4000 still makes one of these an eighth opaque.
 local SIDE, CELL = 512, 4
 -- What is less opaque than this (of 255) counts as nothing.
-local FAINT = 20
+local FAINT = 64
 
 --: local Rect = popups.Rect
 

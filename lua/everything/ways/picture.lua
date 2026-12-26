@@ -129,7 +129,7 @@ return function(o)
 					local old = solid
 					if old then old:stop() end
 					solid, solid_number = nil, solid_number + 1
-					if picture.has_alpha then solid = solids.new(source, function() noted:wrote("") end) end
+					if picture.has_alpha and picture.count > 1 then solid = solids.new(source, function() noted:wrote("") end) end
 					if before then before:stop() end
 					noted:wrote("")
 				end
@@ -328,7 +328,9 @@ return function(o)
 					end, takes = function(w, h)
 						noted:read("")
 						local all = solid
-						if is_cropping or not all or behind() ~= "nothing" then return nil end
+						if is_cropping or not picture.has_alpha or behind() ~= "nothing" then return nil end
+						-- Animated pictures use the union of all frames.
+						if not all then return {} end
 						local x, y, scale = plane.left, plane.top, plane:shows()
 						return { says = ("%d %s %g %g %g %g %g"):format(solid_number, tostring(all.is_known), x, y, scale, w, h), rects = function() return all:rects(x, y, scale, NEAR, w, h) end }
 					end,

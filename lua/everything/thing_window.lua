@@ -23,6 +23,7 @@ local edged = require("ui.edged")
 local edits = require("text.edit")
 local elements = require("ui.elements")
 local fields = require("ui.field")
+local filled = require("draw.filled")
 local following = require("everything.following")
 local handed = require("everything.handed")
 local invoking = require("actions.invoking")
@@ -69,8 +70,9 @@ local M = {}
 
 -- How long something said stays (ms).
 local SAID_MS = 5000
--- How long nothing has moved until the places where the window takes the pointer are found again (ms), and how much of its edges can be had then (logical pixels).
-local SETTLED_MS, EDGES = 150, 8
+-- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
+-- compositors add them one at a time, at a cost that grows with the number already there.
+local SETTLED_MS, EDGES, MOST_PLACES = 150, 6, 1000
 -- So many bytes of a path are seen beside a thing; of a longer one it's the end.
 local PATH = 80
 -- So many steps can be taken back after a new start.
@@ -169,6 +171,7 @@ function M.open(program, first, saved, told)
 	local stays_here = false
 	-- Where the window takes the pointer: what that was made of, and what it's to be made of since when.
 	local taken, wants_taken, wanted_since = "", "", 0
+	local places, had_edges = nil, false --: is(places, Optional(List(popups.Rect)))
 	--: is(beside, Optional(besides.Beside)); is(menu, Optional(markings.Menu))
 	local said, said_until = "", 0
 	local function say(text)
@@ -851,19 +854,31 @@ function M.open(program, first, saved, told)
 			end
 		end })
 		beside = stands
-		-- Where a picture has nothing, what lies behind the window can be had. While the controls are there, the window's edges can be had, too, so that it can be made larger or smaller. It's made anew once
-		-- nothing has moved for a moment, and at once if all of it is wanted.
+		-- Transparent parts of a picture let the pointer through. While the controls are shown, the resize border takes it, too. Recomputed after SETTLED_MS without changes, but immediately when the whole window or the
+		-- border is affected.
 		local function take_pointer()
 			local takes = view and view.takes
 			local w, h = math.floor(win.w / win.scale), math.floor(win.h / win.scale)
 			local where = takes and not marks:is_open() and takes(w, h) or nil
 			local has_edges = stands.are_shown
-			local now = where and where.says .. (has_edges and " edges" or "") or ""
+			local now = where and (where.says or ("%d %d %d"):format(given.drawn(), w, h)) or ""
 			if now ~= wants_taken then wants_taken, wanted_since = now, program.now_ms() end
-			if wants_taken == taken or where and program.now_ms() < wanted_since + SETTLED_MS then return end
-			taken = wants_taken
-			local rects = where and where.rects() or nil
+			local is_new = wants_taken ~= taken and (not where or program.now_ms() >= wanted_since + SETTLED_MS)
+			if not is_new and (has_edges == had_edges or not places) then return end
+			had_edges = has_edges
+			if is_new then
+				taken = wants_taken
+				local picture = win:picture()
+				if not where then places = nil elseif where.rects then places = where.rects() else places = picture and filled(picture, picture.w / math.max(1, w), MOST_PLACES) end
+			end
+			local rects = nil --: is(rects, Optional(List(popups.Rect)))
+			if places then
+				local all = {} --: is(all, List(popups.Rect))
+				for i, one in ipairs(places) do all[i] = one end
+				rects = all
+			end
 			if rects and has_edges then
+				local rects = rects
 				local function add(x, y, wide, high)
 					local one = { x = x, y = y, w = wide, h = high } --: is(one, popups.Rect)
 					rects[#rects + 1] = one
