@@ -1,7 +1,7 @@
--- What a window without a title bar shows, with the corners and the line around it that keep it apart from what is behind it.
+-- Draws the rounded corners and the border of a window without a title bar.
 --
---   edged(of) -> the `edge` of ui.window's options. of(): color: of the line, nil: there is none; round: how round the corners are, in logical pixels, where they are the window's own. Both are
---     asked for while it's drawn, so who changed them tells it.
+--   edged(of) -> the `edge` of ui.window's options. of(): color: of the border, nil: none; round: the corner radius in logical pixels, if the window draws its own corners. Both are
+--     read while drawing, so the window has to be redrawn after a change.
 local elements = require("ui.elements")
 
 --: Of = Function({}, { Optional(Number), Number })
@@ -19,7 +19,7 @@ local function line(list, w, h, args) list:round_rect(0, 0, w, h, args[2] or 0, 
 
 return function(of)
 	--: is(of, Of)
-	-- is_free: the corners are its own; has_none: the desktop draws nothing around it.
+	-- is_free: the window draws its own corners; has_none: the desktop draws no border around it.
 	local function frame(root, is_free, has_none)
 		--: is(root, elements.Element); is(is_free, Boolean); is(has_none, Boolean)
 		local color, round = of()

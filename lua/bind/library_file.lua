@@ -49,7 +49,7 @@ function Reader:pe(header)
 	--: is(file, File)
 	local optional = header + 24
 	if self:number(optional, 2) ~= 0x20b then
-		return nil, "it's no library for a machine with 64 bits"
+		return nil, "it isn't a library for a 64-bit machine"
 	end
 	local sections, count = optional + self:number(header + 20, 2), self:number(header + 6, 2)
 	-- Converts an address relative to the start of the loaded library to an offset in the file. Sections are placed differently when it's loaded.
@@ -91,20 +91,20 @@ function library_file.read(bytes)
 		end
 	end
 	if bytes:sub(1, 6) ~= "\127ELF\2\1" then
-		return nil, "it's no library for a machine with 64 bits"
+		return nil, "it isn't a library for a 64-bit machine"
 	end
 	local reader = setmetatable({ bytes = bytes }, Reader)
 	local file = { system = "linux", machine = reader:number(18, 2), name = "", needs = {}, symbols = {}, build = "" }
 	--: is(file, File)
 	local sections, count, size = reader:number(40, 8), reader:number(60, 2), reader:number(58, 2)
 	if sections == 0 or count == 0 or sections + count * size > #bytes then
-		return nil, "it isn't whole"
+		return nil, "it's incomplete"
 	end
 	for index = 0, count - 1 do
 		local at = sections + index * size
 		local kind, start, length = reader:number(at + 4, 4), reader:number(at + 24, 8), reader:number(at + 32, 8)
 		if start + length > #bytes and kind ~= 8 then
-			return nil, "it isn't whole"
+			return nil, "it's incomplete"
 		end
 		local texts = reader:number(sections + reader:number(at + 40, 4) * size + 24, 8)
 		if kind == DYNAMIC then

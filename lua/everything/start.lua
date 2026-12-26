@@ -237,7 +237,7 @@ local people, tools = {}, {}
 for id, one in pairs(shipped.people) do people[id] = one end
 for i, kind in ipairs(lenses) do
 	people[kind.id] = { label = kind.label, words = kind.words, is_here = true }
-	tools[i] = require("lens.in_window")(kind)
+	tools[i] = require("lens.over_windows")({ windows = windows, stands = sys.stands, person = person, now_ms = sys.now_ms, wake = sys.wake, log = log }, kind)
 end
 -- What a text can do by keys. The text runs these itself (ui.typing); here they get their labels, and show their keys.
 local keys, commands = {}, require("ui.text_commands")

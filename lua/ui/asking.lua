@@ -1,28 +1,28 @@
--- What lists, selects and menus ask about their items when a key or a press depends on ones that may not be here: where End
--- goes, which are between two, which begins with what was typed. No answer comes at once, not even if it is known: it comes
--- when the event that asked has been dealt with. So whoever asks does the same where an answer takes time.
+-- Queries that lists, selects and menus make about their items, some of which may not be loaded: the position of End,
+-- the items between two others, or the next one that starts with the typed text. Results are never delivered immediately, even if they are known, but
+-- after the current event has been processed. So the callers work the same if the answer takes time.
 --
 --   asking.new() -> asking; get the one of a UI from ui.kept
---   asking:of(source) -> asked: answers from the source, which has all of its items here
---   asking:asked(answers) -> asked: answers from functions that take what asked.step and the others do, and tell the answer now or later
---   asking:answer(): ui.input calls it after each event, before it hands on another. An answer that comes later calls it by itself
---   asking:let_go(): nothing that was asked or waits for its turn happens any more, as an answer won't come
---   asking:is_busy() -> whether something that was to be done waits for its turn or its end, so that what can be done next may be something else
---   asking.answers(source) -> the same questions, answered at once. step and next also give the index
+--   asking:of(source) -> asked: gets results from the source, which has all of its items loaded
+--   asking:asked(answers) -> asked: gets results from functions with the same parameters as asked.step etc., which call back now or later
+--   asking:answer(): ui.input calls it after each event, before it processes the next one. A result that arrives later calls it by itself
+--   asking:let_go(): cancels all queries and waiting functions, because a result won't arrive
+--   asking:is_busy() -> whether something is waiting or unfinished, so that the available actions may still change
+--   asking.answers(source) -> the same queries with immediate results. step and next also return the index
 --
---   asked.step(from, by, f): f(the key `by` items away from `from`), or from before the first if from is nil; no further than
---     the ends; nil if there are none
---   asked.between(a, b, f): f(the keys from a to b), whichever comes first
---   asked.all(f): f(all keys, or a set of them, as ui.choice has it)
---   asked.next(text, from, later, f): f(the key of the next one whose name begins with text, from `from` on, round the end),
---     or nil. text: with small letters, as texts.fold makes them. later: `from` itself comes last.
---   asked.among(keys, f): f(those of them that are there, in their order)
---   asked.turn(f): f(), once all that was asked before is answered; at once if nothing is waiting. Whoever acts on what is active or chosen does it
---     in there: otherwise the second of two quick keys would act on what was so before the first.
---   asked.act(f): the same, but what comes next also waits until the function that f is given is called: for a change of which it isn't
---     known yet how it ends
---   If one of the keys is gone, the item that took its place counts. Answers come in the order of the questions. What is asked
---   in an answer or a turn is answered before all that was waiting.
+--   asked.step(from, by, f): f(the key `by` items after `from`), or counted from before the first item if from is nil; limited to
+--     the ends; nil if there are no items
+--   asked.between(a, b, f): f(the keys from a to b, in either order)
+--   asked.all(f): f(all keys, or a set of them, as in ui.choice)
+--   asked.next(text, from, later, f): f(the key of the next item whose name starts with text, beginning at `from` and wrapping around),
+--     or nil. text: case-folded, see texts.fold. later: `from` itself is tried last.
+--   asked.among(keys, f): f(the keys that exist, in the order of the items)
+--   asked.turn(f): calls f() once all previous queries have been answered; immediately if none are waiting. Everything that uses the active item or the selection has to do so
+--     in f. Otherwise the second of two quick keys would use the state before the first.
+--   asked.act(f): the same, but following queries also wait until the function passed to f is called: for changes whose
+--     result isn't known yet
+--   If a key no longer exists, the item that took its place is used. Results are delivered in the order of the queries. Queries made
+--   in a callback are processed before all others that are waiting.
 local changes = require("things.changes")
 local choices = require("ui.choice")
 local controls = require("ui.control")
@@ -40,13 +40,13 @@ local huge, max, min = math.huge, math.max, math.min
 --: Answers = { step = Step, between = Between, all = All, next = Next, among = Among }
 --: Asked = { step = Step, between = Between, all = All, next = Next, among = Among, turn = Function({ Function({}, {}) }, {}), act = Function({ Function({ Function({}, {}) }, {}) }, {}) }
 
--- Has the function that it's given run what follows from the answer, once.
+-- Calls the function it's given, once, with a function that processes the result.
 --: Question = Function({ Function({ Function({}, {}) }, {}) }, {})
 
 --: Now = { step = Function({ Optional(String), Number }, { Optional(String), Number }), between = Function({ String, String }, { List(String) }), all = Function({}, { List(String) }), next = Function({ String, Optional(String), Boolean }, { Optional(String), Number }), among = Function({ List(String) }, { List(String) }) }
 local function answers_of(source)
 	--: is(source, controls.Source)
-	-- 0 is before the first.
+	-- 0 is before the first item.
 	local function place(key)
 		--: is(key, Optional(String))
 		if not key then return 0 end
@@ -112,8 +112,8 @@ Asking.__index = Asking
 function M.new()
 	local due = {}
 	--: is(due, List(Question))
-	-- waits: for the answer to the one that was due first. round: another one after let_go, so that late answers are known.
-	-- changes: "busy" is written when that is another.
+	-- waits: whether the first query has been started, but has no result yet. round: incremented by let_go, to recognize late results.
+	-- changes: "busy" is written when it changes.
 	local self = setmetatable({ due = due, waits = false, is_answering = false, round = 0, inside = nil, busy = false, changes = changes.new() }, Asking)
 	--: is(self.inside, Optional(List(Question)))
 	return self
@@ -139,7 +139,7 @@ local function ask(self, question)
 	list[#list + 1] = question
 end
 
--- Runs what follows from an answer. What that asks comes next.
+-- Processes a result. Queries made while doing so are inserted before the waiting ones.
 local function go_on(self, work)
 	--: is(self, Asking)
 	--: is(work, Function({}, {}))

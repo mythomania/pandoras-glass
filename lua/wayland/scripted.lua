@@ -1,7 +1,7 @@
 -- Where a desktop has the windows of this program, asked of a JavaScript of ours that runs inside of it: data/kwin/placing.js in KWin, and the extension data/gnome in GNOME Shell. Both speak the same JSON; how it gets there and back
 -- is somebody else's.
 --
---   scripted.new({ name, ask, log }) -> placing.Desktop. ask(request, told): both are JSON; told(answer) comes once, nil and why: there was none
+--   scripted.new({ name, keeps_press, popups_above, ask, log }) -> placing.Desktop. ask(request, told): both are JSON; told(answer) comes once, nil and why: there was none
 -- A request: { "do": "look" }, { "do": "put", "id", "to" } or { "do": "focus", "id" }. to: placing.To, where `on` is the name of the screen. The answer to "look" is placing.Seen, where `visible` is a list; to the others {}, or
 -- { "problem" }
 local json = require("web.json")
@@ -14,7 +14,7 @@ local M = {}
 --: local Json = json.Json
 --: local Seen = placing.Seen
 --: Ask = Function({ String, Function({ Optional(String), Optional(String) }, {}) }, {})
---: Options = { name = String, ask = Ask, log = Function({ String }, {}) }
+--: Options = { name = String, keeps_press = Boolean, popups_above = Boolean, ask = Ask, log = Function({ String }, {}) }
 
 local function box_of(value)
 	--: is(value, Optional(Json))
@@ -36,7 +36,7 @@ local function seen_of(answer)
 	for _, name in ipairs(values.items(f.visible)) do out.visible[values.text(name)] = true end
 	for _, each in ipairs(values.items(f.windows)) do
 		local w, box = values.fields(each), box_of(each)
-		local new = { id = values.text(w.id), title = values.text(w.title), x = box.x, y = box.y, w = box.w, h = box.h, at = text_or_nil(w.at), workspace = text_or_nil(w.workspace), floats = w.floats == true,
+		local new = { id = values.text(w.id), title = values.text(w.title), tag = text_or_nil(w.tag), is_own = w.is_own == true, is_visible = w.is_visible == true, x = box.x, y = box.y, w = box.w, h = box.h, at = text_or_nil(w.at), workspace = text_or_nil(w.workspace), floats = w.floats == true,
 			is_sticky = w.is_sticky == true, is_full = w.is_full == true } --: is(new, placing.Shown)
 		out.windows[#out.windows + 1] = new
 	end
@@ -64,7 +64,7 @@ function M.new(o)
 	end
 	--: is_function(ask, { String, Map(String, Json), Function({ Optional(Json) }, {}) }, {})
 
-	return { name = o.name, look = function(told)
+	return { name = o.name, keeps_press = o.keeps_press, popups_above = o.popups_above, look = function(told)
 		ask("look", {}, function(answer)
 			--: is(answer, Optional(Json))
 			told(answer ~= nil and attempt(function() return seen_of(answer) end) or nil)

@@ -3,6 +3,7 @@
 --   desktops({ c, memory, socket, getenv, files, is_alive, now_ms, bus, scripts, log }) -> Desktops. bus(): a new connection to the bus of the session. scripts: the directory with what runs inside of desktops
 --     hyprland(again) -> wayland.hyprland, or nil. again: the compositor has been restarted
 --     other() -> another one, by wayland.placing, or nil
+--     stands() -> window.stands' Stands of the one that runs, or nil
 local connections = require("linux.connections")
 local path = require("path")
 local hyprland = require("wayland.hyprland")
@@ -14,13 +15,14 @@ local scripted = require("wayland.scripted")
 local services = require("dbus.service")
 local sockets = require("linux.sockets")
 local streams = require("net.streams")
+local stands = require("window.stands")
 local sway = require("wayland.sway")
 local wire = require("wayland.wire")
 
 --: extends(connections.Connection, streams.Stream); extends(Files, kwin_desktop.Files)
 --: Files = { replace_file = Function({ String, String }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
---: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }) }
+--: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), stands = Function({}, { Optional(stands.Stands) }) }
 
 -- What is read of an answer at most.
 local MOST = 4 * 1024 * 1024
@@ -114,15 +116,19 @@ local function desktops(o)
 	if not other and names:find(":KDE:", 1, true) and runtime_directory then
 		local script, why = o.files.read_file(o.scripts .. "/kwin/placing.js")
 		if script then
-			other = scripted.new({ name = "KWin", log = o.log, ask = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.wake, now_ms = o.now_ms }) })
+			other = scripted.new({ name = "KWin", keeps_press = false, popups_above = false, log = o.log, ask = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.wake, now_ms = o.now_ms }) })
 		else o.log(why or "") end
 	end
+	local other_stands = other and placing.stands(other) or nil
 
 	return { hyprland = function(again)
 		-- The environment still names the instance from before. A new one has its lock file before it answers on Wayland.
 		if again or not signature then signature = find_hyprland() end
 		return signature and desktop or nil
-	end, other = function() return other end }
+	end, other = function() return other end, stands = function()
+		if signature and desktop then return desktop.stands end
+		return other_stands
+	end }
 end
 --: is_function(desktops, { Options }, { Desktops })
 

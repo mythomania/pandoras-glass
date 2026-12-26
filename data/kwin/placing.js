@@ -1,9 +1,12 @@
-// Runs inside KWin (5.24 and later), once for each request of lua/wayland/scripted.lua: lua/linux/kwin_desktop.lua puts `const asked = {pid, id, to, request}` before it, and takes the answer over D-Bus. Only windows of the process
-// `pid` are told about or moved.
+// Runs inside KWin (5.24 and later), once for each request of lua/wayland/scripted.lua: lua/linux/kwin_desktop.lua puts `const asked = {pid, id, to, request}` before it, and takes the answer over D-Bus. Of windows of
+// processes other than `pid` only the places are told, and none is moved.
 (function () {
 	// KWin 5 has other names for the same, and numbers desktops and screens.
 	const isNew = typeof workspace.windowList === "function";
-	const windows = (isNew ? workspace.windowList() : workspace.clientList()).filter(w => w.pid === asked.pid && w.normalWindow);
+	const isOwn = w => w.pid === asked.pid;
+	// From back to front; KWin 5 doesn't tell scripts the order.
+	const windows = (isNew ? workspace.stackingOrder : workspace.clientList()).filter(w => w.normalWindow);
+	const own = id => windows.find(w => isOwn(w) && idOf(w) === id);
 	const box = r => ({x: r.x, y: r.y, w: r.width, h: r.height});
 	const idOf = w => String(isNew ? w.internalId : w.windowId || w.internalId);
 	const nameOf = d => isNew ? d.name : workspace.desktopName(d);
@@ -27,7 +30,7 @@
 		else workspace.activeClient = w;
 	};
 	const isShown = w => !w.minimized && (w.onAllDesktops || (isNew ? w.desktops.includes(workspace.currentDesktop) : w.desktop === workspace.currentDesktop));
-	const topShown = () => (isNew ? workspace.stackingOrder : workspace.clientList()).filter(w => w.normalWindow && isShown(w)).pop() ?? null;
+	const topShown = () => windows.filter(isShown).pop() ?? null;
 
 	const does = {
 		look: () => ({
@@ -35,10 +38,10 @@
 				name: screenName(s), about: isNew ? [s.manufacturer, s.model, s.serialNumber].filter(Boolean).join(" ") : "", work: box(areaOf(KWin.MaximizeArea, s)), is_active: workspace.activeScreen === s})),
 			visible: visible(),
 			windows: windows.map(w => Object.assign(box(w.clientGeometry), {
-				id: idOf(w), title: w.caption, at: screenName(screenOf(w)), workspace: w.onAllDesktops ? null : nameOf(isNew ? w.desktops[0] : w.desktop), floats: !w.tile, is_sticky: w.onAllDesktops, is_full: isFull(w)}))
+				id: idOf(w), title: isOwn(w) ? w.caption : "", tag: isOwn(w) && w.tag || null, is_own: isOwn(w), is_visible: isShown(w), at: screenName(screenOf(w)), workspace: w.onAllDesktops ? null : nameOf(isNew ? w.desktops[0] : w.desktop), floats: !w.tile, is_sticky: w.onAllDesktops, is_full: isFull(w)}))
 		}),
 		put: ({id, to}) => {
-			const w = windows.find(w => idOf(w) === id);
+			const w = own(id);
 			if (!w) return {problem: "the window isn't there"};
 			const wasActive = active() === w;
 			if (to.is_sticky) w.onAllDesktops = true;
@@ -54,15 +57,15 @@
 			if (to.box) {
 				if (w.tile) w.tile = null;
 				// Around the content is what KWin decorates it with.
-				const frame = w.frameGeometry, own = w.clientGeometry;
-				w.frameGeometry = {x: to.box.x - (own.x - frame.x), y: to.box.y - (own.y - frame.y), width: to.box.w + frame.width - own.width, height: to.box.h + frame.height - own.height};
+				const frame = w.frameGeometry, inner = w.clientGeometry;
+				w.frameGeometry = {x: to.box.x - (inner.x - frame.x), y: to.box.y - (inner.y - frame.y), width: to.box.w + frame.width - inner.width, height: to.box.h + frame.height - inner.height};
 			}
 			// KWin would leave the keyboard with it where nobody sees it.
 			if (wasActive && !isShown(w)) activate(topShown());
 			return {};
 		},
 		focus: ({id}) => {
-			const w = windows.find(w => idOf(w) === id);
+			const w = own(id);
 			if (!w) return {problem: "the window isn't there"};
 			if (!w.onAllDesktops) workspace.currentDesktop = isNew ? w.desktops[0] : w.desktop;
 			activate(w);

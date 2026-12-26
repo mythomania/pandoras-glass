@@ -194,7 +194,7 @@ for _, kind in ipairs({ "gnu", "pax", "ustar", "v7" }) do
 		local inside = world.inside("tar", file)
 		local folder = inside.folder
 		-- "in/link" was packed twice.
-		eq(table.concat(inside.problems, "; "), "in/link is there more than once; this is the last")
+		eq(table.concat(inside.problems, "; "), "in/link occurs more than once; only the last one is shown")
 		local top = list(world, folder)
 		eq(top.large.file.size_bytes, #large)
 		eq(top.large.file.changed_at_unix_seconds, kind == "pax" and 1000000000.5 or 1000000000)

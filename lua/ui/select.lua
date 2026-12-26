@@ -1,12 +1,12 @@
--- One out of several, behind a button that says which: ARIA's combobox that takes no text, with the keys of its Authoring
--- Practices. Unlike there, the open list has the focus itself, as in GTK's drop-downs, and a press elsewhere leaves the
--- value as it was, as in every desktop and browser. What it looks like isn't its business.
+-- A drop-down list: ARIA's select-only combobox, with the keyboard behavior of its Authoring
+-- Practices. Different from those, the open list has the focus, as in GTK's drop-downs, and pressing elsewhere keeps the
+-- previous value, as in all desktops and browsers. It doesn't define the appearance.
 --
---   select.new(options) -> select; make one for each UI, outside its parts
---   select:is(): for the button, around the list's element. select:opened(): to be read in the part that describes the list
---   select:hide(): without another value
+--   select.new(options) -> select; create one for each UI, outside of its parts
+--   select:is(): for the button, around the list's element. select:opened(): call it in the part that describes the list
+--   select:hide(): closes the list without changing the value
 --   select:list(): for the view of select.source; select:option(key): for the element of an item
---   select:is_active(key): whether the keys act on it
+--   select:is_active(key): whether this is the active item
 local asking = require("ui.asking")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -16,7 +16,7 @@ local M = {}
 
 local huge = math.huge
 
--- asked: ui.asking about source. value() -> the key of what is chosen; set(key): something else is. disabled(): it does nothing at the moment.
+-- asked: ui.asking for source. value() -> the key of the selected item; set(key): called when another one is selected. disabled(): whether the control is disabled.
 --: Options = { disabled = Optional(Function({}, { Boolean })), name = String, source = controls.Source, asked = asking.Asked, value = Function({}, { Optional(String) }), set = Function({ String }, {}) }
 
 local Select = {}
@@ -67,7 +67,7 @@ local function take(self, key)
 	if key and key ~= self.o.value() then self.o.set(key) end
 end
 
--- What Home, End and letters do, whether it was open or not.
+-- Handles Home, End and letters, for the closed and the open list.
 local function jump(self, e)
 	--: is(self, Select)
 	--: is(e, controls.Key)
@@ -110,7 +110,7 @@ function Select:list()
 	local o = self.o
 	return {
 		role = "listbox", name = o.name, focusable = true, active = self.active, asked = self.asked, asks = self.asks,
-		-- They are for the list as long as it's open, whatever they do in the window.
+		-- While the list is open, these keys go to it, even if they have another function in the window.
 		keeps = function(e) return e.key == "escape" or e.key == "enter" end,
 		choice = { many = false, keys = function()
 			local value = o.value()
@@ -144,7 +144,7 @@ function Select:option(key)
 		press = function() take(self, key) end,
 		entered = function()
 			if self.active == key then return end
-			-- It is in view already.
+			-- Sets it directly, because the item is already visible and doesn't have to be scrolled into view.
 			self.active = key
 			self.changes:wrote("active")
 		end,

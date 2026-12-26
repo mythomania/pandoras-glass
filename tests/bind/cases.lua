@@ -100,8 +100,8 @@ local CASES = {
 	end },
 	{ "flags of several bits", function()
 		eq(v.v_flags(25, 0, 0), 250)
-		refused("only the flags", v.v_flags, 8, 0, 0)
-		refused("only the flags", v.v_flags, 16, 0, 0)
+		refused("only allowed flags", v.v_flags, 8, 0, 0)
+		refused("only allowed flags", v.v_flags, 16, 0, 0)
 	end },
 	{ "calls inside of calls have their own callbacks", function()
 		local outer, inner = v.v_group_create(), v.v_group_create()
@@ -145,7 +145,7 @@ local CASES = {
 			-- The first is the group's.
 			if count == 2 then
 				late, seen = one, v.v_box_bytes(one)
-				refused("only a callback was shown", v.v_box_inner, one)
+				refused("only passed to a callback", v.v_box_inner, one)
 			end
 			return 0
 		end), group, 1)
@@ -172,7 +172,7 @@ local CASES = {
 		churn()
 		eq(v.v_group_count(keeper), 1)
 		-- A handle without a reference would have to keep what keeps it.
-		refused("only shown to a callback", v.v_group_peek, keeper, 0)
+		refused("only passed to a callback", v.v_group_peek, keeper, 0)
 		eq(v.v_box_bytes(v.v_group_get(keeper, 0)):text(0, 8), "abcdefgh")
 		-- It keeps the hooks now, and they a function that mentions it. That is never freed otherwise.
 		keeper = nil
@@ -199,7 +199,7 @@ local CASES = {
 		outside.close(number)
 		local own = assert(c.open("/dev/zero", 0))
 		eq(old == own, false)
-		refused("isn't ours to end", c.close, old)
+		refused("isn't owned by Lua", c.close, old)
 		eq(c.read(own, new.Bytes(3)), 3)
 		eq(outside.next_descriptor() == number, false)
 	end },
@@ -240,7 +240,7 @@ local CASES = {
 		eq(v.v_label_size(label), 3)
 		refused("a String of at most 3 bytes", label.set_text, label, 0, "abcd")
 		v.v_label_fill(label)
-		refused("has no end", v.v_label_size, label)
+		refused("without a zero byte", v.v_label_size, label)
 	end },
 	{ "no bits become anything but a number", function()
 		-- LuaJIT writes nil, false and its addresses as NaNs with other bits.
@@ -260,7 +260,7 @@ local CASES = {
 			end
 		end
 		eq(count, 9 * 256 * 3 * 2)
-		refused("aren't those of a number", v.v_add, new.Floats(1), numbers)
+		refused("a NaN with extra bits", v.v_add, new.Floats(1), numbers)
 		for _, value in ipairs({ 0, -0.5, 1 / 0, -1 / 0, 2 ^ -140 }) do
 			numbers:set(0, value) doubles:set(0, value)
 			eq(numbers:get(0), value) eq(doubles:get(0), value)
@@ -278,7 +278,7 @@ local CASES = {
 		eq(v.v_surface_sum(surface), 222)
 		-- Colors have the length of the corners, in triangles.
 		surface:set_colors(0, new.Bytes(1))
-		refused("another length", v.v_surface_sum, surface)
+		refused("a different length", v.v_surface_sum, surface)
 		surface:set_colors(0, new.Bytes(2))
 		eq(v.v_surface_sum(surface), 222)
 		surface:set_colors(0, nil)
@@ -407,7 +407,7 @@ local CASES = {
 		eq(one:is_open() or two:is_open(), false)
 		refused("the v_thing_t is gone", v.v_thing_at, two)
 		refused("set_inside: the v_thing_t is gone", def.set_inside, def, 0, two)
-		refused("def.inside: the v_thing_t is gone, or there's none", v.v_thing_create, def)
+		refused("def.inside: the v_thing_t doesn't exist", v.v_thing_create, def)
 		def:set_inside(0, nil)
 		-- The same place, another generation.
 		local three = v.v_thing_create(def)
@@ -431,7 +431,7 @@ local CASES = {
 		def:set_low(0, 0)
 		refused("a number from", def.set_low, def, 0, 1 / 0)
 		def:set_at_x(0, -101)
-		refused("v_point_is_good says that it's no good", v.v_thing_create, def)
+		refused("v_point_is_good rejects it", v.v_thing_create, def)
 		def:set_at_x(0, 1)
 		def:set_is_round(0, true)
 		local thing = v.v_thing_create(def)
@@ -441,7 +441,7 @@ local CASES = {
 		v.v_thing_move(thing, to)
 		eq(v.v_thing_at(thing):get_y(0), 0.5)
 		to:set_x(0, -200)
-		refused("no good", v.v_thing_move, thing, to)
+		refused("rejects it", v.v_thing_move, thing, to)
 		refused("at least 1 elements", v.v_thing_move, thing, new.v_point_t(0))
 		v.v_thing_set_bits(thing, 5, 2 ^ 32 - 1)
 		low, high = v.v_thing_bits(thing)
@@ -462,8 +462,8 @@ local CASES = {
 		def:set_inside(0, plain)
 		local inner = v.v_thing_create(def)
 		eq(v.v_thing_corner(round, 1):get_x(0), 1)
-		refused("v_thing_kind has to give 1 for it", v.v_thing_corner, plain, 1)
-		refused("less than what v_thing_corners gives", v.v_thing_corner, round, 3)
+		refused("v_thing_kind has to return 1 for it", v.v_thing_corner, plain, 1)
+		refused("less than what v_thing_corners returns", v.v_thing_corner, round, 3)
 		refused("a whole number from 0", v.v_thing_corner, round, -1)
 		refused("it can't be the same as other", v.v_thing_join, plain, plain)
 		local pair = v.v_thing_join(plain, inner)
@@ -569,25 +569,25 @@ local CASES = {
 	{ "bytes that only the library writes", function()
 		local bytes = new.Bytes
 		local image = bytes(v.v_things_save(nil))
-		refused("all that v_things_save wrote", v.v_things_load, image)
+		refused("exactly what v_things_save wrote", v.v_things_load, image)
 		eq(v.v_things_save(image), 4)
 		v.v_things_load(image)
 		refused("can only be read", function() image:set(0, 1) end)
 		refused("can only be read", v.v_things_save, image)
-		refused("all that v_things_save wrote", v.v_things_load, image:part(0, 3))
-		refused("all that v_things_save wrote", v.v_things_load, image:part(1, 3))
-		refused("all that v_things_save wrote", v.v_things_load, bind.view("Z[\\]"))
+		refused("exactly what v_things_save wrote", v.v_things_load, image:part(0, 3))
+		refused("exactly what v_things_save wrote", v.v_things_load, image:part(1, 3))
+		refused("exactly what v_things_save wrote", v.v_things_load, bind.view("Z[\\]"))
 		local small = bytes(3)
 		eq(v.v_things_save(small), 4)
 		small:set(0, 1)
-		refused("all that v_things_save wrote", v.v_things_load, small)
+		refused("exactly what v_things_save wrote", v.v_things_load, small)
 		local def = new.v_thing_def_t(1)
 		def:set_name(0, "spelled")
 		local thing = v.v_thing_create(def)
 		local letters = v.v_thing_letters(thing)
 		eq(letters:text(0, letters:size()), "spelled")
 		v.v_thing_spell(thing, letters)
-		refused("all that v_thing_letters wrote", v.v_thing_spell, thing, image)
+		refused("exactly what v_thing_letters wrote", v.v_thing_spell, thing, image)
 		v.v_thing_destroy(thing)
 	end },
 	{ "an object in our own memory", function()
@@ -625,7 +625,7 @@ local CASES = {
 		eq(v.v_film_t_rate_set_num(film, -5), nil)
 		eq(v.v_film_t_rate_num(film), -5)
 		refused("a whole number from", v.v_film_t_rate_set_num, film, 2 ^ 31)
-		refused("v_film_t.rows.0 has to give NULL for it", v.v_film_t_set_width, film, 10)
+		refused("v_film_t.rows.0 has to return NULL for it", v.v_film_t_set_width, film, 10)
 		v.v_film_turn(film, 0)
 		v.v_film_t_set_width(film, 10)
 		eq(v.v_film_t_width(film), 10)
@@ -639,16 +639,16 @@ local CASES = {
 		local film = v.v_film_new()
 		eq(v.v_film_t_maker_name(film), nil)
 		eq(v.v_film_t_maker_year(film), nil)
-		refused("there aren't so many", v.v_film_t_pictures, film, 0)
+		refused("there are fewer than that", v.v_film_t_pictures, film, 0)
 		eq(v.v_film_add(film, 7), 1)
 		eq(v.v_film_add(film, 0), 2)
 		eq(v.v_film_t_maker_name(film), "somebody")
 		eq(v.v_film_t_maker_year(film), 1999)
 		eq(v.v_film_t_pictures_title(film, 0), "a title")
 		eq(v.v_film_t_pictures_title(film, 1), nil)
-		refused("there aren't so many", v.v_film_t_pictures_title, film, 2)
+		refused("there are fewer than that", v.v_film_t_pictures_title, film, 2)
 		local picture = v.v_film_t_pictures(film, 0)
-		refused("there aren't so many", v.v_film_t_pictures, film, 2)
+		refused("there are fewer than that", v.v_film_t_pictures, film, 2)
 		eq(v.v_picture_t_width(picture), 7)
 		eq(v.v_picture_t_share(picture), 0.5)
 		eq(v.v_picture_t_rate_num(picture), 7)
@@ -680,7 +680,7 @@ local CASES = {
 		-- Unions in a list that is in a union: each has its own.
 		v.v_parcel_fill(parcel, 3)
 		eq(v.v_parcel_t_holds_list_count(parcel), 3)
-		refused("there aren't so many", v.v_parcel_t_holds_list_slips_text, parcel, 3)
+		refused("there are fewer than that", v.v_parcel_t_holds_list_slips_text, parcel, 3)
 		eq(v.v_parcel_t_holds_list_slips_kind(parcel, 2), 2)
 		eq(v.v_parcel_t_holds_list_slips_text(parcel, 1), "a text")
 		refused("v_slip_t.kind has to be 1", v.v_parcel_t_holds_list_slips_text, parcel, 0)
@@ -714,7 +714,7 @@ local CASES = {
 		v.v_film_t_set_state(film, 2)
 		eq(v.v_film_tell_not(film), 2)
 		refused("v_film_state", v.v_film_t_set_state, film, 0)
-		refused("one of the values", v.v_film_t_set_state, v.v_film_new(), 3)
+		refused("one of the allowed values", v.v_film_t_set_state, v.v_film_new(), 3)
 		eq(v.v_film_size(film), 44)
 		eq(v.v_film_long(film), 8)
 		v.v_film_turn(film, -5)

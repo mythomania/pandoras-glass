@@ -1,16 +1,16 @@
--- What happens after some time in a UI. It has no clock: whoever runs it says how late it is, so it's the same in a window,
--- in a page and in a test.
+-- Timers for a UI. The caller provides the time, so it works the same in a window,
+-- in a page and in tests.
 --
 --   timer.new() -> timers; get the one of a UI from ui.kept
---   timers:after(ms, f) -> timer: runs f once, that long after the next run
---   timers:stop(timer): f isn't run any more
---   timers:run(now) -> in how many ms it has to be run again, or nil. now: ms of a clock of which only differences count.
---     To be called after each event, and when that time is over. Those that are due run in the order in which they were
+--   timers:after(ms, f) -> timer: runs f once, this long after the next call of run
+--   timers:stop(timer): cancels it
+--   timers:run(now) -> the time in ms after which it has to be called again, or nil. now: ms of any clock; only differences matter.
+--     Has to be called after each event, and after the returned time. Timers run in the order in which they were due
 local M = {}
 
 local floor, max = math.floor, math.max
 
--- at: when it is due. place: where it is in `waiting`, 0: in none. order: of two that are due at the same time, the first one that was made comes first
+-- at: when it's due. place: its index in `waiting`, 0 if it isn't in there. order: if two are due at the same time, the one created first runs first
 --: Timer = { ms = Number, at = Number, order = Number, place = Number, is_over = Boolean, run = Function({}, {}) }
 
 local Timers = {}
@@ -102,7 +102,7 @@ function Timers:run(now)
 		due[#due + 1] = first
 	end
 	for _, timer in ipairs(due) do
-		-- One that ran before it can have stopped it.
+		-- An earlier timer may have stopped this one.
 		if not timer.is_over then
 			timer.is_over = true
 			timer.run()

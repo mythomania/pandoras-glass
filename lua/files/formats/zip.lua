@@ -139,7 +139,7 @@ local function read_entries(list, count, shift, listed_at)
 		local names, extras, comments = number(list, own + 28, 2), number(list, own + 30, 2), number(list, own + 32, 2)
 		local extra_at = own + LISTED_BYTES + names
 		local after = extra_at + extras + comments
-		if list:sub(own, own + 3) ~= LISTED or after > #list + 1 then return nil, "a part of its directory is missing" end
+		if list:sub(own, own + 3) ~= LISTED or after > #list + 1 then return nil, "its directory is incomplete" end
 		local extra, long = without_64(list:sub(extra_at, extra_at + extras - 1))
 		local packed_bytes, size, at = number(list, own + 20, 4), number(list, own + 24, 4), number(list, own + 42, 4)
 		if long then
@@ -166,7 +166,7 @@ local function read_entries(list, count, shift, listed_at)
 	for i, one in ipairs(by_place) do
 		local following = by_place[i + 1]
 		if following then one.next_at = following.at end
-		if one.at < 0 or one.at + ENTRY_BYTES + #one.path + one.packed_bytes > one.next_at then return nil, "parts of it overlap, or are missing" end
+		if one.at < 0 or one.at + ENTRY_BYTES + #one.path + one.packed_bytes > one.next_at then return nil, "entries overlap or are missing" end
 	end
 	local first = by_place[1]
 	return { entries = entries, first_at = first and first.at or listed_at, comment = "" }, nil
@@ -200,14 +200,14 @@ return function(tools)
 						break
 					end
 				end
-				if not found then return fail(results.failed("it isn't a ZIP archive, or its end is missing")) end
+				if not found then return fail(results.failed("it isn't a ZIP archive, or it's incomplete")) end
 				local at = found
 				local count, bytes, from, comment = number(text, at + 10, 2), number(text, at + 12, 4), number(text, at + 16, 4), text:sub(at + 20)
 				local ends_at = size - tail + at - 1
 				if text:sub(at - PLACE_64_BYTES, at - PLACE_64_BYTES + 3) ~= PLACE_64 then
 					local listed_at = ends_at - bytes
 					-- What was put before the archive afterwards isn't in its own numbers.
-					if listed_at < from then return fail(results.failed("a part of this ZIP archive is missing")) end
+					if listed_at < from then return fail(results.failed("this ZIP archive is incomplete")) end
 					return next_(count, bytes, listed_at, listed_at - from, comment)
 				end
 				-- 4.3.14 and 4.3.15: right before that, but for data that nobody has defined.
@@ -222,13 +222,13 @@ return function(tools)
 						if own:sub(1, 4) ~= END_64 then return or_else() end
 						local long_bytes, long_from = number(own, 41, 8), number(own, 49, 8)
 						local listed_at = place - long_bytes
-						if listed_at < long_from then return fail(results.failed("a part of this ZIP archive is missing")) end
+						if listed_at < long_from then return fail(results.failed("this ZIP archive is incomplete")) end
 						next_(number(own, 33, 8), long_bytes, listed_at, listed_at - long_from, comment)
 					end))
 				end
 				--: is_function(read_64, { Number, Function({}, {}) }, {})
 				read_64(ends_at - PLACE_64_BYTES - END_64_BYTES, function()
-					read_64(said, function() fail(results.failed("a part of this ZIP archive is missing")) end)
+					read_64(said, function() fail(results.failed("this ZIP archive is incomplete")) end)
 				end)
 			end))
 		end))
@@ -244,7 +244,7 @@ return function(tools)
 		steps.now(file.read_part({ from_byte = entry.at, count_bytes = ENTRY_BYTES }, function(head)
 			if head.is ~= "done" then return fail(head) end
 			local from = entry.at + ENTRY_BYTES + number(head.value, 27, 2) + number(head.value, 29, 2)
-			if head.value:sub(1, 4) ~= ENTRY or from + entry.packed_bytes > entry.next_at then return fail(results.failed("it's broken: it isn't where the archive says")) end
+			if head.value:sub(1, 4) ~= ENTRY or from + entry.packed_bytes > entry.next_at then return fail(results.failed("it's damaged: its data isn't where the archive says")) end
 			next_(from)
 		end))
 	end
@@ -267,7 +267,7 @@ return function(tools)
 					from = begins_at
 					steps.now(file.read_part({ from_byte = begins_at + range.from_byte, count_bytes = count }, function(got)
 						if got.is ~= "done" then return told(got) end
-						if #got.value ~= count then return told(results.failed("the archive ended too early")) end
+						if #got.value ~= count then return told(results.failed("the archive is incomplete")) end
 						if checked ~= range.from_byte or entry.packed_bytes ~= entry.size then return told(got) end
 						-- Whoever reads it from the beginning on gets it checked.
 						unpacked.slowly(tools, steps, got.value, function(slice)
@@ -278,7 +278,7 @@ return function(tools)
 								checked = -1
 								return told({ is = "stopped" })
 							end
-							if checked == entry.size and crc ~= entry.crc then told(results.failed("it's broken: another content was put there")) else told(got) end
+							if checked == entry.size and crc ~= entry.crc then told(results.failed("it's damaged: the checksum doesn't match")) else told(got) end
 						end)
 					end))
 				end
@@ -319,11 +319,11 @@ return function(tools)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
 		find_end(steps, file, fail, function(count, bytes, listed_at, shift, comment)
-			if count > archives.MOST_ITEMS or files.problem_of_size(bytes) then return fail(results.failed("there is more in it than can be listed")) end
+			if count > archives.MOST_ITEMS or files.problem_of_size(bytes) then return fail(results.failed("it contains too many files to list")) end
 			steps.now(file.read_part({ from_byte = listed_at, count_bytes = math.max(1, bytes) }, function(listed)
 				if listed.is ~= "done" then return fail(listed) end
 				local directory, why = read_entries(listed.value, count, shift, listed_at)
-				if not directory then return fail(results.failed("this ZIP archive is broken: " .. (why or ""))) end
+				if not directory then return fail(results.failed("this ZIP archive is damaged: " .. (why or ""))) end
 				directory.comment = comment
 				local items, links, loses, is_signed = {}, {}, {}, false
 				--: is(items, List(archives.Item)); is(links, List(archives.Item)); is(loses, List(results.Loss))
@@ -340,7 +340,7 @@ return function(tools)
 				local listing = { items = items, problems = {}, loses_if_changed = loses } --: is(listing, archives.Listing)
 				directories[listing] = directory
 				local function finish()
-					if is_signed then loses[1] = { what = "its signature", why = "it's about what is in it now" } end
+					if is_signed then loses[1] = { what = "its signature", why = "it only applies to the current content" } end
 					next_(listing)
 				end
 				-- An APK can have its signature right before the directory.
@@ -513,7 +513,7 @@ return function(tools)
 						if got.is ~= "done" then return fail(got) end
 						local head = got.value
 						local rest = entry.at + ENTRY_BYTES + number(head, 27, 2)
-						if head:sub(1, 4) ~= ENTRY or rest > entry.next_at then return fail(results.failed("the archive is broken")) end
+						if head:sub(1, 4) ~= ENTRY or rest > entry.next_at then return fail(results.failed("the archive is damaged")) end
 						-- 4.4.4: the name says itself how it's written. The rest stays, even if this flag is for the comment, too.
 						local flags = entry.flags
 						if utf8_flag(written) > 0 and math.floor(flags / IS_UTF8) % 2 == 0 then flags = flags + IS_UTF8 end

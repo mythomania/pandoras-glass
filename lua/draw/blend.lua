@@ -1,9 +1,8 @@
--- How the color of what is drawn and of what is behind it make a new one: the
--- blend functions of the W3C's Compositing and Blending, on components from 0
--- to 1 that aren't premultiplied, in sRGB as they are.
+-- The blend functions of W3C Compositing and Blending, on components from 0 to 1
+-- that aren't premultiplied, in sRGB without linearization.
 --
---   blend.separable[mode](cb, cs) -> c, for each component by itself; cb: of what
---     is behind; blend.whole[mode](rb, gb, bb, rs, gs, bs) -> r, g, b
+--   blend.separable[mode](cb, cs) -> c, per component; cb: the backdrop, cs: the
+--     source; blend.whole[mode](rb, gb, bb, rs, gs, bs) -> r, g, b
 local min, max, abs, sqrt = math.min, math.max, math.abs, math.sqrt
 
 --: Separable = Function({ Number, Number }, { Number })
@@ -11,7 +10,6 @@ local min, max, abs, sqrt = math.min, math.max, math.abs, math.sqrt
 
 local M = {}
 
--- Separable blend functions B(Cb, Cs) on unpremultiplied components.
 local function hard_light(cb, cs)
 	if cs <= 0.5 then return cb * 2 * cs end
 	local s = 2 * cs - 1
@@ -64,7 +62,7 @@ local function set_lum(r, g, b, l)
 end
 local function sat(r, g, b) return max(r, g, b) - min(r, g, b) end
 local function spread(v, lowest, highest, s) return v >= highest and s or (v - lowest) * s / (highest - lowest) end
--- The components spread so that the highest is s and the lowest 0.
+-- Stretches the components so that the highest is s and the lowest is 0.
 local function set_sat(r, g, b, s)
 	local lowest, highest = min(r, g, b), max(r, g, b)
 	if highest <= lowest then return 0, 0, 0 end
