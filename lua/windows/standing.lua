@@ -52,6 +52,6 @@ return function(sys)
 	local out = { look = look, focus = function(tag)
 		for window in pairs(sys.windows) do if window.tag == tag then window:go_to() end end
 	-- Each event of the pointer says where the window was then, so nobody has to look whether that's right.
-	end, pointer = nil, keeps_press = false, popups_above = false } --: is(out, stands.Stands)
+	end, pointer = nil, keeps_press = false, popups_above = false, animates_gaps = false } --: is(out, stands.Stands)
 	return out
 end
