@@ -75,7 +75,7 @@ local M = {}
 --   before, in device pixels. is_stale(): whether it has to be drawn again although the list is the same
 --: Overlay = { uses_pointer = Boolean, after = Function({ windows.Key }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
---: Heard = Function({ selections.Offered }, {})
+--: Heard = Function({ selections.Offered }, { selections.Offered })
 --: Uses = { next = Optional(Function({ windows.Window }, {})) }
 --: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), paste = Function({ selections.Given }, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
@@ -153,8 +153,7 @@ end
 -- The only way from here to the clipboard, so that all copies are heard of. Selected text ("primary") isn't.
 local function offer_from(win, heard, which, offered)
 	--: is(win, windows.Window); is(heard, Optional(Heard)); is(which, String); is(offered, selections.Offered)
-	win:offer(which, offered)
-	if heard and which == "clipboard" then heard(offered) end
+	win:offer(which, heard and which == "clipboard" and heard(offered) or offered)
 end
 --: is_function(offer_from, { windows.Window, Optional(Heard), String, selections.Offered }, {})
 

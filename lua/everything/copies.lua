@@ -4,13 +4,15 @@
 --     history: for `special`, copies.special has to be given to it. reach, path_of, shown, read_file, file_with: as in everything.program
 --     open_list(listed) -> the finder with this list. open(at, name): a window. confirm(asked): asks first (everything.confirm). settings(): opens the settings. say(text): next to the window in front
 --     front(): the path of what the window in front shows, or nil. place_of(path): whether it's on an encrypted or a removable disk
+--     mark: a type that only this run of the program offers. others: whether copies from other programs are remembered: is_on(), and set(is_on), which says itself what goes wrong; nil: this system can't tell
 --     clear_clipboard(). small(at): how the thing at an address looks in a list, or nil. time_text(unix_time): such as "14:05" or "December 24, 14:05". now_ms, wake, unix_time
 --   Copies:
 --     tools: for every window: "clipboard_history" and "paste_as"
---     heard(offered): something was copied in one of our windows
+--     heard(offered) -> what to offer: something was copied in one of our windows
 --     offered(things) -> what a copy in the history gives when it's copied or dragged, or nil if it isn't one
 --     actions_of(things, done) -> what can be done with copies, or nothing if one of them isn't a copy
 --     restore(when_used): after a start: puts the last copy back on the clipboard if that is empty. when_used: as of ui.window
+--     watch(desktop): hears of copies in other programs from this clipboard.system_clipboard, and puts the last copy back when the clipboard becomes empty. Takes the place of restore
 --   copies.PLACE: the address of the folder with all copies (clipboard.history_folder)
 local cells = require("tables.copied")
 local confirms = require("everything.confirm")
@@ -29,6 +31,7 @@ local selections = require("window.selections")
 local shelves = require("clipboard.shelf")
 local thing = require("everything.thing")
 local ui_windows = require("ui.window")
+local system_clipboard = require("clipboard.system_clipboard")
 local windows = require("window.window")
 
 local M = {}
@@ -36,10 +39,11 @@ local M = {}
 --: local Copy = shelves.Copy
 --: local Json = json.Json
 --: Tool = { id = String, run = Function({ ui_windows.Inside }, {}) }
+--: Others = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, {}) }
 --: Options = { history = histories.History, reach = reaching.Reach, path_of = Function({ String }, { Optional(String) }), shown = Function({ String }, { String }), read_file = Function({ String }, { Optional(String), Optional(String) }), file_with = Function({ String, String }, { Optional(String) }),
 --:   open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), confirm = Function({ confirms.Asked }, {}), settings = Function({}, {}), say = Function({ String }, {}), front = Function({}, { Optional(String) }), place_of = Function({ String }, { indexed.Place }),
---:   clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.Small) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: Copies = { tools = List(Tool), heard = Function({ selections.Offered }, {}), offered = Function({ List(thing.Thing) }, { Optional(selections.Offered) }), actions_of = Function({ List(thing.Thing), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
+--:   mark = String, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.Small) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: Copies = { tools = List(Tool), heard = Function({ selections.Offered }, { selections.Offered }), watch = Function({ system_clipboard.SystemClipboard }, {}), offered = Function({ List(thing.Thing) }, { Optional(selections.Offered) }), actions_of = Function({ List(thing.Thing), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
 
 M.PLACE = "copies"
 local TITLE = "Clipboard history"
@@ -133,6 +137,8 @@ function M.new(o)
 	--: is_function(offered_of, { Copy }, { selections.Offered })
 
 	local first_copy = nil --: is(first_copy, Optional(Copy))
+	-- changed: counts what the desktop reports. was_put_back: only once until something is copied again, so that who empties the clipboard on purpose gets it empty
+	local changed, was_put_back, is_watching = 0, false, false --: is(changed, Number)
 	-- The copies that these things are, by the names that were told last.
 	local known = {} --: is(known, Map(String, Copy))
 	local function copies_of(all)
@@ -211,6 +217,15 @@ function M.new(o)
 				history.erase_all(function(why) o.say(why and "Can't clear the clipboard history: " .. why or "The clipboard history is empty") end)
 			end })
 		end)
+		local others = o.others
+		if others and others.is_on() then
+			out[#out + 1] = item("others", "Stop remembering copies from other programs", "all applications system desktop off", function() others.set(false) end)
+		elseif others then
+			out[#out + 1] = item("others", "Remember copies from other programs…", "all applications system desktop on", function()
+				o.confirm({ question = "Remember copies from other programs?", about = "Whatever you copy in any program will be saved in the clipboard history, without encryption. Passwords are only left out if the program marks them as secret.",
+					yes = "Remember", run = function() others.set(true) end })
+			end)
+		end
 		out[#out + 1] = item("settings", "Clipboard settings…", "rules days size programs passwords", o.settings)
 		return out
 	end
@@ -297,12 +312,38 @@ function M.new(o)
 	--: is_function(paste_as, { ui_windows.Inside }, {})
 
 	return { tools = { { id = "clipboard_history", run = show_history }, { id = "paste_as", run = paste_as } }, heard = function(offered)
+		first_copy, was_put_back = nil, false
 		local path = o.front()
 		local place = path and o.place_of(path) or nil
 		local given = selections.from_here(offered, later)
 		history.heard({ types = offered.types, keeps = offered.keeps, origin = rules.THIS, program = nil, is_guess = false, is_encrypted = place ~= nil and place.is_encrypted == true, is_removable = place ~= nil and place.is_removable == true, read = function(type_, fn)
 			if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
 		end })
+		return is_watching and system_clipboard.marked(offered, o.mark) or offered
+	end, watch = function(desktop)
+		is_watching = true
+		desktop.follow(function(change)
+			changed = changed + 1
+			local mine, given = changed, change.given
+			if given then
+				if given.types[o.mark] then return end
+				first_copy, was_put_back = nil, false
+				local types = {} --: is(types, List(String))
+				for type_ in pairs(given.types) do types[#types + 1] = type_ end
+				table.sort(types)
+				return history.heard({ types = types, keeps = nil, origin = rules.ANOTHER, program = change.program, is_guess = false, is_encrypted = false, is_removable = false, read = function(type_, fn)
+					if type_ == formats.TEXT then selections.read_text(given, fn) else given.read(type_, fn) end
+				end })
+			end
+			if was_put_back then return end
+			o.wake(function()
+				local copy = history.last() or first_copy
+				if mine ~= changed or not copy then return end
+				was_put_back = true
+				desktop.offer(system_clipboard.marked(offered_of(copy), o.mark))
+				history.put_back(copy)
+			end, o.now_ms() + EMPTY_MS)
+		end)
 	end, offered = function(all)
 		local copies = copies_of(all)
 		local first = copies[1]
@@ -332,7 +373,7 @@ function M.new(o)
 				-- Its own clipboard says nothing before it has the focus, and with a key or a press it has.
 				if win:given("clipboard") then return end
 				local copy = first_copy
-				if not copy or history.last() then return end
+				if not copy or history.last() or is_watching then return end
 				win:offer("clipboard", offered_of(copy))
 				history.put_back(copy)
 			end)

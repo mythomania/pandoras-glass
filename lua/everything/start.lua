@@ -169,7 +169,7 @@ local person = require("ui.person").new(fonts, 1, false, nil, function(letters)
 end)
 local bus = sys.accessibility_bus()
 local copies
-local windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"), function(offered) if copies then copies.heard(offered) end end)
+local windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"), function(offered) return copies and copies.heard(offered) or offered end)
 local pixels = sys.memory.UInt32s(1)
 pixels:set(0, 0)
 local blank = { px = pixels, w = 1, h = 1 }
@@ -225,22 +225,51 @@ local function look_file()
 end
 -- The clipboard's settings, as they are in the file, or else as they are shipped.
 local clipboard_path = settings .. "/clipboard.json"
+-- The clipboard of the desktop, once it's open; nil: there is none that programs without focus can use.
+local desktop
+local function watch_desktop()
+	if desktop or not copies or not sys.open_clipboard then return end
+	desktop = sys.open_clipboard(own_rules.other_programs)
+	if desktop then copies.watch(desktop) end
+end
 local function read_rules()
 	local text = sys.files.read_file(clipboard_path)
 	if not text then own_rules = first_rules return end
 	local new, why = clipboard_rules.read(json.read_any(text), first_rules)
-	if new then own_rules = new return end
+	if new then
+		own_rules = new
+		return watch_desktop()
+	end
 	log("clipboard.json: " .. tostring(why))
 	if program then program.say("The clipboard settings have an error, so the previous ones still apply: " .. tostring(why)) end
 end
 read_rules()
-local function open_clipboard_settings()
+-- Its path without links, or nil if it isn't there and can't be created.
+local function clipboard_file()
 	if not sys.files.kind(clipboard_path) then
 		local ok, why = sys.files.make_private(settings)
 		if ok then ok, why = sys.replace_file(clipboard_path, shipped.clipboard) end
 		if not ok then return program.say("Can't save the clipboard settings: " .. tostring(why)) end
 	end
-	program.open(on_disk.at_of(reach, sys.files.realpath(clipboard_path) or clipboard_path), "clipboard.json")
+	return sys.files.realpath(clipboard_path) or clipboard_path
+end
+local function open_clipboard_settings()
+	if clipboard_file() then program.open(on_disk.at_of(reach, sys.files.realpath(clipboard_path) or clipboard_path), "clipboard.json") end
+end
+-- Changes only this value in the file, so that the rest stays as the user wrote it.
+local function remember_others(is_on)
+	local path = clipboard_file()
+	if not path then return end
+	local text, value = sys.files.read_file(path) or "", tostring(is_on)
+	local new, count = text:gsub('("other_programs"%s*:%s*)%l+', "%1" .. value, 1)
+	if count == 0 then new = text:gsub("{(%s*)(.?)", function(space, next_) return '{\n\t"other_programs": ' .. value .. (next_ == "}" and "\n}" or "," .. space .. next_) end, 1) end
+	local read, why = clipboard_rules.read(json.read_any(new), first_rules)
+	if read and read.other_programs ~= is_on then why = "clipboard.json has an unexpected structure" end
+	local ok = not why
+	if ok then ok, why = sys.replace_file(path, new) end
+	if not ok then return program.say("Can't save the clipboard settings: " .. tostring(why)) end
+	read_rules()
+	program.say(not is_on and "Copies from other programs are no longer remembered" or desktop and "Copies from other programs are remembered now" or "This desktop doesn't tell programs what other programs copy")
 end
 -- The folder may not be there yet.
 local function follow_look()
@@ -363,7 +392,8 @@ for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
 for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
 local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
-copies = copying.new({ history = history, reach = reach, path_of = on_disk.path_of, shown = sys.files.shown, read_file = sys.files.read_file, file_with = function(name, content)
+copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):gsub(".", function(c) return ("%02x"):format(c:byte()) end), others = sys.open_clipboard and { is_on = function() return own_rules.other_programs end, set = remember_others } or nil,
+	history = history, reach = reach, path_of = on_disk.path_of, shown = sys.files.shown, read_file = sys.files.read_file, file_with = function(name, content)
 		local path = file_with(name, content)
 		return path and require("loose.handing").address_of(path)
 	end, open_list = function(list) return program.open_list(list) end, open = function(at, name) program.open(at, name) end, confirm = function(asked) program.confirm(asked) end, settings = open_clipboard_settings,
@@ -377,6 +407,7 @@ copies = copying.new({ history = history, reach = reach, path_of = on_disk.path_
 	end, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time })
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
 copies.restore(function(fn) windows:when_used(fn) end)
+watch_desktop()
 
 local endings = shipped.opens
 for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
@@ -440,6 +471,7 @@ repeat
 	end
 until is_over
 program.finish()
+if desktop then desktop.close() end
 if keeper then keeper.close() end
 sharing.stop()
 if page then page:stop() end

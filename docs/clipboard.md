@@ -4,8 +4,8 @@
 |---|---|
 | Permanent deletion in the store | built, [store.md](store.md) |
 | Copies made in this program: history, rules, expiry, Pause, "Paste as…" | built, in `lua/clipboard` and `lua/everything/copies.lua` |
-| Putting the last copy back after a start | built |
-| Copies made in other programs | not built |
+| Putting the last copy back after a start, and when the clipboard becomes empty | built; the second only with data control |
+| Copies made in other programs, off until switched on | built for desktops with data control (both protocols); not for GNOME and Windows |
 | Windows, the web page, staying in the background, "Don't remember copies from this program" | not built |
 
 What was built differs from the design in a few places, listed under "As built". The user asked for "a proper clipboard manager perhaps. bonus points if it survives app restarts". On whether it should remember everything or only what is
@@ -29,7 +29,9 @@ copied in the app, they said "the question is seldom a or b no?", so that is adj
 - **Settings** are in `clipboard.json` next to `look.json`, with the rules as in `shipped.clipboard`; `clipboard/rules.lua` describes the format. The file is created when they are opened for the first time, and changes apply as soon as it's saved. With an error in it, the previous settings stay.
 - **Formats from our own program:** only the ones named in `keeps` of an `Offered` are stored, since the others can be produced from them: the addresses for files, the cells for tables.
 - **Not recorded:** text copied from a small field next to a window, such as the one for renaming (`ui/near.lua`), and what is dragged.
-- **After a start** the last copy is put back with the first key or press in one of our windows, since Wayland only lets a window set the clipboard in answer to one. It has all its formats again.
+- **Copies from other programs** are switched on and off at the end of the list, which changes `other_programs` in `clipboard.json`. While it's off, the program knows that something was copied and in which formats, but reads none of it.
+- **Our own copies** get one more type, `application/x-everything-copy-` and a random number for each run. That's how the program recognizes them among what the desktop reports.
+- **After a start** the last copy is put back within a second. Without data control that takes the first key or press in one of our windows, since Wayland only lets a window set the clipboard in answer to one. It has all its formats again.
 - **Encrypted and removable disks:** what counts is the file that the window in front shows.
 
 ## What is remembered

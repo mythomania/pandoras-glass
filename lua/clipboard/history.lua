@@ -143,7 +143,6 @@ function M.new(o)
 	local function rule_for(source, is_secret)
 		--: is(source, Source); is(is_secret, Boolean)
 		local settings = o.settings()
-		if source.origin == rules.ANOTHER and not settings.other_programs then return nil, settings end
 		local own = decide
 		if not own or settings ~= decided_for then
 			own = rules.decide(settings)
@@ -170,6 +169,8 @@ function M.new(o)
 		local mine, is_secret = copied, formats.is_secret(source.types)
 		latest = nil
 		lasting.note("last", nil)
+		-- Not even read, to be recognized as a secret or for anything else.
+		if source.origin == rules.ANOTHER and not o.settings().other_programs then return end
 		if is_secret then
 			-- GNOME forgets the mark when the program that copied it ends, and then it looks like any other text. So the hash is kept, but only here.
 			return source.read(formats.TEXT, function(bytes) secret = bytes and hash.sha256(bytes) or secret end)

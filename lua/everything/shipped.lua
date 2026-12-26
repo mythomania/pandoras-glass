@@ -267,6 +267,7 @@ M.clipboard = [[
 		{ "when": { "origin": "this program", "removable": true }, "remember": "until the program ends" },
 		{ "when": {}, "remember": "on disk", "days": 30 }
 	],
+	"other_programs": false,
 	"largest_format_mib": 64,
 	"all_mib": 2048
 }
