@@ -62,7 +62,8 @@
 --     home: the path of the person's own directory
 --     trash(at) -> files.trash' Trash. at: as disk_folders has it
 --     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
---     commands(environment) -> commands.running's Commands, for programs that aren't shut in: they may do all that the user may. environment: "NAME=value", what each gets
+--     applications(folder_at) -> application.Applications: the programs of the desktop's menu, each of which can be started (applications.on_linux). folder_at: on_disk's at.
+--       Nothing else here runs a program that isn't shut in, and no command can be given: only what the menu's files name
 --     keys() -> keys.keys' Keys: keys that the desktop lets this program have from anywhere, by its portal. Where there is none, following them is interrupted
 --     hear_stillness(told) -> stop. told(is_still): whether the desktop is set to show fewer animations, after each change; false before the first call
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
@@ -135,7 +136,7 @@ local trash = require("linux.trash")
 local zones = require("times.zones")
 local desktop_shade = require("ui.desktop_shade")
 local portal_keys = require("keys.portal_keys")
-local run_commands = require("linux.commands")
+local result_types = require("results")
 local desktop_stillness = require("ui.desktop_stillness")
 local folder = require("folders.folder")
 local places = require("window.places")
@@ -491,9 +492,10 @@ return function(opts)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
-		commands = function(environment)
-			--: is(environment, List(String))
-			return run_commands({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, environment = environment, shut_in = nil })
+		applications = function(folder_at)
+			--: is(folder_at, Function({ String }, { folder.Folder }))
+			local tools = { now_ms = process.now_ms, wake = socket.wake } --: is(tools, result_types.Tools)
+			return require("applications.on_linux")({ tools = tools, spawn = require("linux.apart")(opts.c, memory, tools), getenv = opts.getenv, kind = file.kind, read_file = file.read_file, folder_at = folder_at })
 		end,
 		keys = function() return portal_keys({ now_ms = process.now_ms, wake = socket.wake }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
 		hear_stillness = function(told)

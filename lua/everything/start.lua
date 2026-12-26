@@ -597,34 +597,9 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications
-		if apps and jit.os == "Linux" and sys.commands then
+		if apps and sys.applications then
 			local tools = { now_ms = sys.now_ms, wake = sys.wake }
-			out[#out + 1] = require("everything.application_source")({ id = "applications", label = apps.label, scope = apps.scope, tools = tools, say = function(text) program.say(text) end, load = function()
-				local data_home = os.getenv("XDG_DATA_HOME") or home .. "/.local/share"
-				local folders, is_known = {}, {}
-				for place in (data_home .. ":" .. (os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share")):gmatch("[^:]+") do
-					local path = place:gsub("/+$", "") .. "/applications"
-					if not is_known[path] and sys.files.kind(path) == "dir" then folders[#folders + 1], is_known[path] = disk.at(path), true end
-				end
-				local function find_program(name)
-					if name:sub(1, 1) == "/" then return sys.files.kind(name) == "file" and name or nil end
-					for place in (os.getenv("PATH") or ""):gmatch("[^:]+") do if sys.files.kind(place .. "/" .. name) == "file" then return place .. "/" .. name end end
-					return nil
-				end
-				-- The program gets what this one was started with, as from a desktop's menu, but not the right to come to the front that was meant for this one.
-				local environment = {}
-				for one in (sys.files.read_file("/proc/self/environ") or ""):gmatch("[^%z]+") do if not one:find("^XDG_ACTIVATION_TOKEN=") and not one:find("^DESKTOP_STARTUP_ID=") then environment[#environment + 1] = one end end
-				local commands = sys.commands(environment)
-				local runtime = os.getenv("XDG_RUNTIME_DIR")
-				local scope = runtime and sys.files.kind(runtime .. "/systemd/private") and find_program("systemd-run") or nil
-				local languages = {}
-				local language = (os.getenv("LC_MESSAGES") or os.getenv("LANG") or ""):match("^[%a_]+")
-				if language then languages = { language, (language:gsub("_.*$", "")) } end
-				local desktops = {}
-				for one in (os.getenv("XDG_CURRENT_DESKTOP") or ""):gmatch("[^:]+") do desktops[#desktops + 1] = one end
-				return require("applications.desktop_entries")({ folders = folders, languages = languages, desktops = desktops, find_program = find_program,
-					start = require("applications.starting")({ tools = tools, open = commands.open, shell = "/bin/sh", environment = environment, directory = commands.place(home, "read"), scope = scope }) })
-			end })
+			out[#out + 1] = require("everything.application_source")({ id = "applications", label = apps.label, scope = apps.scope, tools = tools, say = function(text) program.say(text) end, load = function() return sys.applications(disk.at) end })
 		end
 		return out
 	end)(),
