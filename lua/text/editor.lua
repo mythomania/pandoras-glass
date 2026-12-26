@@ -290,29 +290,24 @@ function Editor:follow_marks()
 	end
 end
 
-function Editor:colors(first, last, colors)
-	--: is(first, Number)
-	--: is(last, Number)
-	--: is(colors, Map(String, Number))
-	local coloring, lines, out = self.coloring, self.layout.lines, {}
-	--: is(out, Map(Number, List(layout.Colored)))
-	local top, bottom = lines[first], lines[last]
-	if not coloring or not top or not bottom or self.on.password then return out end
-	local marks = self:marks(top.start, bottom.finish, true)
+-- What draw.list's text_line takes for the lines from first to last, by index. by: where the text of the lines begins in the one that the marks are of.
+local function color_lines(lines, first, last, marks, by, colors)
+	--: is(lines, List(layout.Line)); is(first, Number); is(last, Number); is(marks, List(colorers.Mark)); is(by, Number); is(colors, Map(String, Number))
+	local out = {} --: is(out, Map(Number, List(layout.Colored)))
 	local i = 1
 	for index = first, last do
 		local line, list = lines[index], {}
 		--: is(list, List(layout.Colored))
 		local one = marks[i]
-		while line and one and one.from_byte < line.finish do
+		while line and one and one.from_byte - by < line.finish do
 			local color = named(colors, one.name)
-			if color and one.to_byte > line.start then
+			if color and one.to_byte - by > line.start then
 				local par, base = line.par, line.start - line.rstart
-				local a, b = par:cp_index(max(one.from_byte, line.start) - base), par:cp_index(min(one.to_byte, line.finish) - 1 - base)
+				local a, b = par:cp_index(max(one.from_byte - by, line.start) - base), par:cp_index(min(one.to_byte - by, line.finish) - 1 - base)
 				list[#list + 1] = { from = a - line.first, to = b - line.first, color = color }
 			end
 			-- One that goes on in the next line is wanted there again.
-			if one.to_byte > line.finish then break end
+			if one.to_byte - by > line.finish then break end
 			i = i + 1
 			one = marks[i]
 		end
@@ -320,7 +315,29 @@ function Editor:colors(first, last, colors)
 	end
 	return out
 end
+--: is_function(color_lines, { List(layout.Line), Number, Number, List(colorers.Mark), Number, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
+
+function Editor:colors(first, last, colors)
+	--: is(first, Number)
+	--: is(last, Number)
+	--: is(colors, Map(String, Number))
+	local coloring, lines = self.coloring, self.layout.lines
+	local top, bottom = lines[first], lines[last]
+	if not coloring or not top or not bottom or self.on.password then return {} end
+	return color_lines(lines, first, last, self:marks(top.start, bottom.finish, true), 0, colors)
+end
 --: is_function(Editor.colors, { Editor, Number, Number, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
+
+
+-- As ed:colors, for the lines of a removed row.
+function Editor:row_colors(row, colors)
+	--: is(row, RemovedLines); is(colors, Map(String, Number))
+	local coloring, lines = self.comparison and self.comparison.coloring, row.sub.seen.lines
+	local top, bottom = lines[row.first], lines[row.last]
+	if not coloring or not top or not bottom then return {} end
+	return color_lines(lines, row.first, row.last, coloring:between(row.base + top.start, row.base + bottom.finish), row.base, colors)
+end
+--: is_function(Editor.row_colors, { Editor, RemovedLines, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
 
 function Editor:restyle(style, revealed)
 	--: is(style, layout.Wanted)
@@ -406,11 +423,15 @@ function Editor:set_rows(parts)
 	parts:set_rows(rows)
 end
 
---: RemovedLines = { is = "removed", y = Number, h = Number, sub = long.Long, words = List(layout.Rect), first = Number, last = Number }
+-- base: where its text begins in the base.
+--: RemovedLines = { is = "removed", base = Number, y = Number, h = Number, sub = long.Long, words = List(layout.Rect), first = Number, last = Number }
 --: FoldedLines = { is = "fold", y = Number, h = Number, lines = Number, from = Number }
 --: ShownRow = OneOf(RemovedLines, FoldedLines)
 --: Across = { y = Number, h = Number }
 --: Changes = { rows = List(ShownRow), added = List(Across), words = List(layout.Rect) }
+
+-- How much of the base is asked for its colors at once: what is visible of it can be far apart, as unchanged lines between are folded.
+local MOST_COLORED = 262144
 
 -- What the comparison has to show between top and bottom, where the lines from first to last are.
 function Editor:changes(top, bottom, first, last)
@@ -444,6 +465,7 @@ function Editor:changes(top, bottom, first, last)
 		end
 		if line and one and line.start >= one.from_after then out.added[#out.added + 1] = { y = line.top, h = line.height } end
 	end
+	local base_from, base_to = math.huge, 0
 	for _, placed in ipairs(parts:rows_between(top, bottom)) do
 		local row, y = placed.row, placed.y
 		local sub, region = self.removed[row.name], by_name[row.name]
@@ -456,12 +478,17 @@ function Editor:changes(top, bottom, first, last)
 			if #layout_lines > 0 then
 				for _, word in ipairs(removed or {}) do for _, r in ipairs(sub:selection_rects(word.from_byte, word.to_byte, from, to)) do words[#words + 1] = r end end
 			end
-			out.rows[#out.rows + 1] = { is = "removed", y = y, h = row.height, sub = sub, words = words, first = from, last = to }
+			local base = tonumber(row.name:match("^%d+") or 0) or 0
+			local above, below = layout_lines[from], layout_lines[to]
+			if above and below then base_from, base_to = min(base_from, base + above.start), max(base_to, base + below.finish) end
+			out.rows[#out.rows + 1] = { is = "removed", base = base, y = y, h = row.height, sub = sub, words = words, first = from, last = to }
 		else
 			local count = row.name:match("^fold (%d+)")
 			out.rows[#out.rows + 1] = { is = "fold", y = y, h = row.height, lines = tonumber(count or 0) or 0, from = row.from }
 		end
 	end
+	local coloring = comparison.coloring
+	if coloring and base_from < base_to then coloring:seen(base_from, min(base_to, base_from + MOST_COLORED)) end
 	return out
 end
 --: is_function(Editor.changes, { Editor, Number, Number, Number, Number }, { Optional(Changes) })
