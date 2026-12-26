@@ -1,4 +1,4 @@
--- Which devices are let in (docs/web.md, section 7). A word that works once and for a few minutes gets a device a key of its
+-- Which devices are let in (docs/web.md, "Authorization"). A word that works once and for a few minutes gets a device a key of its
 -- own, and a path that the key belongs to: a browser sends the key to each port of our name, but only if it's asked for that path.
 -- So both are secrets. Only hashes are kept, so whoever reads what is saved can't get in with it.
 --

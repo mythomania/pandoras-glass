@@ -19,6 +19,8 @@
 --   on:change(parts, kind, after): several places as one edit, which is undone as one. parts: in the order of the text, which each speaks of as it is before the edit, and none touches another. after: the selections then
 --   on:undo(), on:redo()
 --   on.heard(how, edit): what was done just now, for whoever writes that down; there can be one. "new": this edit; "more": the last one goes on, and is this by now; "undo", "redo": of this one
+--   on:follow(hear) -> stop: hear(a, b, s) runs after each change, also an undo: the bytes from a to before b have just become s. For who keeps something about the text, whether it's shown or not; there can
+--     be several. An edit with several parts tells of the last one first, when on.text has all of them already
 --   on:again(edit): does one that was told so some time ago
 --   on.shown: who is told; there can be one. before(): it may be selected or changed now; replaced(a, b, s)
 --   edit.one_line(s): s with its line breaks as spaces. edit.taken_back(text, edit) -> the text as it was before this edit, which was the last one done to it
@@ -38,6 +40,7 @@ local UNDO_LIMIT = 500
 --: Selection = { anchor = Number, caret = Number }
 --: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
 --: Edit = { kind = String, parts = List(Part), before = List(Selection), after = List(Selection), at = Number }
+--: Hearing = Function({ Number, Number, String }, {})
 --: Showing = { before = Function({}, {}), replaced = Function({ Number, Number, String }, {}) }
 
 local function one_line(s)
@@ -82,11 +85,28 @@ function M.new(opts)
 	--: is(shown, Optional(Showing))
 	local heard = nil
 	--: is(heard, Optional(Function({ String, Edit }, {})))
+	local following = {}
+	--: is(following, List(Hearing))
 	-- Closed, as the times of saved edits are of another clock.
 	return setmetatable({ text = text, anchor = saved and saved.anchor or #text, caret = saved and saved.caret or #text,
 		affinity = saved and saved.affinity or "down", multiline = multiline, password = password, can_change = opts.can_change ~= false, now_ms = opts.now_ms,
-		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard }, Text)
+		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, following = following }, Text)
 end
+
+-- Another list each time, so that one can stop while it is told.
+function Text:follow(hear)
+	--: is(hear, Hearing)
+	local function without()
+		local out = {} --: is(out, List(Hearing))
+		for _, one in ipairs(self.following) do if one ~= hear then out[#out + 1] = one end end
+		return out
+	end
+	local all = without()
+	all[#all + 1] = hear
+	self.following = all
+	return function() self.following = without() end
+end
+--: is_function(Text.follow, { Text, Hearing }, { Function({}, {}) })
 
 function Text:out()
 	if self.password then return nil end
@@ -215,14 +235,13 @@ local function apply(self, parts, is_back, selected)
 	self.text = table.concat(pieces)
 	local last = selected[#selected]
 	if last then self.anchor, self.caret, self.affinity = last.anchor, last.caret, "down" end
-	local shown = self.shown
-	if shown then
-		for i = #parts, 1, -1 do
-			local one, pos = parts[i], places[i]
-			if one and pos then
-				local from, to = is_back and one.inserted or one.removed, is_back and one.removed or one.inserted
-				shown.replaced(pos, pos + #from, to)
-			end
+	local shown, following = self.shown, self.following
+	for i = #parts, 1, -1 do
+		local one, pos = parts[i], places[i]
+		if one and pos then
+			local from, to = is_back and one.inserted or one.removed, is_back and one.removed or one.inserted
+			if shown then shown.replaced(pos, pos + #from, to) end
+			for _, hear in ipairs(following) do hear(pos, pos + #from, to) end
 		end
 	end
 end

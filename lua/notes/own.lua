@@ -31,6 +31,8 @@ local M = {}
 
 -- How long until it's asked again whether a list is done, as docs/store.md says; and whether anybody has changed something.
 local AGAIN_MS, LOOK_MS = 20, 500
+-- With more changes at once, all notes are looked at again.
+local MOST_CHANGES = 100
 local PIECE = 65536
 local CHANGED, GONE = "it was changed since", "it isn't there any more"
 local TAG = property.names.tag
@@ -223,6 +225,17 @@ function M.open(options)
 	end
 	--: is_function(read_file, { String }, { Function({ results.Told(String) }, { Running }) })
 
+	local function listed_as(id)
+		--: is(id, String)
+		local thing = there(id)
+		local kind = thing and thing.text("kind")
+		if thing and kind == "note" then
+			local content = content_of(thing)
+			return { key = id, is_note = true, version = content, read = function(heard) return results.later(tools, heard, results.done(content)) end }
+		elseif thing and kind == "file" and thing.content("content") then return { key = id, is_note = false, version = "", name = thing.text("title"), read = read_file(id) } end
+		return nil
+	end
+	--: is_function(listed_as, { String }, { Optional(keepings.Listed) })
 	local function list(told)
 		--: is(told, results.Told(List(keepings.Listed)))
 		local steps, notes, others = results.steps(), store.find({ kind = "note" }), store.find({ kind = "file" })
@@ -231,17 +244,7 @@ function M.open(options)
 			if not notes.is_done() or not others.is_done() then return tools.wake(look, tools.now_ms() + AGAIN_MS) end
 			local all = {}
 			--: is(all, List(keepings.Listed))
-			for _, id in ipairs(notes.ids()) do
-				local thing = there(id)
-				if thing then
-					local content = content_of(thing)
-					all[#all + 1] = { key = id, is_note = true, version = content, read = function(heard) return results.later(tools, heard, results.done(content)) end }
-				end
-			end
-			for _, id in ipairs(others.ids()) do
-				local thing = there(id)
-				if thing and thing.content("content") then all[#all + 1] = { key = id, is_note = false, version = "", name = thing.text("title"), read = read_file(id) } end
-			end
+			for _, ids in ipairs({ notes.ids(), others.ids() }) do for _, id in ipairs(ids) do all[#all + 1] = listed_as(id) end end
 			told(results.done(all))
 		end
 		--: is_function(look, {}, {})
@@ -250,7 +253,30 @@ function M.open(options)
 	end
 	--: is_function(list, { results.Told(List(keepings.Listed)) }, { Running })
 
-	local keeping = { list = list, write = function(one, told)
+	-- The notes and files that these changes were about, or nil if it can be any, as a tag that is called differently is so on each note that has it.
+	local function changed_since(change, newest)
+		--: is(change, Number); is(newest, Number)
+		local keys, seen = {}, {}
+		--: is(keys, List(String)); is(seen, Set(String))
+		if newest - change > MOST_CHANGES then return nil end
+		for _, entry in ipairs(store.log(nil, MOST_CHANGES)) do
+			if entry.change <= change then break end
+			for _, id in ipairs(entry.things()) do
+				local thing = store.thing(id)
+				local kind = thing and thing.text("kind")
+				if not thing or not kind or kind == "tag" then return nil end
+				if kind == "property" then
+					thing = thing.link("of")
+					if not thing then return nil end
+				elseif kind ~= "note" and kind ~= "file" then continue end
+				if not seen[thing.id] then keys[#keys + 1], seen[thing.id] = thing.id, true end
+			end
+		end
+		return keys
+	end
+	--: is_function(changed_since, { Number, Number }, { Optional(List(String)) })
+
+	local keeping = { find_one = function(id, told) return results.later(tools, told, results.done(listed_as(id))) end, list = list, write = function(one, told)
 		return write_all({ one }, function(done) if done.is == "done" then told(results.done(done.value[1] or keepings.wrote(""))) else told(done) end end)
 	end, write_all = write_all, add_file = function(file, told)
 		--: is(file, notebooks.NewFile); is(told, results.Told(String))
@@ -275,14 +301,15 @@ function M.open(options)
 		end)
 		return { stop = function() end }
 	end, follow = function(tell)
-		--: is(tell, Function({}, {}))
+		--: is(tell, Function({ Optional(String) }, {}))
 		local is_over, last = false, store.log(nil, 1)[1]
 		local function look()
 			if is_over then return end
 			local now = store.log(nil, 1)[1]
 			if (now and now.change) ~= (last and last.change) then
+				local keys = now and last and changed_since(last.change, now.change) or nil
 				last = now
-				tell()
+				if keys then for _, key in ipairs(keys) do tell(key) end else tell(nil) end
 			end
 			tools.wake(look, tools.now_ms() + LOOK_MS)
 		end

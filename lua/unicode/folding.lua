@@ -7,7 +7,7 @@
 --     Katakana as Hiragana: リンゴ is りんご. か isn't が, and っ isn't つ
 --     one form for wide, narrow and otherwise styled characters: ＡＢＣ is abc, ｶﾞ is が, ① is 1
 --     one space for any spaces and line breaks, and nothing for bytes that are 0
---   What is filed was folded with it: whoever changes what comes out raises VERSION in finding/filed.lua, so that each index is made anew.
+--   What is filed was folded with it: whoever changes what comes out raises VERSION in finding/filed.lua and in things/kept.lua, so that each index is made anew.
 --   Folded twice, it's the same as folded once. text has to be UTF-8. The data is that of tools/unicode.py.
 local data = require("unicode.folding_data")
 

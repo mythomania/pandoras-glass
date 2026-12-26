@@ -10,7 +10,7 @@
 typedef struct rows_db rows_db;
 typedef struct rows_query rows_query;
 
-// "rows-3". Another number as soon as anything here changes.
+// "rows-4". Another number as soon as anything here changes.
 const char *rows_version(void);
 
 // Makes the file if there is none, for this user only. NULL if it can't be opened.
@@ -37,3 +37,6 @@ void rows_stop(rows_query *query);
 int rows_next(rows_query *query, unsigned char *room, size_t size);
 
 #define ROWS_LARGER (-(1 << 30))
+
+// A file that is there, in which nothing can be changed. A name as in sqlite.org/uri.html, "file:" and the path, with what it says of nobody else using it. NULL if it can't be opened.
+rows_db *rows_open_to_read(const char *uri);

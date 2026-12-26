@@ -34,11 +34,12 @@
 --     brought may need showing.
 --   ready() -> whether a frame can be drawn now. The system paces
 --     frames; a "frame" event follows once it may have become true again.
---   buffer() -> the picture of the next frame, a draw.raster surface of
---     w x h pixels holding the last one presented (nothing in particular after a
---     resize), or nil when ready() is false.
---   present(rects): shows the surface buffer() gave, of which rects
---     ({ x0, y0, x1, y1 }, device pixels) were drawn.
+--   show(list, changed): the next frame, only when ready() is true. list
+--     (draw.list): all that the window shows from now on, in logical pixels;
+--     where the window isn't bare, it covers all of it. changed: where it's
+--     other than the last one, rectangles { x0, y0, x1, y1 } in device pixels;
+--     after a resize all is drawn anew in any case. Who draws it, and when
+--     exactly, is up to the system
 --   room() -> how large an ordinary window can be where this one is, and leave something of the screen free: w, h in logical pixels; nil if nobody knows
 --   own_size() -> how large it is when nobody but the person and the program says so, logical pixels: not as it is while it fills the screen or a part of it
 --   forget(): it isn't to come back, so the desktop needn't remember where it was
@@ -76,11 +77,10 @@
 --   get_clipboard(which, fn): fn(text or nil) from within a poll.
 --   offer(which, offered): the same as set_clipboard with anything
 --     (window.selections' Offered)
---   picture() -> what is shown, as the draw.raster image of w x h pixels that was drawn last, which the next frame changes
 --   given(which) -> what is there (window.selections' Given), or nil
 --   drag(offered, icon, popup) -> whether it begins: the pointer, whose button is
 --     still pressed, in that popup, or in the window if it's nil, takes that along to wherever it's let go. No event comes for
---     the button any more. icon: { w, h (logical pixels), draw(surface) }, or nil
+--     the button any more. icon: { w, h (logical pixels), list }, or nil
 --   open_popup(place) -> popup, or nil and why: a surface above the window,
 --     which may reach beyond it. place, in the window's device pixels:
 --       rect: { x, y, w, h }, what it belongs to in the window
@@ -99,8 +99,7 @@
 --         answer a press of a button, key or finger, and belong to the window or
 --         to the newest popup with a grab.
 --       translucent: true if what is behind it shows where its picture isn't
---         opaque; the picture is wholly transparent at first, and
---         raster.clear makes it so again
+--         opaque
 --       margin: { top, right, bottom, left }, how much there is around it for a
 --         shadow. It's translucent then. rect, w and h don't count it, and a press
 --         there goes to what lies below.
@@ -109,7 +108,7 @@
 --   close()
 --
 -- A popup:
---   w, h, scale, ready(), buffer(), present(rects): as the window's. ready() is
+--   w, h, scale, ready(), show(list, changed): as the window's. ready() is
 --     false until its first "resize", which says how large it is, with its
 --     margin.
 --   margin: { top, right, bottom, left } as it came out, in device pixels
@@ -130,7 +129,9 @@
 --   { type = "scale", scale }: a resize follows
 --   { type = "frame" }: ready() may have become true
 --   { type = "close" }: the person asked to close the window, or the
---     connection ended, for the reason in the window's `dead`
+--     connection ended, for the reason in the window's `dead`. When the
+--     compositor restarts, the window reconnects instead: focus is lost,
+--     popups are closed, and "decoration", "scale" and "resize" follow
 --   { type = "decoration", csd }: csd, constrained or can_blur is another one
 --   { type = "focus", focused }: the window gained or lost the keyboard
 --   { type = "drag", what, given, x, y }: something is dragged over the window or
@@ -176,10 +177,10 @@
 --     segments ({ start, finish, style ("underline", "highlight": the part
 --     being converted) }) }, or no preedit when it is absent
 local memory = require("bind.memory")
+local lists = require("draw.list")
 local input_methods = require("input.input_method")
 local places = require("window.places")
 local popups = require("window.popup")
-local raster = require("draw.raster")
 local region = require("draw.region")
 local selections = require("window.selections")
 local text_input = require("window.text_input")
@@ -195,7 +196,7 @@ local text_input = require("window.text_input")
 --: Options = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
 -- What goes along with the pointer, in logical pixels.
---: Icon = { w = Number, h = Number, draw = Function({ raster.Surface }, {}) }
+--: Icon = { w = Number, h = Number, list = lists.DisplayList }
 --: Dragged = { type = "drag", what = String, given = Given, x = Number, y = Number, popup = Optional(Popup) }
 
 --: Down = { type = "touch_down", id = Number, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
@@ -217,6 +218,6 @@ local text_input = require("window.text_input")
 --: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
 
 
---: Window = { w = Number, h = Number, scale = Number, csd = Boolean, own_edges = Boolean, takes = Method({ Optional(List(Rect)) }, {}), edgeless = Method({ Boolean }, {}), keep_shape = Method({ Boolean }, {}), constrained = Boolean, can_blur = Boolean, maximized = Boolean, blur = Method({ Optional(Number), Number, Number }, { Boolean }), where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), buffer = Method({}, { Optional(raster.Surface) }), present = Method({ List(Drawn) }, {}), room = Method({}, { Optional(Number), Optional(Number) }), own_size = Method({}, { Number, Number }), forget = Method({}, {}), ask_to_show = Method({}, { Optional(String) }), come_forward = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), picture = Method({}, { Optional(raster.Surface) }), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
+--: Window = { w = Number, h = Number, scale = Number, csd = Boolean, own_edges = Boolean, takes = Method({ Optional(List(Rect)) }, {}), edgeless = Method({ Boolean }, {}), keep_shape = Method({ Boolean }, {}), constrained = Boolean, can_blur = Boolean, maximized = Boolean, blur = Method({ Optional(Number), Number, Number }, { Boolean }), where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), show = Method({ lists.DisplayList, List(Drawn) }, {}), room = Method({}, { Optional(Number), Optional(Number) }), own_size = Method({}, { Number, Number }), forget = Method({}, {}), ask_to_show = Method({}, { Optional(String) }), come_forward = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
 
 return {}

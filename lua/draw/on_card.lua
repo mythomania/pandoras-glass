@@ -1,0 +1,1081 @@
+-- A painter (draw.painter) that writes down for the graphics card what is
+-- drawn: which quads, and what each pixel of them is calculated from
+-- (gpu.interface). Outlines and what else isn't calculated there comes to it as
+-- masks, from the same functions that the processor draws with.
+--
+--   on_card(memory) -> cards
+--   cards:picture(id, w, h): a new one. id: a number of the caller's below
+--     FIRST. All of it has to be drawn first
+--   cards:let_go(id): it isn't needed any more
+--   cards:start(id, w, x0, y0, x1, y1, later) -> a painter for this part of the
+--     picture, which is w wide. The part is cleared and drawn anew. later: gets
+--       what takes longer (draw.scaled's Later), which is seen softer until all
+--       of it is made and drawn; nil: all is made at once
+--   cards:read(id, x, y, w, h, at): asks for these pixels of it. at: as
+--     gpu.orders has it
+--   cards:copy(id, into, x, y, w, h): puts these pixels of it into another
+--     picture, at the same place
+--   cards:finish() -> the order for gpu.orders, as Bytes
+--
+-- Masks and pictures that were used lately stay on the card. So does what lies
+-- in a movable group, as records in pixels of its own (a Scene): while it's
+-- moved, turned or zoomed, a frame only says where they are now.
+local changes = require("things.changes")
+local covers = require("draw.cover")
+local harfbuzz = require("text.harfbuzz")
+local interface = require("gpu.interface")
+local memories = require("bind.memory")
+local orders = require("gpu.orders")
+local outlines = require("text.outline")
+local painters = require("draw.painter")
+local paints = require("draw.paint")
+local movables = require("draw.movable")
+local raster = require("draw.raster")
+local scaled = require("draw.scaled")
+local scalings = require("draw.scaling")
+local shapes = require("draw.shape")
+
+local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, math.huge
+
+--: local Affine = harfbuzz.Affine
+--: local Bytes = memories.Bytes
+--: local Floats = memories.Floats
+--: local Pixels = memories.UInt32s
+--: local As = painters.As
+--: local Painter = painters.Painter
+--: Page = { id = Number, w = Number, h = Number, shelves = List(Shelf), bottom = Number }
+--: Shelf = { y = Number, h = Number, x = Number }
+-- Where something lies on the card. used: in which order last
+--: Place = { page = Page, x = Number, y = Number, w = Number, h = Number }
+-- A picture with a page of its own.
+--: Large = { px = Pixels, used = Number }
+-- What a group is drawn with: from where in the records of this number its items begin, and draws as orders.code.draw has them
+--: Piece = { id = Number, items = Number, draws = List(Number) }
+-- What was drawn of a movable group, at `place`, as far as it lies in x0 to y1 of the group's coordinates. what: the list, or the group with it.
+-- layers: the pictures of groups in it. nested: movables in it, and how often they had been put.
+-- looked: what pictures in steps are in it, and their version. stands_in: something is only seen until it's at rest. is_moving: that is how it was drawn last. epoch: when
+--: Scene = { pieces = List(Piece), what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, layers = List(Number), nested = Map(movables.Movable, Number), looked = Map(changes.Changes, Number), stands_in = Boolean, is_moving = Boolean, epoch = Number, used = Number }
+-- A group that has come to rest, which is drawn as it is there row by row, from top on. Until all of it is there, what was seen while it moved is.
+-- made: by number, so many rows each
+--: Pending = { what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, top = Number, count = Number, made = Map(Number, Scene), used = Number }
+-- What an item takes besides its records.
+--: Taken = { masks = Number, picture = Number, behind = Number, replaces = Boolean }
+
+local M = {}
+
+-- The numbers that callers may give their pictures are below this.
+M.FIRST = 4096
+local PAGE, SMALL = 1024, 128
+-- How many pages of one kind there are at most before all are given up, and how
+-- many orders a large picture stays that isn't used.
+local PAGES, STAYS = 8, 60
+-- What a source covers is made into masks so many rows at a time.
+local BAND = 16
+local COVERS, PAINTS, ITEM = interface.covers, interface.paints, interface.ITEM
+-- Seven numbers for each draw in orders.code.draw.
+local FIELDS = 7
+-- A scene that goes on moving serves until it's so much larger or smaller than it was drawn, and has more than is seen on each side, by so much of that.
+local ZOOM, MARGIN = 2, 0.5
+-- So many rows of a group at rest are drawn at a time (device pixels). That takes a few ms where a page of letters is turned.
+local ROWS = 32
+
+local MODES = {}
+--: is(MODES, Map(String, Number))
+for index, name in ipairs(interface.modes) do MODES[name] = index end
+
+-- Numbers of 32 bits that grow in number.
+local Words = {}
+Words.__index = Words
+
+local function new_words(memory, size)
+	--: is(memory, memories.Memory)
+	local own = memory.UInt32s(size)
+	return setmetatable({ memory = memory, own = own, floats = own:floats(), bytes = own:bytes(), count = 0 }, Words)
+end
+
+-- Room for so many more; returns where it begins.
+function Words:room(count)
+	--: is(count, Number)
+	local at = self.count
+	self.count = at + count
+	if self.count > self.own:size() then
+		local larger = self.memory.UInt32s(max(2 * self.own:size(), self.count))
+		larger:copy(0, self.own, 0, at)
+		self.own, self.floats, self.bytes = larger, larger:floats(), larger:bytes()
+	end
+	return at
+end
+
+local Cards = {}
+Cards.__index = Cards
+
+local Target = {}
+Target.__index = Target
+
+function M.new(memory)
+	--: is(memory, memories.Memory)
+	local masks, pictures, large, tables, taps = weak_map(), weak_map(), {}, weak_map(), weak_map()
+	--: is(taps, Map(scalings.Taps, Number))
+	--: is(masks, Map(Bytes, Place))
+	--: is(pictures, Map(Pixels, Place))
+	--: is(large, Map(Number, Large))
+	--: is(tables, Map(paints.Table, Number))
+	local pages = { mask = {}, color = {} }
+	--: is(pages, Map(String, List(Page)))
+	local scenes, words = {}, new_words(memory, 65536)
+	--: is(scenes, Map(movables.Movable, List(Scene)))
+	local pending = weak_map() --: is(pending, Map(movables.Movable, Pending))
+	-- words: what is copied to pictures, and the records that are only for this order. records, items: those written now, a scene's or this order's.
+	-- epoch: counts how often something was given up that scenes may need
+	return setmetatable({ memory = memory, scenes = scenes, pending = pending, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
+		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, next_id = M.FIRST, order = 1, cover = nil,
+		draws = {}, gone = {}, across = 0, high = {} }, Cards)
+end
+
+function Cards:new_id()
+	local id = self.next_id
+	self.next_id = id + 1
+	return id
+end
+
+-- Masks and pictures ------------------------------------------------------------------------------------------------
+
+function Cards:new_page(kind, w, h)
+	--: is(kind, String)
+	--: is(w, Number); is(h, Number)
+	local page = { id = self:new_id(), w = w, h = h, shelves = {}, bottom = 0 }
+	--: is(page, Page)
+	orders.code.picture(self.before, page.id, kind, w, h)
+	return page
+end
+
+-- A place for w x h pixels in a page, or nil if there's none in it.
+local function place_in(page, w, h)
+	--: is(page, Page)
+	--: is(w, Number); is(h, Number)
+	for _, shelf in ipairs(page.shelves) do
+		if h <= shelf.h and shelf.h <= 1.5 * h + 4 and shelf.x + w <= page.w then
+			shelf.x = shelf.x + w
+			return shelf.x - w, shelf.y
+		end
+	end
+	if w > page.w or page.bottom + h > page.h then return nil, 0 end
+	page.shelves[#page.shelves + 1] = { y = page.bottom, h = h, x = w }
+	page.bottom = page.bottom + h
+	return 0, page.bottom - h
+end
+--: is_function(place_in, { Page, Number, Number }, { Optional(Number), Number })
+
+function Cards:find_place(kind, w, h)
+	--: is(kind, String)
+	--: is(w, Number); is(h, Number)
+	local pages = self.pages[kind] or {}
+	if w <= PAGE and h <= PAGE then
+		for _, page in ipairs(pages) do
+			local x, y = place_in(page, w, h)
+			if x then return { page = page, x = x, y = y, w = w, h = h } end
+		end
+	end
+	local alone = w > PAGE or h > PAGE
+	local page = self:new_page(kind, alone and w or PAGE, alone and h or PAGE)
+	if not alone then
+		-- Nothing may be read from it before all of it was written.
+		if kind == "mask" then
+			orders.code.upload(self.before, page.id, self.words:room(PAGE * PAGE / 4), 0, 0, PAGE, PAGE)
+		else
+			orders.code.draw(self.before, page.id, 0, 0, PAGE, PAGE, true, 0, 0, {}, {})
+		end
+	end
+	pages[#pages + 1] = page
+	local x, y = place_in(page, w, h)
+	return { page = page, x = x or 0, y = y, w = w, h = h }
+end
+--: is_function(Cards.find_place, { Cards, String, Number, Number }, { Place })
+
+-- Where w x h bytes of coverage lie on the card. is_kept: they're the same as long as this memory is there
+function Cards:put_mask(alpha, w, h, is_kept)
+	--: is(alpha, Bytes)
+	--: is(w, Number); is(h, Number); is(is_kept, Boolean)
+	local known = is_kept and self.masks[alpha]
+	if known then return known end
+	local place = self:find_place("mask", w, h)
+	local at = self.words:room(ceil(w * h / 4))
+	self.words.bytes:copy(4 * at, alpha, 0, w * h)
+	orders.code.upload(self.before, place.page.id, at, place.x, place.y, w, h)
+	if is_kept then self.masks[alpha] = place end
+	return place
+end
+--: is_function(Cards.put_mask, { Cards, Bytes, Number, Number, Boolean }, { Place })
+
+function Cards:put_picture(px, w, h)
+	--: is(px, Pixels)
+	--: is(w, Number); is(h, Number)
+	local known = self.pictures[px]
+	if known then
+		local own = self.large[known.page.id]
+		if own then own.used = self.order end
+		return known
+	end
+	local place = nil
+	--: is(place, Optional(Place))
+	if w <= SMALL and h <= SMALL then
+		place = self:find_place("color", w, h)
+	else
+		local page = self:new_page("color", w, h)
+		local own = { px = px, used = self.order }
+		--: is(own, Large)
+		self.large[page.id] = own
+		place = { page = page, x = 0, y = 0, w = w, h = h }
+	end
+	local there = place
+	local at = self.words:room(w * h)
+	self.words.own:copy(at, px, 0, w * h)
+	orders.code.upload(self.before, there.page.id, at, there.x, there.y, w, h)
+	self.pictures[px] = there
+	return there
+end
+--: is_function(Cards.put_picture, { Cards, Pixels, Number, Number }, { Place })
+
+-- Orders --------------------------------------------------------------------------------------------------------------
+
+-- into_x, into_y: which device pixel is the first of the picture. all_x0 to all_y1: all that can be seen, also what isn't drawn now
+local function new_target(cards, id, left, top, w, h, into_x, into_y, across, cover)
+	--: is(cards, Cards)
+	--: is(id, Number); is(left, Number); is(top, Number); is(w, Number); is(h, Number); is(into_x, Number); is(into_y, Number); is(across, Number)
+	--: is(cover, covers.Cover)
+	local draws = {}
+	--: is(draws, List(Number))
+	local self = setmetatable({ cards = cards, id = id, left = left, top = top, into_x = into_x, into_y = into_y, scene = nil, maps = {}, own_map = nil, wide = w, high = h, x0 = left, y0 = top, x1 = left + w, y1 = top + h, w = across,
+		cover = cover, draws = draws, is_new = true, taken = nil, at = 0, count = 0, is_going_on = false, is_bending = false, later = nil,
+		all_x0 = left, all_y0 = top, all_x1 = left + w, all_y1 = top + h }, Target)
+	--: is(self.maps, List(Number)); is(self.scene, Optional(Scene)); is(self.later, Optional(List(scaled.Later))); is(self.own_map, Optional(Number))
+	return self
+end
+--: is_function(new_target, { Cards, Number, Number, Number, Number, Number, Number, Number, Number, covers.Cover }, { Target })
+
+function Cards:cover_for(w)
+	--: is(w, Number)
+	local cover = self.cover
+	if not cover or w > self.across then
+		cover = covers.new(self.memory, w)
+		self.cover, self.across = cover, w
+	end
+	return cover
+end
+--: is_function(Cards.cover_for, { Cards, Number }, { covers.Cover })
+
+function Cards:picture(id, w, h)
+	--: is(id, Number); is(w, Number); is(h, Number)
+	self.high[id] = h
+	orders.code.picture(self.before, id, "color", w, h)
+end
+
+function Cards:let_go(id)
+	--: is(id, Number)
+	self.high[id] = nil
+	orders.code.gone(self.before, id)
+end
+
+function Cards:start(id, w, x0, y0, x1, y1, later)
+	--: is(id, Number); is(w, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(later, Optional(List(scaled.Later)))
+	local target = new_target(self, id, x0, y0, x1 - x0, y1 - y0, 0, 0, w, self:cover_for(w))
+	target.later = later
+	target.all_x0, target.all_y0, target.all_x1, target.all_y1 = 0, 0, w, self.high[id] or y1
+	self.draws[#self.draws + 1] = target
+	return target
+end
+
+function Cards:read(id, x, y, w, h, at)
+	--: is(id, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(at, Number)
+	for _, target in ipairs(self.draws) do target:close() end
+	self.draws = {}
+	orders.code.read(self.steps, id, x, y, w, h, at)
+end
+
+function Cards:copy(id, into, x, y, w, h)
+	--: is(id, Number); is(into, Number); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+	for _, target in ipairs(self.draws) do target:close() end
+	self.draws = {}
+	orders.code.copy(self.steps, id, into, x, y, w, h, x, y)
+end
+
+function Cards:finish()
+	for _, target in ipairs(self.draws) do target:close() end
+	local words, items, steps = self.words, self.items, {}
+	--: is(steps, List(Number))
+	local at = words:room(items.count)
+	words.own:copy(at, items.own, 0, items.count)
+	-- Where items begin is only known now.
+	for _, value in ipairs(self.before) do steps[#steps + 1] = value end
+	for _, value in ipairs(self.steps) do steps[#steps + 1] = value == huge and at or value end
+	for _, id in ipairs(self.gone) do orders.code.gone(steps, id) end
+	local order = orders.pack(self.memory, words.own, words.count, steps)
+	local memory = self.memory
+	local fresh = new_words(memory, 65536)
+	self.words, self.records, self.items, self.before, self.steps, self.draws, self.gone = fresh, fresh, new_words(memory, 256 * ITEM), {}, {}, {}, {}
+	self.tables, self.taps = weak_map(), weak_map()
+	self.order = self.order + 1
+	for kind, pages in pairs(self.pages) do
+		if #pages > PAGES then
+			self.epoch = self.epoch + 1
+			for _, page in ipairs(pages) do
+				orders.code.gone(self.before, page.id)
+				for key, place in pairs(self.masks) do
+					if place.page == page then self.masks[key] = nil end
+				end
+				for key, place in pairs(self.pictures) do
+					if place.page == page then self.pictures[key] = nil end
+				end
+			end
+			self.pages[kind] = {}
+		end
+	end
+	for id, one in pairs(self.large) do
+		if self.order - one.used > STAYS then
+			orders.code.gone(self.before, id)
+			self.pictures[one.px], self.large[id] = nil, nil
+			self.epoch = self.epoch + 1
+		end
+	end
+	for movable, list in pairs(self.scenes) do
+		for index = #list, 1, -1 do
+			local scene = list[index]
+			if scene and self.order - scene.used > STAYS then
+				self:drop_scene(scene)
+				table.remove(list, index)
+			end
+		end
+		if #list == 0 then self.scenes[movable] = nil end
+	end
+	for movable, one in pairs(self.pending) do
+		if self.order - one.used > STAYS then self:drop_pending(movable) end
+	end
+	return order
+end
+--: is_function(Cards.finish, { Cards }, { Bytes })
+
+-- Records -------------------------------------------------------------------------------------------------------------
+
+function Target:clip(x0, y0, x1, y1)
+	self.x0, self.y0 = max(self.left, x0), max(self.top, y0)
+	self.x1, self.y1 = min(self.left + self.wide, x1), min(self.top + self.high, y1)
+end
+
+-- Writes down what was drawn so far as one step.
+function Target:close()
+	if self.count > 0 then self:end_draw() end
+	self.own_map = nil
+	if #self.draws == 0 and not self.is_new then return end
+	orders.code.draw(self.cards.steps, self.id, self.left - self.into_x, self.top - self.into_y, self.wide, self.high, self.is_new, self.into_x, self.into_y,
+		self.draws, self.maps)
+	self.draws, self.maps, self.is_new, self.taken = {}, {}, false, nil
+end
+
+-- A map for draws, and returns its number. records: a scene's, or 0. forth, back: from the records' pixels to the target's and back. It holds within the clip
+function Target:map(records, items, forth, back, unit)
+	--: is(records, Number); is(items, Number); is(unit, Number)
+	--: is(forth, Affine); is(back, Affine)
+	local maps, bits, reals = self.maps, self.cards.bits, self.cards.reals
+	local n = #maps
+	maps[n + 1], maps[n + 2] = records, items
+	maps[n + 3], maps[n + 4], maps[n + 5], maps[n + 6] = self.x0 - self.into_x, self.y0 - self.into_y, self.x1 - self.into_x, self.y1 - self.into_y
+	for index, value in ipairs({ forth.a, forth.b, forth.c, forth.d, forth.e, forth.f, back.a, back.b, back.c, back.d, back.e, back.f, unit }) do reals:set(index - 1, value) end
+	-- LuaJIT may read an integer before a float is written to the same place, so not as two views of one memory.
+	bits:bytes():copy(0, reals:bytes(), 0, 4 * reals:size())
+	for index = 1, reals:size() do maps[n + 6 + index] = bits:get(index - 1) end
+	return (n + orders.MAP) / orders.MAP
+end
+
+local AS_IT_IS = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
+--: is(AS_IT_IS, Affine)
+
+-- Items that take the same things and lie next to each other are drawn at once.
+function Target:end_draw()
+	local taken, draws = self.taken, self.draws
+	if taken then
+		local n, map, scene = #draws, self.own_map, self.scene
+		if not map then
+			-- Each item is cut to the clip itself.
+			local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
+			self:clip(self.left, self.top, self.left + self.wide, self.top + self.high)
+			local piece = scene and scene.pieces[1]
+			map = self:map(piece and piece.id or 0, piece and -piece.id - 0.5 or huge, AS_IT_IS, AS_IT_IS, 0)
+			self.own_map = map
+			self:clip(x0, y0, x1, y1)
+		end
+		draws[n + 1], draws[n + 2], draws[n + 3], draws[n + 4], draws[n + 5], draws[n + 6], draws[n + 7] = self.at, self.count, taken.masks, taken.picture,
+			taken.behind, taken.replaces and 1 or 0, map
+	end
+	self.count, self.taken = 0, nil
+end
+
+-- Adds an item, as far as it lies within the clip. masks, picture, behind: which pictures it needs, or 0
+--: Kind = { kind = Number, at = Number }
+local NOTHING = { kind = COVERS.none, at = 0 }
+--: is(NOTHING, Kind)
+function Target:item(x0, y0, x1, y1, cover, hole, nested, paint, color, solid, masks, picture, behind)
+	--: is(cover, Kind); is(hole, Kind); is(nested, Boolean); is(paint, Kind)
+	--: is(solid, Number); is(masks, Number); is(picture, Number); is(behind, Number)
+	x0, y0, x1, y1 = max(x0, self.x0), max(y0, self.y0), min(x1, self.x1), min(y1, self.y1)
+	if x0 >= x1 or y0 >= y1 then return end
+	local items, replaces = self.cards.items, behind ~= 0
+	local at = items:room(ITEM)
+	local index, taken = at / ITEM, self.taken
+	-- What needs no picture goes with any.
+	if taken and self.at + self.count == index and taken.replaces == replaces and (masks == 0 or taken.masks == 0 or masks == taken.masks)
+		and (picture == 0 or taken.picture == 0 or picture == taken.picture) and behind == taken.behind then
+		if masks ~= 0 then taken.masks = masks end
+		if picture ~= 0 then taken.picture = picture end
+		self.count = self.count + 1
+	else
+		self:end_draw()
+		self.taken, self.at, self.count = { masks = masks, picture = picture, behind = behind, replaces = replaces }, index, 1
+	end
+	local own, floats = items.own, items.floats
+	floats:set(at, x0) floats:set(at + 1, y0) floats:set(at + 2, x1) floats:set(at + 3, y1)
+	own:set(at + 4, cover.kind) own:set(at + 5, cover.at) own:set(at + 6, hole.kind) own:set(at + 7, hole.at) own:set(at + 8, nested and 1 or 0)
+	own:set(at + 9, paint.kind) own:set(at + 10, paint.at) own:set(at + 11, color % 2 ^ 32)
+	floats:set(at + 12, solid)
+end
+
+function Cards:write_floats(list)
+	--: is(list, List(Number))
+	local at = self.records:room(#list)
+	local floats = self.records.floats
+	for index, value in ipairs(list) do floats:set(at + index - 1, value) end
+	return at
+end
+
+-- Records of whole numbers and others: `whole` says which are whole.
+function Cards:write(list, whole)
+	--: is(list, List(Number))
+	--: is(whole, Map(Number, Boolean))
+	local at = self.records:room(#list)
+	local own, floats = self.records.own, self.records.floats
+	for index, value in ipairs(list) do
+		if whole[index] then own:set(at + index - 1, value % 2 ^ 32) else floats:set(at + index - 1, value) end
+	end
+	return at
+end
+
+-- A mask that lies at x, y.
+function Cards:mask_at(place, x, y)
+	--: is(place, Place)
+	--: is(x, Number); is(y, Number)
+	local at = self.records:room(6)
+	local own = self.records.own
+	own:set(at, x % 2 ^ 32) own:set(at + 1, y % 2 ^ 32) own:set(at + 2, place.x) own:set(at + 3, place.y) own:set(at + 4, place.w) own:set(at + 5, place.h)
+	return { kind = COVERS.mask, at = at }
+end
+--: is_function(Cards.mask_at, { Cards, Place, Number, Number }, { Kind })
+
+-- A source without a hole that the card calculates by itself; nil for others.
+function Cards:covered(source)
+	--: is(source, covers.Source)
+	local is = source.is
+	if is.kind == "box" then
+		local b, r = is.at, is.r
+		return { kind = COVERS.box, at = self:write_floats({ b.x0, b.y0, b.x1, b.y1, r.tlx, r.tly, r.trx, r.try, r.brx, r.bry, r.blx, r.bly }) }
+	elseif is.kind == "soft" and #is.slices <= interface.MOST_SLICES then
+		local list = { #is.slices, is.s }
+		--: is(list, List(Number))
+		for _, slice in ipairs(is.slices) do
+			local n = #list
+			list[n + 1], list[n + 2], list[n + 3], list[n + 4] = slice.top, slice.bottom, slice.x0, slice.x1
+		end
+		return { kind = COVERS.soft, at = self:write(list, { true }) }
+	end
+	return nil
+end
+--: is_function(Cards.covered, { Cards, covers.Source }, { Optional(Kind) })
+
+-- The whole pixels that something of a source is in.
+local function extent(source)
+	--: is(source, covers.Source)
+	local is = source.is
+	if is.kind == "hole" then return extent(is.source) end
+	return floor(is.at.x0), floor(is.at.y0), ceil(is.at.x1), ceil(is.at.y1)
+end
+--: is_function(extent, { covers.Source }, { Number, Number, Number, Number })
+
+-- Paints what a source covers of whole pixels x0 to y1, within the clip, with masks. Only its edges get one: most of what is large is covered evenly.
+function Target:masked(source, x0, y0, x1, y1, paint, color, solid, picture, behind)
+	--: is(source, covers.Source)
+	--: is(paint, Kind)
+	--: is(solid, Number); is(picture, Number); is(behind, Number)
+	local cards = self.cards
+	local out, across = cards.memory.Doubles(self.w), x1 - x0
+	local alpha = cards.memory.Bytes(BAND * across)
+	local froms, tos = {}, {}
+	--: is(froms, List(Number)); is(tos, List(Number))
+	-- What lies in columns a to b of the band, whose rows have something in froms to tos.
+	local function put(top, rows, a, b)
+		--: is(top, Number); is(rows, Number); is(a, Number); is(b, Number)
+		if a >= b then return end
+		local own = cards.memory.Bytes(rows * (b - a))
+		for row = 0, rows - 1 do
+			local from, to = max(a, froms[row + 1] or b), min(b, tos[row + 1] or a)
+			if from < to then own:copy(row * (b - a) + from - a, alpha, row * across + from - x0, to - from) end
+		end
+		local place = cards:put_mask(own, b - a, rows, false)
+		self:item(a, top, b, top + rows, cards:mask_at(place, a, top), NOTHING, false, paint, color, solid, place.page.id, picture, behind)
+	end
+	for top = y0, y1 - 1, BAND do
+		local rows = min(BAND, y1 - top)
+		-- From left to right something is in columns first to last, and middle to after are the same in all rows.
+		local first, last, middle, after, value = x1, x0, x0, x1, nil
+		--: is(value, Optional(Number))
+		for row = 0, rows - 1 do
+			local a, b, m0, m1, v = source:row(top + row, out, x0, x1)
+			a, b = max(a, x0), min(b, x1)
+			froms[row + 1], tos[row + 1] = a, b
+			first, last = min(first, a), max(last, b)
+			if a >= b then m0, m1, v = x0, x1, 0 end
+			middle, after = max(middle, m0), min(after, m1)
+			if value and value ~= v then after = middle end
+			value = v
+			local at = row * across - x0
+			for x = a, min(b, m0) - 1 do alpha:set(at + x, floor(out:get(x) * 255 + 0.5)) end
+			for x = max(a, m1), b - 1 do alpha:set(at + x, floor(out:get(x) * 255 + 0.5)) end
+			local even_from, even_to = max(a, m0), min(b, m1)
+			if even_from < even_to then alpha:fill(at + even_from, even_to - even_from, floor(v * 255 + 0.5)) end
+		end
+		if first < last then
+			middle, after = max(first, middle), min(last, after)
+			if value and after - middle >= BAND then
+				put(top, rows, first, middle)
+				if value > 0 then self:item(middle, top, after, top + rows, NOTHING, NOTHING, false, paint, color, solid * value, 0, picture, behind) end
+				put(top, rows, after, last)
+			else
+				put(top, rows, first, last)
+			end
+		end
+	end
+end
+
+-- Paints what a source covers.
+function Target:through(source, paint, color, solid, picture, behind)
+	--: is(source, covers.Source)
+	--: is(paint, Kind)
+	--: is(color, Number); is(solid, Number); is(picture, Number); is(behind, Number)
+	local a, b, c, d = extent(source)
+	local x0, y0, x1, y1 = max(a, self.x0), max(b, self.y0), min(c, self.x1), min(d, self.y1)
+	if x0 >= x1 or y0 >= y1 then return end
+	local is, cards = source.is, self.cards
+	if is.kind == "hole" then
+		local cover = cards:covered(is.source)
+		local hole = cover and cards:covered(is.hole)
+		if cover and hole then return self:item(x0, y0, x1, y1, cover, hole, is.nested, paint, color, solid, 0, picture, behind) end
+	else
+		local cover = cards:covered(source)
+		if cover then return self:item(x0, y0, x1, y1, cover, NOTHING, false, paint, color, solid, 0, picture, behind) end
+	end
+	self:masked(source, x0, y0, x1, y1, paint, color, solid, picture, behind)
+end
+
+local PLAIN = { kind = PAINTS.color, at = 0 }
+--: is(PLAIN, Kind)
+
+function Target:color(source, color)
+	--: is(source, covers.Source)
+	--: is(color, Number)
+	self:through(source, PLAIN, color, 1, 0, 0)
+end
+
+function Target:fill(x, y, w, h, color)
+	self:item(floor(x + 0.5), floor(y + 0.5), floor(x + w + 0.5), floor(y + h + 0.5), NOTHING, NOTHING, false, PLAIN, color, 1, 0, 0, 0)
+end
+
+local FRAME = { [7] = true, [8] = true }
+--: is(FRAME, Map(Number, Boolean))
+
+function Target:round_rect(x, y, w, h, r, fill, bw, border)
+	--: is(fill, Optional(Number))
+	--: is(border, Optional(Number))
+	local at = self.cards:write({ x, y, w, h, max(0, min(r, w / 2, h / 2)), border and bw or 0, fill or 0, border or 0 }, FRAME)
+	self:item(floor(x), floor(y), ceil(x + w), ceil(y + h), NOTHING, NOTHING, false, { kind = PAINTS.frame, at = at }, 0, 1, 0, 0, 0)
+end
+
+function Target:stroke(points, t, color)
+	--: is(points, List(Number))
+	local x0, y0, x1, y1, reach = huge, huge, -huge, -huge, t / 2 + 0.5
+	for index, value in ipairs(points) do
+		if index % 2 == 1 then x0, x1 = min(x0, value), max(x1, value) else y0, y1 = min(y0, value), max(y1, value) end
+	end
+	if x0 > x1 or y0 > y1 then return end
+	x0, y0, x1, y1 = max(self.x0, floor(x0 - reach)), max(self.y0, floor(y0 - reach)), min(self.x1, ceil(x1 + reach)), min(self.y1, ceil(y1 + reach))
+	if x0 >= x1 or y0 >= y1 then return end
+	local count, cards = floor(#points / 2), self.cards
+	if count <= interface.MOST_POINTS then
+		local list = { count, t }
+		--: is(list, List(Number))
+		for index = 1, 2 * count do list[index + 2] = points[index] or 0 end
+		local cover = { kind = COVERS.stroke, at = cards:write(list, { true }) }
+		--: is(cover, Kind)
+		self:item(x0, y0, x1, y1, cover, NOTHING, false, PLAIN, color, 1, 0, 0, 0)
+		return
+	end
+	-- Drawn in white over nothing, its alpha is what it covers.
+	local w, h, moved = x1 - x0, y1 - y0, {}
+	--: is(moved, List(Number))
+	for index, value in ipairs(points) do moved[index] = value - (index % 2 == 1 and x0 or y0) end
+	local s, alpha = raster.new(cards.memory, w, h), cards.memory.Bytes(w * h)
+	raster.stroke(s, moved, t, 0xffffffff)
+	for index = 0, w * h - 1 do alpha:set(index, s.px:get(index) % 256) end
+	local place = cards:put_mask(alpha, w, h, false)
+	self:item(x0, y0, x1, y1, cards:mask_at(place, x0, y0), NOTHING, false, PLAIN, color, 1, place.page.id, 0, 0)
+end
+
+function Target:mask(image, x, y, color)
+	--: is(image, outlines.Image)
+	--: is(x, Number); is(y, Number); is(color, Number)
+	local alpha, w, h = image.alpha, image.w, image.h
+	if not alpha or w == 0 or h == 0 then return end
+	local place = self.cards:put_mask(alpha, w, h, true)
+	self:item(x, y, x + w, y + h, self.cards:mask_at(place, x, y), NOTHING, false, PLAIN, color, 1, place.page.id, 0, 0)
+end
+
+local PICTURE = { [7] = true, [8] = true, [9] = true, [10] = true, [11] = true, [27] = true }
+--: is(PICTURE, Map(Number, Boolean))
+
+-- Paints.laid as records.
+function Cards:laid(laid)
+	--: is(laid, paints.Laid)
+	local by, image = laid.by, laid.image
+	local place = self:put_picture(image.px, image.w, image.h)
+	local list = { by.a, by.b, by.c, by.d, by.e, by.f, laid.again and 1 or 0, place.x, place.y, image.w }
+	--: is(list, List(Number))
+	for _, pieces in ipairs({ laid.across, laid.down }) do
+		list[#list + 1] = #pieces
+		for index = 1, interface.PIECES do
+			local p, n = pieces[index], #list
+			if p then
+				list[n + 1], list[n + 2], list[n + 3], list[n + 4], list[n + 5] = p.p0, p.p1, p.u0, p.u1, p.times
+			else
+				list[n + 1], list[n + 2], list[n + 3], list[n + 4], list[n + 5] = 0, 1, 0, 1, 1
+			end
+		end
+	end
+	return { kind = PAINTS.picture, at = self:write(list, PICTURE) }, place.page.id
+end
+--: is_function(Cards.laid, { Cards, paints.Laid }, { Kind, Number })
+
+function Target:image(px, w, h, x, y)
+	--: is(px, Pixels)
+	--: is(w, Number); is(h, Number); is(x, Number); is(y, Number)
+	if w <= 0 or h <= 0 or max(x, self.x0) >= min(x + w, self.x1) or max(y, self.y0) >= min(y + h, self.y1) then return end
+	local laid = { kind = "picture", by = { a = 1, b = 0, c = 0, d = 1, e = -x, f = -y }, image = { px = px, w = w, h = h },
+		across = { { p0 = 0, p1 = w, u0 = 0, u1 = w, times = 1 } }, down = { { p0 = 0, p1 = h, u0 = 0, u1 = h, times = 1 } }, again = false }
+	--: is(laid, paints.Laid)
+	local paint, page = self.cards:laid(laid)
+	self:item(x, y, x + w, y + h, NOTHING, NOTHING, false, paint, 0, 1, 0, page, 0)
+end
+
+-- Where a gradient's colors lie.
+function Cards:colors(t)
+	--: is(t, paints.Table)
+	local known = self.tables[t]
+	if known then return known end
+	local at = self.records:room(t.size)
+	self.records.own:copy(at, t.colors, 0, t.size)
+	self.tables[t] = at
+	return at
+end
+--: is_function(Cards.colors, { Cards, paints.Table }, { Number })
+
+local LINEAR, CIRCLES = { true, true, [10] = true }, { true, true, [13] = true }
+--: is(LINEAR, Map(Number, Boolean)); is(CIRCLES, Map(Number, Boolean))
+
+function Cards:weights(taps)
+	--: is(taps, scalings.Taps)
+	local known = self.taps[taps]
+	if known then return known end
+	local size = taps.weights:size()
+	local at = self.records:room(size)
+	self.records.floats:copy(at, taps.weights, 0, size)
+	self.taps[taps] = at
+	return at
+end
+--: is_function(Cards.weights, { Cards, scalings.Taps }, { Number })
+
+local SCALED = { [14] = true, [15] = true, [16] = true, [17] = true, [18] = true, [19] = true, [20] = true, [21] = true, [22] = true, [23] = true }
+--: is(SCALED, Map(Number, Boolean))
+-- Further than any picture goes. What Vulkan does with infinity is up to the card.
+local FAR = 1e30
+
+-- Each pixel belongs to only one of the pieces, by its middle, so all are cut by the same cover.
+function Target:scaled(source, plan)
+	--: is(source, covers.Source)
+	--: is(plan, scaled.Plan)
+	local cards, by, scene = self.cards, plan.by, self.scene
+	if scene and plan.stands_in then scene.stands_in = true end
+	local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
+	-- From somewhere near, as floats have 24 bits.
+	local left, top = floor(by.a * x0 + by.c * y0 + by.e), floor(by.b * x0 + by.d * y0 + by.f)
+	for _, piece in ipairs(plan.pieces) do
+		self:clip(max(x0, piece.a), max(y0, piece.b), min(x1, piece.c), min(y1, piece.d))
+		if self.x0 < self.x1 and self.y0 < self.y1 then
+			local image, across, down = piece.image, piece.across, piece.down
+			local place = cards:put_picture(image.px, image.w, image.h)
+			local list = { by.a, by.b, by.c, by.d, by.e - left, by.f - top, max(-FAR, piece.x0 - left), max(-FAR, piece.y0 - top), min(FAR, piece.x1 - left), min(FAR, piece.y1 - top),
+				piece.x - left, piece.y - top, piece.size, place.x, place.y, image.w, image.h, cards:weights(across), across.count, across.first, cards:weights(down), down.count, down.first }
+			--: is(list, List(Number))
+			self:through(source, { kind = PAINTS.scaled, at = cards:write(list, SCALED) }, 0, 1, place.page.id, 0)
+		end
+	end
+	self:clip(x0, y0, x1, y1)
+end
+
+function Target:paint(source, paint, by)
+	--: is(source, covers.Source)
+	--: is(paint, paints.Paint)
+	--: is(by, Affine)
+	local cards = self.cards
+	local scene = self.scene
+	if scene and paint.kind == "steps" then
+		local noted = paint.of.changes
+		scene.looked[noted] = noted.version
+	else
+		-- Nothing else changes by itself.
+	end
+	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = self.all_x0, top = self.all_y0, right = self.all_x1, bottom = self.all_y1,
+		is_going_on = self.is_going_on, is_bending = self.is_bending, later = nil }
+	--: is(where, scaled.Where)
+	local plan = cards.paints:plan(paint, by, where)
+	if not plan then return end
+	if plan.kind == "scaled" then return self:scaled(source, plan) end
+	if plan.kind == "picture" then
+		local own, page = cards:laid(plan)
+		self:through(source, own, 0, 1, page, 0)
+		return
+	end
+	local t = plan.t
+	local list = { cards:colors(t), t.size, t.count, t.lo, t.first, t.last }
+	--: is(list, List(Number))
+	local kind = PAINTS.linear
+	if plan.kind == "linear" then
+		list[7], list[8], list[9], list[10] = plan.from, plan.dx, plan.dy, plan.repeats and 1 or 0
+	else
+		local b = plan.by
+		list[7], list[8], list[9], list[10], list[11], list[12] = b.a, b.b, b.c, b.d, b.e, b.f
+		if plan.kind == "radial" then
+			kind, list[13] = PAINTS.radial, plan.repeats and 1 or 0
+		else
+			kind, list[13] = PAINTS.conic, plan.angle
+		end
+	end
+	self:through(source, { kind = kind, at = cards:write(list, plan.kind == "linear" and LINEAR or plan.kind == "radial" and CIRCLES or { true, true }) }, 0, 1, 0, 0)
+end
+
+-- Groups ----------------------------------------------------------------------------------------------------------------
+
+local WHOLE = { true, true, true, true, true }
+--: is(WHOLE, Map(Number, Boolean))
+
+function Target:whole(as, contents)
+	--: is(as, As)
+	--: is(contents, Function({ Painter }, {}))
+	local source, cards = as.source, self.cards
+	local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
+	if source then
+		local a, b, c, d = extent(source)
+		x0, y0, x1, y1 = max(x0, a), max(y0, b), min(x1, c), min(y1, d)
+		if x0 >= x1 or y0 >= y1 then return end
+	end
+	local e, f, g, h = self.x0, self.y0, self.x1, self.y1
+	self:clip(x0, y0, x1, y1)
+	local w, high = x1 - x0, y1 - y0
+	local id = cards:new_id()
+	local layer, scene = new_target(cards, id, x0, y0, w, high, x0, y0, self.w, self.cover), self.scene
+	layer.scene, layer.is_going_on, layer.is_bending = scene, self.is_going_on, self.is_bending
+	layer.all_x0, layer.all_y0, layer.all_x1, layer.all_y1 = self.all_x0, self.all_y0, self.all_x1, self.all_y1
+	-- What is there now, and is put into another picture.
+	local function copy(into)
+		--: is(into, Number)
+		orders.code.copy(cards.steps, self.id, into, x0 - self.into_x, y0 - self.into_y, w, high, 0, 0)
+	end
+	if as.open then
+		self:close()
+		orders.code.picture(cards.before, id, "color", w, high)
+		copy(id)
+		layer.is_new = false
+	end
+	contents(layer)
+	if #layer.draws > 0 or layer.count > 0 or not layer.is_new then
+		if not as.open then orders.code.picture(cards.before, id, "color", w, high) end
+		if scene then scene.layers[#scene.layers + 1] = id else cards.gone[#cards.gone + 1] = id end
+		layer:close()
+		local list, behind, kind = { x0, y0 }, 0, PAINTS.layer
+		--: is(list, List(Number))
+		if as.open or as.blend ~= "normal" then
+			self:close()
+			behind = cards:new_id()
+			orders.code.picture(cards.before, behind, "color", w, high)
+			cards.gone[#cards.gone + 1] = behind
+			copy(behind)
+			list[3], list[4], list[5], kind = x0, y0, MODES[as.open and "mixed" or as.blend] or 0, PAINTS.blended
+		end
+		local paint = { kind = kind, at = cards:write(list, WHOLE) }
+		--: is(paint, Kind)
+		if source then
+			self:through(source, paint, 0, as.solid, id, behind)
+		else
+			self:item(x0, y0, x1, y1, NOTHING, NOTHING, false, paint, 0, as.solid, 0, id, behind)
+		end
+	end
+	self:clip(e, f, g, h)
+end
+
+-- Movable groups --------------------------------------------------------------------------------------------------------
+
+local function zoom_of(map)
+	--: is(map, Affine)
+	return math.sqrt(math.abs(map.a * map.d - map.b * map.c))
+end
+
+-- What is at `from` lies by how many whole pixels elsewhere at `to`; nil if there's more to it.
+local function whole_step(from, to)
+	--: is(from, painters.Place); is(to, painters.Place)
+	local a, b, near = from.by, to.by, 1e-6
+	if (from.snap == nil) ~= (to.snap == nil) or a.a ~= b.a or a.b ~= b.b or a.c ~= b.c or a.d ~= b.d then return nil, 0 end
+	local x, y = floor(b.e - a.e + 0.5), floor(b.f - a.f + 0.5)
+	if math.abs(b.e - a.e - x) > near or math.abs(b.f - a.f - y) > near then return nil, 0 end
+	return x, y
+end
+--: is_function(whole_step, { painters.Place, painters.Place }, { Optional(Number), Number })
+
+function Cards:drop_scene(scene)
+	--: is(scene, Scene)
+	for _, id in ipairs(scene.layers) do self.gone[#self.gone + 1] = id end
+	for _, piece in ipairs(scene.pieces) do self.gone[#self.gone + 1] = piece.id end
+end
+
+function Cards:drop_pending(movable)
+	--: is(movable, movables.Movable)
+	local one = self.pending[movable]
+	if not one then return end
+	self.pending[movable] = nil
+	for _, scene in pairs(one.made) do self:drop_scene(scene) end
+end
+
+-- What of a scene is still as it was drawn.
+function Cards:holds(scene)
+	--: is(scene, Scene)
+	if scene.epoch ~= self.epoch then return false end
+	for nested, count in pairs(scene.nested) do
+		if nested.count ~= count then return false end
+	end
+	for looked, version in pairs(scene.looked) do
+		if looked.version ~= version then return false end
+	end
+	return true
+end
+
+-- All rows as one scene, or nil if one isn't there yet or something has changed since.
+function Cards:whole_scene(one)
+	--: is(one, Pending)
+	local pieces, layers, nested, looked, stands_in = {}, {}, {}, {}, false
+	--: is(pieces, List(Piece)); is(layers, List(Number)); is(nested, Map(movables.Movable, Number)); is(looked, Map(changes.Changes, Number))
+	for index = 1, one.count do
+		local scene = one.made[index]
+		if not scene or not self:holds(scene) then return nil end
+		for _, piece in ipairs(scene.pieces) do pieces[#pieces + 1] = piece end
+		for _, id in ipairs(scene.layers) do layers[#layers + 1] = id end
+		for key, count in pairs(scene.nested) do nested[key] = count end
+		for key, version in pairs(scene.looked) do looked[key] = version end
+		stands_in = stands_in or scene.stands_in
+	end
+	local scene = { pieces = pieces, what = one.what, place = one.place, x0 = one.x0, y0 = one.y0, x1 = one.x1, y1 = one.y1, layers = layers, nested = nested, looked = looked,
+		stands_in = stands_in, is_moving = false, epoch = self.epoch, used = self.order }
+	--: is(scene, Scene)
+	return scene
+end
+--: is_function(Cards.whole_scene, { Cards, Pending }, { Optional(Scene) })
+
+-- Writes down what lies in x0 to y1 of the group, at place. top, bottom: only these rows of pixels, or nil
+function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
+	--: is(what, painters.What); is(place, painters.Place)
+	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: is(top, Optional(Number)); is(bottom, Optional(Number))
+	--: is(contents, painters.Contents)
+	local piece = { id = self:new_id(), items = 0, draws = {} }
+	--: is(piece, Piece)
+	local scene = { pieces = { piece }, what = what, place = place, x0 = x0, y0 = y0, x1 = x1, y1 = y1, layers = {}, nested = {}, looked = {}, stands_in = false, is_moving = false, epoch = self.epoch,
+		used = self.order }
+	--: is(scene, Scene)
+	local a, b, c, d = shapes.around(place.by, x0, y0, x1, y1)
+	a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
+	if top and bottom then b, d = max(b, top), max(min(d, bottom), max(b, top)) end
+	local words, records, items, tables, taps = self.words, self.records, self.items, self.tables, self.taps
+	self.records, self.items, self.tables, self.taps = new_words(self.memory, 4096), new_words(self.memory, 256 * ITEM), weak_map(), weak_map()
+	local own, own_items = self.records, self.items
+	local target = new_target(self, 0, a, b, c - a, d - b, a, b, c - a, self:cover_for(c - a))
+	target.scene = scene
+	contents(target, place)
+	target:end_draw()
+	self.records, self.items, self.tables, self.taps = records, items, tables, taps
+	piece.draws, piece.items = target.draws, own.count
+	local count = own.count + own_items.count
+	if count == 0 then count = 1 end
+	local at = words:room(count)
+	words.own:copy(at, own.own, 0, own.count)
+	words.own:copy(at + own.count, own_items.own, 0, own_items.count)
+	orders.code.records(self.before, piece.id, at, count)
+	-- Its groups were drawn with items whose beginning wasn't known then.
+	for index, value in ipairs(self.steps) do
+		if value == -piece.id - 0.5 then self.steps[index] = piece.items end
+	end
+	return scene
+end
+--: is_function(Cards.new_scene, { Cards, painters.What, painters.Place, Number, Number, Number, Number, Optional(Number), Optional(Number), painters.Contents }, { Scene })
+
+-- Whether what a movable group showed while it moved is seen for now, as what it is at rest isn't drawn yet. Then that is asked for.
+function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)
+	--: is(movable, movables.Movable); is(what, painters.What); is(old, Scene); is(rest, painters.Place)
+	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: is(contents, painters.Contents)
+	local cards, later, inverse = self.cards, self.later, shapes.inverse(rest.by)
+	if not later or not old.is_moving or not inverse or not cards:holds(old) then return false end
+	local one = cards.pending[movable]
+	if not one or one.what ~= what then
+		cards:drop_pending(movable)
+		-- All that is seen of it, and not only what is drawn now.
+		local a, b, c, d = shapes.around(inverse, self.all_x0 - 1, self.all_y0 - 1, self.all_x1 + 1, self.all_y1 + 1)
+		a, b, c, d = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
+		if a >= c or b >= d or a < old.x0 or b < old.y0 or c > old.x1 or d > old.y1 then return false end
+		local _, top, _, bottom = shapes.around(rest.by, a, b, c, d)
+		top, bottom = floor(top) - 1, ceil(bottom) + 1
+		local new = { what = what, place = rest, x0 = a, y0 = b, x1 = c, y1 = d, top = top, count = ceil((bottom - top) / ROWS), made = {}, used = cards.order }
+		--: is(new, Pending)
+		one = new
+		cards.pending[movable] = new
+	end
+	one.used = cards.order
+	local asked = one
+	for index = 1, one.count do
+		local before = one.made[index]
+		if before and not cards:holds(before) then
+			cards:drop_scene(before)
+			one.made[index] = nil
+		end
+		if not one.made[index] then
+			local top = one.top + (index - 1) * ROWS
+			local rows = { x0 = self.all_x0, y0 = top, x1 = self.all_x1, y1 = top + ROWS, make = function()
+				if cards.pending[movable] ~= asked or asked.made[index] or movable.is_going_on then return end
+				asked.made[index] = cards:new_scene(what, asked.place, asked.x0, asked.y0, asked.x1, asked.y1, top, top + ROWS, contents)
+			end }
+			--: is(rows, scaled.Later)
+			later[#later + 1] = rows
+		end
+	end
+	return true
+end
+
+function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
+	--: is(movable, movables.Movable)
+	--: is(what, painters.What)
+	--: is(now, Affine)
+	--: is(rest, Optional(painters.Place))
+	--: is(contents, painters.Contents)
+	local cards, outer = self.cards, self.scene
+	if outer then
+		-- Only one of them stays as it is while it moves.
+		outer.nested[movable] = movable.count
+		local place = rest or { by = now, snap = nil }
+		--: is(place, painters.Place)
+		return contents(self, place)
+	end
+	local inverse = shapes.inverse(now)
+	if not inverse or self.x0 >= self.x1 or self.y0 >= self.y1 then return end
+	local a, b, c, d = shapes.around(inverse, self.x0 - 1, self.y0 - 1, self.x1 + 1, self.y1 + 1)
+	local s0, t0, s1, t1 = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
+	if s0 >= s1 or t0 >= t1 then return end
+	local list, scene, where = cards.scenes[movable] or {}, nil, 0
+	--: is(list, List(Scene)); is(scene, Optional(Scene))
+	cards.scenes[movable] = list
+	for index, one in ipairs(list) do
+		if one.what == what then scene, where = one, index end
+	end
+	-- What it is at rest is there row by row: it takes the place of the other once it's whole.
+	local pending = cards.pending[movable]
+	if pending and pending.what == what then
+		local new = rest and whole_step(pending.place, rest) and cards:whole_scene(pending)
+		if new and scene then
+			cards:drop_scene(scene)
+			list[where], scene, cards.pending[movable] = new, new, nil
+		elseif not rest or not whole_step(pending.place, rest) then
+			cards:drop_pending(movable)
+		end
+	end
+	local zoom, old = zoom_of(now), scene
+	local is_there, step_x, step_y = false, nil, 0
+	--: is(step_x, Optional(Number))
+	if old then
+		is_there = cards:holds(old)
+		if not movable.is_bending then is_there = is_there and not old.stands_in end
+		if rest then
+			step_x, step_y = whole_step(old.place, rest)
+			is_there = is_there and step_x ~= nil
+		else
+			local times = zoom / zoom_of(old.place.by)
+			is_there = is_there and times <= ZOOM and times >= 1 / ZOOM
+		end
+	end
+	if rest and old and not is_there and self:waits(movable, what, old, rest, x0, y0, x1, y1, contents) then
+		rest = nil
+	elseif not old or not is_there or s0 < old.x0 or t0 < old.y0 or s1 > old.x1 or t1 > old.y1 then
+		local place = rest
+		--: is(place, Optional(painters.Place))
+		if rest then
+			-- One frame can draw it for several rectangles.
+			if old and is_there then
+				s0, t0, s1, t1, place = min(s0, old.x0), min(t0, old.y0), max(s1, old.x1), max(t1, old.y1), old.place
+			end
+		else
+			local more_x, more_y = MARGIN * (c - a), MARGIN * (d - b)
+			s0, t0, s1, t1 = max(s0 - more_x, x0), max(t0 - more_y, y0), min(s1 + more_x, x1), min(t1 + more_y, y1)
+			-- Upright, with letters as they are there anyway, and near the origin. If it's as large as before, all lies on the same part of a pixel.
+			local snap = old and is_there and old.place.snap
+			local e, f = 0, 0
+			if snap then zoom, e, f = snap.scale, snap.ox * snap.scale % 1, snap.oy * snap.scale % 1 end
+			place = shapes.place((e - floor(zoom * s0)) / zoom, (f - floor(zoom * t0)) / zoom, zoom)
+		end
+		if not place then return end
+		local new = cards:new_scene(what, place, s0, t0, s1, t1, nil, nil, contents)
+		cards:drop_pending(movable)
+		if old then cards:drop_scene(old) else where = #list + 1 end
+		list[where], scene = new, new
+		if rest then step_x, step_y = whole_step(place, rest) end
+	end
+	if not scene then return end
+	scene.used, scene.is_moving = cards.order, not rest
+	self:end_draw()
+	local forth, unit = AS_IT_IS, 0
+	if rest then
+		local step = { a = 1, b = 0, c = 0, d = 1, e = step_x or 0, f = step_y }
+		--: is(step, Affine)
+		forth = step
+	else
+		local out = shapes.inverse(scene.place.by)
+		if not out then return end
+		forth, unit = shapes.times(now, out), zoom_of(scene.place.by) / zoom_of(now)
+	end
+	local back = shapes.inverse(forth)
+	if not back then return end
+	local draws = self.draws
+	for _, piece in ipairs(scene.pieces) do
+		local map = #piece.draws > 0 and self:map(piece.id, piece.items, forth, back, unit) or 0
+		for index, value in ipairs(piece.draws) do
+			local field = index % FIELDS
+			if field == 4 then
+				local own = cards.large[value]
+				if own then own.used = cards.order end
+			end
+			draws[#draws + 1] = field == 0 and map or value
+		end
+	end
+end
+
+--: extends(Target, Painter)
+
+return M

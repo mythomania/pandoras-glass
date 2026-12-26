@@ -33,8 +33,9 @@ local M = {}
 -- that a page can do it by itself; the dialog belongs to the first button that opens it, and gives the focus back to that.
 --: Button = { kind = "button", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), picture = Optional(String), press = Optional(Function({}, {})), off = Optional(Boolean), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })), opens = Optional(String), closes = Optional(String) }
 -- Its editor says whether it is of one line or several. done(how): "enter" (only of one line), "escape", or "left" when the
--- focus goes elsewhere.
---: Field = { kind = "field", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, field = fields.Field, search = Optional(Boolean), done = Optional(Function({ String }, {})) }
+-- focus goes elsewhere. letters: "fixed", or the name of a family of fonts, if it isn't written in those of everything else (ui.elements' Person);
+-- tab: how many spaces a tab goes at most, 8 if nothing is said; colors: for what its coloring finds, if not ui.code_colors'.
+--: Field = { kind = "field", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, field = fields.Field, letters = Optional(String), tab = Optional(Number), colors = Optional(Map(String, Number)), search = Optional(Boolean), done = Optional(Function({ String }, {})) }
 -- checked: "true", "false", or "mixed" when it stands for several that differ; set is given what it is to be.
 --: Check = { kind = "check", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, checked = String, set = Function({ Boolean }, {}), off = Optional(Boolean) }
 -- One of those in source. A list that opens, or if its rule has `spread`, all of them beside a button each, which then look

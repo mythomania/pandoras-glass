@@ -1,4 +1,4 @@
--- Made by tools/claims/keep.lua from the headers and claims of rows 3: the types of all that can be
+-- Made by tools/claims/keep.lua from the headers and claims of rows 4: the types of all that can be
 -- called, and of its constants, for the type checker. Why another function can't be called says
 --   bin/luajit tools/claims/keep.lua why rows <function>...
 --
@@ -25,6 +25,7 @@ local memory = require("bind.memory")
 --: 	rows_end = Function({ rows_query }, {}),
 --: 	rows_next = Function({ rows_query, Bytes }, { Optional(Number), Optional(Number) }),
 --: 	rows_open = Function({ String }, { Optional(rows_db) }),
+--: 	rows_open_to_read = Function({ String }, { Optional(rows_db) }),
 --: 	rows_prepare = Function({ rows_db, String }, { Optional(rows_query) }),
 --: 	rows_stop = Function({ rows_query }, {}),
 --: 	rows_version = Function({}, { Optional(String) }),

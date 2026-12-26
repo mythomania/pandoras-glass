@@ -38,6 +38,7 @@ local ROLES = {
 	button = { number = 43, name = "button" }, checkbox = { number = 7, name = "check box" },
 	columnheader = { number = 57, name = "table column header" }, combobox = { number = 11, name = "combo box" }, dialog = { number = 16, name = "dialog" },
 	cell = { number = 56, name = "table cell" }, grid = { number = 55, name = "table" },
+	treegrid = { number = 66, name = "tree table" },
 	gridcell = { number = 56, name = "table cell" }, row = { number = 90, name = "table row" },
 	table = { number = 55, name = "table" }, group = { number = 39, name = "panel" }, heading = { number = 83, name = "heading" }, img = { number = 27, name = "image" },
 	listbox = { number = 98, name = "list box" }, menu = { number = 33, name = "menu" },
@@ -130,7 +131,7 @@ end
 
 local function is_table(is)
 	--: is(is, controls.Is)
-	return is.role == "grid" or is.role == "table"
+	return is.role == "grid" or is.role == "treegrid" or is.role == "table"
 end
 
 local function is_cell(is)
@@ -392,6 +393,8 @@ local ACCESSIBLE = {
 			local above, index = o.window.meaning:parent(o.id)
 			local about = above and o.window.meaning:about(above)
 			attributes.posinset, attributes.setsize = tostring(index), tostring(about and about.count or 0)
+			local level = o.about.is.level
+			if level then attributes.level, attributes.posinset, attributes.setsize = tostring(level.level), tostring(level.index), tostring(level.count) end
 		-- Orca reads every item of a list to count them, unless this says it.
 		elseif o.about.many then attributes.setsize = tostring(o.about.count) end
 		return answered("a{ss}", { pairs_of(attributes) })
@@ -684,6 +687,12 @@ local function cell_at(o, row, column)
 	--: is(o, Object)
 	--: is(row, Number)
 	--: is(column, Number)
+	-- Those that a table draws itself are its children.
+	if o.about.is.cells then
+		local count = columns_of(o)
+		if row < 0 or column < 0 or column >= count then return nil end
+		return (o.window.meaning:child(o.id, row * count + column + 1))
+	end
 	local id = o.window.meaning:child(o.id, row + 1)
 	return id and cells_in(o, id)[column + 1]
 end
@@ -695,6 +704,12 @@ local function place_in_table(o)
 	local meaning = o.window.meaning
 	local row = meaning:parent(o.id)
 	if not row then return nil, -1, -1 end
+	local own, place = o.window.meaning:about(row)
+	if own and own.is.cells then
+		local count = #(own.is.columns or {})
+		local _, place = meaning:parent(o.id)
+		return row, floor((place - 1) / max(1, count)), (place - 1) % max(1, count)
+	end
 	local above, index = meaning:parent(row)
 	for i, id in ipairs(cells_in(o, row)) do
 		if id == o.id then return above, index - 1, i - 1 end
@@ -823,7 +838,9 @@ local function property(self, o, interface, name)
 	elseif interface == "Selection" and is.choice then
 		if name == "NSelectedChildren" then return { "i", v.number(#chosen_in(o)) } end
 	elseif interface == "Table" and is_table(is) then
-		if name == "NRows" then return { "i", v.number(o.about.count) }
+		if name == "NRows" then
+			local cells = is.cells
+			return { "i", v.number(cells and (cells.count_rows() or -1) or o.about.count) }
 		elseif name == "NColumns" then return { "i", v.number(columns_of(o)) }
 		elseif name == "NSelectedRows" then return { "i", v.number(is.choice and #chosen_in(o) or 0) }
 		elseif name == "NSelectedColumns" then return { "i", v.number(0) }

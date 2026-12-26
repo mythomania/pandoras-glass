@@ -9,12 +9,16 @@
 -- two of its operations: a shape filled with a paint, and a group, another list that
 -- is turned, cut, let through or blended as a whole.
 local blends = require("draw.blend")
+local boxes = require("draw.boxes")
 local fonts = require("text.fonts")
 local outlines = require("text.outline")
 local images = require("text.glyphs")
 local layouts = require("text.layout")
+local on_processor = require("draw.on_processor")
+local painters = require("draw.painter")
 local raster = require("draw.raster")
 local harfbuzz = require("text.harfbuzz")
+local movables = require("draw.movable")
 local paints = require("draw.paint")
 local shapes = require("draw.shape")
 
@@ -26,6 +30,7 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: extends(layouts.Layout, Sized)
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
 --: Over = { color = Number, rects = List(Rect) }
+--: local Colored = layouts.Colored
 --: local Glyphs = images.M
 -- What is drawn, each within x0, y0, x1, y1.
 --: Fill = { kind = "fill", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, color = Number }
@@ -35,16 +40,20 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 -- What is around letters, so that they can be read over anything: wide: how far it goes, in parts of their size.
 --: Halo = { color = Number, wide = Number }
 -- size: its layout's.
---: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Drawn, x = Number, y = Number, color = Number, over = Optional(Over), halo = Optional(Halo) }
+--: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Drawn, x = Number, y = Number, color = Number, over = Optional(Over), colors = Optional(List(Colored)), halo = Optional(Halo) }
 --: Picture = { kind = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = raster.Image, x = Number, y = Number }
 --: local Affine = harfbuzz.Affine
+--: local Painter = painters.Painter
 --: Paint = OneOf(Number, paints.Paint)
 --: Shape = { kind = "shape", x0 = Number, y0 = Number, x1 = Number, y1 = Number, shape = shapes.Shape, paint = Paint }
--- map: nil: as it is.
---: Group = { kind = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, list = List(Op), alone = Boolean, map = Optional(Affine), solid = Number, blend = String, cut = Optional(shapes.Shape) }
+-- map: nil: as it is. movable: x0 and so on are only what it can't leave.
+--: Group = { kind = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, own = Contents, blends = Boolean, is_open = Boolean, x = Number, y = Number, map = Optional(Affine), movable = Optional(movables.Movable), solid = Number, blend = String, cut = Optional(shapes.Shape), what = painters.What }
 --: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group)
+--: extends(Fill, boxes.Box); extends(RoundRect, boxes.Box); extends(Stroke, boxes.Box); extends(Text, boxes.Box); extends(TextLine, boxes.Box); extends(Picture, boxes.Box); extends(Shape, boxes.Box); extends(Group, boxes.Box)
+-- What is in a list, for all that it's in. is_closed: nothing comes to it any more. what: for painters that keep what they drew of it. tree: of the ops, once there are many.
+--: Contents = { ops = List(Op), x0 = Number, y0 = Number, x1 = Number, y1 = Number, is_closed = Boolean, what = painters.What, tree = Optional(boxes.Tree) }
 -- What of a group is other than its list: map: { a, b, c, d, e, f }, as CSS's matrix() has it.
---: As = { map = Optional(List(Number)), solid = Optional(Number), blend = Optional(String), cut = Optional(shapes.Shape) }
+--: As = { at = Optional(List(Number)), within = Optional(Rect), map = Optional(List(Number)), movable = Optional(movables.Movable), solid = Optional(Number), blend = Optional(String), cut = Optional(shapes.Shape) }
 
 local M = {}
 
@@ -53,13 +62,24 @@ local M = {}
 local pictures = weak_map()
 --: is(pictures, Map(outlines.Image, paints.Image))
 
+-- Further than any screen goes, in case nothing says how far something can be.
+local FAR = 1e7
+-- With so many, a list gets a tree.
+local MANY = 48
+
+local function nothing()
+	local ops = {}
+	--: is(ops, List(Op))
+	return { ops = ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, is_closed = false, what = { is = "what" }, tree = nil }
+end
+--: is_function(nothing, {}, { Contents })
+
 local DisplayList = {}
 DisplayList.__index = DisplayList
 
 function M.new()
-	local ops = {}
-	--: is(ops, List(Op))
-	return setmetatable({ ops = ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, blends = false }, DisplayList)
+	local contents = nothing()
+	return setmetatable({ contents = contents, ops = contents.ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, blends = false }, DisplayList)
 end
 
 -- The two ends of a gradient at an angle (clockwise, 0 upward) through a box, as CSS
@@ -79,13 +99,24 @@ function M.turned(x, y, angle, across, down)
 	return { a, b, e, d, x - a * x - e * y, y - b * x - d * y }
 end
 
+-- What it was in stays as it is.
 function DisplayList:clear()
-	self.ops, self.x0, self.y0, self.x1, self.y1, self.blends = {}, huge, huge, -huge, -huge, false
+	local contents = nothing()
+	self.contents, self.ops, self.x0, self.y0, self.x1, self.y1, self.blends = contents, contents.ops, huge, huge, -huge, -huge, false
 end
+
+local function close(self)
+	--: is(self, DisplayList)
+	local own = self.contents
+	if not own.is_closed then own.is_closed, own.x0, own.y0, own.x1, own.y1 = true, self.x0, self.y0, self.x1, self.y1 end
+	return own
+end
+--: is_function(close, { DisplayList }, { Contents })
 
 local function add(self, op)
 	--: is(self, DisplayList)
 	--: is(op, Op)
+	if self.contents.is_closed then error("a list that was drawn or is in another one can't be added to", 0) end
 	self.ops[#self.ops + 1] = op
 	self.x0, self.y0 = min(self.x0, op.x0), min(self.y0, op.y0)
 	self.x1, self.y1 = max(self.x1, op.x1), max(self.y1, op.y1)
@@ -147,15 +178,19 @@ end
 
 -- One line of a text layout with its origin (line.x, line.top in the
 -- layout) at (x, y); over as for text, its rectangles relative to (x, y).
-function DisplayList:text_line(layout, line, x, y, color, over, halo)
+-- colors: stretches of it that have another color, in the order of the text,
+-- none in another. A glyph has the color of the place that its cluster begins
+-- at. What over covers is in the color of that all the same.
+function DisplayList:text_line(layout, line, x, y, color, over, colors, halo)
 	--: is(layout, Sized)
 	--: is(line, layouts.Drawn)
 	--: is(over, Optional(Over))
+	--: is(colors, Optional(List(Colored)))
 	--: is(halo, Optional(Halo))
 	local ink, more = layouts.line_ink(line, layout.size), beyond(halo, layout.size)
 	if ink.x0 > ink.x1 then return end
 	add(self, { kind = "line", x0 = x + ink.x0 - more, y0 = y + ink.y0 - more, x1 = x + ink.x1 + more, y1 = y + ink.y1 + more,
-		size = layout.size, line = line, x = x, y = y, color = color, over = over, halo = halo })
+		size = layout.size, line = line, x = x, y = y, color = color, over = over, colors = colors, halo = halo })
 end
 
 -- An image { px, w, h } of premultiplied pixels drawn one image pixel per
@@ -175,20 +210,34 @@ function DisplayList:shape(shape, paint)
 end
 
 -- What list has so far, as a whole:
+--   at     { x, y }: with its origin there. Unlike with a map, its boxes are
+--          still fitted to whole pixels
+--   within { x, y, w, h }: only what is in this box
 --   map    moved, turned, scaled or skewed: { a, b, c, d, e, f }, x to
 --          a x + c y + e and y to b x + d y + f
---   cut    only what a shape covers, before map
+--   movable: the same, but it can change (draw.movable): then what shows the
+--          list has to be told. How far it can come is up to a group around it
+--   cut    only what a shape covers, before all these
 --   solid  let through: from 0, not to be seen, to 1
 --   blend  mixed with what is behind it as CSS's mix-blend-mode does: "multiply",
 --          "screen", "overlay", "darken", "lighten", "color_dodge",
 --          "color_burn", "hard_light", "soft_light", "difference",
 --          "exclusion", "hue", "saturation", "color" or "luminosity"
--- What is blended within a group is so with what is behind it in that group only. list may be
--- replayed by itself and be in several groups.
+-- What is blended within a group is so with what is behind it in that group only, unless
+-- the group has nothing but at and within. list may be
+-- drawn by itself and be in several groups, but nothing can be added to it any more.
 function DisplayList:group(list, as)
 	--: is(list, DisplayList)
 	--: is(as, As)
+	local within, at, movable = as.within, as.at, as.movable
 	local solid, blend, cut, m = min(1, as.solid or 1), as.blend or "normal", as.cut, as.map
+	local is_open = not (cut or m or movable) and solid >= 1 and blend == "normal"
+	if within then
+		if cut then error("a group has a cut or a box to be within", 0) end
+		local box = { x = within.x, y = within.y, w = within.w, h = within.h }
+		--: is(box, shapes.Shape)
+		cut = box
+	end
 	if blend ~= "normal" and not blends.separable[blend] and not blends.whole[blend] then
 		error(("there is no blending %q"):format(blend), 0)
 	end
@@ -206,13 +255,12 @@ function DisplayList:group(list, as)
 		--: is(map, Affine)
 		x0, y0, x1, y1 = shapes.around(map, x0, y0, x1, y1)
 	end
-	if blend ~= "normal" then self.blends = true end
-	-- A copy: what comes to list later isn't in the bounds.
-	local ops = {}
-	--: is(ops, List(Op))
-	for i, op in ipairs(list.ops) do ops[i] = op end
-	add(self, { kind = "group", x0 = x0, y0 = y0, x1 = x1, y1 = y1, list = ops, alone = list.blends, map = map, solid = solid,
-		blend = blend, cut = cut })
+	if m and movable then error("a group has a map or a movable", 0) end
+	if movable then x0, y0, x1, y1 = -FAR, -FAR, FAR, FAR end
+	local x, y = at and at[1] or 0, at and at[2] or 0
+	if blend ~= "normal" or is_open and list.blends then self.blends = true end
+	add(self, { kind = "group", x0 = x0 + x, y0 = y0 + y, x1 = x1 + x, y1 = y1 + y, own = close(list), blends = list.blends, is_open = is_open, x = x, y = y, map = map,
+		movable = movable, solid = solid, blend = blend, cut = cut, what = (cut or solid < 1) and { is = "what" } or list.contents.what })
 end
 
 -- Device pixels that what is drawn within a logical box at origin (ox, oy)
@@ -239,15 +287,31 @@ local function device_rect(x, y, w, h, scale)
 	return round(x * scale), round(y * scale), round((x + w) * scale), round((y + h) * scale)
 end
 
+local function color_at(colors, cp)
+	--: is(colors, List(Colored))
+	--: is(cp, Number)
+	local from, to = 1, #colors
+	while from <= to do
+		local middle = floor((from + to) / 2)
+		local one = colors[middle]
+		if not one then return nil end
+		if cp < one.from then to = middle - 1 elseif cp > one.to then from = middle + 1 else return one.color end
+	end
+	return nil
+end
+--: is_function(color_at, { List(Colored), Number }, { Optional(Number) })
+
 -- The glyphs of a layout line at px pixels per em, its origin at logical
 -- (x, y). far: nil, or how many device pixels around them are drawn instead of them.
-local function draw_line(s, glyphs, line, px, x, y, scale, color, far)
-	--: is(s, raster.Surface)
+local function draw_line(on, glyphs, line, px, x, y, scale, usual, colors, far)
+	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(line, layouts.Drawn)
+	--: is(usual, Number)
+	--: is(colors, Optional(List(Colored)))
 	--: is(far, Optional(Number))
 	local ink, more = layouts.line_ink(line, px / scale), far and far * 1.5 + 2 or 0
-	if (y + ink.y0) * scale - 1 - more >= s.y1 or (y + ink.y1) * scale + 1 + more <= s.y0 then return end
+	if (y + ink.y0) * scale - 1 - more >= on.y1 or (y + ink.y1) * scale + 1 + more <= on.y0 then return end
 	local by = round((y + line.ascent) * scale)
 	for _, run in ipairs(line.runs) do
 		local pen, unit = run.x, px / run.face.units
@@ -255,14 +319,15 @@ local function draw_line(s, glyphs, line, px, x, y, scale, color, far)
 			local box, shift = layouts.glyph_ink(run.face, g.gid), g.shift
 			local at = (x + (shift and pen + shift.x or pen)) * scale
 			-- Two pixels more than the outline for the image's own margins.
-			if at + box.x0 * unit - 2 - more < s.x1 and at + box.x1 * unit + 2 + more > s.x0 then
+			if at + box.x0 * unit - 2 - more < on.x1 and at + box.x1 * unit + 2 + more > on.x0 then
+				local color = colors and color_at(colors, run.base + g.cp) or usual
 				local m, whole = glyphs.get(run.face, g.gid, px, at, color)
 				if far then m = glyphs.around(m, far) end
 				local left, top = whole + m.left, by + (shift and round(shift.y * scale) or 0) - m.top
 				if m.px then
-					raster.image(s, m.px, m.w, m.h, left, top)
+					on:image(m.px, m.w, m.h, left, top)
 				elseif m.alpha then
-					raster.mask(s, m.alpha, m.w, m.h, left, top, color)
+					on:mask(m, left, top, color)
 				end
 			end
 			pen = pen + g.adv
@@ -271,54 +336,57 @@ local function draw_line(s, glyphs, line, px, x, y, scale, color, far)
 end
 
 -- Draws one line of a layout at (x, y), or all of them.
-local function draw_lines(s, glyphs, op, x, y, scale, color, wide)
-	--: is(s, raster.Surface)
+-- wide: nil, or a halo's width, which is drawn instead of the letters.
+local function draw_lines(on, glyphs, op, x, y, scale, color, is_over, wide)
+	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(op, OneOf(Text, TextLine))
 	--: is(wide, Optional(Number))
 	if op.kind == "line" then
-		draw_line(s, glyphs, op.line, op.size * scale, x, y, scale, color, wide and wide * op.size * scale)
+		draw_line(on, glyphs, op.line, op.size * scale, x, y, scale, color, not is_over and op.colors or nil, wide and wide * op.size * scale)
 		return
 	end
 	local layout = op.layout
 	for _, line in ipairs(layout.lines) do
-		draw_line(s, glyphs, line, layout.size * scale, x + line.x, y + line.top, scale, color, wide and wide * layout.size * scale)
+		draw_line(on, glyphs, line, layout.size * scale, x + line.x, y + line.top, scale, color, nil, wide and wide * layout.size * scale)
 	end
 end
 
 -- The same, and then again in over.color clipped to each of over's rectangles, within the clip already set.
-local function draw_text(s, glyphs, op, ox, oy, scale)
-	--: is(s, raster.Surface)
+local function draw_text(on, glyphs, op, ox, oy, scale)
+	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(op, OneOf(Text, TextLine))
 	local over, halo = op.over, op.halo
-	-- All of it first, as it would lie over the letters beside it.
-	if halo then draw_lines(s, glyphs, op, ox, oy, scale, halo.color, halo.wide) end
-	draw_lines(s, glyphs, op, ox, oy, scale, op.color)
+	-- All halos first, as they would cover the letters beside them.
+	if halo then draw_lines(on, glyphs, op, ox, oy, scale, halo.color, true, halo.wide) end
+	draw_lines(on, glyphs, op, ox, oy, scale, op.color, false)
 	if not over then return end
-	local a, b, c, d = s.x0, s.y0, s.x1, s.y1
+	local a, b, c, d = on.x0, on.y0, on.x1, on.y1
 	for _, r in ipairs(over.rects) do
 		local x0, y0, x1, y1 = device_rect(ox + r.x, oy + r.y, r.w, r.h, scale)
-		raster.clip(s, max(a, x0), max(b, y0), min(c, x1), min(d, y1))
-		if s.x0 < s.x1 and s.y0 < s.y1 then draw_lines(s, glyphs, op, ox, oy, scale, over.color) end
+		on:clip(max(a, x0), max(b, y0), min(c, x1), min(d, y1))
+		if on.x0 < on.x1 and on.y0 < on.y1 then draw_lines(on, glyphs, op, ox, oy, scale, over.color, true) end
 	end
-	raster.clip(s, a, b, c, d)
+	on:clip(a, b, c, d)
 end
 
 -- What is drawn at place, in list coordinates within x0, y0, x1, y1: the box in device pixels.
 local function box_at(place, x0, y0, x1, y1)
-	--: is(place, shapes.Place)
+	--: is(place, painters.Place)
 	local a, b, c, d = shapes.around(place.by, x0, y0, x1, y1)
 	return floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
 end
 
 -- Draws the glyphs of a line whose origin is at (x, y) as they are once turned: outlines anew, and
 -- the pictures of colored ones bent.
-local function draw_bent_line(s, glyphs, line, size, x, y, place, color)
-	--: is(s, raster.Surface)
+local function draw_bent_line(on, glyphs, line, size, x, y, place, usual, colors)
+	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(line, layouts.Drawn)
-	--: is(place, shapes.Place)
+	--: is(place, painters.Place)
+	--: is(usual, Number)
+	--: is(colors, Optional(List(Colored)))
 	local by = place.by
 	local k, base = sqrt(abs(by.a * by.d - by.b * by.c)), y + line.ascent
 	if k == 0 then return end
@@ -328,7 +396,8 @@ local function draw_bent_line(s, glyphs, line, size, x, y, place, color)
 			local box, shift = layouts.glyph_ink(face, g.gid), g.shift
 			local at, down = shift and pen + shift.x or pen, shift and base + shift.y or base
 			local x0, y0, x1, y1 = box_at(place, at + box.x0 * unit, down - box.y1 * unit, at + box.x1 * unit, down - box.y0 * unit)
-			if x0 < s.x1 and x1 > s.x0 and y0 < s.y1 and y1 > s.y0 then
+			if x0 < on.x1 and x1 > on.x0 and y0 < on.y1 and y1 > on.y0 then
+				local color = colors and color_at(colors, run.base + g.cp) or usual
 				if face.color and face.font:color_kind(g.gid) then
 					local m = glyphs.get(face, g.gid, size * k, 0, color)
 					if m.px and m.w > 0 and m.h > 0 then
@@ -340,14 +409,14 @@ local function draw_bent_line(s, glyphs, line, size, x, y, place, color)
 							pictures[m] = new
 						end
 						local left, top, w, h = at + m.left / k, down - m.top / k, m.w / k, m.h / k
-						shapes.draw(s, { x = left, y = top, w = w, h = h }, { kind = "picture", image = image, x = left, y = top, w = w, h = h }, place)
+						shapes.draw(on, { x = left, y = top, w = w, h = h }, { kind = "picture", image = image, x = left, y = top, w = w, h = h }, place)
 					end
 				else
 					local contours = face.font:outline(g.gid)
 					if contours and #contours > 0 then
-						local source = shapes.outline(s, contours, shapes.times(by, { a = unit, b = 0, c = 0, d = -unit, e = at, f = down }),
+						local source = shapes.outline(on, contours, shapes.times(by, { a = unit, b = 0, c = 0, d = -unit, e = at, f = down }),
 							box.x0, box.y0, box.x1, box.y1)
-						raster.paint(s, source, s.x0, s.y0, s.x1, s.y1, color, nil)
+						on:color(source, color)
 					end
 				end
 			end
@@ -359,70 +428,112 @@ end
 local draw = {}
 
 -- Calls contents with a surface for what is seen only as far as cut covers it, `solid` of it, or blended,
--- within the device box x0, y0, x1, y1. alone: it blends within itself.
-local function draw_whole(s, x0, y0, x1, y1, place, cut, solid, blend, alone, depth, contents)
-	--: is(s, raster.Surface)
-	--: is(place, shapes.Place)
+-- within the device box x0, y0, x1, y1. blends: it blends within itself; is_open: or with what is behind it.
+local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, is_open, depth, contents)
+	--: is(on, Painter)
+	--: is(place, painters.Place)
 	--: is(cut, Optional(shapes.Shape))
-	--: is(alone, Boolean)
-	--: is(contents, Function({ raster.Surface }, {}))
-	local a, b, c, d = s.x0, s.y0, s.x1, s.y1
+	--: is(blends, Boolean)
+	--: is(is_open, Boolean)
+	--: is(contents, Function({ Painter }, {}))
+	local a, b, c, d = on.x0, on.y0, on.x1, on.y1
 	x0, y0, x1, y1 = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
 	if x0 >= x1 or y0 >= y1 then return end
-	raster.clip(s, x0, y0, x1, y1)
+	on:clip(x0, y0, x1, y1)
 	local source = nil
-	if cut then source = shapes.source(s, cut, place) end
-	if cut and not source then
-		-- Nothing is left of it.
-	elseif blend == "normal" and not alone then
-		if source or solid < 1 then
-			local before = raster.spare(s, depth)
-			raster.keep(s, before, source, solid, x0, y0, x1, y1)
-			contents(s)
-			raster.lessen(s, before, source, solid, x0, y0, x1, y1)
-		else
-			contents(s)
+	if cut then source = shapes.source(on, cut, place) end
+	if source and source.is.kind == "box" then
+		-- One of whole pixels without round corners cuts like a clip.
+		local r, at = source.is.r, source.is.at
+		if r.tlx + r.trx + r.brx + r.blx == 0 and at.x0 % 1 == 0 and at.y0 % 1 == 0 and at.x1 % 1 == 0 and at.y1 % 1 == 0 then
+			on:clip(max(x0, at.x0), max(y0, at.y0), min(x1, at.x1), min(y1, at.y1))
+			source, cut = nil, nil
 		end
-	else
-		local layer = raster.spare(s, depth)
-		raster.clip(layer, x0, y0, x1, y1)
-		raster.clear(layer, x0, y0, x1, y1)
-		contents(layer)
-		raster.compose(s, layer, blend, source, solid, x0, y0, x1, y1)
 	end
-	raster.clip(s, a, b, c, d)
+	if on.x0 >= on.x1 or on.y0 >= on.y1 then
+		-- Nothing of it is seen.
+	elseif not source and not cut and solid >= 1 and blend == "normal" and (is_open or not blends) then
+		contents(on)
+	elseif source or not cut then
+		on:whole({ source = source, solid = solid, blend = blend, alone = blends and not is_open, open = blends and is_open, depth = depth }, contents)
+	end
+	on:clip(a, b, c, d)
 end
 
-local function draw_group(s, op, place, glyphs, depth)
-	--: is(s, raster.Surface)
+-- Place with its origin at x, y.
+local function moved(place, x, y)
+	--: is(place, painters.Place)
+	--: is(x, Number)
+	--: is(y, Number)
+	local snap = place.snap
+	if snap then return shapes.place(snap.ox + x, snap.oy + y, snap.scale) end
+	return { by = shapes.times(place.by, { a = 1, b = 0, c = 0, d = 1, e = x, f = y }), snap = nil }
+end
+--: is_function(moved, { painters.Place, Number, Number }, { painters.Place })
+
+-- Where what is movable lies now: at rest, if it's only moved and zoomed, as if all had been made that large.
+local function put(place, movable)
+	--: is(place, painters.Place)
+	--: is(movable, movables.Movable)
+	local map, snap = movable.map, place.snap
+	if snap and not movable.is_going_on and map.b == 0 and map.c == 0 and map.a == map.d and map.a > 0 then
+		return shapes.place((snap.ox + map.e) / map.a, (snap.oy + map.f) / map.a, snap.scale * map.a)
+	end
+	return { by = shapes.times(place.by, map), snap = nil }
+end
+--: is_function(put, { painters.Place, movables.Movable }, { painters.Place })
+
+local function draw_group(on, op, place, glyphs, depth)
+	--: is(on, Painter)
 	--: is(op, Group)
-	--: is(place, shapes.Place)
+	--: is(place, painters.Place)
 	--: is(glyphs, Glyphs)
 	local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
-	local inner, map = place, op.map
-	if map then inner = { by = shapes.times(place.by, map), snap = nil } end
-	draw_whole(s, x0, y0, x1, y1, inner, op.cut, op.solid, op.blend, op.alone, depth, function(on)
-		--: is(on, raster.Surface)
-		draw.ops(on, op.list, inner, glyphs, depth + 1)
+	local inner, map, movable, own = place, op.map, op.movable, op.own
+	if op.x ~= 0 or op.y ~= 0 then inner = moved(inner, op.x, op.y) end
+	if map then inner = { by = shapes.times(inner.by, map), snap = nil } end
+	if movable then
+		local function contents(on, at)
+			--: is(on, Painter)
+			--: is(at, painters.Place)
+			local a, b, c, d = box_at(at, own.x0, own.y0, own.x1, own.y1)
+			local is_going_on, is_bending = on.is_going_on, on.is_bending
+			on.is_going_on, on.is_bending = is_going_on or movable.is_going_on, is_bending or movable.is_bending
+			draw_whole(on, a, b, c, d, at, op.cut, op.solid, op.blend, op.blends, op.is_open, depth, function(on)
+				--: is(on, Painter)
+				draw.contents(on, own, at, glyphs, depth + 1)
+			end)
+			on.is_going_on, on.is_bending = is_going_on, is_bending
+		end
+		--: is(contents, painters.Contents)
+		local at = put(inner, movable)
+		-- What is blended depends on what is behind it, wherever it is by then.
+		if op.blend ~= "normal" then return contents(on, at) end
+		on:moving(movable, op.what, shapes.times(inner.by, movable.map), not movable.is_going_on and at or nil, own.x0, own.y0, own.x1, own.y1, contents)
+		return
+	end
+	draw_whole(on, x0, y0, x1, y1, inner, op.cut, op.solid, op.blend, op.blends, op.is_open, depth, function(on)
+		--: is(on, Painter)
+		draw.contents(on, own, inner, glyphs, depth + 1)
 	end)
 end
 
 -- What draw_op does, where it's more than an origin and a scale.
-local function draw_bent(s, op, place, glyphs, depth)
-	--: is(s, raster.Surface)
+local function draw_bent(on, op, place, glyphs, depth)
+	--: is(on, Painter)
 	--: is(op, Op)
-	--: is(place, shapes.Place)
+	--: is(place, painters.Place)
 	--: is(glyphs, Glyphs)
 	local by = place.by
 	if op.kind == "fill" then
-		shapes.draw(s, { x = op.x, y = op.y, w = op.w, h = op.h }, op.color, place)
+		shapes.draw(on, { x = op.x, y = op.y, w = op.w, h = op.h }, op.color, place)
 	elseif op.kind == "round_rect" then
 		local r, bw, border, fill = max(0, min(op.r, op.w / 2, op.h / 2)), op.bw, op.border, op.fill
 		if not border then bw = 0 end
 		if fill then
-			shapes.draw(s, { x = op.x + bw, y = op.y + bw, w = op.w - 2 * bw, h = op.h - 2 * bw, round = max(0, r - bw) }, fill, place)
+			shapes.draw(on, { x = op.x + bw, y = op.y + bw, w = op.w - 2 * bw, h = op.h - 2 * bw, round = max(0, r - bw) }, fill, place)
 		end
-		if border and bw > 0 then shapes.draw(s, { x = op.x, y = op.y, w = op.w, h = op.h, round = r, border = bw }, border, place) end
+		if border and bw > 0 then shapes.draw(on, { x = op.x, y = op.y, w = op.w, h = op.h, round = r, border = bw }, border, place) end
 	elseif op.kind == "stroke" then
 		local device, p = {}, op.points
 		for i = 1, #p - 1, 2 do
@@ -430,102 +541,142 @@ local function draw_bent(s, op, place, glyphs, depth)
 			device[i], device[i + 1] = by.a * x + by.c * y + by.e, by.b * x + by.d * y + by.f
 		end
 		-- As wide everywhere, also when it's skewed.
-		raster.stroke(s, device, op.t * sqrt(abs(by.a * by.d - by.b * by.c)), op.color)
+		on:stroke(device, op.t * sqrt(abs(by.a * by.d - by.b * by.c)), op.color)
 	elseif op.kind == "text" or op.kind == "line" then
 		if by.b == 0 and by.c == 0 and by.a == by.d and by.a > 0 then
 			-- Only larger or smaller, which it's drawn anew for as for any other scale.
-			draw_text(s, glyphs, op, op.x + by.e / by.a, op.y + by.f / by.a, by.a)
+			draw_text(on, glyphs, op, op.x + by.e / by.a, op.y + by.f / by.a, by.a)
 			return
 		end
-		local function lines(on, color)
-			--: is(on, raster.Surface)
+		local function lines(on, color, is_over)
+			--: is(on, Painter)
+			--: is(is_over, Boolean)
 			if op.kind == "line" then
-				draw_bent_line(on, glyphs, op.line, op.size, op.x, op.y, place, color)
+				draw_bent_line(on, glyphs, op.line, op.size, op.x, op.y, place, color, not is_over and op.colors or nil)
 			else
 				for _, line in ipairs(op.layout.lines) do
-					draw_bent_line(on, glyphs, line, op.layout.size, op.x + line.x, op.y + line.top, place, color)
+					draw_bent_line(on, glyphs, line, op.layout.size, op.x + line.x, op.y + line.top, place, color, nil)
 				end
 			end
 		end
-		lines(s, op.color)
+		lines(on, op.color, false)
 		local other = op.over
 		if not other then return end
 		for _, r in ipairs(other.rects) do
 			local cut = { x = op.x + r.x, y = op.y + r.y, w = r.w, h = r.h }
 			--: is(cut, shapes.Shape)
 			local x0, y0, x1, y1 = box_at(place, op.x + r.x, op.y + r.y, op.x + r.x + r.w, op.y + r.y + r.h)
-			draw_whole(s, x0, y0, x1, y1, place, cut, 1, "normal", false, depth, function(on) lines(on, other.color) end)
+			draw_whole(on, x0, y0, x1, y1, place, cut, 1, "normal", false, true, depth, function(on) lines(on, other.color, true) end)
 		end
 	elseif op.kind == "image" then
 		local w, h = op.x1 - op.x0, op.y1 - op.y0
-		shapes.draw(s, { x = op.x, y = op.y, w = w, h = h }, { kind = "picture", image = op.image, x = op.x, y = op.y, w = w, h = h }, place)
+		shapes.draw(on, { x = op.x, y = op.y, w = w, h = h }, { kind = "picture", image = op.image, x = op.x, y = op.y, w = w, h = h }, place)
 	elseif op.kind == "shape" then
-		shapes.draw(s, op.shape, op.paint, place)
+		shapes.draw(on, op.shape, op.paint, place)
 	else
-		draw_group(s, op, place, glyphs, depth)
+		draw_group(on, op, place, glyphs, depth)
 	end
 end
 
 -- place: the same as the origin and the scale, if it is there already.
-local function draw_op(s, op, place, ox, oy, scale, glyphs, depth)
-	--: is(s, raster.Surface)
+local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
+	--: is(on, Painter)
 	--: is(op, Op)
-	--: is(place, Optional(shapes.Place))
+	--: is(place, Optional(painters.Place))
 	--: is(glyphs, Glyphs)
 	if op.kind == "fill" then
 		local x0, y0, x1, y1 = device_rect(ox + op.x, oy + op.y, op.w, op.h, scale)
-		raster.fill(s, x0, y0, x1 - x0, y1 - y0, op.color)
+		on:fill(x0, y0, x1 - x0, y1 - y0, op.color)
 	elseif op.kind == "round_rect" then
 		local x0, y0, x1, y1 = device_rect(ox + op.x, oy + op.y, op.w, op.h, scale)
-		raster.round_rect(s, x0, y0, x1 - x0, y1 - y0, op.r * scale, op.fill, op.bw * scale, op.border)
+		on:round_rect(x0, y0, x1 - x0, y1 - y0, op.r * scale, op.fill, op.bw * scale, op.border)
 	elseif op.kind == "stroke" then
 		local device = {}
 		for i, v in ipairs(op.points) do device[i] = ((i % 2 == 1 and ox or oy) + v) * scale end
-		raster.stroke(s, device, op.t * scale, op.color)
+		on:stroke(device, op.t * scale, op.color)
 	elseif op.kind == "text" or op.kind == "line" then
-		draw_text(s, glyphs, op, ox + op.x, oy + op.y, scale)
+		draw_text(on, glyphs, op, ox + op.x, oy + op.y, scale)
 	elseif op.kind == "image" then
-		raster.image(s, op.image.px, op.image.w, op.image.h, round((ox + op.x) * scale), round((oy + op.y) * scale))
+		on:image(op.image.px, op.image.w, op.image.h, round((ox + op.x) * scale), round((oy + op.y) * scale))
 	elseif op.kind == "shape" then
-		shapes.draw(s, op.shape, op.paint, place or shapes.place(ox, oy, scale))
+		shapes.draw(on, op.shape, op.paint, place or shapes.place(ox, oy, scale))
 	else
-		draw_group(s, op, place or shapes.place(ox, oy, scale), glyphs, depth)
+		draw_group(on, op, place or shapes.place(ox, oy, scale), glyphs, depth)
 	end
 end
 
-local function draw_ops(s, ops, place, ox, oy, scale, glyphs, depth)
-	--: is(s, raster.Surface)
-	--: is(ops, List(Op))
-	--: is(place, Optional(shapes.Place))
+local function tree_of(own)
+	--: is(own, Contents)
+	local tree = own.tree
+	if not tree and #own.ops >= MANY then
+		local each = {}
+		--: is(each, List(boxes.Box))
+		for index, op in ipairs(own.ops) do each[index] = op end
+		tree = boxes(each)
+		own.tree = tree
+	end
+	return tree
+end
+--: is_function(tree_of, { Contents }, { Optional(boxes.Tree) })
+
+local function draw_ops(on, own, place, ox, oy, scale, glyphs, depth)
+	--: is(on, Painter)
+	--: is(own, Contents)
+	--: is(place, Optional(painters.Place))
 	--: is(glyphs, Glyphs)
-	for _, op in ipairs(ops) do
+	local ops, tree = own.ops, tree_of(own)
+	-- The clip in the list's coordinates, with the pixels that device_box allows.
+	local a, b, c, d = (on.x0 - 2) / scale - ox, (on.y0 - 2) / scale - oy, (on.x1 + 2) / scale - ox, (on.y1 + 2) / scale - oy
+	local index = 1
+	--: is(index, Optional(Number))
+	while index do
+		if tree then index = tree:next(index, a, b, c, d) end
+		local op = index and ops[index]
+		if not index or not op then return end
 		local x0, y0, x1, y1 = device_box(op.x0, op.y0, op.x1, op.y1, ox, oy, scale)
-		if x0 < s.x1 and x1 > s.x0 and y0 < s.y1 and y1 > s.y0 then draw_op(s, op, place, ox, oy, scale, glyphs, depth) end
+		if x0 < on.x1 and x1 > on.x0 and y0 < on.y1 and y1 > on.y0 then draw_op(on, op, place, ox, oy, scale, glyphs, depth) end
+		index = index + 1
 	end
 end
 
--- Draws ops at place, in depth - 1 groups.
-function draw.ops(s, ops, place, glyphs, depth)
-	--: is(s, raster.Surface)
-	--: is(ops, List(Op))
-	--: is(place, shapes.Place)
+-- Draws what is in a list at place, in depth - 1 groups.
+function draw.contents(on, own, place, glyphs, depth)
+	--: is(on, Painter)
+	--: is(own, Contents)
+	--: is(place, painters.Place)
 	--: is(glyphs, Glyphs)
 	local snap = place.snap
-	if snap then return draw_ops(s, ops, place, snap.ox, snap.oy, snap.scale, glyphs, depth) end
-	for _, op in ipairs(ops) do
+	if snap then return draw_ops(on, own, place, snap.ox, snap.oy, snap.scale, glyphs, depth) end
+	local back = shapes.inverse(place.by)
+	if not back then return end
+	local a, b, c, d = shapes.around(back, on.x0 - 2, on.y0 - 2, on.x1 + 2, on.y1 + 2)
+	local ops, tree, index = own.ops, tree_of(own), 1
+	--: is(index, Optional(Number))
+	while index do
+		if tree then index = tree:next(index, a, b, c, d) end
+		local op = index and ops[index]
+		if not index or not op then return end
 		local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
-		if x0 < s.x1 and x1 > s.x0 and y0 < s.y1 and y1 > s.y0 then draw_bent(s, op, place, glyphs, depth) end
+		if x0 < on.x1 and x1 > on.x0 and y0 < on.y1 and y1 > on.y0 then draw_bent(on, op, place, glyphs, depth) end
+		index = index + 1
 	end
 end
 
--- Draws the list onto surface s (clip already set) with its origin at
--- logical (ox, oy), scale device pixels per logical pixel. glyphs: the
--- glyph images (text.glyphs) text is drawn with.
+-- Draws the list with a painter (draw.painter, its clip already set) with its
+-- origin at logical (ox, oy), scale device pixels per logical pixel. glyphs:
+-- the glyph images (text.glyphs) text is drawn with.
+function DisplayList:draw(on, ox, oy, scale, glyphs)
+	--: is(on, Painter)
+	--: is(glyphs, Glyphs)
+	-- Most lists have nothing that needs a place, and in a frame all are replayed.
+	draw_ops(on, close(self), nil, ox, oy, scale, glyphs, 1)
+end
+
+-- The same onto surface s (clip already set).
 function DisplayList:replay(s, ox, oy, scale, glyphs)
 	--: is(s, raster.Surface)
 	--: is(glyphs, Glyphs)
-	-- Most lists have nothing that needs a place, and in a frame all are replayed.
-	draw_ops(s, self.ops, nil, ox, oy, scale, glyphs, 1)
+	self:draw(on_processor(s), ox, oy, scale, glyphs)
 end
 
 return M

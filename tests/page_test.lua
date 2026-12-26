@@ -137,7 +137,7 @@ local function box_in(node, seen, at)
 	local ops = node.list and node.list.ops or {}
 	local first = ops[1]
 	-- One with round corners is cut to them.
-	if first and first.kind == "group" and first.cut and #ops == 1 then ops = first.list else end
+	if first and first.kind == "group" and first.cut and #ops == 1 then ops = first.own.ops else end
 	for _, op in ipairs(ops) do
 		if op.kind == "round_rect" then
 			if op.bw == 2 then box.colors[3], box.numbers[5] = hex(op.border), op.r else

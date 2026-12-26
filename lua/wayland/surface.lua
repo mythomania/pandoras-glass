@@ -7,19 +7,27 @@
 --     shared, what all surfaces of a connection have in common: { conn
 --       (wayland.connection), compositor, compositor_version, shm (bound globals),
 --       fractional, viewporter (theirs, or nil if either is missing), outputs (by
---       id), memory (bind.memory), shared_memory(size) (as wayland.buffers takes it) }
+--       id), memory (bind.memory), shared_memory(size) (as wayland.buffers takes it),
+--       glyphs (text.glyphs), card (linux.card, or nil), dmabuf (wayland.dmabuf, or nil) }
 --   surface.id: its wl_surface; w, h: device pixels; logical_w, logical_h; scale
 --   surface.shown_w, shown_h: the logical size of the frame presented last, or
 --     nil before the first
 --   surface.last_on: the output that it came to last, also if it's gone by now; nil if it never was on one
---   surface:adopt(handler): handler(what) is told "scale", "resize", or "frame"
---     when ready() may have become true
+--   surface:adopt(handler): handler(what) is told "scale", "resize", "frame"
+--     when ready() may have become true, and "showing" and "shown" right before
+--     and after a new picture is committed
 --   surface:resize(w, h), surface:resized(), surface:update_scale()
---   surface:ready(), surface:buffer(), surface:present(rects): as the window's
+--   surface:ready(), surface:show(list, changed): as the window's
 --   surface:commit(), surface:close()
+--   surface:has_more(): whether go_on() has something to do now. It makes, for a few ms, what takes the processor
+--     longer, and shows the last list again once all is there
 local buffers = require("wayland.buffers")
+local cards = require("linux.card")
 local connection = require("wayland.connection")
 local descriptors = require("linux.descriptors")
+local dmabufs = require("wayland.dmabuf")
+local images = require("text.glyphs")
+local lists = require("draw.list")
 local memory = require("bind.memory")
 local region = require("draw.region")
 local wire = require("wayland.wire")
@@ -30,9 +38,7 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 --: extends(connection.Connection, buffers.Connection)
 
 --: Output = { global = wire.Global, id = Number, version = Number, scale = Number, name = Optional(String), extent = Optional({ w = Number, h = Number }) }
---: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }) }
--- The frame being drawn, and the size of the surface it is for.
---: Back = { buffer = buffers.Buffer, logical_w = Number, logical_h = Number, scale = Number }
+--: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), glyphs = images.M, card = Optional(cards.Card), dmabuf = Optional(dmabufs.Dmabuf) }
 
 -- Who hears of its frames. starved: whether ready() was false for want of a
 -- buffer.
@@ -99,47 +105,48 @@ end
 -- Frames ------------------------------------------------------------------------
 
 function Surface:ready()
-	if self.callback or self.shared.conn.dead then return false end
+	if self.callback or self.is_drawing or self.shared.conn.dead then return false end
 	local available = self.pool:available(self.w, self.h)
 	self.frames.starved = not available
 	return available
 end
 
-function Surface:buffer()
-	if self.callback or self.shared.conn.dead then return nil end
-	local b, picture = self.pool:take(self.w, self.h)
-	self.frames.starved = not b
-	if not b then return nil end
-	self.back = { buffer = b, logical_w = self.logical_w, logical_h = self.logical_h, scale = self.scale }
-	return picture
+function Surface:show(list, changed)
+	--: is(list, lists.DisplayList)
+	--: is(changed, List(region.Rect))
+	if self.shared.conn.dead then return end
+	if self.callback or self.is_drawing then error("a frame can only be shown when ready() is true", 0) end
+	local w, h, scale = self.logical_w, self.logical_h, self.scale
+	self.is_drawing, self.last = true, list
+	self.pool:draw(list, changed, self.w, self.h, scale, function(buffer, rects)
+		self.is_drawing = false
+		self.frames.handler("showing")
+		self:present(buffer, rects, w, h, scale)
+		self.frames.handler("shown")
+	end)
 end
 
-function Surface:present(damage)
-	local back = self.back
-	if not back then return end
-	self.back = nil
+-- w, h, scale: of the surface when it was drawn.
+function Surface:present(buffer, rects, w, h, scale)
+	--: is(rects, List(region.Rect))
 	local conn, id, version = self.shared.conn, self.id, self.shared.compositor_version
-	local rects = {}
-	region.add_all(rects, damage)
 	local viewport = self.viewport
 	if viewport then
-		if self.shown_w ~= back.logical_w or self.shown_h ~= back.logical_h then
-			conn:send(viewport, 2, u32(back.logical_w) .. u32(back.logical_h)) -- set_destination
+		if self.shown_w ~= w or self.shown_h ~= h then
+			conn:send(viewport, 2, u32(w) .. u32(h)) -- set_destination
 		end
-	elseif version >= 3 and self.buffer_scale ~= back.scale then
-		conn:send(id, 8, u32(back.scale)) -- set_buffer_scale
-		self.buffer_scale = back.scale
+	elseif version >= 3 and self.buffer_scale ~= scale then
+		conn:send(id, 8, u32(scale)) -- set_buffer_scale
+		self.buffer_scale = scale
 	end
-	self.shown_w, self.shown_h = back.logical_w, back.logical_h
-	self.pool:present(back.buffer, rects)
-	conn:send(id, 1, u32(back.buffer.id) .. u32(0) .. u32(0)) -- attach
+	self.shown_w, self.shown_h = w, h
+	conn:send(id, 1, u32(buffer) .. u32(0) .. u32(0)) -- attach
 	for _, r in ipairs(rects) do
 		if version >= 4 then
 			conn:send(id, 9, u32(r[1]) .. u32(r[2]) .. u32(r[3] - r[1]) .. u32(r[4] - r[2])) -- damage_buffer
 		else
-			local s = back.scale
-			local x0, y0 = floor(r[1] / s), floor(r[2] / s)
-			conn:send(id, 2, u32(x0) .. u32(y0) .. u32(ceil(r[3] / s) - x0) .. u32(ceil(r[4] / s) - y0)) -- damage
+			local x0, y0 = floor(r[1] / scale), floor(r[2] / scale)
+			conn:send(id, 2, u32(x0) .. u32(y0) .. u32(ceil(r[3] / scale) - x0) .. u32(ceil(r[4] / scale) - y0)) -- damage
 		end
 	end
 	local callback = conn:new_id()
@@ -151,6 +158,16 @@ function Surface:present(damage)
 	conn:send(id, 3, u32(callback)) -- frame
 	self.callback = callback
 	self:commit()
+end
+
+function Surface:has_more()
+	return self.pool:has_later() or self.last ~= nil and self.pool:is_made() and self:ready()
+end
+function Surface:go_on(now_ms)
+	--: is(now_ms, Function({}, { Number }))
+	self.pool:go_on(now_ms)
+	local last = self.last
+	if last and self.pool:is_made() and self:ready() then self:show(last, {}) end
 end
 
 function Surface:commit() self.shared.conn:send(self.id, 6) end
@@ -184,17 +201,18 @@ return function(shared, w, h, scale, translucent)
 	end
 	local frames = { handler = nobody, starved = false }
 	--: is(frames, Frames)
-	local pool = buffers(conn, shared.shm, shared.memory, shared.shared_memory, translucent, function()
+	local pool = buffers(conn, shared.shm, shared.memory, shared.shared_memory, shared.glyphs, shared.card, shared.dmabuf, translucent, function()
 		if frames.starved then
 			frames.starved = false
 			frames.handler("frame")
 		end
 	end)
-	-- entered: the ids of the outputs it is on; callback: of the frame that isn't shown yet;
+	-- entered: the ids of the outputs it is on; is_drawing: whether a picture is being made; callback: of the frame that isn't shown yet;
 	-- buffer_scale: what the compositor was told last.
 	local self = setmetatable({ shared = shared, id = id, fractional_scale = fractional_scale, viewport = viewport,
 		frames = frames, pool = pool, w = w, h = h, logical_w = w, logical_h = h, scale = scale, preferred_scale = nil, entered = {}, last_on = nil,
-		back = nil, callback = nil, shown_w = nil, shown_h = nil, buffer_scale = nil }, Surface)
+		is_drawing = false, last = nil, callback = nil, shown_w = nil, shown_h = nil, buffer_scale = nil }, Surface)
+	--: is(self.last, Optional(lists.DisplayList))
 	conn:adopt(id, function(opcode, m) self:event(opcode, m) end)
 	if fractional_scale then
 		conn:adopt(fractional_scale, function(opcode, m)

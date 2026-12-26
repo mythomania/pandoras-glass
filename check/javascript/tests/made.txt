@@ -783,10 +783,10 @@ return mod(count, 2);
 == Lua
 local parts = { "a" } parts[1] = "b" parts[2] = "c" parts[#parts + 1] = maybe return parts
 == JavaScript
-lua/one.lua:21:38: error: this may be past the end of the list, and leave a gap
+lua/one.lua:21:38: error: this index may be past the end of the list, which would leave a gap
  21 | local parts = { "a" } parts[1] = "b" parts[2] = "c" parts[#parts + 1] = maybe return parts
     |                                      ^^^^^^^^
-  help: add at the end: list[#list + 1] = value; or, if it has gaps: --: is(name, Map(Number, String))== Lua
+  help: to append, use list[#list + 1] = value; if gaps are intended, declare the type: --: is(name, Map(Number, String))== Lua
 list[1], list[2], list[3] = 1, 2, 3
 == JavaScript
 list[0] = 1;
@@ -3087,10 +3087,10 @@ function A:up()
 end
 return M
 == JavaScript
-lua/one.lua:15:10: error: it isn't known how many values this function gives
+lua/one.lua:15:10: error: the number of values that this function returns is unknown
  15 |         return start(left - 1)
     |                ^^^^^^^^^^^^^^^
-  help: write its type: --: is(name, Function({}, { String }))== Module
+  help: declare its type: --: is(name, Function({}, { String }))== Module
 local M = {}
 --: Saved = { gone = List(String) }
 local A = {}

@@ -62,10 +62,10 @@ local function new(o)
 			--: is(hear, results.Told(String))
 			local there = content
 			if there then return hear(there) end
-			if type(size) ~= "number" or size > o.most_bytes then return hear(results.failed("It's too large.")) end
+			if type(size) ~= "number" or size > o.most_bytes then return hear(results.failed("The file is too large.")) end
 			reach.call(file_at, "read", nil, function(got)
 				local value = got.is == "done" and got.value.value or nil
-				if type(value) ~= "string" then return hear(results.failed("It can't be read.")) end
+				if type(value) ~= "string" then return hear(results.failed("Can't read the file.")) end
 				local result = results.done(value) --: is(result, results.Result(String))
 				content = result
 				hear(result)
@@ -96,6 +96,8 @@ local function new(o)
 		--: is(one, thing.Thing)
 		local own = thing.part(o.types, one, "files.file.File") or thing.part(o.types, one, "folders.folder.Folder")
 		if not own then return nil end
+		local told_by = thing.told_by(one)
+		if told_by then return one.at .. " " .. told_by end
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
 		return one.at .. " " .. (type(changed) == "number" and tostring(changed) or "") .. " " .. (type(size) == "number" and tostring(size) or "")
 	end

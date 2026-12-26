@@ -21,6 +21,7 @@
 --       compositors take it from a window that can't be resized
 -- The window is window.window's, and so are its events. Times are the compositor's. Popups can be moved if it has version 3 of xdg_wm_base.
 local blurs = require("wayland.blur")
+local cards = require("linux.card")
 local connection = require("wayland.connection")
 local cursor = require("wayland.cursor")
 local hyprland = require("wayland.hyprland")
@@ -34,7 +35,10 @@ local memory = require("bind.memory")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local popups = require("wayland.popup")
-local raster = require("draw.raster")
+local dmabufs = require("wayland.dmabuf")
+local images = require("text.glyphs")
+local lists = require("draw.list")
+local region = require("draw.region")
 local selections = require("wayland.selections")
 local sockets = require("linux.sockets")
 local surfaces = require("wayland.surface")
@@ -71,7 +75,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: local Keyboard = keyboards.Kb
 --: local InputMethod = input_methods.IM
 
---: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), reads_tags = Optional(Function({}, { Boolean })), socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
+--: System = { app_id = String, hyprland = Optional(hyprland.Hyprland), reads_tags = Optional(Function({}, { Boolean })), socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), glyphs = images.M, card = Optional(cards.Card), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
 --: local Options = windows.Options
 --: local Icon = windows.Icon
 --: local Event = windows.Event
@@ -98,7 +102,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: Target = { surface = Surface, popup = Optional(Popup) }
 
 -- How often the pointer is looked for while something behind the window has it (ms).
-local THROUGH_MS = 40
+local THROUGH_MS = 32
 -- How many windows there have been.
 local count = 0
 
@@ -157,9 +161,11 @@ local function setup(conn, system, opts, where)
 	local outputs = {}
 	--: is(outputs, Map(Number, surfaces.Output))
 	local shared = { conn = conn, compositor = compositor, compositor_version = compositor_version, shm = shm,
-		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory }
+		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory, glyphs = system.glyphs, card = system.card,
+		dmabuf = system.card and dmabufs(conn, system.descriptors.take, system.descriptors.close) }
 	--: is(shared, surfaces.Shared)
 	local surface = surfaces(shared, opts.width, opts.height, 1, opts.bare or false)
+	surface.pool:begin_later()
 	local above = popups(shared, { id = wm_base, version = wm_version }, surface, nil, function(what, popup)
 		if what == "resize" then
 			push(queue, { type = "resize", w = popup.w, h = popup.h, popup = popup })
@@ -321,6 +327,11 @@ function Window:hear_surface()
 			self.cursor:set_scale(surface.scale)
 		elseif what == "frame" then
 			push(self.queue, { type = "frame" })
+		elseif what == "showing" then
+			-- Nothing goes along with it.
+		elseif what == "shown" then
+			self.is_shown = true
+			self:let_grow()
 		elseif self.opened then
 			local is_ordinary = self.where.is == "ordinary"
 			if is_ordinary and not self.constrained then self.free = { w = surface.logical_w, h = surface.logical_h } end
@@ -512,6 +523,7 @@ function Window:leave_place(w, h)
 	self.configured, self.constrained, self.maximized, self.is_waiting = false, false, false, false
 	if self.seat and self.seat.text_input then self.seat.text_input:leave() end
 	local surface = surfaces(self.shared, w, h, self.scale, self.opts.bare or false)
+	surface.pool:begin_later()
 	self.surface, self.here.surface = surface, surface
 	self:hear_surface()
 	self.w, self.h = surface.w, surface.h
@@ -793,9 +805,11 @@ end
 function Window:look_through(x, y)
 	--: is(x, Number); is(y, Number)
 	local own = self.own
-	if not own or self.through or is_had(self, x, y) then return end
-	self.through = own.let_through(function(at_x, at_y) return is_had(self, at_x, at_y) end, function() self.through = nil end)
-	self.through_at = self.system.now_ms() + THROUGH_MS
+	local now = self.system.now_ms()
+	-- Don't retry immediately after a failed attempt.
+	if not own or self.through or now < self.through_at or is_had(self, x, y) then return end
+	self.through_at = now + THROUGH_MS
+	self.through = own.let_through(x, y, function(at_x, at_y) return is_had(self, at_x, at_y) end, function() self.through = nil end)
 end
 
 function Window:begin_move()
@@ -945,6 +959,8 @@ function Window:pointer_event(seat, opcode, m)
 			--: is(on, Target)
 			self.on = on
 		end
+		-- Buttons keep the pointer where they were pressed, so with an enter none is held. Dragging something out of the window takes it away while one is, and nobody tells of the release.
+		self.holds = 0
 		self.cursor:entered(read_u32(m, 0))
 		self:pointer_moved(m, 8, nil)
 	elseif opcode == 1 then
@@ -1209,8 +1225,6 @@ function Window:offer(which, offered)
 	if self.seat then self.seat.selections:offer(which, offered, self.input_serial) end
 end
 
-function Window:picture() return self.surface.pool.picture end
-
 function Window:given(which)
 	--: is(which, String)
 	return self.seat and self.seat.selections:given(which) or nil
@@ -1234,12 +1248,7 @@ function Window:drag(offered, icon, popup)
 		return false
 	end
 	self.icon = along
-	local picture = along and along:buffer()
-	if along and icon and picture then
-		raster.clear(picture, 0, 0, picture.w, picture.h)
-		icon.draw(picture)
-		along:present({ { 0, 0, picture.w, picture.h } })
-	end
+	if along and icon then along:show(icon.list, {}) end
 	return true
 end
 
@@ -1247,14 +1256,14 @@ end
 
 function Window:ready() return self.configured and self.surface:ready() end
 
-function Window:buffer()
-	if not self.configured then return nil end
-	return (self.surface:buffer())
+function Window:show(list, changed)
+	--: is(list, lists.DisplayList)
+	--: is(changed, List(region.Rect))
+	if self.configured then self.surface:show(list, changed) end
 end
 
-function Window:present(rects)
-	self.surface:present(rects)
-	self.is_shown = true
+-- After the first frame: the size that it was held to is let go.
+function Window:let_grow()
 	local held, toplevel = self.held_size, self.toplevel
 	if not held or not toplevel then return end
 	self.held_size = nil
@@ -1288,11 +1297,13 @@ function Window:poll(timeout_ms)
 	local stop = timeout_ms >= 0 and now_ms() + timeout_ms or nil
 	self:run_timers()
 	while #queue.events == 0 and #queue.callbacks == 0 and not conn.dead do
-		local at = self:deadline()
+		local at, more = self:deadline(), self.surface:has_more()
+		if more then at = now_ms() end
 		if stop and (not at or stop < at) then at = stop end
 		local _, served = conn:dispatch(at and max(0, ceil(at - now_ms())) or -1)
 		if self.focused and not self.keyboard_on then served = self:drain() or served end
 		self:run_timers()
+		if more and not served then self.surface:go_on(now_ms) end
 		if served or (stop and now_ms() >= stop) then break end
 	end
 	self:drain()
@@ -1308,12 +1319,29 @@ function Window:poll(timeout_ms)
 	return events
 end
 
+-- After the connection has ended: closes the window and returns the events the program still has to get, so that it knows that focus, pointer and popups are gone.
+function Window:lose()
+	self.popups:close(true)
+	if self:pointed() then push(self.queue, { type = "pointer_leave" }) end
+	self.on = nil
+	if self.fingers then self.fingers:cancel() end
+	self.keyboard_on = nil
+	if self.focused then self:keyboard_focus(false) end
+	local events = self.queue.events
+	self.queue.events = {}
+	self:close()
+	return events
+end
+--: is_function(Window.lose, { Window }, { List(Event) })
+
 function Window:close()
 	if self.im then self.im:close() end
 	self.im = nil
 	self.popups:close()
 	if self.icon then self.icon:close() end
 	self.surface.pool:close()
+	local dmabuf = self.surface.shared.dmabuf
+	if dmabuf then dmabuf:close() end
 	self.conn:close()
 end
 --: extends(Window, windows.Window)

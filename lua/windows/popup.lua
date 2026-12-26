@@ -5,6 +5,7 @@
 --   popups.root: the pane that they belong to, nil as long as there is none
 --   popups:open(parent, place), popups:own(popup), popups:close(told): as those of wayland.popup
 --   popups:follow(): their window lies elsewhere. popups:pressed_elsewhere(): a press that none of this program's windows gets
+local lists = require("draw.list")
 local panes = require("windows.pane")
 local placing = require("window.placing")
 local popups = require("window.popup")
@@ -111,10 +112,9 @@ function Popup:position()
 end
 
 function Popup:ready() return self.is_told and self.pane:ready() end
-function Popup:buffer() return self.is_told and self.pane:buffer() or nil end
-function Popup:present(rects)
-	--: is(rects, List(region.Rect))
-	self.pane:present(rects)
+function Popup:show(list, changed)
+	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
+	if self.is_told then self.pane:show(list, changed) end
 end
 
 function Popup:open_popup(place)

@@ -8,7 +8,6 @@ local images = require("text.glyphs")
 local memories = require("bind.memory")
 local outputs = require("sound.output")
 local sound_outputs = require("sounds.sound_output")
-local raster = require("draw.raster")
 local windows = require("window.window")
 
 -- In logical pixels, a meter, and the bar with which a window without the
@@ -150,8 +149,7 @@ local function run(sys, b2, log)
 		end
 	end
 
-	local function draw(surface)
-		--: is(surface, raster.Surface)
+	local function draw()
 		local list = display_list.new()
 		local w, h = win.w / win.scale, win.h / win.scale
 		list:fill(0, 0, w, h, BACKGROUND)
@@ -166,8 +164,7 @@ local function run(sys, b2, log)
 			list:stroke({ w - 22, 10, w - 10, 22 }, 2, 0xffe6e6e6)
 			list:stroke({ w - 10, 10, w - 22, 22 }, 2, 0xffe6e6e6)
 		end
-		list:replay(surface, 0, 0, win.scale, sys.glyphs)
-		win:present({ { 0, 0, win.w, win.h } })
+		win:show(list, { { 0, 0, win.w, win.h } })
 	end
 
 	local is_open, is_dirty = true, true
@@ -204,11 +201,8 @@ local function run(sys, b2, log)
 				calculate()
 				left = left - STEP
 			end
-			local surface = win:buffer()
-			if surface then
-				draw(surface)
-				is_dirty = false
-			end
+			draw()
+			is_dirty = false
 		end
 		for _, e in ipairs(win:poll(-1)) do handle(e) end
 	end

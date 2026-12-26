@@ -130,7 +130,7 @@ return function(c, memory, watch)
 	M.write = write_quietly
 
 	-- Whether fd may be written to: one that another process sent may not if it
-	-- is a file, since that can be this process's memory (docs/c.md, section 6).
+	-- is a file, since that can be this process's memory (docs/c.md, "Files that lead into memory").
 	-- C says so with an error.
 	local function takes_writes(fd)
 		--: is(fd, Descriptor)

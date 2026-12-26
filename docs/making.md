@@ -1,144 +1,82 @@
-# Pictures, sound and films: what is done with them
+# Editing pictures, sound and film
 
-The interfaces of `lua/media/`, by the rules of `interfaces.md`. How files are decoded and played by FFmpeg in a locked process is in `media.md`.
-What was tried is marked [T]; the numbers are of ImageMagick 7.1.2 (Q16 HDRI), GraphicsMagick 1.3.49 (Q8), FFmpeg 9.0.2 and libvips 8.18.7.
+The editing interfaces in `lua/media/`. Playback and decoding with FFmpeg in a sandboxed process are in media.md. Measurements are for ImageMagick 7.1.2 (Q16 HDRI), GraphicsMagick 1.3.49 (Q8), FFmpeg 9.0.2 and libvips 8.18.7.
 
-## What is changed is described, and done later
+## Model
 
-A `Picture` is a value: `{ is = "blurred", picture = photo, standard_deviation_px = 4 }`. What it is made of is in it, down to what was given or
-is made from nothing. So the original stays, a blur can be another one tomorrow, a history has nothing special to do, and an operation that needs a
-second picture simply has it. A `Sound` is the same, and a `Film` is a table with a Picture that changes with time, Sounds, subtitles, chapters and
-what it says about itself. A film that was opened and one that was cut together are the same type.
+Edits are non-destructive. A `Picture` is a value that describes its operations down to the sources: `{ is = "blurred", picture = photo, standard_deviation_px = 4 }`. A `Sound` works the same way. A `Film` is a table with a Picture that changes over time, sounds, subtitles, chapters and metadata.
+Films that were opened and films that were edited have the same type.
 
-- **A Picture is a color at every place of a plane.** Some have edges, a `Frame`: a photo, or whatever was framed. A color, a gradient, noise and a
-  text go on for ever, until something frames them. Lengths are in px of the picture's own. Painting it `scale` times as large multiplies every length and
-  only resizes what was given as pixels: letters, gradients and SVG stay sharp.
-- **A Sound is a pressure at every time from 0 on**, without a rate or a number of channels until somebody mixes it.
-- **Each number that may change with time is a `Value`**: a number, or points that it goes through. Before anything is painted, the time is put in. So
-  whoever paints only knows pictures that stand still, and a film is painted by the same code as a photo.
-- **What was given is the thing itself**, not its name or path. When a Picture is written down (`media.saved`), who writes it says what each is called,
-  and who reads it says which one has that name. Where that is kept is their matter.
-- **A calculation for each pixel is a `Formula`**, a value too, as a function couldn't be saved or handed to another program.
+- **A Picture maps positions to colors.** Photos have a `Frame`; colors, gradients, noise and text are unbounded until they're framed. Lengths are in the picture's own pixels. Rendering at a larger `scale` keeps text, gradients and SVG sharp.
+- **A Sound maps time to pressure.** It gets a sample rate and channels only when it's mixed.
+- **Animated numbers** are a `Value`: a number or keyframes. They're resolved before rendering, so painters only handle still pictures.
+- Sources are the actual objects, not names or paths. `media.saved` serializes a film as JSON, with names for the sources supplied by the caller. It can also read untrusted JSON.
+- Per-pixel calculations are a `Formula`, which is a value, because functions couldn't be serialized.
 
-## Who does it
+`painting.paint` evaluates a Picture step by step. Each step is done by a `Painter`, and `painting.first_of(painters)` selects the first one that supports it. `why_not(step)` returns why a painter can't. A `Mixer` does the same for sounds. Steps aren't combined into one command, so each step with an external program
+costs a process (20 to 60 ms), for every frame of a film.
 
-A `Painter` does a single step: an operation whose pictures are pixels already. `painting.paint` takes a Picture apart, asks for one step after the other, and
-puts the results into the next. So each operation can have another painter, `painting.first_of(painters)` takes the first that can, and an impl is little
-more than one command for each operation. `painter.why_not(step)` says beforehand, and without doing anything, why it can't. A `Mixer` is the same for
-sounds.
+## Definitions of the operations
 
-The price is that nothing is joined into one command: each step of a program is a process, 20 to 60 ms. For a film, that's for each picture.
+Implementations must match these, and the tests check them.
 
-## What the operations mean
+- **Pixels** between steps are sRGB with straight alpha, 16 bits per channel, clamped to 0..1. So wide-gamut and HDR colors are lost, which openers report.
+- **Color mixing** (blur, resize, compositing) is done in linear light (IEC 61966-2-1) with premultiplied alpha. `mixing = "sRGB"` uses the encoded values instead, as CSS does.
+- **Edges** are extended with the edge color, or with transparency for `edges = "transparent"`. The frame stays the same size, so enlarge it first for a shadow.
+- **Blurred:** Gaussian with the given standard deviation. The weight at distance i is the integral of the Gaussian from i − ½ to i + ½, not its value at i. For 0.5 px, the center weight is 0.683 rather than 0.787. This is where programs differ most. We avoid "radius", which has several meanings.
+- **Resized:** weighted mean with a "lanczos3" or "triangle" kernel, scaled to the larger of the two pixel sizes, with weights normalized to 1. "nearest" takes the pixel that contains the center.
+- **Turned:** around the center, bilinear. Flips, quarter turns, whole-pixel offsets and "nearest" are exact copies and don't need a painter.
+- **Laid:** Porter-Duff "over"; blend modes as in W3C Compositing and Blending Level 1.
+- **Mixed:** from × (1 − share) + to × share. An optional mask multiplies the share by its luminance and opacity. This covers crossfades, local edits and temporary effects.
+- **Noise:** normally distributed and independent per pixel. The same seed gives the same result with the same painter, but not across painters. It's generated in tiles of 1024 px, so it doesn't depend on the rendered area.
+- **Written:** text with exact area coverage and unrounded glyph positions from the font's advances and kerning.
+- **Sounds** are added without normalization. Mono is copied to all channels; several channels are averaged to mono. Anything else needs "rearranged".
+- **Resampled:** below 0.9 of the lower Nyquist frequency within 0.001; above that Nyquist frequency attenuated to at most 0.001. **Filtered:** second-order Butterworth, bilinear transform. **Stretched:** only length and pitch are specified.
 
-**Numbers.** Between steps, a pixel is red, green, blue and opacity, 16 bits each, as sRGB has them, and not multiplied by the opacity. What a step makes
-outside of 0 to 1 is cut off there. So colors beyond sRGB and brighter than white are lost; what opens a file says so.
+## Accuracy
 
-**Light.** What mixes colors, such as blurring, resizing or laying over, does it with light (sRGB's curve undone, IEC 61966-2-1), as a lens would. `mixing =
-"sRGB"` mixes the numbers as they are stored, which is what CSS and most older programs do. Colors are multiplied by their opacity before, so that the color of
-what can't be seen never shows.
+Tests compare premultiplied color and alpha. The limit for one step is 1/255, one level of an 8-bit display. Each painter declares its maximum error (`most_off`), which the tests enforce. In units of 1/255:
 
-**Edges.** Where an operation looks beyond the frame, the color at the edge goes on. `edges = "transparent"`: there is nothing. The frame stays as it is.
-To let a shadow run out, frame it larger first.
-
-**Blurred**: with a Gaussian of this standard deviation. A pixel is a square of one color; the result is taken at the middle of each. So the weight of the
-pixel at distance i is the integral of the Gaussian from i - 1/2 to i + 1/2, and not its value at i. For 0.5 px, the middle weight is 0.683
-so, and 0.787 by the values. The programs differ most in this. "Radius" isn't used, as it means the deviation, twice that, or where the kernel ends.
-
-**Resized**: each new pixel is a weighted mean of the old ones. The kernel ("lanczos3" or "triangle") is as wide as it is for the larger of the two
-pixels, and its weights sum up to 1. With "nearest", each new pixel is the old one that its middle is in. That, flipping, quarter turns and moving by whole px
-only copy, so no painter is asked for them.
-
-**Turned** by an angle: around the middle, by the four nearest pixels (bilinear). By quarters nothing is calculated.
-
-**Laid** over: Porter and Duff's "over"; the blends are those of W3C's Compositing and Blending Level 1.
-**Mixed**: from * (1 - share) + to * share. With a mask, the share is multiplied by how light and opaque the mask is there. This one operation is a
-crossfade, a change of only a part (`to` is the changed one, the mask says where) and a change for some time (the share is 1 only then).
-
-**Noise**: independent for each pixel and normally distributed. Two painters needn't have the same numbers, only the same distribution; one painter has the
-same ones again for the same seed. It's made in squares of 1024 px, so that a place has the same whatever part is painted. **Written** text: the outlines of
-the font, where each pixel is covered as much as its area is. Letters stand where the font's own widths and kerning put them, not on whole px.
-
-**Sounds** add up without being made quieter. Channels: one goes to all, several become their mean; every other way is a "rearranged" with its shares.
-**Resampled**, which happens by itself where rates differ: what is below 0.9 of half the slower rate stays within 0.001, and what is above half of it is gone
-within 0.001. **Filtered**: a Butterworth filter of the second order through the bilinear transform, which begins with
-silence at 0. **Stretched**: slower or faster with the same pitch; how is left open, so only length and pitch are promised. It's made in blocks of
-10 seconds that begin at the same places whatever part is wanted.
-
-## How exact
-
-Tests compare what can be seen: colors times opacity, and the opacity. **The limit for a step is 1/255, the smallest step of a screen with 8 bits**: two results
-within that look the same there. Each painter says how far off it can be (`most_off`), and the tests hold it to that, in 255ths:
-
-| | allowed | measured [T] | |
+| | declared | measured | |
 |---|---|---|---|
-| our own | 0.004 | 0.004 | rounding to 16 bits (which the tests add for all) |
+| ours | 0.004 | 0.004 | rounding to 16 bits |
 | ImageMagick | 0.008 | 0.006 | |
-| FFmpeg | 0.2 | 0.18 | in the dark, one of the 65535 steps of light is 13 of sRGB, and resizing has half of them |
-| libvips | 0.02 | 0.016 | it refuses sizes whose places aren't multiples of 1/64 px, where it is up to 7 off |
-| GraphicsMagick | 2 | 1.4 | it's built with 8 bits, and rounds each pass. It can't mix light so, and refuses blurs below 1 px (2.5 off) |
+| FFmpeg | 0.2 | 0.18 | quantized linear light in dark areas |
+| libvips | 0.02 | 0.016 | refuses sizes whose positions aren't multiples of 1/64 px, where the error reaches 7 |
+| GraphicsMagick | 2 | 1.4 | an 8-bit build. Refuses linear light and blurs below 1 px |
 
-- **Letters** are the exception, as each program rounds outlines in its own way: they may be 0.1 px beside where they belong, which is up to 25 of 255 at an edge. ImageMagick
-  and FFmpeg put letters on whole px, so they draw up to 16 times as large, and that is averaged. libvips and GraphicsMagick don't write: the first takes its
-  fonts from the system, the second has no kerning.
-- If a program's own way is too far off, its impl doesn't use it: FFmpeg's `gblur` is up to 19 of 255 off [T], so the impl uses `convolution` with the
-  weights from above.
-- **Sounds**: 1e-6 of the largest sample, and 2e-6 for FFmpeg, which is less than a step of 16 bits (1.5e-5) even after ten steps. Loudness within 0.01 LU of ours, and ours within
-  the 0.1 LU that EBU Tech 3341 allows.
+- Glyphs may be off by 0.1 px, up to 25/255 at an edge. ImageMagick and FFmpeg round glyphs to whole pixels, so they render at up to 16 times the size and downsample. libvips and GraphicsMagick aren't used for text (system fonts only; no kerning).
+- FFmpeg's `gblur` is off by up to 19/255, so we use `convolution` with our own weights.
+- Sound: within 1e-6 of full scale, 2e-6 for FFmpeg. Loudness is within 0.01 LU of ours, which is within the 0.1 LU that EBU Tech 3341 allows.
 
 ## Files
 
-- **PictureOpener, FilmOpener**: a File becomes Pictures or a Film. What a file says about itself (title, EXIF) is told as it is. Programs and libraries
-  only read files of the disk, so all of it is copied to a folder of one's own first. A File has no name, so what it is is found out by how it begins, and never left to ImageMagick, which
-  takes scripts for pictures, too.
-- **A file can be from anybody**, and a program that reads it can have a hole. So openers, savers, finders and the cutter only take programs that are shut in (`linux.commands`), and
-  refuse others: they see that one file and an empty folder, no network, and get at most 4 GiB of memory, which encoding 1080p needs up to 2 of [T], and 10 minutes, or longer for
-  what takes longer with a long film. A film or an SVG that names other files or addresses gets nothing. What this isn't: a limit for a program that is already
-  taken over, as each process that it starts has the memory anew.
-- **PictureSaver**: an Image becomes the content of a file. EXIF and the color profile of the file that it's from can be kept; the pixels were turned already, so EXIF says so. The numbers that encoders call quality mean something else in each, so the quality is said as what comes
-  out: every pixel exactly, at most so many bytes, or at least that alike. The last two are found by halving: 7 tries.
-- **FilmSaver**: a Film goes to a `NewFile`, which is only a function that begins to write: a new file in a folder, one that is replaced, or anything else that takes bytes. Exactly, at most
-  so many bytes, about so many bits a second, or at least so alike. For the last, the film isn't encoded many times: how good it has to be is found out by halving with
-  8 pieces of a second each, then the whole is encoded once, and the pictures in the middle of these pieces are compared in the result. If they aren't alike enough, it's
-  encoded once more, a little better. So the promise is only about these 8. How alike sounds are isn't measured by anything here.
-- **FilmCutter** works on files, and encodes nothing again. That's only possible from some pictures on, so it takes in what lies before, and tells which time it
-  really became. It ends before such a picture, too: so whatever was cut can be joined.
-- **What a format can't keep is told as a loss.** FFmpeg silently leaves out names that a format doesn't have, so the saver reads what is really in the file.
+- **Files are untrusted.** Openers, savers, finders and the cutter only accept sandboxed programs (`linux.commands`): access to one file and an empty directory, no network, 4 GiB of memory, and a time limit of 10 minutes, longer for long films. The memory limit is per process.
+  References to other files or URLs in a film or SVG don't resolve. Only capturing live streams has network access.
+- The file type is detected from its content, never by ImageMagick, which also accepts scripts.
+- **PictureSaver** can keep EXIF and the color profile. Quality is specified by result: `exact`, a maximum size, or a minimum similarity, because encoders' quality numbers aren't comparable. The last two use a binary search (7 encodes).
+- **FilmSaver** has the same options and an average bitrate. For a minimum similarity, it searches with 8 one-second samples, encodes the film once, and checks the middle frames of the samples, so the guarantee covers only these.
+  Audio quality isn't measured.
+- **FilmCutter** cuts and joins without re-encoding. Cuts are only possible at certain frames, so it reports the actual times.
+- **Metadata or features the format can't store are reported as losses.** FFmpeg drops unsupported tags silently, so the saver reads the written file to find out.
 
-## Finding something out
+## Analysis
 
-**SoundFinder, PictureFinder, SceneFinder.** The result is numbers, times and frames, each with a definition that somebody else wrote down where there is one:
-loudness by ITU-R BS.1770-5, how alike pictures look by Wang's structural similarity. That is made for gray pictures, so it's taken for red, green, blue and opacity each, and the least of
-them counts: otherwise a picture turned green would be as good as the same. They're three interfaces, as no program here has all.
+`SoundFinder`, `PictureFinder` and `SceneFinder`:
 
-- **Silence**: every sample of all channels is at most this large, for at least that long.
-- **Border**: what differs from a color by more than a tolerance is inside.
-- **Scene change**: a picture differs from the one before by d, the mean over all pixels, and the one before from the one before that by e. The number is the smaller of d and |d - e|, so
-  that quick movement isn't one cut after the other. A fade isn't found.
+- Loudness by ITU-R BS.1770-5. Similarity is SSIM, calculated for red, green, blue and alpha, of which the lowest counts; for gray alone, a recolored picture would be rated identical.
+- Silence: every sample of all channels is at most the threshold, for at least the given duration. Border: everything outside the area that differs from a color by more than the tolerance.
+- Scene change: min(d, |d − e|), where d is the mean difference from the previous frame and e that between the two frames before. This avoids detecting fast motion as cuts. Fades aren't detected.
 
-## What is there only now
+## Live sources and recording
 
-**Live** is a camera, a microphone, a screen or a stream: `follow` calls with each picture and each piece of sound, with times that are the same for both. `live.newest`
-makes a PictureSource of it whose picture is always the newest one. So a camera is blurred, framed and laid over something like a photo. `live.keep` makes a Film of a few seconds, in memory.
+A `Live` source is a camera, microphone, screen or stream. `live.newest` makes its latest frame usable as a Picture. `live.keep` keeps a few seconds in memory.
 
-**Recorder** records for hours: into a folder, as pieces of so many seconds that are whole films each. A piece gets its name only once the disk has all of it, so if the program is killed
-or the power goes, only the last piece is missing [T: killed in the middle]. One file that grows would need repairing then, and most formats can't be read at all without their end.
-Sound is never encoded with a loss, as the encoders for it add silence at the ends, which would be heard between two pieces. `recording.list_pieces` finds the pieces, and `FilmCutter.join` makes one film
-of them without encoding anything. What doesn't come in time, or what the encoder is too slow for, is told as a loss, and never waits in memory: that stays the same after 60 pieces [T].
+`Recorder` writes a directory of short, complete files. A segment gets its final name only when it's fully on disk, so a crash or power failure costs at most the last segment. `recording.list_pieces` lists them, and
+`FilmCutter.join` joins them without re-encoding. Audio is lossless, because lossy encoders add silence at the ends, which would be audible between segments. If the encoder can't keep up, frames are dropped and reported, not queued without limit.
 
-## Playing
+## Playback
 
-**Player**: what is heard is the clock, and pictures that would come too late are left out. `own_player` plays any Film while it's painted and mixed, also one that
-was just cut together. Going by single pictures and dragging are apart from going to a time: while somebody drags, pictures are made one after the other, always
-of where the hand is by then, as none would ever be ready if each began anew. A film of a file has `opened.start_player` if its opener has a better one: `film.player` reads ahead, and goes to places sooner.
+`own_player` plays any Film while rendering it. Audio is the clock, and late frames are dropped. While the user drags the position, frames are finished one after the other, each for the current position, because restarting on every move would never finish one. For films from files, prefer `opened.start_player` if there is one: it reads ahead and seeks faster.
 
-## Watching it
-
-Each interface here has a wrapper (`media/*_watched.lua`, by `tools/watched`), and the tests run with them. Pixels, samples, texts, fonts, SVG and what files say about themselves are
-content: a log only has their size, unless who watches asks for them. What a program calls of a Player is in it, too, also `look`, which is called for each picture that is
-drawn: who doesn't want that leaves it out by its name.
-
-## Written down
-
-`media.saved` writes a Film with all operations in it as JSON, and reads it, also from strangers. What was given isn't in it, only the name that the caller
-has for it.
+Logs (`*_watched.lua`) contain only the size of pictures, sounds and text, unless content is requested. `look` is called for every frame, so exclude it by name if you don't want it in the log.

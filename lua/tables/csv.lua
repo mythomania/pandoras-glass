@@ -1,27 +1,29 @@
 -- Tables in files with commas or the like between the values (RFC 4180).
 --
---   csv.open(tools, look, options, told): tells a table.Table. look(told): tells the file, a file.File, as it is now (folder.find). options: { name, separator, has_names }
---     separator: "," or whatever one sign is there instead. has_names: whether the first row has the names of the columns; nobody can tell that from the file
---   csv.tables(tools, folder, options) -> a table.Tables: each file of a folder whose name ends in ".csv" is one
+--   csv.file(tools, look, options) -> a table.Tables of the one table in a file. look(told): tells the file, a file.File, as it is now (folder.find). options: { name, separator, has_names }
+--     separator: "," or whatever one sign is there instead. has_names: whether the first row has the names of the columns. nil for either: guessed from how the file begins
+--   csv.tables(tools, folder, options) -> a table.Tables: each file of a folder whose name ends in ".csv" is one, by what is before that. Only one of them can be changed at a time
 --   csv.guess(content) -> options, of which has_names is only a guess
 --
--- All values are texts, and nothing else can be written: what "007" or "1/2" means the file doesn't say. A change writes only the fields that are others then: all else stays byte by byte, and so does how it's quoted. The file
--- is in memory as a whole, and is replaced as a whole. Rows that were told are followed when others before them change through the same Table.
+-- All values are texts, and nothing else can be written: what "007" or "1/2" means the file doesn't say. Column.reads is a guess by the first rows, for sorting and looking for something. A change writes only the fields that are others then:
+-- all else stays byte by byte, and so does how it's quoted.
+-- Only what is asked for is read, but where the rows are is only known from the beginning on, as each quotation mark can change what the next line end means. That is found out once, beside everything else, as far as somebody asks. A row's
+-- key is its number, counting the one with the names, but not lines with nothing in them.
 local files = require("files.file")
 local folders = require("folders.folder")
 local results = require("results")
 local tables = require("tables.table")
+local walked = require("tables.walked")
 
 local M = {}
 
---: Options = { name = String, separator = String, has_names = Boolean }
+--: Options = { name = String, separator = Optional(String), has_names = Optional(Boolean) }
+--: Guess = { name = String, separator = String, has_names = Boolean }
 -- Where a row and its fields are in the content: the first byte, and that after the last.
 --: Field = { from = Number, to = Number, is_quoted = Boolean }
---: Line = { is_gone = Optional(Boolean), from = Number, to = Number, next_at = Number, fields = List(Field) }
--- What was read together, and is kept up to date by its own changes.
---: Sheet = { file = files.File, content = String, lines = List(Line) }
-
-local ROWS_AT_ONCE, BYTES_AT_ONCE = 1000, 2 ^ 20
+--: Line = { from = Number, to = Number, next_at = Number, fields = List(Field) }
+-- How many rows are in a block, and by how many the kinds of columns are guessed; how much is read of a file at once.
+local BLOCK, GUESSED_BY, PIECE = 64, 1000, 2 ^ 20
 local KINDS = { "text" } --: is(KINDS, List(tables.Kind))
 
 -- Reads on from where it stopped, and stops again after so many bytes. at: past the end if that was all
@@ -47,7 +49,11 @@ local function read_on(content, separator, reading, most_bytes)
 					if content:sub(at, at) ~= '"' then break end
 					at = at + 1
 				end
-				if at <= #content and not content:find("^[\r\n]", at) and content:sub(at, at) ~= separator then return ("there is more after the quotation mark at byte %d"):format(at - 2) end
+				-- With more behind it, it isn't what the RFC allows. Then the field says what is written there, marks and all.
+				if at <= #content and not content:find("^[\r\n]", at) and content:sub(at, at) ~= separator then
+					is_quoted = false
+					at = content:find(stop, at) or #content + 1
+				end
 			else at = content:find(stop, at) or #content + 1 end
 			line.fields[#line.fields + 1] = { from = from, to = at, is_quoted = is_quoted }
 			if content:sub(at, at) ~= separator then break end
@@ -63,6 +69,35 @@ local function read_on(content, separator, reading, most_bytes)
 	return nil
 end
 --: is_function(read_on, { String, String, Reading, Number }, { Optional(String) })
+-- Where the row at `at` is over: the first byte of the next one. nil: it goes on past the content, or perhaps does.
+local function next_row(content, separator, at, is_whole)
+	--: is(content, String); is(separator, String); is(at, Number); is(is_whole, Boolean)
+	local from = at
+	while true do
+		local found = content:find('[\r\n"]', at)
+		if not found then return is_whole and #content + 1 or nil end
+		local byte = content:byte(found)
+		if byte == 34 then
+			-- Only at the beginning of a field does it say that line ends are a part of it.
+			at = found + 1
+			if found == from or content:sub(found - 1, found - 1) == separator then
+				while true do
+					local ends = content:find('"', at, true)
+					if not ends then return nil end
+					at = ends + 1
+					if content:sub(at, at) ~= '"' then break end
+					at = at + 1
+				end
+			end
+		elseif byte == 13 then
+			if found == #content and not is_whole then return nil end
+			return content:sub(found + 1, found + 1) == "\n" and found + 2 or found + 1
+		else return found + 1 end
+	end
+end
+--: is_function(next_row, { String, String, Number, Boolean }, { Optional(Number) })
+local MARK = "\239\187\191"
+
 local function read(content, separator)
 	--: is(content, String); is(separator, String)
 	local reading = { at = 1, lines = {} } --: is(reading, Reading)
@@ -97,235 +132,6 @@ local function line_of(values, separator)
 end
 --: is_function(line_of, { List(tables.Value), String }, { String })
 
-local function make(tools, look, options, columns)
-	--: is(tools, results.Tools); is(look, Function({ results.Told(files.File) }, { results.Running })); is(options, Options); is(columns, List(tables.Column))
-	local separator, waiting, is_busy = options.separator, {}, false
-	--: is(waiting, List(Function({}, {})))
-	local function go_on()
-		local following = table.remove(waiting, 1)
-		is_busy = following ~= nil
-		if following then following() end
-	end
-	--: is_function(go_on, {}, {})
-	-- One after the other, as each has to know where things are after the one before.
-	local function queued(told, start)
-		--: is(told, results.Told(T)); is(start, Function({ results.Steps, results.Told(T) }, {}))
-		local steps, is_over = results.steps(), false
-		waiting[#waiting + 1] = function()
-			if steps.is_stopped() and not is_over then
-				is_over = true
-				told({ is = "stopped" })
-				return go_on()
-			end
-			start(steps, function(result)
-				told(result)
-				go_on()
-			end)
-		end
-		if not is_busy then
-			is_busy = true
-			tools.wake(go_on, tools.now_ms())
-		end
-		return steps.running
-	end
-	--: is_function(queued, { results.Told(T), Function({ results.Steps, results.Told(T) }, {}) }, { results.Running })
-
-	local function open(steps, fail, next_)
-		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Sheet }, {}))
-		steps.now(look(function(found)
-			if found.is ~= "done" then return fail(found) end
-			local file = found.value
-			steps.now(file.read(function(content)
-				if content.is ~= "done" then return fail(content) end
-				local reading = { at = 1, lines = {} } --: is(reading, Reading)
-				-- A large file in pieces, so that nothing else has to wait for all of it.
-				local function go()
-					if steps.is_stopped() then return fail({ is = "stopped" }) end
-					local why = read_on(content.value, separator, reading, BYTES_AT_ONCE)
-					if why then return fail(results.failed(why)) end
-					if reading.at <= #content.value then return tools.wake(go, tools.now_ms()) end
-					next_({ file = file, content = content.value, lines = reading.lines })
-				end
-				--: is_function(go, {}, {})
-				go()
-			end))
-		end))
-	end
-	--: is_function(open, { results.Steps, Function({ results.Trouble }, {}), Function({ Sheet }, {}) }, {})
-
-	-- Replaces the bytes from `from` to before `to` in the file, and moves all that is after them.
-	local function put(sheet, from, to, text, steps, fail, next_)
-		--: is(sheet, Sheet); is(from, Number); is(to, Number); is(text, String); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
-		local content = sheet.content:sub(1, from - 1) .. text .. sheet.content:sub(to)
-		local replace = sheet.file.replace
-		if not replace then return fail(results.failed("this file can't be changed here")) end
-		steps.now(replace(content, function(replaced)
-			if replaced.is ~= "done" then return fail(replaced) end
-			local by = #text - (to - from)
-			sheet.file, sheet.content = replaced.value, content
-			for _, line in ipairs(sheet.lines) do
-				if line.from >= to then
-					line.from, line.to, line.next_at = line.from + by, line.to + by, line.next_at + by
-					for _, field in ipairs(line.fields) do field.from, field.to = field.from + by, field.to + by end
-				end
-			end
-			next_()
-		end))
-	end
-	--: is_function(put, { Sheet, Number, Number, String, results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
-
-	local function problem_of(values)
-		--: is(values, List(tables.Value))
-		if #values == 0 then return "a row without any values can't be written" end
-		return tables.problem_of(options.name, KINDS, values)
-	end
-	--: is_function(problem_of, { List(tables.Value) }, { Optional(String) })
-
-	local function row_of(sheet, line)
-		--: is(sheet, Sheet); is(line, Line)
-		local values, is_old = {}, false
-		--: is(values, List(tables.Value))
-		for i, field in ipairs(line.fields) do values[i] = value_of(sheet.content, field) end
-		local OLD = "this row was changed or removed since"
-		-- Also through another Row that was told of the same line.
-		local function has_changed()
-			if is_old or line.is_gone or #line.fields ~= #values then return true end
-			for i, field in ipairs(line.fields) do if value_of(sheet.content, field) ~= values[i] then return true end end
-			return false
-		end
-		--: is_function(has_changed, {}, { Boolean })
-		return { values = values, change = function(new, told)
-			--: is(new, List(tables.Value)); is(told, results.Told(tables.Row))
-			return queued(told, function(steps, done)
-				--: is(steps, results.Steps); is(done, results.Told(tables.Row))
-				local problem = has_changed() and OLD or problem_of(new)
-				if problem then return done(results.failed(problem)) end
-				-- As many as before: each stays as it's written if its value does.
-				local out = {}
-				--: is(out, List(String))
-				for i, value in ipairs(new) do
-					local field = line.fields[i]
-					if field and values[i] == value then out[i] = sheet.content:sub(field.from, field.to - 1) else out[i] = written(value, separator, field ~= nil and field.is_quoted) end
-				end
-				local text = table.concat(out, separator)
-				if text == "" then text = '""' end
-				put(sheet, line.from, line.to, text, steps, done, function()
-					is_old = true
-					local again = read(text, separator) or {}
-					local first, from = again[1], line.from
-					local by = #text - (line.to - line.from)
-					line.to, line.next_at, line.fields = line.to + by, line.next_at + by, {}
-					for i, field in ipairs(first and first.fields or {}) do line.fields[i] = { from = field.from + from - 1, to = field.to + from - 1, is_quoted = field.is_quoted } end
-					done(results.done(row_of(sheet, line)))
-				end)
-			end)
-		end, remove = function(told)
-			--: is(told, results.Told(results.Nothing))
-			return queued(told, function(steps, done)
-				--: is(steps, results.Steps); is(done, results.Told(results.Nothing))
-				if has_changed() then return done(results.failed(OLD)) end
-				put(sheet, line.from, line.next_at, "", steps, done, function()
-					is_old = true
-					line.is_gone = true
-					for i, other in ipairs(sheet.lines) do
-						if other == line then
-							table.remove(sheet.lines, i)
-							break
-						end
-					end
-					done(results.nothing)
-				end)
-			end)
-		end }
-	end
-	--: is_function(row_of, { Sheet, Line }, { tables.Row })
-
-	local latest = nil
-	--: is(latest, Optional(Sheet))
-	local result = { name = options.name, columns = columns, kinds = KINDS, list_rows = function(told)
-		--: is(told, results.Told(results.Part(tables.Row)))
-		return queued(told, function(steps, done)
-			--: is(steps, results.Steps); is(done, results.Told(results.Part(tables.Row)))
-			open(steps, done, function(read_now)
-				-- The same content is the same sheet, so that rows from both times are followed.
-				local known = latest
-				local sheet = known and known.content == read_now.content and known or read_now
-				sheet.file, latest = read_now.file, sheet
-				-- The lines as they are now, as some may be removed until the next part is asked for.
-				local lines = {}
-				--: is(lines, List(Line))
-				for i = options.has_names and 2 or 1, #sheet.lines do lines[#lines + 1] = sheet.lines[i] end
-				local function part_from(first)
-					--: is(first, Number)
-					local rows = {}
-					--: is(rows, List(tables.Row))
-					for i = first, math.min(#lines, first + ROWS_AT_ONCE - 1) do
-						local line = lines[i]
-						if line then rows[#rows + 1] = row_of(sheet, line) end
-					end
-					local following = first + ROWS_AT_ONCE
-					return results.part(rows, following <= #lines and function(again) return results.later(tools, again, part_from(following)) end or nil)
-				end
-				--: is_function(part_from, { Number }, { results.Done(results.Part(tables.Row)) })
-				done(part_from(1))
-			end)
-		end)
-	end, find_rows = nil, add_rows = function(rows, told)
-		--: is(rows, List(List(tables.Value))); is(told, results.Told(results.Nothing))
-		return queued(told, function(steps, done)
-			--: is(steps, results.Steps); is(done, results.Told(results.Nothing))
-			local out = {}
-			--: is(out, List(String))
-			for i, values in ipairs(rows) do
-				local problem = problem_of(values)
-				if problem then return done(results.failed(problem)) end
-				out[i] = line_of(values, separator)
-			end
-			open(steps, done, function(read_now)
-				local known = latest
-				local sheet = known and known.content == read_now.content and known or read_now
-				sheet.file, latest = read_now.file, sheet
-				local ending = sheet.content:match("\r?\n") or "\r\n"
-				local start = sheet.content ~= "" and not sheet.content:find("[\r\n]$") and ending or ""
-				if #out == 0 then return done(results.nothing) end
-				local text, at = start .. table.concat(out, ending) .. ending, #sheet.content + 1
-				put(sheet, at, at, text, steps, done, function()
-					for _, line in ipairs(read(sheet.content, separator) or {}) do if line.from >= at then sheet.lines[#sheet.lines + 1] = line end end
-					done(results.nothing)
-				end)
-			end)
-		end)
-	end }
-	--: is(result, tables.Table)
-	return result
-end
---: is_function(make, { results.Tools, Function({ results.Told(files.File) }, { results.Running }), Options, List(tables.Column) }, { tables.Table })
-
-function M.open(tools, look, options, told)
-	--: is(tools, results.Tools); is(look, Function({ results.Told(files.File) }, { results.Running })); is(options, Options); is(told, results.Told(tables.Table))
-	if #options.separator ~= 1 or options.separator:find('[\r\n"]') then return results.later(tools, told, results.failed("this can't be between values")) end
-	local steps = results.steps()
-	steps.now(look(function(found)
-		if found.is ~= "done" then return told(found) end
-		steps.now(found.value.read(function(content)
-			if content.is ~= "done" then return told(content) end
-			local lines, why = read(content.value, options.separator)
-			if not lines then return told(results.failed(why or "")) end
-			local columns, count = {}, 0
-			--: is(columns, List(tables.Column))
-			for _, line in ipairs(lines) do count = math.max(count, #line.fields) end
-			local first = options.has_names and lines[1]
-			for i = 1, count do
-				local field = first and first.fields[i]
-				columns[i] = { name = field and value_of(content.value, field) or "" }
-			end
-			told(results.done(make(tools, look, options, columns)))
-		end))
-	end))
-	return steps.running
-end
---: is_function(M.open, { results.Tools, Function({ results.Told(files.File) }, { results.Running }), Options, results.Told(tables.Table) }, { results.Running })
-
 function M.guess(content)
 	--: is(content, String)
 	local best, most = ",", 0
@@ -340,7 +146,7 @@ function M.guess(content)
 		end
 		if count > most then best, most = separator, count end
 	end
-	local lines = read(content, best)
+	local lines = read(content:sub(1, 65536):gsub("[^\r\n]*$", ""), best) or read(content, best)
 	local first, has_names = lines and lines[1], false
 	if first and lines and #lines > 1 then
 		has_names = true
@@ -351,47 +157,416 @@ function M.guess(content)
 	end
 	return { name = "", separator = best, has_names = has_names }
 end
---: is_function(M.guess, { String }, { Options })
+--: is_function(M.guess, { String }, { Guess })
+
+--: Texts = List(String)
+-- Where the rows of a file are, as far as that is known. marks: the byte where each block begins, from 0. count: of rows so far, also those with the names. at: from where on nobody has looked yet.
+--: Held = { file = files.File, separator = String, marks = List(Number), count = Number, at = Number, is_whole = Boolean, trouble = Optional(results.Trouble), ensure = walked.Ensure }
+local function hold(tools, file, separator)
+	--: is(tools, results.Tools); is(file, files.File); is(separator, String)
+	local left, held = "", nil
+	--: is(held, Optional(Held))
+	local ensure = walked.reader(tools, function(next_)
+		local own = held
+		if not own then return end
+		local begins = own.at
+		-- What was left over of the last piece belongs to a row that goes on in this one.
+		file.read_part({ from_byte = begins + #left, count_bytes = PIECE }, function(part)
+			if part.is ~= "done" then
+				own.trouble = part
+				return next_()
+			end
+			local is_last = #part.value < PIECE
+			local content, at = left .. part.value, 1
+			if begins == 0 and content:sub(1, 3) == MARK then at = 4 end
+			local count = own.count
+			while at <= #content do
+				local following = next_row(content, separator, at, is_last)
+				if not following then break end
+				-- An empty line has no values.
+				if not content:find("^[\r\n]", at) then
+					if count % BLOCK == 0 then own.marks[count / BLOCK + 1] = begins + at - 1 end
+					count = count + 1
+				end
+				at = following
+			end
+			own.count, own.at, left = count, begins + at - 1, content:sub(at)
+			if is_last then
+				if left ~= "" then own.trouble = results.failed(("the quotation mark in row %d is never closed"):format(count + 1)) else own.is_whole = true end
+			end
+			next_()
+		end)
+	end, function() return held ~= nil and (held.is_whole or held.trouble ~= nil) end)
+	local made = { file = file, separator = separator, marks = {}, count = 0, at = 0, is_whole = false, trouble = nil, ensure = ensure } --: is(made, Held)
+	held = made
+	return made
+end
+--: is_function(hold, { results.Tools, files.File, String }, { Held })
+
+-- The rows of a block, or nil past the end.
+local function read_block(tools, held, i, told)
+	--: is(tools, results.Tools); is(held, Held); is(i, Number); is(told, results.Told(Optional(List(Texts))))
+	local steps = results.steps()
+	tools.wake(function()
+		held.ensure(function() return held.count > i * BLOCK end, function()
+			local trouble, from = held.trouble, held.marks[i]
+			if trouble and not (from and held.marks[i + 1]) then return told(trouble) end
+			if not from then return told(results.done(nil)) end
+			local to = held.marks[i + 1] or held.at
+			steps.now(held.file.read_part({ from_byte = from, count_bytes = to - from }, function(part)
+				if part.is ~= "done" then return told(part) end
+				local lines, why = read(part.value, held.separator)
+				if not lines then return told(results.failed(why or "")) end
+				local out = {}
+				--: is(out, List(Texts))
+				for k, line in ipairs(lines) do
+					local values = {}
+					--: is(values, Texts)
+					for n, field in ipairs(line.fields) do values[n] = value_of(part.value, field) end
+					out[k] = values
+				end
+				told(results.done(out))
+			end))
+		end)
+	end, tools.now_ms())
+	return steps.running
+end
+--: is_function(read_block, { results.Tools, Held, Number, results.Told(Optional(List(Texts))) }, { results.Running })
+
+-- How it's seen: whether its first row is names, and what columns are read as where the person said so; as: nil: as texts.
+--: Said = { as = Optional(tables.Reads) }
+--: Seen = { has_names = Boolean, reads = Map(String, Said) }
+local function make(tools, held, name, first, seen)
+	--: is(tools, results.Tools); is(held, Held); is(name, String); is(first, List(Texts)); is(seen, Seen)
+	local skipped, names, count = seen.has_names and 1 or 0, {}, 0
+	--: is(names, List(String))
+	for _, values in ipairs(first) do count = math.max(count, #values) end
+	local heading = seen.has_names and first[1] or nil
+	for i = 1, count do names[i] = heading and heading[i] or "" end
+	local columns = tables.columns(names, false)
+	for i, column in ipairs(columns) do
+		local said = seen.reads[column.id]
+		if said then column.reads = said.as
+		else
+			local texts = {}
+			--: is(texts, List(String))
+			for k = skipped + 1, #first do texts[#texts + 1] = first[k] and first[k][i] or "" end
+			column.reads = tables.guess_reads(texts)
+		end
+	end
+	-- Blocks begin with the first row that isn't names, so each is made of two of those of the file.
+	local function read(i, told)
+		--: is(i, Number); is(told, results.Told(Optional(List(tables.Row))))
+		local steps = results.steps()
+		steps.now(read_block(tools, held, i, function(own)
+			if own.is ~= "done" then return told(own) end
+			local lines = own.value
+			if not lines then return told(results.done(nil)) end
+			local function tell(following)
+				--: is(following, Optional(List(Texts)))
+				local rows = {}
+				--: is(rows, List(tables.Row))
+				local function add(values, number)
+					--: is(values, Texts); is(number, Number)
+					local all = {}
+					--: is(all, List(tables.Value))
+					for n, value in ipairs(values) do all[n] = value end
+					rows[#rows + 1] = { key = ("%d"):format(number), number = number, values = all }
+				end
+				for k = skipped + 1, #lines do
+					local values = lines[k]
+					if values then add(values, (i - 1) * BLOCK + k) end
+				end
+				local next_values = following and following[1]
+				if skipped == 1 and next_values then add(next_values, i * BLOCK + 1) end
+				if #rows == 0 then return told(results.done(nil)) end
+				told(results.done(rows))
+			end
+			--: is_function(tell, { Optional(List(Texts)) }, {})
+			if skipped == 0 or #lines < BLOCK then return tell(nil) end
+			steps.now(read_block(tools, held, i + 1, function(others)
+				if others.is ~= "done" then return told(others) end
+				tell(others.value)
+			end))
+		end))
+		return steps.running
+	end
+	--: is_function(read, { Number, results.Told(Optional(List(tables.Row))) }, { results.Running })
+	local ways = walked.new({ tools = tools, columns = columns, blocks = { size = BLOCK, read = read, count = function(told)
+		--: is(told, results.Told(Number))
+		tools.wake(function()
+			held.ensure(function() return false end, function()
+				local trouble = held.trouble
+				if trouble then return told(trouble) end
+				told(results.done(math.max(0, held.count - skipped)))
+			end)
+		end, tools.now_ms())
+		return results.steps().running
+	end, guess = function()
+		if held.is_whole then return math.max(0, held.count - skipped), true end
+		local size = held.file.size_bytes
+		if not size or held.at == 0 then return held.count, false end
+		return math.floor(held.count * size / held.at), false
+	end, index_of = function(key)
+		local number = tonumber(key)
+		return number and number - skipped or nil
+	end } })
+	local function again(new)
+		--: is(new, Seen)
+		return make(tools, held, name, first, new)
+	end
+	--: is_function(again, { Seen }, { tables.Table })
+	local result = { name = name, columns = columns, kinds = KINDS, adds = "anywhere", removes = true, are_keys_places = true, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = nil, is_first_row_names = seen.has_names,
+		first_row_as_names = function(are_names, told)
+			--: is(told, results.Told(tables.Table))
+			return results.later(tools, told, results.done(again({ has_names = are_names, reads = {} })))
+		end, read_column_as = function(id, as, told)
+			--: is(id, String); is(as, Optional(tables.Reads)); is(told, results.Told(tables.Table))
+			local reads = {}
+			--: is(reads, Map(String, Said))
+			for one, how in pairs(seen.reads) do reads[one] = how end
+			reads[id] = { as = as }
+			return results.later(tools, told, results.done(again({ has_names = seen.has_names, reads = reads })))
+		end }
+	--: is(result, tables.Table)
+	return result
+end
+--: is_function(make, { results.Tools, Held, String, List(Texts), Seen }, { tables.Table })
+
+--: Look = Function({ results.Told(files.File) }, { results.Running })
+local function open(tools, look, options, told)
+	--: is(tools, results.Tools); is(look, Look); is(options, Options); is(told, results.Told(tables.Table))
+	local given = options.separator
+	if given and (#given ~= 1 or given:find('[\r\n"]')) then return results.later(tools, told, results.failed("this can't be between values")) end
+	local steps = results.steps()
+	steps.now(look(function(found)
+		if found.is ~= "done" then return told(found) end
+		local file = found.value
+		steps.now(file.read_part({ from_byte = 0, count_bytes = 65536 }, function(begins)
+			if begins.is ~= "done" then return told(begins) end
+			local guess = M.guess(begins.value)
+			local held = hold(tools, file, given or guess.separator)
+			local first = {}
+			--: is(first, List(Texts))
+			local function go(i)
+				--: is(i, Number)
+				steps.now(read_block(tools, held, i, function(read_now)
+					if read_now.is ~= "done" then return told(read_now) end
+					for _, values in ipairs(read_now.value or {}) do first[#first + 1] = values end
+					if read_now.value and #first < GUESSED_BY then return go(i + 1) end
+					local has_names = options.has_names
+					if has_names == nil then has_names = guess.has_names end
+					told(results.done(make(tools, held, options.name, first, { has_names = has_names, reads = {} })))
+				end))
+			end
+			--: is_function(go, { Number }, {})
+			go(1)
+		end))
+	end))
+	return steps.running
+end
+--: is_function(open, { results.Tools, Look, Options, results.Told(tables.Table) }, { results.Running })
+
+-- Writes what is another one now, and nothing else.
+local function change(tools, look, options, changes, told)
+	--: is(tools, results.Tools); is(look, Look); is(options, Options); is(changes, tables.Changes); is(told, results.Told(tables.Called))
+	local OLD = "a row was changed or removed since"
+	local steps = results.steps()
+	-- What is to be done with a row, by its number.
+	--: Work = { cells = List(tables.CellChange), is_removed = Boolean, before = List(Number) }
+	local work, at_end, last_number = {}, {}, 0
+	--: is(work, Map(Number, Work)); is(at_end, List(Number))
+	local function of(key)
+		--: is(key, String)
+		local number = tonumber(key) or 0
+		local own = work[number] or { cells = {}, is_removed = false, before = {} }
+		--: is(own, Work)
+		work[number], last_number = own, math.max(last_number, number)
+		return own
+	end
+	--: is_function(of, { String }, { Work })
+	for _, row in ipairs(changes.changed) do
+		local own = of(row.key)
+		for _, cell in ipairs(row.cells) do
+			own.cells[#own.cells + 1] = cell
+			local problem = tables.problem_of(options.name, KINDS, { cell.value })
+			if problem then return results.later(tools, told, results.failed(problem)) end
+		end
+	end
+	for _, row in ipairs(changes.removed) do
+		local own = of(row.key)
+		own.is_removed = true
+		for _, cell in ipairs(row.cells) do own.cells[#own.cells + 1] = cell end
+	end
+	for i, row in ipairs(changes.added) do
+		local problem = tables.problem_of(options.name, KINDS, row.values)
+		if problem then return results.later(tools, told, results.failed(problem)) end
+		local into = row.before and of(row.before).before or at_end
+		into[#into + 1] = i
+	end
+	steps.now(look(function(found)
+		if found.is ~= "done" then return told(found) end
+		local replace = found.value.replace
+		if not replace then return told(results.failed("this file can't be changed here")) end
+		steps.now(found.value.read(function(whole)
+			if whole.is ~= "done" then return told(whole) end
+			local content = whole.value
+			local separator = options.separator or M.guess(content:sub(1, 65536)).separator
+			local ending = content:match("\r?\n") or "\r\n"
+			local out, copied, at, number, by = {}, 1, content:sub(1, 3) == MARK and 4 or 1, 0, 0
+			--: is(out, List(String))
+			local called = { added = {}, moved = {}, others = {} } --: is(called, tables.Called)
+			local function new_row(i, into)
+				--: is(i, Number); is(into, Number)
+				local row = changes.added[i]
+				out[#out + 1] = line_of(row and row.values or {}, separator) .. ending
+				called.added[i] = ("%d"):format(into)
+			end
+			-- What is wrong with it, or nil.
+			local function put(own, from, to)
+				--: is(own, Work); is(from, Number); is(to, Number)
+				local text = content:sub(from, to - 1)
+				local line_end = text:match("[\r\n]+$") or ""
+				local lines = read(text, separator)
+				local line = lines and lines[1]
+				if not line then return OLD end
+				local new = {}
+				--: is(new, List(String))
+				for k, field in ipairs(line.fields) do new[k] = text:sub(field.from, field.to - 1) end
+				for _, cell in ipairs(own.cells) do
+					local field = line.fields[cell.column]
+					if (field and value_of(text, field) or "") ~= tables.text(cell.was) then return OLD end
+				end
+				out[#out + 1] = content:sub(copied, from - 1)
+				copied = to
+				for _, i in ipairs(own.before) do
+					new_row(i, number + by)
+					by = by + 1
+				end
+				if #own.before > 0 then called.moved[#called.moved + 1] = { from = number, by = by } end
+				if own.is_removed then
+					by = by - 1
+					called.moved[#called.moved + 1] = { from = number + 1, by = by }
+					return nil
+				end
+				for _, cell in ipairs(own.cells) do
+					if tables.text(cell.value) == tables.text(cell.was) then continue end
+					for k = #new + 1, cell.column do new[k] = "" end
+					local field = line.fields[cell.column]
+					new[cell.column] = written(cell.value, separator, field ~= nil and field.is_quoted)
+				end
+				local joined = table.concat(new, separator)
+				out[#out + 1] = (joined == "" and '""' or joined) .. line_end
+				return nil
+			end
+			--: is_function(put, { Work, Number, Number }, { Optional(String) })
+			local function finish()
+				if number < last_number then return told(results.failed(OLD)) end
+				out[#out + 1] = content:sub(copied)
+				if #at_end > 0 then
+					if content ~= "" and not content:find("[\r\n]$") then out[#out + 1] = ending end
+					for k, i in ipairs(at_end) do new_row(i, number + by + k) end
+				end
+				steps.now(replace(table.concat(out), function(replaced)
+					if replaced.is ~= "done" then return told(replaced) end
+					told(results.done(called))
+				end))
+			end
+			--: is_function(finish, {}, {})
+			local function go()
+				if steps.is_stopped() then return told({ is = "stopped" }) end
+				local slice = at + PIECE
+				while at <= #content and at < slice do
+					local following = next_row(content, separator, at, true)
+					if not following then return told(results.failed("a quotation mark is never closed")) end
+					if not content:find("^[\r\n]", at) then
+						number = number + 1
+						local own = work[number]
+						local why = own and put(own, at, following)
+						if why then return told(results.failed(why)) end
+					end
+					at = following
+				end
+				if at > #content or number >= last_number and #at_end == 0 then return finish() end
+				tools.wake(go, tools.now_ms())
+			end
+			--: is_function(go, {}, {})
+			go()
+		end))
+	end))
+	return steps.running
+end
+--: is_function(change, { results.Tools, Look, Options, tables.Changes, results.Told(tables.Called) }, { results.Running })
+
+function M.file(tools, look, options)
+	--: is(tools, results.Tools); is(look, Look); is(options, Options)
+	local result = { list = function(told)
+		--: is(told, results.Told(tables.Listing))
+		local listing = { tables = { { name = options.name, is_hidden = false } }, at_first = nil } --: is(listing, tables.Listing)
+		return results.later(tools, told, results.done(listing))
+	end, open = function(_, told) return open(tools, look, options, told) end, change = function(all, told)
+		--: is(all, List(tables.Changes)); is(told, results.Told(List(tables.Called)))
+		local first = all[1]
+		if not first or #all > 1 then return results.later(tools, told, results.failed("there is one table in this file")) end
+		return change(tools, look, options, first, function(changed)
+			if changed.is ~= "done" then return told(changed) end
+			told(results.done({ changed.value }))
+		end)
+	end } --: is(result, tables.Tables)
+	return result
+end
+--: is_function(M.file, { results.Tools, Look, Options }, { tables.Tables })
 
 function M.tables(tools, folder, options)
 	--: is(tools, results.Tools); is(folder, folders.Folder); is(options, Options)
-	local function open(name, told)
-		--: is(name, String); is(told, results.Told(tables.Table))
-		return M.open(tools, function(heard)
+	local function is_named(name) return name:lower():find("%.csv$") ~= nil end
+	--: is_function(is_named, { String }, { Boolean })
+	local function look_for(table_name)
+		--: is(table_name, String)
+		local name = is_named(table_name) and table_name or table_name .. ".csv"
+		return function(heard)
 			--: is(heard, results.Told(files.File))
 			return folders.find(folder, name, function(found)
 				if found.is ~= "done" then return heard(found) end
 				local entry = found.value
 				if entry.is == "file" then return heard(results.done(entry.file)) else return heard(results.failed(name .. " isn't a file")) end
 			end)
-		end, { name = name:gsub("%.[cC][sS][vV]$", ""), separator = options.separator, has_names = options.has_names }, told)
+		end
 	end
-	--: is_function(open, { String, results.Told(tables.Table) }, { results.Running })
+	--: is_function(look_for, { String }, { Look })
+	local function open_table(name, told)
+		--: is(name, String); is(told, results.Told(tables.Table))
+		return open(tools, look_for(name), { name = name, separator = options.separator, has_names = options.has_names }, told)
+	end
+	--: is_function(open_table, { String, results.Told(tables.Table) }, { results.Running })
 	local add_file = folder.add_file
 	return { list = function(told)
-		--: is(told, results.Told(List(tables.Table)))
-		local steps = results.steps()
-		steps.now(results.list_all(folder.list, function(listed)
+		--: is(told, results.Told(tables.Listing))
+		return results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return told(listed) end
 			local names, all = {}, {}
-			--: is(names, List(String)); is(all, List(tables.Table))
-			for _, entry in ipairs(listed.value) do if entry.is == "file" then if entry.name:lower():find("%.csv$") then names[#names + 1] = entry.name end else continue end end
-			table.sort(names)
-			local function go(i)
-				--: is(i, Number)
-				local name = names[i]
-				if not name then return told(results.done(all)) end
-				steps.now(open(name, function(opened)
-					if opened.is ~= "done" then return told(opened) end
-					all[i] = opened.value
-					go(i + 1)
-				end))
+			--: is(names, List(String)); is(all, List(tables.Named))
+			-- "a.csv.csv" keeps all of it, so that it isn't taken for "a.csv".
+			local function add(name)
+				--: is(name, String)
+				local short = name:gsub("%.csv$", "")
+				names[#names + 1] = is_named(short) and name or short
 			end
-			--: is_function(go, { Number }, {})
-			go(1)
-		end))
-		return steps.running
+			for _, entry in ipairs(listed.value) do if entry.is == "file" then if is_named(entry.name) then add(entry.name) end else continue end end
+			table.sort(names)
+			for i, name in ipairs(names) do all[i] = { name = name, is_hidden = false } end
+			local listing = { tables = all, at_first = nil } --: is(listing, tables.Listing)
+			told(results.done(listing))
+		end)
+	end, open = open_table, change = function(all, told)
+		--: is(all, List(tables.Changes)); is(told, results.Told(List(tables.Called)))
+		local first = all[1]
+		if not first or #all > 1 then return results.later(tools, told, results.failed("each table is a file of its own, so only one can be changed at a time")) end
+		return change(tools, look_for(first.table_name), { name = first.table_name, separator = options.separator, has_names = options.has_names }, first, function(changed)
+			if changed.is ~= "done" then return told(changed) end
+			told(results.done({ changed.value }))
+		end)
 	end, add_table = options.has_names and add_file and function(new, told)
 		--: is(new, tables.NewTable); is(told, results.Told(tables.Table))
 		if #new.column_names == 0 then return results.later(tools, told, results.failed("a table needs a column")) end
@@ -399,9 +574,9 @@ function M.tables(tools, folder, options)
 		--: is(values, List(tables.Value))
 		for i, name in ipairs(new.column_names) do values[i] = name end
 		local steps = results.steps()
-		steps.now(add_file({ name = new.name .. ".csv", content = line_of(values, options.separator) .. "\r\n" }, function(added)
+		steps.now(add_file({ name = new.name .. ".csv", content = line_of(values, options.separator or ",") .. "\r\n" }, function(added)
 			if added.is ~= "done" then return told(added) end
-			steps.now(open(new.name .. ".csv", told))
+			steps.now(open_table(new.name, told))
 		end))
 		return steps.running
 	end or nil }

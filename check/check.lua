@@ -16,7 +16,7 @@ end
 local is_all = paths[1] == "--all"
 local known, sources = {}, {}
 for path in outside.input():gmatch("[^%z]+") do
-	known[#known + 1] = path
+	if path:find("%.lua$") then known[#known + 1] = path end
 end
 local unchecked = {}
 if is_all then

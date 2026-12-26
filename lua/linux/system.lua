@@ -12,6 +12,8 @@
 --     app_id: the program's id, for the compositor, input methods and the sound server
 --     name: what this program's own directories are called, or nil for none. What is known of the system's fonts is kept there; without, each start
 --       reads them all when it first needs them
+--     draws_on, or without it DRAWS_ON in the environment: "card": a graphics card draws windows as soon as it's ready (linux.card); "software": a driver of Vulkan that calculates on the
+--       processor does, for trying that without a card; nil: draw.raster always does
 --     log(message): told of what goes wrong without stopping anything
 --   sys:
 --     now_ms(): a monotonic clock, milliseconds
@@ -36,6 +38,7 @@
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
 --     play_film(film, options): film.player's play, with the sound above
+--     languages: those of texts that come with it (writing.languages). colorer(list) -> a writing.colorer for these texts, whose grammars run in processes of their own. list(): the languages by now
 --     listen(port, on_connection) -> linux.listeners' Listener, which takes connections from this machine
 --       only, or nil and why
 --     wait(timeout_ms) -> whether something happened: for a program without a window. Until then, or up to
@@ -61,6 +64,7 @@
 --     passing(directory): files.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
+local cards = require("linux.card")
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
@@ -91,6 +95,7 @@ local ibus_address = require("input.ibus_address")
 local inflate = require("inflate")
 local input_method = require("input.input_method")
 local keyboard = require("input.keyboard")
+local languages = require("writing.languages")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
 local locked = require("locked.process")
@@ -120,6 +125,8 @@ local desktop_shade = require("ui.desktop_shade")
 local folder = require("folders.folder")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
+local tree_colors = require("writing.tree_colors")
+local lasting = require("wayland.lasting")
 local window = require("wayland.window")
 local windows = require("window.window")
 
@@ -130,9 +137,10 @@ local MOST_ANSWERED = 4 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), draws_on = Optional(OneOf("card", "software")), log = Function({ String }, {}) }
 --: Which = OneOf("state", "cache", "data", "settings")
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
+--: extends(WindowOptions, windows.Options)
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
 --: extends(connections.Connection, streams.Stream)
@@ -149,6 +157,7 @@ return function(opts)
 	local unpacker = inflate(memory)
 	local images = png(memory, unpacker)
 	local outlines = outline(memory)
+	local images_of_glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES, memory)
 
 	local function env(name)
 		local v = opts.getenv(name)
@@ -365,8 +374,26 @@ return function(opts)
 	end
 	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
-	local function open_window(o, where)
-		--: is(o, WindowOptions)
+	-- Its process starts with the first window.
+	local wanted = opts.getenv("DRAWS_ON")
+	local which, card = opts.draws_on, nil
+	if not which and wanted == "card" then which = "card" elseif not which and wanted == "software" then which = "software" end
+	--: is(card, Optional(cards.Card))
+	local function card_of_all()
+		if not which then return nil end
+		local own = card or cards.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log, files = file,
+			getenv = opts.getenv, is_software = which == "software", kept_in = function()
+				local directory = own_directory("cache")
+				local inside = directory and path.join(directory, "shaders")
+				return inside and file.make_private(inside) and inside or nil
+			end })
+		card = own
+		return own
+	end
+	--: is_function(card_of_all, {}, { Optional(cards.Card) })
+
+	local function open_once(o, where)
+		--: is(o, windows.Options)
 		--: is(where, Optional(places.Where))
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
@@ -377,6 +404,7 @@ return function(opts)
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
 			app_id = opts.app_id, hyprland = desktop, reads_tags = pins_by_tags, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			glyphs = images_of_glyphs, card = card_of_all(),
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
 					local t, why = compose.load()
@@ -398,6 +426,12 @@ return function(opts)
 			end,
 		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height, size = o.size, fit = o.fit, session = o.session,
 			touch = o.touch, bare = o.bare, floats = o.floats }, where)
+	end
+	--: is(open_once, lasting.Open)
+	local function open_window(o, where)
+		--: is(o, WindowOptions)
+		--: is(where, Optional(places.Where))
+		return lasting(open_once, { now_ms = process.now_ms, wait = socket.wait }, o, where)
 	end
 
 	local listen = listeners(opts.c, memory, socket, log)
@@ -422,7 +456,7 @@ return function(opts)
 		now_ms = process.now_ms,
 		memory = memory,
 		fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system }),
-		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES, memory),
+		glyphs = images_of_glyphs,
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
@@ -441,6 +475,11 @@ return function(opts)
 		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,
 		read_picture = picture.read,
+		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages"),
+		colorer = function(list)
+			--: is(list, Function({}, { List(languages.Language) }))
+			return tree_colors({ files = on_disk, memory = memory, root = opts.root, start = start, wake = socket.wake, now_ms = process.now_ms, languages = list, log = log })
+		end,
 		play_film = players({ memory = memory, sound = output, wake = socket.wake, now_ms = process.now_ms }),
 		listen = listen,
 		wait = socket.wait,

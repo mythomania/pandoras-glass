@@ -138,8 +138,8 @@ function Connecting:things(look)
 	local devices, link = o.handing.devices:list(), current(self)
 	noted:read("copied")
 	local scan = {
-		{ kind = "text", key = "how", text = self.code and "Scan this with the other device, or open the link there. It lets one device in, within five minutes."
-			or "Open this link in a browser on this computer. It lets one browser in, within five minutes. It doesn't work on a phone or another computer: they need an address that they can reach." },
+		{ kind = "text", key = "how", text = self.code and "Scan this code with the other device, or open the link there. The link connects one device and expires after five minutes."
+			or "Open this link in a browser on this computer. The link connects one browser and expires after five minutes. It doesn't work on phones or other computers, because they can't reach this address." },
 		{ kind = "text", key = "address", look = look.address, text = link },
 		{ kind = "group", key = "actions", look = look.actions, children = { { kind = "button", key = "copy", text = self.copied == link and "Copied" or "Copy link", press = function()
 			o.copy(link)
@@ -153,14 +153,14 @@ function Connecting:things(look)
 		{ kind = "heading", key = "title", text = "Connect a device" },
 		{ kind = "text", key = "gives", text = o.gives },
 		{ kind = "group", key = "scan", look = look.scan, children = scan },
-		{ kind = "heading", key = "devices", text = #devices == 0 and "No device is connected" or #devices == 1 and "1 device" or ("%d devices"):format(#devices) },
+		{ kind = "heading", key = "devices", text = #devices == 0 and "No devices connected" or #devices == 1 and "1 device" or ("%d devices"):format(#devices) },
 	}
 	--: is(all, List(things.Thing))
 	for _, device in ipairs(devices) do
 		local name, pages = name_of(device.says), o.handing:pages(device.id)
 		all[#all + 1] = { kind = "group", key = device.id, look = look.device, label = name, children = {
 			{ kind = "text", key = "name", text = name },
-			{ kind = "text", key = "about", look = look.about, text = "Let in " .. ago(now(self) - device.since) .. (pages > 0 and ", open now" or "") },
+			{ kind = "text", key = "about", look = look.about, text = "Connected " .. ago(now(self) - device.since) .. (pages > 0 and ", open now" or "") },
 			{ kind = "button", key = "end", text = "Disconnect", label = "Disconnect " .. name, press = function() o.handing:finish(device.id) end },
 		} }
 	end

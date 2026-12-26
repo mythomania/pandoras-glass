@@ -13,6 +13,7 @@
 --   options.came() -> whether something came from elsewhere: asked after each step, until there's nothing more
 --   trial.now: the clock (ms), which only the test moves. trial.clipboard, trial.primary: what was copied
 local controls = require("ui.control")
+local frame = require("draw.frame")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
 local inputs = require("ui.input")
@@ -34,7 +35,7 @@ Trial.__index = Trial
 function M.new(o)
 	--: is(o, Options)
 	local scale, clock = o.scale or 1, o.clock
-	local ui = tree.new({ opens = o.opens, person = o.person, glyphs = o.glyphs, kept = o.kept, root = o.root, w = o.w, h = o.h,
+	local ui = tree.new({ opens = o.opens, person = o.person, kept = o.kept, root = o.root, w = o.w, h = o.h,
 		scale = scale })
 	ui:resize(o.w, o.h, scale)
 	local copied = { clipboard = "", primary = "" }
@@ -43,7 +44,7 @@ function M.new(o)
 		set = function(which, text) copied[which] = text end,
 		get = function(which, fn) fn(copied[which]) end,
 	})
-	local self = setmetatable({ ui = ui, input = input, clock = clock, copied = copied, came = o.came,
+	local self = setmetatable({ ui = ui, input = input, clock = clock, copied = copied, came = o.came, glyphs = o.glyphs,
 		surface = raster.new(o.memory, math.ceil(o.w * scale), math.ceil(o.h * scale)) }, Trial)
 	self:settle()
 	return self
@@ -52,9 +53,13 @@ end
 local function show(self)
 	--: is(self, Trial)
 	self.ui.hub.kept:timers():run(self.clock.now)
-	self.ui:draw(self.surface)
+	local function draw()
+		local list, changed = self.ui:frame()
+		if list then frame(self.surface, list, changed, self.ui.hub.scale, self.glyphs, false) end
+	end
+	draw()
 	self.input:hover()
-	self.ui:draw(self.surface)
+	draw()
 	local wrong = self.ui:take_errors()
 	for _, missed in ipairs(self.ui:missed()) do wrong[#wrong + 1] = "not shown: " .. missed end
 	if #wrong > 0 then error(table.concat(wrong, "\n"), 0) end
