@@ -26,7 +26,7 @@
 --   Edit, by `is`. Note and Page are as they were told; if anybody has changed that note since, all of the edits fail
 --     "new note": title: nil: whoever keeps the notes finds one. If there is one with this title, it fails. day: a daily one, without a title
 --       board: nil: it's a text. Else it's that, without blocks; fails if there are no such boards here
---       links: of blocks of its own, as they're told in `blocks`, which have no marks for them. "new note": to one that is in the same edits, and block: of its blocks. One that can't be made is told as lost
+--       links: of blocks of its own, as they're told in `blocks`, which have no marks for them. "new note": to one that is in the same edits, known by its `blocks`, so no two share these; block: one of them. One that can't be made is told as lost
 --     "new content": of the page's note. "new board": the same for one that is a board, with what the board's `change` made.
 --       joins: if somebody else changed the note since, then the content gets the changes of both; fails if they are in the same place. Without it, it fails in any case "new title". "removal"
 --     "new properties": taken: exactly these go. put: these come. "folder" is moved with one that is taken and one that is put. Fails for what can't be said there, or only in the text
@@ -77,7 +77,8 @@ local M = {}
 --: Goal = OneOf(GoalNote, ToFile, ToAddress, ToNothing)
 --: NewNote = { is = "new note", title = Optional(results.Content(String)), day = Optional(days.Day), blocks = List(documents.Block), properties = List(property.Property), board = Optional(boards.Board), links = Optional(List(NewNoteLink)) }
 --: GoalNew = { is = "new note", note = NewNote, block = Optional(documents.Block) }
---: NewNoteLink = { block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = OneOf(GoalNote, ToFile, ToAddress, ToNothing, GoalNew) }
+--: GoalOfNew = OneOf(GoalNote, ToFile, ToAddress, ToNothing, GoalNew)
+--: NewNoteLink = { block = documents.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = GoalOfNew }
 --: NewBoard = { is = "new board", page = Page, board = boards.Board }
 --: NewContent = { is = "new content", page = Page, document = Document, joins = Optional(Boolean) }
 --: NewTitle = { is = "new title", note = Note, title = results.Content(String) }

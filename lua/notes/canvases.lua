@@ -5,6 +5,7 @@
 --   canvases.is_card(written): whether this is such a card, and not a link in a text
 --   canvases.card(written, path, part) -> the card, showing that. canvases.in_text(written, relink) -> a link in a text of JSON, after relink(written) -> written, or nil and why
 local boards = require("boards.board")
+local readers = require("boards.reader")
 local documents = require("documents.document")
 local json = require("web.json")
 local json_places = require("boards.json_places")
@@ -41,7 +42,7 @@ end
 --: is_function(sources, { String }, { List(Number) })
 
 function M.read(tools, reader, content, parts)
-	--: is(tools, results.Tools); is(reader, boards.Reader); is(content, String); is(parts, markdown.Parts)
+	--: is(tools, results.Tools); is(reader, readers.Reader); is(content, String); is(parts, markdown.Parts)
 	local board, why = reader.read(content)
 	local root = json_places.read(content)
 	if not board or not root then return nil, nil, nil, nil, why end
@@ -78,7 +79,7 @@ function M.read(tools, reader, content, parts)
 	reading.blocks = blocks
 	return board, document, reading, links, nil
 end
---: is_function(M.read, { results.Tools, boards.Reader, String, markdown.Parts }, { Optional(boards.Board), Optional(documents.Document), Optional(source.Reading), Optional(List(keepings.RawLink)), Optional(String) })
+--: is_function(M.read, { results.Tools, readers.Reader, String, markdown.Parts }, { Optional(boards.Board), Optional(documents.Document), Optional(source.Reading), Optional(List(keepings.RawLink)), Optional(String) })
 
 function M.is_card(written) return written:sub(1, 1) == "{" end
 --: is_function(M.is_card, { String }, { Boolean })

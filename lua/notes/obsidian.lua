@@ -11,7 +11,7 @@
 -- can be wrong. A link that we write to a name that is there twice always has the whole path, and is clear.
 -- Tasks: those of the community plugin Tasks, which is what most people have for dates: "📅 2026-12-26", "✅ 2026-12-26", "⏫". Without a date it's a usual box.
 -- What Obsidian has and this doesn't know, and leaves: Dataview, Templater and what other plugins read, Bases, boxes with other signs than " " and "x".
-local boards = require("boards.board")
+local readers = require("boards.reader")
 local days = require("times.days")
 local boxes = require("notes.boxes")
 local canvases = require("notes.canvases")
@@ -39,7 +39,7 @@ local M = {}
 --: local Placed = keepings.Placed
 --: HeadingThere = { level = Number, text = String, block = documents.Block }
 --: Settings = Map(String, String)
---: Options = { tools = results.Tools, clock = day_names.Clock, settings = Settings, boards = boards.Reader }
+--: Options = { tools = results.Tools, clock = day_names.Clock, settings = Settings, boards = readers.Reader }
 
 local APP, DAILY = ".obsidian/app.json", ".obsidian/daily-notes.json"
 local RULES = { lists = { tag = true, alias = true, cssclasses = true }, written = { tag = "tags", alias = "aliases" } } --: is(RULES, front.Rules)
@@ -481,7 +481,7 @@ end
 --: is_function(M.notation, { Options }, { keepings.Notation })
 
 -- What a vault needs to be opened. unfinished: as in notes.kept
---: Vault = { tools = results.Tools, clock = day_names.Clock, name = String, folder = folders.Folder, boards = boards.Reader, unfinished = Optional(kept.Unfinished) }
+--: Vault = { tools = results.Tools, clock = day_names.Clock, name = String, folder = folders.Folder, boards = readers.Reader, unfinished = Optional(kept.Unfinished) }
 function M.open(vault, told)
 	--: is(vault, Vault); is(told, results.Told(notebooks.Notebook))
 	local steps, tools = results.steps(), vault.tools

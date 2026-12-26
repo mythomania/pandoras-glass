@@ -12,15 +12,12 @@
 --   Edit, by `is`. Things and lines are those of this board, or one that a "new thing" before has
 --     "new thing": thing: in front of all others. "new line": between two things; text: nil: none
 --     "new text": of a text, a shape, a group or a line. "new place": where what holds on to it goes along. "removal": of a thing with all lines that hold on to it, or of a line. What lies in a group stays
---   A Reader makes a Board of a content: read(content) -> the Board, or nil and why. new(): an empty one
 --
 --   board.ends(from, to) -> two points: where a straight line between the middles of two places crosses their edges, for whoever keeps that
 local results = require("results")
 
 local M = {}
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
---: extends(Tools, results.Tools)
 --: Place = { x = Number, y = Number, width = Number, height = Number, turned_radians = Number }
 --: Point = { x = Number, y = Number }
 --: ShapeKind = OneOf("rectangle", "ellipse", "diamond")
@@ -42,7 +39,6 @@ local M = {}
 --: Removal = { is = "removal", thing = Optional(Thing), line = Optional(Line) }
 --: Edit = OneOf(NewThing, NewLine, NewText, NewPlace, Removal)
 --: Board = { format = String, content = results.Content(String), things = List(Thing), lines = List(Line), change = Function({ List(Edit), results.Told(Board) }, { results.Running }) }
---: Reader = { format = String, read = Function({ results.Content(String) }, { Optional(Board), Optional(String) }), new = Function({}, { Board }) }
 
 function M.ends(from, to)
 	--: is(from, Place); is(to, Place)

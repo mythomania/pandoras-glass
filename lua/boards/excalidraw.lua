@@ -5,6 +5,7 @@
 --
 --   excalidraw.reader(tools) -> a boards.board Reader
 local boards = require("boards.board")
+local readers = require("boards.reader")
 local hash = require("web.hash")
 local json = require("web.json")
 local json_places = require("boards.json_places")
@@ -102,7 +103,7 @@ end
 --: is_function(line_fields, { List(Point) }, { schema.Fields })
 
 function M.reader(tools)
-	--: is(tools, boards.Tools)
+	--: is(tools, readers.Tools)
 	local function random_number()
 		local a, b, c, d = tools.random(4):byte(1, 4)
 		return ((a or 0) % 128) * 16777216 + (b or 0) * 65536 + (c or 0) * 256 + (d or 0)
@@ -446,6 +447,6 @@ function M.reader(tools)
 	--: is_function(read, { String }, { Optional(Board), Optional(String) })
 	return { format = M.FORMAT, read = read, new = function() return read('{\n  "type": "excalidraw",\n  "version": 2,\n  "source": "https://excalidraw.com",\n  "elements": [],\n  "appState": {},\n  "files": {}\n}\n') or error("it can be read") end }
 end
---: is_function(M.reader, { boards.Tools }, { boards.Reader })
+--: is_function(M.reader, { readers.Tools }, { readers.Reader })
 
 return M

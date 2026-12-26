@@ -194,10 +194,10 @@ function M.open(options)
 		end } --: is(own, Card)
 		local fields = field(info, "fields")
 		if field(fields, FRONT) and field(fields, BACK) then
-			own.change = function(question, now, told)
+			own.change = function(text, told)
 				local steps = results.steps()
-				local front, why = written(question)
-				local back, reason = written(now)
+				local front, why = written(text.question)
+				local back, reason = written(text.answer)
 				if why or reason then return results.later(tools, told, results.failed(why or reason or "")) end
 				-- The second card of a note asks for the front.
 				if schema.number(field(info, "ord")) == 1 then front, back = back, front end

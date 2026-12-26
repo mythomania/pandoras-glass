@@ -63,6 +63,7 @@ What they made of the interface:
 - **A new note has no id before it's there.** Where links hold on to ids, notes that are made together and link each other are written with a placeholder, and a second time with the ids.
 - **In Logseq and Org a block has properties of its own**, and in Logseq a page is nothing but blocks. That's why there are `sayings`, and why a task has its block.
 - **What Obsidian calls a file is a note's name.** So is the folder, if two have the same name, and moving one can change what a link in a third means. All links are looked at before and after.
+- **A wrapper for logs copies what has no functions.** So a page is known by its note, and a new note among several by its `blocks`, never by the table itself.
 
 ## Moving over
 
@@ -82,7 +83,6 @@ the rule of the plugin Spaced Repetition of Obsidian, whose comments are read an
 ## Not built
 
 - What shows a note or a card, and where one types what is to be written down. Notes get no window and no program of their own: these are parts of the one program, which call `write_down` and the rest.
-- Wrappers for logs (`tools/watched`): it can't make them yet for functions that take two values or tell their result at once, as `board.Reader` and `card.change` do. Texts are marked as contents already.
 - An index. Whoever opens a notebook reads all of its notes, and each search looks at all of them.
 - Notes and cards as things on a shelf (`marks.kinds`). Notes have tags of their own; what is said about other things is on a shelf already.
 - Apple Notes, Evernote (its ENEX files), OneNote, Google Keep, Bear, Standard Notes, Roam, SiYuan, Trilium, and Logseq's graphs in a database. Zettlr, Foam and others that keep Markdown with

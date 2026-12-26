@@ -3,6 +3,7 @@
 --
 --   canvas.reader(tools) -> a boards.board Reader
 local boards = require("boards.board")
+local readers = require("boards.reader")
 local hash = require("web.hash")
 local json = require("web.json")
 local json_places = require("boards.json_places")
@@ -74,7 +75,7 @@ end
 --: is_function(side_of, { Place, Optional(String), Place }, { boards.Point })
 
 function M.reader(tools)
-	--: is(tools, boards.Tools)
+	--: is(tools, readers.Tools)
 	local function new_id() return hash.hex(tools.random(8)) end
 	--: is_function(new_id, {}, { String })
 
@@ -217,6 +218,6 @@ function M.reader(tools)
 	--: is_function(read, { String }, { Optional(Board), Optional(String) })
 	return { format = M.FORMAT, read = read, new = function() return read('{\n\t"nodes":[],\n\t"edges":[]\n}') or error("it can be read") end }
 end
---: is_function(M.reader, { boards.Tools }, { boards.Reader })
+--: is_function(M.reader, { readers.Tools }, { readers.Reader })
 
 return M
