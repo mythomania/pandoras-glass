@@ -107,7 +107,7 @@ function M.new(o)
 		is_current, is_run = false, false
 		timer = kept:timers():after(PAUSE, function()
 			timer = nil
-			ask(text)
+			ask(text())
 		end)
 	end })
 	own = field

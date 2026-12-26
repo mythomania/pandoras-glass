@@ -200,6 +200,8 @@ local function open_one(system, o, where)
 	local input = inputs.new(ui, system.now_ms, {
 		set = function(which, text) win:set_clipboard(which, text) end,
 		get = function(which, fn) win:get_clipboard(which, fn) end,
+		offer = function(which, offered) win:offer(which, offered) end,
+		given = function(which) return win:given(which) end,
 	}, passing and function(what)
 		--: is(what, inputs.Dragged)
 		if what.text then return win:drag(selections.text(what.text), nil) end
@@ -316,7 +318,7 @@ local function open_one(system, o, where)
 			end
 		end
 		if e.down then
-			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, time = e.time })
+			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time })
 			if name == "right" and not is_open then
 				open_menu(e.x, e.y)
 				if with then with.after(e) end

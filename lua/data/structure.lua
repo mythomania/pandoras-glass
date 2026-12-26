@@ -185,7 +185,7 @@ function M.new(o)
 	local function up_to_date()
 		noted:read("lines")
 		field:shown()
-		if field.on.text ~= doc.text then doc, is_read = o.language.read(field.on.text), false end
+		if field.on:text() ~= doc.text then doc, is_read = o.language.read(field.on:text()), false end
 		if not is_read then read_lines() end
 	end
 	local function again()

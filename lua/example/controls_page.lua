@@ -77,7 +77,7 @@ function M.new(model)
 					{ kind = "button", key = "cancel", text = "Cancel", closes = "naming", press = function() naming(false) end },
 					{ kind = "button", key = "rename", text = "Rename", closes = "naming", press = function()
 						values.naming = false
-						model.set("It is called “" .. model.name.on.text .. "”")
+						model.set("It is called “" .. model.name.on:text() .. "”")
 					end },
 				} },
 			} },

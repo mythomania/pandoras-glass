@@ -3,11 +3,17 @@
 --
 --   typing.wear(field, style) -> its text.editor, laid out in this style. A field is shown by one window at a time.
 --   typing.of(field) -> its text.editor; it has to have one
+--   typing.bind(own): the keys that a person has for ui.text_commands, by id, instead of those that ship. typing.key_of(id) -> for people, or nil
+--   typing.actions(field) -> those with a label that this field has: id, label, run()
 --   typing.edit(options): what the field is for the person; it has to wear a style by then
+local bindings = require("ui.bindings")
+local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
+local edits = require("text.edit")
 local editor = require("text.editor")
 local field = require("ui.field")
 local layouts = require("text.layout")
+local text_commands = require("ui.text_commands")
 
 local M = {}
 
@@ -29,7 +35,7 @@ function M.wear(one, style)
 	local known = worn[one]
 	if not known then
 		local ed = editor.new(one.on, style)
-		ed.coloring = one.coloring
+		ed.coloring, ed.emphasis, ed.pairs = one.coloring, code_colors.emphasis, one.code ~= nil
 		worn[one] = { style = style, editor = ed }
 		return ed
 	elseif known.style ~= style then
@@ -37,49 +43,78 @@ function M.wear(one, style)
 		known.editor:restyle(style)
 		one:touched()
 	end
-	known.editor.coloring = one.coloring
+	known.editor.coloring, known.editor.emphasis, known.editor.pairs = one.coloring, code_colors.emphasis, one.code ~= nil
 	return known.editor
 end
 --: is_function(M.wear, { field.Field, layouts.Wanted }, { editor.Editor })
 
---: Move = Function({ editor.Editor, Boolean }, {})
-local PLAIN = {
-	left = function(on, extend) on:move_left(extend) end,
-	right = function(on, extend) on:move_right(extend) end,
-	home = function(on, extend) on:move_line_start(extend) end,
-	["end"] = function(on, extend) on:move_line_end(extend) end,
-}
---: is(PLAIN, Map(String, Move))
-local WORDS = {
-	left = function(on, extend) on:move_word_left(extend) end,
-	right = function(on, extend) on:move_word_right(extend) end,
-	home = function(on, extend) on:move_start(extend) end,
-	["end"] = function(on, extend) on:move_end(extend) end,
-}
---: is(WORDS, Map(String, Move))
+-- Keys -----------------------------------------------------------------------------------
+
+local by_id = {}
+--: is(by_id, Map(String, text_commands.Command))
+for _, one in ipairs(text_commands.list) do by_id[one.id] = one end
+local bound = bindings.bind(text_commands.bindings, {})
+
+function M.bind(own)
+	--: is(own, Map(String, List(String)))
+	bound = bindings.bind(text_commands.bindings, own)
+end
+--: is_function(M.bind, { Map(String, List(String)) }, {})
+
+function M.key_of(id)
+	--: is(id, String)
+	return bindings.shown(bound, id)
+end
+--: is_function(M.key_of, { String }, { Optional(String) })
+
+local function applies(command, of)
+	--: is(command, text_commands.Command); is(of, field.Field)
+	local on = of.on
+	return (not command.changes or on.can_change) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil)
+end
+--: is_function(applies, { text_commands.Command, field.Field }, { Boolean })
+
+local function command_key(ed, of, e)
+	--: is(ed, editor.Editor); is(of, field.Field); is(e, controls.Key)
+	local press = bindings.of_key(e)
+	for _, one in ipairs(press and bound.by_press["text " .. press] or {}) do
+		local command = by_id[one.id]
+		if command and applies(command, of) and command.run(ed, of, e) then return true end
+	end
+	return false
+end
+--: is_function(command_key, { editor.Editor, field.Field, controls.Key }, { Boolean })
+
+--: Action = { id = String, label = String, run = Function({}, {}) }
+function M.actions(of)
+	--: is(of, field.Field)
+	local out = {}
+	--: is(out, List(Action))
+	for _, command in ipairs(text_commands.list) do
+		local label = command.label
+		if label and applies(command, of) then
+			out[#out + 1] = { id = command.id, label = label, run = function()
+				local known = worn[of]
+				if known and applies(command, of) and command.run(known.editor, of, nil) then of:touched() end
+			end }
+		end
+	end
+	return out
+end
+--: is_function(M.actions, { field.Field }, { List(Action) })
 
 -- A text field, of one line or several, as its text is. done(how): "enter" (only of one line), "escape", or "left" when the focus goes elsewhere; only the first of them.
 -- Without it, those keys go to whoever is around the field.
 --: FieldOptions = { name = String, field = field.Field, done = Optional(Function({ String }, {})) }
 
-local function edit_key(ed, e)
-	--: is(ed, editor.Editor)
+local function type_key(on, e)
+	--: is(on, edits.Text)
 	--: is(e, controls.Key)
-	local move = (e.ctrl and WORDS or PLAIN)[e.key or ""]
-	local on = ed.on
-	if move then move(ed, e.shift)
-	elseif e.by and on.multiline and not e.ctrl then ed:move_lines(e.by, e.shift)
-	elseif e.ctrl and e.key == "a" then on:select_all()
-	elseif not on.can_change then return false
-	elseif e.key == "enter" and on.multiline and not e.ctrl then on:type("\n")
-	elseif e.key == "backspace" then ed:delete(-1, e.ctrl and "word" or "char")
-	elseif e.key == "delete" then ed:delete(1, e.ctrl and "word" or "char")
-	elseif e.text and e.key ~= "enter" and e.key ~= "tab" and e.key ~= "escape" and not e.ctrl and not e.alt and not e.super then
-		on:type(e.text)
-	else return false end
+	if not on.can_change or not e.text or e.key == "enter" or e.key == "tab" or e.key == "escape" or e.ctrl or e.alt or e.super then return false end
+	on:type(e.text)
 	return true
 end
---: is_function(edit_key, { editor.Editor, controls.Key }, { Boolean })
+--: is_function(type_key, { edits.Text, controls.Key }, { Boolean })
 
 function M.edit(o)
 	--: is(o, FieldOptions)
@@ -94,7 +129,7 @@ function M.edit(o)
 		end
 	end
 	return {
-		role = "textbox", name = o.name, value = on.password and "" or on.text, focusable = true, edit = of, asks = of.asks,
+		role = "textbox", name = o.name, value = (on.password or on.multiline) and "" or on:text(), focusable = true, edit = of, asks = of.asks,
 		focused = function(got)
 			of.asks = false
 			if not got then
@@ -104,22 +139,19 @@ function M.edit(o)
 			of:touched()
 		end,
 		key = function(e)
+			if command_key(ed, of, e) then of:touched() return true end
 			if done and e.key == "enter" and not on.multiline and not e.again then finish("enter")
 			elseif done and e.key == "escape" then finish("escape")
-			elseif e.ctrl and not e.alt and not e.super and (e.key == "z" or e.key == "y") then
-				-- With nothing left, it's about what is around the field.
-				local forth = e.shift or e.key == "y"
-				if not on.can_change or #(forth and on.undone or on.done) == 0 then return false end
-				if forth then on:redo() else on:undo() end
-			elseif not edit_key(ed, e) then return false end
+			elseif not type_key(on, e) then return false end
 			of:touched()
 			return true
 		end,
+		keeps = of.code and function(e) return e.key == "tab" and not e.ctrl and on.can_change end or nil,
 		copy = function(cut)
 			if cut and not on.can_change then return nil end
 			local text = on:selected_text()
 			if text and cut then
-				ed:delete(-1, "char")
+				on:put({ "" }, "delete")
 				of:touched()
 			end
 			return text
