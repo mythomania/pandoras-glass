@@ -56,7 +56,7 @@ local M = {}
 -- something else in a page.
 -- weight: from 100 to 900, 400 is usual. align: "start", "center" or "end", where a line of text is; as the person reads,
 -- whatever language the text is in.
--- selected: only for a field: what is behind selected text; nil: something made of its color and halo.
+-- selected: only for a field: what is behind selected text; nil: something made of its color and halo. selected_line: a line around that, which a page doesn't show, as CSS has none for selected text.
 -- behind: over `fill`, a later one over the earlier. front: over what is inside, but within the border.
 -- of: for things of which kind it is. Without it, a rule that nothing has yet where the style sheet of a page is made isn't in there, and what comes later with it has no look.
 -- All of it: solid: from 0, not to be seen, to 1. turned: degrees, clockwise, around its middle. scaled: how many times as large.
@@ -64,7 +64,7 @@ local M = {}
 -- draw.list has it. cut: only what lies in this shape is seen, with shadows and border.
 -- Any of these, and front, make it a group of its own: what blends in there sees only what is in there, and it lies over
 -- what stands beside it.
---: Rule = { name = Optional(String), of = Optional(String), spread = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), halo = Optional(Halo), selected = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut), when = Optional(List(When)) }
+--: Rule = { name = Optional(String), of = Optional(String), spread = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), halo = Optional(Halo), selected = Optional(Color), selected_line = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut), when = Optional(List(When)) }
 
 -- What a rule says while something is so; all that is named has to be. Of several that are met, a later one wins.
 --   hovered, pressed, chosen: also if that is something inside of it. chosen: also that a check is on. active: the keys go
@@ -79,7 +79,7 @@ local M = {}
 --   colors, or less movement; there is no pointer that can be over something without pressing.
 --   What the pointer and the keys do can't be asked of page and top, which are always there.
 -- usual: not said by the look, but by M.focus.
---: When = { hovered = Optional(Boolean), pressed = Optional(Boolean), chosen = Optional(Boolean), active = Optional(Boolean), open = Optional(Boolean), off = Optional(Boolean), state = Optional(String), within = Optional(String), below = Optional(Number), above = Optional(Number), dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean), usual = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), halo = Optional(Halo), selected = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut) }
+--: When = { hovered = Optional(Boolean), pressed = Optional(Boolean), chosen = Optional(Boolean), active = Optional(Boolean), open = Optional(Boolean), off = Optional(Boolean), state = Optional(String), within = Optional(String), below = Optional(Number), above = Optional(Number), dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean), usual = Optional(Boolean), lay = Optional(lays.Lay), across = Optional(Number), down = Optional(Number), before = Optional(Number), after = Optional(Number), top = Optional(Number), bottom = Optional(Number), least_w = Optional(Number), most_w = Optional(Number), least_h = Optional(Number), most_h = Optional(Number), size = Optional(Number), weight = Optional(Number), color = Optional(Color), halo = Optional(Halo), selected = Optional(Color), selected_line = Optional(Color), align = Optional(String), fill = Optional(Color), line = Optional(Color), round = Optional(Number), ring = Optional(Color), behind = Optional(List(Layer)), front = Optional(List(Layer)), shadows = Optional(List(Shadow)), solid = Optional(Number), turned = Optional(Number), scaled = Optional(Number), blend = Optional(String), cut = Optional(Cut) }
 
 -- All rules of a look by name. Those named like a kind of ui.things (page, top, heading, text, link, button, field, check,
 -- one_of, picture, unfold, group, table, row, cell, plane, mark, dialog) hold for everything of that kind, and so do those for the
@@ -112,7 +112,7 @@ local function put(rule, w)
 	rule.least_w, rule.most_w = w.least_w or rule.least_w, w.most_w or rule.most_w
 	rule.least_h, rule.most_h = w.least_h or rule.least_h, w.most_h or rule.most_h
 	rule.size, rule.weight, rule.color, rule.align = w.size or rule.size, w.weight or rule.weight, w.color or rule.color, w.align or rule.align
-	rule.halo, rule.selected = w.halo or rule.halo, w.selected or rule.selected
+	rule.halo, rule.selected, rule.selected_line = w.halo or rule.halo, w.selected or rule.selected, w.selected_line or rule.selected_line
 	rule.fill, rule.line, rule.round, rule.ring = w.fill or rule.fill, w.line or rule.line, w.round or rule.round, w.ring or rule.ring
 	rule.behind, rule.front, rule.shadows = w.behind or rule.behind, w.front or rule.front, w.shadows or rule.shadows
 	rule.solid, rule.turned, rule.scaled = w.solid or rule.solid, w.turned or rule.turned, w.scaled or rule.scaled
@@ -123,7 +123,7 @@ local function words(rule)
 	--: is(rule, Rule)
 	return { lay = rule.lay, across = rule.across, down = rule.down, before = rule.before, after = rule.after, top = rule.top,
 		bottom = rule.bottom, least_w = rule.least_w, most_w = rule.most_w, least_h = rule.least_h, most_h = rule.most_h, size = rule.size,
-		weight = rule.weight, color = rule.color, halo = rule.halo, selected = rule.selected, align = rule.align, fill = rule.fill, line = rule.line, round = rule.round, ring = rule.ring,
+		weight = rule.weight, color = rule.color, halo = rule.halo, selected = rule.selected, selected_line = rule.selected_line, align = rule.align, fill = rule.fill, line = rule.line, round = rule.round, ring = rule.ring,
 		behind = rule.behind, front = rule.front, shadows = rule.shadows, solid = rule.solid, turned = rule.turned, scaled = rule.scaled,
 		blend = rule.blend, cut = rule.cut }
 end

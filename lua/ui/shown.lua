@@ -567,8 +567,10 @@ function M.new(o)
 		local ink = inked(around.ink, rule)
 		local style = dresser.style(ink, el.letters, el.tab, el.hangs)
 		local ed = typing.wear(field, style)
+		local selection, selection_line = dresses.selected(ink.color.value, ink.halo)
+		if rule.selected then selection, selection_line = rule.selected.value, rule.selected_line and rule.selected_line.value or nil end
 		local text = { kind = "text", key = "field", text = several and "" or field.on:text(), style = style, color = ink.color.value, halo = ink.halo, editor = ed,
-			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = rule.selected and rule.selected.value or dresses.selected(ink.color.value, ink.halo), caret = ink.color.value, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
+			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = selection, selection_line = selection_line, caret = ink.color.value, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }

@@ -2,7 +2,7 @@
 -- the button is released, even before the menu is visible. After a short delay, the menu is shown. Releasing the button near the center keeps it open like a normal menu. As in ~/git/interact, packages/menus
 -- (radialMenu), except for the delay, which isn't implemented there.
 --
---   marking.new({ person, colors, open }) -> menu; colors(): marked: the background of selected text. halo: the outline of letters, or nil. round: the corner radius of controls beside the content, in logical pixels; the entries of the menu use three times as much. open(root, x, y, pointer) -> a ui.near centered on this point of the window, or nil
+--   marking.new({ person, colors, open }) -> menu; colors(): marked: the background of selected text; marked_line: a line around that, or nil. halo: the outline of letters, or nil. round: the corner radius of controls beside the content, in logical pixels; the entries of the menu use three times as much. open(root, x, y, pointer) -> a ui.near centered on this point of the window, or nil
 --   menu:open(x, y, is_held, slots, chosen): slots: by number, clockwise from 1 at the top, each an Item or nil. chosen(what, id, slot): what: "run", or "place" if it was dragged to that slot
 --   menu:is_open(); menu:close(); menu:move(x, y); menu:press(x, y); menu:release(x, y): for the pointer over the window or the menu, in logical pixels of the window
 --   menu:commands() -> commands for ui.bindings: "menu 1" to "menu 8" select a slot, "menu next", "menu before", "menu run", "menu close". The menu doesn't read keys itself
@@ -24,7 +24,7 @@ local DEAD, FAR, WAIT_MS = 16, 104, 333
 
 -- hint: such as its key.
 --: Item = { id = String, label = String, hint = Optional(String) }
---: Colors = { fill = Number, line = Number, ink = Number, pale = Number, active = Number, marked = Number, round = Number, halo = Optional(display.Halo) }
+--: Colors = { fill = Number, line = Number, ink = Number, pale = Number, active = Number, marked = Number, marked_line = Optional(Number), round = Number, halo = Optional(display.Halo) }
 --: Open = Function({ Function({ String }, { elements.Element }), Number, Number, nears.Pointer }, { Optional(nears.Near) })
 --: Chosen = Function({ String, String, Number }, {})
 --: Options = { person = elements.Person, colors = Function({}, { Colors }), now_ms = Function({}, { Number }), open = Open }

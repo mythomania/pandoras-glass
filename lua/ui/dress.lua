@@ -11,6 +11,7 @@
 --   dresser.scrolls(worn, mask, may, ink, scrolled) -> element: the same around a view, with a scroll bar where it doesn't fit, or two
 --   dresser.ink(size, color, weight, align, halo), dresser.inked(ink, rule), dresser.style(ink, letters, tab, hangs): what is passed on to texts inside
 --   dresser.text(words, ink, key, is) -> element
+local highlights = require("ui.highlight")
 local bars = require("ui.bar")
 local display = require("draw.list")
 local controls = require("ui.control")
@@ -103,15 +104,14 @@ function M.thin(value, part)
 end
 --: is_function(M.thin, { Number, Number }, { Number })
 
--- What is behind letters of that color that are selected. halo: what is around them, whose color is then in it, so that it's seen over anything, too.
+-- What is behind selected letters of that color, and the color of a line around it, or nil for none. halo: what is around the letters: then nobody knows what is behind, and it's recognized over anything (ui.highlight).
 function M.selected(ink, halo)
 	--: is(ink, Number); is(halo, Optional(display.Halo))
-	if not halo then return M.thin(ink, 0.25) end
-	local out = 0
-	for _, place in ipairs({ 2 ^ 16, 2 ^ 8, 1 }) do out = out + floor(floor(ink / place) % 256 * 0.3 + floor(halo.color / place) % 256 * 0.7 + 0.5) * place end
-	return M.thin(out, 0.75)
+	if not halo then return M.thin(ink, 0.25), nil end
+	local found = highlights.of(ink, halo.color, ink)
+	return found.fill, found.edge
 end
---: is_function(M.selected, { Number, Optional(display.Halo) }, { Number })
+--: is_function(M.selected, { Number, Optional(display.Halo) }, { Number, Optional(Number) })
 
 -- Whether it is drawn as one picture.
 local function is_whole(w)

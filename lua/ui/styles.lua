@@ -267,7 +267,7 @@ local function about(w)
 	--: is(w, looks.When)
 	return { lay = w.lay ~= nil, across = (w.across or w.before or w.after) ~= nil, down = (w.down or w.top or w.bottom) ~= nil,
 		least_w = w.least_w ~= nil, most_w = w.most_w ~= nil, least_h = w.least_h ~= nil, most_h = w.most_h ~= nil, size = w.size ~= nil,
-		weight = w.weight ~= nil, color = w.color ~= nil, halo = w.halo ~= nil, selected = w.selected ~= nil, align = w.align ~= nil, fill = w.fill ~= nil, line = w.line ~= nil,
+		weight = w.weight ~= nil, color = w.color ~= nil, halo = w.halo ~= nil, selected = (w.selected or w.selected_line) ~= nil, align = w.align ~= nil, fill = w.fill ~= nil, line = w.line ~= nil,
 		round = w.round ~= nil, ring = w.ring ~= nil, behind = w.behind ~= nil, front = w.front ~= nil, shadows = w.shadows ~= nil,
 		solid = w.solid ~= nil, turned = w.turned ~= nil, scaled = w.scaled ~= nil, blend = w.blend ~= nil, cut = w.cut ~= nil }
 end
