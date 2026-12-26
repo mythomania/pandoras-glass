@@ -234,7 +234,7 @@ export function listen_to_planes(root, signal, settle) {
 		const el = plane_at(node)?.el, [x, y] = inside(node, e);
 		if (!el) return;
 		stand(node, el);
-		el.plane.is(el).drag?.({ x, y, w: node.clientWidth, h: node.clientHeight, start, ends, device: e.pointerType });
+		el.plane.is(el).drag?.({ x, y, w: node.clientWidth, h: node.clientHeight, start, ends, ctrl: e.ctrlKey, device: e.pointerType });
 		settle();
 	}
 	// A second finger came, or the browser took the pointer away.

@@ -216,6 +216,7 @@ function M.plane_style(el)
 	--: is(el, things.Plane)
 	local plane, wide = el.plane, ""
 	if plane.fits == "wide" then wide = "; --wide: 100%"
+	elseif plane.fits == "all" then wide = ("; --wide: min(100cqw, 100cqh * %d / %d)"):format(el.w, el.h)
 	elseif not plane.fits then wide = ("; --wide: calc(%dpx * %d / 1000000)"):format(el.w, math.floor(plane.scale * 1000000 + 0.5)) end
 	-- While an area is being drawn, touches draw instead of scrolling.
 	return ("--w: %d; --h: %d"):format(el.w, el.h) .. wide .. (plane:gives() and "; touch-action: none" or "")

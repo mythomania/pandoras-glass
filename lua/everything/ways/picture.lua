@@ -284,16 +284,19 @@ return function(o)
 				--: is_function(left_out, {}, { List(planes.Mark) })
 				local function behind() return around.seen("picture", around.thing).behind end
 				--: is_function(behind, {}, { String })
-				local crops = { id = "crop", stays = true, says = "Drag over the part to keep" .. (picture.grid and ". Hold Ctrl to keep it a JPEG" or ""), begin = function()
-					is_cropping = true
-					look_at(part)
-					plane:fit("all")
-				end, finish = function()
+				local crops = { id = "crop", stays = true, says = "", begin = function() end, finish = function()
 					is_cropping = false
 					plane:leave()
 					look_at(part)
 					plane:fit("all")
 				end, give_up = function() return false end } --: is(crops, way.Tool)
+				crops.begin = function()
+					-- On another computer, the grid is only known some time after the picture was opened.
+					crops.says = "Drag over the part to keep" .. (picture.grid and ". Hold Ctrl to keep it a JPEG" or "")
+					is_cropping = true
+					look_at(part)
+					plane:fit("all")
+				end
 				look_at(part)
 				told({ about = function()
 						noted:read("")
