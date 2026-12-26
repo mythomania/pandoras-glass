@@ -148,6 +148,8 @@ in
     # A shell that needs nothing else, for a container.
     environment.SHELL_ALONE = "${pkgs.busybox-sandbox-shell}/bin/busybox";
     environment.ALSA_LIBRARY = "${pkgs.alsa-lib}/lib/libasound.so.2";
+    environment.ALSA_PLUGINS = "${pkgs.alsa-plugins}/lib/alsa-lib";
+    environment.JACKD = "${pkgs.jack2}/bin/jackd";
     path = with pkgs; [ bash upower iproute2 networkmanager e2fsprogs dbus kdePackages.kdeconnect-kde util-linux systemd coreutils findutils gnugrep gnused gawk procps podman cronie iw bluez alsa-utils ];
     unitConfig.DefaultDependencies = true;
     serviceConfig = { Type = "oneshot"; StandardOutput = "journal+console"; StandardError = "journal+console"; TimeoutStartSec = "infinity"; };
