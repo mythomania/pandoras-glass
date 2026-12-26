@@ -339,7 +339,8 @@ which the user wants taken as a model of a constrained computer).
   other at a multiple of their size, and, with 32 bits, the primitive has at most 2^24 vertices (Vulkan promises no larger index without
   `fullDrawIndexUint32`). The records' buffer is the index buffer too, so nothing is copied. Strips, fans, 8-bit indices and the rest go through the
   shader's lookup as before. A driver can then calculate a vertex once for the triangles that share it: on lavapipe the torus takes 72 to 81 ms per
-  picture with it at 800x600 and 102 to 116 without. The limit counts an indexed draw like any other, one vertex per index.
+  picture with it at 800x600 and 102 to 116 without, and on the built-in graphics 6 ms and 8 to 10 (two alternating runs each; no order took longer than
+  its count). The limit counts an indexed draw like any other, one vertex per index.
 - **The measured model is far from the 6 s** after which an order counts as hung, but a file can be made that isn't: the same mesh under many
   nodes, or large triangles behind each other. So a frame is split into several orders ("In which order", step 3).
 - **Reading back isn't needed where the window is painted on the same card.** The drawer's result is `{ image, picture }`: the pixels, and the number of
