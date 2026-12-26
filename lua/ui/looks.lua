@@ -58,7 +58,7 @@ local M = {}
 -- something else in a page.
 -- weight: from 100 to 900, 400 is usual. align: "start", "center" or "end", where a line of text is; as the person reads,
 -- whatever language the text is in.
--- selected: only for a field: what is behind selected text; nil: something made of its color and halo. selected_line: a line around that, which a page doesn't show, as CSS has none for selected text.
+-- selected: only for a field: what is behind selected text; nil: something made of its color and halo. selected_line: a line around that; in a page only above and below, as CSS allows no outline for selected text.
 -- behind: over `fill`, a later one over the earlier. front: over what is inside, but within the border.
 -- of: for things of which kind it is. Without it, a rule that nothing has yet where the style sheet of a page is made isn't in there, and what comes later with it has no look.
 -- All of it: solid: from 0, not to be seen, to 1. turned: degrees, clockwise, around its middle. scaled: how many times as large.

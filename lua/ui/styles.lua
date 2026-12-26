@@ -49,7 +49,8 @@ M.BASE = [[
 	}
 	h1, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
 	pre { font-family: ui-monospace, monospace; font-size: 1em; tab-size: 4; }
-	::selection { background: var(--selected, color-mix(in srgb, currentcolor 25%, transparent)); }
+	/* An outline isn't possible here, so there are only lines above and below. */
+	::selection { background: var(--selected, color-mix(in srgb, currentcolor 25%, transparent)); text-decoration: underline overline 1px var(--selected-line, transparent); }
 
 	/* Who has the keys is always seen (WCAG 2.4.7). A look can show it in another way. */
 	:focus-visible, input:not([type="checkbox"], [type="radio"]):focus, textarea:focus, [role^="menuitem"]:focus {
@@ -786,6 +787,7 @@ local function said(on, w, name, kind, first)
 		out[#out + 1] = "text-shadow: " .. (halo.wide > 0 and times(one .. ", ", 3) .. one or "none")
 	end
 	if w.selected then out[#out + 1] = "--selected: " .. color(on, w.selected) end
+	if w.selected_line then out[#out + 1] = "--selected-line: " .. color(on, w.selected_line) end
 	if w.align then
 		-- CSS's own start and end go by the language of each text. The direction counts no more than the rule itself, as
 		-- another rule may say something else later.
