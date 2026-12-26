@@ -260,7 +260,7 @@ return function(o)
 						local result = now.check_more(ELEMENTS)
 						local is_over = true
 						if result.is == "sound" then
-							primitive.least, primitive.most = result.least, result.most
+							primitive.least, primitive.most, primitive.boxes = result.least, result.most, result.boxes
 							local set = sound[mesh] or {}
 							--: is(set, Set(Number))
 							set[number], sound[mesh] = true, set
