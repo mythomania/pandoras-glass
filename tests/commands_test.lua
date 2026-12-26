@@ -152,6 +152,26 @@ Options:
 	eq(shown(command, "-negate"), "-negate next")
 end
 
+function T.commands_with_options_of_their_own_on_one_page()
+	local first, all = read("x.8", ".TH X 8\n.SH NAME\nx \\- y\n.SH SYNOPSIS\n\\fBx\\fR stop\n.SH OPTIONS\n.SS \"x stop [\\fIoptions\\fR]\"\n.PP\n\\fB\\-s\\fR, \\fB\\-\\-soon\\fR\n.RS 4\nSoon.\n.RE\n"
+		.. ".SS \"x go [\\fIoptions\\fR]\"\n.PP\n\\fB\\-s\\fR, \\fB\\-\\-slow\\=N\\fR\n.RS 4\nSlowly.\n.RE\n")
+	eq(first.words[1], "x")
+	local by_name = {}
+	for _, command in ipairs(all) do by_name[table.concat(command.words, " ")] = command end
+	eq(shown(by_name["x stop"], "--slow"), "none")
+	eq(shown(by_name["x stop"], "--soon"), "--soon next")
+	eq(shown(by_name["x go"], "--slow"), "--slow equals N:number")
+end
+
+function T.names_in_columns_and_after_commas()
+	local command = read("x.help", "Usage: x [options]\n\nOptions:\n -v,  --verbose     Print more\n      --quiet       Print less\n -D   --dry         Print only\n")
+	eq(shown(command, "--verbose"), "--verbose next")
+	eq(shown(command, "--quiet"), "--quiet next")
+	eq(shown(command, "--dry"), "--dry next")
+	command = read("x.1", ".Dd x\n.Dt X 1\n.Os\n.Sh NAME\n.Nm x\n.Nd y\n.Sh OPTIONS\n.Bl -tag\n.It Fl A , -askpass\nAsks.\n.El\n")
+	eq(shown(command, "--askpass"), "--askpass next")
+end
+
 function T.completions_for_fish()
 	local command, all = read("x.fish", [[
 complete -c x -s q -l quiet -d 'Say nothing'

@@ -145,8 +145,8 @@ do
 	--: is_function(command.ignore_space_change, { String, String, String }, { OfSvnBlame })
 	function command.ignore_all_space() return made({ "--ignore-all-space" }, {}) end
 	--: is_function(command.ignore_all_space, {  }, { OfSvnBlame })
-	function command.ignore_eol_style(value, value_2, value_3, value_4, value_5) return made({ "--ignore-eol-style", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5) }, {  }) end
-	--: is_function(command.ignore_eol_style, { String, String, String, String, String }, { OfSvnBlame })
+	function command.ignore_eol_style() return made({ "--ignore-eol-style" }, {}) end
+	--: is_function(command.ignore_eol_style, {  }, { OfSvnBlame })
 	function command.context(value) return made({ "--context", words.text(value) }, {  }) end
 	--: is_function(command.context, { String }, { OfSvnBlame })
 	function command.show_c_function(value, value_2, value_3, value_4) return made({ "--show-c-function", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4) }, {  }) end
@@ -281,8 +281,8 @@ do
 	--: is_function(command.path, { Place }, { OfSvnCleanup })
 	function command.raw(value) return made({ words.text(value) }, {}) end
 	--: is_function(command.raw, { String }, { OfSvnCleanup })
-	function command.vacuum_pristines(value, value_2, value_3, value_4, value_5, value_6, value_7, value_8, value_9, value_10) return made({ "--vacuum-pristines", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5), words.text(value_6), words.text(value_7), words.text(value_8), words.text(value_9), words.text(value_10) }, {  }) end
-	--: is_function(command.vacuum_pristines, { String, String, String, String, String, String, String, String, String, String }, { OfSvnCleanup })
+	function command.vacuum_pristines() return made({ "--vacuum-pristines" }, {}) end
+	--: is_function(command.vacuum_pristines, {  }, { OfSvnCleanup })
 	function command.remove_unversioned() return made({ "--remove-unversioned" }, {}) end
 	--: is_function(command.remove_unversioned, {  }, { OfSvnCleanup })
 	function command.remove_ignored() return made({ "--remove-ignored" }, {}) end
@@ -489,8 +489,8 @@ do
 	--: is_function(command.ignore_space_change, { String, String, String }, { OfSvnDiff })
 	function command.ignore_all_space() return made({ "--ignore-all-space" }, {}) end
 	--: is_function(command.ignore_all_space, {  }, { OfSvnDiff })
-	function command.ignore_eol_style(value, value_2, value_3, value_4, value_5) return made({ "--ignore-eol-style", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5) }, {  }) end
-	--: is_function(command.ignore_eol_style, { String, String, String, String, String }, { OfSvnDiff })
+	function command.ignore_eol_style() return made({ "--ignore-eol-style" }, {}) end
+	--: is_function(command.ignore_eol_style, {  }, { OfSvnDiff })
 	function command.context(value) return made({ "--context", words.text(value) }, {  }) end
 	--: is_function(command.context, { String }, { OfSvnDiff })
 	function command.show_c_function(value, value_2, value_3, value_4) return made({ "--show-c-function", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4) }, {  }) end
@@ -811,8 +811,8 @@ do
 	--: is_function(command.ignore_space_change, { String, String, String }, { OfSvnLog })
 	function command.ignore_all_space() return made({ "--ignore-all-space" }, {}) end
 	--: is_function(command.ignore_all_space, {  }, { OfSvnLog })
-	function command.ignore_eol_style(value, value_2, value_3, value_4, value_5) return made({ "--ignore-eol-style", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5) }, {  }) end
-	--: is_function(command.ignore_eol_style, { String, String, String, String, String }, { OfSvnLog })
+	function command.ignore_eol_style() return made({ "--ignore-eol-style" }, {}) end
+	--: is_function(command.ignore_eol_style, {  }, { OfSvnLog })
 	function command.context(value) return made({ "--context", words.text(value) }, {  }) end
 	--: is_function(command.context, { String }, { OfSvnLog })
 	function command.show_c_function(value, value_2, value_3, value_4) return made({ "--show-c-function", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4) }, {  }) end
@@ -872,8 +872,8 @@ do
 	--: is_function(command.ignore_space_change, { String, String, String }, { OfSvnMerge })
 	function command.ignore_all_space() return made({ "--ignore-all-space" }, {}) end
 	--: is_function(command.ignore_all_space, {  }, { OfSvnMerge })
-	function command.ignore_eol_style(value, value_2, value_3, value_4, value_5) return made({ "--ignore-eol-style", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5) }, {  }) end
-	--: is_function(command.ignore_eol_style, { String, String, String, String, String }, { OfSvnMerge })
+	function command.ignore_eol_style() return made({ "--ignore-eol-style" }, {}) end
+	--: is_function(command.ignore_eol_style, {  }, { OfSvnMerge })
 	function command.context(value) return made({ "--context", words.text(value) }, {  }) end
 	--: is_function(command.context, { String }, { OfSvnMerge })
 	function command.show_c_function(value, value_2, value_3, value_4) return made({ "--show-c-function", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4) }, {  }) end

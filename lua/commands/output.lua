@@ -4,7 +4,9 @@
 --     also without it
 --   output.progress(on) -> { push(bytes), finish() }, for what a program writes for people while it works: on(Said)
 --   output.fields(text) -> the pairs in "frame=10 fps=25" or "key=value", or nil if there's none
---   output.ways(command) -> which forms made for programs a command can write, as its options say
+--   output.ways(command, added) -> which forms made for programs a command can write, as its options say. added: what they don't
+--     say (`writes` in data/commands/known.lua), or nil
+--   output.is_busy(text, busy) -> whether a program says that it could work later; busy: of data/commands/known.lua
 local description = require("commands.description")
 
 local M = {}
@@ -102,9 +104,17 @@ local FORMS = { json = "json", jsonl = "json", ndjson = "json", json5 = "json", 
 	parseable = "lines", ["null"] = "zero", print0 = "zero", zero = "zero", nul = "zero", ["null-data"] = "zero", pairs = "lines", terse = "lines" }
 --: is(FORMS, Map(String, String))
 
-function M.ways(command)
+--: Added = { command = String, form = String, words = List(String), from = String }
+
+function M.ways(command, added)
 	--: is(command, description.Command)
+	--: is(added, Optional(List(Added)))
 	local found = {} --: is(found, List(Way))
+	local below = table.concat(command.words, " ", 2)
+	for _, one in ipairs(added or {}) do
+		-- Only where it has that option.
+		if (one.command == "" or one.command == below) and description.find(command, one.from) then found[#found + 1] = { form = one.form, words = one.words, needs = nil, from = one.from } end
+	end
 	local function add(form, words, needs, from)
 		--: is(form, String)
 		--: is(words, List(String))
@@ -150,6 +160,15 @@ function M.ways(command)
 		end
 	end
 	return found
+end
+
+function M.is_busy(text, busy)
+	--: is(text, String)
+	--: is(busy, List(String))
+	for _, pattern in ipairs(busy) do
+		if text:find(pattern) then return true end
+	end
+	return false
 end
 
 -- What a command writes for each letter of a format, asked for by what the letters mean. fields: which of command.directives; mark:

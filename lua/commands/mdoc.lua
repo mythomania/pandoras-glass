@@ -89,8 +89,11 @@ function M.text(words, state)
 				current = LOOKS[word]
 			end
 		elseif #word == 1 and word:find("[%.,:;%)%]%?!]") then
+			-- "Fl A , -askpass" is -A, --askpass.
+			local goes_on = current and current.each and given > 0 and current or nil
 			finish()
 			put(word, true)
+			current = goes_on
 		elseif #word == 1 and word:find("[%(%[]") then
 			finish()
 			put(word, false)

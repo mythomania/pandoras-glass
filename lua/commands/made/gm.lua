@@ -1398,6 +1398,8 @@ do
 	--: is_function(command._90, {  }, { OfGmDisplay })
 	function command._45() return made({ "-45" }, {}) end
 	--: is_function(command._45, {  }, { OfGmDisplay })
+	function command._30() return made({ "-30" }, {}) end
+	--: is_function(command._30, {  }, { OfGmDisplay })
 	M.display = command
 end
 

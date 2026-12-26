@@ -213,6 +213,8 @@ return function(source, include)
 			elseif kind == "'" then put("'")
 			elseif kind == "`" then put("`")
 			elseif kind == "." then put(".")
+			-- No escapes, so they are what they stand for.
+			elseif kind:find("[=@+;<>_]") then put(kind)
 			elseif kind == "t" then put("\t")
 			elseif kind == "s" then
 				at = line:match("^[%+%-]?%d%d?()", at) or line:match("^%b[]()", at) or line:match("^[%+%-]?%(%d%d()", at) or at

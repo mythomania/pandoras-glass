@@ -1,4 +1,4 @@
--- Made by tools/commands/typed.lua from 73 sources, sl absorb.help to sl web.help. Change that or its sources, not this.
+-- Made by tools/commands/typed.lua from 101 sources, sl absorb.help to sl web.help. Change that or its sources, not this.
 local words = require("commands.words")
 local places = require("commands.places")
 
@@ -233,8 +233,8 @@ do
 	--: is_function(command.ignore_space_change, {  }, { OfSlAnnotate })
 	function command.ignore_blank_lines() return made({ "--ignore-blank-lines" }, {}) end
 	--: is_function(command.ignore_blank_lines, {  }, { OfSlAnnotate })
-	function command.ignore_space_at_eol(value, value_2, value_3, value_4, value_5, value_6) return made({ "--ignore-space-at-eol", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5), words.text(value_6) }, {  }) end
-	--: is_function(command.ignore_space_at_eol, { String, String, String, String, String, String }, { OfSlAnnotate })
+	function command.ignore_space_at_eol() return made({ "--ignore-space-at-eol" }, {}) end
+	--: is_function(command.ignore_space_at_eol, {  }, { OfSlAnnotate })
 	function command.include(value) return made({ "--include", words.text(value) }, {  }) end
 	--: is_function(command.include, { String }, { OfSlAnnotate })
 	function command.exclude(value) return made({ "--exclude", words.text(value) }, {  }) end
@@ -389,8 +389,8 @@ do
 	--: is_function(command.path, { Place }, { OfSlBlackbox })
 	function command.raw(value) return made({ words.text(value) }, {}) end
 	--: is_function(command.raw, { String }, { OfSlBlackbox })
-	function command.start(value, value_2, value_3, value_4, value_5) return made({ "--start", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5) }, {  }) end
-	--: is_function(command.start, { String, String, String, String, String }, { OfSlBlackbox })
+	function command.start() return made({ "--start" }, {}) end
+	--: is_function(command.start, {  }, { OfSlBlackbox })
 	function command.end_(value) return made({ "--end", words.text(value) }, {  }) end
 	--: is_function(command.end_, { String }, { OfSlBlackbox })
 	M.blackbox = command
@@ -443,6 +443,31 @@ do
 	function command.list_subscriptions() return made({ "--list-subscriptions" }, {}) end
 	--: is_function(command.list_subscriptions, {  }, { OfSlBookmark })
 	M.bookmark = command
+end
+
+--: OfSlBranch = { is = "sl branch", words = List(String), places = List(Place) }
+--: extends(OfSlBranch, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl branch", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlBranch })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "branch" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlBranch) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlBranch })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlBranch })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlBranch })
+	M.branch = command
 end
 
 --: OfSlBundle = { is = "sl bundle", words = List(String), places = List(Place) }
@@ -835,8 +860,8 @@ do
 	--: is_function(command.ignore_space_change, {  }, { OfSlDiff })
 	function command.ignore_blank_lines() return made({ "--ignore-blank-lines" }, {}) end
 	--: is_function(command.ignore_blank_lines, {  }, { OfSlDiff })
-	function command.ignore_space_at_eol(value, value_2, value_3, value_4, value_5, value_6) return made({ "--ignore-space-at-eol", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5), words.text(value_6) }, {  }) end
-	--: is_function(command.ignore_space_at_eol, { String, String, String, String, String, String }, { OfSlDiff })
+	function command.ignore_space_at_eol() return made({ "--ignore-space-at-eol" }, {}) end
+	--: is_function(command.ignore_space_at_eol, {  }, { OfSlDiff })
 	function command.unified(value) return made({ "--unified", words.number(value) }, {  }) end
 	--: is_function(command.unified, { Number }, { OfSlDiff })
 	function command.stat() return made({ "--stat" }, {}) end
@@ -1437,6 +1462,31 @@ do
 	M.import = command
 end
 
+--: OfSlInit = { is = "sl init", words = List(String), places = List(Place) }
+--: extends(OfSlInit, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl init", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlInit })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "init" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlInit) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlInit })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlInit })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlInit })
+	M.init = command
+end
+
 --: OfSlJournal = { is = "sl journal", words = List(String), places = List(Place) }
 --: extends(OfSlJournal, words.Argument)
 do
@@ -1530,8 +1580,8 @@ do
 	--: is_function(command.template, { String }, { OfSlLog })
 	function command.include(value) return made({ "--include", words.text(value) }, {  }) end
 	--: is_function(command.include, { String }, { OfSlLog })
-	function command.exclude(value, value_2, value_3, value_4, value_5, value_6, value_7) return made({ "--exclude", words.text(value), words.text(value_2), value_3.path, words.text(value_4), words.text(value_5), words.text(value_6), words.text(value_7) }, { value_3 }) end
-	--: is_function(command.exclude, { String, String, Place, String, String, String, String }, { OfSlLog })
+	function command.exclude() return made({ "--exclude" }, {}) end
+	--: is_function(command.exclude, {  }, { OfSlLog })
 	function command.all() return made({ "--all" }, {}) end
 	--: is_function(command.all, {  }, { OfSlLog })
 	function command.sparse() return made({ "--sparse" }, {}) end
@@ -1826,8 +1876,8 @@ do
 	--: is_function(command.force, {  }, { OfSlPull })
 	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
 	--: is_function(command.rev, { String }, { OfSlPull })
-	function command.bookmark(value, value_2, value_3, value_4, value_5) return made({ "--bookmark", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5) }, {  }) end
-	--: is_function(command.bookmark, { String, String, String, String, String }, { OfSlPull })
+	function command.bookmark() return made({ "--bookmark" }, {}) end
+	--: is_function(command.bookmark, {  }, { OfSlPull })
 	function command.rebase() return made({ "--rebase" }, {}) end
 	--: is_function(command.rebase, {  }, { OfSlPull })
 	function command.tool(value) return made({ "--tool", words.text(value) }, {  }) end
@@ -1835,6 +1885,47 @@ do
 	function command.dest(value) return made({ "--dest", words.text(value) }, {  }) end
 	--: is_function(command.dest, { String }, { OfSlPull })
 	M.pull = command
+end
+
+--: OfSlPurge = { is = "sl purge", words = List(String), places = List(Place) }
+--: extends(OfSlPurge, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl purge", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlPurge })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "purge" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlPurge) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlPurge })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlPurge })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlPurge })
+	function command.abort_on_err() return made({ "--abort-on-err" }, {}) end
+	--: is_function(command.abort_on_err, {  }, { OfSlPurge })
+	function command.ignored() return made({ "--ignored" }, {}) end
+	--: is_function(command.ignored, {  }, { OfSlPurge })
+	function command.dirs() return made({ "--dirs" }, {}) end
+	--: is_function(command.dirs, {  }, { OfSlPurge })
+	function command.files() return made({ "--files" }, {}) end
+	--: is_function(command.files, {  }, { OfSlPurge })
+	function command.print() return made({ "--print" }, {}) end
+	--: is_function(command.print, {  }, { OfSlPurge })
+	function command.print0() return made({ "--print0" }, {}) end
+	--: is_function(command.print0, {  }, { OfSlPurge })
+	function command.include(value) return made({ "--include", words.text(value) }, {  }) end
+	--: is_function(command.include, { String }, { OfSlPurge })
+	function command.exclude(value) return made({ "--exclude", words.text(value) }, {  }) end
+	--: is_function(command.exclude, { String }, { OfSlPurge })
+	M.purge = command
 end
 
 --: OfSlPush = { is = "sl push", words = List(String), places = List(Place) }
@@ -1902,8 +1993,8 @@ do
 	--: is_function(command.base, { String }, { OfSlRebase })
 	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
 	--: is_function(command.rev, { String }, { OfSlRebase })
-	function command.dest(value, value_2, value_3, value_4, value_5, value_6) return made({ "--dest", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5), words.text(value_6) }, {  }) end
-	--: is_function(command.dest, { String, String, String, String, String, String }, { OfSlRebase })
+	function command.dest() return made({ "--dest" }, {}) end
+	--: is_function(command.dest, {  }, { OfSlRebase })
 	function command.collapse() return made({ "--collapse" }, {}) end
 	--: is_function(command.collapse, {  }, { OfSlRebase })
 	function command.message(value) return made({ "--message", words.text(value) }, {  }) end
@@ -1973,8 +2064,8 @@ do
 	--: is_function(command.ignore_space_change, {  }, { OfSlRecord })
 	function command.ignore_blank_lines() return made({ "--ignore-blank-lines" }, {}) end
 	--: is_function(command.ignore_blank_lines, {  }, { OfSlRecord })
-	function command.ignore_space_at_eol(value, value_2, value_3, value_4, value_5, value_6) return made({ "--ignore-space-at-eol", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5), words.text(value_6) }, {  }) end
-	--: is_function(command.ignore_space_at_eol, { String, String, String, String, String, String }, { OfSlRecord })
+	function command.ignore_space_at_eol() return made({ "--ignore-space-at-eol" }, {}) end
+	--: is_function(command.ignore_space_at_eol, {  }, { OfSlRecord })
 	function command.include(value) return made({ "--include", words.text(value) }, {  }) end
 	--: is_function(command.include, { String }, { OfSlRecord })
 	function command.exclude(value) return made({ "--exclude", words.text(value) }, {  }) end
@@ -2117,8 +2208,8 @@ do
 	--: is_function(command.tool, { String }, { OfSlResolve })
 	function command.include(value) return made({ "--include", words.text(value) }, {  }) end
 	--: is_function(command.include, { String }, { OfSlResolve })
-	function command.exclude(value, value_2, value_3, value_4, value_5, value_6, value_7) return made({ "--exclude", words.text(value), words.text(value_2), value_3.path, words.text(value_4), words.text(value_5), words.text(value_6), words.text(value_7) }, { value_3 }) end
-	--: is_function(command.exclude, { String, String, Place, String, String, String, String }, { OfSlResolve })
+	function command.exclude() return made({ "--exclude" }, {}) end
+	--: is_function(command.exclude, {  }, { OfSlResolve })
 	function command.skip() return made({ "--skip" }, {}) end
 	--: is_function(command.skip, {  }, { OfSlResolve })
 	M.resolve = command
@@ -2163,6 +2254,47 @@ do
 	function command.dry_run() return made({ "--dry-run" }, {}) end
 	--: is_function(command.dry_run, {  }, { OfSlRevert })
 	M.revert = command
+end
+
+--: OfSlRevisions = { is = "sl revisions", words = List(String), places = List(Place) }
+--: extends(OfSlRevisions, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl revisions", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlRevisions })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "revisions" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlRevisions) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlRevisions })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlRevisions })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlRevisions })
+	function command.f() return made({ "-f" }, {}) end
+	--: is_function(command.f, {  }, { OfSlRevisions })
+	function command.d(value) return made({ "-d", words.text(value) }, {  }) end
+	--: is_function(command.d, { String }, { OfSlRevisions })
+	function command.k(value) return made({ "-k", words.text(value) }, {  }) end
+	--: is_function(command.k, { String }, { OfSlRevisions })
+	function command.m() return made({ "-m" }, {}) end
+	--: is_function(command.m, {  }, { OfSlRevisions })
+	function command.u(value) return made({ "-u", words.text(value) }, {  }) end
+	--: is_function(command.u, { String }, { OfSlRevisions })
+	function command.b(value) return made({ "-b", words.text(value) }, {  }) end
+	--: is_function(command.b, { String }, { OfSlRevisions })
+	function command.P(value) return made({ "-P", words.text(value) }, {  }) end
+	--: is_function(command.P, { String }, { OfSlRevisions })
+	function command.l(value) return made({ "-l", words.text(value) }, {  }) end
+	--: is_function(command.l, { String }, { OfSlRevisions })
+	M.revisions = command
 end
 
 --: OfSlRoot = { is = "sl root", words = List(String), places = List(Place) }
@@ -2336,8 +2468,8 @@ do
 	--: is_function(command.ignore_space_change, {  }, { OfSlShow })
 	function command.ignore_blank_lines() return made({ "--ignore-blank-lines" }, {}) end
 	--: is_function(command.ignore_blank_lines, {  }, { OfSlShow })
-	function command.ignore_space_at_eol(value, value_2, value_3, value_4, value_5, value_6) return made({ "--ignore-space-at-eol", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5), words.text(value_6) }, {  }) end
-	--: is_function(command.ignore_space_at_eol, { String, String, String, String, String, String }, { OfSlShow })
+	function command.ignore_space_at_eol() return made({ "--ignore-space-at-eol" }, {}) end
+	--: is_function(command.ignore_space_at_eol, {  }, { OfSlShow })
 	function command.template(value) return made({ "--template", words.text(value) }, {  }) end
 	--: is_function(command.template, { String }, { OfSlShow })
 	function command.include(value) return made({ "--include", words.text(value) }, {  }) end
@@ -2390,6 +2522,477 @@ do
 	function command.template(value) return made({ "--template", words.text(value) }, {  }) end
 	--: is_function(command.template, { String }, { OfSlSmartlog })
 	M.smartlog = command
+end
+
+--: OfSlSparse = { is = "sl sparse", words = List(String), places = List(Place) }
+--: extends(OfSlSparse, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparse })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparse) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparse })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparse })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparse })
+	M.sparse = command
+end
+
+--: OfSlSparseClear = { is = "sl sparse clear", words = List(String), places = List(Place) }
+--: extends(OfSlSparseClear, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse clear", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseClear })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "clear" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseClear) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseClear })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseClear })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseClear })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseClear })
+	M.sparse_clear = command
+end
+
+--: OfSlSparseDisable = { is = "sl sparse disable", words = List(String), places = List(Place) }
+--: extends(OfSlSparseDisable, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse disable", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseDisable })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "disable" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseDisable) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseDisable })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseDisable })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseDisable })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseDisable })
+	M.sparse_disable = command
+end
+
+--: OfSlSparseEnable = { is = "sl sparse enable", words = List(String), places = List(Place) }
+--: extends(OfSlSparseEnable, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse enable", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseEnable })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "enable" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseEnable) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseEnable })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseEnable })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseEnable })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseEnable })
+	M.sparse_enable = command
+end
+
+--: OfSlSparseExclude = { is = "sl sparse exclude", words = List(String), places = List(Place) }
+--: extends(OfSlSparseExclude, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse exclude", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseExclude })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "exclude" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseExclude) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseExclude })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseExclude })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseExclude })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseExclude })
+	M.sparse_exclude = command
+end
+
+--: OfSlSparseExplain = { is = "sl sparse explain", words = List(String), places = List(Place) }
+--: extends(OfSlSparseExplain, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse explain", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseExplain })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "explain" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseExplain) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseExplain })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseExplain })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseExplain })
+	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
+	--: is_function(command.rev, { String }, { OfSlSparseExplain })
+	function command.template(value) return made({ "--template", words.text(value) }, {  }) end
+	--: is_function(command.template, { String }, { OfSlSparseExplain })
+	M.sparse_explain = command
+end
+
+--: OfSlSparseFiles = { is = "sl sparse files", words = List(String), places = List(Place) }
+--: extends(OfSlSparseFiles, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse files", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseFiles })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "files" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseFiles) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseFiles })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseFiles })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseFiles })
+	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
+	--: is_function(command.rev, { String }, { OfSlSparseFiles })
+	function command.template(value) return made({ "--template", words.text(value) }, {  }) end
+	--: is_function(command.template, { String }, { OfSlSparseFiles })
+	M.sparse_files = command
+end
+
+--: OfSlSparseImportrules = { is = "sl sparse importrules", words = List(String), places = List(Place) }
+--: extends(OfSlSparseImportrules, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse importrules", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseImportrules })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "importrules" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseImportrules) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseImportrules })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseImportrules })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseImportrules })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseImportrules })
+	M.sparse_importrules = command
+end
+
+--: OfSlSparseInclude = { is = "sl sparse include", words = List(String), places = List(Place) }
+--: extends(OfSlSparseInclude, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse include", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseInclude })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "include" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseInclude) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseInclude })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseInclude })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseInclude })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseInclude })
+	M.sparse_include = command
+end
+
+--: OfSlSparseList = { is = "sl sparse list", words = List(String), places = List(Place) }
+--: extends(OfSlSparseList, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse list", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseList })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "list" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseList) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseList })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseList })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseList })
+	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
+	--: is_function(command.rev, { String }, { OfSlSparseList })
+	function command.with_field(value) return made({ "--with-field", words.text(value) }, {  }) end
+	--: is_function(command.with_field, { String }, { OfSlSparseList })
+	function command.without_field() return made({ "--without-field" }, {}) end
+	--: is_function(command.without_field, {  }, { OfSlSparseList })
+	function command.filter(value) return made({ "--filter", words.text(value) }, {  }) end
+	--: is_function(command.filter, { String }, { OfSlSparseList })
+	function command.contains_file(value) return made({ "--contains-file", value.path }, { value }) end
+	--: is_function(command.contains_file, { Place }, { OfSlSparseList })
+	function command.template(value) return made({ "--template", words.text(value) }, {  }) end
+	--: is_function(command.template, { String }, { OfSlSparseList })
+	M.sparse_list = command
+end
+
+--: OfSlSparseMake = { is = "sl sparse make", words = List(String), places = List(Place) }
+--: extends(OfSlSparseMake, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse make", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseMake })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "make" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseMake) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseMake })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseMake })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseMake })
+	M.sparse_make = command
+end
+
+--: OfSlSparseRefresh = { is = "sl sparse refresh", words = List(String), places = List(Place) }
+--: extends(OfSlSparseRefresh, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse refresh", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseRefresh })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "refresh" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseRefresh) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseRefresh })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseRefresh })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseRefresh })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseRefresh })
+	M.sparse_refresh = command
+end
+
+--: OfSlSparseReset = { is = "sl sparse reset", words = List(String), places = List(Place) }
+--: extends(OfSlSparseReset, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse reset", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseReset })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "reset" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseReset) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseReset })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseReset })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseReset })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseReset })
+	function command.template(value) return made({ "--template", words.text(value) }, {  }) end
+	--: is_function(command.template, { String }, { OfSlSparseReset })
+	M.sparse_reset = command
+end
+
+--: OfSlSparseShow = { is = "sl sparse show", words = List(String), places = List(Place) }
+--: extends(OfSlSparseShow, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse show", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseShow })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "show" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseShow) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseShow })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseShow })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseShow })
+	function command.template(value) return made({ "--template", words.text(value) }, {  }) end
+	--: is_function(command.template, { String }, { OfSlSparseShow })
+	M.sparse_show = command
+end
+
+--: OfSlSparseSwitch = { is = "sl sparse switch", words = List(String), places = List(Place) }
+--: extends(OfSlSparseSwitch, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse switch", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseSwitch })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "switch" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseSwitch) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseSwitch })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseSwitch })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseSwitch })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseSwitch })
+	M.sparse_switch = command
+end
+
+--: OfSlSparseUnexclude = { is = "sl sparse unexclude", words = List(String), places = List(Place) }
+--: extends(OfSlSparseUnexclude, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse unexclude", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseUnexclude })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "unexclude" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseUnexclude) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseUnexclude })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseUnexclude })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseUnexclude })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseUnexclude })
+	M.sparse_unexclude = command
+end
+
+--: OfSlSparseUninclude = { is = "sl sparse uninclude", words = List(String), places = List(Place) }
+--: extends(OfSlSparseUninclude, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl sparse uninclude", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSparseUninclude })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "sparse", "uninclude" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSparseUninclude) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSparseUninclude })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSparseUninclude })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSparseUninclude })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSparseUninclude })
+	M.sparse_uninclude = command
 end
 
 --: OfSlSplit = { is = "sl split", words = List(String), places = List(Place) }
@@ -2484,6 +3087,287 @@ do
 	function command.exclude(value) return made({ "--exclude", words.text(value) }, {  }) end
 	--: is_function(command.exclude, { String }, { OfSlStatus })
 	M.status = command
+end
+
+--: OfSlSubtree = { is = "sl subtree", words = List(String), places = List(Place) }
+--: extends(OfSlSubtree, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl subtree", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSubtree })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "subtree" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSubtree) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSubtree })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSubtree })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSubtree })
+	M.subtree = command
+end
+
+--: OfSlSubtreeDiff = { is = "sl subtree diff", words = List(String), places = List(Place) }
+--: extends(OfSlSubtreeDiff, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl subtree diff", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSubtreeDiff })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "subtree", "diff" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSubtreeDiff) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSubtreeDiff })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSubtreeDiff })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSubtreeDiff })
+	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
+	--: is_function(command.rev, { String }, { OfSlSubtreeDiff })
+	function command.text_() return made({ "--text" }, {}) end
+	--: is_function(command.text_, {  }, { OfSlSubtreeDiff })
+	function command.git() return made({ "--git" }, {}) end
+	--: is_function(command.git, {  }, { OfSlSubtreeDiff })
+	function command.binary() return made({ "--binary" }, {}) end
+	--: is_function(command.binary, {  }, { OfSlSubtreeDiff })
+	function command.nodates() return made({ "--nodates" }, {}) end
+	--: is_function(command.nodates, {  }, { OfSlSubtreeDiff })
+	function command.noprefix() return made({ "--noprefix" }, {}) end
+	--: is_function(command.noprefix, {  }, { OfSlSubtreeDiff })
+	function command.show_function() return made({ "--show-function" }, {}) end
+	--: is_function(command.show_function, {  }, { OfSlSubtreeDiff })
+	function command.reverse() return made({ "--reverse" }, {}) end
+	--: is_function(command.reverse, {  }, { OfSlSubtreeDiff })
+	function command.ignore_all_space() return made({ "--ignore-all-space" }, {}) end
+	--: is_function(command.ignore_all_space, {  }, { OfSlSubtreeDiff })
+	function command.ignore_space_change() return made({ "--ignore-space-change" }, {}) end
+	--: is_function(command.ignore_space_change, {  }, { OfSlSubtreeDiff })
+	function command.ignore_blank_lines() return made({ "--ignore-blank-lines" }, {}) end
+	--: is_function(command.ignore_blank_lines, {  }, { OfSlSubtreeDiff })
+	function command.ignore_space_at_eol() return made({ "--ignore-space-at-eol" }, {}) end
+	--: is_function(command.ignore_space_at_eol, {  }, { OfSlSubtreeDiff })
+	function command.unified(value) return made({ "--unified", words.number(value) }, {  }) end
+	--: is_function(command.unified, { Number }, { OfSlSubtreeDiff })
+	function command.stat() return made({ "--stat" }, {}) end
+	--: is_function(command.stat, {  }, { OfSlSubtreeDiff })
+	function command.root(value) return made({ "--root", value.path }, { value }) end
+	--: is_function(command.root, { Place }, { OfSlSubtreeDiff })
+	function command.only_files_in_revs() return made({ "--only-files-in-revs" }, {}) end
+	--: is_function(command.only_files_in_revs, {  }, { OfSlSubtreeDiff })
+	function command.include(value) return made({ "--include", words.text(value) }, {  }) end
+	--: is_function(command.include, { String }, { OfSlSubtreeDiff })
+	function command.exclude() return made({ "--exclude" }, {}) end
+	--: is_function(command.exclude, {  }, { OfSlSubtreeDiff })
+	function command.from_path(value) return made({ "--from-path", value.path }, { value }) end
+	--: is_function(command.from_path, { Place }, { OfSlSubtreeDiff })
+	function command.to_path(value) return made({ "--to-path", value.path }, { value }) end
+	--: is_function(command.to_path, { Place }, { OfSlSubtreeDiff })
+	M.subtree_diff = command
+end
+
+--: OfSlSubtreeGraft = { is = "sl subtree graft", words = List(String), places = List(Place) }
+--: extends(OfSlSubtreeGraft, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl subtree graft", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSubtreeGraft })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "subtree", "graft" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSubtreeGraft) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSubtreeGraft })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSubtreeGraft })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSubtreeGraft })
+	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
+	--: is_function(command.rev, { String }, { OfSlSubtreeGraft })
+	function command.continue() return made({ "--continue" }, {}) end
+	--: is_function(command.continue, {  }, { OfSlSubtreeGraft })
+	function command.abort() return made({ "--abort" }, {}) end
+	--: is_function(command.abort, {  }, { OfSlSubtreeGraft })
+	function command.edit() return made({ "--edit" }, {}) end
+	--: is_function(command.edit, {  }, { OfSlSubtreeGraft })
+	function command.log() return made({ "--log" }, {}) end
+	--: is_function(command.log, {  }, { OfSlSubtreeGraft })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSubtreeGraft })
+	function command.currentdate() return made({ "--currentdate" }, {}) end
+	--: is_function(command.currentdate, {  }, { OfSlSubtreeGraft })
+	function command.currentuser() return made({ "--currentuser" }, {}) end
+	--: is_function(command.currentuser, {  }, { OfSlSubtreeGraft })
+	function command.message(value) return made({ "--message", words.text(value) }, {  }) end
+	--: is_function(command.message, { String }, { OfSlSubtreeGraft })
+	function command.logfile(value) return made({ "--logfile", value.path }, { value }) end
+	--: is_function(command.logfile, { Place }, { OfSlSubtreeGraft })
+	function command.date(value) return made({ "--date", words.text(value) }, {  }) end
+	--: is_function(command.date, { String }, { OfSlSubtreeGraft })
+	function command.user(value) return made({ "--user", words.text(value) }, {  }) end
+	--: is_function(command.user, { String }, { OfSlSubtreeGraft })
+	function command.tool(value) return made({ "--tool", words.text(value) }, {  }) end
+	--: is_function(command.tool, { String }, { OfSlSubtreeGraft })
+	function command.dry_run() return made({ "--dry-run" }, {}) end
+	--: is_function(command.dry_run, {  }, { OfSlSubtreeGraft })
+	function command.from_path(value) return made({ "--from-path", value.path }, { value }) end
+	--: is_function(command.from_path, { Place }, { OfSlSubtreeGraft })
+	function command.to_path(value) return made({ "--to-path", value.path }, { value }) end
+	--: is_function(command.to_path, { Place }, { OfSlSubtreeGraft })
+	M.subtree_graft = command
+end
+
+--: OfSlSubtreeImport = { is = "sl subtree import", words = List(String), places = List(Place) }
+--: extends(OfSlSubtreeImport, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl subtree import", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSubtreeImport })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "subtree", "import" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSubtreeImport) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSubtreeImport })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSubtreeImport })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSubtreeImport })
+	function command.url(value) return made({ "--url", words.text(value) }, {  }) end
+	--: is_function(command.url, { String }, { OfSlSubtreeImport })
+	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
+	--: is_function(command.rev, { String }, { OfSlSubtreeImport })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSubtreeImport })
+	function command.from_path(value) return made({ "--from-path", value.path }, { value }) end
+	--: is_function(command.from_path, { Place }, { OfSlSubtreeImport })
+	function command.to_path(value) return made({ "--to-path", value.path }, { value }) end
+	--: is_function(command.to_path, { Place }, { OfSlSubtreeImport })
+	function command.message(value) return made({ "--message", words.text(value) }, {  }) end
+	--: is_function(command.message, { String }, { OfSlSubtreeImport })
+	function command.logfile(value) return made({ "--logfile", value.path }, { value }) end
+	--: is_function(command.logfile, { Place }, { OfSlSubtreeImport })
+	function command.date(value) return made({ "--date", words.text(value) }, {  }) end
+	--: is_function(command.date, { String }, { OfSlSubtreeImport })
+	function command.user(value) return made({ "--user", words.text(value) }, {  }) end
+	--: is_function(command.user, { String }, { OfSlSubtreeImport })
+	M.subtree_import = command
+end
+
+--: OfSlSubtreeInspect = { is = "sl subtree inspect", words = List(String), places = List(Place) }
+--: extends(OfSlSubtreeInspect, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl subtree inspect", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSubtreeInspect })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "subtree", "inspect" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSubtreeInspect) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSubtreeInspect })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSubtreeInspect })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSubtreeInspect })
+	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
+	--: is_function(command.rev, { String }, { OfSlSubtreeInspect })
+	M.subtree_inspect = command
+end
+
+--: OfSlSubtreeMerge = { is = "sl subtree merge", words = List(String), places = List(Place) }
+--: extends(OfSlSubtreeMerge, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl subtree merge", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSubtreeMerge })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "subtree", "merge" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSubtreeMerge) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSubtreeMerge })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSubtreeMerge })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSubtreeMerge })
+	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
+	--: is_function(command.rev, { String }, { OfSlSubtreeMerge })
+	function command.tool(value) return made({ "--tool", words.text(value) }, {  }) end
+	--: is_function(command.tool, { String }, { OfSlSubtreeMerge })
+	function command.from_path(value) return made({ "--from-path", value.path }, { value }) end
+	--: is_function(command.from_path, { Place }, { OfSlSubtreeMerge })
+	function command.to_path(value) return made({ "--to-path", value.path }, { value }) end
+	--: is_function(command.to_path, { Place }, { OfSlSubtreeMerge })
+	M.subtree_merge = command
+end
+
+--: OfSlSubtreePrefetch = { is = "sl subtree prefetch", words = List(String), places = List(Place) }
+--: extends(OfSlSubtreePrefetch, words.Argument)
+do
+	local command = {}
+	local function made(list, places)
+		--: is(list, List(String))
+		--: is(places, List(Place))
+		return { is = "sl subtree prefetch", words = list, places = places }
+	end
+	--: is_function(made, { List(String), List(Place) }, { OfSlSubtreePrefetch })
+	function command.call(arguments) 
+		local list = {} --: is(list, List(words.Argument))
+		for index, argument in ipairs(arguments) do list[index] = argument end
+		return words.call("sl", { "subtree", "prefetch" }, list)
+	 end
+	--: is_function(command.call, { List(OfSlSubtreePrefetch) }, { Call })
+	function command.text(value) return made({ words.operand_text(value) }, {}) end
+	--: is_function(command.text, { String }, { OfSlSubtreePrefetch })
+	function command.path(place) return made({ place.path }, { place }) end
+	--: is_function(command.path, { Place }, { OfSlSubtreePrefetch })
+	function command.raw(value) return made({ words.text(value) }, {}) end
+	--: is_function(command.raw, { String }, { OfSlSubtreePrefetch })
+	function command.url(value) return made({ "--url", words.text(value) }, {  }) end
+	--: is_function(command.url, { String }, { OfSlSubtreePrefetch })
+	function command.rev(value) return made({ "--rev", words.text(value) }, {  }) end
+	--: is_function(command.rev, { String }, { OfSlSubtreePrefetch })
+	function command.force() return made({ "--force" }, {}) end
+	--: is_function(command.force, {  }, { OfSlSubtreePrefetch })
+	M.subtree_prefetch = command
 end
 
 --: OfSlSummary = { is = "sl summary", words = List(String), places = List(Place) }
@@ -2818,8 +3702,8 @@ do
 	--: is_function(command.raw, { String }, { OfSlWeb })
 	function command.app() return made({ "--app" }, {}) end
 	--: is_function(command.app, {  }, { OfSlWeb })
-	function command.port(value, value_2, value_3, value_4, value_5) return made({ "--port", words.text(value), words.text(value_2), words.text(value_3), words.text(value_4), words.text(value_5) }, {  }) end
-	--: is_function(command.port, { String, String, String, String, String }, { OfSlWeb })
+	function command.port() return made({ "--port" }, {}) end
+	--: is_function(command.port, {  }, { OfSlWeb })
 	function command.json() return made({ "--json" }, {}) end
 	--: is_function(command.json, {  }, { OfSlWeb })
 	function command.open() return made({ "--open" }, {}) end

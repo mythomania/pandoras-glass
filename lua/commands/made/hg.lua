@@ -90,6 +90,8 @@ do
 	--: is_function(command.flagname, { String }, { OfHg })
 	function command.flagname_(value) return made({ "--flagname", words.text(value) }, {  }) end
 	--: is_function(command.flagname_, { String }, { OfHg })
+	function command.ffoo() return made({ "-ffoo" }, {}) end
+	--: is_function(command.ffoo, {  }, { OfHg })
 	function command.d(value) return made({ "-d", words.text(value) }, {  }) end
 	--: is_function(command.d, { String }, { OfHg })
 	function command.k(value) return made({ "-k", words.text(value) }, {  }) end
@@ -118,12 +120,16 @@ do
 	--: is_function(command.template, { String }, { OfHg })
 	function command.addremove() return made({ "--addremove" }, {}) end
 	--: is_function(command.addremove, {  }, { OfHg })
+	function command.edit() return made({ "--edit" }, {}) end
+	--: is_function(command.edit, {  }, { OfHg })
 	function command.close_branch() return made({ "--close-branch" }, {}) end
 	--: is_function(command.close_branch, {  }, { OfHg })
 	function command.secret() return made({ "--secret" }, {}) end
 	--: is_function(command.secret, {  }, { OfHg })
 	function command.draft() return made({ "--draft" }, {}) end
 	--: is_function(command.draft, {  }, { OfHg })
+	function command.note(value) return made({ "--note", words.text(value) }, {  }) end
+	--: is_function(command.note, { String }, { OfHg })
 	function command.message(value) return made({ "--message", words.text(value) }, {  }) end
 	--: is_function(command.message, { String }, { OfHg })
 	function command.logfile(value) return made({ "--logfile", value.path }, { value }) end
@@ -146,10 +152,14 @@ do
 	--: is_function(command.tombstone, { String }, { OfHg })
 	function command.date_(value) return made({ "--date", words.text(value) }, {  }) end
 	--: is_function(command.date_, { String }, { OfHg })
+	function command.oldtemplate(value) return made({ "--oldtemplate", words.text(value) }, {  }) end
+	--: is_function(command.oldtemplate, { String }, { OfHg })
 	function command.dateformat(value) return made({ "--dateformat", words.text(value) }, {  }) end
 	--: is_function(command.dateformat, { String }, { OfHg })
 	function command.changesets() return made({ "--changesets" }, {}) end
 	--: is_function(command.changesets, {  }, { OfHg })
+	function command.sort() return made({ "--sort" }, {}) end
+	--: is_function(command.sort, {  }, { OfHg })
 	function command.diffstat() return made({ "--diffstat" }, {}) end
 	--: is_function(command.diffstat, {  }, { OfHg })
 	function command.aliases(value) return made({ "--aliases", value.path }, { value }) end
@@ -174,6 +184,8 @@ do
 	--: is_function(command.closesort, {  }, { OfHg })
 	function command.authors(value) return made({ "--authors", value.path }, { value }) end
 	--: is_function(command.authors, { Place }, { OfHg })
+	function command.source_type(value) return made({ "--source-type", words.text(value) }, {  }) end
+	--: is_function(command.source_type, { String }, { OfHg })
 	function command.dest_type(value) return made({ "--dest-type", words.text(value) }, {  }) end
 	--: is_function(command.dest_type, { String }, { OfHg })
 	function command.authormap(value) return made({ "--authormap", value.path }, { value }) end
@@ -186,22 +198,28 @@ do
 	--: is_function(command.splicemap, { Place }, { OfHg })
 	function command.branchmap(value) return made({ "--branchmap", value.path }, { value }) end
 	--: is_function(command.branchmap, { Place }, { OfHg })
+	function command.program(value) return made({ "--program", words.text(value) }, {  }) end
+	--: is_function(command.program, { String }, { OfHg })
 	function command.option(value) return made({ "--option", words.text(value) }, {  }) end
 	--: is_function(command.option, { String }, { OfHg })
 	function command.from(value) return made({ "--from", words.text(value) }, {  }) end
 	--: is_function(command.from, { String }, { OfHg })
 	function command.to(value) return made({ "--to", words.text(value) }, {  }) end
 	--: is_function(command.to, { String }, { OfHg })
+	function command.change(value) return made({ "--change", words.text(value) }, {  }) end
+	--: is_function(command.change, { String }, { OfHg })
 	function command.per_file() return made({ "--per-file" }, {}) end
 	--: is_function(command.per_file, {  }, { OfHg })
 	function command.confirm() return made({ "--confirm" }, {}) end
 	--: is_function(command.confirm, {  }, { OfHg })
 	function command.patch() return made({ "--patch" }, {}) end
 	--: is_function(command.patch, {  }, { OfHg })
+	function command.import_marks(value) return made({ "--import-marks", value.path }, { value }) end
+	--: is_function(command.import_marks, { Place }, { OfHg })
+	function command.export_marks(value) return made({ "--export-marks", value.path }, { value }) end
+	--: is_function(command.export_marks, { Place }, { OfHg })
 	function command.authormap_(value) return made({ "--authormap", value.path }, { value }) end
 	--: is_function(command.authormap_, { Place }, { OfHg })
-	function command.edit() return made({ "--edit" }, {}) end
-	--: is_function(command.edit, {  }, { OfHg })
 	function command.force_editor() return made({ "--force-editor" }, {}) end
 	--: is_function(command.force_editor, {  }, { OfHg })
 	function command.switch_parent() return made({ "--switch-parent" }, {}) end
@@ -214,6 +232,8 @@ do
 	--: is_function(command.date___, { String }, { OfHg })
 	function command.user__(value) return made({ "--user", words.text(value) }, {  }) end
 	--: is_function(command.user__, { String }, { OfHg })
+	function command.ssh(value) return made({ "--ssh", words.text(value) }, {  }) end
+	--: is_function(command.ssh, { String }, { OfHg })
 	function command.remotecmd(value) return made({ "--remotecmd", words.text(value) }, {  }) end
 	--: is_function(command.remotecmd, { String }, { OfHg })
 	function command.insecure() return made({ "--insecure" }, {}) end
@@ -222,6 +242,8 @@ do
 	--: is_function(command.all, {  }, { OfHg })
 	function command.base(value) return made({ "--base", words.text(value) }, {  }) end
 	--: is_function(command.base, { String }, { OfHg })
+	function command.source(value) return made({ "--source", words.text(value) }, {  }) end
+	--: is_function(command.source, { String }, { OfHg })
 	function command.working_dir() return made({ "--working-dir" }, {}) end
 	--: is_function(command.working_dir, {  }, { OfHg })
 	function command.whole() return made({ "--whole" }, {}) end
@@ -236,6 +258,8 @@ do
 	--: is_function(command.key, { String }, { OfHg })
 	function command.message___(value) return made({ "--message", words.text(value) }, {  }) end
 	--: is_function(command.message___, { String }, { OfHg })
+	function command.edit_() return made({ "--edit" }, {}) end
+	--: is_function(command.edit_, {  }, { OfHg })
 	function command.date____(value) return made({ "--date", words.text(value) }, {  }) end
 	--: is_function(command.date____, { String }, { OfHg })
 	function command.user___(value) return made({ "--user", words.text(value) }, {  }) end
@@ -262,6 +286,8 @@ do
 	--: is_function(command.branch, { String }, { OfHg })
 	function command.prune(value) return made({ "--prune", words.text(value) }, {  }) end
 	--: is_function(command.prune, { String }, { OfHg })
+	function command.patch_() return made({ "--patch" }, {}) end
+	--: is_function(command.patch_, {  }, { OfHg })
 	function command.git() return made({ "--git" }, {}) end
 	--: is_function(command.git, {  }, { OfHg })
 	function command.limit_(value) return made({ "--limit", words.number(value) }, {  }) end
@@ -276,14 +302,22 @@ do
 	--: is_function(command.limit__, { Number }, { OfHg })
 	function command.commands(value) return made({ "--commands", value.path }, { value }) end
 	--: is_function(command.commands, { Place }, { OfHg })
+	function command.continue() return made({ "--continue" }, {}) end
+	--: is_function(command.continue, {  }, { OfHg })
 	function command.edit_plan() return made({ "--edit-plan" }, {}) end
 	--: is_function(command.edit_plan, {  }, { OfHg })
 	function command.keep() return made({ "--keep" }, {}) end
 	--: is_function(command.keep, {  }, { OfHg })
 	function command.abort() return made({ "--abort" }, {}) end
 	--: is_function(command.abort, {  }, { OfHg })
+	function command.outgoing() return made({ "--outgoing" }, {}) end
+	--: is_function(command.outgoing, {  }, { OfHg })
 	function command.force__() return made({ "--force" }, {}) end
 	--: is_function(command.force__, {  }, { OfHg })
+	function command.commits() return made({ "--commits" }, {}) end
+	--: is_function(command.commits, {  }, { OfHg })
+	function command.patch__() return made({ "--patch" }, {}) end
+	--: is_function(command.patch__, {  }, { OfHg })
 	function command.limit___(value) return made({ "--limit", words.number(value) }, {  }) end
 	--: is_function(command.limit___, { Number }, { OfHg })
 	function command.default() return made({ "--default" }, {}) end
@@ -292,18 +326,34 @@ do
 	--: is_function(command.rcfile, { Place }, { OfHg })
 	function command.all_() return made({ "--all" }, {}) end
 	--: is_function(command.all_, {  }, { OfHg })
+	function command.ignore() return made({ "--ignore" }, {}) end
+	--: is_function(command.ignore, {  }, { OfHg })
 	function command.unknown() return made({ "--unknown" }, {}) end
 	--: is_function(command.unknown, {  }, { OfHg })
+	function command.size(value) return made({ "--size", words.text(value) }, {  }) end
+	--: is_function(command.size, { String }, { OfHg })
 	function command.to_normal() return made({ "--to-normal" }, {}) end
 	--: is_function(command.to_normal, {  }, { OfHg })
+	function command.ssh_(value) return made({ "--ssh", words.text(value) }, {  }) end
+	--: is_function(command.ssh_, { String }, { OfHg })
 	function command.pull() return made({ "--pull" }, {}) end
 	--: is_function(command.pull, {  }, { OfHg })
+	function command.noupdate() return made({ "--noupdate" }, {}) end
+	--: is_function(command.noupdate, {  }, { OfHg })
 	function command.uncompressed() return made({ "--uncompressed" }, {}) end
 	--: is_function(command.uncompressed, {  }, { OfHg })
+	function command.patches(value) return made({ "--patches", words.text(value) }, {  }) end
+	--: is_function(command.patches, { String }, { OfHg })
+	function command.ssh__(value) return made({ "--ssh", words.text(value) }, {  }) end
+	--: is_function(command.ssh__, { String }, { OfHg })
+	function command.create_repo() return made({ "--create-repo" }, {}) end
+	--: is_function(command.create_repo, {  }, { OfHg })
 	function command.addremove_() return made({ "--addremove" }, {}) end
 	--: is_function(command.addremove_, {  }, { OfHg })
 	function command.amend() return made({ "--amend" }, {}) end
 	--: is_function(command.amend, {  }, { OfHg })
+	function command.edit__() return made({ "--edit" }, {}) end
+	--: is_function(command.edit__, {  }, { OfHg })
 	function command.force_close_branch() return made({ "--force-close-branch" }, {}) end
 	--: is_function(command.force_close_branch, {  }, { OfHg })
 	function command.message____(value) return made({ "--message", words.text(value) }, {  }) end
@@ -314,6 +364,8 @@ do
 	--: is_function(command.date______, { String }, { OfHg })
 	function command.user_____(value) return made({ "--user", words.text(value) }, {  }) end
 	--: is_function(command.user_____, { String }, { OfHg })
+	function command.edit___() return made({ "--edit" }, {}) end
+	--: is_function(command.edit___, {  }, { OfHg })
 	function command.force___() return made({ "--force" }, {}) end
 	--: is_function(command.force___, {  }, { OfHg })
 	function command.user______(value) return made({ "--user", words.text(value) }, {  }) end
@@ -324,6 +376,10 @@ do
 	--: is_function(command.message_____, { String }, { OfHg })
 	function command.logfile____(value) return made({ "--logfile", value.path }, { value }) end
 	--: is_function(command.logfile____, { Place }, { OfHg })
+	function command.edit____() return made({ "--edit" }, {}) end
+	--: is_function(command.edit____, {  }, { OfHg })
+	function command.short() return made({ "--short" }, {}) end
+	--: is_function(command.short, {  }, { OfHg })
 	function command.user_______(value) return made({ "--user", words.text(value) }, {  }) end
 	--: is_function(command.user_______, { String }, { OfHg })
 	function command.date________(value) return made({ "--date", words.text(value) }, {  }) end
@@ -332,6 +388,8 @@ do
 	--: is_function(command.message______, { String }, { OfHg })
 	function command.logfile_____(value) return made({ "--logfile", value.path }, { value }) end
 	--: is_function(command.logfile_____, { Place }, { OfHg })
+	function command.edit_____() return made({ "--edit" }, {}) end
+	--: is_function(command.edit_____, {  }, { OfHg })
 	function command.keep_() return made({ "--keep" }, {}) end
 	--: is_function(command.keep_, {  }, { OfHg })
 	function command.message_______(value) return made({ "--message", words.text(value) }, {  }) end
@@ -340,8 +398,12 @@ do
 	--: is_function(command.logfile______, { Place }, { OfHg })
 	function command.last() return made({ "--last" }, {}) end
 	--: is_function(command.last, {  }, { OfHg })
+	function command.summary() return made({ "--summary" }, {}) end
+	--: is_function(command.summary, {  }, { OfHg })
 	function command.keep__() return made({ "--keep" }, {}) end
 	--: is_function(command.keep__, {  }, { OfHg })
+	function command.applied() return made({ "--applied" }, {}) end
+	--: is_function(command.applied, {  }, { OfHg })
 	function command.keep_changes() return made({ "--keep-changes" }, {}) end
 	--: is_function(command.keep_changes, {  }, { OfHg })
 	function command.force____() return made({ "--force" }, {}) end
@@ -350,20 +412,38 @@ do
 	--: is_function(command.no_backup, {  }, { OfHg })
 	function command.list() return made({ "--list" }, {}) end
 	--: is_function(command.list, {  }, { OfHg })
+	function command.none() return made({ "--none" }, {}) end
+	--: is_function(command.none, {  }, { OfHg })
+	function command.summary_() return made({ "--summary" }, {}) end
+	--: is_function(command.summary_, {  }, { OfHg })
+	function command.all__() return made({ "--all" }, {}) end
+	--: is_function(command.all__, {  }, { OfHg })
+	function command.name(value) return made({ "--name", words.text(value) }, {  }) end
+	--: is_function(command.name, { String }, { OfHg })
 	function command.force_____() return made({ "--force" }, {}) end
 	--: is_function(command.force_____, {  }, { OfHg })
+	function command.summary__() return made({ "--summary" }, {}) end
+	--: is_function(command.summary__, {  }, { OfHg })
 	function command.force______() return made({ "--force" }, {}) end
 	--: is_function(command.force______, {  }, { OfHg })
+	function command.exact() return made({ "--exact" }, {}) end
+	--: is_function(command.exact, {  }, { OfHg })
 	function command.list_() return made({ "--list" }, {}) end
 	--: is_function(command.list_, {  }, { OfHg })
+	function command.all___() return made({ "--all" }, {}) end
+	--: is_function(command.all___, {  }, { OfHg })
 	function command.merge() return made({ "--merge" }, {}) end
 	--: is_function(command.merge, {  }, { OfHg })
+	function command.name_(value) return made({ "--name", words.text(value) }, {  }) end
+	--: is_function(command.name_, { String }, { OfHg })
 	function command.move() return made({ "--move" }, {}) end
 	--: is_function(command.move, {  }, { OfHg })
 	function command.list__() return made({ "--list" }, {}) end
 	--: is_function(command.list__, {  }, { OfHg })
 	function command.active() return made({ "--active" }, {}) end
 	--: is_function(command.active, {  }, { OfHg })
+	function command.create() return made({ "--create" }, {}) end
+	--: is_function(command.create, {  }, { OfHg })
 	function command.rename() return made({ "--rename" }, {}) end
 	--: is_function(command.rename, {  }, { OfHg })
 	function command.delete() return made({ "--delete" }, {}) end
@@ -374,34 +454,64 @@ do
 	--: is_function(command.delete_, {  }, { OfHg })
 	function command.update() return made({ "--update" }, {}) end
 	--: is_function(command.update, {  }, { OfHg })
+	function command.copy() return made({ "--copy" }, {}) end
+	--: is_function(command.copy, {  }, { OfHg })
+	function command.name__(value) return made({ "--name", words.text(value) }, {  }) end
+	--: is_function(command.name__, { String }, { OfHg })
+	function command.empty() return made({ "--empty" }, {}) end
+	--: is_function(command.empty, {  }, { OfHg })
 	function command.force_______() return made({ "--force" }, {}) end
 	--: is_function(command.force_______, {  }, { OfHg })
 	function command.message________(value) return made({ "--message", words.text(value) }, {  }) end
 	--: is_function(command.message________, { String }, { OfHg })
 	function command.logfile_______(value) return made({ "--logfile", value.path }, { value }) end
 	--: is_function(command.logfile_______, { Place }, { OfHg })
+	function command.none_() return made({ "--none" }, {}) end
+	--: is_function(command.none_, {  }, { OfHg })
+	function command.series() return made({ "--series" }, {}) end
+	--: is_function(command.series, {  }, { OfHg })
 	function command.pop() return made({ "--pop" }, {}) end
 	--: is_function(command.pop, {  }, { OfHg })
 	function command.reapply() return made({ "--reapply" }, {}) end
 	--: is_function(command.reapply, {  }, { OfHg })
 	function command.missing() return made({ "--missing" }, {}) end
 	--: is_function(command.missing, {  }, { OfHg })
+	function command.summary___() return made({ "--summary" }, {}) end
+	--: is_function(command.summary___, {  }, { OfHg })
+	function command.summary____() return made({ "--summary" }, {}) end
+	--: is_function(command.summary____, {  }, { OfHg })
+	function command.first() return made({ "--first" }, {}) end
+	--: is_function(command.first, {  }, { OfHg })
+	function command.summary_____() return made({ "--summary" }, {}) end
+	--: is_function(command.summary_____, {  }, { OfHg })
+	function command.text_() return made({ "--text" }, {}) end
+	--: is_function(command.text_, {  }, { OfHg })
 	function command.binary() return made({ "--binary" }, {}) end
 	--: is_function(command.binary, {  }, { OfHg })
 	function command.nodates() return made({ "--nodates" }, {}) end
 	--: is_function(command.nodates, {  }, { OfHg })
 	function command.noprefix() return made({ "--noprefix" }, {}) end
 	--: is_function(command.noprefix, {  }, { OfHg })
+	function command.show_function() return made({ "--show-function" }, {}) end
+	--: is_function(command.show_function, {  }, { OfHg })
 	function command.reverse() return made({ "--reverse" }, {}) end
 	--: is_function(command.reverse, {  }, { OfHg })
+	function command.ignore_all_space() return made({ "--ignore-all-space" }, {}) end
+	--: is_function(command.ignore_all_space, {  }, { OfHg })
 	function command.ignore_space_change() return made({ "--ignore-space-change" }, {}) end
 	--: is_function(command.ignore_space_change, {  }, { OfHg })
 	function command.ignore_blank_lines() return made({ "--ignore-blank-lines" }, {}) end
 	--: is_function(command.ignore_blank_lines, {  }, { OfHg })
 	function command.ignore_space_at_eol() return made({ "--ignore-space-at-eol" }, {}) end
 	--: is_function(command.ignore_space_at_eol, {  }, { OfHg })
+	function command.unified(value) return made({ "--unified", words.number(value) }, {  }) end
+	--: is_function(command.unified, { Number }, { OfHg })
 	function command.root(value) return made({ "--root", value.path }, { value }) end
 	--: is_function(command.root, { Place }, { OfHg })
+	function command.existing() return made({ "--existing" }, {}) end
+	--: is_function(command.existing, {  }, { OfHg })
+	function command.name___(value) return made({ "--name", words.text(value) }, {  }) end
+	--: is_function(command.name___, { String }, { OfHg })
 	function command.force________() return made({ "--force" }, {}) end
 	--: is_function(command.force________, {  }, { OfHg })
 	function command.push() return made({ "--push" }, {}) end
@@ -426,32 +536,52 @@ do
 	--: is_function(command.backup, {  }, { OfHg })
 	function command.update_working_copy() return made({ "--update-working-copy" }, {}) end
 	--: is_function(command.update_working_copy, {  }, { OfHg })
+	function command.ssh___(value) return made({ "--ssh", words.text(value) }, {  }) end
+	--: is_function(command.ssh___, { String }, { OfHg })
 	function command.plain() return made({ "--plain" }, {}) end
 	--: is_function(command.plain, {  }, { OfHg })
+	function command.outgoing_() return made({ "--outgoing" }, {}) end
+	--: is_function(command.outgoing_, {  }, { OfHg })
 	function command.bundle() return made({ "--bundle" }, {}) end
 	--: is_function(command.bundle, {  }, { OfHg })
+	function command.bookmark(value) return made({ "--bookmark", words.text(value) }, {  }) end
+	--: is_function(command.bookmark, { String }, { OfHg })
 	function command.bundlename(value) return made({ "--bundlename", words.text(value) }, {  }) end
 	--: is_function(command.bundlename, { String }, { OfHg })
 	function command.intro() return made({ "--intro" }, {}) end
 	--: is_function(command.intro, {  }, { OfHg })
 	function command.body() return made({ "--body" }, {}) end
 	--: is_function(command.body, {  }, { OfHg })
+	function command.attach() return made({ "--attach" }, {}) end
+	--: is_function(command.attach, {  }, { OfHg })
+	function command.inline() return made({ "--inline" }, {}) end
+	--: is_function(command.inline, {  }, { OfHg })
 	function command.bcc(value) return made({ "--bcc", words.text(value) }, {  }) end
 	--: is_function(command.bcc, { String }, { OfHg })
+	function command.cc(value) return made({ "--cc", words.text(value) }, {  }) end
+	--: is_function(command.cc, { String }, { OfHg })
 	function command.diffstat_() return made({ "--diffstat" }, {}) end
 	--: is_function(command.diffstat_, {  }, { OfHg })
 	function command.desc(value) return made({ "--desc", value.path }, { value }) end
 	--: is_function(command.desc, { Place }, { OfHg })
 	function command.from_(value) return made({ "--from", words.text(value) }, {  }) end
 	--: is_function(command.from_, { String }, { OfHg })
+	function command.test() return made({ "--test" }, {}) end
+	--: is_function(command.test, {  }, { OfHg })
 	function command.mbox(value) return made({ "--mbox", value.path }, { value }) end
 	--: is_function(command.mbox, { Place }, { OfHg })
 	function command.reply_to(value) return made({ "--reply-to", words.text(value) }, {  }) end
 	--: is_function(command.reply_to, { String }, { OfHg })
+	function command.subject(value) return made({ "--subject", words.text(value) }, {  }) end
+	--: is_function(command.subject, { String }, { OfHg })
 	function command.in_reply_to(value) return made({ "--in-reply-to", words.text(value) }, {  }) end
 	--: is_function(command.in_reply_to, { String }, { OfHg })
 	function command.flag(value) return made({ "--flag", words.text(value) }, {  }) end
 	--: is_function(command.flag, { String }, { OfHg })
+	function command.to_(value) return made({ "--to", words.text(value) }, {  }) end
+	--: is_function(command.to_, { String }, { OfHg })
+	function command.ssh____(value) return made({ "--ssh", words.text(value) }, {  }) end
+	--: is_function(command.ssh____, { String }, { OfHg })
 	function command.stack() return made({ "--stack" }, {}) end
 	--: is_function(command.stack, {  }, { OfHg })
 	function command.test_vcr(value) return made({ "--test-vcr", words.text(value) }, {  }) end
@@ -486,6 +616,8 @@ do
 	--: is_function(command.commandeer, {  }, { OfHg })
 	function command.comment_(value) return made({ "--comment", words.text(value) }, {  }) end
 	--: is_function(command.comment_, { String }, { OfHg })
+	function command.source_(value) return made({ "--source", words.text(value) }, {  }) end
+	--: is_function(command.source_, { String }, { OfHg })
 	function command.base_(value) return made({ "--base", words.text(value) }, {  }) end
 	--: is_function(command.base_, { String }, { OfHg })
 	function command.dest(value) return made({ "--dest", words.text(value) }, {  }) end
@@ -494,18 +626,30 @@ do
 	--: is_function(command.collapse, {  }, { OfHg })
 	function command.message_________(value) return made({ "--message", words.text(value) }, {  }) end
 	--: is_function(command.message_________, { String }, { OfHg })
+	function command.edit______() return made({ "--edit" }, {}) end
+	--: is_function(command.edit______, {  }, { OfHg })
 	function command.logfile________(value) return made({ "--logfile", value.path }, { value }) end
 	--: is_function(command.logfile________, { Place }, { OfHg })
 	function command.keep___() return made({ "--keep" }, {}) end
 	--: is_function(command.keep___, {  }, { OfHg })
 	function command.keepbranches() return made({ "--keepbranches" }, {}) end
 	--: is_function(command.keepbranches, {  }, { OfHg })
+	function command.detach() return made({ "--detach" }, {}) end
+	--: is_function(command.detach, {  }, { OfHg })
+	function command.tool(value) return made({ "--tool", words.text(value) }, {  }) end
+	--: is_function(command.tool, { String }, { OfHg })
 	function command.stop() return made({ "--stop" }, {}) end
 	--: is_function(command.stop, {  }, { OfHg })
+	function command.continue_() return made({ "--continue" }, {}) end
+	--: is_function(command.continue_, {  }, { OfHg })
+	function command.abort_() return made({ "--abort" }, {}) end
+	--: is_function(command.abort_, {  }, { OfHg })
 	function command.auto_orphans(value) return made({ "--auto-orphans", words.text(value) }, {  }) end
 	--: is_function(command.auto_orphans, { String }, { OfHg })
 	function command.addremove__() return made({ "--addremove" }, {}) end
 	--: is_function(command.addremove__, {  }, { OfHg })
+	function command.edit_______() return made({ "--edit" }, {}) end
+	--: is_function(command.edit_______, {  }, { OfHg })
 	function command.message__________(value) return made({ "--message", words.text(value) }, {  }) end
 	--: is_function(command.message__________, { String }, { OfHg })
 	function command.logfile_________(value) return made({ "--logfile", value.path }, { value }) end
@@ -514,8 +658,12 @@ do
 	--: is_function(command.date_________, { String }, { OfHg })
 	function command.user________(value) return made({ "--user", words.text(value) }, {  }) end
 	--: is_function(command.user________, { String }, { OfHg })
+	function command.ignore_all_space_() return made({ "--ignore-all-space" }, {}) end
+	--: is_function(command.ignore_all_space_, {  }, { OfHg })
 	function command.ignore_space_change_() return made({ "--ignore-space-change" }, {}) end
 	--: is_function(command.ignore_space_change_, {  }, { OfHg })
+	function command.check() return made({ "--check" }, {}) end
+	--: is_function(command.check, {  }, { OfHg })
 	function command.list___() return made({ "--list" }, {}) end
 	--: is_function(command.list___, {  }, { OfHg })
 	function command.repack() return made({ "--repack" }, {}) end
@@ -528,6 +676,10 @@ do
 	--: is_function(command.packsonly, {  }, { OfHg })
 	function command.decompress() return made({ "--decompress" }, {}) end
 	--: is_function(command.decompress, {  }, { OfHg })
+	function command.noupdate_() return made({ "--noupdate" }, {}) end
+	--: is_function(command.noupdate_, {  }, { OfHg })
+	function command.bookmarks() return made({ "--bookmarks" }, {}) end
+	--: is_function(command.bookmarks, {  }, { OfHg })
 	function command.relative() return made({ "--relative" }, {}) end
 	--: is_function(command.relative, {  }, { OfHg })
 	function command.rebase() return made({ "--rebase" }, {}) end
@@ -542,22 +694,36 @@ do
 	--: is_function(command.nobackup, {  }, { OfHg })
 	function command.keep____() return made({ "--keep" }, {}) end
 	--: is_function(command.keep____, {  }, { OfHg })
+	function command.bookmark_(value) return made({ "--bookmark", words.text(value) }, {  }) end
+	--: is_function(command.bookmark_, { String }, { OfHg })
 	function command.soft() return made({ "--soft" }, {}) end
 	--: is_function(command.soft, {  }, { OfHg })
 	function command.permit_empty_revset() return made({ "--permit-empty-revset" }, {}) end
 	--: is_function(command.permit_empty_revset, {  }, { OfHg })
+	function command.source__(value) return made({ "--source", words.text(value) }, {  }) end
+	--: is_function(command.source__, { String }, { OfHg })
 	function command.branch_(value) return made({ "--branch", words.text(value) }, {  }) end
 	--: is_function(command.branch_, { String }, { OfHg })
+	function command.all____() return made({ "--all" }, {}) end
+	--: is_function(command.all____, {  }, { OfHg })
+	function command.prune_(value) return made({ "--prune", words.text(value) }, {  }) end
+	--: is_function(command.prune_, { String }, { OfHg })
 	function command.merge_(value) return made({ "--merge", words.text(value) }, {  }) end
 	--: is_function(command.merge_, { String }, { OfHg })
 	function command.parent(value) return made({ "--parent", words.text(value) }, {  }) end
 	--: is_function(command.parent, { String }, { OfHg })
+	function command.edit________() return made({ "--edit" }, {}) end
+	--: is_function(command.edit________, {  }, { OfHg })
 	function command.log() return made({ "--log" }, {}) end
 	--: is_function(command.log, {  }, { OfHg })
+	function command.continue__() return made({ "--continue" }, {}) end
+	--: is_function(command.continue__, {  }, { OfHg })
 	function command.filter(value) return made({ "--filter", words.text(value) }, {  }) end
 	--: is_function(command.filter, { String }, { OfHg })
 	function command.allow_dirty_working_copy() return made({ "--allow-dirty-working-copy" }, {}) end
 	--: is_function(command.allow_dirty_working_copy, {  }, { OfHg })
+	function command.note_(value) return made({ "--note", words.text(value) }, {  }) end
+	--: is_function(command.note_, { String }, { OfHg })
 	function command.message___________(value) return made({ "--message", words.text(value) }, {  }) end
 	--: is_function(command.message___________, { String }, { OfHg })
 	function command.logfile__________(value) return made({ "--logfile", value.path }, { value }) end

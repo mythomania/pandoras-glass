@@ -50,14 +50,19 @@ return function(text)
 			found[#found + 1] = blocks.new("line", at, rest, "", false)
 			open, beside, head_at = false, nil, nil
 		else
+			-- "-v,  --verbose  Print more" has two names. What comes after keeps its column.
+			local moved = #rest
+			rest = rest:gsub("^(%-%w,?)%s+(%-%-%w)", "%1 %2")
+			moved = moved - #rest
 			local gap, after = rest:find("%s%s+")
+			if after then after = after + moved end
 			-- Two columns, unless the wide space is only between words of a text that goes on.
 			local is_pair = gap and after and not (open and beside and at >= beside) and (gap > 1)
-			if open and last and beside and head_at and at > head_at and not rest:find("^%-") then
+			if open and last and beside and head_at and at > head_at and not rest:find("^%-") and not (is_pair and after and at + after == beside) then
 				last.text = last.text .. (last.text == "" and "" or " ") .. rest
 			elseif is_pair and gap and after and (rest:find("^[%-%+/%%]") or gap <= 40 and beside == at + after or gap <= 40 and not rest:sub(1, gap - 1):find("%s%l+%s%l+%s%l+")) then
 				found[#found + 1] = blocks.new("text", at, rest:sub(1, gap - 1), "", true)
-				found[#found + 1] = blocks.new("text", at + after, rest:sub(after + 1), "", false)
+				found[#found + 1] = blocks.new("text", at + after, rest:sub(after - moved + 1), "", false)
 				beside, head_at, open = at + after, at, true
 			elseif rest:find("^%-") and open and last and last.kind == "text" and last.depth == at and not last.text:find("^%-") and rest:find("%s%l+%s%l+%s") then
 				-- A sentence whose line happens to begin with an option.

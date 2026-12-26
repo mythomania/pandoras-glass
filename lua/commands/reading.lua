@@ -48,8 +48,9 @@ local function with_columns(found)
 			end
 			at = last
 		else
-			out[#out + 1] = block
-			at = at + 1
+			-- All that was looked at, or many lines would be looked at again for each of them.
+			for index = at, math.max(at, last - 1) do out[#out + 1] = found[index] end
+			at = math.max(at + 1, last)
 		end
 	end
 	return out
@@ -382,6 +383,8 @@ return function(given, words, source)
 	-- A tag that isn't an option.
 	local item, item_depth = nil, 0 --: is(item, Optional(description.Named))
 	local choice_of, choice_depth = nil, 0 --: is(choice_of, Optional(Option))
+	-- "{build,run}", as Python's argparse has the commands, which it explains below that.
+	local offered = ""
 
 	for index, block in ipairs(found) do
 		local text = block.text
@@ -400,6 +403,12 @@ return function(given, words, source)
 				below[#below + 1] = first and second or low
 				current = command_for(below)
 				page.commands[#page.commands + 1] = { name = first and second or low, text = "" }
+			elseif block.kind == "subheading" and #words == 1 and first == lower(program) and second and more and (more:find("^ [%[<]") or more:find("^ options")) and section:find("option") then
+				-- "udevadm info [options] [devpath]" among the options, which are its own then.
+				current = command_for({ program, second })
+				use(current, text, block.fonts)
+				local named = { name = second, text = "" } --: is(named, description.Named)
+				if not description.named(page.commands, second) then page.commands[#page.commands + 1] = named end
 			end
 			if block.kind == "heading" then section, subsection = low, "" else subsection = low end
 		elseif section == "name" or section:find("^see also") or section:find("^author") or section:find("^copyright") or section:find("^example") or subsection:find("^example") then
@@ -438,7 +447,8 @@ return function(given, words, source)
 				-- A paragraph that begins with an option and says something of it.
 				local is_tag = block.tag or deeper or is_row
 				if names and not is_tag then
-					local next_names = following and following.depth == block.depth and following.text:find("^%-")
+					local before = found[index - 1]
+					local next_names = following and following.depth == block.depth and following.text:find("^%-") or before and before.depth == block.depth and before.text:find("^%-") and #open > 0
 					local is_help = source:find("%.help$") and block.depth > 0
 					if not (section:find("option") or subsection:find("option") or next_names or is_help) or #text > 200 then names = nil end
 				end
@@ -447,12 +457,27 @@ return function(given, words, source)
 				if value and value.name:find("^%d") then names = nil end
 				if not names and block.tag and #current.problems < 50 then current.problems[#current.problems + 1] = "not read: " .. text:sub(1, 100) end
 			end
+			-- yargs says what the value is at the end: "--port  Which one  [number]"
+			local only = names and #names > 0 and source:find("%.help$") and (following and following.depth > block.depth and following.text or prose or ""):match("%[(%l+)%][%s%[%]%w:\"]*$")
+			if names and only and (only == "string" or only == "number") then
+				for _, name_of in ipairs(names) do
+					if #name_of.values == 0 then
+						local value = description.value(only, false)
+						value.kind = only == "number" and "number" or "text"
+						name_of.values, name_of.how = { value }, "next"
+					end
+				end
+			end
 			if names then
 				if #open > 0 and (has_body or open_depth ~= block.depth) then open = {} end
 				local option = { names = names, text = after or prose or "", section = subsection ~= "" and subsection or section } --: is(option, Option)
 				-- One that the synopsis had is replaced by what is said here.
 				local first = names[1]
 				local known = first and description.find(current, first.text)
+				-- The same letter for something else, for another command on the same page.
+				for _, name_of in ipairs(names) do
+					if known and known.section ~= "synopsis" and description.find(current, name_of.text) ~= known then known = nil end
+				end
 				if known and known.section == "synopsis" then
 					for place, other in ipairs(current.options) do
 						if other == known then table.remove(current.options, place) break end
@@ -512,6 +537,8 @@ return function(given, words, source)
 						local variable = head:match("^%s*%$?(%u[%u%d_]+)=?%S*%s*$")
 						local word, rest = head:match("^([%l%d][%w%-_]*)(.*)$")
 						local own_word = program ~= "" and head:sub(1, #program + 1) == program .. " " and head:match("^%S+ ([%l%d][%w%-_]*)")
+						if head:find("^{[%w%-_,]+}$") then offered = "," .. head:sub(2, -2) .. "," end
+						local is_offered = word ~= nil and rest == "" and offered:find("," .. word .. ",", 1, true) ~= nil
 						if own_word then
 							word, rest = own_word, head:match("^%S+ [%w%-_]+(.*)$")
 						end
@@ -522,7 +549,7 @@ return function(given, words, source)
 						elseif variable and (place:find("environ") or variable:find("_")) then
 							new.name = variable
 							page.variables[#page.variables + 1] = new
-						elseif word and (place:find("command") or place:find("^subcommand") or own_word
+						elseif word and (place:find("command") or place:find("^subcommand") or own_word or is_offered
 							or takes_command and (source:find("%.help$") and not place:find("argument") or place == "description" and rest and (rest:find("[%[<]") or head_fonts:find("^B+$")))) and not place:find("options") and block.depth <= 7 and (rest == "" or rest and rest:find("^[%s,]")) then
 							new.name = word
 							page.commands[#page.commands + 1] = new

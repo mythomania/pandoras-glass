@@ -69,6 +69,16 @@ end
 
 -- Adds what another source says of the same command. Where both speak of the same name, the first one is kept, but for a value
 -- that only the other knows of: a source leaves things out more often than it makes them up.
+function M.named(list, name)
+	--: is(list, List(Named))
+	--: is(name, String)
+	for _, item in ipairs(list) do
+		if item.name == name then return item end
+	end
+	return nil
+end
+--: is_function(M.named, { List(Named), String }, { Optional(Named) })
+
 function M.join(into, other)
 	--: is(into, Command)
 	--: is(other, Command)

@@ -30,7 +30,7 @@ do
 	--: is_function(command.raw, { String }, { OfGot })
 	function command.h() return made({ "-h" }, {}) end
 	--: is_function(command.h, {  }, { OfGot })
-	function command.version() return made({ "-version" }, {}) end
+	function command.version() return made({ "--version" }, {}) end
 	--: is_function(command.version, {  }, { OfGot })
 	M.itself = command
 end

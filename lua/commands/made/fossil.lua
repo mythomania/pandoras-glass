@@ -4286,6 +4286,8 @@ do
 	--: is_function(command.raw_, {  }, { OfFossilTag })
 	function command.user_override(value) return made({ "--user-override", words.text(value) }, {  }) end
 	--: is_function(command.user_override, { String }, { OfFossilTag })
+	function command.limit(value) return made({ "--limit", words.number(value) }, {  }) end
+	--: is_function(command.limit, { Number }, { OfFossilTag })
 	function command.type(value) return made({ "--type", words.text(value) }, {  }) end
 	--: is_function(command.type, { String }, { OfFossilTag })
 	function command.inverse() return made({ "--inverse" }, {}) end
@@ -4389,12 +4391,12 @@ do
 	--: is_function(command.path, { Place }, { OfFossilTimeline })
 	function command.raw(value) return made({ words.text(value) }, {}) end
 	--: is_function(command.raw, { String }, { OfFossilTimeline })
+	function command.format(value) return made({ "--format", words.text(value) }, {  }) end
+	--: is_function(command.format, { String }, { OfFossilTimeline })
 	function command.branch(value) return made({ "--branch", words.text(value) }, {  }) end
 	--: is_function(command.branch, { String }, { OfFossilTimeline })
 	function command.current_branch() return made({ "--current-branch" }, {}) end
 	--: is_function(command.current_branch, {  }, { OfFossilTimeline })
-	function command.format() return made({ "--format" }, {}) end
-	--: is_function(command.format, {  }, { OfFossilTimeline })
 	function command.oneline() return made({ "--oneline" }, {}) end
 	--: is_function(command.oneline, {  }, { OfFossilTimeline })
 	function command.medium() return made({ "--medium" }, {}) end

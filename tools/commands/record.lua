@@ -36,6 +36,7 @@ local function ask(words)
 		for word in known.lists:gmatch("%S+") do lists[#lists + 1] = word end
 		text = text .. "\nCommands:\n" .. run(lists)
 	end
+	if #words == 1 and known.also then text = text .. "\nCommands:\n  " .. table.concat(known.also, "\n  ") .. "\n" end
 	if text == asked.last or #text < 20 then return end
 	asked.last = text
 	local commands = sources.read(called .. ".help", text, function() end)

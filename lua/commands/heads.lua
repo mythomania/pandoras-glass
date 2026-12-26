@@ -288,17 +288,29 @@ function M.option(text, fonts, is_sure)
 	end
 	-- "-map 0:0 -c:a opus" is how something is called.
 	if only_spaces and valued > 1 then return nil end
-	-- GNU's way: "-f, --file=FILE" says it once for both.
+	-- No option takes so many values: that's what is said of it.
+	for _, name in ipairs(names) do
+		if #name.values > 4 then name.values, name.how = {}, "next" end
+	end
+	-- GNU's way: "-f, --file=FILE" says it once for both, and Nix's "--attr, -A attrPath".
 	for index, name in ipairs(names) do
 		local is_short = #name.text == 2
 		if #name.values == 0 and not name.text:find("^%-%-?no%-") then
 			for other = index + 1, #names do
 				local later = names[other]
-				if later and #later.values > 0 and (is_short or not name.text:find("^%-%-")) then
+				if later and #later.values > 0 and (is_short or not name.text:find("^%-%-") or #later.text == 2 and later.how == "next" and #names == 2) then
 					name.values = copied(later.values)
 					local value = later.values[1]
 					name.how = is_short and value and value.is_optional and "joined" or "next"
 					break
+				end
+			end
+			-- systemd's: "--unit=, -u"
+			for other = 1, index - 1 do
+				local earlier = names[other]
+				local value = earlier and earlier.values[1]
+				if is_short and earlier and value and not value.is_optional and #name.values == 0 and #earlier.text > 2 and earlier.how == "equals" then
+					name.values, name.how = copied(earlier.values), "next"
 				end
 			end
 		end
