@@ -78,8 +78,10 @@ M.a_virtual_computer_sleeps_and_wakes_up = with(function(world)
 	-- Here the button means sleep.
 	computer.turn_off(function() end)
 	world.run(function() return heard[#heard] == "goes to sleep" end, function() return table.concat(heard, ", ") end)
-	conversation.ask(require("results").steps(), "system_wakeup", {}, true, function(trouble) error(trouble.why) end, function() end)
-	world.run(function() return heard[#heard] == "woke up" end, function() return table.concat(heard, ", ") end)
+	-- It can be awake before it answers.
+	local is_answered = false
+	conversation.ask(require("results").steps(), "system_wakeup", {}, true, function(trouble) error(trouble.why) end, function() is_answered = true end)
+	world.run(function() return is_answered and heard[#heard] == "woke up" end, function() return table.concat(heard, ", ") end)
 end)
 
 

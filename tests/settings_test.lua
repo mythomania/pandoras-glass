@@ -16,8 +16,8 @@ function IMPLS.git(world)
 	own.write("system", "[color]\n\tui = never\n[credential]\n\thelper = first\n\thelper = second\n")
 	local git = world.need("git", "GIT")
 	local environment = { "GIT_CONFIG_SYSTEM=" .. own.path .. "/system", "GIT_CONFIG_GLOBAL=" .. own.path .. "/global" }
-	surroundings.start(world, git, { "init", "--quiet", own.path .. "/repository" }, environment)
-	surroundings.wait(world, function() return support.files.stat(own.path .. "/repository/.git/config") end)
+	local init = surroundings.start(world, git, { "init", "--quiet", own.path .. "/repository" }, environment)
+	world.run(function() return not init.is_running() end)
 	return { settings = require("settings.git")({ tools = world.tools, program = assert(world.commands.open(git)), place = world.commands.place(own.path .. "/repository", "write"), environment = environment, is_repository = true }),
 		name = "color.ui", before = text("never"), one = text("always"), other = text("auto"), overrule = function(state)
 			assert(state.places[1].name == "for this repository")

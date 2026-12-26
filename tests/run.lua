@@ -57,7 +57,7 @@ local support = modules.load(here .. "/support.lua")({
 		for _, path in ipairs({ ... }) do assert(os.remove(path)) end
 	end,
 	example = function(name) return library.load(root .. "/examples/" .. name .. ".lua")() end,
-	library_files = lines('cd "$1" && find . -name "*.lua" ! -name linux.lua ! -name sandbox.lua ! -path ./locked/start.lua ! -path ./things/helping_start.lua ! -path ./linux/disk_start.lua ! -path ./loose/start.lua ! -path ./apart/start.lua ! -path ./apart/gir.lua', root .. "/lua"),
+	library_files = lines('cd "$1" && find . -name "*.lua" ! -name linux.lua ! -name sandbox.lua ! -path ./locked/start.lua ! -path ./things/helping_start.lua ! -path ./linux/disk_start.lua ! -path ./loose/start.lua ! -path ./apart/start.lua ! -path ./apart/gir.lua ! -path ./apart/alsa.lua', root .. "/lua"),
 	-- Modules whose files are { [path] = source }, and the bytecode of a source.
 	sandbox = function(files) return sandbox.modules("", nil, function(path) return files[path] end) end,
 	bytecode = function(source) return dump(loadstring(source)) end,
