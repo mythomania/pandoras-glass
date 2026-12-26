@@ -76,7 +76,8 @@ end
 
 function T.each_language_has_its_colors()
 	for _, language in ipairs(shipped) do
-		if not language.is_hidden then
+		-- Not every grammar is in the repository (.gitignore).
+		if not language.is_hidden and support.files.kind(language.grammar.file) then
 			local colored = assert(colorer.open(language.name, function() return "x" end), language.name)
 			answer(colored, "x")
 			colored.close()

@@ -221,14 +221,16 @@ build_colors() {
 #
 # Most come from arborium (https://github.com/bearcove/arborium), which looks after a collection of them. Not from there: Rust, as its is twice as large
 # and says nothing about its license; Markdown, as it has no grammar for what is within a line; and Jinja2.
+#
+# Builds are reproducible: stripped, as symbols contain names of temporary files; without the build directory in __FILE__; and gzip -n.
 build_language() {
 	language=$1 dir=$2
 	shift 2
 	[ ! -f "$dir/scanner.c" ] || set -- "$@" "$dir/scanner.c"
 	[ ! -f "$dir/../scanner.c" ] || set -- "$@" "$dir/../scanner.c"
-	shared "languages/$language.so" -std=c11 -D_DEFAULT_SOURCE -I"$dir" -I"$dir/.." -I"$dir/../include" -I"$dir/tree_sitter" -Wl,-z,defs "$dir/parser.c" "$@"
-	$strip -S "$out/languages/$language.so"
-	gzip -9 <"$out/languages/$language.so" >"$out/languages/$language.so.gz"
+	shared "languages/$language.so" -std=c11 -D_DEFAULT_SOURCE -I"$dir" -I"$dir/.." -I"$dir/../include" -I"$dir/tree_sitter" -ffile-prefix-map="$work=." -Wl,-z,defs "$dir/parser.c" "$@"
+	$strip -s "$out/languages/$language.so"
+	gzip -9n <"$out/languages/$language.so" >"$out/languages/$language.so.gz"
 	rm "$out/languages/$language.so"
 }
 build_languages() {

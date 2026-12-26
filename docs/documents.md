@@ -147,7 +147,8 @@ So it does **not** read only what changed: what a letter costs still grows with 
 done by the library ([R](https://github.com/tree-sitter/tree-sitter/blob/master/docs/src/using-parsers/queries/3-predicates-and-directives.md)); ours come as far as the grammars that ship use them.
 
 **What a language costs** is its library, one to four files with queries, and a line in `writing/shipped_languages.lua`. Nothing of one is opened before a text needs it; knowing all 103 takes the start of the program half a millisecond [T].
-A text whose language has no library here is plain, and nothing else happens.
+A text whose language has no library here is plain, and nothing else happens. So it is with seven large grammars that aren't in the repository (agda, d, fsharp, hlsl, lean, tlaplus, verilog), and with all of them on aarch64, where
+none has been run yet: `tools/native.sh DIR linux-x86_64 languages` builds them from their pinned sources, to be copied into `native/linux-x86_64/languages`.
 
 **Where they come from:** [arborium](https://github.com/bearcove/arborium), which looks after about a hundred grammars and their queries, from version 2.17.0 of its packages; only the C sources and the queries are taken. Three don't: Rust, as
 its grammar there is twice as large and comes from a source that says nothing about its license; Markdown, as there is none there for what is within a line; and Jinja2, whose grammar is from normalize, with queries written here.
@@ -157,8 +158,8 @@ Each license is beside the queries, as `LICENSE`: nearly all MIT, some Apache-2.
 lacks its scanner; nginx (GPL), Prolog (AGPL at its source, whatever its package says), Visual Basic and Styx (no license found). Go, GraphQL, HCL, HLSL, GLSL, Dot, D, MATLAB, Typst, Verilog, Starlark and
 device trees want the first pattern to count, and say so nowhere.
 
-**On the disk each is packed** (`NAME.so.gz`), and unpacked in the memory of the process that needs it: mostly numbers that repeat, 12.6 MB instead of 152 for one architecture. That takes 1 ms, for the largest 20. The five largest, Lean, SQL, Verilog, Scala and F#, make up
-3.8 of the 12.6, the twenty largest 8.4.
+**On disk each is compressed** (`NAME.so.gz`), and decompressed into a memfd by the process that needs it: 12.6 MB instead of 152 for all of them on one architecture, 8.7 for those that are committed. That takes 1 ms, and 20 for the largest.
+`gzip -n` keeps the file the same when the library is; another version of the compiler gives another library, so rebuild only what changed.
 
 | | library, for x86-64 | packed | by hand (`ours.scm`) | first colors of a page of it, with starting the process [T] | a letter in 1 MB [T] |
 |---|---|---|---|---|---|
