@@ -161,7 +161,7 @@
 --:   keeps_nothing(path)
 --:     documented("win 1", "data/c/win/win.h:55")
 --      win_file *win_open(const char *path, int how);
---:   is_one_of(how, WIN_READ, WIN_CREATE)
+--:   is_one_of(how, WIN_READ, WIN_CREATE, WIN_HOLD, WIN_HOLD_TARGET)
 --:     documented("win 1", "data/c/win/win.h:55")
 --      win_file *win_open(const char *path, int how);
 --:   is_new(result)

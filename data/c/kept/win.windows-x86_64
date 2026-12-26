@@ -2,7 +2,7 @@ Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
 file d28a9d3612f6ab59
-input 2121800d67a9509d data/c/claims/win/looked-up.claims
+input 0d3684ffb130fa24 data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
 input 55ff670fb4a1d5ec data/c/win/win.h
 input 72faca084c790765 data/c/windows/stddef.h
@@ -169,63 +169,63 @@ call win_now_ms	17389 278
 call win_offer	17668 653
 call win_offered	18322 614
 call win_only_one	18937 404
-call win_open	19342 660
-call win_open_note	20003 738
-call win_parent	20742 598
-call win_process_id	21341 286
-call win_program_close	21628 487
-call win_program_id	22116 423
-call win_program_result	22540 437
-call win_program_stream	22978 767
-call win_random	23746 580
-call win_read	24327 762
-call win_read_link	25090 650
-call win_real_path	25741 650
-call win_screen	26392 827
-call win_seek	27220 532
-call win_shown	27753 630
-call win_shut	28384 664
-call win_size	29049 457
-call win_start	29507 1529
-call win_stream_close	31037 477
-call win_stream_finish	31515 496
-call win_stream_is_ready	32012 431
-call win_stream_read	32444 822
-call win_stream_waiting	33267 428
-call win_stream_write	33696 825
-call win_sync	34522 455
-call win_take	34978 649
-call win_trash	35628 570
-call win_trash_close	36199 482
-call win_trash_result	36682 846
-call win_unix_time	37529 284
-call win_unshut	37814 462
-call win_version	38277 286
-call win_wait	38564 426
-call win_was_called	38991 286
-call win_watch_close	39278 467
-call win_watch_folder	39746 681
-call win_watch_next	40428 736
-call win_window_about	41165 728
-call win_window_close	41894 477
-call win_window_draw	42372 1250
-call win_window_fill	43623 582
-call win_window_grab	44206 570
-call win_window_keep_free	44777 937
-call win_window_least	45715 631
-call win_window_margin	46347 832
-call win_window_menu	47180 626
-call win_window_name	47807 555
-call win_window_number	48363 425
-call win_window_open	48789 857
-call win_window_pointer	49647 586
-call win_window_present	50234 499
-call win_window_put	50734 755
-call win_window_shape	51490 576
-call win_window_take_keyboard	52067 517
-call win_window_typing	52585 862
-call win_write	53448 765
-call win_written	54214 640
+call win_open	19342 684
+call win_open_note	20027 738
+call win_parent	20766 598
+call win_process_id	21365 286
+call win_program_close	21652 487
+call win_program_id	22140 423
+call win_program_result	22564 437
+call win_program_stream	23002 767
+call win_random	23770 580
+call win_read	24351 762
+call win_read_link	25114 650
+call win_real_path	25765 650
+call win_screen	26416 827
+call win_seek	27244 532
+call win_shown	27777 630
+call win_shut	28408 664
+call win_size	29073 457
+call win_start	29531 1529
+call win_stream_close	31061 477
+call win_stream_finish	31539 496
+call win_stream_is_ready	32036 431
+call win_stream_read	32468 822
+call win_stream_waiting	33291 428
+call win_stream_write	33720 825
+call win_sync	34546 455
+call win_take	35002 649
+call win_trash	35652 570
+call win_trash_close	36223 482
+call win_trash_result	36706 846
+call win_unix_time	37553 284
+call win_unshut	37838 462
+call win_version	38301 286
+call win_wait	38588 426
+call win_was_called	39015 286
+call win_watch_close	39302 467
+call win_watch_folder	39770 681
+call win_watch_next	40452 736
+call win_window_about	41189 728
+call win_window_close	41918 477
+call win_window_draw	42396 1250
+call win_window_fill	43647 582
+call win_window_grab	44230 570
+call win_window_keep_free	44801 937
+call win_window_least	45739 631
+call win_window_margin	46371 832
+call win_window_menu	47204 626
+call win_window_name	47831 555
+call win_window_number	48387 425
+call win_window_open	48813 857
+call win_window_pointer	49671 586
+call win_window_present	50258 499
+call win_window_put	50758 755
+call win_window_shape	51514 576
+call win_window_take_keyboard	52091 517
+call win_window_typing	52609 862
+call win_write	53472 765
+call win_written	54238 640
 declare release_win_close	void @release_win_close(void *) __asm__("win_close");
 declare release_win_list_close	void @release_win_list_close(void *) __asm__("win_list_close");
 declare release_win_listener_close	void @release_win_listener_close(void *) __asm__("win_listener_close");
@@ -346,7 +346,7 @@ release win_trash_close	release_win_trash_close
 release win_unshut	release_win_unshut
 release win_watch_close	release_win_watch_close
 release win_window_close	release_win_window_close
-values 54855
+values 54879
 
 -- win_about
 local core, library = ...
@@ -1008,7 +1008,7 @@ end
 -- win_open
 local core, library = ...
 local C = library.find("win_open")
-local how_values = { [0] = true, [1] = true }
+local how_values = { [0] = true, [1] = true, [2] = true, [3] = true }
 
 return function(path, how)
 	core.sweep()
