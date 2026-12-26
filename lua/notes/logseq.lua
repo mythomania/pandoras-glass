@@ -450,13 +450,7 @@ end
 
 local function typed(text)
 	--: is(text, String)
-	local blocks = {}
-	--: is(blocks, List(documents.Block))
-	for part in (text:gsub("\r\n?", "\n"):gsub("\n[ \t]*\n%s*", "\0") .. "\0"):gmatch("(.-)%z") do
-		local own = part:match("^%s*(.-)%s*$") or ""
-		if own ~= "" then blocks[#blocks + 1] = { is = "paragraph", text = own:gsub("[ \t]*\n[ \t]*", "\n"), marks = {} } end
-	end
-	return outlined(blocks, function() end)
+	return outlined(noted.blocks_typed(text), function() end)
 end
 --: is_function(typed, { String }, { String })
 local function appended(content, text)

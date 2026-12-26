@@ -302,7 +302,8 @@ local link = { first = "[", read = function(text, at, run)
 	if not target or not behind or not run.can_link then return nil end
 	local address = target:gsub("%s*\n%s*", " ")
 	if text:sub(behind, behind + 1) == "]]" then
-		local ending = target:match("%.(%w+)$")
+		-- Without one of these before it, a name isn't that of a file.
+		local ending = (target:find("^file:") or target:find("^https?:") or target:find("^%.*/") or target:find("^~/")) and target:match("%.(%w+)$")
 		local is_picture = ending ~= nil and PICTURES[ending:lower()] == true
 		run.mark(function(from_byte, to_byte)
 			if is_picture then return { is = "picture", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end

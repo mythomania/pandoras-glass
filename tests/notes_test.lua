@@ -113,6 +113,14 @@ function IMPLS.logseq(world)
 	return own
 end
 
+function IMPLS.org(world)
+	local own = in_files(world, require("notes.org").open)
+	own.has_tasks, own.has_task_dates, own.has_headings_to_link, own.has_sayings, own.one_folder = true, true, true, true, true
+	own.type = typing(own, function(text) return "\n" .. text .. "\n" end)
+	own.box = function(text) return "* TODO " .. text end
+	return own
+end
+
 function CHECKS.adds_and_finds(world, own, eq)
 	local book = own.notebook
 	eq(titles(world, book), "", "empty")
@@ -498,6 +506,111 @@ function CHECKS_OF.logseq(world, own, eq)
 	said = read_by_logseq(world, own.raw()["journals/2026_12_26.md"])
 	if not said then support.skip("there is no parser of Logseq (NODE, MLDOC)") end
 	assert(not said:find("tag") and not said:find("link") and not said:find("task") and not said:find("Highlight") and not said:find("key::", 1, true), said)
+end
+
+-- Where Emacs goes when somebody follows each link of a file, and what it says is odd in that file. EMACS says where it is.
+local FOLLOW = [[;; -*- lexical-binding: t -*-
+(require 'org) (require 'org-id) (require 'org-lint)
+(setq org-id-track-globally t org-id-locations-file (expand-file-name "~/ids") org-confirm-elisp-link-function nil org-link-search-must-match-exact-headline t org-agenda-files nil)
+(let ((all (directory-files-recursively (getenv "NOTES") "\\.org\\'")) (file (expand-file-name (getenv "NOTE") (getenv "NOTES"))))
+ (org-id-update-id-locations all t)
+ (find-file file)
+ (dolist (one (org-lint)) (princ (format "odd %S\n" (aref (cadr one) 2))))
+ (let ((places (org-element-map (org-element-parse-buffer) 'link (lambda (it) (cons (org-element-property :begin it) (org-element-property :type it))))))
+  (dolist (at places)
+   (find-file file) (widen) (goto-char (car at))
+   (if (member (cdr at) '("https" "http" "roam")) (princ (format "%s\n" (cdr at)))
+    (condition-case why
+     (progn (org-link-open (org-element-context)) (princ (format "%s:%s\n" (file-relative-name (buffer-file-name) (getenv "NOTES")) (string-trim (buffer-substring (line-beginning-position) (line-end-position))))))
+     (error (princ (format "nothing: %S\n" why))))))))
+]]
+local function followed(world, path, name)
+	local emacs = support.program("EMACS", "emacs")
+	if not emacs then return nil end
+	local own = world.directory()
+	own.write("follow.el", (FOLLOW:gsub('%(format "', '(format "> ')))
+	local ok, printed = support.run(60, "env", "HOME=" .. own.path, "NOTES=" .. path, "NOTE=" .. name, emacs, "-Q", "--batch", "-l", own.path .. "/follow.el")
+	assert(ok, printed)
+	-- Emacs says other things in between.
+	local lines = {}
+	for line in printed:gmatch("%f[^\n%z]> ([^\n]*)") do lines[#lines + 1] = line end
+	return table.concat(lines, "\n")
+end
+
+local FRUIT = "11111111-2222-4333-8444-55555555555"
+function CHECKS_OF.org(world, own, eq)
+	own.put("fruit.org", ":PROPERTIES:\n:ID: " .. FRUIT .. "5\n:ROAM_ALIASES: \"All fruit\" Obst\n:RATING: 3\n:SEE: [[file:more/other.org][o]]\n:END:\n#+title: Fruit\n#+author: Ann Example\n#+filetags: :food:garden:\n\n* TODO [#A] Pick *pears* [1/2] :work:\nSCHEDULED: <2026-12-26 Sat> DEADLINE: <2026-12-26 Sat 10:30 +1w>\n:PROPERTIES:\n:ID: "
+		.. FRUIT .. "6\n:Effort: 0:30\n:END:\n:LOGBOOK:\nCLOCK: [2026-12-26 Sat 12:00]\n:END:\nBelow.\n** DONE It\nCLOSED: [2026-12-25 Fri 09:00]\n* Twice\n* Twice\n:PROPERTIES:\n:CUSTOM_ID: second\n:END:\n<<spot>> A paragraph.\n#+name: tab\n| a | b |\n")
+	own.put("more/other.org", "No title. [[id:" .. FRUIT .. "5][a]] [[id:" .. FRUIT .. "6][b]] [[file:../fruit.org::*Twice][c]] [[file:../fruit.org::#second][d]] [[file:../fruit.org::spot][e]] [[file:../fruit.org::tab]] [[roam:Obst]] [[roam:None]] [[file:none.org]] [[*Own]] [[id:none]] [[https://example.org]] [[file:../x.png]]\n* Own\n")
+	own.put("x.png", "x")
+	local book = own.notebook
+	eq(titles(world, book), "Fruit, other", "titles")
+	local fruit = page_of(world, book, "Fruit")
+	eq(values(fruit.note, "tag") .. " " .. values(fruit.note, "alias") .. " " .. values(fruit.note, "rating") .. " " .. values(fruit.note, "author"), "food,garden,work All fruit,Obst 3 Ann Example", "properties")
+	local task = fruit.tasks[1].task
+	eq(task.title .. "|" .. table.concat(task.labels, "|") .. "|" .. task.priority .. "|" .. task.due.unix_seconds, "Pick pears [1/2]|work|high|" .. (days.clock({ year = 2026, month = 12, day = 26 }, 10, 30, 0) - 3600), "a task")
+	assert(task.comes_back and not task.finish and fruit.tasks[2].task.is_done, "it comes back")
+	eq(fruit.tasks[2].task.done_at_unix_seconds, days.clock({ year = 2026, month = 12, day = 25 }, 9, 0, 0) - 3600, "when it was done")
+	eq(values(fruit.sayings[1], "tag") .. " " .. values(fruit.sayings[1], "effort"), "work 0:30", "what is said about a heading")
+	local other = page_of(world, book, "other")
+	local goals = {}
+	for i, one in ipairs(other.links) do
+		if one.to.is == "note" then
+			local spot = world.value(one.to.open)
+			goals[i] = spot.page.note.title .. (spot.block and ":" .. documents.plain({ spot.block }):gsub("%s+", " "):gsub(" $", "") or spot.is_part_lost and " lost" or "")
+		else goals[i] = one.to.is .. " " .. (one.to.title or one.to.address or "") end
+	end
+	eq(table.concat(goals, "\n"), table.concat({ "Fruit", "Fruit:Pick pears [1/2]", "Fruit:Twice", "Fruit:Twice", "Fruit:A paragraph.", "Fruit:a b", "Fruit", "nothing yet None", "nothing yet none", "other:Own", "unknown ", "address https://example.org", "file " }, "\n"), "goals")
+	local before = own.raw()
+	-- Its links have its id, and its file stays.
+	local changed = world.value(function(told) return notebooks.rename(book, fruit.note, "New fruit", told) end)
+	eq(own.raw()["fruit.org"], (before["fruit.org"]:gsub("title: Fruit", "title: New fruit")), "one line")
+	eq(own.raw()["more/other.org"], (before["more/other.org"]:gsub("roam:Obst", "roam:Obst")), "the others")
+	world.value(changed.undo)
+	changed = world.value(function(told) return notebooks.rename(book, other.note, "another", told) end)
+	eq(own.raw()["more/another.org"], before["more/other.org"], "a file without a title")
+	eq(own.raw()["fruit.org"], (before["fruit.org"]:gsub("more/other", "more/another")), "a link in a property")
+	world.value(changed.undo)
+	same_raw(eq, own.raw(), before, "undone")
+	-- What is said about the file, and about a heading.
+	fruit = page_of(world, book, "Fruit")
+	change(world, book, { { is = "new properties", note = fruit.note, taken = { property.tag("food"), { is = "number", name = "rating", number = 3 } }, put = { property.tag("sweet"), { is = "text", name = "alias", text = "Third one" }, { is = "text", name = "color", text = "red" } } } })
+	eq(own.raw()["fruit.org"], (before["fruit.org"]:gsub(":food:garden:", ":sweet:garden:"):gsub(":RATING: 3\n", ""):gsub("Obst\n", "Obst \"Third one\"\n"):gsub("%]%[o%]%]\n", "][o]]\n:COLOR: red\n", 1)), "properties")
+	eq(world.ask(function(told) return book.change({ { is = "new properties", note = called(world, book, "Fruit"), taken = { property.tag("work") }, put = {} } }, told) end).is, "failed", "a tag of a heading")
+	before = own.raw()
+	fruit = page_of(world, book, "Fruit")
+	change(world, book, { { is = "new sayings", page = fruit, block = text_block(fruit, "Pick"), taken = { property.tag("work") }, put = { property.tag("home"), { is = "text", name = "why", text = "ripe" } } } })
+	eq(own.raw()["fruit.org"], (before["fruit.org"]:gsub(":work:", ":home:"):gsub("0:30\n", "0:30\n:WHY: ripe\n")), "a heading")
+	-- Links that are made here lead where they should for Emacs, too.
+	add(world, book, "Goal [1]: x", { heading(1, "Plain part"), paragraph("one"), heading(2, "Same"), heading(2, "Same"), paragraph("- The paragraph."), { is = "code", language = "lua", text = "* x", marks = {} } })
+	add(world, book, "From here", { paragraph("a b c d e f g h") })
+	local wanted = { "", "Plain part", "Same", "Same", "The paragraph", "* x", "\"" }
+	for i, letter in ipairs({ "a", "b", "c", "d", "e", "f" }) do
+		local goal, blocks = page_of(world, book, "Goal [1]: x"), nil
+		blocks = documents.texts(goal.document.blocks)
+		local at = ({ 0, 1, 3, 4, 5, 6 })[i]
+		change(world, book, { link(page_of(world, book, "From here"), letter, { is = "note", page = goal, block = blocks[at] }) })
+	end
+	local path
+	for name, content in pairs(own.raw()) do if content:find("title: From here", 1, true) then path = name end end
+	local page = page_of(world, book, "From here")
+	for i, one in ipairs(page.links) do
+		local spot = world.value(one.to.open)
+		assert(not spot.is_part_lost and (i == 1) == (spot.block == nil), "link " .. i)
+	end
+	local said = followed(world, own.path, path)
+	if not said then support.skip("there is no Emacs (EMACS)") end
+	local lines = {}
+	for line in said:gmatch("[^\n]+") do lines[#lines + 1] = line:gsub("^[^:]*org:", "") end
+	eq(#lines, 6, said)
+	for i, one in ipairs({ ":PROPERTIES:", "* Plain part", "** Same", "** Same", ">> \226\128\139- The paragraph.", "#+name:" }) do assert(lines[i]:find(one, 1, true), i .. ": " .. said) end
+	said = followed(world, own.path, "more/other.org")
+	assert(said:find("fruit.org:* TODO [#A] Pick", 1, true) and said:find("<<spot>> A paragraph", 1, true), said)
+	-- What is typed has no signs for Emacs either.
+	own.type("other", "")
+	world.value(function(told) return book.write_down("* TODO [[id:x]] <<y>> #+title: z\n#+title: q\n: fixed :tag:", told) end)
+	said = assert(support.run(20, "true") and followed(world, own.path, "inbox.org"))
+	eq(said, "", "nothing odd, and no link")
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)

@@ -14,7 +14,7 @@
 --   markdown.line(content, at) -> where the line begins and ends that has this byte, without its end. 0 is the first byte
 --   markdown.parse(written) -> a Form of a link as it's written: is_embedded, is_wiki, target, part, text (with what is before it), tail. nil if it's another
 --   markdown.decoded(address), markdown.encoded(address): "%20" and the like
---   markdown.typed(text, own) -> it as a text in Markdown. markdown.appended(content, text)
+--   markdown.blocks_typed(text), markdown.typed(text, own) -> it as paragraphs, and as a text in Markdown. markdown.appended(content, text)
 --   markdown.tasks(document, reading, content) -> each item with a box: { block, is_done, from_source, to_source, text: of its line, without the box }
 local documents = require("documents.document")
 local keepings = require("notes.keeping")
@@ -301,15 +301,20 @@ end
 --: is_function(M.tasks, { documents.Document, source.Reading, String }, { List(Box) })
 
 -- What somebody typed, so that it's a text and nothing else. Lines stay lines, and an empty one ends a paragraph.
-function M.typed(text, own)
-	--: is(text, String); is(own, markdown.Own)
+function M.blocks_typed(text)
+	--: is(text, String)
 	local blocks = {}
 	--: is(blocks, List(documents.Block))
 	for part in (text:gsub("\r\n?", "\n"):gsub("\n[ \t]*\n%s*", "\0") .. "\0"):gmatch("(.-)%z") do
 		local own = part:match("^%s*(.-)%s*$") or ""
 		if own ~= "" then blocks[#blocks + 1] = { is = "paragraph", text = own:gsub("[ \t]*\n[ \t]*", "\n"), marks = {} } end
 	end
-	return markdown.written(blocks, function() end, 1, own)
+	return blocks
+end
+--: is_function(M.blocks_typed, { String }, { List(documents.Block) })
+function M.typed(text, own)
+	--: is(text, String); is(own, markdown.Own)
+	return markdown.written(M.blocks_typed(text), function() end, 1, own)
 end
 --: is_function(M.typed, { String, markdown.Own }, { String })
 
