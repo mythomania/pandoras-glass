@@ -451,6 +451,11 @@ return function(c, memory)
 	--: is_function(M.remove_attribute, { String, String }, { Optional(Boolean), Optional(String) })
 
 	-- rights: as status has them
+	function M.can_write(p)
+		--: is(p, String)
+		return (c.access(named(p), c.W_OK))
+	end
+	--: is_function(M.can_write, { String }, { Boolean })
 	function M.set_rights(p, rights)
 		--: is(p, String); is(rights, Number)
 		local ok, reason = c.chmod(named(p), rights)
@@ -542,7 +547,7 @@ return function(c, memory)
 	--: extends(File, on_disk.File)
 	-- These, as files.on_disk has them.
 	function M.on_disk()
-		return { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
+		return { open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
 	end
 	--: is_function(M.on_disk, {}, { on_disk.Files })
 

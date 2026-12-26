@@ -401,6 +401,7 @@ function Editor:move_end(extend) move(self, #self.on.text, "down", extend) end
 
 function Editor:delete(direction, unit)
 	--: is(direction, Number)
+	if not self.on.can_change then return end
 	self:drop_preedit()
 	local a, b = self.on:selection()
 	if a ~= b then return self.on:replace(a, b, "", "delete") end
@@ -420,6 +421,7 @@ end
 
 function Editor:ime(e)
 	--: is(e, Update)
+	if not self.on.can_change then return end
 	self:drop_preedit()
 	local deletion, composed = e.delete, e.preedit
 	if deletion then
