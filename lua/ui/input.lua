@@ -213,7 +213,7 @@ local function pressable(self, paths)
 	--: is(paths, List(String))
 	for _, path in ipairs(paths) do
 		local is = is_of(node_of(self, path))
-		if is and (is.press or is.drag or is.edit or is.disabled) then return path, is end
+		if is and (is.press or is.drag or is.edit or is.left or is.disabled) then return path, is end
 	end
 	return nil, nil
 end
