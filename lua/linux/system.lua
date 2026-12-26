@@ -469,7 +469,7 @@ return function(opts)
 		stands = desktops.stands,
 		replace_file = file.replace_file,
 		open_store = open_store,
-		open_clipboard = clipboards({ connect = start_connection, pipes = descriptor, wake = socket.wake, now_ms = process.now_ms }),
+		open_clipboard = clipboards({ connection = connections(opts.c, memory, socket), connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.wake, now_ms = process.now_ms }),
 		open_index = index.open,
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		place_of = place_of,

@@ -4,8 +4,8 @@
 |---|---|
 | Permanent deletion in the store | built, [store.md](store.md) |
 | Copies made in this program: history, rules, expiry, Pause, "Paste as…" | built, in `lua/clipboard` and `lua/everything/copies.lua` |
-| Putting the last copy back after a start, and when the clipboard becomes empty | built; the second only with data control |
-| Copies made in other programs, off until switched on | built for desktops with data control (both protocols); not for GNOME and Windows |
+| Putting the last copy back after a start, and when the clipboard becomes empty | built; the second only with data control, as Mutter doesn't report an empty clipboard |
+| Copies made in other programs, off until switched on | built with data control (both protocols), and through X11 for GNOME; not for Windows |
 | Windows, the web page, staying in the background, "Don't remember copies from this program" | not built |
 
 What was built differs from the design in a few places, listed under "As built". The user asked for "a proper clipboard manager perhaps. bonus points if it survives app restarts". On whether it should remember everything or only what is
@@ -32,6 +32,8 @@ copied in the app, they said "the question is seldom a or b no?", so that is adj
 - **Copies from other programs** are switched on and off at the end of the list, which changes `other_programs` in `clipboard.json`. While it's off, the program knows that something was copied and in which formats, but reads none of it.
 - **Our own copies** get one more type, `application/x-everything-copy-` and a random number for each run. That's how the program recognizes them among what the desktop reports.
 - **After a start** the last copy is put back within a second. Without data control that takes the first key or press in one of our windows, since Wayland only lets a window set the clipboard in answer to one. It has all its formats again.
+- **On GNOME,** Mutter keeps text and images itself when a program ends, but only as plain text or one image format. Everything else, such as copied files, is gone until it's chosen from the history or the program starts again. The program only connects to XWayland while `other_programs` is on.
+- **Large content on GNOME:** Mutter 51.1 gets stuck when an X11 program sends it content in many small pieces; `xsel` has the same problem [T]. So up to 16 MiB are sent in one piece (BIG-REQUESTS). 20 MB in two pieces arrived complete [T].
 - **Encrypted and removable disks:** what counts is the file that the window in front shows.
 
 ## What is remembered
@@ -215,7 +217,7 @@ Mutter doesn't support data control, not even in 51.1 [T]. There are three other
    had the focus when something was copied. That's optional and comes later.
 3. **The RemoteDesktop portal.** It only grants access to the clipboard together with a remote control session, which the user has to allow, and which GNOME displays the whole time. Not suitable.
 
-This needs an X11 client without any drawing: connecting with the authorization file, one invisible window, selections, and transfers in pieces (INCR). I estimate 600 to 900 lines. Connecting starts XWayland if it isn't running, and
+This needs an X11 client without any drawing: connecting with the authorization file, one invisible window, selections, and transfers in pieces (INCR). That's `x11/clipboard.lua`. Connecting starts XWayland if it isn't running, and
 then it stays; how much memory that takes wasn't measured. The connection fails if XWayland isn't installed, and then core Wayland is used.
 
 ### Windows
@@ -282,7 +284,7 @@ Each step is usable by itself.
 1. Copies made in our program become entries in memory, with the views, "Paste as…" and search. This needs nothing from the system.
 2. `erase` in the store. Then entries on disk with expiry, and restoring after a start, through a window of ours.
 3. The interface with data control (both versions), rules, marks, and Pause.
-4. Windows, then X11 for GNOME.
+4. X11 for GNOME, then Windows.
 5. The background setting, the source program, the web page.
 
 bin/everything doesn't use the store yet, only its own file with what is open. Step 2 is the first that does.
