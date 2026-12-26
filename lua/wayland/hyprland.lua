@@ -609,7 +609,7 @@ function M.new(o)
 		return standing
 	end
 	--: is_function(standing_in, { Json, Json }, { stands.Standing })
-	local all_stands = { pointer = point, keeps_press = false, popups_above = false, look = function(told)
+	local all_stands = { pointer = point, keeps_press = false, popups_above = false, animates_gaps = true, look = function(told)
 		-- In one batch, so that both are from the same moment. Neither has empty lines in it, as strings are escaped.
 		o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
 			--: is(answer, Optional(String))
