@@ -5,6 +5,7 @@
 --   plane:fit("whole"): shows all of it, but not enlarged. plane:fit("all"): as large as possible with all of it visible. plane:fit("wide"): fills the width
 --   plane:by(factor, x, y): multiplies the scale. The point x, y of the view stays in place, by default the center
 --   plane:move(x, y): scrolls to the right and down by this many logical pixels
+--   plane:bring(area): scrolls it into view. area: in units of the plane
 --   plane:ask(): requests the focus
 --   plane:grows_with(frame): by() also resizes the window, until it fills the screen; nil: it doesn't. frame: reshape(within, cannot): as in window.window
 --     after(ms, fn): calls fn after this time
@@ -245,6 +246,12 @@ function Plane:move(x, y)
 	local moved = { x = x + (before and before.x or 0), y = y + (before and before.y or 0) }
 	--: is(moved, Point)
 	self.moved = moved
+	self.changes:wrote("wanted")
+end
+
+function Plane:bring(area)
+	--: is(area, Area)
+	self.sight = area
 	self.changes:wrote("wanted")
 end
 

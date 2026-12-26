@@ -40,7 +40,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Edit, Done editing | Ctrl+E | |
 | Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
-| Show as text, tree or table | Ctrl+T | for structured data and tables |
+| Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Rename, Move to trash | F2, Delete | |
 | Magnifier | | a lens over the program's windows (`lua/lens/`). On desktops that don't report window positions, it stays within one window |

@@ -44,7 +44,7 @@ The user's own tool shows a ComfyUI image in tabs: the most important values, th
 - **What it shows:** nodes with their title, inputs, outputs and values; links in the color of their type; groups; which nodes are muted, bypassed or collapsed. Positions, sizes and colors are those of the workflow.
 - **Where:** in every window that shows JSON, so for metadata and for workflow files. Ctrl+T goes from the tree to the graph, if the data has one, then to the text, then back. "Show as graph" is in the menu too. If there are several graphs, such as a workflow and a subgraph in it, it's the one that contains the selected entry.
 - **Beside the graph** is an outline: a line for each node, which opens to its inputs, outputs and values. Long texts are whole there. Selecting a node in one selects it in the other. Ctrl+C copies a value or the values of a node, Enter on an input goes to the node it comes from, and Ctrl+F searches titles, types and values.
-- **Moving and zooming** are those of `ui.plane`, as for images: drag, wheel, touchpad, Ctrl++ and Ctrl+-, +, - and 0. The lens draws the graph anew at its scale, so text in it is sharp.
+- **Moving and zooming** are those of `ui.plane`, as for images: drag, Ctrl+wheel, touchpad, Ctrl++ and Ctrl+-, and +, - and 0 when the graph has the focus. The lens draws the graph anew at its scale, so text in it is sharp.
 - **View only.** Changes are made in the tree or the text.
 
 | Part | Does |
@@ -62,14 +62,14 @@ A second format needs only another reader in the list of `lua/everything/graph_v
 **Workflows come from strangers,** so `graph.new` assumes nothing:
 
 - A position that isn't a finite number, or is far away from most others (100,000 units), counts as none. Such nodes are laid out below the rest.
-- Sizes are limited, and a node is at least as large as its ports.
+- A size that isn't a finite number, or is larger than 4000 by 8000, counts as none. A node is at least as large as its ports.
 - Links to nodes or ports that don't exist are left out. Links in a circle are drawn, and the layout ignores the one that closes the circle.
 - There are limits for nodes, links, ports, values and groups. If something is left out for that, a line above the graph says so.
 - Two nodes with the same ID: links go to the first.
 
 **A prompt without a workflow** has the names of its values, but no positions and no names of outputs, so its nodes are laid out, and an output is called by its number.
 
-Not built: the graph in the browser (`page/`), where the tree is shown instead, and opening the inside of a subgraph from its node. It's in the tree under `definitions`.
+Not built: the graph in the browser (`page/`), where the tree is shown instead, and opening the inside of a subgraph from its node. It's in the tree under `definitions`: with an entry in there selected, Ctrl+T shows that graph.
 
 ## Keeping
 

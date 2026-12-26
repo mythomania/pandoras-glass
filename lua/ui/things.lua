@@ -61,7 +61,7 @@ local M = {}
 --: Dialog = { kind = "dialog", key = String, look = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(Thing) }
 
 -- look: all rules, by name. top: always visible. main: scrolls if it's longer than the page; a multi-line field, a plane or a document fills the page. side: beside such a main, or below it
--- if the page is narrower than 48 text heights; it scrolls separately. menu(): actions for the whole page. Their shortcuts always work. The program that shows the page decides how the menu
+-- if the page is narrower than 48 text heights; it scrolls separately. If it only has a table, that fills it and scrolls by itself. menu(): actions for the whole page. Their shortcuts always work. The program that shows the page decides how the menu
 -- is opened.
 --: Page = { menu = Optional(Function({}, { List(Item) })), title = String, look = looks.Sheet, top = List(Thing), main = Thing, side = Optional(Group), dialogs = Optional(List(Dialog)) }
 

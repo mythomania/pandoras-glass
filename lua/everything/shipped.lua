@@ -68,6 +68,7 @@ M.people = {
 	as_text = { label = "Show as text", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
 	as_table = { label = "Show as table", is_here = true },
+	as_graph = { label = "Show as graph", is_here = true },
 	-- One list in a file that is seen as a tree, where Ctrl+T is for the text.
 	list_as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
@@ -175,6 +176,7 @@ local WORDS = {
 	save_copy = "save as a new file duplicate",
 	as_structure = "structure",
 	as_table = "grid rows columns",
+	as_graph = "nodes links workflow comfyui",
 	list_as_table = "grid rows columns records",
 	change_value = "change the value",
 	change_name = "change the name",
@@ -233,6 +235,8 @@ M.bindings = {
 	-- The key that begins it is the first, as it also ends it where Enter has a use of its own.
 	{ id = "apply", scope = "thing", keys = { "ctrl+e", "enter" }, pointer = { "apply:click" } },
 	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, in_text = true },
+	-- Before as_text: in a tree with a graph, it's the next view.
+	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
