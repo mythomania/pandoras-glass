@@ -151,6 +151,32 @@ end
 function M.flat(type_, names) return flat(type_, names, 0) end
 --: is_function(M.flat, { Type, Names }, { Type })
 
+-- The type with change(each) in the place of each type in it, from the inside out. Names aren't followed.
+function M.map(type_, change)
+	--: is(type_, Type)
+	--: is(change, Function({ Type }, { Type }))
+	if type_.is == "list" then return change({ is = "list", of = M.map(type_.of, change), least = type_.least, most = type_.most }) end
+	if type_.is == "either" or type_.is == "all" then
+		local list = {}
+		--: is(list, List(Type))
+		for i, each in ipairs(type_.types) do list[i] = M.map(each, change) end
+		if type_.is == "either" then return change({ is = "either", types = list }) end
+		return change({ is = "all", types = list })
+	end
+	if type_.is == "record" then
+		local fields = {}
+		--: is(fields, List(Field))
+		for i, field in ipairs(type_.fields) do
+			fields[i] = { name = field.name, type = M.map(field.type, change), is_required = field.is_required, about = field.about, usual = field.usual,
+				is_answer_only = field.is_answer_only, xml = field.xml }
+		end
+		local others = type_.others
+		return change({ is = "record", fields = fields, others = others and M.map(others, change) or nil })
+	end
+	return change(type_)
+end
+--: is_function(M.map, { Type, Function({ Type }, { Type }) }, { Type })
+
 function M.is_vague(type_, names) return M.flat(type_, names).is == "anything" end
 --: is_function(M.is_vague, { Type, Names }, { Boolean })
 

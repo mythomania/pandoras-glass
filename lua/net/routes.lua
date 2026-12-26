@@ -3,9 +3,10 @@
 --
 --   routes.connect(tools, reach, about, list, options) -> a Connection (net.service)
 --     tools: net.http's, with unix_time. about: a Service. list: a Route for each of its operations, by name
---     options: { base, sign, headers }: base: what every path begins with, "" for nothing. headers: sent with every request, such as
+--     options: { base, sign, headers, silent_ms, failure }: base: what every path begins with, "" for nothing. headers: sent with every request, such as
 --       { "User-Agent", ... }. sign(request, keys) -> the request to send instead, or nil and why there is none: it adds what proves who
 --       is asking, and is the only one who knows it. keys: which kinds of proof the operation takes, each a list of names that are all needed
+--       silent_ms: net.http's. failure(head, body): what an answer that isn't 2xx means, if the service has its own way to say it; nil: as usual
 --   routes.request(route, arguments, names, base) -> a Request (net.http). An error if it can't be written
 --   Route: { method, path, places, body, answers, keys, headers }. path: with "{name}" for a parameter, "{name+}" for one that keeps its "/"
 --   Place: { field, name, is, style, is_exploded, media }: is: "path", "query", "header", "cookie", or "headers": a record whose
@@ -34,7 +35,7 @@ local M = {}
 --: Routes = Map(String, Route)
 --: Sign = Function({ http.Request, List(List(String)) }, { Optional(http.Request), Optional(String) })
 --: Failure = Function({ http.Head, String }, { Optional(services.Refused) })
---: Options = { base = String, sign = Optional(Sign), headers = List(http.Header), failure = Optional(Failure) }
+--: Options = { base = String, sign = Optional(Sign), headers = List(http.Header), failure = Optional(Failure), silent_ms = Optional(Number) }
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }) }
 --: extends(Tools, http.Tools)
 
@@ -248,7 +249,8 @@ function M.request(route, arguments, names, base)
 			headers[#headers + 1] = { "Content-Type", media }
 		end
 	end
-	local target = base .. path
+	-- What follows a "#" is never sent (RFC 9110, section 4.2.5). Some descriptions tell operations with the same path apart by it.
+	local target = base .. path:gsub("#.*", "")
 	if target:sub(1, 1) ~= "/" then target = "/" .. target end
 	if #query > 0 then target = target .. (target:find("?", 1, true) and "&" or "?") .. table.concat(query, "&") end
 	return { method = route.method, target = target, headers = headers, body = text }
@@ -414,6 +416,7 @@ function M.connect(tools, reach, about, list, options)
 		if problems or not route then return later({ is = "wrong", problems = problems or { "there is no " .. name } }) end
 		local request, why = attempt(function() return M.request(route, arguments, names, options.base) end)
 		if not request then return later({ is = "wrong", problems = { why or "" } }) end
+		request.silent_ms = options.silent_ms
 		for _, header in ipairs(options.headers) do request.headers[#request.headers + 1] = header end
 		local has_accept = false
 		for _, header in ipairs(request.headers) do if header[1]:lower() == "accept" then has_accept = true end end

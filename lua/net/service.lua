@@ -2,10 +2,12 @@
 -- is needed to use a service, and it reaches that service alone. Whoever should do less with it gets what service.only gives.
 --
 --   Connection:
---     about: a Service, the description: what can be called, with types
+--     about: a Service, the description: what can be called, with types. Another table takes its place when that changes over there,
+--       which a Happening "changed" of "operations" tells
 --     call(name, arguments, hearing) -> a Call at once; everything else arrives through hearing, while the program waits for
 --       something. arguments: by name, as the operation's `takes` has them
 --     follow(hear) -> stop(), or nil if the service has no way to say by itself that something happened. hear(Happening)
+--     close(): ends what is open for it, if it keeps something open. Nothing can be called afterwards
 --   Hearing: ended(Outcome) is called exactly once, and never before call has returned. part(value): a piece of the answer that is
 --     already there, if the operation is one with is_in_parts. progress(done, all): bytes or whatever the service counts; all: nil if
 --     nobody knows
@@ -52,7 +54,7 @@ local M = {}
 --: Changed = { is = "changed", what = String, value = Json }
 --: Happening = OneOf(There, Away, Changed)
 --: Follow = Function({ Function({ Happening }, {}) }, { Function({}, {}) })
---: Connection = { about = Service, call = Function({ String, Arguments, Hearing }, { Call }), follow = Optional(Follow) }
+--: Connection = { about = Service, call = Function({ String, Arguments, Hearing }, { Call }), follow = Optional(Follow), close = Optional(Function({}, {})) }
 
 function M.operation(service, name)
 	--: is(service, Service)

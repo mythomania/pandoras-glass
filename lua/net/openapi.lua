@@ -178,7 +178,10 @@ function M.read(document)
 				elseif kind then
 					-- These say how a body is written, which is said elsewhere (section 4.8.12.1).
 					local lower = called:lower()
-					if kind == "header" and (lower == "accept" or lower == "content-type" or lower == "authorization") then continue end
+					-- Without any other way described, this one is all there is.
+					local is_signed = #keys_of(own.security or top.security) > 0
+					local is_said_by_body = lower == "content-type" and own.requestBody ~= nil
+					if kind == "header" and (lower == "accept" or is_said_by_body or is_signed and lower == "authorization") then continue end
 					field.name = free_name(called, where)
 					takes[#takes + 1] = field
 					local style = text_of(parameter.style) or OLD_STYLES[text_of(parameter.collectionFormat) or ""] or is_old and "simple" or STYLES[kind] or "form"
@@ -222,8 +225,6 @@ function M.read(document)
 				local field = { name = free_name("body", "body"), type = type_, is_required = request.required == true, about = text_of(request.description) }
 				--: is(field, types.Field)
 				takes[#takes + 1] = field
-				-- "*/*" leaves it open: what a record or a list is written as is known, the rest are bytes.
-				if media and media:find("*", 1, true) then media = types.flat(type_, reader.names).is == "record" and "application/json" or "application/octet-stream" end
 				body = { field = field.name, media = media or "application/json", type = type_ }
 			end
 
@@ -269,6 +270,14 @@ function M.read(document)
 		end
 	end
 	reader.finish()
+	for _, route in pairs(list) do
+		local body = route.body
+		-- "*/*" leaves it open. What bytes and texts are is their own business; anything else is JSON everywhere else, too.
+		if body and body.media:find("*", 1, true) then
+			local kind = types.flat(body.type, reader.names).is
+			body.media = (kind == "bytes" or kind == "text") and "application/octet-stream" or "application/json"
+		end
+	end
 
 	local bases = {}
 	--: is(bases, List(Base))

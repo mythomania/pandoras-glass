@@ -259,6 +259,8 @@ function M.ask(tools, reach, request, hearing)
 					if head then take_body(data) else head_text = head_text .. data take_head() end
 					return true
 				end)
+				-- One after the end isn't about the answer, but of whoever heard it.
+				if not ok and is_over then error(trouble or "", 0) end
 				if not ok then finish("odd", trouble or "") end
 			end,
 			ended = function(reason)

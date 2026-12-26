@@ -6,6 +6,8 @@
 --
 -- It asks the name servers of resolv.conf itself, as getaddrinfo would let everything else wait. So names that only another
 -- part of the system knows (nsswitch.conf: mDNS, NIS) are only found if the name server knows them, as systemd-resolved does.
+-- It asks them over TCP, which all of them have to take (RFC 7766, section 5). Some small routers don't: data/c/claims doesn't have
+-- datagram sockets yet, which is what they would need.
 local connections = require("linux.connections")
 local dns = require("net.dns")
 local libc = require("c.libc")
@@ -16,8 +18,8 @@ local streams = require("net.streams")
 -- After how long the next address is tried as well (RFC 8305, section 5), the next name server is asked (resolv.conf.5: 5 s; other
 -- resolvers use less), and all of it is given up (ms).
 local NEXT_MS, ASK_MS, GIVE_UP_MS = 250, 2000, 30000
--- The largest answer without EDNS (RFC 1035, section 2.3.4) is 512 bytes; some send more.
-local ANSWER = 4096
+-- The length before a message (RFC 1035, section 4.2.2) allows no more.
+local ANSWER = 65536
 local DNS_PORT = 53
 
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random = Function({ Number }, { String }) }
@@ -66,7 +68,7 @@ return function(opts)
 		local at, is_done, waiting, found, last_why = 0, false, 2, {}, nil
 		--: is(found, List(String))
 		--: is(last_why, Optional(String))
-		local ask_next
+		local function ask_next() end
 		local function finish(why)
 			--: is(why, Optional(String))
 			if is_done then return end
@@ -78,22 +80,29 @@ return function(opts)
 		local function ask(server, is_six)
 			--: is(server, String)
 			--: is(is_six, Boolean)
-			local fd = c.socket(#server == 4 and c.AF_INET or c.AF_INET6, c.SOCK_DGRAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
+			local fd = c.socket(#server == 4 and c.AF_INET or c.AF_INET6, c.SOCK_STREAM + c.SOCK_CLOEXEC + c.SOCK_NONBLOCK, 0)
 			if not fd then return end
 			local one = connection(fd)
 			open_ones[#open_ones + 1] = one
-			-- Connected, it hears nobody else.
-			if not c.connect(fd, place(server, DNS_PORT)) then return end
 			local first, second = opts.random(2):byte(1, 2)
 			local id = (first or 0) * 256 + (second or 0)
-			one:write(dns.question(id, host, is_six))
-			one:watch(function()
-				local message, trouble = one:read(ANSWER)
+			local question = dns.question(id, host, is_six)
+			local got = ""
+			local function hear()
+				local piece, trouble = one:read(ANSWER)
 				if trouble then
-					last_why = trouble
-					return one:close()
+					last_why = "the name server: " .. trouble
+					one:close()
+					waiting = waiting - 1
+					-- The next server needn't wait for its time.
+					if waiting == 0 then ask_next() end
+					return
 				end
-				if not message or message == "" then return end
+				got = got .. (piece or "")
+				local high, low = got:byte(1, 2)
+				local length = (high or 0) * 256 + (low or 0)
+				if #got < 2 or #got < length + 2 then return end
+				local message = got:sub(3, length + 2)
 				local addresses, why = dns.answer(message, id)
 				if not addresses and not why then return end
 				last_why = why or last_why
@@ -101,7 +110,16 @@ return function(opts)
 				one:close()
 				waiting = waiting - 1
 				if waiting == 0 then finish(last_why or "the host has no address") end
-			end)
+			end
+			local goal = place(server, DNS_PORT)
+			local function step()
+				local ok, trouble = c.connect(fd, goal)
+				if trouble == c.EINPROGRESS or trouble == c.EALREADY or trouble == c.EINTR then return one:watch(step, "write") end
+				if ok or trouble == c.EISCONN then one:write(string.char(math.floor(#question / 256), #question % 256) .. question) end
+				-- If it failed, reading says so.
+				one:watch(hear)
+			end
+			step()
 		end
 		function ask_next()
 			-- One of the two questions may have been answered.
