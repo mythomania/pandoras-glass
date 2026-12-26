@@ -178,7 +178,7 @@ function IMPLS.joplin(world)
 	local port, profile = world.port(), world.directory()
 	local settings = { ["api.token"] = "made-up", ["api.port"] = tostring(port) }
 	for name, value in pairs(settings) do assert(support.run(60, "env", "HOME=" .. profile.path, world.need("main.js", "JOPLIN"), "--profile", profile.path, "config", name, value)) end
-	local server = world.serve(world.need("main.js", "JOPLIN"), { "--profile", profile.path, "server", "start" }, { HOME = profile.path }, port)
+	local server = world.serve(world.need("main.js", "JOPLIN"), { "--profile", profile.path, "server", "start" }, { "HOME=" .. profile.path }, port)
 	local json = require("web.json")
 	local read = assert(require("net.openapi").read(assert(json.read(support.read(support.root .. "/data/net/joplin.json"), 100))))
 	local module, service = require("notes.joplin"), require("services.joplin")
