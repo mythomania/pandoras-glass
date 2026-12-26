@@ -165,6 +165,20 @@ return function(c, memory)
 		return not ok and reason == c.ENOENT
 	end
 
+	-- Whether its file system encrypts it by itself, with a key of its own (fscrypt), apart from what the whole disk is. nil: nobody knows.
+	function M.is_encrypted(p)
+		--: is(p, String)
+		local file, st = M.open(p), c.new.statx(1)
+		local fd = file and file.fd
+		if not file or not fd then return nil end
+		local ok = c.statx(fd, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS, st)
+		file:close()
+		if not ok then return nil end
+		-- One that can't encrypt says nothing about it.
+		return st:get_stx_attributes(0) / c.STATX_ATTR_ENCRYPTED % 2 >= 1
+	end
+	--: is_function(M.is_encrypted, { String }, { Optional(Boolean) })
+
 	-- "dir", "file" (anything else that exists) or nil, following links.
 	function M.kind(p)
 		--: is(p, String)

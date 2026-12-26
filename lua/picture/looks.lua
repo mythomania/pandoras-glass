@@ -9,8 +9,12 @@
 --
 --   looks.around(looks, path, small) -> a function like small, which has what is kept, and keeps what small makes. small(begins, read, side, told): of content that begins so
 --     and that read gets. It gets what is kept as such content too, so foreign bytes are only read where all others are
+--   looks.first(looks, path, read_picture, told): what is kept already, to be seen until the picture itself is there (picture.large's say_first): told(image or nil). It makes none.
+--     read_picture: linux.system's
+local pictures = require("picture.picture")
 local raster = require("draw.raster")
 local results = require("results")
+local source = require("film.source")
 
 local M = {}
 
@@ -20,6 +24,8 @@ local M = {}
 --: Looks = { find = Function({ String, Number, Function({ Found }, {}) }, {}), forget = Function({ String }, {}) }
 --: Look = { picture = Optional(Image), text = Optional(String) }
 --: Small = Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Look) }, {}) }, {})
+
+--: Read = Function({ source.From, pictures.Wanted, pictures.Shown }, { pictures.Request })
 
 -- So much is told as the beginning.
 local BEGINS = 4096
@@ -78,5 +84,20 @@ function M.around(looks, path, small)
 	return around
 end
 --: is_function(M.around, { Looks, String, Small }, { Small })
+
+-- As large as a list shows them, so that what was kept for one is found; and more than any that is kept.
+local ASKED, MOST = 320, 1024
+
+function M.first(looks, path, read_picture, told)
+	--: is(looks, Looks)
+	--: is(path, String)
+	--: is(read_picture, Read)
+	--: is(told, Function({ Optional(Image) }, {}))
+	looks.find(path, ASKED, function(found)
+		local bytes = found.bytes
+		if not bytes then return told(nil) end
+		read_picture({ bytes = bytes }, { fit = { width = MOST, height = MOST } }, function(image) told(image) end)
+	end)
+end
 
 return M

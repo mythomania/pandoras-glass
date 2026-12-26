@@ -2111,3 +2111,32 @@
 --:     documented("man-pages 6d4c5b67b948", "man2/setsid.2:38-42")
 --      On error, (pid_t) -1 is returned, and errno is set to indicate the error.
 --: end
+
+--: function c.statx(fd, path, flags, mask, stx)
+--:   never_writes_to(fd)
+--:     documented("man-pages 6d4c5b67b948", "man2/statx.2:176-179")
+--      is an empty string (or NULL since Linux 6.11), operate on the file referred to by dirfd
+--:   keeps_nothing(fd)
+--:     seen_in_code("linux 7.3.5", "fs/stat.c:818")
+--      return do_statx(dfd, name, flags, mask, buffer);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   takes_any(path)
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:19-20")
+--      that is,
+--:     documented("man-pages 6d4c5b67b948", "man7/pathname.7:76")
+--      and allows using new-line characters.
+--:   keeps_nothing(path)
+--:     seen_in_code("linux 7.3.5", "fs/stat.c:813")
+--      CLASS(filename_maybe_null, name)(filename, flags);
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--:   is_one_of(flags, AT_EMPTY_PATH)
+--:     documented("man-pages 6d4c5b67b948", "man2/statx.2:173-179")
+--      is an empty string (or NULL since Linux 6.11), operate on the file referred to by dirfd
+--:   is_one_of(mask, STATX_BASIC_STATS)
+--:     documented("man-pages 6d4c5b67b948", "man2/statx.2:247-251")
+--      The mask argument to statx() is used to tell the kernel which fields the caller is interested in.
+--:   keeps_nothing(stx)
+--:     seen_in_code("linux 7.3.5", "fs/stat.c:745")
+--      return copy_to_user(buffer, &tmp, sizeof(tmp)) ? -EFAULT : 0;
+--:     concluded_for_every_kernel("linux 7.3.5", "Documentation/admin-guide/reporting-regressions.rst:63-66")
+--: end

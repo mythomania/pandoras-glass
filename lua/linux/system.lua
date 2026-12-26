@@ -29,7 +29,7 @@
 --       another process, and while the program waits for something (linux.stores)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
 --       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (linux.indexes)
---     place_of(path, directory) -> a finding.indexed Place: what `path` is on, for an index in `directory` (linux.places)
+--     place_of(path, directory, staying) -> a finding.indexed Place: what `path` is on, for what is known of it and kept in `directory` (linux.places)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
@@ -48,7 +48,8 @@
 --       Whether it can be reached shows later: its state, and the problem of each call.
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     files: linux.files
---     small_looks({ root, own, most_bytes }) -> linux.thumbnails' Looks: small pictures of what is on the disk, kept there
+--     staying(path) -> files.staying's Staying: which disks stay, as the person says, kept in that file
+--     small_looks({ root, own, staying, most_bytes }) -> linux.thumbnails' Looks: small pictures of what is on the disk, kept there
 --     disk_folders() -> { at(path) -> a folder.Folder, close() }: linux.folders, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     passing(directory): linux.passing's, for files that other programs are to have
@@ -99,6 +100,7 @@ local sockets = require("linux.sockets")
 local indexes = require("linux.indexes")
 local index_places = require("linux.places")
 local stores = require("linux.stores")
+local staying = require("files.staying")
 local thumbnails = require("linux.thumbnails")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
@@ -349,6 +351,8 @@ return function(opts)
 		or function() return nil, "this program was started without what stores need" end
 	local index = indexes({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log })
 
+	local place_of = index_places({ c = opts.c, memory = memory })
+
 	return {
 		now_ms = process.now_ms,
 		memory = memory,
@@ -360,7 +364,14 @@ return function(opts)
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
-		place_of = index_places({ c = opts.c, memory = memory }),
+		place_of = place_of,
+		staying = function(path)
+			--: is(path, String)
+			return staying.new({ read = function() return (file.read_file(path)) end, replace = function(text)
+				local ok, why = file.replace_file(path, text)
+				return not ok and (why or "it can't be written") or nil
+			end })
+		end,
 		sound = output,
 		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,
@@ -374,8 +385,8 @@ return function(opts)
 		network = networks({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, unix_time = process.unix_time, read_file = function(path) return (file.read_file(path)) end, random = random, decoder = unpacker.decoder, tls = opts.tls }),
 		files = file,
 		small_looks = function(o)
-			--: is(o, { root = String, own = String, most_bytes = Function({}, { Number }) })
-			return thumbnails.new({ files = file, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = o.root, own = o.own,
+			--: is(o, { root = String, own = String, staying = staying.Staying, most_bytes = Function({}, { Number }) })
+			return thumbnails.new({ files = file, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, place_of = place_of, staying = o.staying, root = o.root, own = o.own,
 				name = opts.app_id, most_bytes = o.most_bytes, log = log })
 		end,
 		disk_folders = function()

@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 linux-x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 12b494267363f23b data/c/claims/libc/looked-up.claims
+input 8310674c2e568b8e data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -299,6 +299,7 @@ needs socket	declare release_close;declare socket;kind Descriptor;release close;
 needs socketpair	declare release_close;declare socketpair;kind Descriptor;release close;
 needs stat	declare type_stat;declare stat;layout stat;
 needs statvfs	declare type_statvfs;declare statvfs;layout statvfs;
+needs statx	declare type_statx;declare statx;layout statx;kind Descriptor;
 needs strerror	declare strerror;
 needs symlink	declare symlink;
 needs sync	declare sync;
@@ -408,21 +409,22 @@ call socket	57273 945
 call socketpair	58219 1083
 call stat	59303 548
 call statvfs	59852 570
-call strerror	60423 357
-call symlink	60781 489
-call sync	61271 211
-call syscall.SYS_ioctl	61483 921
-call syscall.SYS_landlock_create_ruleset	62405 1091
-call syscall.SYS_landlock_restrict_self	63497 785
-call syscall.SYS_pidfd_open	64283 759
-call tcgetattr	65043 701
-call tcsetwinsize	65745 689
-call tzset	66435 213
-call unlink	66649 444
-call unlockpt	67094 503
-call vhangup	67598 401
-call waitpid	68000 771
-call write	68772 740
+call statx	60423 956
+call strerror	61380 357
+call symlink	61738 489
+call sync	62228 211
+call syscall.SYS_ioctl	62440 921
+call syscall.SYS_landlock_create_ruleset	63362 1091
+call syscall.SYS_landlock_restrict_self	64454 785
+call syscall.SYS_pidfd_open	65240 759
+call tcgetattr	66000 701
+call tcsetwinsize	66702 689
+call tzset	67392 213
+call unlink	67606 444
+call unlockpt	68051 503
+call vhangup	68555 401
+call waitpid	68957 771
+call write	69729 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -518,6 +520,7 @@ declare socket	int32_t @socket(int32_t, int32_t, int32_t) __asm__("socket");
 declare socketpair	int32_t @socketpair(int32_t, int32_t, int32_t, void *) __asm__("socketpair");
 declare stat	int32_t @stat(const char *, void *) __asm__("stat");
 declare statvfs	int32_t @statvfs(const char *, void *) __asm__("statvfs");
+declare statx	int32_t @statx(int32_t, const char *, int32_t, uint32_t, void *) __asm__("statx");
 declare strerror	const char * @strerror(int32_t) __asm__("strerror");
 declare symlink	int32_t @symlink(const char *, const char *) __asm__("symlink");
 declare sync	void @sync(void) __asm__("sync");
@@ -542,6 +545,7 @@ declare type_sock_filter	typedef struct { uint16_t code; uint8_t jt; uint8_t jf;
 declare type_sock_fprog	typedef struct { uint16_t len; void * filter; } @type_sock_fprog;
 declare type_stat	typedef struct { uint64_t st_dev; uint64_t st_ino; uint64_t st_nlink; uint32_t st_mode; uint32_t st_uid; uint32_t st_gid; uint32_t __pad0; uint64_t st_rdev; int64_t st_size; int64_t st_blksize; int64_t st_blocks; struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } st_atim; struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } st_mtim; struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } st_ctim; int64_t __unused[3]; } @type_stat;
 declare type_statvfs	typedef struct { uint64_t f_bsize; uint64_t f_frsize; uint64_t f_blocks; uint64_t f_bfree; uint64_t f_bavail; uint64_t f_files; uint64_t f_ffree; uint64_t f_favail; uint64_t f_fsid; uint32_t :0; uint64_t f_flag; uint64_t f_namemax; uint32_t f_type; int32_t __reserved[5]; } @type_statvfs;
+declare type_statx	typedef struct { uint32_t stx_mask; uint32_t stx_blksize; uint64_t stx_attributes; uint32_t stx_nlink; uint32_t stx_uid; uint32_t stx_gid; uint16_t stx_mode; uint16_t __pad0[1]; uint64_t stx_ino; uint64_t stx_size; uint64_t stx_blocks; uint64_t stx_attributes_mask; struct { int64_t tv_sec; uint32_t tv_nsec; uint32_t __pad; } stx_atime; struct { int64_t tv_sec; uint32_t tv_nsec; uint32_t __pad; } stx_btime; struct { int64_t tv_sec; uint32_t tv_nsec; uint32_t __pad; } stx_ctime; struct { int64_t tv_sec; uint32_t tv_nsec; uint32_t __pad; } stx_mtime; uint32_t stx_rdev_major; uint32_t stx_rdev_minor; uint32_t stx_dev_major; uint32_t stx_dev_minor; uint64_t stx_mnt_id; uint32_t stx_dio_mem_align; uint32_t stx_dio_offset_align; uint64_t stx_subvol; uint32_t stx_atomic_write_unit_min; uint32_t stx_atomic_write_unit_max; uint32_t stx_atomic_write_segments_max; uint32_t __pad1[1]; uint64_t __pad2[9]; } @type_statx;
 declare type_termios	typedef struct { uint32_t c_iflag; uint32_t c_oflag; uint32_t c_cflag; uint32_t c_lflag; uint8_t c_line; uint8_t c_cc[32]; uint32_t __c_ispeed; uint32_t __c_ospeed; } @type_termios;
 declare type_timespec	typedef struct { int64_t tv_sec; int32_t :0; int64_t tv_nsec; int32_t :0; } @type_timespec;
 declare type_winsize	typedef struct { uint16_t ws_row; uint16_t ws_col; uint16_t ws_xpixel; uint16_t ws_ypixel; } @type_winsize;
@@ -555,27 +559,28 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	69513 466
-layout dirent	69980 864
-layout iovec	70845 1037
-layout landlock_ruleset_attr	71883 3979
-layout msghdr	75863 2792
-layout pollfd	78656 1642
-layout rlimit	80299 739
-layout siginfo_t	81039 2295
-layout sigset_t	83335 195
-layout sock_filter	83531 1692
-layout sock_fprog	85224 995
-layout stat	86220 3066
-layout statvfs	89287 1480
-layout termios	90768 817
-layout timespec	91586 759
-layout winsize	92346 1230
+layout cmsghdr	70470 466
+layout dirent	70937 864
+layout iovec	71802 1037
+layout landlock_ruleset_attr	72840 3979
+layout msghdr	76820 2792
+layout pollfd	79613 1642
+layout rlimit	81256 739
+layout siginfo_t	81996 2295
+layout sigset_t	84292 195
+layout sock_filter	84488 1692
+layout sock_fprog	86181 995
+layout stat	87177 3066
+layout statvfs	90244 1480
+layout statx	91725 4266
+layout termios	95992 817
+layout timespec	96810 759
+layout winsize	97570 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 93577
+values 98801
 
 -- accept4
 local core, library = ...
@@ -2589,6 +2594,36 @@ return function(path, buf)
 	return o1
 end
 
+-- statx
+local core, library = ...
+local C = library.find("statx")
+local flags_values = { [4096] = true }
+local mask_values = { [2047] = true }
+
+return function(fd, path, flags, mask, stx)
+	core.handle("statx, fd", library.kinds.Descriptor, fd)
+	if path ~= nil then
+		core.text("statx, path", path)
+	end
+	core.choice("statx, flags", flags, flags_values)
+	core.choice("statx, mask", mask, mask_values)
+	core.memory("statx, stx", library.layouts.statx, stx, 1)
+	core.writable(stx)
+	core.apart("statx, fd and stx", fd.cell, stx.store, false, true)
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or stx.store.leads_back then call = core.calling(library, C, core.list(fd, path, stx)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, path, flags, mask, stx.p)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
 -- strerror
 local core, library = ...
 local C = library.find("strerror")
@@ -3607,6 +3642,151 @@ end
 return {
 	name = "statvfs", type = library.type("@type_statvfs"), size = 112, smallest = 89, class = class,
 	offsets = { f_bsize = 0, f_frsize = 8, f_blocks = 16, f_bfree = 24, f_bavail = 32, f_files = 40, f_ffree = 48, f_favail = 56, f_fsid = 64, f_flag = 72, f_namemax = 80, f_type = 88 },
+}
+
+-- statx, 256 bytes
+local core, library = ...
+local class = {}
+
+function class:get_stx_mask(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_mask)
+end
+function class:get_stx_blksize(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_blksize)
+end
+function class:get_stx_attributes(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_attributes)
+end
+function class:get_stx_nlink(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_nlink)
+end
+function class:get_stx_uid(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_uid)
+end
+function class:get_stx_gid(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_gid)
+end
+function class:get_stx_mode(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_mode)
+end
+function class:get_stx_ino(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_ino)
+end
+function class:get_stx_size(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_size)
+end
+function class:get_stx_blocks(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_blocks)
+end
+function class:get_stx_attributes_mask(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_attributes_mask)
+end
+function class:get_stx_atime_tv_sec(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_atime.tv_sec)
+end
+function class:get_stx_atime_tv_nsec(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_atime.tv_nsec)
+end
+function class:get_stx_atime___pad(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_atime.__pad)
+end
+function class:get_stx_btime_tv_sec(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_btime.tv_sec)
+end
+function class:get_stx_btime_tv_nsec(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_btime.tv_nsec)
+end
+function class:get_stx_btime___pad(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_btime.__pad)
+end
+function class:get_stx_ctime_tv_sec(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_ctime.tv_sec)
+end
+function class:get_stx_ctime_tv_nsec(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_ctime.tv_nsec)
+end
+function class:get_stx_ctime___pad(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_ctime.__pad)
+end
+function class:get_stx_mtime_tv_sec(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_mtime.tv_sec)
+end
+function class:get_stx_mtime_tv_nsec(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_mtime.tv_nsec)
+end
+function class:get_stx_mtime___pad(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_mtime.__pad)
+end
+function class:get_stx_rdev_major(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_rdev_major)
+end
+function class:get_stx_rdev_minor(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_rdev_minor)
+end
+function class:get_stx_dev_major(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_dev_major)
+end
+function class:get_stx_dev_minor(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_dev_minor)
+end
+function class:get_stx_mnt_id(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_mnt_id)
+end
+function class:get_stx_dio_mem_align(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_dio_mem_align)
+end
+function class:get_stx_dio_offset_align(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_dio_offset_align)
+end
+function class:get_stx_subvol(i)
+	core.index(self, i)
+	return core.exact(self.p[i].stx_subvol)
+end
+function class:get_stx_atomic_write_unit_min(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_atomic_write_unit_min)
+end
+function class:get_stx_atomic_write_unit_max(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_atomic_write_unit_max)
+end
+function class:get_stx_atomic_write_segments_max(i)
+	core.index(self, i)
+	return tonumber(self.p[i].stx_atomic_write_segments_max)
+end
+return {
+	name = "statx", type = library.type("@type_statx"), size = 256, smallest = 177, class = class,
+	offsets = { stx_mask = 0, stx_blksize = 4, stx_attributes = 8, stx_nlink = 16, stx_uid = 20, stx_gid = 24, stx_mode = 28, stx_ino = 32, stx_size = 40, stx_blocks = 48, stx_attributes_mask = 56, stx_rdev_major = 128, stx_rdev_minor = 132, stx_dev_major = 136, stx_dev_minor = 140, stx_mnt_id = 144, stx_dio_mem_align = 152, stx_dio_offset_align = 156, stx_subvol = 160, stx_atomic_write_unit_min = 168, stx_atomic_write_unit_max = 172, stx_atomic_write_segments_max = 176 },
 }
 
 -- termios, 60 bytes

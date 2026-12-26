@@ -134,6 +134,6 @@ it's in the cache directory and in no backup.
 
 **Private:** whoever has the file can read nearly all of the texts, as the words are in it in their order. So only its user may read it, it's as private as the things themselves, and a log says nothing of what is in it. What is deleted is overwritten in it (`secure_delete` of SQLite, and that of its index of words),
 at once when the program itself deletes something (`take_out`), else once the index hears of it. What is on an encrypted or removable disk, or needs a password, isn't filed elsewhere unless the user wants it: without having been told that they do,
-`indexed.new` gives no index for such a place, nor for one of which nobody knows. `sys.place_of` says what a folder is on. If a whole disk is encrypted and the index is on it as well, nothing leaves it. Passwords are never filed.
+`indexed.new` gives no index for such a place, nor for one of which nobody knows. `sys.place_of` says what a folder is on, for the kept looks of `media.md` as well, and a person can say that a disk stays (`sys.staying`). If a whole disk is encrypted and the index is on it as well, nothing leaves it. Passwords are never filed.
 
 **Up to the user:** which places are filed with the texts of their files. Until they say, only those that they have opened as a source (`read_text_if` in `lua/folders/finding.lua`).
