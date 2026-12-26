@@ -599,16 +599,16 @@ local function errors(source_of, types)
 
 	return function(site, inside, is_inner, kind, lhs, rhs, from, to, key)
 		-- What a field is set in isn't a table: that is about the object, and not about the value.
-		if site.kind == "set" and to == site and kind == "kind" and not is_inner and rhs.kind == "table" and not rhs.declared
-			and not rhs.shape and site.target_node.object then
+		if to.kind == "set" and kind == "kind" and not is_inner and rhs.kind == "table" and not rhs.declared
+			and not rhs.shape and to.target_node.object then
 			local key, index, object = next(rhs.fields), rhs.index, nil
 			if key and rhs.fields[key].set then
-				object = { kind = "field", file = site.file, node = site.target_node.object, key = key }
+				object = { kind = "field", file = to.file, node = to.target_node.object, key = key }
 			elseif index and index.value.set then
-				object = { kind = "index", file = site.file, node = site.target_node.object, whole = site.target_node }
+				object = { kind = "index", file = to.file, node = to.target_node.object, whole = to.target_node }
 			end
 			if object then
-				site, from, to = object, from == site and object or from, object
+				site, from, to = site == to and object or site, from == to and object or from, object
 			end
 		end
 		if kind == "unhandled" then

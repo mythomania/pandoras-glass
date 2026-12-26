@@ -1351,12 +1351,16 @@ return function(state)
 		if not types.is_ground(lhs) or not types.is_ground(rhs) then
 			return nil
 		end
+		return types.fits(lhs, rhs, { kind = "value" })
+	end
+	-- As constrain, but returns whether they fit so far in place of an error.
+	function types.fits(lhs, rhs, where)
 		local fail, failed, site, inside, is_inner = state.fail, state.failed, state.site, state.inside, state.is_inner
 		state.fail = function()
 			state.failed = state.failed + 1
 		end
-		state.site, state.inside, state.is_inner = { kind = "value" }, nil, false
-		constrain(lhs, rhs, state.site, state.site)
+		state.site, state.inside, state.is_inner = where, nil, false
+		constrain(lhs, rhs, where, where)
 		local does_fit = state.failed == failed
 		state.fail, state.failed, state.site, state.inside, state.is_inner = fail, failed, site, inside, is_inner
 		return does_fit

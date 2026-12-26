@@ -2095,8 +2095,11 @@ return function(state, types, annotations, library)
 			state.level = level + 1
 			if upper.kind == "function" then
 				local reason = reason_of(types.unnamed(lower), upper)
-				if not reason.fits then
+				if reason.difference then
 					report(node, messages.extended_function(show(lower), show(upper), reason.difference))
+				elseif not types.fits(types.unnamed(lower), types.unnamed(upper), site("value", node.args[1])) then
+					-- A part of them is a table of this file.
+					report(node, messages.extended_function(show(lower), show(upper), { part = "other" }))
 				end
 			end
 			for _, key in ipairs(upper.order or {}) do

@@ -15151,4 +15151,64 @@ local function run(x, other) --: is(x, Optional(Box)); is(other, Box)
 	x?.f = g() + assert(x).f
 end
 run({ f = 1 }, { f = 2 })]] },
+{ "94 a parameter set to nil by the value for its field, with its type after the function", "refused", [[
+--: Box = { f = Number }
+local function run(x)
+	local function g() x = nil; return 2 end
+	x?.f = g()
+end
+--: is_function(run, { Optional(Box) }, {})
+run({ f = 1 })]] },
+{ "94 a field and a key set in what can be nil, with the types after the function", "refused", [[
+--: Box = { f = Number }
+local function run(x, t, k)
+	x.f = 1
+	t[k] = 2
+end
+--: is_function(run, { Optional(Box), Optional(Map(String, Number)), String }, {})
+run(nil, nil, "a")]] },
+{ "95 a function type extends another, both with a type that isn't declared", "refused", [[
+--: Blur = Function({ Image, Number }, { Image })
+--: Sharpen = Function({ Image, Number }, f)
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }, 2).n + 1
+end
+--: Short = Function({ Image }, { Image })
+--: extends(Short, Blur)
+local function same(i) return i end --: is(same, Short)
+return use(same)]] },
+{ "95 a type that isn't declared fits everything", "refused", [[
+--: Blur = Function({ Image }, { Image })
+--: Short = Function({ Image }, { String })
+--: extends(Short, Blur)
+local function use(f) --: is(f, Blur)
+	return f({ n = 1 }).n
+end
+local function s(i) return "a" end --: is(s, Short)
+return use(s)]] },
+{ "95 a function type extends another, both with a table of the file", "passes", [[
+local M = { n = 1 }
+--: Blur = Function({ M }, { M })
+--: Short = Function({ M }, { M })
+--: extends(Short, Blur)
+return M]] },
+{ "95 the same where the table doesn't fit", "refused", [[
+local M = { n = 1 }
+--: Blur = Function({ M }, { Number })
+--: Short = Function({ { n = String } }, { Number })
+--: extends(Short, Blur)
+return M]] },
+{ "95 the same where the table gets another field later", "refused", [[
+local M = { n = 1 }
+--: Blur = Function({ Number }, { { n = Number, k = Number } })
+--: Short = Function({ Number }, { M })
+--: extends(Short, Blur)
+M.k = "a"
+return M]] },
+{ "95 a type with parameters extends one, both with a type that isn't declared", "refused", [[
+--: function F(T) return Function({ T, Image }, { T }) end
+--: function G(T) return Function({ T, Image }, { String }) end
+--: extends(G(T), F(T))
+--: extends(G(T), F(String))
+return 1]] },
 }

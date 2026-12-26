@@ -1836,7 +1836,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 1: 'Lst' is not declared
    help: did you mean 'List'?
 3: 'Foo' is not declared
-4: '+' needs a Number, but 'y' is a List(String)
 == 21 is on a captured local
 4: 'x' is possibly nil again after 'f()'
    help: test a local instead, which nothing else can change: local x = x
@@ -2196,7 +2195,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
    help: write a type, as in String, List(Number) or { name = String }
 == 26 a method handed to a type that isn't there
 6: 'Two' is not declared
-9: 'use' needs a String or nil, but this is a function
 == 26 a wrong word among the cases
 1: 'is' is not a type
    help: write a type, as in String, List(Number) or { name = String }
@@ -2204,8 +2202,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 3: no field 'kind' on type Box
 == 26 a table with a wrong part for a type that isn't there
 1: 'Expr' is not declared
-2: 'e.v' is possibly nil
-   help: test it first, as in: if e.v then
 4: 't' is not declared
 == 26 a local that may be nil, called twice
 3: 'f' is possibly nil
@@ -2243,8 +2239,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
    help: write a type, as in String, List(Number) or { name = String }
 5: 'is' is not a type
    help: write a type, as in String, List(Number) or { name = String }
-6: parameter 'event' needs a type
-   help: write what it is after the parameters, as in --: Event = { kind = ... }; is(event, Event)
 9: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
 == 27 a class that a function makes, with a field set later
 14: 'x' is a Number, which has no method 'upper'
@@ -2676,8 +2670,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 31 found by a search, 67
 1: 'is' is not a type
    help: write a type, as in String, List(Number) or { name = String }
-4: 'to[1]' is possibly nil
-   help: test it first, as in: if to[1] then
 == 31 found by a search, 68
 1: 'seen' is not declared
 1: this table has a key that is a String, but 'table.remove' needs a List
@@ -2704,7 +2696,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 31 found by a search, 74
 4: 'is' is written as in is(song, Song)
 6: 'Two' is not declared
-9: 'use' needs a String or nil, but this is a function
 == 31 found by a search, 75
 1: 'is' is not a type
    help: write a type, as in String, List(Number) or { name = String }
@@ -2719,8 +2710,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 2: 'M' is not declared
 == 31 found by a search, 79
 1: 'Expr' is not declared
-2: 'e.v' is possibly nil
-   help: test it first, as in: if e.v then
 3: 't' is not declared
 == 31 found by a search, 80
 3: 'f' is possibly nil
@@ -2759,8 +2748,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 == 31 found by a search, 89
 1: 'is' is not a type
    help: write a type, as in String, List(Number) or { name = String }
-2: parameter 'event' needs a type
-   help: write what it is after the parameters, as in --: Event = { kind = ... }; is(event, Event)
 == 31 found by a search, 90
 1: 'clear' is not declared
 1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
@@ -2791,7 +2778,6 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
    help: give each a field with its own text, as in kind = "circle"
 7: T and U in OneOf cannot be told apart
    help: give each a field with its own text, as in kind = "circle"
-11: no field 'why' on this table
 == 32 a table in a table with a declared type
 6: field 'n' of In needs a Number, but "a" is a String
 7: field 'n' of In needs a Number, but "a" is a String
@@ -3008,10 +2994,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 2: 'A' can be any type, so OneOf cannot tell it from the others
    help: put it in a table with a field that names it, as in { kind = "value", value = A }
 == 38 found again by a search, 12
-2: 'a' is used as an Other, but isn't declared as one
-   help: write --: is(a, Other) directly below this
 2: 'Song' is not declared
-3: 'a' needs an Other, but "" is a String
 == 38 found again by a search, 13
 2: cannot compare a String with a Number
 2: 't' is used before its field 'b' is assigned
@@ -3631,8 +3614,6 @@ b.lua:2: 'm.v' needs a Number, but "a" is a String
 == 78 a wrong type that is too far from the function
 3: expected a list of types, as in { String, Number }
 == 78 a type that isn't one, too far from the function
-3: the type of 'f' is too far from the function
-   help: write it directly below the end of the function
 3: 'Functoin' is not declared
    help: did you mean 'Function'?
 == 78 a type that isn't one, of a function
@@ -5529,3 +5510,24 @@ m2.lua:14: 'p100' is not declared
 == 94 a local used by an earlier target, copied after a call
 4: 'x' is possibly nil again after 'g()'
    help: test a local instead, which nothing else can change: local x = x
+== 94 a parameter set to nil by the value for its field, with its type after the function
+4: 'x' is possibly nil again after 'g()'
+   help: test a local instead, which nothing else can change: local x = x
+== 94 a field and a key set in what can be nil, with the types after the function
+3: 'x' is possibly nil
+   help: test it first, as in: if x then
+4: 't' is possibly nil
+   help: test it first, as in: if t then
+== 95 a function type extends another, both with a type that isn't declared
+1: 'Image' is not declared
+2: expected a list of types, as in { String, Number }
+== 95 a type that isn't declared fits everything
+1: 'Image' is not declared
+== 95 the same where the table doesn't fit
+4: Short takes or returns something else, so it cannot extend Blur
+== 95 the same where the table gets another field later
+4: Short takes or returns something else, so it cannot extend Blur
+== 95 a type with parameters extends one, both with a type that isn't declared
+1: 'Image' is not declared
+3: G(T) returns a String, not a T, so it cannot extend F(T)
+4: G(T) already extends F(T), with other types

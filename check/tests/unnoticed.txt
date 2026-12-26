@@ -69,6 +69,9 @@ check/names.lua: left out: declarations, requires, errors, names, declared, libr
 check/names.lua: left out: types, unresolved, are_values = nil, nil, nil
 check/parameters.lua: <= for <: tostring(a) < tostring(b)
 
+== Kept so that it isn't worked out twice: speed only
+check/types.lua: left out: copies[type] = type
+
 == Searched, not proven. Tried with every test, and searched for: the right expression and the mistaken one were evaluated side by side in several thousand random programs, and where they differed, whole programs were compared. Nothing told them apart, which doesn't prove that nothing does. Mistakes in the types of the library, and those that swap two arguments, were only tried with the tests
 check/annotations.lua: >= for >: #func.results > 0
 check/annotations.lua: left out: types.adjust(entry.get, 0)
