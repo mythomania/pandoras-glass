@@ -116,6 +116,8 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 - "diff tool", and "previewing edits": the same view, comparing the current state with an earlier one or with a proposed one.
 - "lsp support eventually would be funny". ~/git/rhizone/normalize has its own language server and gets its grammars from arborium.
 - "hw accel eventually i guess", for video.
+- A magnifier as "window we can drag", over "stuff on our own windows" for now; and "fisheye and/or glass effect, gravitational lensing etc". All of these are functions from a position in the lens to a
+  position in the content, so drawing and hit testing can use the same function. Comes after GPU rendering. On Wayland, a window doesn't know its own position; Hyprland's socket tells it.
 - Rotating and scaling a whole window, momentum, controls dragged "to another monitor for funsies", transparent click-through windows "for art references", sounds "for arbitrary
   things", "file bundle".
 
