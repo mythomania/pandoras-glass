@@ -1,20 +1,20 @@
--- The types of the memory that lua/bind/core.lua makes, for everything that computes on pixels and bytes. A memory knows
--- its size, and each access is checked: one outside of it is an error that says where. Indexes count elements from 0.
--- There's no pointer and no pointer arithmetic: a function is given a memory and an index, or a `part`. LuaJIT frees it
--- when nothing has it any more. docs/c.md, section 3, says what this costs.
+-- The types of the memory that lua/bind/core.lua creates, for all code that computes on pixels and bytes. A memory knows
+-- its size, and each access is checked: one outside of it raises an error. Indexes count elements from 0.
+-- There are no pointers and no pointer arithmetic: functions take a memory and an index, or a `part`. LuaJIT frees it
+-- when it's no longer referenced. docs/c.md, "Performance", has the cost.
 --
--- memory(made) -> what core.lua made, with these types. made: its `memory`
--- memory.UInt32s(size) and so on -> a new one, all zeros. memory.view(s) -> the bytes of a String, not copied, to read
--- memory.words(s) -> a UInt32s with a copy of the bytes of a String. What is left after the last four is dropped
+-- memory(made) -> `made`, core.lua's `memory`, with these types
+-- memory.UInt32s(size) and so on -> a new one, all zeros. memory.view(s) -> the bytes of a String, not copied, read-only
+-- memory.words(s) -> a UInt32s with a copy of the bytes of a String. Up to 3 remaining bytes are dropped
 --
---   m:get(i), m:set(i, v). What is too large for the element's type is cut off, as in C
---   m:fill(from, count, v): count elements from `from`
---   m:copy(to, source, from, count): from another memory of the same type, or from itself, where they may overlap
---   m:part(from, count) -> the same memory, seen from `from` on. It keeps the whole alive
---   m:bytes() -> the same memory as Bytes, the lowest byte of an element first
+--   m:get(i), m:set(i, v): values that are too large for the element's type are truncated, as in C
+--   m:fill(from, count, v)
+--   m:copy(to, source, from, count): from another memory of the same type, or from itself, even if the ranges overlap
+--   m:part(from, count) -> a view of this range of the same memory. It keeps the whole alive
+--   m:bytes() -> the same memory as Bytes, little-endian
 --   u:floats() -> the same memory of a UInt32s as Floats
---   b:text(from, count) -> a String; b:put(to, s): writes one; b:view(from, count): a part, only to read
--- While C has a memory, writing to it is an error.
+--   b:text(from, count) -> a String; b:put(to, s): writes one; b:view(from, count): a read-only part
+-- Writing to a memory while C uses it is an error.
 --: Int16s = { size = Method({}, { Number }), get = Method({ Number }, { Number }), set = Method({ Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number }, {}), copy = Method({ Number, Int16s, Number, Number }, {}),
 --:     part = Method({ Number, Number }, { Int16s }), bytes = Method({}, { Bytes }) }
@@ -44,7 +44,7 @@
 --:     part = Method({ Number, Number }, { Bytes }), bytes = Method({}, { Bytes }),
 --:     text = Method({ Number, Number }, { String }), put = Method({ Number, String }, {}),
 --:     view = Method({ Number, Number }, { View }) }
--- What can only be read.
+-- Read-only memory.
 --: View = { size = Method({}, { Number }), get = Method({ Number }, { Number }), text = Method({ Number, Number }, { String }),
 --:     view = Method({ Number, Number }, { View }) }
 --: extends(Bytes, View)

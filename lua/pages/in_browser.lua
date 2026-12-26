@@ -131,7 +131,7 @@ return function(options)
 					if not answer then return told(outcomes.trouble(outcome, false)) end
 					local address = addresses.read(state:match("^%S+ %S+ (.*)$") or "")
 					-- Chromium shows one of its own if there is none.
-					if not address or address.scheme ~= "http" and address.scheme ~= "https" then return told(results.failed("the browser found no page there")) end
+					if not address or address.scheme ~= "http" and address.scheme ~= "https" then return told(results.failed("the browser found no web page at this address")) end
 					count = count + 1
 					told(results.done(page_of(answer.value, address, count)))
 				end))
@@ -178,7 +178,7 @@ return function(options)
 		--: is(told, Told)
 		return in_turn(told, function(steps, finish)
 			local read = addresses.read(address)
-			if not read or read.scheme ~= "http" and read.scheme ~= "https" then return finish(results.failed("it isn't an address of a page")) end
+			if not read or read.scheme ~= "http" and read.scheme ~= "https" then return finish(results.failed("it isn't the address of a web page")) end
 			with_session(steps, finish, function(own)
 				steps.now(webdriver.navigateTo(connection, { session = own, body = { url = addresses.write(read) } }, function(_, outcome)
 					if outcome.is ~= "answer" then return finish(outcomes.trouble(outcome, false)) end

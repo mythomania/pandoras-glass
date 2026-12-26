@@ -165,9 +165,9 @@ return function(o)
 		local view = { page = function()
 			noted:read("page")
 			noted:read("all")
-			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = { over == "" and "over" or nil }, name = around.thing.name, columns = { { name = "What it is" }, { name = "Name" } },
+			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = { over == "" and "over" or nil }, name = around.thing.name, columns = { { name = "Preview" }, { name = "Name" } },
 				source = source, row = row, row_states = function(key) return { over == key and "over" or nil } end, list = made } --: is(main, things.Thing)
-			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or "Nothing is in here.", live = "status" } end
+			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = around.seen("folder", around.thing).folder(scale), top = {}, main = main }
 		end, size = function() return WIDE, HIGH end, close = function(done)
 			is_closed = true

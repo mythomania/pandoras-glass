@@ -1,5 +1,4 @@
--- Surfaces above a window that may reach beyond it, such as menus: window.window's open_popup makes them, and says what is in a Place and what a Popup does.
--- docs/screens.md, "Fingers, and popups", has the reasons.
+-- Popups, such as menus, which can extend beyond their window. window.window documents them: open_popup creates them. docs/screens.md, "Fingers, and popups", has the reasons.
 local lists = require("draw.list")
 local region = require("draw.region")
 

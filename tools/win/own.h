@@ -29,7 +29,8 @@ int own_give(char *text, unsigned char *room, size_t size);
 int own_failure(void);
 // NULL, with this for GetLastError
 void *own_nothing(DWORD code);
-wchar_t *own_known_folder(int what);
+// What is behind a file, or INVALID_HANDLE_VALUE
+HANDLE own_handle_of(win_file *file);
 
 // Something that Windows does meanwhile, and says in the port when it's done. What it uses has to stay until then: so whoever has one that is pending when it
 // isn't wanted any more gives it up, and it's freed once it's said to be done.

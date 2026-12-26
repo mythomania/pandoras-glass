@@ -1,15 +1,15 @@
--- From what is known of a library to how its functions are called: reads the headers and the claims, and derives. Files
--- are read by a function that is handed in, so this works on any machine with nothing but these files.
+-- Reads the headers and claims of a library, and derives how its functions are called. Files are read by a function that is
+-- passed in, so this works on any machine that has these files.
 --
 -- library(entry, read, platform) -> a Library, or nil and a Trouble. entry: see kept.lua. read(path) -> the bytes of a file, or nil;
 --   platform: a name of platforms.lua
--- library:derive(names, version) -> a Derived, see derive.lua. version?: which one is there, or "" if nothing says it.
---   Without it, the one that the entry is for
+-- library:derive(names, version) -> a Derived, see derive.lua. version?: the available one, or "" if unknown.
+--   Without it, the version of the entry
 -- library:callable() -> the names of all functions, cases of functions, and structs that can be used
--- library:teller() -> { name, before }: the function that says the library's version, and what stands before the number
---   there; or nil
--- library:problems(derived, file, places) -> what is missing, in the form of check/source_file.lua. file: the one that
---   asks for the names, places: where each name is in it
+-- library:teller() -> { name, before }: the function that reports the library's version, and the text before the number;
+--   or nil
+-- library:problems(derived, file, places) -> the missing facts, in the form of check/source_file.lua. file: the one that
+--   requests the names, places: the position of each name in it
 local comments = require("bind.comments")
 local claims = require("bind.claims")
 local declarations = require("bind.declarations")
@@ -83,7 +83,7 @@ function Library:derive(names, version)
 		platform = self.platform })
 end
 
--- All that somebody could ask for by name, but constants.
+-- Everything that can be requested by name, except constants.
 function Library:names()
 	local seen, names = {}, {}
 	for name in pairs(self.header.functions) do
@@ -129,7 +129,7 @@ function Library:teller()
 	return nil
 end
 
--- What to call the files in which a fact was looked for.
+-- How messages name the places where a fact was looked for.
 function Library:sources(header)
 	--: is(header, Optional(String))
 	local names = {}
@@ -155,7 +155,7 @@ function Library:problems(derived, file, places)
 	for _, missing in ipairs(derived.missing) do
 		local problem = by_name[missing.name]
 		local place = missing.from > 0 ? (self.header:place(missing.from, missing.to)) : nil
-		-- Old claims explain what is missing, and aren't a fact of their own.
+		-- Claims for other versions only explain what is missing.
 		local count = (counts[missing.name] or 0) + (missing.is_old ? 0 : 1)
 		counts[missing.name] = count
 		if not problem then
@@ -208,7 +208,7 @@ return function(entry, read, platform_name)
 		defines[name] = value
 	end
 	for _, directory in ipairs(entry.directories) do
-		-- Those of the C library, which are others on each platform.
+		-- The C library's headers, which differ between platforms.
 		local before = directory:match("^(.*)LIBC/$")
 		for _, own in ipairs(before and platform.directories or {}) do
 			directories[#directories + 1] = (before or "") .. own

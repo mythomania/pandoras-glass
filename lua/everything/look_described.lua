@@ -1,0 +1,64 @@
+-- What can be in look.json, with what is said of each setting (data.description).
+--
+--   look_described(ids) -> its type. ids: those of the Ways, each of which can look its own way
+local types = require("net.types")
+
+--: local Type = types.Type
+
+local function field(name, type_, about)
+	--: is(name, String); is(type_, Type); is(about, Optional(String))
+	return { name = name, type = type_, is_required = false, about = about }
+end
+--: is_function(field, { String, Type, Optional(String) }, { types.Field })
+local function number(least, most)
+	--: is(least, Number); is(most, Number)
+	return { is = "number", is_whole = false, least = least, most = most }
+end
+--: is_function(number, { Number, Number }, { Type })
+local function record(fields)
+	--: is(fields, List(types.Field))
+	return { is = "record", fields = fields }
+end
+--: is_function(record, { List(types.Field) }, { Type })
+
+return function(ids)
+	--: is(ids, List(String))
+	local color, part, ratio, size = { is = "text", format = "color" }, number(0, 1), number(1, 21), number(0, 4)
+	--: is(color, Type)
+	local partial = record({
+		field("letters", number(0.5, 4), "Text size, relative to normal."),
+		field("space", size, "Spacing, relative to normal."),
+		field("round", size, "Roundness of corners, relative to normal. 0: square."),
+		field("outline", size, "Width of the outline around text, relative to normal. 0: none."),
+		field("opacity", { is = "either", types = { part, record({
+			field("window", part, "Opacity of windows."),
+			field("finder", part, "Opacity of the search window."),
+			field("menu", part, "Opacity of menus."),
+			field("small", part, "Opacity of text previews in folders. Not set: as the window."),
+			field("line", part, "Opacity of lines and borders."),
+		}) } }, "0: fully transparent, 1: opaque. Open it to set windows and menus separately."),
+		field("blur", { is = "boolean" }, "Blur what is behind windows, where the desktop supports it."),
+		field("behind", { is = "text", choices = { "nothing", "color", "checkerboard" } }, "What is behind transparent pictures."),
+		field("colors", record({
+			field("paper", color, "Background."),
+			field("ink", color, "Text."),
+			field("pale", color, "Less important text."),
+			field("line", color, "Lines and borders."),
+			field("accent", color, "Selection and focus."),
+		}), "Colors such as #1d2127."),
+		field("contrast", record({
+			field("plain", ratio, "Text gets an outline below this contrast."),
+			field("blurred", ratio, "The same, where the background is blurred."),
+		}), "When text gets an outline to stay readable."),
+	})
+	local of_types = {} --: is(of_types, List(types.Field))
+	for i, id in ipairs(ids) do of_types[i] = field(id, partial, nil) end
+	return record({
+		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
+		field("all", partial, "Everywhere."),
+		field("light", partial, "Only with the light theme."),
+		field("dark", partial, "Only with the dark theme."),
+		field("types", { is = "record", fields = of_types, others = partial }, "By type of file."),
+		field("things", { is = "record", fields = {}, others = partial }, "By file or folder, with its path as the name."),
+	})
+end

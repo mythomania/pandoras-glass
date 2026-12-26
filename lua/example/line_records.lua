@@ -1,5 +1,5 @@
 -- What web.line has to know of its pages after a start, and which devices are let in, in a program's own store (docs/store.md,
--- section 8).
+-- "A program's own store").
 --
 --   line_records.new(own) -> records, web.line's Records. To be made before anything is changed after a start, as it finds out from the
 --     last change whether the one that a page sent last was still done. So all that is handed out has to be stored in this store, by this

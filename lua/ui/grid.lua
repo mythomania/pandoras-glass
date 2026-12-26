@@ -1256,7 +1256,7 @@ function Grid:key(e)
 		if not e.again then open(active.key, active.column) end
 	elseif not self.o.writes then return false
 	elseif key == "f2" then self:begin(nil)
-	elseif key == "delete" or key == "backspace" then self:empty("emptying")
+	elseif key == "delete" or key == "backspace" then self:empty("clear cells")
 	elseif key == "insert" then self:add_row()
 	elseif e.text and not e.ctrl and key ~= "tab" and key ~= "enter" and key ~= "escape" and not e.text:find("[%z\1-\31\127]") then self:begin(e.text)
 	else return false end
@@ -1344,7 +1344,7 @@ function Grid:say(one)
 	end
 	local name = one.name or "anything"
 	if one.is == "has" then return name .. " isn't empty"
-	elseif one.is == "text has" then return name .. " has “" .. one.text .. "”"
+	elseif one.is == "text has" then return name .. " contains “" .. one.text .. "”"
 	elseif one.is == "text is" then return name .. " is “" .. one.text .. "”"
 	elseif one.is == "is so" then return name .. " is " .. tostring(one.is_so) end
 	local from, to, between = nil, nil, " to "
@@ -1428,7 +1428,7 @@ function Grid:values(told)
 		return results.steps().running
 	end
 	local area = self.areas[#self.areas]
-	if not area then return results.later(self.o.tools, told, results.failed("Nothing is selected.")) end
+	if not area then return results.later(self.o.tools, told, results.failed("nothing is selected")) end
 	local from, to, first, last = bounds(self, area)
 	local steps, out, size = results.steps(), {}, 0
 	--: is(out, List(List(tables.Value)))
@@ -1446,7 +1446,7 @@ function Grid:values(told)
 					out[#out + 1] = own
 				end
 			end
-			if size > MOST_TEXT then return told(results.failed("This is too much to copy.")) end
+			if size > MOST_TEXT then return told(results.failed("the selection is too large to copy")) end
 			if read.value.is_last or not final or (final.at or 0) >= to then return told(results.done(out)) end
 			go({ is = "after", key = final.key })
 		end))
@@ -1503,7 +1503,7 @@ local function writer(self)
 	--: is(self, Grid)
 	local writes = self.o.writes
 	if not writes or not self.can_change then
-		hint(self, writes and (self.o.view_only or "View only.") or "This table can't be changed.")
+		hint(self, writes and (self.o.view_only or "View only.") or "This table is read-only")
 		return nil
 	end
 	return writes
@@ -1542,7 +1542,7 @@ function Grid:begin(text)
 	--: is(text, Optional(String))
 	if not writer(self) then return end
 	local active = self.active
-	if not active then return hint(self, "No cell is selected.") end
+	if not active then return hint(self, "No cell is selected") end
 	local column = self.table.columns[active.column]
 	if not column then return end
 	if column.is_fixed then return hint(self, column.name .. " is calculated and can't be changed") end
@@ -1554,8 +1554,8 @@ function Grid:begin(text)
 				if active.column < first and fixed then row, first = fixed, 1 end
 				local before = tables.given(row.values[active.column - first + 1])
 				local old = tables.typing(before)
-				if row.unsaved and row.unsaved.is == "removed" then self.hint = "This row will be removed"
-				elseif not old then self.hint = "This is no text, so it can't be typed"
+				if row.unsaved and row.unsaved.is == "removed" then self.hint = "This row will be deleted"
+				elseif not old then self.hint = "This value isn't text and can't be edited"
 				else
 					self.areas = { area_of(active, active, false, false) }
 					local typed = { key = active.key, at = active.at, column = active.column, column_shown = column, text = text or old, row = row, first = first, before = before, is_new_text = text ~= nil, problem = nil } --: is(typed, Typed)
@@ -1589,7 +1589,7 @@ function Grid:finish(text, how)
 		end
 		if why then
 			-- Who has gone elsewhere needn't come back for it, but is told.
-			if how == "away" then self.typed = nil hint(self, "“" .. text .. "” isn't there: " .. why) return end
+			if how == "away" then self.typed = nil hint(self, "“" .. text .. "” wasn't entered: " .. why) return end
 			typed.problem = why
 			return tell(self)
 		end
@@ -1621,9 +1621,9 @@ local function gather(self, area, from_column, to_column, most, told)
 			end
 			if #all <= most and final and not is_over then return go({ is = "after", key = final.key }) end
 			self.changing = self.changing - 1
-			if read.is ~= "done" then return hint(self, "These rows can't be read") end
-			if self.table ~= table_ then return hint(self, "The table has changed meanwhile: nothing is done") end
-			if #all > most then return hint(self, "That is too much to change at once") end
+			if read.is ~= "done" then return hint(self, "Can't read these rows") end
+			if self.table ~= table_ then return hint(self, "The table changed in the meantime, so nothing was done") end
+			if #all > most then return hint(self, "Too many cells to change at once") end
 			told(all, following)
 		end)
 	end
@@ -1673,15 +1673,15 @@ local function paste(self, given, values)
 	for _, row in ipairs(given) do wide = max(wide, #row) end
 	if values then high, wide = #values, #(values[1] or {}) end
 	if not area then
-		if #self.lines > 0 or not self.table.adds then return hint(self, "No cell is selected.") end
+		if #self.lines > 0 or not self.table.adds then return hint(self, "No cell is selected") end
 	end
 	local _, _, first, last = 0, 0, 1, 1
 	if area then _, _, first, last = bounds(self, area) end
 	-- What is pasted fills what is chosen, if it goes into that without a rest.
 	local across = (last - first + 1) % wide == 0 and last - first + 1 or wide
 	last = first + across - 1
-	if last > #columns then return hint(self, ("There are only %d columns, so this doesn't fit from here on"):format(#columns)) end
-	if high * across > MOST_CELLS then return hint(self, "That is too much to change at once") end
+	if last > #columns then return hint(self, ("Can't paste here: the table has only %d columns"):format(#columns)) end
+	if high * across > MOST_CELLS then return hint(self, "Too many cells to change at once") end
 	-- What comes where, or why it can't.
 	local function meant(row, index, before)
 		--: is(row, Number); is(index, Number); is(before, tables.Value)
@@ -1710,13 +1710,13 @@ local function paste(self, given, values)
 			if not row then for index = 1, first - 1 do own[index] = tables.NOTHING end end
 			for index = first, last do
 				local value, why = meant(i, index, row and tables.given(row.values[index - first + 1]) or tables.NOTHING)
-				if value == nil then return hint(self, "Nothing is pasted: " .. (why or "")) end
+				if value == nil then return hint(self, "Can't paste: " .. (why or "")) end
 				if row then puts[#puts + 1] = { row = row, first = first, column = index, value = value } else own[index] = value end
 			end
 			if not row then added[#added + 1] = own end
 		end
-		if #added > 0 and not self.table.adds then return hint(self, ("There are only %d rows from here on, and no more can be added"):format(#rows)) end
-		local _, why = writes.set("pasting", puts, added)
+		if #added > 0 and not self.table.adds then return hint(self, ("Can't paste here: only %d rows are left, and rows can't be added"):format(#rows)) end
+		local _, why = writes.set("paste", puts, added)
 		if area and not why then
 			local begins, final = area.from.at <= area.to.at and area.from or area.to, rows[min(count, #rows)]
 			if final then self.areas = { area_of({ key = begins.key, at = begins.at, number = begins.number, column = first }, { key = final.key, at = final.at or 0, number = final.number, column = last }, false, false) } end
@@ -1731,7 +1731,7 @@ local function paste(self, given, values)
 		self.changing = self.changing + 1
 		read_rows(self.table, { conditions = self.conditions, order = self.order, place = area.is_columns and { is = "first" } or { is = "from", key = begins.key }, count = high, from_column = first, to_column = last }, function(read)
 			self.changing = self.changing - 1
-			if read.is ~= "done" then return hint(self, "These rows can't be read") end
+			if read.is ~= "done" then return hint(self, "Can't read these rows") end
 			put(read.value.rows, high)
 		end)
 	end
@@ -1770,10 +1770,10 @@ end
 function Grid:add_row()
 	local writes, active = writer(self), self.active
 	if not writes then return end
-	if not self.table.adds then return hint(self, "Rows can't be added here") end
+	if not self.table.adds then return hint(self, "Rows can't be added to this table") end
 	local index = index_of(self, active)
 	local line = index and self.lines[index]
-	local keys, why = writes.add("adding a row", line and line.row or nil, { {} })
+	local keys, why = writes.add("add row", line and line.row or nil, { {} })
 	local key = keys and keys[1]
 	if not key then return hint(self, why) end
 	self:go_to(key, 1)
@@ -1784,7 +1784,7 @@ function Grid:remove_rows()
 	local writes, area = writer(self), self.areas[#self.areas]
 	if not writes or not area then return end
 	gather(self, area, 1, #self.table.columns, 10000, function(rows, next_key)
-		local _, why = writes.remove(#rows == 1 and "removing a row" or "removing rows", rows, next_key)
+		local _, why = writes.remove(#rows == 1 and "delete row" or "delete rows", rows, next_key)
 		hint(self, why)
 	end)
 end
@@ -1814,7 +1814,7 @@ local function seek(self, by)
 				if self.sought ~= wanted then return done() end
 				local rows, from = {}, 0
 				--: is(rows, List(tables.Row))
-				if told.is == "done" then rows, from = told.value.rows, told.value.from else self.trouble = "it couldn't be looked for" end
+				if told.is == "done" then rows, from = told.value.rows, told.value.from else self.trouble = "the search failed" end
 				local row = rows[by < 0 and #rows or 1]
 				if not row then
 					if told.is == "done" and not is_around then return ask_for({ is = by < 0 and "last" or "first" }, true) end

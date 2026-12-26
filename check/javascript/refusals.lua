@@ -1,188 +1,188 @@
--- What code that runs in a page can't do, and what to write instead. Each gives a message and a help.
--- The words are for somebody who writes Lua and doesn't know the compiler.
+-- The compile errors for Lua constructs that can't run in a page. Each function returns a message and a help text.
+-- They are for readers who know Lua but not the compiler.
 local refusals = {}
 
-local ON_COMPUTER = "or do it on the computer, not in the page"
+local ON_COMPUTER = "or move this code to the computer side"
 
 function refusals.text_length()
-	return "the length of a text differs between Lua and JavaScript",
-		"compare with \"\" to see whether it is empty, " .. ON_COMPUTER
+	return "string lengths differ between Lua and JavaScript",
+		"to test for an empty string, compare with \"\", " .. ON_COMPUTER
 end
 local TEXT = {
-	sub = "texts.starts(text, beginning) tells how it begins",
-	lower = "texts.fold(text) does it for A to Z, on both sides",
-	upper = "texts.fold(text) gives small letters, on both sides",
-	rep = "texts.repeats(text, part) tells whether it is part again and again; a number written there works too",
+	sub = "to test how a string starts, use texts.starts(text, beginning)",
+	lower = "to ignore the case of A to Z, use texts.fold(text) on both sides",
+	upper = "to ignore the case of A to Z, use texts.fold(text) on both sides; it returns lowercase",
+	rep = "to test whether a string is a repeated part, use texts.repeats(text, part); a constant count also works",
 }
 function refusals.text_function(name)
-	return "string." .. name .. " counts bytes, and JavaScript doesn't", (TEXT[name] and TEXT[name] or "use unicode/texts") .. ", "
+	return "string." .. name .. " counts bytes, but JavaScript strings don't", (TEXT[name] and TEXT[name] or "use unicode/texts") .. ", "
 		.. ON_COMPUTER
 end
 function refusals.text_position()
-	return "a position in a text differs between Lua and JavaScript",
-		"use only whether it is found, as in: if text:find(pattern) then"
+	return "string positions differ between Lua and JavaScript",
+		"use only whether there is a match: if text:find(pattern) then"
 end
 function refusals.pattern(why)
-	return "JavaScript has no pattern with " .. why, "write another pattern, " .. ON_COMPUTER
+	return "unsupported in patterns: " .. why, "use a different pattern, " .. ON_COMPUTER
 end
 function refusals.computed_pattern()
-	return "a pattern has to be written in the call", "for a text to look for: text:find(part, 1, true)"
+	return "the pattern must be a string literal in the call", "to search for plain text, use text:find(part, 1, true)"
 end
 function refusals.captures()
-	return "the pattern has fewer '(...)' than this loop takes", "write '(...)' around each part that is wanted"
+	return "the pattern has fewer captures than the loop has variables", "put '(...)' around each part that you need"
 end
 function refusals.replacement()
-	return "'gsub' with this replacement", "write the replacement as a text in the call"
+	return "unsupported replacement in 'gsub'", "use a string literal as the replacement"
 end
 function refusals.count_of_gsub()
-	return "'gsub' gives a second value here", "put parentheses around it: (text:gsub(pattern, replacement))"
+	return "'gsub' returns a second value here", "add parentheses to keep only the first: (text:gsub(pattern, replacement))"
 end
 function refusals.format(what)
-	return "the format '" .. what .. "'", "%d, %02d and %s work"
+	return "unsupported format '" .. what .. "'", "use %d, %02d or %s"
 end
 function refusals.to_text()
-	return "this can be a table or a function, or it isn't known what it is", "write what is meant, or its type: --: is(name, String)"
+	return "this value may be a table or a function, or its type is unknown", "convert it explicitly, or declare its type: --: is(name, String)"
 end
 
 function refusals.unknown_order()
-	return "it isn't known whether these are numbers or texts", "write their type: --: is(name, String)"
+	return "can't tell whether this compares numbers or strings", "declare their type: --: is(name, String)"
 end
 function refusals.read_late(name)
-	return "what is called after '" .. name .. "' changes it, and Lua doesn't say which value counts",
-		"put the call or '" .. name .. "' into a local first"
+	return "a function called after '" .. name .. "' is read changes it, and Lua doesn't define which value is used",
+		"store the result of the call or '" .. name .. "' in a local first"
 end
 function refusals.changed_length(name)
-	return "what is called here may change how long '" .. name .. "' is, and give nil", "put it into a local first: local item = f()"
+	return "the function called here may change the length of '" .. name .. "' and return nil", "store the result in a local first: local item = f()"
 end
 function refusals.added_in_loop(name)
-	return "what is added to '" .. name .. "' while 'pairs' goes through it may come up in the loop or not",
-		"collect it in another table, and add it after the loop"
+	return "adding to '" .. name .. "' while 'pairs' iterates over it: the loop may or may not visit the new item",
+		"collect new items in another table and add them after the loop"
 end
 function refusals.unknown_results()
-	return "it isn't known how many values this function gives", "write its type: --: is(name, Function({}, { String }))"
+	return "the number of values that this function returns is unknown", "declare its type: --: is(name, Function({}, { String }))"
 end
 function refusals.unknown_table()
-	return "it isn't known what kind of table this is", "write its type: --: is(name, List(String))"
+	return "can't tell what kind of table this is", "declare its type: --: is(name, List(String))"
 end
 function refusals.keyed_list()
-	return "a table with keys where a list is meant", "for a table with keys write its type: --: is(name, Map(Number, String))"
+	return "a table with keys is used as a list", "if it should have keys, declare its type: --: is(name, Map(Number, String))"
 end
 function refusals.without_key()
-	return "an item without a key where a table with keys is meant", "write its key: { [1] = value }"
+	return "an item without a key in a table with keys", "add its key: { [1] = value }"
 end
 function refusals.two_tables()
-	return "a table that is a list and has names, too", "make it two tables"
+	return "a table with both list items and named fields", "split it into two tables"
 end
 function refusals.twice(op)
-	return "this value is needed twice in JavaScript, to test it and to give it", "put it in a local before this line, and write '" .. op
-		.. "' with that"
+	return "JavaScript would have to evaluate this expression twice", "store it in a local before this line and use the local with '" .. op
+		.. "'"
 end
 function refusals.item_twice()
-	return "this item was tested or set further up, and is read again",
-		"put the value in a local before that, and test and use the local: local item = list[i]"
+	return "this item was already tested or set, and is read again here",
+		"store it in a local first, and test and use the local: local item = list[i]"
 end
 
 function refusals.gap()
-	return "nil in the middle of a list", "table.remove(list, i) takes an item out"
+	return "nil inside a list", "to remove an item, use table.remove(list, i)"
 end
 function refusals.maybe_apart()
-	return "this may be past the end of the list, and leave a gap",
-		"add at the end: list[#list + 1] = value; or, if it has gaps: --: is(name, Map(Number, String))"
+	return "this index may be past the end of the list, which would leave a gap",
+		"to append, use list[#list + 1] = value; if gaps are intended, declare the type: --: is(name, Map(Number, String))"
 end
 function refusals.maybe_gap()
-	return "this may put nil into a list", "test the value first"
+	return "this may store nil in a list", "check the value for nil first"
 end
 function refusals.iterator()
-	return "a loop over something else than 'ipairs', 'pairs' and 'gmatch'", "collect the items in a list first"
+	return "only 'ipairs', 'pairs' and 'gmatch' are supported in 'for ... in' loops", "collect the items in a list first"
 end
 function refusals.step()
-	return "the step of this loop isn't a number that is written there", "use 'while'"
+	return "the step of a 'for' loop must be a number literal", "use 'while'"
 end
 
 function refusals.class_inside()
-	return "a class in a function", "write it at the top of the file"
+	return "a class defined inside a function", "define it at the top level of the file"
 end
 function refusals.class_field(name)
-	return "a field of the class itself", "use a local of the file for '" .. name .. "'"
+	return "a field on the class itself", "use a local variable of the file for '" .. name .. "'"
 end
 function refusals.only_nil(name)
-	return "it isn't known what the field '" .. name .. "' can hold besides nil", "write its type: local " .. name
+	return "the type of the field '" .. name .. "' is unknown, because it's only set to nil", "declare its type: local " .. name
 		.. " = nil --: is(" .. name .. ", Optional(Number)), and { " .. name .. " = " .. name .. " }"
 end
 function refusals.method_value(name)
-	return "a method without its object", "write a function around it, with the parameters it has: function() return object:" .. name .. "() end"
+	return "a method used as a value without its object", "wrap it in a function with the same parameters: function() return object:" .. name .. "() end"
 end
 function refusals.self_set()
-	return "'self' is assigned", "use a local with another name"
+	return "assignment to 'self'", "use a local with another name"
 end
 function refusals.constructor_value()
-	return "a function that makes objects, as a value", "write a function around it"
+	return "a constructor used as a value", "wrap it in a function"
 end
 function refusals.class_function(name)
-	return "'" .. name .. "' of the class, read from an object of it", "write the class itself: Class." .. name
+	return "'" .. name .. "' belongs to the class, but is read from an instance", "read it from the class: Class." .. name
 end
 function refusals.method_call(name)
-	return "'" .. name .. "' is called with ':', and isn't surely a function that is written so", "write it as object." .. name .. "(object, ...)"
+	return "'" .. name .. "' is called with ':', but may not be a method", "pass the object explicitly: object." .. name .. "(object, ...)"
 end
 function refusals.module_value()
-	return "a module as a value", "use its fields: module.name"
+	return "a module used as a value", "use its fields: module.name"
 end
 function refusals.module_field()
-	return "a field of a module that is set anywhere but at the top of its file, once", "use a local of the file"
+	return "a module field may only be set once, at the top level of its file", "use a local variable of the file"
 end
 function refusals.begun_filled(name)
-	return "a module or class that doesn't begin as {}", "begin with 'local " .. name .. " = {}' and assign each field after it"
+	return "a module or class must start as an empty table", "start with 'local " .. name .. " = {}' and assign each field after it"
 end
 function refusals.module_result()
-	return "a file that returns something else than a table, a class or a function", "end the file with: return M"
+	return "a file must return a table, a class or a function", "end the file with: return M"
 end
 function refusals.define_here()
-	return "a function that is defined as a field here", "write it in the table: { name = function() ... end }"
+	return "a function can't be defined as a field here", "define it in the table constructor: { name = function() ... end }"
 end
 function refusals.require_here()
-	return "'require' in the middle of the code", "write it at the top: local name = require(\"name\")"
+	return "'require' must be at the top of the file", "move it there: local name = require(\"name\")"
 end
 
 function refusals.endless(name)
-	return "functions that call each other in a circle, by way of '" .. name .. "'. After some thousand calls JavaScript gives up", "write a loop"
+	return "mutually recursive tail calls through '" .. name .. "' would overflow the JavaScript stack after some thousand calls", "use a loop"
 end
 function refusals.captured_parameter(name)
-	return "this function calls itself as the last thing it does, and a function in it uses '" .. name .. "'", "write a loop"
+	return "this function has a tail call to itself, and an inner function captures its parameter '" .. name .. "'", "use a loop"
 end
 
 function refusals.stale(name)
-	return "TypeScript doesn't see that what is called before it can change '" .. name .. "'",
-		"make two statements of it, the second with 'local now = " .. name .. "'"
+	return "TypeScript doesn't recognize that an earlier call can change '" .. name .. "'",
+		"split this into two statements, and start the second with 'local now = " .. name .. "'"
 end
 function refusals.error_level()
-	return "'error' without 0 puts the line of the Lua file into the message", "write error(message, 0)"
+	return "'error' without level 0 adds the Lua file and line to the message", "use error(message, 0)"
 end
 function refusals.assert_message()
-	return "a message of 'assert' that calls something", "test it with 'if', and call error(message, 0)"
+	return "the message of 'assert' contains a function call", "test with 'if' and call error(message, 0)"
 end
 local LIBRARY = {
-	tonumber = "keep the number itself where the text comes from, " .. ON_COMPUTER,
-	type = "compare it directly: type(x) == \"string\"",
-	next = "write next(map) == nil",
-	unpack = "put it last in a call: f(unpack(list))",
+	tonumber = "keep the number where the string is created, " .. ON_COMPUTER,
+	type = "compare the result directly: type(x) == \"string\"",
+	next = "only next(map) == nil is supported",
+	unpack = "use it only as the last argument of a call: f(unpack(list))",
 }
 function refusals.library(name)
-	return "'" .. name .. "' isn't there in a page", LIBRARY[name] or "hand in what does it, as another parameter"
+	return "'" .. name .. "' isn't available in a page", LIBRARY[name] or "pass in a function that does this as a parameter"
 end
 function refusals.library_value(name)
-	return "'" .. name .. "' as a value", "write a function around it"
+	return "the library function '" .. name .. "' used as a value", "wrap it in a function"
 end
 
 function refusals.syntax(what)
-	return what .. " isn't there in code for a page", ({ ["goto"] = "use a loop, or a function with 'return'",
-		["'...'"] = "take a list", ["a number with LL, ULL or i"] = "use an ordinary number",
-		["'?.'"] = "use 'and'" })[what] or "write it another way"
+	return what .. " isn't supported in a page", ({ ["goto"] = "use a loop, or a function with 'return'",
+		["'...'"] = "take a list as a parameter", ["a number with LL, ULL or i"] = "use an ordinary number",
+		["'?.'"] = "use 'and'" })[what] or "rewrite it without this"
 end
 function refusals.bytes()
-	return "a text with bytes that are no letters", "write it as \"\\u{...}\", or keep it on the computer"
+	return "a string that isn't valid UTF-8", "write characters as \"\\u{...}\", or keep the string on the computer side"
 end
 function refusals.inner(what)
-	return "the compiler failed here: " .. what, "this is a mistake in the compiler; tell whoever looks after check/javascript"
+	return "internal compiler error: " .. what, "this is a bug in check/javascript; please report it"
 end
 
 return refusals

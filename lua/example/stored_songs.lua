@@ -1,4 +1,4 @@
--- Songs, for the examples: things in the program's own store (example.own; docs/store.md, section 8). Nothing here knows of a UI. Any
+-- Songs, for the examples: things in the program's own store (example.own; docs/store.md, "A program's own store"). Nothing here knows of a UI. Any
 -- number of them can show the same songs.
 --
 --   stored_songs.new(own, count) -> songs. count: so many are invented and brought in, by songs:work, if they aren't there yet

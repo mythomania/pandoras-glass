@@ -56,7 +56,6 @@
 -- it was.
 local files = require("files.on_disk")
 local memories = require("bind.memory")
-local lock = require("locked.lock")
 local message = require("locked.message")
 local processes = require("locked.process")
 local raster = require("draw.raster")
@@ -69,7 +68,7 @@ local styled = require("film.styled")
 local START_MS, STEP_MS, MOST_MS, INDEX_MS = 20000, 20000, 120000, 600000
 -- What a process may have: addresses, and shared memory. Pictures of 3840x2160 with 10 bits and four threads take 1 GB.
 local LIMITS = { memory = 3 * 2 ^ 30, file = 2 ^ 28 }
---: is(LIMITS, lock.Limits)
+--: is(LIMITS, processes.Limits)
 -- The most bytes that all texts of a film may have, and the most problems that are kept.
 local MOST_TEXT, MOST_PROBLEMS = 2 ^ 24, 100
 -- How many colors a picture of the subtitles has. For how long this side makes their pixels until the program can do something else (ms).

@@ -65,7 +65,7 @@ local function called(verb, things)
 	--: is(verb, String)
 	--: is(things, List(Thing))
 	local first = things[1]
-	return verb .. " " .. (first and #things == 1 and "“" .. first.name .. "”" or #things .. " things")
+	return verb .. " " .. (first and #things == 1 and "“" .. first.name .. "”" or #things .. " items")
 end
 --: is_function(called, { String, List(Thing) }, { String })
 M.called = called
@@ -116,7 +116,7 @@ function M.new(o)
 	-- Why something couldn't come to be there: said by what is seen, as the system only has a sentence of its own for it. Nothing is ever written over (rename_to_free).
 	local function why_not(folder_at, name, why, told)
 		--: is(folder_at, String); is(name, String); is(why, String); is(told, Told)
-		reach.find(thing.in_folder(reach, folder_at, name), function(there) told(there.is == "done" and "There is something else called “" .. name .. "” by now." or why) end)
+		reach.find(thing.in_folder(reach, folder_at, name), function(there) told(there.is == "done" and "“" .. name .. "” already exists." or why) end)
 	end
 	--: is_function(why_not, { String, String, String, Told }, {})
 
@@ -127,7 +127,7 @@ function M.new(o)
 		reach.find(at, function(found)
 			if found.is ~= "done" then return told(nil, results.why(found)) end
 			local one = thing.read(types, found.value.type, found.value.value)
-			if not one then return told(nil, "It's nothing that is known here.") end
+			if not one then return told(nil, "This type of item isn't supported.") end
 			one.at, one.seen = thing.place(at), found.value.at
 			told(one, "")
 		end)
@@ -144,8 +144,8 @@ function M.new(o)
 				-- Nothing is known of what can't be looked at now, such as while there is no connection.
 				if found.is ~= "done" and found.is ~= "failed" then return told(why) end
 				o.another(at)
-				told(found.is == "done" and "“" .. name .. "” was changed or replaced by something else in the meantime, so nothing was done with it. What you see now is what is there."
-					or "“" .. name .. "” isn't there any more.")
+				told(found.is == "done" and "“" .. name .. "” was changed or replaced in the meantime, so nothing was done. The current version is shown now."
+					or "“" .. name .. "” no longer exists.")
 			end)
 		end)
 	end
@@ -164,11 +164,11 @@ function M.new(o)
 		--: is(folder_at, String); is(name, String); is(told_by, Optional(String)); is(is_own, Boolean)
 		--: is(told, Function({ Optional(String), String }, {}))
 		look(thing.in_folder(reach, folder_at, name), function(one, _)
-			if not one then return told(nil, "“" .. name .. "” isn't there any more.") end
+			if not one then return told(nil, "“" .. name .. "” no longer exists.") end
 			local now = thing.told_by(one)
 			if told_by and now and now ~= told_by then
-				if thing.part(types, one, "folders.folder.Folder") then return told(nil, "“" .. name .. "” is another folder by now.") end
-				if is_own then return told(nil, "“" .. name .. "” was changed since. It can still be moved to the trash by itself.") end
+				if thing.part(types, one, "folders.folder.Folder") then return told(nil, "“" .. name .. "” was replaced by another folder.") end
+				if is_own then return told(nil, "“" .. name .. "” was changed in the meantime. To remove it, move it to the trash.") end
 			end
 			told(one.seen, "")
 		end)
@@ -223,7 +223,7 @@ function M.new(o)
 		--: is(told, Function({ Optional(Step), String }, {}))
 		local at = thing.in_folder(reach, folder_at, name)
 		local path = o.path_of(at)
-		if not path then return told(nil, "Only what is in a folder of this computer can go to the trash.") end
+		if not path then return told(nil, "Only files and folders on this computer can be moved to the trash.") end
 		local function fail(why)
 			--: is(why, String)
 			why_with(seen, name, why, function(trouble) told(nil, trouble or why) end)
@@ -345,7 +345,7 @@ function M.new(o)
 			local one = all[i]
 			if not one then return done(nil) end
 			local folder_at, name = thing.place_of(one.at)
-			if not folder_at or not name then return done("Only what is in a folder can be removed.") end
+			if not folder_at or not name then return done("Only items in a folder can be moved to the trash.") end
 			throw_away(one.seen, folder_at, name, function(step, why)
 				if not step then return done(why) end
 				steps[#steps + 1], moved[#moved + 1] = step, one
@@ -383,7 +383,7 @@ function M.new(o)
 			end)
 		end, forth = function(told)
 			if gone then return gone.back(told) end
-			told("It isn't there any more.")
+			told("It no longer exists.")
 		end }
 	end
 	--: is_function(added, { String, String, List(String), List(String), Optional(Change) }, { Change })
@@ -411,10 +411,10 @@ function M.new(o)
 		in_turn(#all, function(i, done)
 			local one = all[i]
 			local file = one and thing.part(types, one, "files.file.File")
-			if not one or not file then return done((one and one.name or "") .. ": only files can be copied yet.") end
+			if not one or not file then return done((one and one.name or "") .. ": copying folders isn't supported yet.") end
 			reach.call(file.at, "read", nil, function(read)
 				local content = read.is == "done" and read.value.value or nil
-				if type(content) ~= "string" then return done(one.name .. ": it can't be read.") end
+				if type(content) ~= "string" then return done(one.name .. ": can't read the file.") end
 				add(one.name, content, folder_at, function(change, why, at)
 					if not change then return done(why) end
 					local _, name = thing.place_of(at)
@@ -433,7 +433,7 @@ function M.new(o)
 		--: is(at, String); is(content, String)
 		--: is(told, Told)
 		local path = o.path_of(at)
-		if not path then return told("Only what is in a folder of this computer can go to the trash.") end
+		if not path then return told("Only files and folders on this computer can be moved to the trash.") end
 		o.trash.add(path, content, told)
 	end
 	--: is_function(put_in_trash, { String, String, Told }, {})
@@ -488,7 +488,7 @@ function M.new(o)
 
 	local function new_folder(at, name, told_by)
 		--: is(at, String); is(name, String); is(told_by, Optional(String))
-		return { text = "new folder “" .. name .. "”", brought = function(is_forth) return is_forth and all_in(at, { name }) or {} end, kept = function() return object({ is = "new folder", at = at, name = name, told_by = told_by }) end, back = function(told)
+		return { text = "create folder “" .. name .. "”", brought = function(is_forth) return is_forth and all_in(at, { name }) or {} end, kept = function() return object({ is = "new folder", at = at, name = name, told_by = told_by }) end, back = function(told)
 			local own = thing.in_folder(reach, at, name)
 			find_again(at, name, told_by, true, function(seen, trouble)
 				if not seen then return told(trouble) end
@@ -496,7 +496,7 @@ function M.new(o)
 					o.changed(at)
 					if result.is == "done" then return told(nil) end
 					thing.list(reach, types, own, function(all)
-						if all and #all > 0 then return told("There is something in it.") end
+						if all and #all > 0 then return told("The folder isn't empty.") end
 						why_with(seen, name, results.why(result), function(why) told(why) end)
 					end)
 				end)

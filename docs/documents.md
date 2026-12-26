@@ -222,7 +222,7 @@ only told if no text that it is about has changed since. That of Lua says nothin
 
 ## Data files, and settings
 
-**JSON is built** (also with comments, and with one value on each line), up to 4 MB; YAML, TOML and all else here is designed. What differs from the design is said at the first step below. CSV is a table, and any of them as text is the text control. **[T]** tried here, on a Ryzen 9 9900X while other work ran; **[R]** read in the
+**Built, up to 4 MB: JSON** (also with comments, and with one value on each line), **YAML, TOML, INI, `.env`, `.desktop`,** units of systemd and `.properties`, **and the look as settings.** All else here is designed. What differs from the design is said at the steps below. CSV is a table, and any of them as text is the text control. **[T]** tried here, on a Ryzen 9 9900X while other work ran; **[R]** read in the
 source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
 
 That settings are data with a description of what is allowed, and so need no editor of their own, is an LLM's conclusion. The user hasn't confirmed it.
@@ -233,7 +233,7 @@ That settings are data with a description of what is allowed, and so need no edi
 where they are in the file, pale. A list of records is a table (`ui/grid.lua`). "Show as text" and "Show as structure" (Ctrl+T) change to the other in the same window, at the same entry. Both can also be open side by side.
 
 **While it's edited** ("Edit", as everywhere), each value is changed in its place, by what it is: yes or no by a press, one of several by picking, a number, a text or a color by typing. What is typed stays the kind that it was, if it can be read
-as that; "Make the value a text" and "a number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as JSON, YAML or TOML and written as this file writes it.
+as that; "Change to text" and "Change to number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as this file's language, else as JSON, YAML or TOML, and written as this file writes it; into INI and its like only what is written so.
 
 | key | |
 |---|---|
@@ -248,7 +248,7 @@ as that; "Make the value a text" and "a number" change the kind. Entries are add
 F2, Enter, Delete and copying are the tree's as long as it has the keys, and not the window's: Delete would otherwise put the file in the trash (`Input:uses`). While it's only looked at, they say so. Where one is, `services.web.ports[0]`, stands above and can be copied. A screen reader hears name, value, kind, level, which of how many, what is
 wrong and the explanation.
 
-**With a description,** what isn't set is there as well, pale, with what holds then; typing into it sets it. An explanation shows at the entry one is on. What is wrong or missing is marked at its place, and "Next problem" goes there.
+**With a description,** what isn't set is there as well, pale, with what holds then; typing into it sets it. An explanation shows at the entry one is on. What is wrong or missing is marked at its place, and "Next error" goes there.
 
 **Changing many:** "All like this one" at a value makes a path with a star, `services.*.image`. Conditions narrow it, such as `replicas` from 3 on. Then what to do: set, add beside, rename, replace a part of the text, remove. A list shows each place
 with what is there and what will be there; each can be left out. It's the same form and the same view as for all edits that aren't made yet, such as renaming in many files; who works on the text control designs it. Doing it is one step of undo. Conditions are those of finding (`finding.property`), each entry being a property by its path from the item, so there's no second way to look for
@@ -259,25 +259,18 @@ things. Typed, it's written as JSONPath (RFC 9535), as far as that says the same
 **The text is the only truth.** The structure is read from it, and what is done in the structure becomes an edit of the text, with several parts if need be (`text.edit`). So one undo, one Ctrl+S, what is kept over a new start, and what happens if
 somebody else has changed the file come from the text, and nothing here writes a file. It's also why all that isn't changed stays byte by byte: nothing ever writes the whole file from values.
 
-**A language** (`lua/data/json.lua`, `yaml.lua`, `toml.lua`) knows how it's written, and nothing else does:
-
-```lua
--- Entry: name, kind, where it, its name and its value are, its comments, how many are in it. A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 are compared by their digits.
-list(at, from, count)        -- some of the entries in the one at this place
-around(byte)                 -- the path to what is there
-problems(from, to)           -- what can't be read, at its place
-write(changes)               -- the parts of an edit, and what is lost by it; or nil and why
-```
+**A language** (`data/language.lua` has the interface; `json.lua`, `yaml.lua`, `toml.lua`, `ini.lua`) knows how it's written, and nothing else does; `data/languages.lua` knows which one a file is in, by its name. A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 stay as they are.
+JSON is read where it's looked at. The others are read whole, into a tree that `data/tree.lua` compares before and after each edit.
 
 - **A new or changed value is written as its neighbors are:** quotes, spaces, one line or several, a comma after the last. If there are none, as the rest of the file.
 - **The result is read again before it counts,** and has to say what was meant and leave all else as it was (as `documents.source` does). If it doesn't, nothing is done, and the reason is said.
-- **What can't be kept is said by the action, before:** "Remove `port` and the comment behind it". A value that stands for another (`*name`) asks: change it for all three that use it, or only here, which writes it out. TOML has no null: it's refused where
+- **What goes along is said by the action:** "Delete “port” and its comment". Typing into a value that stands for another (`*name`) says that it's replaced here only; the one that others use says in how many places, and can't be removed. TOML has no null: it's refused where
   it's typed or pasted.
 - **YAML is read as 1.2,** so `no` is a text. Readers of 1.1 take it for false and `22:22` for 1342 ([R](https://ruuda.nl/2023/the-yaml-document-from-hell)), and a file doesn't say who will read it. So a new text that either would take for something else
   gets quotes, and one that is there already is marked as a doubt.
 - **A mistake** takes only the entry that it's in, which shows its source and can be typed right there. All else can be used. A bracket or a quote that is missing can reach to the end of the file; then it's shown at the one that was never closed.
 
-**One reader of YAML instead of three.** `net/yaml.lua` gives values without places, and makes 1 of `1.0` and 1.2345678901234567e+19 of `12345678901234567890` [T]. `kernel/yaml.lua` joins the lines of a text after `|` into one, and of a key that is
+**One reader of YAML instead of three** (`data/yaml_read.lua`). Before, `net/yaml.lua` gave values without places, and makes 1 of `1.0` and 1.2345678901234567e+19 of `12345678901234567890` [T]. `kernel/yaml.lua` joins the lines of a text after `|` into one, and of a key that is
 there twice it takes the second [T]. `notes/front.lua` looks for lines by itself. The new one knows places and sources; it gives the first two their values and the third its places. `web/json.lua` stays: it's for what comes from strangers, and refuses on
 purpose.
 
@@ -309,14 +302,13 @@ beside the type, and the default is what ships.
 
 ### Settings
 
-**The program's own** are `look.json` with a description. "Change the look" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
+**The program's own** are `look.json` with a description (`everything/look_described.lua`). "Appearance settings…" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
 
-- **Tried at once, and not written:** as long as something is in the text that isn't in the file, the program goes by the text. A value that isn't allowed is marked, and what held before stays for that one; the rest holds. Today one unknown name makes the
-  whole file count for nothing.
-- **Written once,** on Ctrl+S. Actions such as "More see-through" change the same text by path. Today each writes the file, anew from its values, so a person's own order and lines are gone.
-- **What somebody else writes meanwhile isn't lost:** both sets of changes are joined by path. Only where both changed the same setting, both values are shown and one is chosen. It's the same for any data file; for other texts, `documents.joining` can do it by words and lines.
-- **If the file can't be written,** it says so before one begins, and where the file comes from. What is tried holds anyway, and "Copy what is changed" gives the lines to put in. A link that leads to a file that can be written is written there; today every link is
-  refused.
+- **Tried at once, and not written:** as long as something is in the text that isn't in the file, the program goes by the text. A value that isn't allowed is marked, and what held before stays for that one; the rest holds.
+- **Written once,** on Ctrl+S or when the settings are closed. Actions such as "Make window more transparent" change the same text by path, which is written 3 seconds after the last one, or when the program ends. Until then it's kept with
+  the state that brings windows back.
+- **What somebody else writes meanwhile isn't lost:** both sets of changes are joined by path (`data/setting.lua`). Only where both changed the same setting, both values are shown and one version is chosen; if no window shows the file, what was changed here stays, and that is said. It's the same for any data file; for other texts, `documents.joining` can do it by words and lines.
+- **If the file can't be written,** it says so before one begins, and where the file comes from. What is tried holds anyway, and "Copy changes as JSON" gives the lines to put in. A link that leads to a file that can be written is written there.
 
 **Of other programs** (`settings.setting`: git, GSettings, sysctl) it's the same structure over another source: names and values, what is allowed, and for each where it comes from, what counts more, and when it takes effect. They can't be tried without
 writing them, as only their program can apply them. So changes wait for Ctrl+S, which shows what will be set where. Many settings of programs are just data files, and need nothing but a description. What NixOS, Ansible and OpenTofu make real
@@ -347,9 +339,9 @@ its name. *Not tried.*
 
 1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
    3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked (0.5 s for 2.6 MB), else after each change. Comments
-   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. *Missing:* which view comes first is the structure, and what was chosen is kept with the window; the setting for all, a type or a function of the file's size isn't there yet.
-2. **The look as settings:** its description, trying, writing once, joining, the file that can't be written.
-3. **YAML and TOML,** and the three readers become one.
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. Which view comes first is a function of the file's name and size, handed to `ways/data.lua`; it says the tree for all. *Missing:* the setting for it.
+2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
+3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
 4. **Descriptions** for any file, in structure and text. **Lists as tables,** once the grid edits.
 5. **Changing many.** Then **large files,** with the tree of the text. Then **settings of other programs.** Then **the page.**
 
@@ -359,7 +351,7 @@ and one open text for each file; the part for step 1 is taken out of `ways/text.
 
 ### What depends on the user
 
-It would do what stands first. Only 1 to 3 matter before the second step is done.
+The first and the third are answered: as built, and by hand.
 
 1. **When is `look.json` written?** Only on Ctrl+S, as every other file; until then what was changed holds, also after a new start, and it's said that it isn't in the file. Or by itself once the settings are closed, and for an action like "More see-through"
    when the program ends?
@@ -406,7 +398,7 @@ with each edit.
 
 ### How it's broken into lines
 
-**Only what is in sight, and a screen more on each side.** All else is a stretch with a guessed height, in a tree of heights. What is seen holds on to its first line, as lists do (ui.md, "Scrolling without a jump"), so nothing moves when a
+**Only what is in sight, and a screen more on each side.** All else is a stretch with a guessed height, in a tree of heights. What is seen holds on to its first line, as lists do (ui.md, "Layout"), so nothing moves when a
 guess turns out wrong; only the thumb of the scroll bar does. Where lines aren't wrapped and have one height, nothing is guessed. What is far away is forgotten again.
 
 **A paragraph of more than 8 KB is laid out in pieces,** cut where a line may break. In a wrapped text one line in about a hundred may end early there, and what is written from right to left is only put in order within a piece.

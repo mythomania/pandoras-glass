@@ -916,7 +916,7 @@ local function cells_of(self)
 		--: is(box, Optional(controls.Box))
 		if unsaved then
 			local other = unsaved.others[column]
-			if other ~= nil then text = text .. ", somebody else has written: " .. tables.text(other) elseif unsaved.is == "removed" then text = text .. ", this row will be removed" end
+			if other ~= nil then text = text .. ", changed elsewhere to: " .. tables.text(other) elseif unsaved.is == "removed" then text = text .. ", this row will be deleted" end
 		end
 		local seen, m = self.seen, self.measures
 		for _, region in ipairs(seen and self.regions or {}) do
@@ -1022,7 +1022,7 @@ local function is_of(self)
 	end, point = function(p) return point(self, p) end, copy = function(cut)
 		local text = self.grid:copied()
 		-- Nothing goes that isn't on the clipboard.
-		if cut and (text or not self.grid.can_change) then self.grid:empty("cutting") end
+		if cut and (text or not self.grid.can_change) then self.grid:empty("cut") end
 		return text
 	end, paste = function(text) self.grid:paste(text) end, offers = function(cut) return offered_of(self, cut) end, takes = function(given)
 		if not given.types[copied.OWN] then return selections.read_text(given, function(text)
@@ -1069,7 +1069,7 @@ local function make(self)
 	end
 	local typed = typed_of(self)
 	if typed then children[#children + 1] = typed end
-	local said = seen and (seen.trouble or seen.is_empty and (#grid.conditions > 0 and "No row is like that" or "There is nothing in it")) or nil
+	local said = seen and (seen.trouble or seen.is_empty and (#grid.conditions > 0 and "No matching rows" or "Empty table")) or nil
 	if said then children[#children + 1] = { kind = "text", key = "said", text = said, style = m.style, color = thin(colors.ink, 0.6), wide = true } end
 	children[#children + 1] = { kind = "drawing", key = "across", w = 0, h = dresses.BAR, draw = draw_across, args = { from, self.options.small and from + 1 or to, colors.ink }, is = to - from < 1 and not self.options.small and behaviors.scroll_bar({ name = self.options.name, bar = across, least = THUMB, across = true, track = function(at)
 		across:go(at)
@@ -1104,7 +1104,7 @@ local function make(self)
 	--: is(chips, List(elements.Element))
 	for i, one in ipairs(grid.conditions) do
 		local text = grid:say(one)
-		chips[i] = { kind = "group", key = "condition " .. text, arrange = PADDED, clip = { border = 0, round = 0 }, is = behaviors.button({ name = "Without: " .. text, press = function()
+		chips[i] = { kind = "group", key = "condition " .. text, arrange = PADDED, clip = { border = 0, round = 0 }, is = behaviors.button({ name = "Remove filter: " .. text, press = function()
 			local rest = {}
 			--: is(rest, List(property.Condition))
 			for _, other in ipairs(grid.conditions) do if other ~= one then rest[#rest + 1] = other end end

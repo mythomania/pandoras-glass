@@ -1,26 +1,25 @@
--- Which things C may use, what needs what, and when each ends: docs/c.md, "What the rules assume". This file has no FFI.
--- An address is an opaque value to it, and what ends an object is a function that it is handed.
+-- Lifetimes: which objects C may use, what depends on what, and when each ends. docs/c.md, "What the rules assume". This
+-- file has no FFI: addresses are opaque values, and objects are ended by functions that it's given.
 --
--- cells(outside) -> the functions below. outside: number_of(address) -> a Number; guard(f) -> something that calls f
---   when it's collected; unguard(guard): it doesn't any more; handles: an empty table that holds neither
---   its keys nor its values
--- What they raise is an error of whoever called the wrapper that called them. label: which parameter, for the message
+-- cells(outside) -> the functions below. outside: number_of(address) -> a Number; guard(f) -> an object that calls f
+--   when it's collected; unguard(guard): cancels that; handles: an empty table with weak keys and values
+-- Errors are raised at the caller of the wrapper that called the function. label: the parameter, for the message
 --
 -- Invariants:
---   * A cell lives while its count isn't 0. Its handle counts for one, each cell that needs it, and each running call.
---   * A handle that is collected is first missing in outside.handles, and noted as gone only some calls later, as LuaJIT
+--   * A cell lives while its count isn't 0. Its handle counts as one, as do each cell that needs it and each running call.
+--   * A collected handle first disappears from outside.handles, and is only noted as gone some calls later, because LuaJIT
 --     runs finalizers at the end of a collection. If the cell gets another handle in between, that takes over the count
---     of the one before (`is_held`), and what is noted later counts for nothing (`stale`).
---   * An address is in at most one living cell, whatever type its object has. So is a number, within its kind.
---   * Nothing is freed by a finalizer. Those only note that a handle is gone. LuaJIT runs them in the middle of
---     anything that allocates.
+--     of the previous one (`is_held`), and the later note is ignored (`stale`).
+--   * An address belongs to at most one living cell, whatever the type of its object. So does a number, within its kind.
+--   * Finalizers never free anything. They only note that a handle is gone, because LuaJIT can run them during any
+--     allocation.
 local checks = require("bind.checks")
 
 local refuse = checks.refuse
 
 --: local Address = checks.Address
 --: Ending = { symbol = String, call = Function({ Address }, {}) }
---   The C function that gives up a reference
+--   The C function that releases a reference
 --: Kind = { name = String, is_number = Boolean, registry = Map(Number, Cell) }
 --: Cell = { pointer = Optional(Address), kind = Optional(Kind), key = Number, ending = Optional(Ending), count = Number,
 --:     blocked = Number, keeps = Map(Cell, Boolean), users = Map(Cell, Boolean), owners = List(Cell), stale = Number,
@@ -29,18 +28,18 @@ local refuse = checks.refuse
 --:     is_held = Optional(Boolean), made = Optional(Made),
 --:     waits = Optional(Waiting) }
 --: Waiting = { called = Map(String, Number), name = String, count = Number }
---   Not finished before the function `name` was called more often than `count` for the id that has `called`.
+--   Not finished until the function `name` was called more than `count` times for the id that has `called`.
 --: Made = { name = String, address = Address, length = Number }
---   Each memory has a cell, so a new one has no field that says no: with 17 of them it took 832 bytes, and now 256.
---   ending: what ends it, if it's ours to end. blocked: how many running calls use it. keeps: what it needs. users: what
---     needs it. owners: what it lies in, if it isn't ours to end
---   is_new: the call that gave it made it, and nobody else has it. is_shown: only for the callback that runs, which ends it.
---   is_loose: was shown before, and is only there as something took a reference. is_unknown: nothing says that a callback
---     may use it. is_writable: writing to where this descriptor leads harms nobody.
---   leads_back: a callback that C only calls through what a call was given is connected to it. Never false: it's absent
---     until it's true, and then stays
---   made: which function wrote what is in this memory, where, and how many elements. Then its count is never 0 again.
---   is_held: its count includes a handle. stale: how many handles don't count any more, but haven't been noted as gone
+--   Optional fields are absent instead of false, because every memory has a cell: with 17 fields set, one took 832 bytes, now 256.
+--   ending: how to end it, if we own it. blocked: the number of running calls that use it. keeps: what it needs. users: what
+--     needs it. owners: what it's part of, if we don't own it
+--   is_new: created by the call that returned it, so nothing else has it. is_shown: only valid during the running callback.
+--   is_loose: was shown earlier, and only still exists because something took a reference. is_unknown: no claim allows
+--     callbacks to use it. is_writable: writing to this descriptor is harmless.
+--   leads_back: it's connected to a callback that C only calls through arguments of a call. Never false; once
+--     true, it stays
+--   made: which function wrote the content of this memory, where, and how many elements. Its count then never becomes 0.
+--   is_held: its count includes a handle. stale: the number of handles that no longer count but haven't been noted as gone
 --: Guard = {}
 --: Shown = { cell = Cell, is_new = Boolean }
 
@@ -49,7 +48,7 @@ local NONE = {}
 local NOBODY = {}
 --: is(NOBODY, List(Cell))
 
--- What Lua has: { kind, cell?, guard }. No type that checked code sees mentions the fields.
+-- The value that Lua code has: { kind, cell?, guard }. No type visible to checked code mentions the fields.
 local Handle = {}
 Handle.__index = Handle
 
@@ -57,7 +56,7 @@ function Handle:is_open()
 	return self.cell ~= nil
 end
 
--- Only of a kind that is a number has its type this. What it says can't be given to C, but the system has names with it, such as /proc/self/fd/7.
+-- The type only has this method for kinds that are numbers. C functions don't accept the result, but names such as /proc/self/fd/7 contain it.
 function Handle:get_number()
 	local cell = self.cell
 	if not cell or not self.kind.is_number then error("get_number: there is no number, or it's closed", 2) end
@@ -75,7 +74,7 @@ end
 return function(outside)
 	--: is(outside, Outside)
 	local cells = {}
-	-- living: how many objects of C's there are. freeing: how many calls are running that free one, inside of each other
+	-- living: the number of living C objects. freeing: the nesting depth of calls that free one
 	local living, freeing = 0, 0
 
 	function cells.new(pointer)
@@ -86,7 +85,7 @@ return function(outside)
 		return cell
 	end
 
-	-- Sets leads_back for all that is connected to a cell.
+	-- Sets leads_back for everything connected to a cell.
 	local function spread(cell)
 		--: is(cell, Cell)
 		cell.leads_back = true
@@ -134,8 +133,8 @@ return function(outside)
 	end
 	cells.keep = keep
 
-	-- Takes one off a cell's count. At 0, C frees it, and only then what it needed.
-	-- Never compiled, as C may call back when it frees something. core.lua sees to that.
+	-- Decrements a cell's count. At 0, C frees the object, and only then what it needed.
+	-- Must not be compiled, because C may call back while freeing. core.lua ensures that.
 	function cells.drop(cell)
 		--: is(cell, Cell)
 		local waiting = { cell }
@@ -162,15 +161,15 @@ return function(outside)
 						kept.users[one] = nil
 						waiting[#waiting + 1] = kept
 					end
-					-- Memory of ours can be given to C again.
+					-- Our own memory can be passed to C again.
 					one.keeps = NONE
 				end
 			end
 		end
 	end
 
-	-- What was let go of. Dropped only at the start of calls: their arguments are still mentioned after that, and nothing
-	-- that C returned is around yet.
+	-- Released cells. They are only dropped at the start of calls, when the arguments are still referenced and
+	-- no result of C is in use yet.
 	local gone = {}
 	--: is(gone, List(Cell))
 	function cells.note_gone(cell)
@@ -197,7 +196,7 @@ return function(outside)
 		return living
 	end
 
-	-- Whether `one` needs `other`, itself or through others.
+	-- Whether `one` needs `other`, directly or indirectly.
 	local function reaches(one, other)
 		--: is(one, Cell); is(other, Cell)
 		if one.keeps == NONE then
@@ -219,14 +218,14 @@ return function(outside)
 		return false
 	end
 
-	-- Whether an object never ends, so that a call which writes to what needs it can't end it.
+	-- Whether an object never ends, so that a call that modifies something that needs it can't end it.
 	local function is_static(cell)
 		--: is(cell, Cell)
 		return cell.kind ~= nil and not cell.ending and #cell.owners == 0
 			and not (cell.is_shown or cell.is_loose or cell.is_unknown)
 	end
 
-	-- Two arguments of a call that C doesn't only read. one_writes, other_writes: whether it may write to them
+	-- For two arguments of a call, at least one of which C may write to. one_writes, other_writes: whether it may write to them
 	function cells.apart(label, one, other, one_writes, other_writes)
 		--: is(label, String); is(one, Optional(Cell)); is(other, Optional(Cell)); is(one_writes, Boolean)
 		--: is(other_writes, Boolean)
@@ -254,7 +253,7 @@ return function(outside)
 		local handle = new_handle(kind, cell, outside.guard(function()
 			cells.note_gone(cell)
 		end))
-		-- Nothing is allocated from here on, so no finalizer runs in between.
+		-- Nothing below allocates, so no finalizer can run in between.
 		if cell.is_held then
 			cell.stale = cell.stale + 1
 		else
@@ -264,7 +263,7 @@ return function(outside)
 		return handle
 	end
 
-	-- Takes the cell out of a handle. What counts for it has to be dropped.
+	-- Detaches the cell from a handle. The caller must drop the handle's count.
 	local function empty(handle, cell)
 		--: is(handle, Handle); is(cell, Cell)
 		handle.cell, cell.is_held = nil, false
@@ -272,8 +271,8 @@ return function(outside)
 		handles[cell] = nil
 	end
 
-	-- That a value is an open handle that no running call uses. While C frees something, it may use all that was connected to
-	-- that, and what was isn't known any more.
+	-- Checks that a value is an open handle that no running call uses. While C frees an object, no handle can be used,
+	-- because C may use everything that was connected to it, and those connections are no longer known.
 	function cells.handle(label, kind, value)
 		--: is(label, String); is(kind, Kind); is(value, Handle)
 		if type(value) ~= "table" or value.kind ~= kind then
@@ -290,7 +289,7 @@ return function(outside)
 		end
 	end
 
-	-- That something can be kept: not what ends with the callback, unless a reference is taken, and not memory of C's.
+	-- Checks that C may keep it: not objects that end with the callback, unless a reference is taken, and not C's own memory.
 	function cells.keepable(label, cell, refers)
 		--: is(label, String); is(cell, Cell); is(refers, Boolean)
 		if cell.is_shown and not refers then
@@ -300,7 +299,7 @@ return function(outside)
 		end
 	end
 
-	-- That something lives as long as what keeps it.
+	-- Makes `kept` live as long as its keeper.
 	function cells.attach(label, keeper, kept)
 		--: is(label, String); is(keeper, Cell); is(kept, Cell)
 		if reaches(kept, keeper) or kept == keeper then
@@ -332,7 +331,7 @@ return function(outside)
 		return cell
 	end
 
-	-- The cell of an object that C gives, if it's known.
+	-- The cell of an object returned by C, if it's known.
 	local function known_as(kind, key)
 		--: is(kind, Kind); is(key, Number)
 		local cell = kind.registry[key]
@@ -343,7 +342,7 @@ return function(outside)
 		return cell
 	end
 
-	-- Somebody ended it without telling: C gave out the address or number again.
+	-- For objects that C has ended without our knowledge, as it returned the same address or number for a new one.
 	local function forget(cell)
 		--: is(cell, Cell)
 		local kind = cell.kind
@@ -353,8 +352,8 @@ return function(outside)
 		end
 	end
 
-	-- The handle of an object that C returned. ending: of the reference that is ours now, if it is. owners: what it lies in.
-	-- needs: what it keeps. is_new: the call made it, unless `other` keeps it: what that needs is known
+	-- The handle of an object that C returned. ending: for the reference that we now own, if any. owners: what it's part of.
+	-- needs: what it keeps. is_new: the call created it, unless `other` already keeps it, in which case its needs are known
 	function cells.object(kind, pointer, ending, is_new, owners, needs, other)
 		--: is(kind, Kind); is(pointer, Address); is(ending, Optional(Ending)); is(is_new, Boolean)
 		--: is(owners, List(Cell)); is(needs, List(Cell)); is(other, Optional(Cell))
@@ -381,7 +380,7 @@ return function(outside)
 			cell.is_new, cell.ending = is_new, ending
 			cell.is_writable = is_new and kind.is_number
 		elseif ending and cell.ending then
-			-- The same object with one more reference. The first we have is enough.
+			-- Another reference to the same object. One is enough, so it's released.
 			ending.call(pointer)
 		elseif ending then
 			cell.ending, cell.is_loose, cell.is_shown = ending, false, false
@@ -403,8 +402,8 @@ return function(outside)
 		return handle_of(kind, cell)
 	end
 
-	-- Whether a call that ends an object may go on, with the cell, which has to be dropped after it. Without the call, only
-	-- the handle is given up. symbol: the C function. is_plain: it takes and gives nothing else, so C can be called later
+	-- Prepares a call that ends an object. Returns the cell, which must be dropped afterwards, or nil if C isn't called now, and only
+	-- the handle is released. symbol: the C function. is_plain: it has no other arguments or results, so C can be called later
 	function cells.ending(label, handle, symbol, is_plain)
 		--: is(label, String); is(handle, Handle); is(symbol, String); is(is_plain, Boolean)
 		cells.sweep()
@@ -429,8 +428,8 @@ return function(outside)
 		return cell
 	end
 
-	-- An object that C made just now. Unlike others, two that are there at once may have the same address, as Vulkan allows
-	-- for all that isn't one itself. ending: nil if it ends with what it needs
+	-- An object that C has just created. Two of them can have the same address at the same time, which Vulkan allows for
+	-- non-dispatchable handles. ending: nil if it ends together with what it needs
 	function cells.made(kind, pointer, ending, needs)
 		--: is(kind, Kind); is(pointer, Address); is(ending, Optional(Ending)); is(needs, List(Cell))
 		local cell = cells.new(pointer)
@@ -442,7 +441,7 @@ return function(outside)
 		return handle_of(kind, cell)
 	end
 
-	-- Gives up a handle: what it stands for ends once nothing needs it any more.
+	-- Releases a handle. The object ends once nothing else needs it.
 	function cells.let_go(handle)
 		--: is(handle, Handle)
 		local cell = handle.cell
@@ -454,14 +453,14 @@ return function(outside)
 
 	-- Calls that call back --------------------------------------------------------------------------------------------
 
-	-- Marks all that is connected to some cells as used, and keeps it alive. Returns it, for `leave`.
+	-- Marks everything connected to these cells as used and keeps it alive. Returns the list, for `leave`.
 	function cells.enter(list)
 		--: is(list, List(Cell))
 		local used, seen = {}, {}
 		--: is(used, List(Cell)); is(seen, Map(Cell, Boolean))
 		local function add(cell)
 			--: is(cell, Cell)
-			-- At 0, C is ending it just now, and nobody has it any more.
+			-- At 0, C is currently ending it, and nothing references it any more.
 			if not seen[cell] and cell.count > 0 then
 				seen[cell] = true
 				used[#used + 1] = cell
@@ -487,7 +486,7 @@ return function(outside)
 		return used
 	end
 
-	-- They stay alive until the next call begins, as results can point into them.
+	-- They stay alive until the next call begins, because results can point into them.
 	function cells.leave(used)
 		--: is(used, List(Cell))
 		for _, cell in ipairs(used) do
@@ -496,8 +495,8 @@ return function(outside)
 		end
 	end
 
-	-- The handle of an object that C gave to a callback. given: what C may use while the call runs. shown: a list to which it is
-	-- added, for `hide`. is_new: the callback may use it
+	-- The handle of an object that C passed to a callback. given: what C may use during the call. shown: a list for `hide`, to
+	-- which it's added. is_new: the callback may use it
 	function cells.show(kind, pointer, is_new, given, shown)
 		--: is(kind, Kind); is(pointer, Address); is(is_new, Boolean); is(given, List(Cell)); is(shown, List(Shown))
 		local key = outside.number_of(pointer)
@@ -505,7 +504,7 @@ return function(outside)
 		if not cell then
 			cell = register(kind, pointer, key)
 			cell.is_unknown = not is_new
-			-- What it was given leads to it only if the callback makes C keep it, see `hide`.
+			-- The opposite connection only exists if the callback makes C keep it, see `hide`.
 			for _, one in ipairs(given) do
 				link(cell, one)
 				cell.leads_back = cell.leads_back or one.leads_back
@@ -518,7 +517,7 @@ return function(outside)
 		return handle_of(kind, cell)
 	end
 
-	-- After the callback.
+	-- Called after the callback.
 	function cells.hide(shown)
 		--: is(shown, List(Shown))
 		for _, one in ipairs(shown) do

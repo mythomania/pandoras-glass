@@ -69,7 +69,7 @@ local types = described.with({}, { require("folders.folder_types"), require("fil
 
 local function made(path)
 	local ok, trouble = sys.files.make_private(path)
-	if not ok then return nil, path .. " can't be made: " .. tostring(trouble) end
+	if not ok then return nil, "Can't create " .. path .. ": " .. tostring(trouble) end
 	return path
 end
 local function own() return made(assert(sys.own_path("data")) .. "/things") end
@@ -107,7 +107,14 @@ local function file_with(name, content)
 end
 local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, now_ms = sys.now_ms, wake = sys.wake })
 local fonts = sys.fonts.list({ assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf")) }, { system = true })
-local person = require("ui.person").new(fonts, 1, false)
+local lettered = {}
+local person = require("ui.person").new(fonts, 1, false, nil, function(letters)
+	if lettered[letters] == nil then
+		local face = sys.fonts.lettered_face(letters)
+		lettered[letters] = face and sys.fonts.list({ face }, { system = true }) or false
+	end
+	return lettered[letters] or nil
+end)
 local bus = sys.accessibility_bus()
 local windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"))
 local pixels = sys.memory.UInt32s(1)
@@ -127,29 +134,41 @@ end
 
 -- How it looks -----------------------------------------------------------------------------------------
 --
--- What the person has otherwise is a file for them to read and change. It's made when they first change something.
+-- What the person has otherwise is a file for them to read and change. It's made when they first change something, or open the settings.
 local settings = assert(sys.own_path("settings"))
 local look_path = settings .. "/look.json"
 local look
-local function write_look(bytes)
-	-- Such as one that Home Manager has put there: what is changed here would be gone with the next switch.
-	if sys.files.is_link(look_path) then return false, look_path .. " is a link to " .. tostring(sys.files.read_link(look_path)) .. ". Change it where that comes from." end
-	local there, why = sys.files.make_private(settings)
-	if not there then return false, settings .. " can't be made: " .. tostring(why) end
-	local ok, trouble = sys.replace_file(look_path, bytes)
-	return ok == true, trouble and "The look can't be written: " .. trouble or ""
+-- Where it's written: what a link leads to, if that can be; not one that Home Manager has put there, where what is changed would be gone with the next switch.
+local function look_target()
+	if not sys.files.is_link(look_path) then return look_path, nil end
+	local target = sys.files.realpath(look_path)
+	if target and sys.files.can_write(target) and sys.files.can_write((target:match("^(.*)/"))) then return target, nil end
+	return nil, "look.json is a link to " .. tostring(target or sys.files.read_link(look_path)) .. ", which is read-only. Changes apply here, but can't be saved."
 end
-look = require("everything.look").new({ first = shipped.look, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
+local function write_look(bytes)
+	local target = look_target()
+	if not target then return false, "Can't save look.json: it's a link to a read-only file. Your changes still apply." end
+	local there, why = sys.files.make_private(settings)
+	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
+	local ok, trouble = sys.replace_file(target, bytes)
+	return ok == true, trouble and "Can't save look.json: " .. trouble or ""
+end
+look = require("everything.look").new({ first = shipped.look, ids = { "folder", "picture", "data", "text", "unknown" }, problem = function()
+	local _, why = look_target()
+	return why
+end, now_ms = sys.now_ms, wake = sys.wake, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
 	log(why)
 	if program then program.say(why) end
 end })
 local function look_file()
+	look.flush()
 	if not sys.files.kind(look_path) then
-		local ok, why = write_look(look.text())
+		local ok, why = write_look("{}\n")
 		if not ok then return nil, why end
 		look.again()
 	end
-	return look_path, ""
+	-- What is opened is never a link.
+	return sys.files.realpath(look_path) or look_path, ""
 end
 -- The folder may not be there yet.
 local function follow_look()
@@ -165,23 +184,33 @@ local function follow_look()
 end
 follow_look()
 sys.hear_shade(look.by_desktop)
+local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
 local ways = {
 	require("everything.ways.folder")({ blank = blank, tools = { now_ms = sys.now_ms, wake = sys.wake } }),
 	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of }),
-	require("everything.ways.data")(),
-	require("everything.ways.text")(),
+	require("everything.ways.data")(coloring, function() return "tree" end),
+	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }
 
-program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+-- Another lens (lens.lens) is another line here.
+local lenses = { require("lens.kinds.magnifier") }
+local people, tools = {}, {}
+for id, one in pairs(shipped.people) do people[id] = one end
+for i, kind in ipairs(lenses) do
+	people[kind.id] = { label = kind.label, words = kind.words, is_here = true }
+	tools[i] = require("lens.in_window")(kind)
+end
+
+program = require("everything.program").new({ tools = tools, reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	picture_of = function(list, w, h, scale)
 		local surface = require("draw.raster").new(sys.memory, w, h)
 		list:replay(surface, 0, 0, scale, sys.glyphs)
 		return surface
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
-	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file,
+	shipped = { people = people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 

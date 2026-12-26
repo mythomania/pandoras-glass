@@ -142,7 +142,7 @@ local function element(self)
 		end
 		return half * 2, high * 2
 	end } --: is(around, elements.Arrange)
-	return { kind = "group", key = "menu", arrange = around, is = { role = "menu", name = "What can be done" }, children = children }
+	return { kind = "group", key = "menu", arrange = around, is = { role = "menu", name = "Actions" }, children = children }
 end
 --: is_function(element, { Menu }, { elements.Element })
 

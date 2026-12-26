@@ -1,16 +1,16 @@
--- The only file that uses the FFI for checked code, and the only one of lua/bind that no type checker reads: its values are
--- C's, which have no types (docs/c.md, section 6). A mistake here can corrupt memory. So it only has what can't be done
--- without them, and decides nothing: core.lua says when, and tests/bind attacks both.
+-- The only file that uses the FFI for checked code, and the only one of lua/bind that isn't type-checked, because C
+-- values have no types (docs/c.md, "Security"). A mistake here can corrupt memory. So it only contains what needs the FFI,
+-- and makes no decisions: core.lua decides, and tests/bind attacks both.
 --
--- raw(outside) -> what core.lua calls Raw, with its types. outside: see core.lua
+-- raw(outside) -> core.lua's Raw, with its types. outside: see core.lua
 --
--- What everything here relies on:
---   * Lua code can't see a cell or an address: they are in fields that no type mentions.
---   * LuaJIT takes a floating-point number from C as it is, and the bits of some NaNs are how it writes nil, or an address of
---     its own. So none is read from memory before its bits were looked at, and C isn't given one to read. A NaN that C
---     calculates has harmless bits; only what C makes a number of without calculating, as from a file, is C's to check.
---   * An address is read from its object inside of the call that passes it to C. LuaJIT can free an object as soon as
---     nothing mentions it any more, even if its address is in a local.
+-- Everything here relies on these facts:
+--   * Lua code can't access a cell or an address: they are in fields that no type mentions.
+--   * LuaJIT takes floating-point numbers from C unchanged, but uses the bits of some NaNs to represent nil and its own
+--     pointers. So the bits are checked before one is read from memory or given to C to read. NaNs that C calculates
+--     are harmless; only C code that reinterprets bytes as numbers, such as from a file, must check them itself.
+--   * An address is read from its object in the same expression that passes it to C. LuaJIT can free an object as soon as
+--     nothing references it, even if its address is still in a local.
 return function(outside)
 	local ffi, uncompiled = outside.ffi, outside.uncompiled
 	local cast, C_string, copy = ffi.cast, ffi.string, ffi.copy
@@ -19,11 +19,11 @@ return function(outside)
 
 	local system = outside.require(ffi.os == "Windows" and "bind.raw_windows" or "bind.raw_linux")(ffi)
 
-	-- What the texts of wrappers.lua are given as `core`.
+	-- The `core` argument of generated wrappers.
 	local tools = { none = {}, errno = system.errno, last_errno = system.last_errno }
-	-- handles: holds neither its keys nor its values
+	-- handles: with weak keys and values
 	local raw = { tools = tools, uncompiled = uncompiled, handles = setmetatable({}, { __mode = "kv" }) }
-	-- give() -> functions by name. In checked code, a table of any functions has no type, but a function that returns one has.
+	-- give() -> functions by name. A function, because checked code has no type for a table of arbitrary functions.
 	function raw.add_tools(give)
 		for name, value in pairs(give()) do
 			tools[name] = value
@@ -31,11 +31,11 @@ return function(outside)
 	end
 
 	local function weak() return setmetatable({}, { __mode = "k" }) end
-	-- What the functions of data/c/kept/vulkan.lua know of the card, by cell. pending: which fences wait for it. sizes: of
-	-- memory that wasn't mapped. memories: how many there are. devices: which device each comes from, as a number
+	-- State for the functions of data/c/kept/vulkan.lua, by cell. pending: the fences that were submitted. sizes: of
+	-- memory that isn't mapped. memories: their number. devices: the device of each object, as a number
 	tools.card = { memories = 0, devices = weak(), pending = weak(), sizes = weak() }
 
-	-- The device that all of these come from, as Vulkan wants it: nil for what comes before there is one.
+	-- The device that all of these belong to, as Vulkan requires. nil for objects that exist before a device.
 	function tools.card.whose(label, held)
 		local whose
 		for i = 1, #held do
@@ -62,7 +62,7 @@ return function(outside)
 	end
 
 	local one_byte = ffi.typeof("char[1]")
-	-- Something that is collected together with the object that has it, and calls f then.
+	-- An object that is collected together with its owner, and then calls f.
 	function raw.guard(f)
 		return ffi.gc(one_byte(), f)
 	end
@@ -76,14 +76,14 @@ return function(outside)
 	function raw.clear(memory, count)
 		ffi.fill(memory.p, count)
 	end
-	-- What the struct at an address says in one of its fields.
+	-- Reads a field of the struct at an address.
 	function raw.field(layout, address, name)
 		return tonumber(cast(layout.pointer, address)[name])
 	end
 	function raw.string_of(address, count)
 		return C_string(address, count)
 	end
-	-- A place in a memory, in bytes from the start of an element.
+	-- The address of an element, plus an offset in bytes.
 	function raw.place(memory, index, offset)
 		return cast("char *", memory.p + index) + offset
 	end
@@ -92,7 +92,7 @@ return function(outside)
 		copy(place, text, #text)
 	end
 
-	-- A text of C's, or nil.
+	-- A String from a C string, or nil for NULL.
 	function tools.string_at(address)
 		if address ~= nil then
 			return C_string(address)
@@ -101,7 +101,7 @@ return function(outside)
 
 	-- Values that C passes ---------------------------------------------------------------------------------------------
 
-	-- What `library.ids` has, for ids.lua. describe: { name, type, size }; check(value): the library's function
+	-- An entry of `library.ids`, for ids.lua. describe: { name, type, size }; check(value): the library's function
 	function raw.id_kind(library, describe, check)
 		local own_type = library.type(describe.type)
 		local kind = { name = describe.name, owner = library, known = setmetatable({}, { __mode = "v" }), size = describe.size,
@@ -110,12 +110,12 @@ return function(outside)
 			local result = check(value)
 			return result ~= 0 and result ~= false
 		end
-		-- Of a struct, [0] gives a reference, which doesn't keep the array alive.
+		-- [0] of a struct returns a reference, which doesn't keep the array alive.
 		kind.scratch, kind.zeros = kind.array(), kind.array()
 		kind.none = kind.zeros[0]
 		return kind
 	end
-	-- The id in C's memory. It's copied, and the copy lives as long as the id.
+	-- The id in C's memory. The value is copied and lives as long as the id.
 	local function id_at(kind, place)
 		local address = cast(kind.pointer, place)
 		local key = C_string(address, kind.size)
@@ -130,13 +130,13 @@ return function(outside)
 		return id, key
 	end
 	tools.id_at = id_at
-	-- The same for a value that C passed.
+	-- The same for a value that C returned or passed.
 	local function id_of(kind, value)
 		kind.scratch[0] = value
 		return id_at(kind, kind.scratch)
 	end
 	tools.id_of = id_of
-	-- nil if all of it is 0, and the library says that this isn't one.
+	-- nil if all bytes are 0 and the library says that this isn't a valid id.
 	function tools.id_or_nil(kind, value)
 		local id, key = id_of(kind, value)
 		return (key ~= kind.zero or kind.is_there(id.value)) and id or nil
@@ -146,7 +146,7 @@ return function(outside)
 		local id, key = id_at(kind, place)
 		return key ~= kind.zero and id or nil
 	end
-	-- Whether a field has the id of something that is there. is_optional: or nothing
+	-- Whether a field contains a valid id. is_optional: or only zeros
 	function tools.has_id(kind, place, is_optional)
 		local address = cast(kind.pointer, place)
 		return is_optional and C_string(address, kind.size) == kind.zero or kind.is_there(address[0])
@@ -172,7 +172,7 @@ return function(outside)
 	function tools.bits(low, high)
 		return cast(uint64_t, high) * 0x100000000ULL + cast(uint64_t, low)
 	end
-	-- A Number in place of an address that C only hands back.
+	-- A Number in place of an address that C only passes back.
 	function tools.handed(value)
 		return cast("void *", cast("uintptr_t", value))
 	end
@@ -180,7 +180,7 @@ return function(outside)
 		return tonumber(cast("uintptr_t", value))
 	end
 
-	-- A struct that a callback got in pieces: a list of { offset, type } for them.
+	-- Assembles a struct that a callback received in pieces: a list of { offset, type }.
 	local function put_pieces(address, pieces, ...)
 		for index, piece in ipairs(pieces) do
 			cast(piece.pointer, address + piece[1])[0] = (select(index, ...))
@@ -193,7 +193,7 @@ return function(outside)
 		return list
 	end
 	function tools.id_from(kind, pieces, ...)
-		-- The last piece may be smaller than what it's passed in.
+		-- The last piece may be smaller than the type in which it's passed.
 		local room = ffi.new("uint8_t[32]")
 		put_pieces(cast("uint8_t *", room), pieces, ...)
 		return (id_at(kind, room))
@@ -203,7 +203,7 @@ return function(outside)
 		put_pieces(cast("uint8_t *", memory.p), pieces, ...)
 		return memory
 	end
-	-- What C returned as a struct.
+	-- A struct that C returned by value.
 	function tools.value(layout, value, library)
 		local memory = raw.core.allocate(layout, 1)
 		memory.p[0] = value
@@ -212,13 +212,13 @@ return function(outside)
 		end
 		return memory
 	end
-	-- An object that is a struct in our own memory.
+	-- An object whose struct is in our own memory.
 	function tools.own(type_, value)
 		local own = ffi.new(ffi.typeof("$[1]", type_))
 		own[0] = value
 		return own
 	end
-	-- The addresses of texts, and NULL after the last. Only good while the list has the texts.
+	-- A NULL-terminated array of strings. Only valid while `texts` is referenced.
 	function tools.text_list(texts)
 		local count = 0
 		for index in ipairs(texts) do
@@ -230,11 +230,11 @@ return function(outside)
 		end
 		return list
 	end
-	-- The address of a text for a field, and that of a field.
+	-- The address of a text for a field.
 	function raw.text_address(text)
 		return cast("void *", cast("const char *", text))
 	end
-	-- An element of a memory of numbers, or a field of one of its structs, once `check` found nothing wrong with them.
+	-- An element of a memory of numbers, or a field of one of its structs. Only call it after `check` has accepted the numbers.
 	function raw.number_at(memory, index, name)
 		local element = memory.p[index]
 		return tonumber(name and element[name] or element)
@@ -245,7 +245,7 @@ return function(outside)
 
 	raw.string_at = tools.string_at
 
-	-- Where a field of an object is: an access of fields.lua, without its type. Gives nil if an address on the way is NULL.
+	-- Computes the address of a field from an access of fields.lua, without its type. Returns nil if an address on the way is NULL.
 	local function place_at(path)
 		local steps = {}
 		for kind, count in path:gmatch("([+#>])(%d*)") do
@@ -269,8 +269,8 @@ return function(outside)
 			return at
 		end
 	end
-	-- access -> read(address of the object, indexes...) -> what the field holds, or where it is if the access has no type.
-	-- "int32_t*8=int64_t +64": these 8 numbers, in a list of the larger type
+	-- access -> read(address of the object, indexes...) -> the field's value, or its address if the access has no type.
+	-- "int32_t*8=int64_t +64": 8 numbers, copied to an array of the larger type
 	function tools.reader(access)
 		local type, path = access:match("^(.*) (.*)$")
 		local find = place_at(path)
@@ -279,7 +279,7 @@ return function(outside)
 		end
 		local from, count, to = type:match("^(.-)%*(%d+)=(.*)$")
 		if from then
-			-- A list of its own for each call, as another one can begin inside of a callback.
+			-- A new array for each call, because another call can begin inside a callback.
 			local source, room = ffi.typeof(from .. " *"), ffi.typeof(to .. "[" .. count .. "]")
 			return function(object)
 				local numbers, copy = cast(source, find(object)), room()
@@ -306,12 +306,12 @@ return function(outside)
 			cast(pointer, find(object))[0] = value
 		end
 	end
-	-- For a function that takes the address of an address: the place, and the function that ends an object with it.
+	-- For C functions that take a pointer to an address: `placed` creates that pointer, and ending_at wraps a function that ends an object that way.
 	local one_address = ffi.typeof("void *[1]")
 	function tools.placed(address)
 		return one_address(cast("void *", address))
 	end
-	-- A text that C made for us, for the function that ends it, which takes it without the `const` that it has for us.
+	-- For passing a text that C created to the function that ends it, which takes it without `const`.
 	function tools.unconst(address)
 		return cast("void *", address)
 	end
@@ -320,7 +320,7 @@ return function(outside)
 			call(tools.placed(address))
 		end
 	end
-	-- Runs f, and after(), too, if that raises an error.
+	-- Runs f, and if it raises an error, after().
 	function raw.attempt(f, after)
 		local ok, why = pcall(f)
 		if not ok then
@@ -329,15 +329,15 @@ return function(outside)
 		end
 	end
 
-	-- Keeps something alive as long as a cell.
+	-- Keeps a value alive as long as the cell.
 	function raw.anchor(cell, value)
 		cell.anchor = value
 	end
 
 	-- Structs that C only reads or fills during one call ---------------------------------------------------------------
 
-	-- They are in blocks of ours, one after the other, until the next call starts. An address in one of them to another one
-	-- keeps nothing alive, so the blocks are kept here instead.
+	-- They are allocated one after the other in blocks that are kept until the next call starts, because an address in one of
+	-- them doesn't keep another one alive.
 	local BLOCK = 65536
 	local blocks, block, used = {}, nil, 0
 	function tools.scratch_start()
@@ -361,11 +361,15 @@ return function(outside)
 		local own_type = library.type(name)
 		return { size = ffi.sizeof(own_type), pointer = ffi.typeof("$ *", own_type) }
 	end
-	-- `count` of them, all zeros.
+	-- `count` structs, all zeros.
 	function tools.scratch(struct, count)
 		local place = room_for(struct.size * count)
 		ffi.fill(place, struct.size * count)
 		return cast(struct.pointer, place)
+	end
+	-- An address field in such a struct, for pointers to pointers.
+	function tools.structs(struct, address)
+		return cast(struct.pointer, address)
 	end
 	function tools.scratch_text(text)
 		local place = room_for(#text + 1)
@@ -378,8 +382,8 @@ return function(outside)
 		return place
 	end
 
-	-- A function of Vulkan's, which gives the addresses of its functions itself, most of them only for an instance. A driver
-	-- has a function of its own for that, which it wants to be told first what is spoken with it:
+	-- Vulkan returns the addresses of its functions itself, most of them only for an instance. Drivers
+	-- have a separate function for that, and must first be told the version of their interface:
 	-- https://github.com/KhronosGroup/Vulkan-Loader/blob/main/docs/LoaderDriverInterface.md. library.root: the instance, or nil
 	local DRIVER_INTERFACE = 5
 	local function finder(library)
@@ -412,7 +416,7 @@ return function(outside)
 
 	local words_at, float_at, double_at = ffi.typeof("const int32_t *"), ffi.typeof("const float *"), ffi.typeof("const double *")
 	local bytes_at, band, NAN = ffi.typeof("const uint8_t *"), bit.band, 0 / 0
-	-- LuaJIT's own NaN and the one that processors calculate, 0x7fc00000 or 0xffc00000, are the only ones that C may read.
+	-- The only NaNs that C may read are LuaJIT's own and the processor's default, 0x7fc00000 and 0xffc00000.
 	local function is_float32(p, i)
 		local word = band(cast(words_at, p)[i], 0x7fffffff)
 		return word <= 0x7fc00000 and (word <= 0x7f800000 or word == 0x7fc00000)
@@ -443,31 +447,31 @@ return function(outside)
 			layout.class)
 	end
 
-	-- One that C gave the address of.
+	-- Memory at an address from C.
 	function raw.memory_at(layout, address, size, base, store)
 		return new_memory(layout, cast(layout.pointer, address), size, base, store)
 	end
 	-- A new one, all zeros.
 	function raw.new_memory(layout, size, store)
-		-- One more, so that the address of an empty one is ours too.
+		-- One element more, so that the address of an empty one is ours too.
 		local base = layout.array(size + 1)
 		store.anchor = base
 		return new_memory(layout, cast(layout.pointer, base), size, base, store)
 	end
-	-- One struct that has another size in bytes than its declaration.
+	-- One struct whose size in bytes differs from its declaration.
 	function raw.new_whole(layout, extent, store)
 		local base = ffi.new("uint8_t[?]", math.max(extent, layout.size))
 		store.anchor = base
 		return new_memory(layout, cast(layout.pointer, base), 1, base, store)
 	end
-	-- What an array of these is in C, if it isn't one: words of 64 bits, as many as words(size) says.
+	-- Allocates the memory of this layout as words(size) 64-bit words, for layouts that aren't arrays.
 	function raw.set_array(layout, words)
 		layout.array = function(size)
 			return ffi.new("uint64_t[?]", words(size))
 		end
 	end
 
-	-- What memory of all layouts has.
+	-- The methods of all layouts.
 	local function add_common(class, layout)
 		class.__index = class
 		function class:size()
@@ -478,7 +482,7 @@ return function(outside)
 		end
 		function class:part(from, count)
 			from, count = tools.range(self, from, count)
-			-- `base` is the whole, so that this lives as long, with its guard.
+			-- `base` is the whole memory, so that it and its guard live as long as this part.
 			return new_memory(layout, self.p + from, count, self, self.store)
 		end
 		function class:copy(to, source, from, count)
@@ -488,12 +492,12 @@ return function(outside)
 			from, count = tools.range(source, from, count)
 			to = tools.range(self, to, count)
 			tools.writable(self)
-			-- They may overlap.
+			-- The ranges may overlap.
 			system.move(self.p + to, source.p + from, count * layout.size)
 		end
 	end
 
-	-- Those of numbers.
+	-- The methods for memory of numbers.
 	local function add_plain(class, layout, bytes)
 		local exact = layout.wide and tools.exact
 		function class:get(i)
@@ -536,7 +540,6 @@ return function(outside)
 			end
 			self.p[i] = v
 		end
-		-- `count` elements from `from`, all to the same number.
 		function class:fill(from, count, v)
 			from, count = tools.range(self, from, count)
 			tools.writable(self)
@@ -553,7 +556,7 @@ return function(outside)
 				from, count = tools.range(self, from, count)
 				return C_string(self.p + from, count)
 			end
-			-- As a part, but its type in memory.lua is that of what can only be read, which can be a part of either.
+			-- The same as `part`, but memory.lua gives it a read-only type.
 			class.view = class.part
 			function class:put(to, text)
 				if type(text) ~= "string" then
@@ -566,8 +569,8 @@ return function(outside)
 		end
 	end
 
-	-- A number of 64 bits, which C may give and a Number can't tell from its neighbors. The smallest often stands for none, as
-	-- FFmpeg's AV_NOPTS_VALUE does, and those next to it are refused.
+	-- Converts a 64-bit integer from C, and raises an error if a Number can't represent it exactly. The smallest one is allowed because it often means
+	-- "none", such as FFmpeg's AV_NOPTS_VALUE. Its neighbors are refused.
 	local EXACT, SMALLEST = 2 ^ 53 - 1, cast("int64_t", -2 ^ 63)
 	function tools.exact(value)
 		local result = tonumber(value)
@@ -577,7 +580,7 @@ return function(outside)
 		return result
 	end
 
-	-- The memories of plain numbers, which all libraries share.
+	-- The layouts of plain numbers, shared by all libraries.
 	local plain = {}
 	raw.plain = plain
 	for name, element in pairs({ Bytes = "uint8_t", Int16s = "int16_t", UInt16s = "uint16_t", Int32s = "int32_t",
@@ -592,25 +595,25 @@ return function(outside)
 	function plain.UInt32s.class:floats()
 		return new_memory(plain.Floats, cast(plain.Floats.pointer, self.p), self.length, self, self.store)
 	end
-	-- `count` numbers of 32 bits from the start of a memory, for records.lua.
+	-- `count` 32-bit numbers from the start of a memory, for records.lua.
 	function raw.words(memory, count, store)
 		return new_memory(plain.Int32s, cast(plain.Int32s.pointer, memory.p), count, memory, store)
 	end
 	function raw.view(text, store)
 		return new_memory(plain.Bytes, cast(plain.Bytes.pointer, text), #text, text, store)
 	end
-	-- The methods of memory for a struct with handles after it.
+	-- The methods for a struct followed by handles.
 	function raw.add_records(layout, set_handles, get_handles)
 		layout.class.set_handles, layout.class.get_handles = set_handles, get_handles
 	end
-	-- A descriptor is its own address.
+	-- Descriptors are passed as numbers instead of addresses.
 	function raw.address(number)
 		return number
 	end
 
-	-- What the texts of wrappers.lua call with values of several types ------------------------------------------------
+	-- Functions of generated wrappers that take values of several types ----------------------------------------------
 
-	-- Their arguments, without those that are nil.
+	-- A list of the arguments that aren't nil.
 	function tools.list(...)
 		local list = {}
 		for index = 1, select("#", ...) do
@@ -618,7 +621,7 @@ return function(outside)
 		end
 		return list
 	end
-	-- What goes into a field with an address or a handle.
+	-- Assigns a field with an address or a handle.
 	function tools.put_link(label, memory, index, link, value, library)
 		if link.how == "string" then
 			return raw.core.put_text(label, memory, index, link, value)
@@ -634,7 +637,7 @@ return function(outside)
 		local own = memory.links[floor(index)]
 		return own and own[OF_LINKS[link.how]][link.name]
 	end
-	-- given: { memory, is_written, reads, ... }: three for each, the first false if there is none
+	-- given: { memory, is_written, reads, ... }: groups of three, whose first element is false if there is no memory
 	function tools.separate(label, given)
 		local list = {}
 		for index = 1, #given, 3 do
@@ -644,12 +647,12 @@ return function(outside)
 		end
 		return raw.core.separate(label, list)
 	end
-	-- What a call is given: cells, handles, memories, and texts, which have none.
+	-- The arguments of a call: cells, handles, memories, and texts, which have no cell.
 	local function sorted(given)
 		local own, handles, memories = {}, {}, {}
 		for _, value in ipairs(given) do
 			if type(value) ~= "string" then
-				-- An id leads to nothing here.
+				-- An id has no cell.
 				local list = value.keeps and own or value.layout and memories or handles
 				list[#list + 1] = value
 			end
@@ -659,7 +662,7 @@ return function(outside)
 
 	-- Calls that call back ---------------------------------------------------------------------------------------------
 
-	-- Calls C while callbacks may be called.
+	-- Calls a C function that may call back.
 	local function call_back(library, f, given, ...)
 		local call = raw.core.begin(library, given, sorted(given))
 		local result = f(...)
@@ -669,15 +672,15 @@ return function(outside)
 		return result
 	end
 	uncompiled(call_back)
-	-- What to call in place of a C function that may call back: LuaJIT's compiled code can't be. given: a list of what C is
-	-- given
+	-- Replaces a C function that may call back, which LuaJIT's compiled code must not call directly. given: a list of the
+	-- arguments
 	function tools.calling(library, f, given)
 		return function(...)
 			return call_back(library, f, given, ...)
 		end
 	end
 
-	-- The address of a function for C that calls f through `convert`, or nil if there's no room for more.
+	-- The address of a C function that calls f through `convert`, or nil if there are too many.
 	function raw.callback(library, type_, f, convert, answer)
 		local function called(...)
 			local call, shown = raw.core.enter()
@@ -692,7 +695,7 @@ return function(outside)
 			return answer
 		end
 		uncompiled(called, true)
-		-- LuaJIT has room for some hundred.
+		-- LuaJIT is limited to some hundred.
 		local ok, pointer = pcall(cast, library.type(type_), called)
 		return ok and pointer or nil
 	end
@@ -702,7 +705,7 @@ return function(outside)
 
 	-- Files ------------------------------------------------------------------------------------------------------------
 
-	-- Eight bytes at a time. before: what came out for those before these
+	-- Hashes 8 bytes at a time. before: the hash of the preceding bytes
 	local function mix(before, words, count)
 		local value = before
 		for index = 0, count - 1 do
@@ -743,7 +746,7 @@ return function(outside)
 			return nil
 		end
 		local file = { close = own.close }
-		-- The last bytes of a library that aren't eight are left out. They are in its table of sections.
+		-- Up to 7 bytes at the end are ignored. In a library, they are in the section table.
 		file.digest = own.with_content(function(content)
 			return bit.tohex(mix(START, cast("const uint64_t *", content), floor(own.size / 8)), 16)
 		end)
@@ -763,13 +766,13 @@ return function(outside)
 		return file
 	end
 
-	-- For core.lua: the bytes of the C library in memory, and what stands for it where it has no build id.
+	-- For core.lua: the C library in memory, and an identifier where it has no build id.
 	raw.libc_image, raw.system_build = system.libc_image, system.build or ""
 
 	-- Libraries --------------------------------------------------------------------------------------------------------
 
-	-- What the texts of wrappers.lua are given as `library`, still empty. loaded: of file.load, or nil for what is in the
-	-- process. number: another one for each
+	-- The `library` argument of generated wrappers, still empty. loaded: from file.load, or nil for the process itself.
+	-- number: unique for each
 	function raw.new_library(loaded, number)
 		local prefix = "bind" .. number .. "_"
 		loaded = loaded or system.library()
@@ -778,7 +781,7 @@ return function(outside)
 			declare = function(text)
 				ffi.cdef((text:gsub("@", prefix)))
 			end,
-			-- "@name" as LuaJIT's type of that name; other names are C's own.
+			-- "@name" is a name defined by us; others are C's own.
 			type = function(name)
 				return ffi.typeof((name:gsub("@", prefix)))
 			end,
@@ -790,7 +793,7 @@ return function(outside)
 		return library.find(name)()
 	end
 
-	-- The layout that a text of wrappers.lua describes.
+	-- The layout from the source generated by wrappers.lua.
 	function raw.layout(name, text, library)
 		local layout = outside.compile(text, "=" .. name)(tools, library)
 		local own_type = layout.type
@@ -808,8 +811,8 @@ return function(outside)
 		return layout
 	end
 
-	-- The wrapper that a text describes. Compiling one takes a tenth of a millisecond, and a program seldom calls all it
-	-- could, so that waits for the first call, before which `started` is called.
+	-- The wrapper from its generated source. Compiling one takes 0.1 ms and most programs use few of them, so it's
+	-- compiled at the first call. started(): called before that.
 	function raw.wrapper(name, text, library, started)
 		local wrapper
 		return function(...)
@@ -821,7 +824,7 @@ return function(outside)
 		end
 	end
 
-	-- What bind/memory.lua says. make(layout, size), view(text): core.lua's
+	-- See bind/memory.lua. make(layout, size), view(text): core.lua's
 	function raw.memories(make, view)
 		local memory = { view = view }
 		for name, layout in pairs(plain) do
@@ -837,14 +840,14 @@ return function(outside)
 		return memory
 	end
 
-	-- What is made at run time has no types in the files that make it. These three use it ------------------------------
+	-- For code whose functions are created at run time, and so have no types ----------------------------------------
 
-	-- What a function without parameters returns, such as the version of a library.
+	-- The result of a function without parameters, such as the version of a library.
 	function raw.result_of(call)
 		return call()
 	end
 	raw.channel_test = system.channel_test
-	-- One table with functions, `new`, and constants, which constant_of(name) gives when they are first used.
+	-- One table with functions, `new`, and constants, which constant_of(name) provides at their first use.
 	function raw.all(library_name, functions, new, constant_of)
 		functions.new = new
 		return setmetatable(functions, { __index = function(_, name)

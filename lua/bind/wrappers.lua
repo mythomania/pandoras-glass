@@ -1,11 +1,11 @@
--- Writes the Lua that calls C, from the plans that derive.lua makes: one text for each function and each struct. They are
--- meant to be read, also by people: data/c/kept/ has those that ship. They have no FFI but what core.lua hands them as
--- `core`, and `library` has what belongs to the library: C's functions, structs, and kinds of handles.
+-- Generates the Lua that calls C from the plans of derive.lua: one text for each function and each struct. The output
+-- should be readable for people: data/c/kept/ contains the shipped wrappers. They only access the FFI through core.lua, as
+-- `core`, and `library` contains the library's C functions, structs, and kinds of handles.
 --
 -- wrappers.describe(library) -> a Description, which core.load takes
 --
--- Each wrapper goes in this order, and nothing changes before all checks have passed:
---   check the arguments; keep what C keeps; call; count what C ended; make the results; raise what a callback raised
+-- Each wrapper does this in order, and changes nothing before all checks have passed:
+--   check the arguments; keep what C keeps; call; record what C ended; convert the results; raise errors of callbacks
 local make = require("bind.plan")
 
 --: local Param = make.Param
@@ -21,20 +21,20 @@ local make = require("bind.plan")
 --: local Place = make.Place
 --: Description = { declarations = List(String), layouts = Map(String, String), calls = Map(String, String),
 --:     kinds = Map(String, Kind), releases = Map(String, String), empties = Map(String, String), ids = Map(String, Id) }
---   layouts, calls: Lua, by name. The rest is as in a Library
+--   layouts, calls: Lua source, by name. The rest is as in a Library
 local wrappers = {}
 
--- Names that a wrapper has for itself, or that Lua has.
+-- Names used by wrappers themselves, or reserved by Lua.
 local TAKEN = {}
 for name in ([[core library C library_C call result reason cell shown answer func_ and break do else elseif end false for
 	function goto if in local nil not or repeat return then true until while tonumber type]]):gmatch("%S+") do
 	TAKEN[name] = true
 end
 
--- What a wrapper adds to the name of a parameter.
+-- Suffixes that wrappers add to the names of parameters.
 local ENDINGS = { "_size", "_place", "_cell", "_masks", "_values", "_never", "_reads", "_low", "_high", "_lent", "_pieces" }
 
--- Whether a parameter's name can be used in the text.
+-- Whether a parameter's name can be used in the generated code.
 local function is_usable(name)
 	--: is(name, String)
 	for _, ending in ipairs(ENDINGS) do
@@ -60,7 +60,7 @@ function Writer:add(text)
 	self.lines[#self.lines + 1] = ("\t"):rep(self.depth) .. text
 end
 
--- A line after which others are deeper.
+-- Adds a line and increases the indentation.
 function Writer:open(text)
 	--: is(text, String)
 	self:add(text)
@@ -77,10 +77,10 @@ function Writer:finish()
 	return table.concat(self.lines, "\n") .. "\n"
 end
 
--- What a function that the library is asked with is called in the text.
+-- The local name of a library function used in a check, which is declared if necessary.
 local function add_asked(head, seen, name)
 	--: is(head, Writer); is(seen, Map(String, Boolean)); is(name, String)
-	-- An access of fields.lua has spaces.
+	-- Accesses of fields.lua contain spaces.
 	local is_field = name:find(" ", 1, true) ~= nil
 	local own = is_field and "read_" .. name:gsub("[^%w_]", { ["+"] = "_", ["#"] = "x", [">"] = "p" }):gsub("[^%w_]", "_") or name
 	if not seen[own] then
@@ -90,7 +90,7 @@ local function add_asked(head, seen, name)
 	return own
 end
 
--- A struct inside of another one, as a value that C takes: LuaJIT has another type for it.
+-- The expression that passes a nested struct to C by value. It's cast, because LuaJIT has a separate type for references to structs.
 local function loaded(head, seen, type, place)
 	--: is(head, Writer); is(seen, Map(String, Boolean)); is(type, String); is(place, String)
 	if type == "" then
@@ -132,19 +132,19 @@ local function set_of(values)
 	return "{ " .. table.concat(texts, ", ") .. " }"
 end
 
--- `.name`, or what does the same if Lua can't write that.
+-- `.name`, or an index expression if the name isn't valid in Lua.
 local function member(name)
 	--: is(name, String)
 	return name:find("^[%a_][%w_]*$") and not TAKEN[name] and "." .. name or "[" .. quoted(name) .. "]"
 end
 
--- The same for what stands before "=" in a table.
+-- The same for a key in a table constructor.
 local function key_for(name)
 	--: is(name, String)
 	return name:find("^[%a_][%w_]*$") and not TAKEN[name] and name or "[" .. quoted(name) .. "]"
 end
 
--- The place of a field in C, from its path: `.a.b`.
+-- The expression for a field in C, from its path: `.a.b`.
 local function access(path)
 	--: is(path, String)
 	local text = ""
@@ -154,8 +154,8 @@ local function access(path)
 	return text
 end
 
--- The line that raises an error unless a number is allowed, or "" if all are. Constant lists go into `head`, under a name
--- that begins with `name`.
+-- The line that raises an error unless a number is allowed, or "" if all are. Constant lists are added to `head`, with names
+-- that begin with `name`.
 local function number_check(head, how, label, value, name, lo, hi, masks, required, values, never)
 	--: is(head, Writer); is(how, String); is(label, String); is(value, String); is(name, String); is(lo, Number)
 	--: is(hi, Number); is(masks, List(Number)); is(required, Number); is(values, List(Number)); is(never, List(Number))
@@ -198,14 +198,14 @@ end
 local LINKS = { memory = true, handle = true, null = true, string = true, callback = true }
 --: is(LINKS, Map(String, Boolean))
 
--- Where a field is, seen from the struct.
+-- The expression for a field, relative to the struct.
 local function place_of(field)
 	--: is(field, Field)
 	return (field.outer ~= "" and access(field.outer) .. "[j]" or "") .. access(field.path)
 end
 
--- The text that calls a function of raw.lua with where a floating-point number is: in p[i], in the element j of an array of
--- structs, and the number `place` of an array, or "".
+-- A call of a function of raw.lua with the location of a floating-point number: in p[i], in the element j of an array of
+-- structs, and at the index `place` of an array, or "".
 local function of_float(call, p, field, place)
 	--: is(call, String); is(p, String); is(field, Field); is(place, String)
 	local offset = tostring(field.offset)
@@ -215,7 +215,7 @@ local function of_float(call, p, field, place)
 	return "core." .. call .. field.float * 8 .. "(" .. p .. " + i, " .. offset .. (place ~= "" and " + " .. place .. " * " .. field.float or "") .. ")"
 end
 
--- The same as place_of for people.
+-- The same as place_of, for messages.
 local function shown_path(field)
 	--: is(field, Field)
 	return (field.outer ~= "" and "." .. field.outer .. "[]" or "") .. (field.path ~= "" and "." .. field.path or "")
@@ -242,7 +242,7 @@ local function write_field(head, body, layout, field)
 		counted = other.is_copied and other.how == "memory" and other.length_path == field.path and field.outer == "" and other or counted
 	end
 	if counted then
-		-- What C put there is Lua's by now, and the struct has neither its address nor its length.
+		-- The memory from C was already copied, and the struct contains neither its address nor its length any more.
 		body:add("local copy = core.get_link(self, i, links" .. member(counted.name) .. ")")
 		body:add("return copy and copy:size()" .. (counted.scale ~= 1 and " * " .. number(counted.scale) or "") .. " or 0")
 	elseif how == "boolean" then
@@ -309,7 +309,7 @@ local function write_field(head, body, layout, field)
 	end
 end
 
--- What a memory of these structs starts with, where zeros aren't allowed.
+-- The initial values of new structs, where zeros aren't allowed.
 local function first_value(field)
 	--: is(field, Field)
 	if field.is_fixed then
@@ -331,7 +331,7 @@ end
 
 local write_callback
 
--- Whether the length of a memory is also that of another one, which can't be left out.
+-- Whether the length field is shared with another memory that isn't optional.
 local function is_shared(layout, field)
 	--: is(layout, Layout); is(field, Field)
 	for _, other in ipairs(field.nullable and layout.fields or {}) do
@@ -408,13 +408,13 @@ local function write_layout(layout)
 			head:open("write = function(p, i, value, size)")
 			local place = "p[i]" .. access(field.path)
 			if how == "handle" and field.nothing ~= "nil" then
-				-- No descriptor is -1, while 0 is one.
+				-- For descriptors, the value for none is -1, because 0 is valid.
 				head:add(place .. " = value or " .. field.nothing)
 			else
 				head:add(place .. " = value")
 			end
 			if field.length_path ~= "" and is_shared(layout, field) then
-				-- The other one, which has to be there, writes the length if this is NULL.
+				-- If this is NULL, the required one that shares the field writes the length.
 				head:add("if value ~= nil then p[i]" .. access(field.length_path) .. " = size end")
 			elseif field.length_path ~= "" then
 				head:add("p[i]" .. access(field.length_path) .. " = size")
@@ -447,7 +447,7 @@ local function write_layout(layout)
 			end
 			local line = number_check(head, how, "", value, "read_" .. field.name, field.lo, field.hi, field.masks, 0, field.values,
 				field.never)
-			-- The label isn't known before the call.
+			-- The label is only known at the call.
 			add_checked(field, (line:gsub('^([%w_.]+)%(""', function(name)
 				return name .. "(label .. " .. quoted(shown_path(field))
 			end)))
@@ -533,7 +533,7 @@ end
 
 -- Callbacks ----------------------------------------------------------------------------------------------------------
 
--- The function that turns C's arguments into Lua's, calls `func_`, and turns its answer into C's.
+-- Generates the function that converts C's arguments, calls `func_`, and converts its result.
 function write_callback(head, callback, label, name)
 	--: is(head, Writer); is(callback, Callback); is(label, String); is(name, String)
 	local names, given, passed, stacked = {}, {}, {}, {}
@@ -594,7 +594,7 @@ function write_callback(head, callback, label, name)
 	head:open("local function " .. name .. "(func_, shown" .. (#passed > 0 and ", " or "") .. table.concat(passed, ", ") .. ")")
 	head:add((result and "local answer = " or "") .. "func_(" .. table.concat(given, ", ") .. ")")
 	if result then
-		-- Its lists aren't constants of the file, but callbacks aren't compiled anyway.
+		-- Lists are created at each call instead of once, which doesn't matter because callbacks aren't compiled anyway.
 		head:add(number_check(head, result.how, label .. ", the answer", "answer", "answer", result.lo, result.hi, result.masks, 0,
 			result.values, result.never))
 		head:add(result.how == "boolean" and "return answer and 1 or 0" or "return answer")
@@ -604,11 +604,11 @@ end
 
 -- Functions ----------------------------------------------------------------------------------------------------------
 
--- How a failure is recognized, or nil.
+-- The expression that is true after a failure, or nil.
 local function test_of(failure)
 	--: is(failure, Failure)
 	if failure.how == "value" then
-		-- LuaJIT makes a Boolean of a _Bool.
+		-- LuaJIT converts _Bool to a Boolean.
 		return "result == " .. number(failure.value) .. (failure.value == 0 and " or result == false" or failure.value == 1
 			and " or result == true" or "")
 	elseif failure.how == "error" then
@@ -623,8 +623,8 @@ local function test_of(failure)
 	return nil
 end
 
--- The value in Lua of a result. source: where it is in C. cells, cell_of: how to write the
--- cells of parameters, and of one
+-- The expression that converts a result to Lua. source: the expression for it in C. cells, cell_of: return the expressions for the
+-- cells of several parameters, and of one
 local function value_of(result, source, count, cells, cell_of)
 	--: is(result, Result); is(source, String); is(count, String); is(cells, Function({ List(Number) }, { String }))
 	--: is(cell_of, Function({ Number }, { String }))
@@ -671,7 +671,7 @@ local function write_call(call, library)
 		head:add("local C = library.find(" .. quoted(call.c_name:sub(2)) .. ")")
 	end
 
-	-- names: of each parameter; for those that Lua doesn't give, of the place that is made for C.
+	-- names: the local variable of each parameter; for those that Lua doesn't pass, that of the value created for C.
 	local names, arguments, values, taken = {}, {}, {}, {}
 	--: is(names, List(String)); is(arguments, List(String)); is(values, List(String)); is(taken, Map(String, Boolean))
 	for index, param in ipairs(call.params) do
@@ -695,7 +695,7 @@ local function write_call(call, library)
 		local layout = is_memory(param) and library.layouts[param.memory] or nil
 		return layout and layout.has_addresses or false
 	end
-	-- Whether it has callbacks, which C may have until the call returns.
+	-- Whether it has callbacks, which C may call until the call returns.
 	local function lends(param)
 		--: is(param, Param)
 		local layout = is_memory(param) and library.layouts[param.memory] or nil
@@ -706,7 +706,7 @@ local function write_call(call, library)
 		end
 		return false
 	end
-	-- How the cell of a parameter is written.
+	-- The expression for the cell of a parameter.
 	local function cell_of(index)
 		--: is(index, Number)
 		local param, own = call.params[index], names[index] or ""
@@ -830,7 +830,7 @@ local function write_call(call, library)
 		end
 	end
 
-	-- What several parameters have to do with each other.
+	-- Checks that involve several parameters.
 	local memories, links = {}, false
 	--: is(memories, List(String))
 	for index, param in ipairs(call.params) do
@@ -885,7 +885,7 @@ local function write_call(call, library)
 		body:add("core.separate(" .. quoted(call.name) .. ", { " .. table.concat(memories, ", ") .. " })")
 	end
 
-	-- What the library is asked, now that all it's asked about is known to be good.
+	-- Checks by the library itself. They come after all others, because they pass the arguments to C.
 	local function text_of(place)
 		--: is(place, Place)
 		local param, own = call.params[place.of], names[place.of] or ""
@@ -908,7 +908,7 @@ local function write_call(call, library)
 		local call_ = ask.call ~= "" and ask.how ~= "after" and add_asked(head, asked, ask.call) or ""
 		local test = ""
 		if ask.how == "holds" then
-			-- With the indexes. If an address on the way is NULL, so is the result.
+			-- Takes the indexes too. The result is nil if an address on the way is NULL.
 			local tests = {}
 			for at, value in ipairs(ask.values) do
 				tests[at] = "answer == " .. number(value)
@@ -995,7 +995,7 @@ local function write_call(call, library)
 		body:add("core.right(" .. test .. ", " .. label .. ", " .. quoted(ask.message) .. ")")
 	end
 
-	-- Lengths, and places for C.
+	-- Lengths and out parameters.
 	for index, param in ipairs(call.params) do
 		local own, how = names[index] or "", param.how
 		local label = quoted(call.name .. ", " .. param.label)
@@ -1034,7 +1034,7 @@ local function write_call(call, library)
 		body:add("if not cell then return end")
 	end
 
-	-- What C keeps is kept before the call, so that no error in between can leave it out.
+	-- What C keeps is recorded before the call, so that an error in between can't prevent it.
 	local after_call = {}
 	--: is(after_call, List(String))
 	for index, param in ipairs(call.params) do
@@ -1137,7 +1137,7 @@ local function write_call(call, library)
 				.. ", tonumber(result))" .. (param.nullable and " end" or ""))
 		end
 	end
-	-- C has lowered a count to what it wrote.
+	-- C has replaced the count with the number of elements it wrote.
 	for index, param in ipairs(call.params) do
 		local own = names[index] or ""
 		if param.how == "count" then
@@ -1159,7 +1159,7 @@ local function write_call(call, library)
 			local size = result.type == "float" and 4 or result.type == "double" and 8 or 0
 			local source = result.from == 0 and "result" or result.is_own and place or size == 0 and place .. "[" .. at .. "]"
 				or "core.read_float" .. size * 8 .. "(" .. place .. ", " .. at * size .. ")"
-			-- The length of what a field leads to is found with the same indexes.
+			-- The length of the target of a field is read with the same indexes.
 			local about = call.access ~= "" and table.concat(values, ", ") or values[result.length] or ""
 			local count = result.factor_call ~= "" and ("core.product(%s(%s), %s(%s), %s)"):format(add_asked(head, asked, result.length_call), about,
 				add_asked(head, asked, result.factor_call), about, number(result.less))

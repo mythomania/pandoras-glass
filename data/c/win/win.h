@@ -15,6 +15,7 @@ typedef struct win_container win_container;
 typedef struct win_program win_program;
 typedef struct win_window win_window;
 typedef struct win_trashing win_trashing;
+typedef struct win_sound win_sound;
 
 // "win-1". Another number as soon as anything here changes.
 const char *win_version(void);
@@ -57,6 +58,8 @@ win_file *win_open(const char *path, int how);
 #define WIN_CREATE 1 // to read and write; fails if there is something
 #define WIN_HOLD 2 // a file, a folder or a link, whose name and that of all folders around it stay until it's closed
 #define WIN_HOLD_TARGET 3 // the same with what a link leads to
+// A new one without a name that anybody knows, which is gone once it's closed.
+win_file *win_open_passing(void);
 // What a program has written about a file: a stream of its own beside the content (NTFS). name: "" for a list of all, which is only read: names, each with a zero after it.
 win_file *win_open_note(const char *path, const char *name, int how);
 void win_close(win_file *file);
@@ -151,6 +154,18 @@ win_container *win_shut(const char *name, int has_network);
 int win_let_at(win_container *container, const char *path, int can_write);
 void win_unshut(win_container *container);
 
+// One for win_start_locked: without anything that containers are given by themselves, but with the right to what win_let_ours_read was called for.
+win_container *win_shut_tight(const char *name);
+// Lets all of those read this folder of our own, for good. Does nothing if they may already.
+int win_let_ours_read(const char *path);
+// Starts a program of ours that uses tools/shut.c, to read what strangers made. It has no standard streams, no environment, can start nothing and use nothing that belongs to
+// windows. film: the file that it can read, or NULL. most_bytes: of memory. place_bytes: how much it can put where win_place_read reads it.
+win_program *win_start_locked(const char *path, const char *line, const char *directory, win_container *container, win_file *film, double most_bytes, double place_bytes);
+// All of these bytes, or it fails.
+int win_place_read(win_program *program, long long at, unsigned char *room, size_t size);
+// For how long it has calculated (ms), and how many bytes it has read. Also once it has ended.
+int win_program_spent(win_program *program, double *about);
+#define WIN_SPENT 2
 // Starts a program with standard input, output and error output as pipes. line: its whole command line. environment: "NAME=value" and a zero for each, or nothing for that of this process.
 // container: or NULL. most_bytes: how much memory all of it may have, 0 for any. It and all that it starts end with win_end, or with this process.
 // Fails with ERROR_ACCESS_DISABLED_BY_POLICY if it was to be shut in and Windows started it without that: then it has run nothing.
@@ -160,7 +175,7 @@ win_program *win_start(const char *path, const char *line, const char *directory
 #define WIN_PIPES_FOR_US 2 // for win_parent, in a program of ours
 // In a program that was started so: 0 its input, 1 its output.
 win_stream *win_parent(int which);
-// which: 0 its input, 1 its output, 2 its error output. Each can be taken once. NULL if it was
+// which: 0 its input, 1 its output, 2 its error output. Of win_start_locked, 0 is both. Each can be taken once. NULL if it was
 win_stream *win_program_stream(win_program *program, int which);
 int win_program_id(win_program *program);
 // What it returned, or -1 as long as it runs.
@@ -192,6 +207,9 @@ int win_window_put(win_window *window, int x, int y, int w, int h);
 int win_window_least(win_window *window, int w, int h);
 // While an edge of it is pulled, it stays so many times as wide as it's high; 0: as it's pulled.
 int win_window_shape(win_window *window, double shape);
+// Of one with WIN_CLEAR: only there it's a part of it for the pointer and what is dropped, also where nothing is seen; elsewhere they go through what is wholly clear, to whatever is behind.
+// places: four numbers for each: its left and upper edge, width and height. is_everywhere: then they don't count.
+int win_window_takes(win_window *window, const double *places, size_t count, int is_everywhere);
 // How much at its edges isn't a part of it for the pointer.
 int win_window_margin(win_window *window, int left, int top, int right, int bottom);
 // about: WIN_WINDOW_ABOUT numbers: x, y, w, h; the same with a title bar and borders; device pixels for each logical one; 1 if it's minimized, 2 if it's as large as the screen, or 0
@@ -261,6 +279,23 @@ int win_has_event(void);
 #define WIN_GIVEN 18 // the number that win_ask gave, and how many bytes there are, or -1
 #define WIN_OFFER_GONE 19 // another program has the clipboard now
 #define WIN_WENT 20 // it lies elsewhere on the screen
+
+// Sound -------------------------------------------------------------------------------------------
+
+// What is played on the speaker that the person chose, with others. Samples are from -1 to 1, those of one moment beside each other; "frames" is how many moments. channels: 1, 2, 6 or 8.
+// delay_ms: how much is on its way at most, besides some 20 ms of Windows'. win_wait ends when it's open, and when there's room after win_sound_has_room said that there is none
+win_sound *win_sound_open(int channels, double delay_ms);
+// frames a second; the frames that there's room for; those that aren't heard yet; whether that is all of them; how many of silence were heard since the last time as nothing was written.
+// Fails with WIN_NOT_YET until it's open, and with why once it's over, as when the speaker is gone or another one was chosen
+int win_sound_about(win_sound *sound, double *about);
+#define WIN_SOUND_ABOUT 5
+// Whether there's room for more than 10 ms, or it's over
+int win_sound_has_room(win_sound *sound);
+// Returns how many frames it took
+int win_sound_write(win_sound *sound, const float *samples, size_t count);
+// That was all for now, so silence after it is as it should be
+int win_sound_rest(win_sound *sound);
+void win_sound_close(win_sound *sound);
 
 // The clipboard, and what is dragged --------------------------------------------------------------
 

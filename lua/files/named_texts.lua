@@ -1,12 +1,12 @@
--- Properties as most stores have them that other programs use, too: names, each with a text or without one. A name without a text is a tag: "red" is the property that
--- property.tag("red") makes, and "tag" with the text "red" is read as the same.
+-- Properties in the form that most storage shares with other programs: names, each with or without a text. A name without a text is a tag: "red" is property.tag("red"), and "tag" with
+-- the text "red" is read as the same.
 --
 --   named_texts.read({ name, text }) -> the property
---   named_texts.write(property) -> { name, text }, or nil and why they can't have it: numbers, times, and an empty text, which can't be told from none
---   named_texts.is_same(one, other): whether both properties say the same
--- For a store that has each name only once:
---   named_texts.change(all, how, property) -> { put, take }: what to write to a store that has `all` now, and what to take away by its name after that. Or nil and why it can't
---     be. how: "set", "add another" or "remove", as a files.file's functions mean it
+--   named_texts.write(property) -> { name, text }, or nil and why it can't be stored: numbers, times, and empty texts, which can't be distinguished from tags
+--   named_texts.is_same(one, other)
+-- For storage with only one text per name:
+--   named_texts.change(all, how, property) -> { put, take }: what to write, given the current properties `all`, and which name to remove after that. Or nil and why it isn't possible.
+--     how: "set", "add another" or "remove", as the functions of files.file
 local property = require("finding.property")
 
 local M = {}

@@ -1,28 +1,25 @@
--- What a folder on a disk (folders.on_disk) asks of it. Everything here waits for the disk, so it's done by a process that has nothing else to do
--- (files.disks). What belongs together, such as looking and then renaming, is one of these.
+-- The disk operations of folders.on_disk. They block, so they run in a separate process (files.disks). Steps that must not be separated, such as checking and renaming, are one operation.
 --
 --   disk_work(files, memory, random) -> does(name, given) -> values, or nil and why not. files: files.on_disk's Files
---     STATUS: what was found out about something that was listed, as Fields. Whatever is asked about it is done to that very thing, and fails if another one is there by now. FOLDER:
---       two values: its path, and its STATUS, or disk_work.OUTERMOST for the one that somebody chose by its path. There is no way to leave out which
+--     STATUS: the status of a listed item, as Fields. Operations apply to exactly that item, and fail if another one has replaced it. FOLDER: two values: its path, and its STATUS, or
+--       disk_work.OUTERMOST for the root that a user chose by path. The status can't be omitted
 --     list(FOLDER): Items of Fields: a Status with a name, and leads_to for a link. find_one(FOLDER, name): one of these, or NONE
 --     is_there(path, STATUS): fails if it isn't
---     read_now(path, from, count): of the file that is there now -> bytes, Status. read(path, STATUS, from, count)
---     begin(FOLDER, name): starts a file that isn't there yet, begin_again(path, STATUS): one that replaces this file: what to call it. write(it, bytes). give_up(it)
---     finish(it): puts it there -> Status
---     remove(path, STATUS): anything but a folder. delete(path, STATUS): the same, but fails if the file has another place. remove_folder(path, STATUS)
+--     read_now(path, from, count): of the current file -> bytes, Status. read(path, STATUS, from, count)
+--     begin(FOLDER, name): starts a new file, begin_again(path, STATUS): a replacement of this file. Both return an id for write(id, bytes), give_up(id) and finish(id) -> Status
+--     remove(path, STATUS): anything but a folder. delete(path, STATUS): the same, but fails if the file has other places. remove_folder(path, STATUS)
 --     add_folder(FOLDER, name) -> Status. add_link(FOLDER, name, leads_to) -> Status
---     add_name(from, STATUS, FOLDER, name): a second name for the file -> Status. rename(from, STATUS, FOLDER, name) -> Status
+--     add_name(from, STATUS, FOLDER, name): a hard link -> Status. rename(from, STATUS, FOLDER, name) -> Status
 --     set_is_program(path, STATUS, whether) -> Status
---     properties(path, STATUS): Items of Fields: name, text, as files.named_texts has them. change_properties(path, STATUS, how, name, text): how: "set", "add another" or "remove"; a
---       property with this name and text
+--     properties(path, STATUS): Items of Fields: name, text, as in files.named_texts. change_properties(path, STATUS, how, name, text): how: "set", "add another" or "remove"
 --
--- Between looking whether it's that thing and doing something with it, another one could take its place. So what is done to a file itself is done to what is held (files.hold), and
--- a folder is held while something in it is done. A name can't be removed on the condition that it's still that of the same thing, so it's changed to ".NAME.part-..." first, which
--- nobody else knows, and what has that by then is looked at: if it's another thing, it gets its name back. Only where that isn't possible:
---   Without files.exchange (NFS, Windows), what somebody else writes in the moment before a file is replaced is lost
---   Where a folder can't be renamed (overlayfs), another empty one that takes its place in that moment is removed
---   A file system that doesn't say when something was made can give a new one the number of the one that's gone; then they are the same here, but for the size and time of a file
---   If the program is killed just then, what was to be removed is called ".NAME.part-..."
+-- Another item could take the place of the checked one before the operation. So operations on a file's content use a handle (files.hold), and folders are held while something in them
+-- is changed. Removing a name only if it still belongs to the same item isn't possible, so the item is first renamed to an unguessable ".NAME.part-..." and checked again. If it's another
+-- item, it gets its name back. Remaining race conditions:
+--   Without files.exchange (NFS, Windows), what others write just before a file is replaced is lost
+--   Where folders can't be renamed (overlayfs), another empty folder that has just taken the name is removed
+--   On file systems without creation times, a new item can get the inode number of a deleted one. They then count as the same, except for a file's size and time
+--   If the program is killed at that moment, an item that was to be removed is left as ".NAME.part-..."
 local apart_values = require("apart.values")
 local hash = require("web.hash")
 local memories = require("bind.memory")
@@ -35,7 +32,7 @@ local property = require("finding.property")
 --: local Status = on_disk.Status
 
 local NONE = apart_values.NONE
--- Instead of a STATUS.
+-- Used in place of a STATUS.
 local OUTERMOST = "outermost"
 
 local function text(value)
@@ -70,20 +67,20 @@ local function status_of(value)
 end
 --: is_function(status_of, { Optional(Value) }, { Status })
 
--- Whether both are of one thing, whatever was changed about it since.
+-- Whether both are the same item, possibly changed.
 local function is_same(one, other)
 	--: is(one, Status); is(other, Status)
 	return one.kind == other.kind and one.number == other.number and one.device == other.device and (one.born == other.born or one.born == "" or other.born == "")
 end
 --: is_function(is_same, { Status, Status }, { Boolean })
--- before: as it was. Of a file it has to be the same content, too.
+-- For files, the content must be unchanged too.
 local function is_still(now, before)
 	--: is(now, Optional(Status)); is(before, Status)
 	return now ~= nil and is_same(now, before) and (now.kind ~= "file" or now.size == before.size and now.mtime == before.mtime and now.mtime_ns == before.mtime_ns)
 end
 --: is_function(is_still, { Optional(Status), Status }, { Boolean })
 
--- 0100, 0010 and 0001 of a mode, each of which is only set where 0400 and so on are: who may read it may run it.
+-- Sets the execute bit for user, group and others, each only if it has the read bit.
 local function with_program(rights, is_program)
 	--: is(rights, Number)
 	--: is(is_program, Boolean)
@@ -98,7 +95,7 @@ end
 
 --: Answer = Optional(List(Value))
 --: local Held = on_disk.Held
--- status: of what it is, to be looked at before it's removed. before: of what it replaces; nil: nothing may be there
+-- status: of the temporary file, checked before it's removed. before: of the file that it replaces; nil: the name must be free
 --: Writing = { file = on_disk.File, folder = Held, folder_path = String, name = String, part = String, status = Status, before = Optional(Status) }
 
 local function work(disk, memory, random)
@@ -124,7 +121,7 @@ local function work(disk, memory, random)
 		return held.path .. "/" .. name
 	end
 
-	-- What people get to read has the names that they know.
+	-- Error messages show the original name, not the temporary one.
 	local function with_name(why, ours, theirs)
 		--: is(why, Optional(String)); is(ours, String); is(theirs, String)
 		if not why then return nil end
@@ -139,7 +136,7 @@ local function work(disk, memory, random)
 	end
 	--: is_function(said, { Optional(String), Held, String }, { Optional(String) })
 
-	-- Holds the folder at this path. was: its STATUS, or OUTERMOST
+	-- was: its STATUS, or OUTERMOST
 	local function hold_folder(path, was)
 		--: is(path, String); is(was, Optional(Value))
 		local before = nil --: is(before, Optional(Status))
@@ -163,14 +160,14 @@ local function work(disk, memory, random)
 		return answer, said(trouble, held, path)
 	end
 	--: is_function(in_folder, { String, Optional(Value), Function({ Held }, { Answer, Optional(String) }) }, { Answer, Optional(String) })
-	-- In the folder that has what is at this path: go_on(held, name). Which one that is doesn't count, as the thing itself is looked at.
+	-- Calls go_on(held, name) with the parent folder. The parent isn't checked, because the item itself is.
 	local function beside(path, go_on)
 		--: is(path, String)
 		--: is(go_on, Function({ Held, String }, { Answer, Optional(String) }))
 		return in_folder(paths.dirname(path), OUTERMOST, function(held) return go_on(held, name_of(path)) end)
 	end
 	--: is_function(beside, { String, Function({ Held, String }, { Answer, Optional(String) }) }, { Answer, Optional(String) })
-	-- The file itself, if it's still as it was: go_on(held), whose path leads to it whatever has its name.
+	-- Calls go_on(held) if the file is unchanged. held.path refers to that file even if it's renamed.
 	local function with_file(path, before, go_on)
 		--: is(path, String); is(before, Status)
 		--: is(go_on, Function({ Held }, { Answer, Optional(String) }))
@@ -186,7 +183,7 @@ local function work(disk, memory, random)
 	end
 	--: is_function(with_file, { String, Status, Function({ Held }, { Answer, Optional(String) }) }, { Answer, Optional(String) })
 
-	-- Once something has a new name: until the disk has that, too.
+	-- Waits until a new name is stored on the disk.
 	local function kept(held, name)
 		--: is(held, Held); is(name, String)
 		local ok, why = disk.sync_dir(held.path)
@@ -197,7 +194,7 @@ local function work(disk, memory, random)
 	end
 	--: is_function(kept, { Held, String }, { Answer, Optional(String) })
 
-	-- What was taken for another thing gets the name back that it had.
+	-- Restores the name of an item that turned out to be a different one.
 	local function give_back(held, from, to_held, to)
 		--: is(held, Held); is(from, String); is(to_held, Held); is(to, String)
 		if disk.rename_to_free(at(held, from), at(to_held, to)) then return changed(to) end
@@ -205,7 +202,7 @@ local function work(disk, memory, random)
 	end
 	--: is_function(give_back, { Held, String, Held, String }, { Answer, Optional(String) })
 
-	-- remove(path): what is done to it once it's sure
+	-- remove(path): called after the check
 	local function take_out(held, name, before, remove)
 		--: is(held, Held); is(name, String); is(before, Status)
 		--: is(remove, Function({ String }, { Optional(Boolean), Optional(String) }))
@@ -213,7 +210,7 @@ local function work(disk, memory, random)
 		local aside = part_of(name)
 		local ok, why = disk.rename(at(held, name), at(held, aside))
 		if not ok then
-			-- Else a folder on an overlayfs could never be removed. What is in one can't get lost by this.
+			-- For folders on overlayfs, which can't be renamed. Only empty ones are removed, so nothing is lost.
 			if before.kind == "dir" and disk.remove_dir(at(held, name)) then return {}, nil end
 			return nil, why
 		end
@@ -253,7 +250,7 @@ local function work(disk, memory, random)
 			local items = {}
 			--: is(items, List(Value))
 			for _, one in ipairs(found) do
-				-- nil: it was removed since.
+				-- nil: removed in the meantime.
 				local status = disk.status(at(held, one.name))
 				if status then items[#items + 1] = named(at(held, one.name), one.name, status) end
 			end
@@ -278,11 +275,11 @@ local function work(disk, memory, random)
 		local path, from, count = text(given[1]), number(given[2]), number(given[3])
 		local now, trouble = disk.status(path)
 		if not now then return nil, trouble end
-		-- Another thing could be a pipe, which never ends.
+		-- Reading a pipe could block forever.
 		if now.kind ~= "file" then return nil, name_of(path) .. " isn't a file any more" end
 		return with_file(path, now, function(held) return read(held, now, from, count) end)
 	end
-	-- Another file in its place would get around what somebody has said about it.
+	-- Replacing a read-only file only needs write access to its folder, so this must be checked.
 	local function is_closed(path) return disk.status(path) ~= nil and not disk.can_write(path) end
 	--: is_function(is_closed, { String }, { Boolean })
 	local function only_read(name) return nil, name .. " is only for reading" end
@@ -300,7 +297,7 @@ local function work(disk, memory, random)
 		return { part }, nil
 	end
 	--: is_function(begin, { Held, String, String, Optional(Status) }, { Answer, Optional(String) })
-	-- So that nobody writes for hours what can't stay, both look at what is there. What counts is looked at again at the end.
+	-- Both check the target at once, so that nobody spends hours writing something that will be refused. The decisive check is at the end.
 	function does.begin(given)
 		local path, name = text(given[1]), text(given[3])
 		local held, why = hold_folder(path, given[2])
@@ -333,7 +330,7 @@ local function work(disk, memory, random)
 		if not ok then return nil, said(why, own.folder, own.folder_path) end
 		return {}, nil
 	end
-	-- is_there: whether it still has its own name.
+	-- is_there: whether it still has its temporary name.
 	local function close(own, is_there)
 		--: is(own, Writing); is(is_there, Boolean)
 		writing[own.part] = nil
@@ -347,7 +344,7 @@ local function work(disk, memory, random)
 		if own then close(own, true) end
 		return {}, nil
 	end
-	-- Its rights and all that is known about it, from what it replaces.
+	-- Copies permissions and attributes from the file that it replaces.
 	local function take_after(own, before)
 		--: is(own, Writing); is(before, Status)
 		local part = at(own.folder, own.part)
@@ -370,7 +367,7 @@ local function work(disk, memory, random)
 		local function is_that(called)
 			--: is(called, String)
 			local now = disk.status(at(held, called))
-			-- With another name since, it could only be replaced at this one.
+			-- If it has gained another hard link, only this one would be replaced.
 			return now ~= nil and is_still(now, before) and now.places == before.places
 		end
 		if not is_that(name) then return changed(name) end
@@ -386,7 +383,7 @@ local function work(disk, memory, random)
 			return {}, nil
 		end
 		if disk.exchange(at(held, part), at(held, name)) then return changed(name) end
-		-- It was removed at the same time.
+		-- The other file was removed at the same time.
 		return give_back(held, part, held, name)
 	end
 	--: is_function(replace, { Writing, Status }, { Answer, Optional(String) })
@@ -402,7 +399,7 @@ local function work(disk, memory, random)
 		--: is_function(fail, { Optional(String) }, { Answer, Optional(String) })
 		local ok, why = own.file:sync()
 		if not ok then return fail(why) end
-		-- What is told has the path of its folder, so that has to be still this one's.
+		-- The result refers to the folder by its path, so that must still be this folder.
 		local now, folder_now = held.status(), hold_folder(own.folder_path, OUTERMOST)
 		local there = folder_now and folder_now.status()
 		if folder_now then folder_now.close() end
@@ -427,7 +424,7 @@ local function work(disk, memory, random)
 		local before = status_of(given[2])
 		return beside(text(given[1]), function(held, name) return take_out(held, name, before, disk.remove) end)
 	end
-	-- Only if that's all of it.
+	-- Only if the file has no other places.
 	function does.delete(given)
 		local path, before = text(given[1]), status_of(given[2])
 		return beside(path, function(held, name)
@@ -441,7 +438,7 @@ local function work(disk, memory, random)
 	function does.remove_folder(given)
 		local before = status_of(given[2])
 		return beside(text(given[1]), function(held, name)
-			-- Before it's renamed for that: who works in it would miss it.
+			-- Checked before renaming, so that a folder in use doesn't disappear for a moment.
 			local found = disk.list(at(held, name))
 			if found and #found > 0 and is_still(disk.status(at(held, name)), before) then return nil, name .. " isn't empty" end
 			return take_out(held, name, before, disk.remove_dir)
@@ -466,7 +463,7 @@ local function work(disk, memory, random)
 			return nil, why
 		end)
 	end
-	-- From one folder to another: go_on(from, from_name, to)
+	-- go_on(from, from_name, to)
 	local function between(given, go_on)
 		--: is(given, List(Value))
 		--: is(go_on, Function({ Held, String, Held }, { Answer, Optional(String) }))
@@ -484,7 +481,7 @@ local function work(disk, memory, random)
 			if not ok and now then return taken(name) end
 			if not ok or not now then return nil, why end
 			if is_still(now, before) then return kept(to, name) end
-			-- Another file has got this name; it has its own, too.
+			-- Another file was linked. It still has its own name.
 			take_out(to, name, now, disk.remove)
 			return changed(from_name)
 		end)

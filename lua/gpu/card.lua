@@ -11,6 +11,12 @@
 --   card:room(size) -> memory that a picture is read into
 --   card:picture(kind, w, h): "mask", 8 bits for each pixel, which can't be
 --     drawn into, or "color", 0xAARRGGBB
+--   card.shares: whether it can make pictures that other programs show, which then are on the same card (exported)
+--   card:exported(w, h, modifiers) -> a picture, 0xAARRGGBB, that another process shows as a dma-buf, and an Export: where
+--     it is, or nil, nil and why not. modifiers: how it may lie in memory, https://docs.kernel.org/gpu/drm-uapi.html, "Open-Source
+--     User Waiver"; the driver takes one of them. It can only be filled, by "upload" and "copy". After each order that does,
+--     the others may read it once that order is done, and before the next one nobody may any more: who calls sees to that.
+--     The descriptor in the Export is the caller's to close
 --   card:let_go(picture): it isn't needed any more
 --   card:give_back(one): nor is this buffer or room, and it can't be used
 --     again. Its memory is taken for the next once the card is done with it
@@ -46,12 +52,16 @@ local floor, min, max = math.floor, math.min, math.max
 --: local Vk = vulkan.Library
 --: local Bytes = memories.Bytes
 --: Shaders = { vertex = String, fragment = String }
---: Listed = { name = String, kind = Number, vendor = Number, device = Number }
+-- nodes: { major, minor } of its files in /dev/dri, as far as they're known
+--: Listed = { name = String, kind = Number, vendor = Number, device = Number, nodes = List(List(Number)) }
+--: local Modifier = vulkan.Modifier
+-- fd: a number. offset, pitch: in bytes. most_w, most_h: how large one like it can be
+--: Export = { fd = Number, offset = Number, pitch = Number, modifier = Modifier, most_w = Number, most_h = Number }
 
 -- How a step uses a picture: its layout, and which stage of the card reads or writes it how.
 --: Use = { layout = Number, stage = Number, access = Number, writes = Boolean }
---: Picture = { kind = String, w = Number, h = Number, image = vulkan.VkImage, view = vulkan.VkImageView, memory = vulkan.VkDeviceMemory,
---:     frames = Map(Boolean, vulkan.VkFramebuffer), use = Optional(Use), is_whole = Boolean }
+--: Picture = { kind = String, w = Number, h = Number, image = vulkan.VkImage, view = Optional(vulkan.VkImageView), memory = vulkan.VkDeviceMemory,
+--:     frames = Map(Boolean, vulkan.VkFramebuffer), use = Optional(Use), is_whole = Boolean, is_exported = Boolean }
 --: Buffer = { kind = "buffer", size = Number, buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory }
 -- Memory that both see. ticket: of the last order that uses it
 --: Shared = { buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory, mapped = Bytes, size = Number, usage = Number, ticket = Optional(Ticket) }
@@ -66,7 +76,7 @@ local floor, min, max = math.floor, math.min, math.max
 --: Reading = { kind = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
 --: Step = OneOf(Upload, Copy, Drawing, Reading)
 -- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
---: Order = { commands = vulkan.VkCommandBuffer, uses = Map(Picture, Use), whole = Map(Picture, Boolean), rooms = List(Room), shared = List(Shared) }
+--: Order = { commands = vulkan.VkCommandBuffer, family = Number, uses = Map(Picture, Use), whole = Map(Picture, Boolean), rooms = List(Room), shared = List(Shared) }
 
 -- Whatever a newer driver's own limit is, it isn't below this.
 local MOST_BYTES = 2 ^ 30
@@ -75,6 +85,9 @@ local SPARE, LEAST = 8, 65536
 
 -- Item 0 of these records covers everything and is transparent: what clears.
 local CLEARING = { 0, 0, 1e6, 1e6 }
+-- What it takes to make pictures for other programs.
+local SHARING = { "VK_KHR_image_format_list", "VK_EXT_image_drm_format_modifier", "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf",
+	"VK_EXT_queue_family_foreign" }
 local AS_IT_IS = { 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0 }
 
 return function(vk, memory, shaders)
@@ -110,10 +123,21 @@ return function(vk, memory, shaders)
 	local COPIED = use(vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, vk.VK_PIPELINE_STAGE_TRANSFER_BIT, vk.VK_ACCESS_TRANSFER_READ_BIT, false)
 	local FILLED = use(vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, vk.VK_PIPELINE_STAGE_TRANSFER_BIT, vk.VK_ACCESS_TRANSFER_WRITE_BIT, true)
 
+	-- Where an exported picture is between two orders: with whoever shows it. Which stage doesn't matter then.
+	local ABROAD = use(vk.VK_IMAGE_LAYOUT_GENERAL, vk.VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, false)
+
 	local instance, trouble = vk.vkCreateInstance({ pApplicationInfo = {} })
 	local devices = instance and vk.vkEnumeratePhysicalDevices(instance) or {}
 
 	local M = {}
+
+	local function extensions_of(physical)
+		--: is(physical, vulkan.VkPhysicalDevice)
+		local has = {}
+		--: is(has, Set(String))
+		for _, one in ipairs(vk.vkEnumerateDeviceExtensionProperties(physical) or {}) do has[one.extensionName] = true end
+		return has
+	end
 
 	function M.list()
 		if not instance then return nil, "Vulkan can't be started: " .. (trouble or 0) end
@@ -121,7 +145,14 @@ return function(vk, memory, shaders)
 		--: is(list, List(Listed))
 		for index, device in ipairs(devices) do
 			local about = vk.vkGetPhysicalDeviceProperties(device)
-			list[index] = { name = about.deviceName, kind = about.deviceType, vendor = about.vendorID, device = about.deviceID }
+			local nodes = {}
+			--: is(nodes, List(List(Number)))
+			if about.apiVersion >= 0x401000 and extensions_of(device).VK_EXT_physical_device_drm then
+				local own = vk.vkGetPhysicalDeviceProperties2(device).VkPhysicalDeviceDrmPropertiesEXT
+				if own.hasPrimary then nodes[#nodes + 1] = { own.primaryMajor, own.primaryMinor } end
+				if own.hasRender then nodes[#nodes + 1] = { own.renderMajor, own.renderMinor } end
+			end
+			list[index] = { name = about.deviceName, kind = about.deviceType, vendor = about.vendorID, device = about.deviceID, nodes = nodes }
 		end
 		return list
 	end
@@ -182,10 +213,16 @@ return function(vk, memory, shaders)
 			if not largest then return nil, "it can't draw with pictures of the kind " .. kind end
 			most[kind] = min(largest.maxExtent.width, largest.maxExtent.height, limits.maxFramebufferWidth, limits.maxFramebufferHeight)
 		end
+		local names, has = {}, extensions_of(physical)
+		--: is(names, List(String))
+		for _, name in ipairs(SHARING) do
+			if has[name] then names[#names + 1] = name end
+		end
+		if #names < #SHARING then names = {} end
 		local device, code = vk.vkCreateDevice(physical, { pQueueCreateInfos = { { queueFamilyIndex = family, pQueuePriorities = { 1 } } },
-			pEnabledFeatures = {} })
+			pEnabledFeatures = {}, ppEnabledExtensionNames = names })
 		if not device then return nil, "it can't be opened: " .. (code or 0) end
-		local card = setmetatable({ device = device, queue = vk.vkGetDeviceQueue(device, family), family = family, limits = limits, most = most,
+		local card = setmetatable({ physical = physical, shares = #names > 0, device = device, queue = vk.vkGetDeviceQueue(device, family), family = family, limits = limits, most = most,
 			memories = vk.vkGetPhysicalDeviceMemoryProperties(physical), passes = {}, pipelines = {}, nothing = {}, clearing = nil, spare = {} }, Card)
 		local why = card:prepare()
 		if why then return nil, why end
@@ -194,11 +231,12 @@ return function(vk, memory, shaders)
 
 	-- Memory ------------------------------------------------------------------------------------------------------------
 
-	-- Memory with all of `needed` and as much of `wished` as there is.
-	function Card:allocate(needs, needed, wished)
+	-- Memory with all of `needed` and as much of `wished` as there is. exported: the picture that it's for, if another process gets it
+	function Card:allocate(needs, needed, wished, exported)
 		--: is(needs, vulkan.VkMemoryRequirements)
 		--: is(needed, Number)
 		--: is(wished, List(Number))
+		--: is(exported, Optional(vulkan.VkImage))
 		local usual = bor(vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, vk.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT, vk.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
 			vk.VK_MEMORY_PROPERTY_HOST_CACHED_BIT)
 		wished[#wished + 1] = 0
@@ -208,7 +246,8 @@ return function(vk, memory, shaders)
 				-- Some kinds may only be used after asking for them, such as what is protected from copying.
 				if band(needs.memoryTypeBits, bit.lshift(1, index - 1)) ~= 0 and band(flags, bit.bnot(usual)) == 0
 					and band(flags, bor(needed, wish)) == bor(needed, wish) and heap and needs.size <= heap.size then
-					local own, code = vk.vkAllocateMemory(self.device, { allocationSize = needs.size, memoryTypeIndex = index - 1 })
+					local own, code = vk.vkAllocateMemory(self.device, { allocationSize = needs.size, memoryTypeIndex = index - 1,
+						VkMemoryDedicatedAllocateInfo = exported and { image = exported } or nil, VkExportMemoryAllocateInfo = exported and {} or nil })
 					if own then return own end
 					return nil, "no memory for " .. needs.size .. " bytes: " .. (code or 0)
 				end
@@ -287,7 +326,8 @@ return function(vk, memory, shaders)
 		if w > most or h > most then
 			return nil, "a picture of " .. w .. " x " .. h .. " is too large for it"
 		end
-		local image, code = vk.vkCreateImage(self.device, { format = format, extent = { width = w, height = h }, usage = usage })
+		local image, code = vk.vkCreateImage(self.device, { format = format, extent = { width = w, height = h }, usage = usage,
+			tiling = vk.VK_IMAGE_TILING_OPTIMAL })
 		if not image then return nil, "no picture: " .. (code or 0) end
 		local own, why = self:allocate(vk.vkGetImageMemoryRequirements(self.device, image), 0, { vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT })
 		if not own then return nil, why end
@@ -295,10 +335,61 @@ return function(vk, memory, shaders)
 		if code ~= 0 then return nil, "no picture: " .. code end
 		local view, other = vk.vkCreateImageView(self.device, { image = image, format = format })
 		if not view then return nil, "no picture: " .. (other or 0) end
-		local picture = { kind = kind, w = w, h = h, image = image, view = view, memory = own, frames = {}, use = nil, is_whole = false }
+		local picture = { kind = kind, w = w, h = h, image = image, view = view, memory = own, frames = {}, use = nil, is_whole = false, is_exported = false }
 		--: is(picture, Picture)
 		return picture
 	end
+
+	-- Those of `wanted` that this card can fill a picture of w x h pixels with, and how large one can be with all of them. One
+	-- that needs memory beside the pixels, such as for compression, isn't among them.
+	function Card:modifiers(w, h, wanted)
+		--: is(w, Number)
+		--: is(h, Number)
+		--: is(wanted, List(Modifier))
+		local format, usage, can = FORMATS.color or 0, vk.VK_IMAGE_USAGE_TRANSFER_DST_BIT, {}
+		--: is(can, List(Modifier))
+		local most_w, most_h = math.huge, math.huge
+		for _, one in ipairs(vk.vkGetPhysicalDeviceFormatProperties2(self.physical, format).VkDrmFormatModifierPropertiesListEXT.pDrmFormatModifierProperties) do
+			local modifier, is_wanted = one.drmFormatModifier, false
+			for _, other in ipairs(wanted) do is_wanted = is_wanted or other.high == modifier.high and other.low == modifier.low end
+			local largest = is_wanted and one.drmFormatModifierPlaneCount == 1 and band(one.drmFormatModifierTilingFeatures, vk.VK_FORMAT_FEATURE_TRANSFER_DST_BIT) ~= 0
+				and vk.vkGetPhysicalDeviceImageFormatProperties2(self.physical, { format = format, usage = usage, VkPhysicalDeviceExternalImageFormatInfo = {},
+					VkPhysicalDeviceImageDrmFormatModifierInfoEXT = { drmFormatModifier = modifier } }) or nil
+			local extent = largest and largest.imageFormatProperties.maxExtent
+			if largest and extent and extent.width >= w and extent.height >= h and band(largest.VkExternalImageFormatProperties.externalMemoryProperties.externalMemoryFeatures,
+				vk.VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT) ~= 0 then
+				can[#can + 1], most_w, most_h = modifier, min(most_w, extent.width), min(most_h, extent.height)
+			end
+		end
+		return can, most_w, most_h
+	end
+
+	function Card:exported(w, h, wanted)
+		--: is(w, Number)
+		--: is(h, Number)
+		--: is(wanted, List(Modifier))
+		if not self.shares then return nil, nil, "it can't give pictures to other programs" end
+		local can, most_w, most_h = self:modifiers(w, h, wanted)
+		if #can == 0 then return nil, nil, "it knows none of the ways in which others read a picture of " .. w .. " x " .. h end
+		local device = self.device
+		local image, code = vk.vkCreateImage(device, { format = FORMATS.color or 0, extent = { width = w, height = h }, usage = vk.VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+			tiling = vk.VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT, VkExternalMemoryImageCreateInfo = {}, VkImageDrmFormatModifierListCreateInfoEXT = { pDrmFormatModifiers = can } })
+		if not image then return nil, nil, "no picture for others: " .. (code or 0) end
+		local own, why = self:allocate(vk.vkGetImageMemoryRequirements(device, image), 0, { vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT }, image)
+		if not own then return nil, nil, why end
+		code = vk.vkBindImageMemory(device, image, own)
+		if code ~= 0 then return nil, nil, "no picture for others: " .. code end
+		local about = vk.vkGetImageDrmFormatModifierPropertiesEXT(device, image)
+		local lies = vk.vkGetImageSubresourceLayout(device, image, {})
+		local fd, other = vk.vkGetMemoryFdKHR(device, { memory = own })
+		if not about or not fd then return nil, nil, "others can't have a picture: " .. (other or 0) end
+		local picture = { kind = "color", w = w, h = h, image = image, view = nil, memory = own, frames = {}, use = nil, is_whole = false, is_exported = true }
+		--: is(picture, Picture)
+		local export = { fd = fd, offset = lies.offset, pitch = lies.rowPitch, modifier = about.drmFormatModifier, most_w = most_w, most_h = most_h }
+		--: is(export, Export)
+		return picture, export
+	end
+	--: is_function(Card.exported, { Card, Number, Number, List(Modifier) }, { Optional(Picture), Optional(Export), Optional(String) })
 
 	-- What is there from the start ----------------------------------------------------------------------------------------
 
@@ -376,10 +467,14 @@ return function(vk, memory, shaders)
 		--: is(wanted, Use)
 		local before = order.uses[picture] or picture.use
 		if before == wanted and not wanted.writes then return end
+		-- Both that an exported picture is given away and that it's taken back.
+		local own, foreign, none = order.family, vk.VK_QUEUE_FAMILY_FOREIGN_EXT, vk.VK_QUEUE_FAMILY_IGNORED
 		vk.vkCmdPipelineBarrier(order.commands, before and before.stage or vk.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, wanted.stage, {}, { {
 			srcAccessMask = before and before.writes and before.access or 0, dstAccessMask = wanted.access,
 			-- What is in it stays, unless nothing was.
-			oldLayout = before and before.layout or vk.VK_IMAGE_LAYOUT_UNDEFINED, newLayout = wanted.layout, image = picture.image } })
+			oldLayout = before and before.layout or vk.VK_IMAGE_LAYOUT_UNDEFINED, newLayout = wanted.layout, image = picture.image,
+			srcQueueFamilyIndex = before == ABROAD and foreign or wanted == ABROAD and own or none,
+			dstQueueFamilyIndex = before == ABROAD and own or wanted == ABROAD and foreign or none } })
 		order.uses[picture] = wanted
 	end
 
@@ -394,6 +489,7 @@ return function(vk, memory, shaders)
 	local function readable(order, picture)
 		--: is(order, Order)
 		--: is(picture, Picture)
+		if picture.is_exported then error("a picture for others can only be filled", 4) end
 		if not picture.is_whole and not order.whole[picture] then error("nothing is in this picture yet", 4) end
 	end
 	-- Something is put into a part of it.
@@ -409,9 +505,9 @@ return function(vk, memory, shaders)
 		--: is(picture, Picture)
 		--: is(keeps, Boolean)
 		local pass = self.passes[keeps]
-		local known = picture.frames[keeps]
-		if known or not pass then return known end
-		local frame = vk.vkCreateFramebuffer(self.device, { renderPass = pass, pAttachments = { picture.view }, width = picture.w, height = picture.h })
+		local known, view = picture.frames[keeps], picture.view
+		if known or not pass or not view then return known end
+		local frame = vk.vkCreateFramebuffer(self.device, { renderPass = pass, pAttachments = { view }, width = picture.w, height = picture.h })
 		picture.frames[keeps] = frame
 		return frame
 	end
@@ -440,7 +536,9 @@ return function(vk, memory, shaders)
 			pBufferInfo = { { buffer = records.buffer, range = 4 * math.ceil(records.size / 4) } } } }
 		--: is(writes, List(vulkan.VkWriteDescriptorSet))
 		for index, one in ipairs({ masks, picture, behind }) do
-			writes[index + 1] = { dstSet = set, dstBinding = index, descriptorType = vk.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, pImageInfo = { { imageView = one.view } } }
+			local view = one.view
+			if not view then error("a picture for others can only be filled", 4) end
+			writes[index + 1] = { dstSet = set, dstBinding = index, descriptorType = vk.VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, pImageInfo = { { imageView = view } } }
 		end
 		vk.vkUpdateDescriptorSets(self.device, writes)
 		return set
@@ -539,7 +637,7 @@ return function(vk, memory, shaders)
 		--: is(step, Drawing)
 		local into, mask, color, clearing = step.into, card.nothing.mask, card.nothing.color, card.clearing
 		if not mask or not color or not clearing then return "this card isn't ready" end
-		if into.kind ~= "color" then error("this kind of picture can't be drawn into", 3) end
+		if into.kind ~= "color" or into.is_exported then error("this kind of picture can't be drawn into", 3) end
 		local is_all = within(into, step.x, step.y, step.w, step.h)
 		local sets = {}
 		--: is(sets, List(vulkan.VkDescriptorSet))
@@ -589,7 +687,7 @@ return function(vk, memory, shaders)
 		local commands = pool and vk.vkAllocateCommandBuffers(self.device, { commandPool = pool })
 		if not fence or not commands then return nil, "no memory for an order: " .. (code or 0) end
 		if vk.vkBeginCommandBuffer(commands, {}) ~= 0 then return nil, "no memory for an order" end
-		local order = { commands = commands, uses = {}, whole = {}, rooms = {}, shared = {} }
+		local order = { commands = commands, family = self.family, uses = {}, whole = {}, rooms = {}, shared = {} }
 		--: is(order, Order)
 		for _, step in ipairs(steps) do
 			local why = nil
@@ -605,6 +703,12 @@ return function(vk, memory, shaders)
 			end
 			if why then return nil, why end
 		end
+		local exported = {}
+		--: is(exported, List(Picture))
+		for picture in pairs(order.uses) do
+			if picture.is_exported then exported[#exported + 1] = picture end
+		end
+		for _, picture in ipairs(exported) do become(order, picture, ABROAD) end
 		if vk.vkEndCommandBuffer(commands) ~= 0 then return nil, "no memory for an order" end
 		code = vk.vkQueueSubmit(self.queue, { { pCommandBuffers = { commands } } }, fence)
 		if code ~= 0 then return nil, "the card takes no order: " .. code end
@@ -620,7 +724,8 @@ return function(vk, memory, shaders)
 	function Card:let_go(picture)
 		--: is(picture, Picture)
 		for _, frame in pairs(picture.frames) do vk.vkDestroyFramebuffer(frame) end
-		vk.vkDestroyImageView(picture.view)
+		local view = picture.view
+		if view then vk.vkDestroyImageView(view) end
 		vk.vkDestroyImage(picture.image)
 		vk.vkFreeMemory(picture.memory)
 	end

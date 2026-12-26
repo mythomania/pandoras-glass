@@ -5,6 +5,7 @@ The type checker provides the types that make this possible.
 
 - `page/build DIR [handed=FILE:TYPE] [one=FILE.js] [FILE.lua]...` compiles the modules that a page uses. `one=` bundles everything into one file.
 - `check/to_js.lua` is the command-line compiler, `check/javascript/compile.lua` the module.
+- `check/all` compiles the modules that `page/` imports and all `*_carried.lua` modules, in about 3 s, so a construct that the compiler refuses is an error there, too.
 - `page/` contains the hand-written JavaScript. A file there replaces the Lua module with the same path, such as `page/unicode/texts.js`. The others are about the DOM, which browsers handle themselves: text fields, scrolling, dialogs.
 
 ## Output

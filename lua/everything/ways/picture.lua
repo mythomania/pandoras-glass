@@ -158,7 +158,7 @@ return function(o)
 					local before = part
 					if new.x == before.x and new.y == before.y and new.width == before.width and new.height == before.height then return end
 					show(new)
-					around.did(change_of(is_cropped() and "crop" or "show all of it", before, new))
+					around.did(change_of(is_cropped() and "crop" or "remove crop", before, new))
 				end
 				local function again(data)
 					local f = values.fields(data)
@@ -181,7 +181,7 @@ return function(o)
 						local mine = token
 						o.open({ bytes = read }, function(new)
 							-- One that is still being written can't be opened yet, and is told of again.
-							if not new then return done("It can't be read.") end
+							if not new then return done("Can't read the picture.") end
 							if mine ~= token then
 								new:close()
 								return done(nil)
@@ -210,7 +210,7 @@ return function(o)
 					around.replace(to, function(result)
 						if result.is ~= "done" then return done(results.why(result)) end
 						o.open({ bytes = to }, function(new)
-							if not new then return done("It can't be read.") end
+							if not new then return done("Can't read the picture.") end
 							local before = picture
 							picture, bytes, whole = new, to, { x = 0, y = 0, width = new.width, height = new.height }
 							look_at(new_part)
@@ -223,15 +223,15 @@ return function(o)
 				--: is_function(write, { String, pictures.Part, Function({ Optional(String) }, {}) }, {})
 				local function save()
 					cropped_png(function(png)
-						if not png then return around.say("It can't be read.") end
+						if not png then return around.say("Can't read the picture.") end
 						local old, old_part = bytes, part
 						local new_part = { x = 0, y = 0, width = part.width, height = part.height } --: is(new_part, pictures.Part)
 						-- However this window ends, what was there before can be had back.
 						around.put_in_trash(old, function(why)
-							if why then return around.say("Not saved, as the old picture can't be kept in the trash: " .. why) end
+							if why then return around.say("Not saved, because the original can't be moved to the trash: " .. why) end
 							write(png, new_part, function(trouble)
 								if trouble then return around.say("Not saved: " .. trouble) end
-								around.say("Saved. The picture as it was is in the trash.")
+								around.say("Saved. The original is in the trash.")
 								around.did({ text = "save", back = function(done) write(old, old_part, done) end, forth = function(done) write(png, new_part, done) end })
 							end)
 						end)
@@ -261,7 +261,7 @@ return function(o)
 					return is_cropping and picture.has_alpha and wanted == "nothing" and "checkerboard" or wanted
 				end
 				--: is_function(behind, {}, { String })
-				local crops = { id = "crop", says = "Pull the edges to what is to stay.", begin = function()
+				local crops = { id = "crop", says = "Drag the edges to crop", begin = function()
 					before_crop = part
 					ask_area()
 					is_cropping = true
@@ -341,7 +341,7 @@ return function(o)
 							context.finish()
 						end }, { id = "save_copy", needs = {}, run = function(_, context)
 							cropped_png(function(png)
-								if png then around.add(cropped_name(), png) else around.say("It can't be read.") end
+								if png then around.add(cropped_name(), png) else around.say("Can't read the picture.") end
 								context.finish()
 							end)
 						end } } --: is(out, List(invoking.Action))
