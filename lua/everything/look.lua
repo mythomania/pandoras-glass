@@ -10,9 +10,10 @@
 --       change(key, f) -> a Step, or nil and why: f changes the Partial of that thing. clearer(type, key, by): how much of what is behind is seen through what a thing of that type shows, for
 --       everything that has no opacity of its own. for_type(type, key), for_all(key): what was changed for that thing holds for its type, or for
 --       everything; usual(key): it's as others are; has_own(key). moved(f): f(place) -> where that is now, or nil
+--       view(format): how the person wants files of that format (data.languages) to open: "tree", "text", or nil: they didn't say
 --       applied: for the window that shows the file (everything.way). flush(): writes what isn't written yet; whether nothing is left. out(), restore(kept), changed(f): what isn't written is kept with the program's state;
 --       f() is called when it's another
---   In the file (JSON): { "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }, all of it optional. What comes
+--   In the file (JSON): { "views": { "json": "tree" or "text", … }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }, all of it optional. What comes
 --     later here holds over what comes before. Partial: "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }; "opacity": a number from 0 to 1 for all of them, or { "window", "finder", "menu", "small", "line" }: small: what lies on a sheet in a
 --     folder; as the window, if it isn't said later than that. line: edges; "blur": whether what is behind is blurred where the desktop can: without a word, unless nothing is behind the letters; "contrast": { "plain", "blurred" }: below which an edge is around letters by itself;
 --     "letters", "round", "space": how many times as large; "outline": that of the edge around letters, 0: none; "behind": "nothing", "color" or "checkerboard"
@@ -31,7 +32,7 @@ local M = {}
 
 --: local Json = json.Json
 --: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean) }
---: Layers = { as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
+--: Layers = { views = Map(String, String), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Options = { first = Layers, ids = List(String), read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 -- back, forth: why it couldn't be written, or nil.
 --: Step = { back = Function({}, { Optional(String) }), forth = Function({}, { Optional(String) }), kept = Function({ String }, { Json }) }
@@ -129,13 +130,16 @@ local function read_layers(text, faults)
 	local value, why = json.read(text)
 	if value == nil then error(why or "it isn't valid JSON", 0) end
 	local fields = fields_of(value, "look.json", faults)
-	local out = { as = nil, all = read_partial(fields.all, "all", faults), light = read_partial(fields.light, "light", faults), dark = read_partial(fields.dark, "dark", faults), types = {}, things = {} } --: is(out, Layers)
-	local as, types, things = fields.as, fields.types, fields.things
+	local out = { views = {}, as = nil, all = read_partial(fields.all, "all", faults), light = read_partial(fields.light, "light", faults), dark = read_partial(fields.dark, "dark", faults), types = {}, things = {} } --: is(out, Layers)
+	local as, types, things, views = fields.as, fields.types, fields.things, fields.views
+	if views ~= nil then for name, one in pairs(fields_of(views, "views", faults)) do
+		if type(one) == "string" and (one == "tree" or one == "text") then out.views[name] = one else faults[#faults + 1] = "views: " .. name .. " must be \"tree\" or \"text\"" end
+	end end
 	if type(as) == "string" and (as == "dark" or as == "light") then out.as = as elseif as ~= nil then faults[#faults + 1] = "as must be \"dark\" or \"light\"" end
 	if types ~= nil then for name, one in pairs(fields_of(types, "types", faults)) do out.types[name] = read_partial(one, name, faults) end end
 	if things ~= nil then for name, one in pairs(fields_of(things, "things", faults)) do out.things[name] = read_partial(one, name, faults) end end
 	for name in pairs(fields) do
-		if name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
+		if name ~= "views" and name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
 	end
 	table.sort(faults)
 	return out
@@ -164,7 +168,9 @@ end
 
 local function layers_json(layers)
 	--: is(layers, Layers)
-	local fields = { as = layers.as } --: is(fields, Map(String, Json))
+	local fields, views = { as = layers.as }, {} --: is(fields, Map(String, Json)); is(views, Map(String, Json))
+	for name, one in pairs(layers.views) do views[name] = one end
+	if next(views) then fields.views = object(views) end
 	local function put(name, one)
 		--: is(name, String); is(one, Partial)
 		local own = partial_json(one)
@@ -260,10 +266,10 @@ end
 
 -- All of it --------------------------------------------------------------------------------------------------
 
-local function empty() return { as = nil, all = none(), light = none(), dark = none(), types = {}, things = {} } end
+local function empty() return { views = {}, as = nil, all = none(), light = none(), dark = none(), types = {}, things = {} } end
 --: is_function(empty, {}, { Layers })
 
---: Looks = { seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Looks = { view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 -- which: "things", "types" or "all"; name: which of them.
 --: Place = { which = String, name = String }
 
@@ -274,7 +280,7 @@ function M.new(o)
 	-- given: what is in the file, "" if there is none. held: what holds instead and isn't in it yet. shown: the window that shows the file, whose text holds as long as it's there.
 	local given, held, shown, changed = nil, nil, nil, nil
 	--: is(given, Optional(String)); is(held, Optional(String)); is(shown, Optional(way.Shown)); is(changed, Optional(Function({}, {})))
-	local spoken = assert(languages.of("look.json"))
+	local spoken = assert(languages.of("look.json")).language
 	local function is_dark()
 		noted:read("")
 		local as = own.as or o.first.as
@@ -479,7 +485,7 @@ function M.new(o)
 	local function holds(names)
 		--: is(names, List(String))
 		local first, name = names[1] or "", names[2] or ""
-		if first == "as" then return "system" end
+		if first == "as" then return "system" elseif first == "views" then return "by size" end
 		local all, at_ = none(), (first == "all" or first == "light" or first == "dark") and 2 or 3
 		for _, layers in ipairs({ o.first, own }) do
 			lay(all, layers.all)
@@ -556,7 +562,7 @@ function M.new(o)
 		return lines(object(top), "") .. "\n", gone
 	end } --: is(applied, way.Applied)
 	again()
-	return { applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
+	return { view = function(format) return own.views[format] end, applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
 		return held and object({ held = held, base = base }) or nil
 	end, restore = function(kept)
 		attempt(function()

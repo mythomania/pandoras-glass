@@ -337,7 +337,7 @@ its name. *Not tried.*
 
 1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
    3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked (0.5 s for 2.6 MB), else after each change. Comments
-   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. Which view comes first is a function of the file's name and size, handed to `ways/data.lua`; it says the tree for all. *Missing:* the setting for it.
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (`data/languages.lua` has the sizes: 1 MB of JSON, 450 KB of YAML, 350 KB of TOML, 750 KB of INI). Then that is said, with "Show as tree". `views` in the settings says it for each format.
 2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
 3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
 4. **Descriptions** for any file, in structure and text. **Lists as tables,** once the grid edits.
@@ -353,7 +353,7 @@ The first and the third are answered: as built, and by hand.
 
 1. **When is `look.json` written?** Only on Ctrl+S, as every other file; until then what was changed holds, also after a new start, and it's said that it isn't in the file. Or by itself once the settings are closed, and for an action like "More see-through"
    when the program ends?
-2. **From what size on does a data file open as text?** It opens as structure, which they agreed to, "or depends on size". Now it never opens as text by itself.
+2. **From what size on does a data file open as text?** Answered: as structure, or by size, as text means that one can break the syntax. Built as said at the first step.
 3. **Is their `look.json` made by Home Manager?** Then the lines to put in could be Nix as well. JSON until they say.
 4. **May SchemaStore's list ship with the program?** It says which description belongs to which name of a file, so `package.json` has one without being told. The descriptions themselves would still only be fetched after a yes. It doesn't ship until they say so.
 5. **What else is "etc"?** After these three: `.env`, INI and `.desktop`. Or XML or others first?

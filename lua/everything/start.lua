@@ -188,7 +188,7 @@ local coloring = { languages = sys.languages, colorer = sys.colorer(function() r
 local ways = {
 	require("everything.ways.folder")({ blank = blank }),
 	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
-	require("everything.ways.data")(coloring, function() return "tree" end),
+	require("everything.ways.data")(coloring, look.view),
 	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }
