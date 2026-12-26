@@ -376,6 +376,25 @@ function T.shut_in_it_sees_only_what_it_was_given()
 	eq(said:find("No such file", 1, true) ~= nil, true, said)
 end
 
+function T.given_one_thing_it_does_not_see_what_is_beside_it()
+	local commands, place, done, _, directory = programs(true)
+	directory.write("given", "inside\n")
+	directory.write("beside", "secret\n")
+	support.run(5, "mkdir", directory.path .. "/work")
+	local program = open(commands, "sh", "SH")
+	local given, work = assert(place:only("given", "read")), assert(place:only("work", "write"))
+	local function run(script) return done(program, words.call("sh", {}, { words.raw("-c"), words.raw(script), words.raw("sh"), { words = { given.path }, places = { given } } }), { directory = work }) end
+	local got, said = run('read x < "$1"; echo "$x"')
+	eq(got, "inside\n", said)
+	eq(select(3, run('read x < "${1%given}beside"')).code ~= 0, true)
+	assert(select(3, run('echo x > "$1"')).code ~= 0)
+	eq(directory.read("given"), "inside\n")
+	eq(select(3, run("echo x > made")).code, 0)
+	eq(directory.read("work/made"), "x\n")
+	eq(given:only("x", "write"), nil)
+	eq(place:only("../up", "read"), nil)
+end
+
 function T.limits_of_memory_and_time()
 	for _, walled in ipairs({ false, true }) do
 		local commands, place, done = programs(walled)
