@@ -269,6 +269,9 @@ return function(o)
 				for name in pairs(all) do if not before[name] and not places[name] then count, first = count + 1, name end end
 				if first then around.say(count == 1 and "“" .. first .. "” is hidden by the filter" or count .. " new items are hidden by the filter") end
 			end
+			-- It went while the window was closed, so its place isn't known. As the active one it would scroll to the beginning.
+			local active = choice.active
+			if is_first and active and not all[active] then choice:activate(nil) end
 			is_first = false
 			choose_brought()
 		end

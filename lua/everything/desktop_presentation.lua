@@ -320,11 +320,6 @@ local function open_window(o, options)
 		-- The panel hangs from its control, over the content, so that what was pressed stays visible.
 		local function show_panel()
 			local id = open_id
-			if panel and panel.gone then
-				panel = nil
-				if id == panel_of then open_chooser(nil) end
-				return
-			end
 			if id and not panel then
 				local button = shown_now:near(id)
 				local box = button and button:box() or nil
@@ -492,7 +487,11 @@ local function open_window(o, options)
 				if near.gone then marks:close() end
 				return true
 			end
-			if panel and panel:event(e) then return true end
+			local open_panel = panel
+			if open_panel and open_panel:event(e) then
+				if open_panel.gone then open_chooser(nil) end
+				return true
+			end
 			return shown_now:event(e)
 		end, after = function() end, show = function()
 			marks:wait()
