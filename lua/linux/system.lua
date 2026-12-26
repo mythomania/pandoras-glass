@@ -62,6 +62,8 @@
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
 --     disk_folders() -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
+--     random(n) -> n random bytes
+--     launch_token() -> what the program that started this one gave it, so that its window may come to the front (xdg_activation_v1); nil if nothing
 --     passing(directory): files.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
@@ -510,6 +512,8 @@ return function(opts)
 			end }
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
+		random = random,
+		launch_token = function() return env("XDG_ACTIVATION_TOKEN") end,
 		passing = function(directory) return passing.new({ files = on_disk, unix_time = process.unix_time, directory = directory }) end,
 		unix_time = process.unix_time,
 		accessibility_bus = accessibility_bus,

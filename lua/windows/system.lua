@@ -251,6 +251,8 @@ return function(opts)
 				name = opts.app_id, most_bytes = o.most_bytes, log = log })
 		end,
 		disk_folders = function() return folders({ start = start, wake = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) }) end,
+		random = random,
+		launch_token = function() return nil end,
 		only_one = function(name, asked)
 			--: is(name, String); is(asked, Function({}, {}))
 			local is_first, code = c.win_only_one(name)

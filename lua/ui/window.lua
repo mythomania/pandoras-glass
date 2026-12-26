@@ -522,6 +522,12 @@ function Windows:open(o, where)
 end
 --: is_function(Windows.open, { Windows, Options, Optional(places.Where) }, { Optional(Opened), Optional(String) })
 
+-- What comes forward now, before anything else is waited for, does so in the name of whoever got this token from the desktop, such as the program that started this one, and not in that of the window used last.
+function Windows:in_name_of(token)
+	--: is(token, String)
+	self.passed = token
+end
+
 function Windows:copy(text)
 	--: is(text, String)
 	local win = self.used
