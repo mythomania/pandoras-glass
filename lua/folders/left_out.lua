@@ -22,7 +22,8 @@ local M = {}
 --: Level = { rules = ignoring.Rules, from = String, above = String, text = String }
 --: FolderAt = Function({ String }, { folders.Folder })
 --: Levels = Function({ List(Level) }, {})
---: Noted = { rules = Function({ String }, { Optional(String) }), folder = folders.Folder, about = Function({ folders.Entry }, { String }), forget = Function({}, {}) }
+--: Rules = Function({ String }, { Optional(String) })
+--: Noted = { rules = Rules, folder = folders.Folder, about = Function({ folders.Entry }, { String }), forget = Function({}, {}) }
 --: ToNote = { tools = results.Tools, folder_at = FolderAt, path = String, private = ignoring.Rules }
 
 -- A longer .gitignore isn't one.
@@ -203,6 +204,6 @@ function M.without(tools, folder_at, path)
 	wrapped = function(folder) return { list = function(told) return folder.list(hear(told)) end, find_one = folder.find_one } end
 	return wrapped(own.folder), own.rules
 end
---: is_function(M.without, { results.Tools, FolderAt, String }, { folders.Folder, Function({ String }, { Optional(String) }) })
+--: is_function(M.without, { results.Tools, FolderAt, String }, { folders.Folder, Rules })
 
 return M

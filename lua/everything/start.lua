@@ -798,6 +798,9 @@ local names = require("everything.known_names").new({ tools = { now_ms = sys.now
 	listing = function(so)
 		collectgarbage("setpause", so and 125 or 200)
 		if so then collectgarbage() end
+	end, titled = function(path)
+		for _, one in ipairs(notebook_folders()) do if one.path == path then return require("everything.note_files").titled(one) end end
+		return nil
 	end })
 
 -- Another lens (lens.lens) is another line here.
@@ -891,7 +894,7 @@ program = require("everything.program").new({ stands = sys.stands, origin_of = r
 				local roots = {}
 				for i, one in ipairs(notebook_folders()) do roots[i] = { at = on_disk.at_of(reach, one.path), name = one.name, folder = disk.at(one.path), path = one.path } end
 				return roots
-			end, read_properties = nil, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names.of })
+			end, read_properties = nil, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names, titled = true })
 			local function read(folder, paths, told) return require("notes.in_folder").read(tools, disk.at(folder.path), paths, told) end
 			local function open(at, title) program.open(at, title) end
 			for _, one in ipairs(note_sources({ folders = notebook_folders, look = look, has_texts = function(path) return indexes.place(path) ~= nil end, path_of = on_disk.path_of, read = read, open = open })) do out[#out + 1] = one end
@@ -906,7 +909,7 @@ program = require("everything.program").new({ stands = sys.stands, origin_of = r
 	end)(),
 	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
-	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names.of }) end })
+	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names }) end })
 
 local page
 if on_web then

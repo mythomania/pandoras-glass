@@ -9,6 +9,7 @@
 --   note_files.tasks(tools, clock, boards) -> tasks_of(kind, path, content) -> the title of the note and its tasks; nil if it can't be read as a note
 --     What the notebook's own settings say isn't asked: in Obsidian and Logseq they're about links, days and new notes, not about what a task is
 local day_names = require("notes.day_names")
+local known_names = require("everything.known_names")
 local keepings = require("notes.keeping")
 local readers = require("boards.reader")
 local results = require("results")
@@ -65,6 +66,21 @@ function M.title(folder, path, content)
 	return (name:gsub("%.[^.]*$", ""))
 end
 --: is_function(M.title, { Folder, String, Optional(String) }, { String })
+
+-- everything.known_names' Titled for the notes of a folder, or nil where every note is called as its file: paths are from the folder.
+function M.titled(folder)
+	--: is(folder, Folder)
+	local kind = folder.kind
+	if kind == "logseq" then
+		return { of = function(path) return M.is_note(kind, path) and M.title(folder, path, nil) or nil end, reads = function(_) return false end, read = function(_, _) return nil end }
+	elseif kind == "org" then
+		return { of = function(_) return nil end, reads = function(path) return M.is_note(kind, path) end, read = function(path, content)
+			local title = M.title(folder, path, content)
+			return title ~= M.title(folder, path, nil) and title or nil
+		end }
+	else return nil end
+end
+--: is_function(M.titled, { Folder }, { Optional(known_names.Titled) })
 
 function M.tasks(tools, clock, boards)
 	--: is(tools, results.Tools); is(clock, day_names.Clock); is(boards, readers.Reader)
