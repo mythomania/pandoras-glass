@@ -1,0 +1,162 @@
+-- opentofu({ tools, program, place, environment, plan_name }) -> a declared.declared.Declared: what the .tf files in a place say, with OpenTofu, or with Terraform.
+--   program: tofu, as linux.commands opens it. place: the directory with the files. environment: what it needs, such as "HOME=..." and what its providers want to know
+--   plan_name: the file in place that plans are kept in, such as "next.plan". It says all that the state says, passwords as well, and it stays there
+--
+-- `tofu init` isn't run here, as it fetches programs: where it's missing, the plan fails and says so. A new plan takes the place of the one before, whose carry_out fails from then on. What provisioners do isn't told.
+-- Values that are marked as sensitive, and others that are the same, are only told as "(sensitive)". There is no list_earlier: a state that was isn't a state that can be made real again.
+local commands = require("linux.commands")
+local declared = require("declared.declared")
+local json = require("web.json")
+local made = require("commands.made.tofu")
+local places = require("commands.places")
+local plans = require("plans.plan")
+local results = require("results")
+local running = require("repositories.running")
+local schema = require("net.schema")
+
+--: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), plan_name = String }
+--: Fail = Function({ results.Trouble }, {})
+
+local NONE = {} --: is(NONE, schema.Fields)
+local function fields_of(value)
+	--: is(value, Optional(json.Json))
+	return schema.fields(value) or NONE
+end
+--: is_function(fields_of, { Optional(json.Json) }, { schema.Fields })
+
+local function is_nothing(value)
+	--: is(value, Optional(json.Json))
+	return value == nil or type(value) == "table" and value.is == "null"
+end
+--: is_function(is_nothing, { Optional(json.Json) }, { Boolean })
+
+-- Whether something in it is marked: true, or an object or list with a true in it.
+local function is_marked(value)
+	--: is(value, Optional(json.Json))
+	if value == true then return true end
+	for _, one in pairs(fields_of(value)) do if is_marked(one) then return true end end
+	for _, one in ipairs(schema.items(value) or {}) do if is_marked(one) then return true end end
+	return false
+end
+--: is_function(is_marked, { Optional(json.Json) }, { Boolean })
+
+local function written(value, sensitive, unknown)
+	--: is(value, Optional(json.Json))
+	--: is(sensitive, Optional(json.Json))
+	--: is(unknown, Optional(json.Json))
+	if is_marked(sensitive) then return "(sensitive)" end
+	if is_marked(unknown) then return "(known afterwards)" end
+	if value == nil or is_nothing(value) then return nil end
+	return json.write(value)
+end
+--: is_function(written, { Optional(json.Json), Optional(json.Json), Optional(json.Json) }, { Optional(String) })
+
+-- The attributes that aren't the same, one in each line: before and after. nil where there is none.
+local function differences(change)
+	--: is(change, schema.Fields)
+	local before, after, unknown = schema.fields(change.before), schema.fields(change.after), fields_of(change.after_unknown)
+	local hidden_before, hidden_after = change.before_sensitive, change.after_sensitive
+	if not before and not after then
+		-- An output has one value.
+		return written(change.before, hidden_before, nil), written(change.after, hidden_after, change.after_unknown)
+	end
+	-- Providers copy what they are given into other attributes, which aren't marked.
+	local is_secret = {} --: is(is_secret, Set(String))
+	for name, value in pairs(before or NONE) do if hidden_before == true or is_marked(fields_of(hidden_before)[name]) then is_secret[json.write(value)] = true end end
+	for name, value in pairs(after or NONE) do if hidden_after == true or is_marked(fields_of(hidden_after)[name]) then is_secret[json.write(value)] = true end end
+	local function is_hidden(value, marks, name)
+		--: is(value, Optional(json.Json))
+		--: is(marks, Optional(json.Json))
+		--: is(name, String)
+		return marks == true or is_marked(fields_of(marks)[name]) or value ~= nil and not is_nothing(value) and is_secret[json.write(value)] == true
+	end
+	local names, from, to = {}, {}, {}
+	--: is(names, Set(String)); is(from, List(String)); is(to, List(String))
+	for _, all in ipairs({ before or NONE, after or NONE, unknown }) do for name in pairs(all) do names[name] = true end end
+	local sorted = {} --: is(sorted, List(String))
+	for name in pairs(names) do sorted[#sorted + 1] = name end
+	table.sort(sorted)
+	for _, name in ipairs(sorted) do
+		local old, new = (before or NONE)[name], (after or NONE)[name]
+		local is_same = not is_marked(unknown[name]) and (is_nothing(old) and is_nothing(new) or old ~= nil and new ~= nil and json.write(old) == json.write(new))
+		if not is_same then
+			local old_text, new_text = written(old, is_hidden(old, hidden_before, name), nil), written(new, is_hidden(new, hidden_after, name), unknown[name])
+			if old_text then from[#from + 1] = name .. " = " .. old_text end
+			if new_text then to[#to + 1] = name .. " = " .. new_text end
+		end
+	end
+	return before and table.concat(from, "\n") or nil, after and table.concat(to, "\n") or nil
+end
+--: is_function(differences, { schema.Fields }, { Optional(String), Optional(String) })
+
+return function(options)
+	--: is(options, Options)
+	local tools, tofu, name = options.tools, made, options.plan_name
+	local environment = { "CHECKPOINT_DISABLE=1" } --: is(environment, List(String))
+	for _, one in ipairs(options.environment) do environment[#environment + 1] = one end
+	local runner = running.new({ tools = tools, program = options.program, place = options.place, environment = environment,
+		is_busy = function(said) return said:find("Error acquiring the state lock", 1, true) ~= nil end })
+
+	local function show(steps, fail, next_)
+		--: is(steps, results.Steps)
+		--: is(fail, Fail)
+		--: is(next_, Function({ String }, {}))
+		running.look(runner, steps, tofu.show.call({ tofu.show.json(), tofu.show.no_color(), tofu.show.text(name) }), fail, function(output) next_(output) end)
+	end
+	--: is_function(show, { results.Steps, Fail, Function({ String }, {}) }, {})
+
+	local all = { list_earlier = nil, plan = function(told)
+		--: is(told, results.Told(plans.Plan))
+		return running.queued(runner, function(steps, told_)
+			running.ask(runner, steps, tofu.plan.call({ tofu.plan.input("false"), tofu.plan.no_color(), tofu.plan.raw("-out=" .. name) }), { is_change = false, network = true }, told_, function()
+				show(steps, told_, function(shown)
+					local value, why = json.read(shown)
+					local top = schema.fields(value)
+					if not top then return told_(results.failed(why or "the plan can't be read")) end
+					local changes, losses, unknowns = {}, {}, {}
+					--: is(changes, List(plans.Change)); is(losses, List(plans.Lost)); is(unknowns, List(String))
+					local function add(what, change, is_resource)
+						--: is(what, String)
+						--: is(change, schema.Fields)
+						--: is(is_resource, Boolean)
+						local does = {} --: is(does, Set(String))
+						for _, one in ipairs(schema.items(change.actions) or {}) do does[schema.text(one) or ""] = true end
+						if does["no-op"] then return end
+						if does.read then
+							unknowns[#unknowns + 1] = what .. " is only read while it's carried out"
+							return
+						end
+						local from, to = differences(change)
+						local kind = "changes" --: is(kind, plans.ChangeKind)
+						if does.create and does.delete then kind = "replaces" elseif does.create then kind = "adds" elseif does.delete then kind = "removes" end
+						if does.forget then to = "no longer looked after" end
+						changes[#changes + 1] = { is = kind, what = what, from = from, to = to, waits_for_restart = false }
+						if is_resource and does.delete then losses[#losses + 1] = { what = what, why = does.create and "it's deleted and made anew" or "it's deleted" } end
+					end
+					--: is_function(add, { String, schema.Fields, Boolean }, {})
+					for _, one in ipairs(schema.items(top.resource_changes) or {}) do
+						local fields = fields_of(one)
+						add(schema.text(fields.address) or "?", fields_of(fields.change), true)
+					end
+					local outputs = {} --: is(outputs, List(String))
+					for output in pairs(fields_of(top.output_changes)) do outputs[#outputs + 1] = output end
+					table.sort(outputs)
+					for _, output in ipairs(outputs) do add("output." .. output, fields_of(fields_of(top.output_changes)[output]), false) end
+					local plan = { changes = changes, losses = losses, unknowns = unknowns, download_bytes = nil, carry_out = plans.once(tools, function(told_end)
+						--: is(told_end, results.Told(results.Nothing))
+						return running.queued(runner, function(own_steps, tell)
+							-- Whatever is in the file is carried out, also if somebody else put it there.
+							show(own_steps, tell, function(now)
+								if now ~= shown then return tell(results.failed("there is a newer plan")) end
+								-- It fails by itself if the state has changed since.
+								running.run(runner, own_steps, tofu.apply.call({ tofu.apply.input("false"), tofu.apply.no_color(), tofu.apply.text(name) }), tell, function() tell(results.nothing) end)
+							end)
+						end, told_end)
+					end) } --: is(plan, plans.Plan)
+					told_(results.done(plan))
+				end)
+			end)
+		end, told)
+	end } --: is(all, declared.Declared)
+	return all
+end

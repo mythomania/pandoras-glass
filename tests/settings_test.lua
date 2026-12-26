@@ -61,10 +61,16 @@ function IMPLS.sysctl(world)
 	own.write("sys/net/ipv4/tcp_rmem", "4096\t131072\t6291456\n")
 	own.write("sys/net/ipv4/conf/eth0.5/rp_filter", "1\n")
 	own.write("run/50-usual.conf", "# somebody's\nnet.core.somaxconn = 4096\n-net.ipv4.conf.*.rp_filter = 2\nnet/ipv4/tcp_rmem = 4096 131072 6291456\n")
+	own.write("elsewhere", "net.core.somaxconn = 1\nnet.ipv4.tcp_rmem = 1 2 3\n")
+	-- The first is found by following it; the second hides a file that says the same.
+	assert(support.run(60, "ln", "-s", "../elsewhere", own.path .. "/run/40-linked.conf"))
+	assert(support.run(60, "ln", "-s", "/dev/null", own.path .. "/etc/95-hidden.conf"))
+	own.write("run/95-hidden.conf", "net.core.somaxconn = 1\n")
 	local knobs = require("settings.knobs")(support.libc, support.memory)
+	local function linked(below) return function(name) return support.files.read_file(own.path .. "/" .. below .. "/" .. name) end end
 	return { settings = require("settings.sysctl")({ tools = world.tools, kernel = knobs(own.path .. "/sys/net"), tee = assert(world.commands.open(world.need("tee", "TEE"))), kernel_place = world.commands.place(own.path .. "/sys/net", "write"), prefix = "net/", own_file = "90-here.conf",
-		places = { { name = "of this computer", folder = world.folder(own.path .. "/etc"), can_change = true }, { name = "until it's off", folder = world.folder(own.path .. "/run"), can_change = false } } }),
-		name = "net.core.somaxconn", before = number(4096), one = number(1000), other = number(2000), keeps_after_reset = true, directory = own, overrule = function()
+		places = { { name = "of this computer", folder = world.folder(own.path .. "/etc"), can_change = true, read_linked = linked("etc") }, { name = "until it's off", folder = world.folder(own.path .. "/run"), can_change = false, read_linked = linked("run") } } }),
+		name = "net.core.somaxconn", before = number(4096), one = number(1000), other = number(2000), keeps_after_reset = true, more = 1, directory = own, overrule = function()
 			own.write("etc/99-more.conf", "net.core.somaxconn = 2000\n")
 		end }
 end
@@ -93,7 +99,7 @@ function CHECKS.changing_and_going_back(world, own, eq)
 	same(eq, state.comes_from.value, own.one)
 	assert(state.comes_from.forget)
 	-- What is below is still there.
-	same(eq, state.places[#state.places].value, own.before)
+	same(eq, state.places[2] and state.places[#state.places - (own.more or 0)].value, own.before)
 	if own.default then same(eq, state.default, own.default) else eq(state.default, nil) end
 	world.value(setting.reset)
 	state = world.value(setting.find_state)

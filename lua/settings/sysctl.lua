@@ -1,7 +1,8 @@
 -- sysctl_settings({ tools, kernel, tee, kernel_place, prefix, places, own_file }) -> the setting.Settings of the kernel: what it goes by now, and what it's to be set to when the computer starts.
 --
 --   kernel: a settings.knobs Tree of /proc/sys or of a directory in it. kernel_place: the same directory, for tee, the program that writes there: usually it needs the rights of root. prefix: which one, as "net/", or "": it's part of the names
---   places: the directories that systemd-sysctl(8) reads, the one that counts most first: /etc/sysctl.d, /run/sysctl.d, /usr/lib/sysctl.d. Each { name, folder, can_change }
+--   places: the directories that systemd-sysctl(8) reads, the one that counts most first: /etc/sysctl.d, /run/sysctl.d, /usr/lib/sysctl.d. Each { name, folder, can_change, read_linked }. read_linked(name):
+--     what is in the file that the link of this name leads to, or nil; the folder itself doesn't follow links, and systems such as NixOS have nothing else there
 --   own_file: the name of the file in the first of them that is written here, such as "90-made-here.conf". Files that others wrote aren't changed
 --
 -- The two needn't agree: anybody who may can write to the kernel without a file, and what is in a file is only read at the start. `change` does both, the kernel first, as that refuses what makes no
@@ -18,10 +19,10 @@ local running = require("repositories.running")
 local settings = require("settings.setting")
 local tee = require("commands.made.tee").itself
 
---: Directory = { name = String, folder = folders.Folder, can_change = Boolean }
+--: Directory = { name = String, folder = folders.Folder, can_change = Boolean, read_linked = Function({ String }, { Optional(String) }) }
 --: Options = { tools = results.Tools, kernel = knobs.Tree, tee = commands.Program, kernel_place = places.Place, prefix = String, places = List(Directory), own_file = String }
 --: Line = { pattern = String, is_exact = Boolean, content = String }
---: Read = { file = folders.File, directory = Directory, text = String, lines = List(Line) }
+--: Read = { name = String, file = Optional(folders.File), directory = Directory, text = String, lines = List(Line) }
 --: Fail = Function({ results.Trouble }, {})
 
 local RESTART = "after the next start of the computer"
@@ -109,7 +110,7 @@ return function(options)
 			at = at + 1
 			local directory = options.places[at]
 			if not directory then
-				table.sort(found, function(a, b) return a.file.name > b.file.name end)
+				table.sort(found, function(a, b) return a.name > b.name end)
 				return next_(found)
 			end
 			steps.now(results.list_all(directory.folder.list, function(listed)
@@ -121,13 +122,17 @@ return function(options)
 					if not entry then return next_directory() end
 					if by_name[entry.name] or not entry.name:find("%.conf$") then return next_file() end
 					by_name[entry.name] = true
-					-- A link to /dev/null turns off the file of that name below; others aren't followed.
-					if entry.is ~= "file" then return next_file() end
+					if entry.is == "link" then
+						-- One to /dev/null turns off the file of that name below.
+						local text = directory.read_linked(entry.name) or ""
+						found[#found + 1] = { name = entry.name, file = nil, directory = directory, text = text, lines = lines_of(text) }
+						return next_file()
+					elseif entry.is ~= "file" then return next_file() end
 					local file = entry
 					steps.now(file.read(function(result)
 						--: is(result, results.Result(String))
 						if result.is ~= "done" then return fail(result) end
-						found[#found + 1] = { file = file, directory = directory, text = result.value, lines = lines_of(result.value) }
+						found[#found + 1] = { name = file.name, file = file, directory = directory, text = result.value, lines = lines_of(result.value) }
 						next_file()
 					end))
 				end
@@ -166,7 +171,7 @@ return function(options)
 		local directory, own = options.places[1], nil
 		--: is(own, Optional(Read))
 		if not directory or not directory.can_change then return fail(results.failed("this can't be kept for the next start")) end
-		for _, one in ipairs(files) do if one.directory == directory and one.file.name == options.own_file then own = one end end
+		for _, one in ipairs(files) do if one.directory == directory and one.name == options.own_file then own = one end end
 		local kept = {} --: is(kept, List(String))
 		for line in (own and own.text or ""):gmatch("[^\n]+") do
 			local parsed = lines_of(line)[1]
@@ -179,7 +184,9 @@ return function(options)
 			if result.is == "done" then next_() else fail(result) end
 		end
 		--: is_function(hear, { results.Result(folders.File) }, {})
-		if own then steps.now(own.file.replace(text, hear)) else steps.now(directory.folder.add_file({ name = options.own_file, content = text }, hear)) end
+		local file = own and own.file
+		if own and not file then return fail(results.failed(options.own_file .. " is a link: something else looks after it")) end
+		if file then steps.now(file.replace(text, hear)) else steps.now(directory.folder.add_file({ name = options.own_file, content = text }, hear)) end
 	end
 	--: is_function(write, { results.Steps, List(Read), String, String, Optional(String), Fail, Function({}, {}) }, {})
 
@@ -192,7 +199,7 @@ return function(options)
 			--: is(files, List(Read))
 			--: is(with_line, Boolean)
 			for _, one in ipairs(files) do
-				if one.file.name <= options.own_file then return false end
+				if one.name <= options.own_file then return false end
 				if said_in(one, path, true) or not with_line and said_in(one, path, false) then return true end
 			end
 			return false
@@ -212,7 +219,7 @@ return function(options)
 			local steps = results.steps()
 			read(steps, told, function(files)
 				local is_there = false
-				for _, one in ipairs(files) do is_there = is_there or one.directory == options.places[1] and one.file.name == options.own_file and said_in(one, path, true) ~= nil end
+				for _, one in ipairs(files) do is_there = is_there or one.directory == options.places[1] and one.name == options.own_file and said_in(one, path, true) ~= nil end
 				if not is_there then return told(settings.changed("now", false)) end
 				write(steps, files, name, path, nil, told, function() told(settings.changed(RESTART, is_overruled(files, true))) end)
 			end)
@@ -231,9 +238,9 @@ return function(options)
 				for _, is_exact in ipairs({ true, false }) do
 					for _, one in ipairs(files) do
 						local content = said_in(one, path, is_exact)
-						local is_ours = one.directory == options.places[1] and one.file.name == options.own_file and one.directory.can_change
+						local is_ours = one.directory == options.places[1] and one.name == options.own_file and one.directory.can_change
 						if content then
-							local place = { name = one.directory.name .. ": " .. one.file.name, value = value_of(content), change = is_ours and change_file or nil, forget = is_ours and is_exact and forget or nil } --: is(place, settings.Place)
+							local place = { name = one.directory.name .. ": " .. one.name, value = value_of(content), change = is_ours and change_file or nil, forget = is_ours and is_exact and forget or nil } --: is(place, settings.Place)
 							own[#own + 1] = place
 							first = first or place
 						end
