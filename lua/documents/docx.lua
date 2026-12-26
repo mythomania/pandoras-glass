@@ -48,10 +48,10 @@ do
 end
 local FONTS = { ["Courier New"] = true, Consolas = true, Courier = true, ["Liberation Mono"] = true, Menlo = true, ["DejaVu Sans Mono"] = true }
 --: is(FONTS, Set(String))
-local WRITTEN = { emphasized = "<w:i/>", strong = "<w:b/>", struck = "<w:strike/>", underlined = '<w:u w:val="single"/>', raised = '<w:vertAlign w:val="superscript"/>', lowered = '<w:vertAlign w:val="subscript"/>', code = '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>' }
+local WRITTEN = { emphasized = "<w:i/>", strong = "<w:b/>", struck = "<w:strike/>", underlined = '<w:u w:val="single"/>', raised = '<w:vertAlign w:val="superscript"/>', lowered = '<w:vertAlign w:val="subscript"/>', highlighted = '<w:highlight w:val="yellow"/>', code = '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>' }
 --: is(WRITTEN, Map(String, String))
 -- The elements that say each look.
-local SAYS = { emphasized = "i iCs", strong = "b bCs", struck = "strike dstrike", underlined = "u", raised = "vertAlign", lowered = "vertAlign", code = "rFonts" }
+local SAYS = { emphasized = "i iCs", strong = "b bCs", struck = "strike dstrike", underlined = "u", raised = "vertAlign", lowered = "vertAlign", highlighted = "highlight", code = "rFonts" }
 --: is(SAYS, Map(String, String))
 
 local NONE = {} --: is(NONE, schema.Fields)
@@ -76,7 +76,7 @@ end
 
 local function looks_of(properties, looks)
 	--: is(properties, Optional(Element)); is(looks, Set(String))
-	for _, one in ipairs({ { "i", "emphasized" }, { "b", "strong" }, { "strike", "struck" }, { "dstrike", "struck" }, { "u", "underlined" } }) do
+	for _, one in ipairs({ { "i", "emphasized" }, { "b", "strong" }, { "strike", "struck" }, { "dstrike", "struck" }, { "u", "underlined" }, { "highlight", "highlighted" } }) do
 		local name, look = one[1] or "", one[2] or ""
 		if properties and child(properties, name) then
 			if is_on(properties, name) then looks[look] = true else looks[look] = nil end
@@ -196,7 +196,7 @@ local function read(parts)
 				if own.length() > from_byte then
 					if one == "code" then own.marks[#own.marks + 1] = { is = "code", from_byte = from_byte, to_byte = own.length() }
 					else
-						local look = one == "strong" and "strong" or one == "struck" and "struck" or one == "underlined" and "underlined" or one == "raised" and "raised" or one == "lowered" and "lowered" or "emphasized"
+						local look = one == "strong" and "strong" or one == "struck" and "struck" or one == "underlined" and "underlined" or one == "raised" and "raised" or one == "lowered" and "lowered" or one == "highlighted" and "highlighted" or "emphasized"
 						--: is(look, documents.LookOf)
 						own.marks[#own.marks + 1] = { is = "look", from_byte = from_byte, to_byte = own.length(), look = look }
 					end

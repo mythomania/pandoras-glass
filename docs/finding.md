@@ -21,7 +21,7 @@ What each has to know: a shelf has to come back to the thing later. How that goe
 two functions: `note(thing, told)`, a text to keep, and `find(note, told)`. No caller sees the text. `lua/marks/kinds.lua` has them for pages, games, mails, messages and files,
 and `kinds.things` makes one shelf for all of these (`lua/marks/things.lua`).
 
-A mailbox, a shelf and a collection of files are Findables by themselves. Games, people, events, tasks, entries of feeds, bookings and offers become one with `findable` of each
+A mailbox, a shelf, a collection of files, a notebook and a deck of cards are Findables by themselves. Games, people, events, tasks, entries of feeds, bookings and offers become one with `findable` of each
 interface, which lists all and looks at each. There is no other way to search in any of them.
 
 What a folder adds to that is names and places: it isn't needed to find anything.
