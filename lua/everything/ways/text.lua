@@ -11,7 +11,6 @@ local way = require("everything.way")
 local WIDE, LEAST_HIGH, MOST_HIGH, LETTERS, AROUND = 520, 96, 640, 62, 40
 -- Code: as wide as nearly all of its lines, from LEAST_LETTERS to MOST_LETTERS. LETTER: the width of one in a fixed-width font, in heights of the font. BESIDE: the line numbers and the edges.
 local LEAST_LETTERS, MOST_LETTERS, NEARLY_ALL, LETTER, BESIDE, CODE_HIGH = 60, 110, 0.95, 0.602, 96, 760
-local TAB = 4
 local SMALL_LETTERS = 220
 -- The number of bytes from which its height is estimated.
 local BEGINS = 65536
@@ -40,7 +39,7 @@ return function(coloring)
 			local lines, letters, sizes = 0, LETTERS, {} --: is(sizes, List(Number))
 			local begins = field.on:between(0, BEGINS) .. "\n"
 			if field.code then
-				for line in begins:gmatch("(.-)\n") do sizes[#sizes + 1] = texts.size((line:gsub("\t", (" "):rep(TAB)))) end
+				for line in begins:gmatch("(.-)\n") do sizes[#sizes + 1] = texts.size((line:gsub("\t", "    "))) end
 				table.sort(sizes)
 				letters = math.max(LEAST_LETTERS, math.min(MOST_LETTERS, sizes[math.ceil(#sizes * NEARLY_ALL)] or 0))
 			end

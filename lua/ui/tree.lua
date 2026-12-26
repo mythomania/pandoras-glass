@@ -464,7 +464,7 @@ local function settle_text(node, el, old)
 	--: is(el, elements.Text)
 	--: is(old, Optional(elements.Element))
 	if not old or old.kind ~= "text" then return end
-	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor
+	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor or el.marks ~= old.marks
 	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors or el.halo ~= old.halo then node.list = nil end
 	if other or el.numbers ~= old.numbers or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection or el.selection_line ~= old.selection_line then
 		node.list = nil
@@ -668,7 +668,15 @@ local function text_layout(node, el)
 	--: is(node, Node)
 	--: is(el, elements.Text)
 	if el.editor then return el.editor.layout end
-	local layout = node.layout or layouts.new(el.text, el.style)
+	local layout, marks = node.layout, el.marks
+	if not layout then
+		local emphasis = marks and {} or nil --: is(emphasis, Optional(List(layouts.Emphasis)))
+		for _, one in ipairs(marks or {}) do
+			local kind = editor.named(code_colors.emphasis, one.name)
+			if kind and emphasis then emphasis[#emphasis + 1] = { from = one.from_byte, to = one.to_byte, kind = kind } end
+		end
+		layout = layouts.new(el.text, el.style, emphasis)
+	end
 	node.layout = layout
 	return layout
 end
@@ -1737,7 +1745,11 @@ local function draw_text(list, node, el)
 	--: is(el, elements.Text)
 	local layout, on = text_layout(node, el), el.editor
 	if not on then
-		if #layout.lines > 0 then list:text(layout, 0, 0, el.color, nil, el.halo) end
+		local marks, colors = el.marks, el.colors
+		if marks and colors and #marks > 0 then
+			local by_line = editor.color_lines(layout.lines, 1, #layout.lines, marks, 0, colors)
+			for i, line in ipairs(layout.lines) do list:text_line(layout, line, line.x, line.top, el.color, nil, by_line[i], el.halo) end
+		elseif #layout.lines > 0 then list:text(layout, 0, 0, el.color, nil, el.halo) end
 		return
 	end
 	if on.on.multiline then return draw_lines(list, node, el, on) end

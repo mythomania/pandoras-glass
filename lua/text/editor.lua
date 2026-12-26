@@ -243,7 +243,7 @@ local function lay_out(on, style, revealed, before)
 end
 --: is_function(lay_out, { edits.Text, layout.Wanted, Boolean, Optional(long.Long) }, { Shown, layout.Layout, Optional(long.Long) })
 
--- What a map has for the name of a mark: who has nothing for "function.call" means it as "function".
+-- editor.named(all, name): what a map has for the name of a mark: who has nothing for "function.call" means it as "function".
 local function named(all, name)
 	--: is(name, String)
 	local found = all[name]
@@ -253,6 +253,7 @@ local function named(all, name)
 	end
 	return found
 end
+M.named = named
 
 function M.new(on, style)
 	--: is(on, edits.Text)
@@ -332,6 +333,7 @@ local function color_lines(lines, first, last, marks, by, colors)
 	return out
 end
 --: is_function(color_lines, { List(layout.Line), Number, Number, List(colorers.Mark), Number, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
+M.color_lines = color_lines
 
 function Editor:colors(first, last, colors)
 	--: is(first, Number)

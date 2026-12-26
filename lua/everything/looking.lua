@@ -5,7 +5,7 @@
 --     folder_at(path), index(path): as in everything.file_search. nil: roots have no path, and what a .gitignore leaves out is found as well
 --     roots(): the folders. at: the address. name: its display name. folder: the folder itself. path: on the disk, or nil
 --     find's fourth parameter, only_names: files aren't read. add(things): more results; {}: none by name. ended(): the search is complete, or has found MOST results
---     Names come before contents, as reading all files can take long. A name also fits if its path has all words and the name at least the last one, such as "text/editor" or "text edit"
+--     Names come before contents, as reading all files can take long. A name also fits if its path has all words and the name at least one of them, such as "text/editor" or "editor text"
 --     Found: thing; places: the names of its parent folders, outermost first; line: the matching line or property, if the name doesn't match
 local days = require("times.days")
 local described = require("web.described")
@@ -96,12 +96,14 @@ end
 -- folded: the words as in unicode.texts' fold. names: of the folders around it. nil: it doesn't fit
 local function rank_of(name, names, folded)
 	--: is(name, String); is(names, List(String)); is(folded, List(String))
-	local own, first, last = unicode_texts.fold(name), folded[1], folded[#folded]
-	if not first or not last then return nil end
+	local own, first = unicode_texts.fold(name), folded[1]
+	if not first then return nil end
 	local whole = table.concat(folded, " ")
 	if own == whole then return 1 end
 	if has_all(own, folded) then return own:sub(1, #first) == first and 2 or 3 end
-	if not own:find(last:match("[^/]*$") or last, 1, true) then return nil end
+	local is_in_name = false
+	for _, word in ipairs(folded) do is_in_name = is_in_name or own:find(word:match("[^/]*$") or word, 1, true) ~= nil end
+	if not is_in_name then return nil end
 	return has_all(unicode_texts.fold(table.concat(names, "/")) .. "/" .. own, folded) and 4 or nil
 end
 --: is_function(rank_of, { String, List(String), List(String) }, { Optional(Number) })

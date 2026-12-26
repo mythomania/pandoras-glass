@@ -10,6 +10,7 @@ local controls = require("ui.control")
 local elements = require("ui.elements")
 local field_help = require("ui.field_help")
 local fields = require("ui.field")
+local marked_up = require("ui.marked_up")
 local markings = require("ui.marking")
 local nears = require("ui.near")
 local typing = require("ui.typing")
@@ -69,13 +70,28 @@ function M.new(o)
 	return setmetatable({ o = o, near = near, help = help, shown = shown, at = "" }, Popup)
 end
 
-local function described(o, help, popup)
-	--: is(o, Options); is(help, field_help.Help); is(popup, field_help.Popup)
+-- What explains, for each popup that is shown: it's read once, although the popup is described again when the pointer enters it, and each time another item is active.
+--: Read = { ink = Number, texts = Map(String, List(elements.Element)) }
+local function described(o, help, popup, read)
+	--: is(o, Options); is(help, field_help.Help); is(popup, field_help.Popup); is(read, Read)
 	local colors, person, items = o.colors(), o.person, popup.items
+	local function explained(text, size, ink)
+		--: is(text, String); is(size, Number); is(ink, Number)
+		if read.ink ~= colors.ink then read.ink, read.texts = colors.ink, {} end
+		local new = read.texts[text] or marked_up.elements(text, { person = person, size = size, ink = ink, line = colors.line, halo = colors.halo, wide = true, most_bytes = field_help.MOST })
+		read.texts[text] = new
+		return new
+	end
+	--: is_function(explained, { String, Number, Number }, { List(elements.Element) })
 	local children, by_kind = {}, code_colors.problems(colors.ink) --: is(children, List(elements.Element))
 	for i, one in ipairs(popup.texts) do
 		local kind = one.kind
-		children[i] = { kind = "text", key = "text " .. i, text = field_help.said(one), style = person.style(LETTERS), color = kind and by_kind[kind] or colors.ink, halo = colors.halo, wide = true }
+		-- What is wrong is a text, what explains is Markdown.
+		if not kind then
+			for j, el in ipairs(explained(one.text, LETTERS, colors.ink)) do children[#children + 1] = { kind = "group", key = "text " .. i .. " " .. j, arrange = LINES, children = { el } } end
+			continue
+		end
+		children[#children + 1] = { kind = "text", key = "text " .. i, text = field_help.said(one), style = person.style(LETTERS), color = kind and by_kind[kind] or colors.ink, halo = colors.halo, wide = true }
 	end
 	if #items > 0 then
 		local source = { count = function() return #items end, key_at = function(i) return items[i] and tostring(i) or nil end, index_of = function(key)
@@ -91,7 +107,7 @@ local function described(o, help, popup)
 			local one, is_active = items[i], i == popup.active
 			if not one then return { kind = "drawing", w = 0, h = 0, draw = sheet, args = {} } end
 			local lines, about = { { kind = "text", text = one.label, style = person.style(LETTERS), color = colors.ink, halo = colors.halo, whole = true } }, one.about --: is(lines, List(elements.Element))
-			if is_active and about then lines[2] = { kind = "text", text = field_help.plain(about), style = person.style(LETTERS - 2), color = colors.pale, halo = colors.halo, wide = true } end
+			if is_active and about then lines[2] = { kind = "group", arrange = PARTS, children = explained(about, LETTERS - 2, colors.pale) } end
 			return { kind = "group", is = { role = "option", name = one.label, selected = is_active, cursor = "pointer", stays = true, press = function() help:choose(i) end }, arrange = ROW, children = {
 				{ kind = "drawing", w = 0, h = 0, draw = row_back, args = { colors.round, colors.active, is_active and 1 or 0, colors.active_line or colors.ink } },
 				{ kind = "group", arrange = LINES, children = lines } } }
@@ -102,7 +118,7 @@ local function described(o, help, popup)
 	end
 	return { kind = "group", arrange = #items > 0 and LIST or TEXT, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round } }, { kind = "group", arrange = PARTS, children = children } } }
 end
---: is_function(described, { Options, field_help.Help, field_help.Popup }, { elements.Element })
+--: is_function(described, { Options, field_help.Help, field_help.Popup, Read }, { elements.Element })
 
 function Popup:close()
 	local near = self.near
@@ -138,11 +154,12 @@ function Popup:show(field, x, y, w, h)
 	end
 	self.shown = now
 	if not near then
+		local read = { ink = 0, texts = {} } --: is(read, Read)
 		local function root()
 			help.changes:read("")
 			local popup = help.popup
 			if not popup then return { kind = "drawing", w = 1, h = 1, draw = function() end, args = {} } end
-			return described(self.o, help, popup)
+			return described(self.o, help, popup, read)
 		end
 		--: is_function(root, { String }, { elements.Element })
 		near = self.o.open(root, place, function(what)

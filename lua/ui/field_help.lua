@@ -63,7 +63,7 @@ local function said(one)
 	return (kind and kind .. ": " or "") .. plain(one.text)
 end
 --: is_function(said, { Said }, { String })
-M.plain, M.said = plain, said
+M.plain, M.said, M.MOST = plain, said, MOST
 
 local Help = {}
 Help.__index = Help
