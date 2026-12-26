@@ -4,7 +4,8 @@
 --     read_properties: a files.finding.ReadProperties, or nil
 --     folder_at(path), index(path): as in everything.file_search. nil: roots have no path, and what a .gitignore leaves out is found as well
 --     roots(): the folders. at: the address. name: its display name. folder: the folder itself. path: on the disk, or nil
---     add(things): more results. ended(): the search is complete, or has found MOST results
+--     find's fourth parameter, only_names: files aren't read. add(things): more results; {}: none by name. ended(): the search is complete, or has found MOST results
+--     Names come before contents, as reading all files can take long. A name also fits if its path has all words and the name at least the last one, such as "text/editor" or "text edit"
 --     Found: thing; places: the names of its parent folders, outermost first; line: the matching line or property, if the name doesn't match
 local days = require("times.days")
 local described = require("web.described")
@@ -22,14 +23,19 @@ local results = require("results")
 local text_files = require("everything.text_files")
 local thing = require("everything.thing")
 local typed_search = require("everything.typed_search")
+local unicode_texts = require("unicode.texts")
 local words_of = require("everything.words")
 
 local M = {}
 
 --: Root = { at = String, name = String, folder = folders.Folder, path = Optional(String) }
---: Found = { thing = thing.Thing, places = List(String), line = Optional(String) }
+-- rank: how well the name fits: 1 for the same, 2 if it begins with it, 3 if it has all words, 4 if only the path has them, 5 for what isn't found by its name
+--: Found = { thing = thing.Thing, places = List(String), line = Optional(String), rank = Number }
+--: Walk = { root = Root, list = Function({ results.Told(results.Part(folder_finding.Found)) }, { results.Running }) }
 --: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })) }
---: Look = Function({ String, Function({ List(Found) }, {}), Function({}, {}) }, { results.Running })
+--: Look = Function({ String, Function({ List(Found) }, {}), Function({}, {}), Optional(Boolean) }, { results.Running })
+-- The part of MOST that names can take, so that some is left for contents.
+local MOST_NAMES = 200
 
 -- MOST_BYTES: larger files are assumed not to be written by people. BEGINS: how much is read to check whether a file is text.
 local MOST_BYTES, BEGINS = 4 * 2 ^ 20, 4096
@@ -80,10 +86,31 @@ local function line_with(text, word)
 end
 --: is_function(line_with, { String, Optional(String) }, { Optional(String) })
 
+local function has_all(text, words)
+	--: is(text, String); is(words, List(String))
+	for _, word in ipairs(words) do if not text:find(word, 1, true) then return false end end
+	return true
+end
+--: is_function(has_all, { String, List(String) }, { Boolean })
+
+-- folded: the words as in unicode.texts' fold. names: of the folders around it. nil: it doesn't fit
+local function rank_of(name, names, folded)
+	--: is(name, String); is(names, List(String)); is(folded, List(String))
+	local own, first, last = unicode_texts.fold(name), folded[1], folded[#folded]
+	if not first or not last then return nil end
+	local whole = table.concat(folded, " ")
+	if own == whole then return 1 end
+	if has_all(own, folded) then return own:sub(1, #first) == first and 2 or 3 end
+	if not own:find(last:match("[^/]*$") or last, 1, true) then return nil end
+	return has_all(unicode_texts.fold(table.concat(names, "/")) .. "/" .. own, folded) and 4 or nil
+end
+--: is_function(rank_of, { String, List(String), List(String) }, { Optional(Number) })
+
 function M.new(o)
 	--: is(o, Options)
 	local reach = o.reach
-	return function(words, add, ended)
+	return function(words, add, ended, only_names)
+		--: is(only_names, Optional(Boolean))
 		local lines = weak_map() --: is(lines, Map(files.File, String))
 		local conditions, sought = typed_search(words)
 		-- Only says why a file was found, so any of the properties that fit will do.
@@ -134,18 +161,66 @@ function M.new(o)
 			return steps.running
 		end
 		--: is(read_text, file_finding.ReadText)
-		local sources, by_name = {}, {}
-		--: is(sources, List(finding.Source(folder_finding.Found))); is(by_name, Map(String, Root))
+		local sources, by_name, walks, all_indexed = {}, {}, {}, true
+		--: is(sources, List(finding.Source(folder_finding.Found))); is(by_name, Map(String, Root)); is(walks, List(Walk)); is(all_indexed, Boolean)
 		for i, root in ipairs(o.roots()) do
 			local name = tostring(i)
 			by_name[name] = root
 			local folder_at, path, index = o.folder_at, root.path, o.index
 			-- Without a path it's a folder that somebody else shares, and what is around it isn't to be read.
-			local walk = folder_finding.findable(o.tools, folder_at and path and left_out.without(o.tools, folder_at, path) or visible(root.folder), read_text, read_properties)
+			local shown = folder_at and path and left_out.without(o.tools, folder_at, path) or visible(root.folder)
+			local walk = folder_finding.findable(o.tools, shown, read_text, read_properties)
 			local place = index and path and index(path)
+			walks[i] = { root = root, list = folder_finding.list_below(o.tools, shown) }
+			if not place then all_indexed = false end
 			sources[i] = { name = name, findable = place and folder_indexed.findable({ tools = o.tools, index = place.index, below = place.below, walk = walk, read_text = read_text, read_properties = read_properties }) or walk }
 		end
-		local steps, count = results.steps(), 0
+		local steps, count, taken = results.steps(), 0, {} --: is(taken, Set(String))
+		local folded = {} --: is(folded, List(String))
+		for i, word in ipairs(sought) do folded[i] = unicode_texts.fold(word) end
+		local function found_of(root, entry, names, rank)
+			--: is(root, Root); is(entry, folders.Entry); is(names, List(String)); is(rank, Number)
+			local at, places = root.at, { root.name } --: is(at, String); is(places, List(String))
+			for _, name in ipairs(names) do at, places[#places + 1] = thing.in_folder(reach, at, name), name end
+			local type_ = entry.is == "folder" and "folders.folder.Subfolder" or entry.is == "file" and "folders.folder.PlacedFile" or nil
+			local there = thing.in_folder(reach, at, entry.name)
+			if not type_ or taken[there] then return nil end
+			taken[there] = true
+			local own = { at = there, seen = there, type = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Thing)
+			return { thing = own, places = places, line = entry.is == "file" and lines[entry.file] or nil, rank = rank }
+		end
+		--: is_function(found_of, { Root, folders.Entry, List(String), Number }, { Optional(Found) })
+		-- By names alone, one folder after the other.
+		local function find_names(next_)
+			--: is(next_, Function({}, {}))
+			local at, names_count, by_words = 0, 0, #folded > 0 and #folded == #conditions
+			local function next_walk()
+				at = at + 1
+				local walk = walks[at]
+				if not walk or not by_words or names_count >= MOST_NAMES then return next_() end
+				local function heard_names(told)
+					--: is(told, results.Result(results.Part(folder_finding.Found)))
+					if told.is == "stopped" then return end
+					if told.is ~= "done" then return next_walk() end
+					local out = {} --: is(out, List(Found))
+					for _, one in ipairs(told.value.items) do
+						local rank = rank_of(one.entry.name, one.folder_names, folded)
+						local found = rank and names_count < MOST_NAMES and found_of(walk.root, one.entry, one.folder_names, rank)
+						if found then out[#out + 1], names_count = found, names_count + 1 end
+					end
+					if #out > 0 then
+						count = count + #out
+						add(out)
+					end
+					local more = told.value.list_more
+					if more and names_count < MOST_NAMES then steps.now(more(heard_names)) else next_walk() end
+				end
+				--: is(heard_names, results.Told(results.Part(folder_finding.Found)))
+				steps.now(walk.list(heard_names))
+			end
+			next_walk()
+		end
+		--: is_function(find_names, { Function({}, {}) }, {})
 		-- An index says that a file fits, but not why.
 		local function add_lines(out, entries, next_)
 			--: is(out, List(Found)); is(entries, List(folders.Entry)); is(next_, Function({}, {}))
@@ -171,34 +246,40 @@ function M.new(o)
 			go_on()
 		end
 		--: is_function(add_lines, { List(Found), List(folders.Entry), Function({}, {}) }, {})
+		local after_contents = ended
 		local function heard(told)
 			--: is(told, results.Result(results.Part(finding.Arrival(folder_finding.Found))))
-			if told.is ~= "done" then return ended() end
+			if told.is ~= "done" then return after_contents() end
 			local out, entries = {}, {} --: is(out, List(Found)); is(entries, List(folders.Entry))
 			for _, one in ipairs(told.value.items) do
 				local root = by_name[one.source_name]
 				if one.is == "found" and root then
-					local entry, at, places = one.thing.entry, root.at, { root.name }
-					--: is(at, String); is(places, List(String))
-					for _, name in ipairs(one.thing.folder_names) do at, places[#places + 1] = thing.in_folder(reach, at, name), name end
-					local type_ = entry.is == "folder" and "folders.folder.Subfolder" or entry.is == "file" and "folders.folder.PlacedFile" or nil
-					if type_ then
-						local there = thing.in_folder(reach, at, entry.name)
-						local own = { at = there, seen = there, type = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Thing)
-						entries[#entries + 1] = entry
-						out[#out + 1] = { thing = own, places = places, line = entry.is == "file" and lines[entry.file] or nil }
-					end
+					local entry = one.thing.entry
+					local found = found_of(root, entry, one.thing.folder_names, rank_of(entry.name, one.thing.folder_names, folded) or 5)
+					if found then entries[#entries + 1], out[#out + 1] = entry, found end
 				else continue end
 			end
 			count = count + #out
 			local more = told.value.list_more
 			add_lines(out, entries, function()
 				add(out)
-				if more and count < MOST then steps.now(more(heard)) else ended() end
+				if more and count < MOST then steps.now(more(heard)) else after_contents() end
 			end)
 		end
 		--: is(heard, results.Told(results.Part(finding.Arrival(folder_finding.Found))))
-		steps.now(finding.all(o.tools, sources).find(conditions, heard))
+		local function find_contents(next_)
+			--: is(next_, Function({}, {}))
+			after_contents = next_
+			if only_names and #folded > 0 then return next_() end
+			steps.now(finding.all(o.tools, sources).find(conditions, heard))
+		end
+		if all_indexed then find_contents(function() find_names(ended) end)
+		else
+			find_names(function()
+				if count == 0 then add({}) end
+				find_contents(ended)
+			end)
+		end
 		return steps.running
 	end
 end

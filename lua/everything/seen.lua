@@ -152,13 +152,24 @@ function M.new(look, is_blurred)
 	-- A tint on something that can be pressed goes with the paper; its line stays.
 	local pressed = { fill = window > 0 and over or looks.NONE, line = lined } --: is(pressed, { fill = looks.Color, line = looks.Color })
 
+	-- What the search bar is made of (ui.search), in a sheet of its own for each place as a rule belongs to one.
+	local function with_search(rules)
+		--: is(rules, looks.Sheet)
+		rules.search_field = { of = "field", fill = color("field", thin(paper, 0.5)), line = lined, across = 0.375, down = 0.125, round = 0.375 * round, selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil }
+		rules.search_button = { of = "button", fill = pressed.fill, line = pressed.line, across = 0.5, down = 0.125, round = 0.375 * round, when = { { hovered = true, fill = soft }, { off = true, color = palest } } }
+		rules.search_check = { of = "check", size = 0.875, down = 0.125 }
+		rules.search_note = { of = "text", size = 0.875, down = 0.1875 }
+		rules.box = rules.box or { line = lined, round = 0.1875 * round }
+		return rules
+	end
+	--: is_function(with_search, { looks.Sheet }, { looks.Sheet })
 	-- Sheets are kept, as a rule that is another table is another rule.
 	local texts, datas, folders, pictures, grids = {}, {}, {}, {}, {} --: is(grids, Map(Number, looks.Sheet))
 	--: is(datas, Map(Number, looks.Sheet)); is(texts, Map(Number, looks.Sheet)); is(folders, Map(Number, looks.Sheet)); is(pictures, Map(String, looks.Sheet))
 	local function text(size)
 		--: is(size, Number)
-		local known = texts[size] or looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1.25 * space, down = space }, trouble = { size = 0.875 },
-			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } }, field = { selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil, size = size, when = { { active = true, ring = looks.NONE } } } })
+		local known = texts[size] or looks.sheet(with_search({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1.25 * space, down = space }, top = { bottom = 0.375 }, trouble = { size = 0.875 },
+			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } }, field = { selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil, size = size, when = { { active = true, ring = looks.NONE } } } }))
 		texts[size] = known
 		return known
 	end
@@ -166,7 +177,7 @@ function M.new(look, is_blurred)
 	-- What is in a file with data: a line for each entry, whose name is further in for each level.
 	local function data(size)
 		--: is(size, Number)
-		local known = datas[size] or looks.sheet({
+		local known = datas[size] or looks.sheet(with_search({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters * size, across = 0.5 * space, down = 0.5 * space },
 			top = { across = 0.5, bottom = 0.375 },
 			path = { size = 0.875, color = palest }, trouble = { size = 0.875 }, field = { selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil, across = 0.25 },
@@ -182,7 +193,7 @@ function M.new(look, is_blurred)
 			open = { least_h = 0.625, most_h = 0.625, fill = palest, cut = { kind = "points", points = { { 0, 0.2 }, { 1, 0.2 }, { 0.5, 0.9 } } } },
 			box = { line = lined, round = 0.1875 * round },
 			said = {}, swatch = { least_h = 0.75, most_h = 0.75, line = lined, round = 0.1875 * round }, number = { color = palest }, value = { before = 0.75 }, comment = { color = palest }, note = { before = 0.75, color = palest, size = 0.875 }, much = { before = 0.75, color = palest }, wrong = { before = 0.75, size = 0.875 },
-		})
+		}))
 		datas[size] = known
 		return known
 	end
@@ -202,13 +213,13 @@ function M.new(look, is_blurred)
 	local function table_(size)
 		--: is(size, Number)
 		local button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } } --: is(button, looks.Rule)
-		local known = grids[size] or looks.sheet({
+		local known = grids[size] or looks.sheet(with_search({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters * size, across = 0.375 * space, down = 0.375 * space },
 			top = { across = 0.375, bottom = 0.375 }, trouble = { size = 0.875 }, both = { lay = { kind = "across", gap = 0.375 } }, note = { color = palest, size = 0.875 },
 			choice = button, button = button, field = { fill = color("field", thin(paper, 0.5)), line = lined, across = 0.375, down = 0.125, round = 0.375 * round },
 			-- It opens over the table, so it's solid.
 			menu = { fill = color("solid", paper), line = lined, round = INNER * round, down = 0.25, shadows = around }, item = { across = 0.625, down = 0.25, when = { { active = true, fill = soft } } },
-		})
+		}))
 		grids[size] = known
 		return known
 	end

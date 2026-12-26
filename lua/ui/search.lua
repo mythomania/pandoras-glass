@@ -4,7 +4,7 @@
 --   search.new(kept) -> Search. ui.shown has one per window, for the documents in it
 --   search:open(name, searched, mode): shows the bar next to the thing with this name. If it's already open, selects the text in it. mode: "find"; "replace" and "line" only with searched.editing
 --   search:close(): returns the focus to where it was
---   search.searched: what is being searched, or nil. search:bar() -> the bar, or nil
+--   search.searched: what is being searched, or nil. search:bar(sheet) -> the bar, or nil. It uses the rules "search_field", "search_button", "search_check" and "search_note" of the sheet, if it has them
 --   Keys, as in most browsers and editors: Enter, F3 and Ctrl+G go to the next match, Shift+F3 and Ctrl+Shift+G to the previous one, and Escape closes the bar
 --
 --   Searched: find(text): marks all matches, and goes to the first one after the position where the search started; "": removes the marks. go(by): moves by this many matches, wrapping around
@@ -125,12 +125,12 @@ local function words(state)
 end
 --: is_function(words, { State }, { String })
 
-local function line_bar(self, editing)
-	--: is(self, Search); is(editing, Editing)
+local function line_bar(self, editing, own)
+	--: is(self, Search); is(editing, Editing); is(own, looks.Sheet)
 	local line = line_of(self)
 	line:shown()
 	return { kind = "group", key = "\0line", label = "Go to line in " .. self.name, look = LOOK.search, children = {
-		{ kind = "field", key = "text", label = "Line number", field = line, done = function(how)
+		{ kind = "field", key = "text", look = own.search_field, label = "Line number", field = line, done = function(how)
 			--: is(how, String)
 			if how == "escape" then
 				local returns = self.returns
@@ -138,31 +138,32 @@ local function line_bar(self, editing)
 			end
 			if how ~= "left" then self:close() end
 		end },
-		{ kind = "text", key = "lines", text = ("Line, 1 to %d"):format(editing.count_lines()) },
-		{ kind = "button", key = "close", text = "Close", keys = { "escape" }, press = function() self:close() end },
+		{ kind = "text", key = "lines", look = own.search_note, text = ("Line, 1 to %d"):format(editing.count_lines()) },
+		{ kind = "button", key = "close", look = own.search_button, text = "Close", keys = { "escape" }, press = function() self:close() end },
 	} }
 end
---: is_function(line_bar, { Search, Editing }, { things.Group })
+--: is_function(line_bar, { Search, Editing, looks.Sheet }, { things.Group })
 
-function Search:bar()
+function Search:bar(own)
+	--: is(own, looks.Sheet)
 	self.changes:read("")
 	local searched = self.searched
 	if not searched then return nil end
 	local field = field_of(self)
 	field:shown()
 	local text, none, editing = field:text(), false, searched.editing
-	if editing and self.mode == "line" then return line_bar(self, editing) end
+	if editing and self.mode == "line" then return line_bar(self, editing, own) end
 	local state = searched.state()
 	none = state.count == 0
 	local find = { kind = "group", key = "\0search", label = "Find in " .. self.name, look = LOOK.search, children = {
-		{ kind = "field", key = "text", label = "Find in " .. self.name, field = field, search = true, done = function(how)
+		{ kind = "field", key = "text", look = own.search_field, label = "Find in " .. self.name, field = field, search = true, done = function(how)
 			--: is(how, String)
 			if how == "enter" then searched.go(1) elseif how == "escape" then self:close() end
 		end },
-		{ kind = "button", key = "back", text = "Previous", off = none, keys = { "shift+f3", "ctrl+shift+g" }, press = function() searched.go(-1) end },
-		{ kind = "button", key = "on", text = "Next", off = none, keys = { "f3", "ctrl+g" }, press = function() searched.go(1) end },
-		{ kind = "button", key = "close", text = "Close", keys = { "escape" }, press = function() self:close() end },
-		{ kind = "text", key = "found", text = self.said ~= "" and self.said or text ~= "" and words(state) or "", live = "status" },
+		{ kind = "button", key = "back", look = own.search_button, text = "Previous", off = none, keys = { "shift+f3", "ctrl+shift+g" }, press = function() searched.go(-1) end },
+		{ kind = "button", key = "on", look = own.search_button, text = "Next", off = none, keys = { "f3", "ctrl+g" }, press = function() searched.go(1) end },
+		{ kind = "button", key = "close", look = own.search_button, text = "Close", keys = { "escape" }, press = function() self:close() end },
+		{ kind = "text", key = "found", look = own.search_note, text = self.said ~= "" and self.said or text ~= "" and words(state) or "", live = "status" },
 	} } --: is(find, things.Group)
 	if not editing then return find end
 	local rows, options = { find }, {} --: is(rows, List(things.Thing)); is(options, List(things.Thing))
@@ -174,24 +175,24 @@ function Search:bar()
 			self.changes:wrote("")
 		end
 		rows[2] = { kind = "group", key = "replace", look = LOOK.search, children = {
-			{ kind = "field", key = "by", label = "Replace with", field = by, done = function(how)
+			{ kind = "field", key = "by", look = own.search_field, label = "Replace with", field = by, done = function(how)
 				--: is(how, String)
 				if how == "enter" then editing.replace(by:text()) elseif how == "escape" then self:close() end
 			end },
-			{ kind = "button", key = "one", text = "Replace", off = none, press = function() editing.replace(by:text()) end },
-			{ kind = "button", key = "all", text = "Replace all", off = none or not state.is_done, keys = { "ctrl+alt+enter" }, press = replace_all },
+			{ kind = "button", key = "one", look = own.search_button, text = "Replace", off = none, press = function() editing.replace(by:text()) end },
+			{ kind = "button", key = "all", look = own.search_button, text = "Replace all", off = none or not state.is_done, keys = { "ctrl+alt+enter" }, press = replace_all },
 		} }
 	end
 	for i, one in ipairs(CHECKS) do
-		options[i] = { kind = "check", key = one.id, text = one.text, checked = editing.options[one.id] and "true" or "false", set = function(so) editing.check(one.id, so) end }
+		options[i] = { kind = "check", key = one.id, look = own.search_check, text = one.text, checked = editing.options[one.id] and "true" or "false", set = function(so) editing.check(one.id, so) end }
 	end
 	if self.mode ~= "replace" and editing.can_replace() then
-		options[#options + 1] = { kind = "button", key = "replace", text = "Replace…", keys = { "ctrl+h" }, press = function() self:open(self.name, searched, "replace") end }
+		options[#options + 1] = { kind = "button", key = "replace", look = own.search_button, text = "Replace…", keys = { "ctrl+h" }, press = function() self:open(self.name, searched, "replace") end }
 	end
 	rows[#rows + 1] = { kind = "group", key = "options", look = LOOK.search, children = options }
 	return { kind = "group", key = "\0searches", look = LOOK.rows, children = rows }
 end
---: is_function(Search.bar, { Search }, { Optional(things.Group) })
+--: is_function(Search.bar, { Search, looks.Sheet }, { Optional(things.Group) })
 
 M.Search = Search
 

@@ -896,7 +896,8 @@ function M.new(o)
 
 	-- What the program describes, and the bar while something in there is searched.
 	local function described()
-		local page, bar = o.page(), search:bar()
+		local page = o.page()
+		local bar = search:bar(page.look)
 		if not bar then return page end
 		local is_there = false
 		for _, one in ipairs(searchable(page)) do is_there = is_there or one.searched == search.searched end
