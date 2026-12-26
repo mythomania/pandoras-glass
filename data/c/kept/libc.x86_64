@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/mman.h sys/prctl.h sys/resource.h sys/socket.h sys/stat.h sys/syscall.h sys/wait.h time.h unistd.h linux/filter.h linux/landlock.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input d4a913f83e21ff43 data/c/claims/libc/looked-up.claims
+input f573c5038db9f4ba data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -213,11 +213,15 @@ needs pipe2	declare release_close;declare pipe2;kind Descriptor;release close;
 needs poll	declare type_pollfd;declare poll;layout pollfd;kind Descriptor;
 needs pollfd	declare type_pollfd;layout pollfd;kind Descriptor;
 needs posix_spawn	declare posix_spawn;kind posix_spawn_file_actions_t;kind posix_spawnattr_t;
+needs posix_spawn_file_actions_addchdir_np	declare posix_spawn_file_actions_addchdir_np;kind posix_spawn_file_actions_t;
 needs posix_spawn_file_actions_addclose	declare posix_spawn_file_actions_addclose;kind posix_spawn_file_actions_t;
 needs posix_spawn_file_actions_adddup2	declare posix_spawn_file_actions_adddup2;kind Descriptor;kind posix_spawn_file_actions_t;
 needs posix_spawn_file_actions_addopen	declare posix_spawn_file_actions_addopen;kind posix_spawn_file_actions_t;
 needs posix_spawn_file_actions_destroy	declare posix_spawn_file_actions_destroy;kind posix_spawn_file_actions_t;
 needs posix_spawn_file_actions_init	declare type_posix_spawn_file_actions_t;declare release_posix_spawn_file_actions_destroy;declare posix_spawn_file_actions_init;kind posix_spawn_file_actions_t;release posix_spawn_file_actions_destroy;
+needs posix_spawnattr_destroy	declare posix_spawnattr_destroy;kind posix_spawnattr_t;
+needs posix_spawnattr_init	declare type_posix_spawnattr_t;declare release_posix_spawnattr_destroy;declare posix_spawnattr_init;kind posix_spawnattr_t;release posix_spawnattr_destroy;
+needs posix_spawnattr_setflags	declare posix_spawnattr_setflags;kind posix_spawnattr_t;
 needs prctl.PR_SET_NO_NEW_PRIVS	declare prctl_PR_SET_NO_NEW_PRIVS;
 needs prctl.PR_SET_PDEATHSIG	declare prctl_PR_SET_PDEATHSIG;
 needs prctl.PR_SET_SECCOMP	declare type_sock_fprog;declare type_sock_filter;declare prctl_PR_SET_SECCOMP;layout sock_filter;layout sock_fprog;
@@ -299,46 +303,50 @@ call opendir	20168 549
 call pipe2	20718 856
 call poll	21575 893
 call posix_spawn	22469 1065
-call posix_spawn_file_actions_addclose	23535 607
-call posix_spawn_file_actions_adddup2	24143 1065
-call posix_spawn_file_actions_addopen	25209 928
-call posix_spawn_file_actions_destroy	26138 613
-call posix_spawn_file_actions_init	26752 590
-call prctl.PR_SET_NO_NEW_PRIVS	27343 901
-call prctl.PR_SET_PDEATHSIG	28245 515
-call prctl.PR_SET_SECCOMP	28761 992
-call pread	29754 885
-call pwrite	30640 837
-call read	31478 789
-call readdir	32268 555
-call readlink	32824 687
-call realpath	33512 662
-call recvmsg	34175 1071
-call rename	35247 485
-call rmdir	35733 441
-call sendmsg	36175 1083
-call setrlimit	37259 690
-call setsockopt.SO_REUSEADDR	37950 943
-call setsockopt.TCP_NODELAY	38894 937
-call setusershell	39832 227
-call sigaddset	40060 658
-call sigemptyset	40719 531
-call sigismember	41251 658
-call sigpending	41910 528
-call sigprocmask	42439 1024
-call sigtimedwait	43464 1104
-call socket	44569 881
-call socketpair	45451 1083
-call stat	46535 548
-call strerror	47084 357
-call sync	47442 211
-call syscall.SYS_landlock_create_ruleset	47654 1091
-call syscall.SYS_landlock_restrict_self	48746 785
-call tzset	49532 213
-call unlink	49746 444
-call vhangup	50191 401
-call waitpid	50593 771
-call write	51365 740
+call posix_spawn_file_actions_addchdir_np	23535 617
+call posix_spawn_file_actions_addclose	24153 607
+call posix_spawn_file_actions_adddup2	24761 1065
+call posix_spawn_file_actions_addopen	25827 928
+call posix_spawn_file_actions_destroy	26756 613
+call posix_spawn_file_actions_init	27370 590
+call posix_spawnattr_destroy	27961 567
+call posix_spawnattr_init	28529 555
+call posix_spawnattr_setflags	29085 668
+call prctl.PR_SET_NO_NEW_PRIVS	29754 901
+call prctl.PR_SET_PDEATHSIG	30656 515
+call prctl.PR_SET_SECCOMP	31172 992
+call pread	32165 885
+call pwrite	33051 837
+call read	33889 789
+call readdir	34679 555
+call readlink	35235 687
+call realpath	35923 662
+call recvmsg	36586 1071
+call rename	37658 485
+call rmdir	38144 441
+call sendmsg	38586 1083
+call setrlimit	39670 690
+call setsockopt.SO_REUSEADDR	40361 943
+call setsockopt.TCP_NODELAY	41305 937
+call setusershell	42243 227
+call sigaddset	42471 658
+call sigemptyset	43130 531
+call sigismember	43662 658
+call sigpending	44321 528
+call sigprocmask	44850 1024
+call sigtimedwait	45875 1104
+call socket	46980 881
+call socketpair	47862 1083
+call stat	48946 548
+call strerror	49495 357
+call sync	49853 211
+call syscall.SYS_landlock_create_ruleset	50065 1091
+call syscall.SYS_landlock_restrict_self	51157 785
+call tzset	51943 213
+call unlink	52157 444
+call vhangup	52602 401
+call waitpid	53004 771
+call write	53776 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -379,11 +387,15 @@ declare opendir	void * @opendir(const char *) __asm__("opendir");
 declare pipe2	int32_t @pipe2(void *, int32_t) __asm__("pipe2");
 declare poll	int32_t @poll(void *, uint64_t, int32_t) __asm__("poll");
 declare posix_spawn	int32_t @posix_spawn(void *, const char *, void *, void *, void *, void *) __asm__("posix_spawn");
+declare posix_spawn_file_actions_addchdir_np	int32_t @posix_spawn_file_actions_addchdir_np(void *, const char *) __asm__("posix_spawn_file_actions_addchdir_np");
 declare posix_spawn_file_actions_addclose	int32_t @posix_spawn_file_actions_addclose(void *, int32_t) __asm__("posix_spawn_file_actions_addclose");
 declare posix_spawn_file_actions_adddup2	int32_t @posix_spawn_file_actions_adddup2(void *, int32_t, int32_t) __asm__("posix_spawn_file_actions_adddup2");
 declare posix_spawn_file_actions_addopen	int32_t @posix_spawn_file_actions_addopen(void *, int32_t, const char *, int32_t, uint32_t) __asm__("posix_spawn_file_actions_addopen");
 declare posix_spawn_file_actions_destroy	int32_t @posix_spawn_file_actions_destroy(void *) __asm__("posix_spawn_file_actions_destroy");
 declare posix_spawn_file_actions_init	int32_t @posix_spawn_file_actions_init(void *) __asm__("posix_spawn_file_actions_init");
+declare posix_spawnattr_destroy	int32_t @posix_spawnattr_destroy(void *) __asm__("posix_spawnattr_destroy");
+declare posix_spawnattr_init	int32_t @posix_spawnattr_init(void *) __asm__("posix_spawnattr_init");
+declare posix_spawnattr_setflags	int32_t @posix_spawnattr_setflags(void *, int16_t) __asm__("posix_spawnattr_setflags");
 declare prctl_PR_SET_NO_NEW_PRIVS	int32_t @prctl_PR_SET_NO_NEW_PRIVS(int32_t, uint64_t, uint64_t, uint64_t, uint64_t) __asm__("prctl");
 declare prctl_PR_SET_PDEATHSIG	int32_t @prctl_PR_SET_PDEATHSIG(int32_t, int64_t) __asm__("prctl");
 declare prctl_PR_SET_SECCOMP	int32_t @prctl_PR_SET_SECCOMP(int32_t, uint64_t, void *) __asm__("prctl");
@@ -397,6 +409,7 @@ declare recvmsg	int64_t @recvmsg(int32_t, void *, int32_t) __asm__("recvmsg");
 declare release_close	void @release_close(int32_t) __asm__("close");
 declare release_closedir	void @release_closedir(void *) __asm__("closedir");
 declare release_posix_spawn_file_actions_destroy	void @release_posix_spawn_file_actions_destroy(void *) __asm__("posix_spawn_file_actions_destroy");
+declare release_posix_spawnattr_destroy	void @release_posix_spawnattr_destroy(void *) __asm__("posix_spawnattr_destroy");
 declare rename	int32_t @rename(const char *, const char *) __asm__("rename");
 declare rmdir	int32_t @rmdir(const char *) __asm__("rmdir");
 declare sendmsg	int64_t @sendmsg(int32_t, void *, int32_t) __asm__("sendmsg");
@@ -424,6 +437,7 @@ declare type_landlock_ruleset_attr	typedef struct { uint64_t handled_access_fs; 
 declare type_msghdr	typedef struct { void * msg_name; uint32_t msg_namelen; void * msg_iov; int32_t msg_iovlen; int32_t __pad1; void * msg_control; uint32_t msg_controllen; int32_t __pad2; int32_t msg_flags; } @type_msghdr;
 declare type_pollfd	typedef struct { int32_t fd; int16_t events; int16_t revents; } @type_pollfd;
 declare type_posix_spawn_file_actions_t	typedef struct { int32_t __pad0[2]; void * __actions; int32_t __pad[16]; } @type_posix_spawn_file_actions_t;
+declare type_posix_spawnattr_t	typedef struct { int32_t __flags; int32_t __pgrp; struct { uint64_t __bits[16]; } __def; struct { uint64_t __bits[16]; } __mask; int32_t __prio; int32_t __pol; void * __fn; int8_t __pad[56]; } @type_posix_spawnattr_t;
 declare type_rlimit	typedef struct { uint64_t rlim_cur; uint64_t rlim_max; } @type_rlimit;
 declare type_siginfo_t	typedef struct { int32_t si_signo; int32_t si_errno; int32_t si_code; union { int8_t __pad[112]; struct { union { struct { int32_t si_pid; uint32_t si_uid; } __piduid; struct { int32_t si_timerid; int32_t si_overrun; } __timer; } __first; union { union { int32_t sival_int; void * sival_ptr; } si_value; struct { int32_t si_status; int64_t si_utime; int64_t si_stime; } __sigchld; } __second; } __si_common; struct { void * si_addr; int16_t si_addr_lsb; union { struct { void * si_lower; void * si_upper; } __addr_bnd; uint32_t si_pkey; } __first; } __sigfault; struct { int64_t si_band; int32_t si_fd; } __sigpoll; struct { void * si_call_addr; int32_t si_syscall; uint32_t si_arch; } __sigsys; } __si_fields; } @type_siginfo_t;
 declare type_sigset_t	typedef struct { uint64_t __bits[16]; } @type_sigset_t;
@@ -440,23 +454,24 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	52106 466
-layout dirent	52573 864
-layout iovec	53438 1037
-layout landlock_ruleset_attr	54476 3979
-layout msghdr	58456 2792
-layout pollfd	61249 1642
-layout rlimit	62892 739
-layout siginfo_t	63632 2295
-layout sigset_t	65928 195
-layout sock_filter	66124 1692
-layout sock_fprog	67817 995
-layout stat	68813 3066
-layout timespec	71880 759
+layout cmsghdr	54517 466
+layout dirent	54984 864
+layout iovec	55849 1037
+layout landlock_ruleset_attr	56887 3979
+layout msghdr	60867 2792
+layout pollfd	63660 1642
+layout rlimit	65303 739
+layout siginfo_t	66043 2295
+layout sigset_t	68339 195
+layout sock_filter	68535 1692
+layout sock_fprog	70228 995
+layout stat	71224 3066
+layout timespec	74291 759
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
-values 72640
+release posix_spawnattr_destroy	release_posix_spawnattr_destroy
+values 75051
 
 -- accept4
 local core, library = ...
@@ -1297,6 +1312,25 @@ return function(path, file_actions, attrp, argv, envp)
 	return o1
 end
 
+-- posix_spawn_file_actions_addchdir_np
+local core, library = ...
+local C = library.find("posix_spawn_file_actions_addchdir_np")
+
+return function(fa, path)
+	core.handle("posix_spawn_file_actions_addchdir_np, fa", library.kinds.posix_spawn_file_actions_t, fa)
+	core.text("posix_spawn_file_actions_addchdir_np, path", path)
+	local call = C
+	if library.callback_count > 0 or fa.cell.leads_back then call = core.calling(library, C, core.list(fa, path)) end
+	local result = call(fa.cell.pointer, path)
+	if result ~= 0 then
+		core.raise()
+		return false, tonumber(result)
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
 -- posix_spawn_file_actions_addclose
 local core, library = ...
 local C = library.find("posix_spawn_file_actions_addclose")
@@ -1396,6 +1430,61 @@ return function()
 	local o2 = core.object(library.kinds.posix_spawn_file_actions_t, fa_place, library.endings.posix_spawn_file_actions_destroy, true, core.none, core.none)
 	core.raise()
 	return o1, o2
+end
+
+-- posix_spawnattr_destroy
+local core, library = ...
+local C = library.find("posix_spawnattr_destroy")
+
+return function(attr)
+	core.handle("posix_spawnattr_destroy, attr", library.kinds.posix_spawnattr_t, attr)
+	local cell = core.ending("posix_spawnattr_destroy", attr, "posix_spawnattr_destroy", false)
+	if not cell then return end
+	local call = C
+	if library.callback_count > 0 or cell.leads_back then call = core.calling(library, C, core.list(cell)) end
+	local result = call(cell.pointer)
+	core.drop(cell)
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- posix_spawnattr_init
+local core, library = ...
+local C = library.find("posix_spawnattr_init")
+local new_attr = library.type("@type_posix_spawnattr_t[1]")
+
+return function()
+	core.sweep()
+	local attr_place = new_attr()
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list()) end
+	local result = call(attr_place)
+	local o1 = tonumber(result)
+	local o2 = core.object(library.kinds.posix_spawnattr_t, attr_place, library.endings.posix_spawnattr_destroy, true, core.none, core.none)
+	core.raise()
+	return o1, o2
+end
+
+-- posix_spawnattr_setflags
+local core, library = ...
+local C = library.find("posix_spawnattr_setflags")
+local flags_masks = { 2, 128 }
+local flags_values = { [0] = true }
+
+return function(attr, flags)
+	core.handle("posix_spawnattr_setflags, attr", library.kinds.posix_spawnattr_t, attr)
+	core.flags("posix_spawnattr_setflags, flags", flags, flags_masks, 0, flags_values)
+	local call = C
+	if library.callback_count > 0 or attr.cell.leads_back then call = core.calling(library, C, core.list(attr)) end
+	local result = call(attr.cell.pointer, flags)
+	if result ~= 0 then
+		core.raise()
+		return false, tonumber(result)
+	end
+	local o1 = true
+	core.raise()
+	return o1
 end
 
 -- prctl.PR_SET_NO_NEW_PRIVS, which is C's prctl
