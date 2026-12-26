@@ -14,6 +14,7 @@
 -- Nothing says where it is on the screen: that's up to the compositor.
 local controls = require("ui.control")
 local pictures = require("picture.picture")
+local property = require("finding.property")
 local places = require("things.places")
 local stores = require("things.store")
 local taking = require("loose.taking")
@@ -143,7 +144,7 @@ end
 -- By the time that they were added, but the last one first.
 function Holding:find(words)
 	--: is(words, String)
-	local asked = { kind = "item", order = "added", words = words ~= "" and words or nil }
+	local asked = { kind = "item", order = "added", conditions = property.typed(words) }
 	--: is(asked, stores.Query)
 	local all = self.person.find(asked)
 	return { count = all.count, key_at = function(i) return all.key_at(all.count() - i + 1) end, index_of = function(key)

@@ -21,6 +21,7 @@ local hash = require("web.hash")
 local kept_things = require("things.kept")
 local memories = require("bind.memory")
 local packed = require("things.packed")
+local property = require("finding.property")
 
 local M = {}
 
@@ -90,9 +91,9 @@ local M = {}
 --:     was = Function({ String, Optional(Number), Optional(Number) }, { List(Was) }), at = Function({ Number }, { Look }),
 --:     log = Function({ Optional(Number), Optional(Number) }, { List(Entry) }), put_back = Function({ Number, Optional(String) }, {}) }
 -- links: field -> the id of a thing that it has to link to, or several, all of them. with_parts: what is on it, and on that, counts as
--- its own: each link and the words can be on another part. All of it has to hold. words: anywhere in its texts, also a part of a word, as
--- unicode.folding makes them the same. order: a field, "title" if it isn't there. Numbers come first, then texts, folded, then those without
---: Query = { kind = Optional(String), links = Optional(Map(String, OneOf(String, List(String)))), with_parts = Optional(Boolean), words = Optional(String), order = Optional(String) }
+-- its own: each link and condition can be on another part. All of it has to hold. conditions: as everywhere (finding.property), about its fields; a number there can be one or a time. A link
+-- is no property, and neither are "kind" and "where". The conditions aren't changed any more by whoever hands them in. order: a field, "title" if it isn't there. Numbers come first, then texts, folded, then those without
+--: Query = { kind = Optional(String), links = Optional(Map(String, OneOf(String, List(String)))), with_parts = Optional(Boolean), conditions = Optional(List(property.Condition)), order = Optional(String) }
 -- thing(id) -> nil if it isn't in this store. named: the same thing for the same name, at every place; in a smaller store, only its own
 -- change(says, f, ended) -> true: all that f writes is one change: all of it or, after an error, nothing. Nothing is written outside of one.
 --   False: it goes on in keeper.work, before all later ones, and then ended() is called, or ended(why) if it failed. Because
@@ -1179,6 +1180,30 @@ end
 
 -- Finding -----------------------------------------------------------------------------------------------------------------
 
+-- Whether something on another part can make it wrong, so all of them have to be known.
+local function is_about_all(condition)
+	--: is(condition, property.Condition)
+	if condition.is == "not" then return true end
+	if condition.is ~= "any of" then return false end
+	for _, one in ipairs(condition.conditions) do if is_about_all(one) then return true end end
+	return false
+end
+--: is_function(is_about_all, { property.Condition }, { Boolean })
+
+-- What the index of words can be asked for, or nil if it doesn't help. All that fit are among what it finds.
+local function indexed(condition, number)
+	--: is(condition, property.Condition); is(number, Number)
+	local text, is_all = nil, false
+	--: is(text, Optional(String))
+	if condition.is == "text has" then text, is_all = fold(condition.text), condition.name == nil
+	elseif condition.is == "text is" then text = fold(condition.text)
+	else return nil end
+	local asked_for = kept_things.beginning(text:match("^ ?(.-) ?$") or "", kept_things.FOUND)
+	if asked_for == "" then return nil end
+	return { text = asked_for, condition = number, is_sure = is_all and asked_for == text }
+end
+--: is_function(indexed, { property.Condition, Number }, { Optional(found.Text) })
+
 -- What a query asks for.
 local function asked(scope, query)
 	--: is(scope, Scope)
@@ -1191,14 +1216,46 @@ local function asked(scope, query)
 		--: is(all, List(String))
 		for _, id in ipairs(all) do links[#links + 1] = { field = field, id = id } end
 	end
-	local words = fold(query.words or ""):match("^ ?(.-) ?$") or ""
-	-- One of the links, or, after them, the words: whether this thing by itself has it.
+	-- asks: of those about any text, what it is, folded. of_all: those that need all parts
+	local conditions, asks, texts, of_all, has_more = {}, {}, {}, {}, false
+	--: is(conditions, List(property.Condition)); is(asks, Map(Number, String)); is(texts, List(found.Text)); is(of_all, List(property.Condition))
+	for _, one in ipairs(query.conditions or {}) do
+		if with_parts and is_about_all(one) then of_all[#of_all + 1], has_more = one, true else
+			local number = #conditions + 1
+			local text = indexed(one, number)
+			conditions[number], texts[#texts + 1], has_more = one, text, has_more or not text
+			if one.is == "text has" then if text and not one.name then asks[number] = fold(one.text) end else continue end
+		end
+	end
+	local function said(thing, at)
+		--: is(thing, Number); is(at, Optional(Number))
+		local all = {}
+		--: is(all, List(property.Property))
+		for _, one in ipairs(kept:said(thing, at)) do
+			local name, value = kept:text(one.field), one.value
+			if type(value) == "string" then all[#all + 1] = { is = "text", name = name, text = value }
+			elseif type(value) == "boolean" then all[#all + 1] = { is = "yes or no", name = name, is_so = value }
+			else
+				-- Nothing here says which of the two it is.
+				all[#all + 1] = { is = "number", name = name, number = value }
+				all[#all + 1] = { is = "time", name = name, unix_seconds = value }
+			end
+		end
+		return all
+	end
+	--: is_function(said, { Number, Optional(Number) }, { List(property.Property) })
+	-- One of the links, or, after them, of the conditions: whether this thing by itself has it.
 	-- Names that nothing uses yet can be used later, so they're looked up each time.
 	local function meets(thing, i, at)
 		--: is(thing, Number); is(i, Number)
 		--: is(at, Optional(Number))
 		local link = links[i]
-		if not link then return kept:words(thing, at):find(words, 1, true) ~= nil end
+		if not link then
+			local number = i - #links
+			local text = asks[number]
+			if text then return kept:words(thing, at):find(text, 1, true) ~= nil end
+			return property.fits(said(thing, at), { conditions[number] }) == true
+		end
 		local name, to = kept:name(link.field), kept:find(link.id)
 		if not name or not to then return false end
 		local single = kept:heard(thing, name, 0, at)
@@ -1207,7 +1264,7 @@ local function asked(scope, query)
 		return item ~= nil and item ~= packed.NOTHING
 	end
 	--: is_function(meets, { Number, Number, Optional(Number) }, { Boolean })
-	local count = #links + (words ~= "" and 1 or 0)
+	local count = #links + #conditions
 	local function never() return false end
 	--: is(never, found.Try)
 	local function always() return true end
@@ -1221,13 +1278,14 @@ local function asked(scope, query)
 			local own = kept:kind(thing, at)
 			if own == 0 or own ~= kept:name(kind) then return never end
 		end
-		if count == 0 then return kept:was_there(thing, at) and always or never end
+		if count + #of_all == 0 then return kept:was_there(thing, at) and always or never end
 		local missing, of = {}, kept:name("of")
 		--: is(missing, List(Number))
 		for i = 1, count do if not meets(thing, i, at) then missing[#missing + 1] = i end end
-		if #missing == 0 then return always end
-		if not with_parts or not of then return never end
-		local all, known, next_, last = { thing }, { [thing] = true }, 1, 0
+		if #missing == 0 and #of_all == 0 then return always end
+		if not with_parts then return never end
+		local all, known, next_, last, together = { thing }, { [thing] = true }, 1, 0, #of_all > 0 and said(thing, at) or {}
+		if not of then return #missing == 0 and property.fits(together, of_all) == true and always or never end
 		--: is(all, List(Number))
 		--: is(known, Map(Number, Boolean))
 		local function look_at(part)
@@ -1235,6 +1293,7 @@ local function asked(scope, query)
 			if known[part] or kept:on(part, at) ~= all[next_] or kept:is_gone(part, at) then return end
 			all[#all + 1], known[part] = part, true
 			for i = #missing, 1, -1 do if meets(part, missing[i] or 0, at) then table.remove(missing, i) end end
+			if #of_all > 0 then for _, one in ipairs(said(part, at)) do together[#together + 1] = one end end
 		end
 		return function(most)
 			local whole = all[next_]
@@ -1248,13 +1307,13 @@ local function asked(scope, query)
 				for _, part in ipairs(parts_then and parts_then[whole] or {}) do look_at(part) end
 				next_, last = next_ + 1, 0
 			end
-			if #missing == 0 then return true end
-			if not all[next_] then return false end
+			if #missing == 0 and #of_all == 0 then return true end
+			if not all[next_] then return #missing == 0 and property.fits(together, of_all) == true end
 			return nil
 		end
 	end
 	--: is_function(trying, { Number, Optional(Number), Optional(Map(Number, List(Number))) }, { found.Try })
-	return { kind = kind, order = query.order, links = links, with_parts = with_parts, words = words, root = root, trying = trying, meets = meets,
+	return { kind = kind, order = query.order, links = links, with_parts = with_parts, texts = texts, has_more = has_more, root = root, trying = trying, meets = meets,
 		can_reach = function(thing) return inside(scope, kept:id(thing)) end }
 end
 --: is_function(asked, { Scope, Query }, { found.Wanted })
