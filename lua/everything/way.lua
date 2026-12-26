@@ -29,10 +29,13 @@
 --     label(id): a more specific label for one of its actions than the usual one, or nil
 --     zoom(by): multiplies the scale; nil: resets it. No zoom: the size is fixed
 --     is_paper: it has a plain background, so it needs an outline to stand out from what is behind it. Pictures don't
+--     choosers(): settings that have a control of their own beside it, such as how it's sorted (ui.chooser). Each is an action, too, with its id
 --     places(): the places inside it that the command palette can jump to
 --     looked(): the thing may have been changed by others, so check again
 --     says(): a message about how the view differs from the thing, such as that the file no longer exists, or nil
 --     reload(told): reads everything again and keeps unsaved changes. told(nil) when done, or told(why). nil: there is nothing to read
+--     text(): the field with its text, if it's shown as one now, for changes in several texts at once; nil: it isn't
+--     cancel() -> whether something was open in it that Escape closes, such as a search
 --     given(): what is copied or dragged to other programs instead of the thing, if the view differs from it; nil: the thing
 --   Tool:
 --     id: that of its action
@@ -40,7 +43,13 @@
 --     begin(), finish(): finish() keeps the changes
 --     give_up() -> whether an operation in progress was canceled. Earlier changes are kept
 --     stays: undo doesn't end the tool, because each use of it is one step
+local arranging = require("everything.arranging")
+local choosers = require("ui.chooser")
 local controls = require("ui.control")
+local fields = require("ui.field")
+local looks = require("ui.looks")
+local texts_at = require("everything.texts_at")
+local timers = require("ui.timer")
 local described = require("web.described")
 local descriptions = require("data.description")
 local elements = require("ui.elements")
@@ -89,6 +98,7 @@ local M = {}
 --   copy(offered): to the clipboard. copied(hear): the clipboard's content or nil, once the window has the keyboard focus
 --   keep(): out() has changed. sized(): size() has changed
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
+-- change_look(f): f changes what look.json says of this thing. look_for_folders(what): what it says of that ("sort" or "filter") holds for all folders from now on. nil: nothing can be written here. clock(): nil: nobody knows it
 -- A file that the program itself uses, such as its settings. While a window shows it, the text in the window applies, even if it isn't saved yet.
 --   description: the allowed content
 --   problem(): why it can't be written, or nil
@@ -99,7 +109,12 @@ local M = {}
 --: Shown = { text = Function({}, { String }), set = Function({ String }, {}) }
 --: Applying = { held = Optional(String), changed = Function({}, {}), save = Function({ String }, { Boolean, String }), close = Function({ Boolean }, { Boolean }) }
 --: Applied = { description = descriptions.Description, problem = Function({}, { Optional(String) }), copied = Function({ String, String }, { Optional(selections.Offered), List(String) }), open = Function({ Shown }, { Applying }) }
---: Around = { is_derived = Optional(Boolean), opens = Function({ controls.Press }, { Boolean }), link_to = Optional(Function({ thing.Thing }, { String })), frame = Optional(planes.Frame), applied = Optional(Applied), thing = thing.Thing, part = thing.Thing, saved = Optional(Json), reach = reaching.Reach, types = described.Types, person = elements.Person, kept = keeping.Kept, now_ms = Function({}, { Number }), log = Function({ String }, {}), say = Function({ String }, {}), begins = Function({ results.Told(String) }, {}), read = Function({ results.Told(String) }, {}), read_again = Function({ results.Told(String) }, {}), replace = Function({ String, results.Told(Boolean) }, {}), note = Function({}, {}), label = Function({ String }, { String }), key = Function({ String }, { Optional(String) }), at = Function({}, { String }), follow = Function({ String, Optional(String), Function({}, {}) }, {}), add = Function({ String, String, Optional(String) }, {}), put_in_trash = Function({ String, Function({ Optional(String) }, {}) }, {}), seen = Function({ String, thing.Thing }, { seens.Seen }), small = Function({ thing.Thing }, { Optional(Small) }), small_again = Function({ List(thing.Thing) }, {}), did = Function({ Change }, {}), keep = Function({}, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), edited = Function({ Boolean }, {}), run = Function({ String, List(thing.Thing) }, {}) }
+-- is_cut(thing): it was cut and hasn't been pasted yet
+--: Around = { is_derived = Optional(Boolean), timers = timers.Timers, files = Optional(Files), is_cut = Optional(Function({ thing.Thing }, { Boolean })), change_look = Optional(Function({ Function({ arranging.Arranged }, {}) }, {})), look_for_folders = Optional(Function({ OneOf("sort", "filter") }, {})), clock = Optional(Function({}, { arranging.Clock })), opens = Function({ controls.Press }, { Boolean }), link_to = Optional(Function({ thing.Thing }, { String })), frame = Optional(planes.Frame), applied = Optional(Applied), thing = thing.Thing, part = thing.Thing, saved = Optional(Json), reach = reaching.Reach, types = described.Types, person = elements.Person, kept = keeping.Kept, now_ms = Function({}, { Number }), log = Function({ String }, {}), say = Function({ String }, {}), begins = Function({ results.Told(String) }, {}), read = Function({ results.Told(String) }, {}), read_again = Function({ results.Told(String) }, {}), replace = Function({ String, results.Told(Boolean) }, {}), note = Function({}, {}), label = Function({ String }, { String }), key = Function({ String }, { Optional(String) }), at = Function({}, { String }), follow = Function({ String, Optional(String), Function({}, {}) }, {}), add = Function({ String, String, Optional(String) }, {}), put_in_trash = Function({ String, Function({ Optional(String) }, {}) }, {}), seen = Function({ String, thing.Thing }, { seens.Seen }), small = Function({ thing.Thing }, { Optional(Small) }), small_again = Function({ List(thing.Thing) }, {}), did = Function({ Change }, {}), keep = Function({}, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), edited = Function({ Boolean }, {}), run = Function({ String, List(thing.Thing) }, {}) }
+-- texts: those of several files at once (everything.texts_at), and path: of the thing. nil: it isn't on a disk that this program can reach
+--: Files = { path = String, texts = texts_at.Texts }
+-- Something that a folder's window shows in place of its items (everything.finding_in_files). ask(): it gets the keyboard. again(): the files or texts have changed
+--: Searching = { page = Function({ looks.Sheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
 --: Tool = { stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 --: Things = { at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}) }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, {}), text = String }
@@ -108,7 +123,7 @@ local M = {}
 --: Takes = { is_part = Optional(Function({ String }, { Boolean })), says = Optional(String), rects = Optional(Function({}, { Optional(List(popups.Rect)) })) }
 -- A place inside the thing to jump to. key: stable. label: only its name. words: more search terms. note: its type, such as "Sheet"
 --: Place = { key = String, label = String, words = Optional(String), note = String, go = Function({}, {}) }
---: View = { page = Function({}, { things.Page }), size = Function({ Optional(Number), Optional(Number) }, { Number, Number }), shape = Optional(Function({}, { Optional(Number) })), close = Function({ Function({}, {}) }, {}), closing = Optional(Function({}, {})), unsaved = Optional(Function({}, { Boolean })), out = Function({}, { Optional(Json) }), says = Optional(Function({}, { Optional(String) })), given = Optional(Function({}, { Optional(Given) })), large = Optional(Function({ String }, { Optional(shown.Large) })), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { shown.Shown })), point = Optional(Function({ Function({ Function({ String }, { Boolean }) }, { Optional(controls.Box) }), Number, Number }, {})), actions = Function({}, { List(invoking.Action) }), places = Optional(Function({}, { List(Place) })), ask = Optional(invoking.Ask), tools = Optional(List(Tool)), again = Optional(Function({ Json }, { Optional(Change) })), label = Optional(Function({ String }, { Optional(String) })), things = Optional(Things), history = Optional(History), zoom = Optional(Function({ Optional(Number) }, {})), behind = Optional(Function({}, { String })), is_shaped = Optional(Function({}, { Boolean })), takes = Optional(Function({ Number, Number }, { Optional(Takes) })), looked = Function({}, {}), reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_paper = Optional(Boolean) }
+--: View = { text = Optional(Function({}, { Optional(fields.Field) })), cancel = Optional(Function({}, { Boolean })), choosers = Optional(Function({}, { List(choosers.Chooser) })), page = Function({}, { things.Page }), size = Function({ Optional(Number), Optional(Number) }, { Number, Number }), shape = Optional(Function({}, { Optional(Number) })), close = Function({ Function({}, {}) }, {}), closing = Optional(Function({}, {})), unsaved = Optional(Function({}, { Boolean })), out = Function({}, { Optional(Json) }), says = Optional(Function({}, { Optional(String) })), given = Optional(Function({}, { Optional(Given) })), large = Optional(Function({ String }, { Optional(shown.Large) })), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { shown.Shown })), point = Optional(Function({ Function({ Function({ String }, { Boolean }) }, { Optional(controls.Box) }), Number, Number }, {})), actions = Function({}, { List(invoking.Action) }), places = Optional(Function({}, { List(Place) })), ask = Optional(invoking.Ask), tools = Optional(List(Tool)), again = Optional(Function({ Json }, { Optional(Change) })), label = Optional(Function({ String }, { Optional(String) })), things = Optional(Things), history = Optional(History), zoom = Optional(Function({ Optional(Number) }, {})), behind = Optional(Function({}, { String })), is_shaped = Optional(Function({}, { Boolean })), takes = Optional(Function({ Number, Number }, { Optional(Takes) })), looked = Function({}, {}), reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_paper = Optional(Boolean) }
 --: AskedFor = { action = String, fits = Function({ String, Optional(String) }, { Boolean }), title = Function({ String }, { String }) }
 --: Way = { asked = Optional(AskedFor), id = String, shows = String, open = Function({ Around, Function({ Optional(View) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Small) }, {}), SmallOf }, {})) }
 

@@ -378,7 +378,7 @@ return function(options)
 			--: is(name, String)
 			--: is(status, Status)
 			local known = { identity = identities.of(full), status = status } --: is(known, KnownFolder)
-			local own = folders.subfolder(name, M.folder({ is = "listed", path = full, status = status }), { is_hidden = status.is_hidden, told_by = told_by(status), is_same_as = function(other)
+			local own = folders.subfolder(name, M.folder({ is = "listed", path = full, status = status }), { is_hidden = status.is_hidden, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, told_by = told_by(status), is_same_as = function(other)
 				local known_other = known_folders[other]
 				return known_other ~= nil and known_other.identity == known.identity and disk_work.is_same(known_other.status, status)
 			end, is_same_place = function(other)

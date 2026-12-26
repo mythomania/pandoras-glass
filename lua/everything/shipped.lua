@@ -26,6 +26,26 @@ M.people = {
 	quit = { label = "Quit (windows reopen next time)", is_here = true, is_last = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
+	sort = { label = "Sort", words = "order arrange by", is_here = true },
+	find_in_files = { label = "Find and replace in files…", words = "search text folder grep substitute", is_here = true },
+	apply_changes = { label = "Replace matches", words = "apply", is_here = true },
+	close_search = { label = "Close search", is_here = true },
+	save_all = { label = "Save all", words = "write unsaved files", is_here = true },
+	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
+	filter_rows = { label = "Filter", words = "show only rows hide where", is_here = true },
+	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
+	sort_by_date = { label = "Sort by date modified", words = "newest oldest recent time order", is_here = true },
+	sort_by_size = { label = "Sort by size", words = "largest smallest order", is_here = true },
+	sort_by_type = { label = "Sort by type", words = "kind extension order", is_here = true },
+	sort_ascending = { label = "Ascending order", words = "sort reverse", is_here = true },
+	sort_descending = { label = "Descending order", words = "sort reverse", is_here = true },
+	names_natural = { label = "Numbers in names by value (2, 10)", words = "sort natural", is_here = true },
+	names_plain = { label = "Names character by character (10, 2)", words = "sort lexicographic plain ascii", is_here = true },
+	folders_mixed = { label = "Folders among files", words = "sort mixed", is_here = true },
+	folders_first = { label = "Folders before files", words = "sort first top", is_here = true },
+	sort_for_all = { label = "Use this order for all folders", words = "sort default", is_here = true },
+	filter_always = { label = "Always open this folder with this filter", words = "default remember", is_here = true },
+	marking_opacity = { label = "Marking menu opacity…", words = "transparency transparent see-through context menu", asks = "Marking menu opacity (0–100 %)", is_here = true },
 	share = { label = "Share with a device…", words = "web browser phone link qr code network connect send devices" },
 	show_path = { label = "Show path", is_here = true, asks = "Path" },
 	edit = { label = "Edit", is_here = true },
@@ -39,6 +59,8 @@ M.people = {
 	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
 	save_copy = { label = "Save a copy", is_here = true },
+	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
+	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
 	as_table = { label = "Show as table", is_here = true },
@@ -69,7 +91,7 @@ M.people = {
 	sort_none = { label = "Remove sorting", is_here = true },
 	filter_same = { label = "Show only rows with this value", is_here = true },
 	filter_by = { label = "Filter by this column…", asks = "Show only rows containing", is_here = true },
-	filter_none = { label = "Remove filters", is_here = true },
+	filter_none = { label = "Remove filter", words = "clear filters show all", is_here = true },
 	fit_width = { label = "Fit column width", is_here = true },
 	first_row_names = { label = "Use first row as column names", is_here = true },
 	column_number = { label = "Treat column as numbers", is_here = true },
@@ -169,7 +191,7 @@ end
 M.opens = "png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
 
 -- What only a window can do with a control beside a thing, for whoever points at the control.
-M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window" }
+M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window", copy_path = "Click to copy the path" }
 --: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "apply": those controls beside a thing, with ":click"
@@ -184,6 +206,13 @@ M.bindings = {
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
+	-- In a table, Ctrl+F searches. These keys are those of Excel.
+	{ id = "filter_rows", scope = "thing", keys = { "ctrl+shift+l" }, in_text = true },
+	{ id = "find_in_files", scope = "thing", keys = { "ctrl+shift+f" }, in_text = true },
+	{ id = "apply_changes", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
+	-- Only in a folder, where there is nothing else to save.
+	{ id = "save_all", scope = "thing", keys = { "ctrl+s" }, in_text = true },
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
@@ -197,7 +226,7 @@ M.bindings = {
 	{ id = "menu", scope = "thing", keys = { "menu", "shift+f10" }, pointer = { "right:down", "handle:click" }, in_text = true },
 	{ id = "carry", scope = "thing", pointer = { "name:drag", "thing:drag" } },
 	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
-	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
+	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" } },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
@@ -235,15 +264,20 @@ M.bindings = {
 
 -- Where actions are in the marking menu until use or the person says otherwise: 1 is up, then clockwise. By what shows the thing; "" for all others.
 M.slots = {
-	[""] = { "take", "rename", "redo", "close", "put", "remove", "undo", "find" },
-	thing = { "take", "rename", "close", "open", "put", "remove", "undo", "find" },
-	folder = { "add_folder", "rename", "redo", "close", "put", "remove", "undo", "find" },
-	data = { "add_entry", "change_name", "save", "as_text", "edit", "remove_entry", "undo", "find" },
+	[""] = { "copy_path", "rename", "redo", "close", "put", "remove", "undo", "find" },
+	thing = { "copy_path", "rename", "close", "open", "put", "remove", "undo", "find" },
+	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
+	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
 	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
-	table = { "sort_up", "filter_by", "sort_down", "copy_cells", "edit", "filter_same", "as_text", "find" },
+	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
+
+-- What stands beside a window, and where: "top_left", "top_right", "bottom_left" or "bottom_end" (the right end of the bottom). Those with the same side stand next to each other, in this order. "name" is also where something is said or typed.
+-- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
+M.beside = { { id = "handle", side = "top_right" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "apply", side = "bottom_end" } }
+--: is(M.beside, List({ id = String, side = String }))
 
 -- How everything looks until the person has it otherwise (everything.look says what each word means).
 local none = looks.none
@@ -255,8 +289,13 @@ all.behind = "color"
 light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, accent = 0xff2f6fde }
 dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 0xff3a404b, accent = 0xff5b93f5 }
 picture.behind = "nothing"
+-- In a folder, a click on empty space ends the selection, and things are dropped there.
+all.through, picture.through = false, true
 M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)
+
+-- Whether things can be shared with other devices. Off until disconnecting a device works and the page is built automatically.
+M.shares = false
 
 -- What is around a thing, by the name of one of everything.around: nothing.
 M.around = "nothing"

@@ -6,6 +6,7 @@
 --     pointer(what, x, y, e) -> whether the event was handled: called for pointer events before the content gets them: "enter", "move", "leave", "press", "release". x, y: from the window's top left corner, in
 --       logical pixels. cursor(shape): called when the pointer's shape changes
 --   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
+--   near:box() -> where it is, in device pixels from the window's top left corner; nil: the compositor hasn't said yet
 --   near:put(place): moves it. near:show(): draws if something changed. near:is_drawn(). near:next_ms(). near:close()
 --   near.gone: whether the compositor has closed it
 local controls = require("ui.control")
@@ -116,6 +117,14 @@ function Near:field()
 	return field, x, y
 end
 --: is_function(Near.field, { Near }, { Optional(fields.Field), Number, Number })
+
+function Near:box()
+	local popup = self.popup
+	if self.gone or not popup:ready() then return nil end
+	local x, y = popup:position()
+	return { x = x, y = y, w = popup.w, h = popup.h }
+end
+--: is_function(Near.box, { Near }, { Optional(popups.Rect) })
 
 function Near:put(place)
 	--: is(place, Place)

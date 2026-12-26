@@ -12,7 +12,8 @@ import { sheets } from "../sheets.js";
 /** @import { Item, Page, Thing } from "../ui/things.js" */
 /** @import { Sheet } from "../ui/looks.js" */
 /** @import { Seen } from "./seen.js" */
-/** @import { Options, Presentation, Window } from "./presentation.js" */
+/** @import { Bound } from "../ui/bindings.js" */
+/** @import { Options, PaletteOptions, PaletteWindow, Presentation, Window } from "./presentation.js" */
 
 /** Logical pixels: how far outside a window it's still resized; how far a pointer moves before it is a drag (as in planes.js); the size of new windows. */
 const EDGE = 10, SLOP = 4, FIRST_W = 640, FIRST_H = 480;
@@ -47,6 +48,22 @@ article:focus { outline: none; }
 		> header { cursor: default; touch-action: none; user-select: none; }
 	}
 }
+.palette {
+	width: min(620px, 100vw - 16px);
+	max-width: none;
+	margin: 8px auto;
+	padding: 0;
+	border: 1px solid var(--edge);
+	border-radius: var(--round);
+	background: none;
+	color: inherit;
+	backdrop-filter: blur(16px);
+	box-shadow: 0 8px 32px rgb(0 0 0 / .45);
+
+	> article { max-height: min(440px, 100dvh - 16px); overflow: auto; }
+	&::backdrop { background: rgb(0 0 0 / .25); }
+}
+@media (min-width: 700px) { .palette { margin-top: 15dvh; } }
 @media print {
 	.desk.overlaps { position: static; }
 	.desk.overlaps > article { position: static; width: auto !important; height: auto !important; overflow: visible; box-shadow: none; }
@@ -86,8 +103,8 @@ function with_bar(sheet, seen) {
 }
 
 /**
- * activated(id): another window is active, or none.
- * @typedef {{ activated: (id: string | undefined) => void, log: (message: string) => void }} Shared
+ * activated(id): another window is active, or none. bindings: for the command palette.
+ * @typedef {{ activated: (id: string | undefined) => void, log: (message: string) => void, bindings: Bound }} Shared
  * id: another one for each window. above: the things that it's in, the outermost first, with links to them.
  * @typedef {{ id: string, above: () => { name: string, to: string }[] }} Named
  */
@@ -385,7 +402,7 @@ export function presentation(shared) {
 	}
 
 	/** @type {Presentation} */
-	const own = { REMEMBERED: ["place"], open };
+	const own = { REMEMBERED: ["place"], open, open_palette: (options) => open_palette(options, shared.bindings) };
 	return {
 		own, activate, active: () => stack.active(), is_single: () => stack.is_single(),
 		/** Has the next window called that. @param {Named} named */
@@ -393,6 +410,46 @@ export function presentation(shared) {
 			next = named;
 		},
 	};
+}
+
+/**
+ * The command palette is a modal dialog, so the browser closes it on Escape or the back gesture.
+ * @param {PaletteOptions} options
+ * @param {Bound} bound
+ * @returns {[PaletteWindow | undefined, string | undefined]}
+ */
+function open_palette({ title, kept, page, pictures, commands, seen, closed }, bound) {
+	const dialog = document.createElement("dialog"), root = document.createElement("article");
+	const gone = new AbortController(), { signal } = gone;
+	dialog.className = "palette";
+	dialog.setAttribute("aria-label", title);
+	dialog.append(root);
+	document.body.append(dialog);
+	const put_on = sheets(pictures, root);
+	dialog.showModal();
+	show({
+		root, prefix: "palette:", signal, kept, page, pictures,
+		wear(page) {
+			dialog.style.setProperty("--edge", looks.hex(seen().line));
+			dialog.style.setProperty("--round", `${seen().round.window}px`);
+			return put_on(page);
+		},
+	});
+	dialog.addEventListener("close", () => {
+		gone.abort();
+		dialog.remove();
+		closed(undefined);
+	}, { signal });
+	// What is around it belongs to the dialog as well.
+	dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); }, { signal });
+	dialog.addEventListener("keydown", (e) => {
+		if (e.isComposing) return;
+		const name = bindings.of_key(key_of(e));
+		if (name === undefined || !bindings.run(bound, commands, "palette", name, true, { is_held: false })) return;
+		e.preventDefault();
+		e.stopPropagation();
+	}, { capture: true, signal });
+	return [{ close: () => dialog.close(), pass_on() {} }, undefined];
 }
 
 /**

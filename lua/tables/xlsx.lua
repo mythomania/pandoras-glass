@@ -29,7 +29,8 @@ local M = {}
 -- What is read from the beginning on: the texts that cells share. is_over: there are no more
 --: Shared = { list = List(String), is_over = Boolean, trouble = Optional(results.Trouble), ensure = walked.Ensure }
 -- looks: by the number that a cell has. starts_1904: which day is 0. parts: the text of those that were read whole, and "main": the path of the workbook
---: Book = { file = files.File, archive = archives.Archive, sheets = List(Sheet), at_first = Optional(String), shared = Shared, looks = Map(Number, CellLook), starts_1904 = Boolean, parts = Map(String, String) }
+-- styles: the path of the part with the looks. new_looks: those that are to be added there, by the number of their format
+--: Book = { styles = String, new_looks = Map(Number, Number), file = files.File, archive = archives.Archive, sheets = List(Sheet), at_first = Optional(String), shared = Shared, looks = Map(Number, CellLook), starts_1904 = Boolean, parts = Map(String, String) }
 -- Where a cell is in a text, from its first byte to its last. shared: the text that isn't known yet.
 --: Cell = { column = Number, from = Number, to = Number, look = Number, value = Value, is_shared = Boolean, shared = Optional(Number) }
 -- A row in a text: from: its tag, inner: behind that, to: its last byte. is_single: it has no end tag
@@ -411,7 +412,7 @@ local function open(options, steps, fail, next_)
 						local about, views = tags.child(workbook, "workbookPr"), tags.child(workbook, "bookViews")
 						local since, view = about and tags.attribute(about, "date1904"), views and tags.child(views, "workbookView")
 						local active = tonumber(view and tags.attribute(view, "activeTab") or "") or 0
-						local book = { file = file, archive = archive, sheets = {}, at_first = nil, shared = share(options.tools, archive.files[strings]), looks = {}, starts_1904 = since == "1" or since == "true", parts = parts }
+						local book = { styles = styles, new_looks = {}, file = file, archive = archive, sheets = {}, at_first = nil, shared = share(options.tools, archive.files[strings]), looks = {}, starts_1904 = since == "1" or since == "true", parts = parts }
 						--: is(book, Book)
 						for i, one in ipairs(tags.children(sheets, "sheet")) do
 							local target, state = targets[tags.attribute(one, "id") or ""], tags.attribute(one, "state")
@@ -692,13 +693,39 @@ local function cell_written(book, column, number, look, value)
 			local found = nil
 			--: is(found, Optional(Number))
 			for i in pairs(book.looks) do if is_for_moments(book, i) and (not found or i < found) then found = i end end
-			if not found then return nil, "this file has no date format, so the date would be shown as a number" end
+			if not found then
+				-- Formats that every spreadsheet program knows: the short date of the reader's country, and the same with the time.
+				local format = value.text:find("T00:00:00$") and 14 or 22
+				found = book.new_looks[format]
+				if not found then
+					if not (book.parts[book.styles] or ""):find("</[%w_]*:?cellXfs>") then return nil, "this file has no date format, so the date would be shown as a number" end
+					found = 0
+					for i in pairs(book.looks) do found = math.max(found, i + 1) end
+					for _, i in pairs(book.new_looks) do found = math.max(found, i + 1) end
+					book.new_looks[format] = found
+				end
+			end
 			return '<c r="' .. tables.letters(column) .. number .. '" s="' .. ("%d"):format(found) .. '"><v>' .. ("%.17g"):format(serial) .. "</v></c>", nil
 		end
 		return start .. "><v>" .. ("%.17g"):format(serial) .. "</v></c>", nil
 	else return nil, "a cell can't hold this" end
 end
 --: is_function(cell_written, { Book, Number, Number, String, Value }, { Optional(String), Optional(String) })
+
+-- The part with the looks, with the new ones.
+local function styles_with(book)
+	--: is(book, Book)
+	local formats, count = {}, 0 --: is(formats, List(Number))
+	for format in pairs(book.new_looks) do formats[#formats + 1] = format end
+	table.sort(formats, function(a, b) return (book.new_looks[a] or 0) < (book.new_looks[b] or 0) end)
+	for _, i in pairs(book.new_looks) do count = math.max(count, i + 1) end
+	return ((book.parts[book.styles] or ""):gsub("(<[%w_]*:?cellXfs%s[^>]-count=\")%d+", "%1" .. ("%d"):format(count), 1):gsub("</([%w_]*:?)cellXfs>", function(prefix)
+		local new = {} --: is(new, List(String))
+		for i, format in ipairs(formats) do new[i] = ('<%sxf numFmtId="%d" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'):format(prefix, format) end
+		return table.concat(new) .. "</" .. prefix .. "cellXfs>"
+	end, 1))
+end
+--: is_function(styles_with, { Book }, { String })
 
 -- Takes away the results of all formulas, and lets the next program calculate them. gone: cells that are no formula any more, as "B2", by the number of their sheet
 local function forget_results(book, texts, gone, steps, fail, next_)
@@ -1007,6 +1034,7 @@ function M.tables(options)
 				--: is(i, Number)
 				local changes = all[i]
 				if not changes then
+					if next(book.new_looks) then texts[book.styles] = styles_with(book) end
 					return forget_results(book, texts, gone, steps, told, function()
 						steps.now(book.archive.write(texts, function(content)
 							if content.is ~= "done" then return told(content) end

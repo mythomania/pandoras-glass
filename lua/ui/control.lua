@@ -59,7 +59,9 @@ local M = {}
 -- The items of a view, ordered and identified by key.
 --   key_at(index): nil if the item exists but isn't loaded. This call should start loading it, and once loaded the source must notify through what count or key_at reads.
 --   index_of(key) -> index, exists. If it doesn't exist: the index of the item that took its place, up to count + 1. nil: not known yet; the source notifies as with key_at.
+--   stays(key): asked once after the order has changed, with the item whose position in the view was going to be kept: the item to keep instead, because `key` itself has moved, or nil for `key`; and whether to
+--     start at the first item instead
 --   is_far: not everything is loaded, so callers shouldn't request more than they show. name(key): for type-ahead, without creating the element.
---: Source = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), is_far = Optional(Boolean) }
+--: Source = { count = Function({}, { Number }), key_at = Function({ Number }, { Optional(String) }), index_of = Function({ String }, { Optional(Number), Boolean }), name = Function({ String }, { String }), is_far = Optional(Boolean), stays = Optional(Function({ String }, { Optional(String), Boolean })) }
 
 return M

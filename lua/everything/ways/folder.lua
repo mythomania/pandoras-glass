@@ -1,43 +1,58 @@
 -- Shows a folder as its items with previews, not as a table of names.
 --
 --   folder({ blank, draw_table }) -> a Way. blank: an empty picture. draw_table(table, options): a small drawing of a table's first rows; nil: not supported here
+local arranging = require("everything.arranging")
 local changes = require("things.changes")
+local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local elements = require("ui.elements")
+local invoking = require("actions.invoking")
 local json = require("web.json")
+local kinds = require("files.kinds")
 local keeping = require("ui.kept")
 local lists = require("ui.list")
 local looks = require("ui.looks")
 local paints = require("draw.paint")
 local percent = require("web.percent")
-local texts = require("unicode.texts")
+local property = require("finding.property")
 local seens = require("everything.seen")
 local shown = require("ui.shown")
 local tables = require("tables.table")
+local texts_at = require("everything.texts_at")
 local thing = require("everything.thing")
 local things = require("ui.things")
 local way = require("everything.way")
 
+--: local Json = json.Json
+--: Compared = { thing = thing.Thing, all = List(property.Property) }
 --: local Thing = thing.Thing
 -- key: the name for its state in `kept`. size: of the letters. high: the height. Both in logical pixels
 --: Small = { person = elements.Person, kept = keeping.Kept, key = String, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
---: Options = { blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
+-- search: finding and replacing in files (everything.finding_in_files); nil: not supported here
+--: Options = { search = Optional(Function({ way.Around, texts_at.Texts, String, Optional(Json), Function({}, {}) }, { way.Searching })), blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
 
 -- Logical pixels.
 local WIDE, HIGH, CELLS = 760, 540, 8.5
 local NONE = {} --: is(NONE, looks.Rule)
-local OVER, NO_STATES = { "over" }, {} --: is(OVER, List(String)); is(NO_STATES, List(String))
+local OVER, CUT, NO_STATES = { "over" }, { "cut" }, {} --: is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
 
-local function is_before(a, b)
-	--: is(a, String)
-	--: is(b, String)
-	local one, other = texts.fold(a), texts.fold(b)
-	-- Compares without the extension first, so that a name comes before longer names that begin with it.
-	local stem, other_stem = one:match("^(.+)%.[^.]*$") or one, other:match("^(.+)%.[^.]*$") or other
-	if stem ~= other_stem then return stem < other_stem end
-	if one == other then return a < b end
-	return one < other
+-- The direction that people expect at first: names from A, but the newest and the largest first.
+local BEGINS_DOWN = { date = true, size = true } --: is(BEGINS_DOWN, Set(String))
+
+local function copy_of(map)
+	--: is(map, Map(String, String))
+	local out = {} --: is(out, Map(String, String))
+	for key, one in pairs(map) do out[key] = one end
+	return out
 end
+--: is_function(copy_of, { Map(String, String) }, { Map(String, String) })
+local function is_same(one, other)
+	--: is(one, Map(String, String)); is(other, Map(String, String))
+	for key, value in pairs(one) do if other[key] ~= value then return false end end
+	for key in pairs(other) do if one[key] == nil then return false end end
+	return true
+end
+--: is_function(is_same, { Map(String, String), Map(String, String) }, { Boolean })
 
 return function(o)
 	--: is(o, Options)
@@ -48,24 +63,42 @@ return function(o)
 		local saved = around.saved
 		local was, scale = type(saved) == "table" and saved.is == "object" and saved.fields.scale or nil, 1
 		if type(was) == "number" then scale = was end
-		local by_name, order, trouble, is_closed, token = {}, {}, nil, false, 0
-		--: is(by_name, Map(String, Thing)); is(order, List(String)); is(trouble, Optional(String)); is(token, Number)
+		-- by_name: all that is in the folder; total: how many. order: the names of what is shown; places: the position of each in it; spots: the position that what isn't shown any more would have.
+		local by_name, total, order, places, spots, trouble, is_closed, token = {}, 0, {}, {}, {}, nil, false, 0
+		--: is(by_name, Map(String, Thing)); is(order, List(String)); is(places, Map(String, Number)); is(spots, Map(String, Number)); is(trouble, Optional(String)); is(token, Number)
+		local sort, sorter = {}, nil --: is(sort, Map(String, String)); is(sorter, Optional(Function({ List(Thing) }, {})))
+		-- properties: what the filter compares, by name.
+		local filter, properties = {}, {} --: is(filter, Map(String, String)); is(properties, Map(String, Compared))
+		local saved_filter = type(saved) == "table" and saved.is == "object" and saved.fields.filter or nil
+		if type(saved_filter) == "table" and saved_filter.is == "object" then
+			for key, one in pairs(saved_filter.fields) do if type(one) == "string" then filter[key] = one end end
+		else filter = copy_of(around.seen("folder", around.thing).filter) end
 		local over = nil --: is(over, Optional(String))
 		local look_again, is_told = nil, false
 		--: is(look_again, Optional(Function({}, {})))
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
 
+		-- What the view keeps in place after the next change (ui.control, Source).
+		local stays = nil --: is(stays, Optional(Function({ String }, { Optional(String), Boolean })))
+		local function is_cut(key)
+			--: is(key, String)
+			local one, ask = by_name[key], around.is_cut
+			return one ~= nil and ask ~= nil and ask(one)
+		end
+		--: is_function(is_cut, { String }, { Boolean })
 		local source = { count = function()
 			noted:read("all")
 			return #order
 		end, key_at = function(i) return order[i] end, index_of = function(key)
-			local first, last = 1, #order + 1
-			while first < last do
-				local middle = math.floor((first + last) / 2)
-				if is_before(order[middle] or "", key) then first = middle + 1 else last = middle end
-			end
-			return first, order[first] == key
-		end, name = function(key) return key end } --: is(source, controls.Source)
+			local at = places[key]
+			if at then return at, true end
+			return math.min(spots[key] or 1, #order + 1), false
+		end, name = function(key) return is_cut(key) and key .. ", cut" or key end, stays = function(key)
+			local ask = stays
+			stays = nil
+			if not ask then return nil, false end
+			return ask(key)
+		end } --: is(source, controls.Source)
 		local choice = kept:choice("all")
 		local list = nil --: is(list, Optional(lists.ListBox))
 		local function chosen()
@@ -145,39 +178,337 @@ return function(o)
 				return
 			end
 			brought = nil
-			table.sort(names, is_before)
+			-- What the filter hides can't be chosen, and came() has said that it's hidden.
+			local seen = {} --: is(seen, List(String))
+			for _, name in ipairs(names) do if places[name] then seen[#seen + 1] = name end end
+			if #seen == 0 then return end
+			names = seen
+			table.sort(names, function(a, b) return (places[a] or 0) < (places[b] or 0) end)
 			local first = names[1]
 			choice:choose(names)
 			if first then choice:activate(first) end
 			made:ask()
 		end
+		-- Sorts and filters what is there. before: what was there until now; nil: the person has chosen another order or filter, which is shown from its beginning, or where the selection is.
+		local function arrange(before)
+			--: is(before, Optional(Map(String, Thing)))
+			local wanted, sort_now = around.seen("folder", around.thing).sort, sorter
+			if not sort_now or not is_same(sort, wanted) then
+				sort = copy_of(wanted)
+				sort_now = arranging.sorter(sort)
+				sorter = sort_now
+			end
+			local conditions = arranging.conditions(filter, around.clock and around.clock() or { now = 0, midnight = 0 })
+			local list, old_order, old_places = {}, order, places --: is(list, List(Thing))
+			total = 0
+			for _, one in pairs(by_name) do
+				total = total + 1
+				if #conditions > 0 then
+					local known = properties[one.name]
+					if not known or known.thing ~= one then
+						known = { thing = one, all = property.folded(arranging.properties(one)) } --: is(known, Compared)
+						properties[one.name] = known
+					end
+					if not property.fits_folded(known.all, conditions) then continue end
+				end
+				list[#list + 1] = one
+			end
+			sort_now(list)
+			order, places, spots = {}, {}, {}
+			for i, one in ipairs(list) do order[i], places[one.name] = one.name, i end
+			local next_ = #order + 1
+			for i = #old_order, 1, -1 do
+				local name = old_order[i] or ""
+				local now = places[name]
+				if now then next_ = now else spots[name] = next_ end
+			end
+			if before then
+				local was = before
+				local function is_unchanged(name)
+					--: is(name, String)
+					local one, other = by_name[name], was[name]
+					return one ~= nil and other ~= nil and one.seen == other.seen
+				end
+				--: is_function(is_unchanged, { String }, { Boolean })
+				-- What has changed itself can be elsewhere by now, so the next one that hasn't stays in place.
+				stays = function(key)
+					--: is(key, String)
+					local at = old_places[key]
+					if not at or not by_name[key] or is_unchanged(key) then return nil, false end
+					for i = at + 1, #old_order do
+						local name = old_order[i] or ""
+						if places[name] and is_unchanged(name) then return name, false end
+					end
+					return nil, false
+				end
+			else
+				-- What isn't shown can't stay chosen.
+				local still = {} --: is(still, List(String))
+				for _, name in ipairs(old_order) do if places[name] and choice:has(name) then still[#still + 1] = name end end
+				choice:choose(still)
+				local first = still[1]
+				if first then choice:activate(first) end
+				stays = function() return nil, true end
+			end
+			noted:wrote("all")
+		end
+		--: is_function(arrange, { Optional(Map(String, Thing)) }, {})
+		local is_first = true
 		local function came(all)
 			--: is(all, Map(String, Thing))
 			local before = by_name
-			by_name, order = all, {}
+			by_name = all
 			for name in pairs(drawn) do if not all[name] then drawn[name] = nil end end
+			for name in pairs(properties) do if not all[name] then properties[name] = nil end end
 			for name, one in pairs(all) do
-				order[#order + 1] = name
 				local old = before[name]
 				-- A different item with the same name, or changed content.
 				if old and old.seen ~= one.seen then noted:wrote("entry " .. name) end
 			end
-			table.sort(order, is_before)
-			noted:wrote("all")
+			arrange(before)
+			if not is_first then
+				local count, first = 0, nil --: is(first, Optional(String))
+				for name in pairs(all) do if not before[name] and not places[name] then count, first = count + 1, name end end
+				if first then around.say(count == 1 and "“" .. first .. "” is hidden by the filter" or count .. " new items are hidden by the filter") end
+			end
+			-- It went while the window was closed, so its place isn't known. As the active one it would scroll to the beginning.
+			local active = choice.active
+			if is_first and active and not all[active] then choice:activate(nil) end
+			is_first = false
 			choose_brought()
 		end
+		--: is_function(came, { Map(String, Thing) }, {})
+
+		-- Sorting and filtering ----------------------------------------------------------------------------------------
+
+		-- Not among the texts of the thing, which are kept with it.
+		local words = keeping.new(nil):field("words", { text = filter.text, now_ms = around.now_ms, changed = function(text)
+			local now = text()
+			if (filter.text or "") == now then return end
+			filter.text = now ~= "" and now or nil
+			arrange(nil)
+			around.keep()
+		end })
+		local function filter_by(new)
+			--: is(new, Map(String, String))
+			filter = new
+			if words:text() ~= (new.text or "") then
+				words.on:set_text(new.text or "")
+				words:touched()
+			end
+			arrange(nil)
+			around.keep()
+		end
+		--: is_function(filter_by, { Map(String, String) }, {})
+		-- Finding in files ---------------------------------------------------------------------------------------------
+
+		local searching, search_was = nil, type(saved) == "table" and saved.is == "object" and saved.fields.search or nil
+		--: is(searching, Optional(way.Searching)); is(search_was, Optional(Json))
+		local was_searching = type(saved) == "table" and saved.is == "object" and saved.fields.is_searching == true
+		local function end_search()
+			local now = searching
+			if not now then return false end
+			search_was, searching = now.out(), nil
+			now.close()
+			noted:wrote("page")
+			made:ask()
+			around.keep()
+			return true
+		end
+		local begin_search, in_files = o.search, around.files
+		local function find_in_files()
+			local now = searching
+			if now then return now.ask() end
+			if not begin_search or not in_files then return end
+			searching = begin_search(around, in_files.texts, in_files.path, search_was, function() end_search() end)
+			noted:wrote("page")
+			around.keep()
+		end
+		local change_look, look_for_folders = around.change_look, around.look_for_folders
+		local function sort_by(f)
+			--: is(f, Function({ Map(String, String) }, {}))
+			if not change_look then return end
+			local new = {} --: is(new, Map(String, String))
+			for key, one in pairs(arranging.SORT) do new[key] = sort[key] or one end
+			f(new)
+			change_look(function(partial) partial.sort = new end)
+			arrange(nil)
+		end
+		--: is_function(sort_by, { Function({ Map(String, String) }, {}) }, {})
+		-- What it's sorted by already goes the other way.
+		local function order_by(id)
+			--: is(id, String)
+			sort_by(function(new)
+				if new.by == id then
+					new.direction = new.direction == "ascending" and "descending" or "ascending"
+					return
+				end
+				new.by, new.direction = id, BEGINS_DOWN[id] and "descending" or "ascending"
+			end)
+		end
+		--: is_function(order_by, { String }, {})
+		local function said(key)
+			--: is(key, String)
+			return sort[key] or arranging.SORT[key] or ""
+		end
+		--: is_function(said, { String }, { String })
+		local SAYS = { sort_ascending = { "direction", "ascending" }, sort_descending = { "direction", "descending" }, names_natural = { "names", "natural" }, names_plain = { "names", "plain" },
+			folders_first = { "folders", "first" }, folders_mixed = { "folders", "mixed" } } --: is(SAYS, Map(String, List(String)))
+		local function sort_do(id)
+			--: is(id, String)
+			local by, says = id:match("^sort_by_(.*)$"), SAYS[id]
+			if by then order_by(by)
+			elseif says then sort_by(function(new) new[says[1] or ""] = says[2] end)
+			elseif id == "sort_for_all" and look_for_folders then look_for_folders("sort") end
+		end
+		--: is_function(sort_do, { String }, {})
+		local function choices_of(ids)
+			--: is(ids, List(String))
+			local out = {} --: is(out, List(choosers.Choice))
+			for i, id in ipairs(ids) do
+				local says = SAYS[id]
+				out[i] = { id = id, label = around.label(id), is_on = says ~= nil and said(says[1] or "") == says[2] }
+			end
+			return out
+		end
+		--: is_function(choices_of, { List(String) }, { List(choosers.Choice) })
+		local sorting = { id = "sort", label = around.label("sort"), says = function()
+			noted:read("all")
+			return around.label("sort_by_" .. said("by")) .. (said("direction") == "descending" and " ↓" or " ↑")
+		end, is_kept = function() return false end, groups = function()
+			noted:read("all")
+			local by = {} --: is(by, List(choosers.Choice))
+			for i, one in ipairs(arranging.orders) do by[i] = { id = "sort_by_" .. one.id, label = around.label("sort_by_" .. one.id), is_on = said("by") == one.id } end
+			return { { label = "", is = "one", choices = by }, { label = "", is = "one", choices = choices_of({ "sort_ascending", "sort_descending" }) },
+				{ label = "", is = "one", choices = choices_of({ "names_natural", "names_plain" }) }, { label = "", is = "one", choices = choices_of({ "folders_mixed", "folders_first" }) },
+				{ label = "", is = "do", choices = choices_of({ "sort_for_all" }) } }
+		end, pick = sort_do } --: is(sorting, choosers.Chooser)
+		local function toggled(all, id)
+			--: is(all, String); is(id, String)
+			local out, was_there = {}, false --: is(out, List(String))
+			for one in all:gmatch("%S+") do if one == id then was_there = true else out[#out + 1] = one end end
+			if not was_there then out[#out + 1] = id end
+			return #out > 0 and table.concat(out, " ") or nil
+		end
+		--: is_function(toggled, { String, String }, { Optional(String) })
+		local function is_usual() return is_same(filter, around.seen("folder", around.thing).filter) end
+		--: is_function(is_usual, {}, { Boolean })
+		local filtering = { id = "filter", label = around.label("filter"), field = words, says = function()
+			noted:read("all")
+			return next(filter) and #order .. " of " .. total .. " · " .. arranging.says(filter) or nil
+		end, is_kept = function()
+			noted:read("all")
+			return next(filter) ~= nil
+		end, clear = function() filter_by({}) end, groups = function()
+			noted:read("all")
+			local counts, wanted, of_kinds, dates, sizes = {}, {}, {}, {}, {}
+			--: is(counts, Map(String, Number)); is(wanted, Set(String)); is(of_kinds, List(choosers.Choice)); is(dates, List(choosers.Choice)); is(sizes, List(choosers.Choice))
+			for _, one in pairs(by_name) do
+				local kind = arranging.kind_of(one)
+				counts[kind] = (counts[kind] or 0) + 1
+			end
+			for id in (filter.kinds or ""):gmatch("%S+") do wanted[id] = true end
+			for _, one in ipairs(kinds.all) do
+				local count, is_on = counts[one.id] or 0, wanted[one.id] == true
+				if count > 0 or is_on then of_kinds[#of_kinds + 1] = { id = "kind " .. one.id, label = one.label, note = tostring(count), is_on = is_on } end
+			end
+			for i, one in ipairs(arranging.TIMES) do dates[i] = { id = "date " .. one.id, label = one.label, is_on = filter.modified == one.id } end
+			for i, one in ipairs(arranging.SIZES) do sizes[i] = { id = "size " .. one.id, label = one.label, is_on = filter.size == one.id } end
+			local out = { { label = "Type", is = "any", choices = of_kinds } } --: is(out, List(choosers.Group))
+			if around.clock then out[#out + 1] = { label = "Date modified", is = "any", choices = dates } end
+			out[#out + 1] = { label = "Size", is = "any", choices = sizes }
+			if change_look and not is_usual() then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "filter_always" }) } end
+			return out
+		end, pick = function(id)
+			local what, one = id:match("^(%a+) (.*)$")
+			if not what then return around.run(id, { around.thing }) end
+			local new = copy_of(filter)
+			if what == "kind" then new.kinds = toggled(new.kinds or "", one or "")
+			elseif what == "date" then new.modified = new.modified ~= one and one or nil
+			else new.size = new.size ~= one and one or nil end
+			filter_by(new)
+		end } --: is(filtering, choosers.Chooser)
+		local function actions()
+			local out = {} --: is(out, List(invoking.Action))
+			local function add(id, run)
+				--: is(id, String); is(run, Function({}, {}))
+				out[#out + 1] = { id = id, needs = {}, run = function(_, context)
+					run()
+					context.finish()
+				end }
+			end
+			--: is_function(add, { String, Function({}, {}) }, {})
+			local files = in_files
+			if files and files.texts.unsaved(files.path) > 0 then
+				add("save_all", function()
+					files.texts.save(files.path, function(count, why)
+						around.say(why and "Not saved: " .. why or count == 1 and "Saved 1 file" or "Saved " .. count .. " files")
+					end)
+				end)
+			end
+			local now = searching
+			if now then
+				for _, one in ipairs(now.actions()) do out[#out + 1] = one end
+				return out
+			end
+			if files and begin_search then add("find_in_files", find_in_files) end
+			if change_look then
+				for _, one in ipairs(arranging.orders) do add("sort_by_" .. one.id, function() order_by(one.id) end) end
+				for _, id in ipairs({ "sort_ascending", "sort_descending", "names_natural", "names_plain", "folders_mixed", "folders_first", "sort_for_all" }) do
+					local says = SAYS[id]
+					if not says or said(says[1] or "") ~= says[2] then add(id, function() sort_do(id) end) end
+				end
+				if not is_usual() then
+					add("filter_always", function()
+						local own = copy_of(filter)
+						change_look(function(partial) partial.filter = own end)
+						noted:wrote("all")
+						around.say(next(own) and "This folder will open with this filter" or "This folder will open without a filter")
+					end)
+				end
+			end
+			if next(filter) then add("filter_none", function() filter_by({}) end) end
+			return out
+		end
+		--: is_function(actions, {}, { List(invoking.Action) })
+		local is_due = false
 		local view = { page = function()
 			noted:read("page")
+			local in_search = searching
+			if in_search then return in_search.page(around.seen("folder", around.thing).search(scale)) end
 			noted:read("all")
+			-- The settings were changed elsewhere, such as for all folders.
+			if not is_first and not is_due and not is_same(sort, around.seen("folder", around.thing).sort) then
+				is_due = true
+				kept:timers():after(0, function()
+					is_due = false
+					arrange(nil)
+				end)
+			end
 			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = { { name = "Preview" }, { name = "Name" } },
-				source = source, row = row, row_states = function(key) return over == key and OVER or NO_STATES end, list = made } --: is(main, things.Thing)
-			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or "Empty folder", live = "status" } end
+				source = source, row = row, row_states = function(key) return over == key and OVER or is_cut(key) and CUT or NO_STATES end, list = made } --: is(main, things.Thing)
+			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or total > 0 and "No items match the filter" or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = around.seen("folder", around.thing).folder(scale), top = {}, main = main }
 		end, size = function() return WIDE, HIGH end, close = function(done)
 			is_closed = true
+			local now = searching
+			if now then now.close() end
 			done()
-		end, out = function() return { is = "object", fields = { scale = scale } } end,
-			actions = way.no_actions, pictures = function(name)
+		end, cancel = end_search, out = function()
+			local own = {} --: is(own, Map(String, Json))
+			for key, one in pairs(filter) do own[key] = one end
+			local fields = { scale = scale, filter = { is = "object", fields = own } } --: is(fields, Map(String, Json))
+			local now = searching
+			if now then search_was, fields.is_searching = now.out(), true end
+			if search_was ~= nil then fields.search = search_was end
+			return { is = "object", fields = fields }
+		end,
+			actions = actions, choosers = function()
+				noted:read("page")
+				if searching then return {} end
+				if change_look then return { sorting, filtering } end
+				return { filtering }
+			end, pictures = function(name)
 				local one = by_name[name]
 				local small = one and around.small(one)
 				return small and small.picture or o.blank
@@ -194,6 +525,8 @@ return function(o)
 				noted:wrote("page")
 				around.keep()
 			end, looked = function() if look_again then look_again() end end, reload = function(done)
+				local now = searching
+				if now then now.again() end
 				hearers[#hearers + 1] = done
 				local all = {} --: is(all, List(Thing))
 				for _, one in pairs(by_name) do all[#all + 1] = one end
@@ -203,7 +536,7 @@ return function(o)
 				noted:read("page")
 				noted:read("all")
 				-- An empty folder takes the pointer everywhere, otherwise the window could not be dragged.
-				if #order == 0 or around.seen("folder", around.thing).window > 0 then return nil end
+				if searching or #order == 0 or around.seen("folder", around.thing).window > 0 then return nil end
 				return { is_part = function(path)
 					local outer, last = path:match("^(.*)/([^/]+)$")
 					if not outer or not last then return false end
@@ -211,12 +544,13 @@ return function(o)
 					return last == "bar" or by_name[percent.decoded(last)] ~= nil and by_name[percent.decoded(outer:match("[^/]*$") or "")] == nil
 				end }
 			end,
-			things = { chosen = chosen, choose = function(one) choice:only({ one.name }) end, came = function(names)
+			things = { chosen = function() return searching and {} or chosen() end, choose = function(one) choice:only({ one.name }) end, came = function(names)
 				-- It can take two listings until all of them are included.
 				brought, chosen_then, waits = names, choice_now(), 2
 				choose_brought()
 			end, renamed = function(from, to) if choice:has(from) then choice:only({ to }) end end, over = function(paths)
 				local now = nil --: is(now, Optional(String))
+				if searching then paths = nil end
 				if paths then
 					now = ""
 					for _, path in ipairs(paths) do
@@ -230,6 +564,7 @@ return function(o)
 				over = now
 				noted:wrote("page")
 			end, at = function(paths)
+				if searching then return nil end
 				for _, path in ipairs(paths) do
 					for part in path:gmatch("[^/]+") do
 						local one = by_name[percent.decoded(part)]
@@ -253,6 +588,7 @@ return function(o)
 				for _, hear in ipairs(heard) do hear(trouble) end
 				if is_told then return end
 				is_told = true
+				if was_searching then find_in_files() end
 				told(view)
 			end)
 		end
