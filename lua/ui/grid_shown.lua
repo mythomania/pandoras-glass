@@ -25,6 +25,7 @@ local timers = require("ui.timer")
 local M = {}
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
+local abs = math.abs
 
 --: Colors = { ink = Number, ground = Number, solid = Number, accent = Number }
 --: Options = { person = elements.Person, kept = keeping.Kept, colors = Function({}, { Colors }), name = String, small = Optional(Number) }
@@ -160,17 +161,29 @@ local function one_line(text)
 end
 --: is_function(one_line, { String }, { String })
 
+-- The value itself, or what a formula has made.
+local function result_of(value)
+	--: is(value, Optional(tables.Value))
+	if type(value) == "table" then if value.is == "formula" then return value.result else return value end end
+	return value
+end
+--: is_function(result_of, { Optional(tables.Value) }, { Optional(tables.Value) })
+-- Whether a part of it would be read as another value: numbers and dates.
+local function is_measured(value, column)
+	--: is(value, Optional(tables.Value)); is(column, tables.Column)
+	local own = result_of(value)
+	if own == nil then return false end
+	local kind = tables.kind(own)
+	return kind == "number" or kind == "integer" or kind == "moment" or kind == "text" and column.reads ~= nil and tables.kind(tables.read(own, column.reads)) ~= "text"
+end
+--: is_function(is_measured, { Optional(tables.Value), tables.Column }, { Boolean })
+
 -- "start", "middle" or "end"
 local function side_of(value, look, column)
 	--: is(value, Optional(tables.Value)); is(look, Optional(tables.Look)); is(column, tables.Column)
 	if look and look.align then return look.align end
-	local side = "start"
-	if type(value) == "table" then if value.is == "formula" then value = value.result else side = "start" end end
-	if value == nil then return side end
-	local kind = tables.kind(value)
-	if kind == "boolean" then return "middle" end
-	if kind == "number" or kind == "integer" or kind == "moment" or kind == "text" and column.reads and tables.kind(tables.read(value, column.reads)) ~= "text" then return "end" end
-	return "start"
+	if is_measured(value, column) then return "end" end
+	return type(result_of(value)) == "boolean" and "middle" or "start"
 end
 --: is_function(side_of, { Optional(tables.Value), Optional(tables.Look), tables.Column }, { String })
 
@@ -184,10 +197,30 @@ end
 --: is_function(draw_text, { display.DisplayList, layouts.Layout, Number, Number, Number, Boolean }, {})
 
 -- What is in a cell of w by h.
+-- What stands for a number or a date that is wider than its cell, as in spreadsheets: fewer digits behind the point if the file doesn't say how it's written, or "####".
+local function fitted(known, m, value, look, text, is_bold, most)
+	--: is(known, Laid); is(m, Measures); is(value, Optional(tables.Value)); is(look, Optional(tables.Look)); is(text, String); is(is_bold, Boolean); is(most, Number)
+	local whole, own = laid_in(known, m, text, is_bold, nil), result_of(value)
+	if whole.width <= most then return whole end
+	if look and not look.text and type(own) == "number" and abs(own) < 1e9 then
+		local digits = #(text:match("^%-?%d+%.(%d+)$") or "")
+		for left = min(digits, 9) - 1, 1, -1 do
+			local rounded = floor(abs(own) * 10 ^ left + 0.5) / 10 ^ left
+			if rounded == 0 then break end
+			local layout = laid_in(known, m, (own < 0 and "-" or "") .. tables.text(rounded), is_bold, nil)
+			if layout.width <= most then return layout end
+		end
+	end
+	local sign = laid_in(known, m, "#", is_bold, nil).width
+	return laid_in(known, m, ("#"):rep(max(1, min(200, floor(most / sign)))), is_bold, nil)
+end
+--: is_function(fitted, { Laid, Measures, Optional(tables.Value), Optional(tables.Look), String, Boolean, Number }, { layouts.Layout })
+
 local function draw_value(list, known, m, colors, value, look, column, text, x, y, w, h, room)
 	--: is(list, display.DisplayList); is(known, Laid); is(m, Measures); is(colors, Colors); is(value, Optional(tables.Value)); is(look, Optional(tables.Look)); is(column, tables.Column); is(text, String); is(x, Number); is(y, Number); is(w, Number); is(h, Number); is(room, Number)
 	local side, is_bold = side_of(value, look, column), look ~= nil and look.is_bold == true
-	local layout = laid_in(known, m, one_line(text), is_bold, max(0, (side == "start" and room or w) - 2 * m.gap))
+	local most, line = max(0, (side == "start" and room or w) - 2 * m.gap), one_line(text)
+	local layout = is_measured(value, column) and fitted(known, m, value, look, line, is_bold, most) or laid_in(known, m, line, is_bold, most)
 	local fill, color = look and look.fill, look and look.ink or nil
 	local behind = fill or colors.solid
 	if not color then color = fill and (light_of(fill) > 0.18 and DARK or LIGHT) or colors.ink else color = readable(color, behind) end
@@ -332,7 +365,7 @@ local function draw_cells(self, list, region, is_focused)
 			if grid:is_chosen(line, one.index) then list:fill(place(x, w), top, w, h, thin(colors.accent, 0.16)) end
 			-- A text goes on over the empty cells behind it.
 			local room = w
-			if text ~= "" and area == nil and side_of(value, look, one.column) == "start" then
+			if text ~= "" and area == nil and side_of(value, look, one.column) == "start" and not is_measured(value, one.column) then
 				local wide = laid_in(self.laid, m, one_line(text), look ~= nil and look.is_bold == true, nil).width + 2 * m.gap
 				for k = i + 1, #region.columns do
 					local other = region.columns[k]
