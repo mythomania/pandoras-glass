@@ -268,7 +268,7 @@ asking again is a 304; and after `Clear-Site-Data: "cache"` both are gone. Safar
 
 - **So a page shows the old answer at once, marked as old, and then the new one.** That is one function for the UI, which hears both. In a window it hears only the new one.
 - **What changed** is only the computer's business: it makes the answer anew and compares. No interface needs times, `MODSEQ` or sync tokens for that; those save something between the computer and a server.
-- **Pictures come in the size they're shown** from a function that takes a File and a size, read only, on the computer. So the page gives back an address and gets a small picture, which is kept like all else.
+- **Pictures come in the size they're shown** from a function that takes a File and a size, read only, on the computer. So the page gives back an address and gets a small picture, which is kept like all else. *Designed, not built:* fixed steps and tiles, which are kept without asking again (`media.md`, "Pictures in steps").
 - **Another version of our types** has another address, by a hash of the answer's type in the query, so nothing old is read wrongly. Bytes have none and stay.
 - **What is kept is what somebody looked at.** It lies in the browser's cache, no better protected than the device. What has a `results.Password` in it is `no-store`. All else is kept, as whoever may see something may keep it (`everything.md`).
 - **If the browser throws it away,** which it may do at any time, it's fetched again.
