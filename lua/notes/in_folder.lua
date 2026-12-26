@@ -199,14 +199,14 @@ function M.keeping(options)
 	--: is_function(move, { results.Steps, folders.PlacedFile, folders.Folder, String, Function({ results.Trouble }, {}), Function({ folders.PlacedFile }, {}) }, {})
 
 	local function write(change, told)
-		--: is(change, keepings.Write); is(told, results.Told(String))
+		--: is(change, keepings.Write); is(told, results.Told(keepings.Wrote))
 		local steps, key, before, after, new_key = results.steps(), change.key, change.before, change.after, change.new_key
 		if not key then return results.later(options.tools, told, results.failed("a file needs a name")) end
 		if not before then
 			local goal = new_key or key
 			folder_at(steps, outer, paths.folder(goal), true, told, function(folder)
 				if not folder then return told(results.failed("there is no such folder")) end
-				add(steps, folder, paths.name(goal), after or "", told, function() told(results.done(goal)) end)
+				add(steps, folder, paths.name(goal), after or "", told, function() told(results.done(keepings.wrote(goal))) end)
 			end)
 			return steps.running
 		end
@@ -217,17 +217,17 @@ function M.keeping(options)
 				if content.value ~= before then return told(results.failed(CHANGED)) end
 				if not after then
 					local trash = options.trash
-					if trash then return free_place(steps, paths.join(trash, paths.name(key)), told, function(folder, name) move(steps, placed, folder, name, told, function() told(results.done("")) end) end) end
+					if trash then return free_place(steps, paths.join(trash, paths.name(key)), told, function(folder, name) move(steps, placed, folder, name, told, function() told(results.done(keepings.wrote(""))) end) end) end
 					local remove = placed.remove
 					if not remove then return told(results.failed("files can't be removed there")) end
-					return steps.now(remove(function(removed) if removed.is == "done" then told(results.done("")) else told(removed) end end))
+					return steps.now(remove(function(removed) if removed.is == "done" then told(results.done(keepings.wrote(""))) else told(removed) end end))
 				end
 				local function replace(at, path, fail)
 					--: is(at, folders.PlacedFile); is(path, String); is(fail, Function({ results.Trouble }, {}))
-					if after == before then return told(results.done(path)) end
+					if after == before then return told(results.done(keepings.wrote(path))) end
 					local own = at.file.replace
 					if not own then return fail(results.failed((at.count_places or 1) > 1 and "this file is at several places, and would only be changed here" or "this file can't be changed")) end
-					steps.now(own(after, function(done) if done.is == "done" then told(results.done(path)) else fail(done) end end))
+					steps.now(own(after, function(done) if done.is == "done" then told(results.done(keepings.wrote(path))) else fail(done) end end))
 				end
 				--: is_function(replace, { folders.PlacedFile, String, Function({ results.Trouble }, {}) }, {})
 				if not new_key or new_key == key then return replace(placed, key, told) end
@@ -246,7 +246,7 @@ function M.keeping(options)
 		end)
 		return steps.running
 	end
-	--: is_function(write, { keepings.Write, results.Told(String) }, { Running })
+	--: is_function(write, { keepings.Write, results.Told(keepings.Wrote) }, { Running })
 
 	local can_follow = outer.follow_changes ~= nil
 	return { list = function(told)

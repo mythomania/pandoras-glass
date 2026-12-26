@@ -88,21 +88,22 @@ end
 --: is_function(same_note, { keepings.Meaning, String }, { Boolean })
 
 -- As a new change that takes these back.
-local function reversed(writes, keys)
-	--: is(writes, List(Write)); is(keys, List(String))
+local function reversed(writes, wrote)
+	--: is(writes, List(Write)); is(wrote, List(keepings.Wrote))
 	local all = {}
 	--: is(all, List(Write))
 	for i = #writes, 1, -1 do
-		local one, key = writes[i], keys[i]
-		if one and key then
-			local own = { key = key ~= "" and key or one.key, before = one.after, after = one.before, new_key = nil } --: is(own, Write)
+		local one, now = writes[i], wrote[i]
+		if one and now then
+			local key = now.key
+			local own = { key = key ~= "" and key or one.key, before = one.after and (now.content or one.after), after = one.before, new_key = nil } --: is(own, Write)
 			if one.before and one.after and one.key ~= key then own.new_key = one.key end
 			all[#all + 1] = own
 		end
 	end
 	return all
 end
---: is_function(reversed, { List(Write), List(String) }, { List(Write) })
+--: is_function(reversed, { List(Write), List(keepings.Wrote) }, { List(Write) })
 
 local function written(writes)
 	--: is(writes, List(Write))
@@ -173,15 +174,15 @@ return function(options)
 	local function later(told, result) return results.later(tools, told, result) end
 	--: is_function(later, { results.Told(T), results.Result(T) }, { Running })
 
-	-- One after the other, or in one step where that's possible. What was done is taken back if one fails: fail, then. next_(keys)
+	-- One after the other, or in one step where that's possible. What was done is taken back if one fails: fail, then. next_(wrote)
 	local function write_all(steps, writes, fail, next_)
-		--: is(steps, results.Steps); is(writes, List(Write)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(String) }, {}))
+		--: is(steps, results.Steps); is(writes, List(Write)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(keepings.Wrote) }, {}))
 		local at_once = keeping.write_all
 		if at_once and #writes > 0 then
 			return steps.now(at_once(writes, function(done) if done.is == "done" then next_(done.value) else fail(done) end end))
 		end
 		local done, at = {}, 0
-		--: is(done, List(String))
+		--: is(done, List(keepings.Wrote))
 		local function clear(after)
 			--: is(after, Function({}, {}))
 			if not unfinished or #writes < 2 then return after() end
@@ -231,7 +232,7 @@ return function(options)
 		if not unfinished or #writes < 2 then return go_on() end
 		steps.now(unfinished.write(written(writes), function(result) if result.is == "done" then go_on() else fail(result) end end))
 	end
-	--: is_function(write_all, { results.Steps, List(Write), Function({ results.Trouble }, {}), Function({ List(String) }, {}) }, {})
+	--: is_function(write_all, { results.Steps, List(Write), Function({ results.Trouble }, {}), Function({ List(keepings.Wrote) }, {}) }, {})
 
 	-- What a program that ended in the middle has left is taken back, but for what somebody has changed since.
 	local function make_whole(steps, fail, next_)
@@ -246,8 +247,8 @@ return function(options)
 				return next_()
 			end
 			local after = {}
-			--: is(after, List(String))
-			for i, one in ipairs(writes) do after[i] = one.after and (one.new_key or one.key or "") or "" end
+			--: is(after, List(keepings.Wrote))
+			for i, one in ipairs(writes) do after[i] = keepings.wrote(one.after and (one.new_key or one.key or "") or "") end
 			local left, at = reversed(writes, after), 0
 			local function go_on()
 				at = at + 1
@@ -394,20 +395,20 @@ return function(options)
 
 	-- Writes these, and then looks again: next_(Index, keys). undo is what takes it back.
 	local function perform(steps, writes, fail, next_)
-		--: is(steps, results.Steps); is(writes, List(Write)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Index, List(String) }, {}))
+		--: is(steps, results.Steps); is(writes, List(Write)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Index, List(keepings.Wrote) }, {}))
 		write_all(steps, writes, fail, function(done)
 			for i, one in ipairs(writes) do
 				local key, now = one.key, done[i]
-				if one.before and key and now and now ~= "" then moved(key, now) end
+				if one.before and key and now and now.key ~= "" then moved(key, now.key) end
 			end
 			-- It's there, whatever becomes of looking at it.
 			load(steps, function(trouble) fail({ is = "unclear", why = "it was written, but then: " .. results.why(trouble) }) end, function(index) next_(index, done) end)
 		end)
 	end
-	--: is_function(perform, { results.Steps, List(Write), Function({ results.Trouble }, {}), Function({ Index, List(String) }, {}) }, {})
+	--: is_function(perform, { results.Steps, List(Write), Function({ results.Trouble }, {}), Function({ Index, List(keepings.Wrote) }, {}) }, {})
 
 	local function undoing(writes, done)
-		--: is(writes, List(Write)); is(done, List(String))
+		--: is(writes, List(Write)); is(done, List(keepings.Wrote))
 		return function(told)
 			--: is(told, results.Told(Nothing))
 			local steps, back = results.steps(), reversed(writes, done)
@@ -421,7 +422,7 @@ return function(options)
 			return steps.running
 		end
 	end
-	--: is_function(undoing, { List(Write), List(String) }, { Function({ results.Told(Nothing) }, { Running }) })
+	--: is_function(undoing, { List(Write), List(keepings.Wrote) }, { Function({ results.Told(Nothing) }, { Running }) })
 
 	local function do_task(key_then, content_then, task, doing, told)
 		--: is(key_then, String); is(content_then, String); is(task, keepings.RawTask); is(doing, keepings.Doing); is(told, results.Told(tasks.Task))
@@ -799,7 +800,8 @@ return function(options)
 					--: is(all, List(Note))
 					for _, item in ipairs(items) do
 						if item.is_goal and not item.is_gone then
-							local head = index.by_key[done[of[item] or 0] or item.key or ""]
+							local now = done[of[item] or 0]
+							local head = index.by_key[now and now.key or item.key or ""]
 							if head then all[#all + 1] = make_note(head) end
 						end
 					end
@@ -840,7 +842,8 @@ return function(options)
 					if trouble.is == "failed" and times < TIMES then return try() end
 					told(trouble)
 				end, function(now, done)
-					local head = now.by_key[done[1] or ""]
+					local first = done[1]
+					local head = now.by_key[first and first.key or ""]
 					if head then told(results.done(make_note(head))) else told({ is = "unclear", why = "it was written, and then it was gone" }) end
 				end)
 			end)

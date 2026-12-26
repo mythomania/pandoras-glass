@@ -269,7 +269,7 @@ function M.open(options, told)
 
 	-- fail: nothing was changed. After the first change, what goes wrong is unclear.
 	local function put(steps, id, content, was, folders, since, heard)
-		--: is(steps, results.Steps); is(id, Optional(String)); is(content, String); is(was, Optional(String)); is(folders, Folders); is(since, String); is(heard, results.Told(String))
+		--: is(steps, results.Steps); is(id, Optional(String)); is(content, String); is(was, Optional(String)); is(folders, Folders); is(since, String); is(heard, results.Told(keepings.Wrote))
 		local said, body_from = header.read(content)
 		local fields = { title = header.title(said), body = content:sub(body_from + 1), author = "", source_url = "", is_todo = 0, todo_due = 0, todo_completed = 0, deleted_time = 0 } --: is(fields, service.NoteChange)
 		local folder = ""
@@ -298,7 +298,7 @@ function M.open(options, told)
 			for name in pairs(had) do if not wanted[name] then steps_left[#steps_left + 1] = { name = name, is_new = false } end end
 			local function finish()
 				settle(steps, key, since, written_at, TIMES, unclear, function(is_alone)
-					if id and not is_alone then heard({ is = "unclear", why = BOTH }) else heard(results.done(key)) end
+					if id and not is_alone then heard({ is = "unclear", why = BOTH }) else heard(results.done(keepings.wrote(key))) end
 				end)
 			end
 			--: is_function(finish, {}, {})
@@ -334,10 +334,10 @@ function M.open(options, told)
 			else steps.now(service.add_note(connection, { body = fields }, outcomes.expect(true, heard, function(note) put_tags(note.id or "", note.updated_time or 0) end))) end
 		end)
 	end
-	--: is_function(put, { results.Steps, Optional(String), String, Optional(String), Folders, String, results.Told(String) }, {})
+	--: is_function(put, { results.Steps, Optional(String), String, Optional(String), Folders, String, results.Told(keepings.Wrote) }, {})
 
 	local function write(change, heard)
-		--: is(change, Write); is(heard, results.Told(String))
+		--: is(change, Write); is(heard, results.Told(keepings.Wrote))
 		local steps, key, before, after = results.steps(), change.key, change.before, change.after
 		cursor(steps, heard, function(since)
 			if not key then
@@ -353,13 +353,13 @@ function M.open(options, told)
 				if after then return put(steps, key, after, content, folders, since, heard) end
 				steps.now(service.remove_note(connection, { id = key }, function(_, outcome)
 					if outcome.is ~= "answer" then return heard(outcomes.trouble(outcome, true)) end
-					settle(steps, key, since, 0, TIMES, heard, function() heard(results.done("")) end)
+					settle(steps, key, since, 0, TIMES, heard, function() heard(results.done(keepings.wrote(""))) end)
 				end))
 			end)
 		end)
 		return steps.running
 	end
-	--: is_function(write, { Write, results.Told(String) }, { Running })
+	--: is_function(write, { Write, results.Told(keepings.Wrote) }, { Running })
 
 	local keeping = { list = list, write = write, write_all = nil, add_file = function(file, heard)
 		--: is(file, notebooks.NewFile); is(heard, results.Told(String))

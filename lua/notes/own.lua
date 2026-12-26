@@ -153,9 +153,9 @@ function M.open(options)
 	--: is_function(change, { String, Function({}, { Optional(String) }), Function({ results.Trouble }, {}), Function({}, {}) }, { Running })
 
 	local function write_all(changes, told)
-		--: is(changes, List(Write)); is(told, results.Told(List(String)))
+		--: is(changes, List(Write)); is(told, results.Told(List(keepings.Wrote)))
 		local keys, words = {}, "changed notes"
-		--: is(keys, List(String))
+		--: is(keys, List(keepings.Wrote))
 		local first = changes[1]
 		if first and #changes == 1 then
 			local said = header.read(first.after or first.before or "")
@@ -187,16 +187,16 @@ function M.open(options)
 				if thing and after then
 					if thing.is_gone() then thing.restore() end
 					put(thing, after)
-					keys[i] = thing.id
+					keys[i] = keepings.wrote(thing.id)
 				elseif thing then
 					thing.delete()
-					keys[i] = ""
+					keys[i] = keepings.wrote("")
 				end
 			end
 			return nil
 		end, told, function() told(results.done(keys)) end)
 	end
-	--: is_function(write_all, { List(Write), results.Told(List(String)) }, { Running })
+	--: is_function(write_all, { List(Write), results.Told(List(keepings.Wrote)) }, { Running })
 
 	local function read_file(id)
 		--: is(id, String)
@@ -251,7 +251,7 @@ function M.open(options)
 	--: is_function(list, { results.Told(List(keepings.Listed)) }, { Running })
 
 	local keeping = { list = list, write = function(one, told)
-		return write_all({ one }, function(done) if done.is == "done" then told(results.done(done.value[1] or "")) else told(done) end end)
+		return write_all({ one }, function(done) if done.is == "done" then told(results.done(done.value[1] or keepings.wrote(""))) else told(done) end end)
 	end, write_all = write_all, add_file = function(file, told)
 		--: is(file, notebooks.NewFile); is(told, results.Told(String))
 		local coming, why = store.receive()
