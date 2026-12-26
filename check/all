@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-# A run takes up to 4 GB of memory, so at most two run at a time on a computer, whichever checkouts they are in. The others wait.
+# A run takes up to 2 GB of memory and three cores, so at most two run at a time on a computer, whichever checkouts they are in. The others wait.
 if command -v flock > /dev/null; then
 	lock=/tmp/everything-check-$(id -u)
 	exec 8> "$lock-1" 9> "$lock-2"

@@ -8,6 +8,7 @@
 -- it is the type that the file demands. What others only hand in keeps its demands, the greatest solution.
 --
 -- closing(types) -> close(result, named_types, path): the type of what the file returns; those that other files can name
+--   Each function and scheme that they reach gets is_finished = true.
 --   Each variable of the file that they reach gets `closed`: "read" if others can read it, or else "given"; `file`; and
 --   found_in: the `of` of what it was found in, or { within = that } if it is a part of a function there. Each table gets
 --   closed = true. See `constrain` for what follows
@@ -106,12 +107,55 @@ return function(types)
 		return found
 	end
 
+	-- Calls visit(type) for all that others get as it is, and not as a copy that a scheme makes for each use.
+	local function each_shared(roots, visit)
+		local seen, walk = {}, nil
+		-- generic: what is copied here
+		walk = deep(function(type, generic)
+			if seen[type] or type.closed or generic and generic[type] then
+				return
+			end
+			seen[type] = true
+			visit(type)
+			local function walk_part(part)
+				walk(part, type.kind == "poly" and type.generic or generic)
+			end
+			for _, bounds in ipairs({ type.lower or {}, type.upper or {} }) do
+				for index = 1, #bounds do
+					walk_part(bounds[index])
+				end
+			end
+			types.each_part(type, walk_part)
+		end)
+		for _, type in ipairs(roots) do
+			walk(type)
+		end
+	end
+
 	return function(result, named_types, path)
+		-- A class that is made in a function is a new one for each call, but others can name it, and there is only one name. So it
+		-- is one for all, unless it depends on what is only known in a call.
+		for _, type in ipairs(named_types) do
+			local depends = not type.class
+			each_shared({ type }, function(part)
+				depends = depends or part.kind == "param" and part.level > 0
+			end)
+			if not depends then
+				types.adjust(type, 0)
+			end
+		end
+		-- What is of a call all the same, but isn't copied.
+		local shared = {}
+		each_shared({ result, unpack(named_types) }, function(type)
+			shared[type] = type.level and type.level > 0 and type.kind ~= "poly" or nil
+		end)
 		-- direct: the variables that others read. What only flows into one of them is judged there.
 		-- given: { variable, of, is_known }[], those that others hand something in for, to be followed when the rest is done.
 		local readable, writable, direct, reached, given = {}, {}, {}, {}, {}
 		-- What demands lead to of a variable that others also read: nothing gets there that isn't known already.
 		local known = { [true] = {}, [false] = {} }
+		-- finished: functions and schemes. tails: `rest`s that others hand something in for
+		local finished, tails, is_late = {}, {}, false
 		local reach
 		reach = deep(function(type, is_read, of, is_known)
 			local seen = is_read and readable or writable
@@ -123,11 +167,14 @@ return function(types)
 			seen[type] = true
 			of = type.of or of
 			if type.kind == "var" or type.kind == "ordered" then
-				if type.level == 0 then
+				if type.level == 0 or shared[type] then
 					reached[#reached + 1] = type
 				end
-				type.found_in = of
+				type.found_in = is_late and type.found_in or of
 				if not is_read then
+					if type.items then
+						tails[#tails + 1] = { type, of, is_known }
+					end
 					given[#given + 1] = { type, of, is_known }
 					return
 				end
@@ -137,12 +184,21 @@ return function(types)
 				for _, item in in_order(type.items or {}) do
 					reach(item, true, of, is_known)
 				end
+				-- What is at a place that nobody has asked for yet, see types.at.
+				for _, one in ipairs(type.packs or {}) do
+					for index = 1, #one.pack do
+						reach(one.pack[index], true, of, is_known)
+					end
+					if one.pack.rest then
+						reach(one.pack.rest, true, of, is_known)
+					end
+				end
 				return
 			elseif type.open then
 				-- What is handed in is one that others have got from here, so nothing in it is new.
 				is_known = is_known or not is_read
 				type.found_in = of
-				if type.level == 0 then
+				if type.level == 0 or shared[type] then
 					reached[#reached + 1] = type
 				end
 				local function part(entry, key)
@@ -165,6 +221,9 @@ return function(types)
 					reach(type.class, is_read, of, is_known)
 				end
 				return
+			end
+			if type.kind == "function" or type.kind == "poly" then
+				finished[#finished + 1] = type
 			end
 			local inside = type.kind == "function" and of and not of.within and { within = of } or of
 			types.each_part(type, function(part, flips)
@@ -190,20 +249,39 @@ return function(types)
 			reach(type, true, nil, true)
 		end
 		reach_given()
-		for _, one in ipairs(reached) do
-			-- A bound between two variables is kept at one of them. From now on it is needed at the lower one.
-			for index, lower in ipairs(one.lower or {}) do
-				if lower.kind == "var" and lower.level == 0 and not lower.closed and not lower.seen_upper[one] then
-					lower.seen_upper[one] = true
-					lower.upper[#lower.upper + 1], lower.upper_from[#lower.upper + 1] = one, one.lower_from[index]
+		-- A bound between two variables is kept at one of them. From now on it is needed at the lower one. first: in `reached`
+		local function keep_bounds(first)
+			for position = first, #reached do
+				local one = reached[position]
+				for index, lower in ipairs(one.lower or {}) do
+					if lower.kind == "var" and lower.level == 0 and not lower.closed and not lower.seen_upper[one] then
+						lower.seen_upper[one] = true
+						lower.upper[#lower.upper + 1], lower.upper_from[#lower.upper + 1] = one, one.lower_from[index]
+					end
 				end
 			end
 		end
+		keep_bounds(1)
 		for _, one in ipairs(reached) do
 			local type = one.kind == "var" and direct[one] and writable[one] and default(one)
 			if type then
 				types.constrain(type, one, { kind = "value", file = path, node = one.of and one.of.node })
 			end
+		end
+		-- What functions that others hand in return arrives there, too. That says nothing about what it has to be, so it comes
+		-- after the defaults.
+		local before = #reached
+		is_late = true
+		while #tails > 0 do
+			local type, of, is_known = unpack(table.remove(tails), 1, 3)
+			for _, item in in_order(type.items) do
+				reach(item, false, of, is_known)
+			end
+			reach_given()
+		end
+		keep_bounds(before + 1)
+		for _, one in ipairs(finished) do
+			one.is_finished = true
 		end
 		for _, one in ipairs(reached) do
 			one.closed = direct[one] and "read" or "given"
