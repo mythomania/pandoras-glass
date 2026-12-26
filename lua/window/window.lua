@@ -82,7 +82,7 @@
 --     nil gives it up.
 --   get_clipboard(which, fn): fn(text or nil) from within a poll.
 --   offer(which, offered): the same as set_clipboard with anything
---     (window.selections' Offered)
+--     (window.selections' Offered). It outlives the window as long as the program runs, so its write can be called after the window is closed
 --   given(which) -> what is there (window.selections' Given), or nil
 --   drag(offered, icon, popup) -> whether it begins: the pointer, whose button is
 --     still pressed, in that popup, or in the window if it's nil, takes that along to wherever it's let go. No event comes for

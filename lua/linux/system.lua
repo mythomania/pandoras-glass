@@ -383,9 +383,10 @@ return function(opts)
 	local function start_connection()
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
-		-- poll reads its own socket; this is for the polls of other windows.
-		if connection.fd then socket.watch(connection.fd, function() end) end
-		return connections_to(connection, descriptor.close)
+		local conn = connections_to(connection, descriptor.close)
+		-- A window's poll reads its own socket; this is for the polls of other windows, and for a connection that has outlived its window.
+		if connection.fd then socket.watch(connection.fd, function() conn:serve() end) end
+		return conn
 	end
 	--: is_function(start_connection, {}, { Optional(connections_to.Connection), Optional(String) })
 	local function open_once(conn, o, where, again)
