@@ -549,6 +549,11 @@ So it does **not** read only what changed: what a letter costs still grows with 
 **Which pattern counts:** of several for the same node the last, as tree-sitter's own highlighter has it ([R](https://github.com/tree-sitter/tree-sitter/blob/master/crates/highlight/src/highlight.rs)). Conditions such as `#match?` aren't
 done by the library ([R](https://github.com/tree-sitter/tree-sitter/blob/master/docs/src/using-parsers/queries/3-predicates-and-directives.md)); ours come as far as the grammars that ship use them.
 
+**Where the syntax is broken,** tree-sitter puts what it can't read into an `ERROR` node, and most queries color a keyword only in a complete statement. `writing.broken_code` adds patterns for the
+keywords in such nodes, taken from the query itself. `writing.unclosed` is for strings that must end on their line, in languages whose grammar reads on to the next quote (`short_strings` in
+`writing/shipped_languages.lua`): the process gets the line's last character as the missing quote, so that the text below keeps its colors. The text itself isn't changed. In shell scripts a broken
+statement can still lose its colors, as the parser leaves its words out.
+
 **What a language costs** is its library, one to four files with queries, and a line in `writing/shipped_languages.lua`. Nothing of one is opened before a text needs it; knowing all 103 takes the start of the program half a millisecond [T].
 A text whose language has no library here is plain, and nothing else happens. So it is with seven large grammars that aren't in the repository (agda, d, fsharp, hlsl, lean, tlaplus, verilog), and with all of them on aarch64, where
 none has been run yet: `tools/native.sh DIR linux-x86_64 languages` builds them from their pinned sources, to be copied into `native/linux-x86_64/languages`.
