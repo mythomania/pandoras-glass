@@ -67,7 +67,8 @@ local MOST_TEXT = 2 ^ 26
 local MOST_CELLS = 100000
 local LOOKED = "It's only looked at now. “Edit” lets you change it"
 local NONE = {} --: is(NONE, List(property.Condition))
-local NO_SHAPE = { widths = {}, merged = {}, rows_in_sight = 0, columns_in_sight = 0, hidden = {}, left_out = {} } --: is(NO_SHAPE, tables.Shape)
+local NO_SHAPE = { widths = {}, rows_in_sight = 0, columns_in_sight = 0, hidden = {} } --: is(NO_SHAPE, tables.Shape)
+local NO_EXTRAS = { merged = {}, left_out = {} } --: is(NO_EXTRAS, tables.Extras)
 local NO_MERGED = {} --: is(NO_MERGED, List(tables.Merged))
 
 local Grid = {}
@@ -78,9 +79,9 @@ Grid.__index = Grid
 -- queue: what is still to be done, one after the other. turn: goes up when another question is asked, so that answers to the one before are dropped
 function M.new(o)
 	--: is(o, Options)
-	local self = setmetatable({ o = o, table = o.table, changes = changes.new(), order = {}, conditions = NONE, lines = {}, fixed = {}, top = 0, left = 0, is_first = false, is_last = false, from = 0, to = 1, rows = 20, letters = 80, shape = NO_SHAPE, has_shape = false, by_hand = {}, fitting = {}, offsets = { 0 },
+	local self = setmetatable({ o = o, table = o.table, changes = changes.new(), order = {}, conditions = NONE, lines = {}, fixed = {}, top = 0, left = 0, is_first = false, is_last = false, from = 0, to = 1, rows = 20, letters = 80, shape = NO_SHAPE, extras = NO_EXTRAS, by_hand = {}, fitting = {}, offsets = { 0 },
 		first_column = 1, last_column = 0, active = nil, areas = {}, queue = {}, is_busy = false, is_begun = false, turn = 0, running = nil, trouble = nil, count = nil, high = nil, tops = { 0 }, by_number = {}, is_dragged = false, can_change = false, typed = nil, copied_last = nil, hint = nil, asks = false, changing = 0, sought = "", hits = nil, hit = nil, searched = nil }, Grid)
-	--: is(self.table, tables.Table); is(self.order, List(tables.Order)); is(self.conditions, List(property.Condition)); is(self.lines, List(Line)); is(self.fixed, List(Line)); is(self.shape, tables.Shape); is(self.by_hand, Map(Number, Number)); is(self.fitting, Map(Number, Number)); is(self.offsets, List(Number))
+	--: is(self.table, tables.Table); is(self.order, List(tables.Order)); is(self.conditions, List(property.Condition)); is(self.lines, List(Line)); is(self.fixed, List(Line)); is(self.shape, tables.Shape); is(self.extras, tables.Extras); is(self.by_hand, Map(Number, Number)); is(self.fitting, Map(Number, Number)); is(self.offsets, List(Number))
 	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command)); is(self.running, Optional(results.Running)); is(self.trouble, Optional(String)); is(self.count, Optional(Number)); is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched)); is(self.typed, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number)); is(self.by_number, Map(Number, Number))
 	self:measure()
 	return self
@@ -132,11 +133,11 @@ end
 --: is_function(text_of, { tables.Row, Number, Number }, { String })
 
 function Grid:measure()
-	local columns, shape, offsets = self.table.columns, self.shape, { 0 }
+	local columns, shape, offsets, most = self.table.columns, self.shape, { 0 }, self.o.is_small and MOST_SMALL or huge
 	--: is(offsets, List(Number))
 	local at = 0
 	for i = 1, #columns do
-		local width = self.by_hand[i] or shape.hidden[i] and 0 or shape.widths[i] or self.fitting[i] or 10
+		local width = min(most, self.by_hand[i] or shape.hidden[i] and 0 or shape.widths[i] or self.fitting[i] or 10)
 		at = at + width
 		offsets[i + 1] = at
 	end
@@ -549,40 +550,77 @@ local function put_active(self, key, column)
 end
 --: is_function(put_active, { Grid, String, Number }, {})
 
-local function read_shape(self)
+local function read_extras(self)
 	--: is(self, Grid)
 	local table_ = self.table
+	local read = table_.read_extras
+	if not read or self.o.is_small then return end
+	read(function(told)
+		--: is(told, results.Result(tables.Extras))
+		if told.is ~= "done" or self.table ~= table_ then return end
+		self.extras = told.value
+		self:stack()
+		tell(self)
+	end)
+end
+--: is_function(read_extras, { Grid }, {})
+
+-- next_() once the layout and the frozen rows are known, so that the first frame already has the widths of the file.
+local function read_shape(self, next_)
+	--: is(self, Grid); is(next_, Function({}, {}))
+	local table_ = self.table
 	local read = table_.read_shape
-	if not read then return end
+	if not read then return next_() end
 	read(function(told)
 		--: is(told, results.Result(tables.Shape))
-		if told.is ~= "done" or self.table ~= table_ then return end
+		if self.table ~= table_ then return end
+		if told.is ~= "done" then return next_() end
 		self.shape = told.value
 		self:measure()
 		local count = told.value.rows_in_sight - (table_.is_first_row_names and 1 or 0)
-		if count <= 0 or count > 50 then return tell(self) end
+		if count <= 0 or count > 50 or self.o.is_small then
+			self.fixed = {}
+			return next_()
+		end
 		read_rows(table_, { conditions = NONE, order = {}, place = { is = "first" }, count = count, from_column = 1, to_column = min(#table_.columns, ALL_COLUMNS) }, function(rows)
-			if rows.is ~= "done" or self.table ~= table_ then return end
-			local fixed = {}
-			--: is(fixed, List(Line))
-			for i, row in ipairs(rows.value.rows) do if i <= count and not row.is_hidden then fixed[#fixed + 1] = { row = row, first = 1, fixed = nil, is_after_hidden = false } end end
-			self.fixed = fixed
-			self:stack()
-			tell(self)
+			if self.table ~= table_ then return end
+			if rows.is == "done" then
+				local fixed = {}
+				--: is(fixed, List(Line))
+				for i, row in ipairs(rows.value.rows) do if i <= count and not row.is_hidden then fixed[#fixed + 1] = { row = row, first = 1, fixed = nil, is_after_hidden = false } end end
+				self.fixed = fixed
+				self:stack()
+			else self.fixed = {} end
+			next_()
 		end)
 	end)
 end
---: is_function(read_shape, { Grid }, {})
+--: is_function(read_shape, { Grid, Function({}, {}) }, {})
+
+-- Starts over once the layout is known. What was asked for in the meantime is done after that.
+local function begin_with_shape(self, begin_now)
+	--: is(self, Grid); is(begin_now, Function({}, {}))
+	local running = self.running
+	self.turn, self.running, self.queue, self.is_busy = self.turn + 1, nil, {}, true
+	if running then running.stop() end
+	local turn = self.turn
+	read_shape(self, function()
+		-- Such as when it was sorted by then.
+		if turn ~= self.turn then return end
+		local waiting = self.queue
+		begin_now()
+		for _, command in ipairs(waiting) do later(self, command) end
+	end)
+	read_extras(self)
+end
+--: is_function(begin_with_shape, { Grid, Function({}, {}) }, {})
 
 local function begin_all(self)
 	--: is(self, Grid)
 	self.is_begun = true
 	local active = self.active
-	if not self.o.is_small then
-		read_shape(self)
-		count_rows(self)
-	end
-	begin(self, active and { is = "from", key = active.key } or { is = "first" })
+	if not self.o.is_small then count_rows(self) end
+	begin_with_shape(self, function() begin(self, active and { is = "from", key = active.key } or { is = "first" }) end)
 end
 --: is_function(begin_all, { Grid }, {})
 
@@ -590,7 +628,7 @@ function Grid:show(table_)
 	--: is(table_, tables.Table)
 	local before, active, top, turned = self.table, self.active, self.lines[index_at(self, self.top)], self.top - (self.tops[index_at(self, self.top)] or 0)
 	self.table, self.active, self.areas, self.typed = table_, nil, {}, nil
-	if #before.columns ~= #table_.columns or before.name ~= table_.name then self.shape, self.fitting, self.fixed = NO_SHAPE, {}, {} end
+	if #before.columns ~= #table_.columns or before.name ~= table_.name then self.shape, self.extras, self.fitting, self.fixed = NO_SHAPE, NO_EXTRAS, {}, {} end
 	local order, is_there = {}, {}
 	--: is(order, List(tables.Order)); is(is_there, Set(String))
 	for _, column in ipairs(table_.columns) do is_there[column.id] = true end
@@ -605,14 +643,12 @@ function Grid:show(table_)
 	end
 	--: is_function(now_called, { Optional(String) }, { Optional(String) })
 	self.is_begun = true
-	if not self.o.is_small then
-		read_shape(self)
-		count_rows(self)
-	end
-	local first = now_called(top and top.row.key)
-	begin(self, first and { is = "from", key = first } or { is = "first" }, function() if first then self.top = turned end end)
-	local key = now_called(active and active.key)
-	if active and key then put_active(self, key, active.column) end
+	if not self.o.is_small then count_rows(self) end
+	local first, key = now_called(top and top.row.key), now_called(active and active.key)
+	begin_with_shape(self, function()
+		begin(self, first and { is = "from", key = first } or { is = "first" }, function() if first then self.top = turned end end)
+		if active and key then put_active(self, key, active.column) end
+	end)
 	tell(self)
 end
 --: is_function(Grid.show, { Grid, tables.Table }, {})
@@ -1614,7 +1650,7 @@ function Grid:about()
 	local index = index_of(self, active)
 	local line, column = index and self.lines[index], active and columns[active.column]
 	local text = line and active and tables.text(tables.given(line.row.values[active.column - line.first + 1])) or ""
-	return { name = self.table.name, column = column and (column.name ~= "" and column.name or column.letter or column.id) or "", number = active and active.number, text = text, count = self.count, trouble = self.trouble, hint = self.hint, left_out = self.shape.left_out }
+	return { name = self.table.name, column = column and (column.name ~= "" and column.name or column.letter or column.id) or "", number = active and active.number, text = text, count = self.count, trouble = self.trouble, hint = self.hint, left_out = self.extras.left_out }
 end
 --: is_function(Grid.about, { Grid }, { About })
 
@@ -1652,7 +1688,7 @@ function Grid:seen()
 	local held, held_high = fixed_rows(self)
 	local held_columns = fixed_columns(self)
 	local fixed_letters = offsets[held_columns + 1] or 0
-	local seen = { columns = {}, rows = {}, fixed_high = held_high, fixed_letters = fixed_letters, digits = 0, active = self.active, merged = is_as_there(self) and self.shape.merged or NO_MERGED, trouble = self.trouble, is_empty = #lines == 0 and self.is_first and self.is_last } --: is(seen, Seen)
+	local seen = { columns = {}, rows = {}, fixed_high = held_high, fixed_letters = fixed_letters, digits = 0, active = self.active, merged = is_as_there(self) and self.extras.merged or NO_MERGED, trouble = self.trouble, is_empty = #lines == 0 and self.is_first and self.is_last } --: is(seen, Seen)
 	local function add(index, x, is_fixed)
 		--: is(index, Number); is(x, Number); is(is_fixed, Boolean)
 		local column, w = columns[index], (offsets[index + 1] or 0) - (offsets[index] or 0)

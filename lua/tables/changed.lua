@@ -257,7 +257,7 @@ end
 local function use(self, source)
 	--: is(self, Changed); is(source, tables.Table)
 	self.source = source
-	local own = { name = source.name, columns = source.columns, kinds = source.kinds, adds = source.adds, removes = source.removes, are_keys_places = source.are_keys_places, is_first_row_names = source.is_first_row_names, read_shape = source.read_shape,
+	local own = { name = source.name, columns = source.columns, kinds = source.kinds, adds = source.adds, removes = source.removes, are_keys_places = source.are_keys_places, is_first_row_names = source.is_first_row_names, read_shape = source.read_shape, read_extras = source.read_extras,
 		read_rows = function(asked, told)
 			--: is(asked, tables.Asked); is(told, results.Told(tables.Rows))
 			return read_rows(self, asked, told)

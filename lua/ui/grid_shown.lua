@@ -516,7 +516,7 @@ end
 local function high_of(self, line)
 	--: is(self, Shown); is(line, grids.Line)
 	local row, m, grid = line.row, self.measures, self.grid
-	local out, looks, areas = row.high or 1, row.looks, grid.shape.merged
+	local out, looks, areas = row.high or 1, row.looks, grid.extras.merged
 	if looks and not row.is_high_fixed then
 		for i, look in ipairs(looks) do
 			local index = line.first + i - 1
