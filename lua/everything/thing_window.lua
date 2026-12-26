@@ -40,6 +40,7 @@ local selections = require("window.selections")
 local shipped = require("everything.shipped")
 local seens = require("everything.seen")
 local slots = require("actions.slots")
+local text_files = require("everything.text_files")
 local texts = require("unicode.texts")
 local thing = require("everything.thing")
 local pressing = require("ui.control")
@@ -56,7 +57,8 @@ local M = {}
 --: Asked = { from = Own, got = Function({ Optional(Json) }, {}) }
 -- way(): the id of the Way that shows it.
 -- text(), is_unsaved(), save(): as everything.texts_at has them for what is open
---: Own = { find_in_files = Function({ Optional(String) }, {}), text = Function({}, { Optional(fields.Field) }), is_unsaved = Function({}, { Boolean }), save = Function({}, {}), way = Function({}, { Optional(String) }), id = Number, as = Optional(String), thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
+-- reshape(within, cannot), size(): as of ui.window's Opened. is_over(): it had to be placed over another window of ours.
+--: Own = { find_in_files = Function({ Optional(String) }, {}), reshape = Function({ planes.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), is_over = Function({}, {}), text = Function({}, { Optional(fields.Field) }), is_unsaved = Function({}, { Boolean }), save = Function({}, {}), way = Function({}, { Optional(String) }), id = Number, as = Optional(String), thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
 -- Whether the system offers this program to open files with. set(is_on) -> whether that worked, and why not
 --: OpenWith = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, { Boolean, Optional(String) }) }
 -- link_to: the address of a thing, where things are links.
@@ -67,7 +69,7 @@ local M = {}
 -- find_around(path, text, own): opens the search in files for the folder around this file, for this text if it isn't nil; nil: not supported here
 --: Program = { confirm = Function({ confirms.Asked }, {}), find_around = Optional(Function({ String, Optional(String), Own }, {})), indexing_of = Function({ String, Function({ String }, {}) }, { Optional(way.Indexing) }), files_at = Function({ String, Function({ String }, {}) }, { Optional(way.Files) }), cut = Cutting, stop_copying = Function({ Own }, { Boolean }), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), share = Optional(Function({ String, Own }, {})), link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own), Optional(String) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
 --:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), small_again = Function({ List(Thing) }, {}), usage = usages.Usage, slots = slots.Slots, windows = presentations.Presentation, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
---:   open_with = Optional(OpenWith), open = Function({ Thing }, {}), open_as = Function({ Thing, String }, {}), find = Function({ Optional(Own) }, {}), go_to_symbol = Optional(Function({ Own }, { Optional(Function({}, {})) })), switch = Optional(Function({ Own, Boolean }, { Optional(Function({}, {})) })), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}), restored = Function({ Own, String }, {}), came_forward = Function({ Own }, {}) }
+--:   open_with = Optional(OpenWith), open = Function({ Thing }, {}), open_as = Function({ Thing, String, Optional(Own) }, {}), find = Function({ Optional(Own) }, {}), go_to_symbol = Optional(Function({ Own }, { Optional(Function({}, {})) })), switch = Optional(Function({ Own, Boolean }, { Optional(Function({}, {})) })), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}), restored = Function({ Own, String }, {}), came_forward = Function({ Own }, {}) }
 
 -- Something that somebody is asked to type.
 -- at: where it stands in the window; nil: where the name of the window's own thing is
@@ -131,7 +133,12 @@ function M.open(program, first, saved, told, as)
 		return program.path_of(at) or at
 	end
 	--: is_function(look_key, { String }, { String })
-	local function seen_now() return program.look.seen(view_way and view_way.id, look_key(mine.at)) end
+	-- How opaque this window is at least, because it's over another one of ours and couldn't be read otherwise.
+	local least_opacity = nil --: is(least_opacity, Optional(Number))
+	local function seen_now()
+		noted:read("over")
+		return program.look.seen(view_way and view_way.id, look_key(mine.at), least_opacity)
+	end
 	--: is_function(seen_now, {}, { seens.Seen })
 	-- What ends with the window.
 	local stops = {} --: is(stops, List(Function({}, {})))
@@ -552,7 +559,7 @@ function M.open(program, first, saved, told, as)
 			local asked, fits, id = by.asked, #what > 0 and not as, by.id
 			if asked then
 				for _, one in ipairs(what) do fits = fits and thing.part(types, one, by.shows) ~= nil and asked.fits(one.name, one == mine and view_way and view_way.id or nil) end
-				if fits then add(asked.action, now(function() for _, one in ipairs(what) do program.open_as(one, id) end end)) end
+				if fits then add(asked.action, now(function() for _, one in ipairs(what) do program.open_as(one, id, own) end end)) end
 			end
 		end
 		if can_move then
@@ -807,6 +814,18 @@ function M.open(program, first, saved, told, as)
 		return says and says() or unsaved and unsaved() and "Unsaved changes" or nil
 	end
 	--: is_function(says_now, {}, { Optional(String) })
+	-- For example "6000 × 4000 · 7.3 MB".
+	local function about_now()
+		local out, now = {}, view --: is(out, List(String))
+		local about = now and now.about and now.about() or nil
+		if about then out[1] = about end
+		for _, part in ipairs(arranging.parts) do
+			local text = part.id == "size" and arranging.text(part, mine, program.written, nil) or ""
+			if text ~= "" then out[#out + 1] = text end
+		end
+		return out[1] and table.concat(out, " · ") or nil
+	end
+	--: is_function(about_now, {}, { Optional(String) })
 	local function controls()
 		for _, what in ipairs({ "name", "said", "typed", "copied" }) do noted:read(what) end
 		local out, says_place, now = {}, program.says_of(mine.at), typed --: is(out, List(presentations.Control))
@@ -829,12 +848,20 @@ function M.open(program, first, saved, told, as)
 				local notes, stays = tells()
 				if notes then lines[#lines + 1], is_kept = notes, is_kept or stays end
 			end
-			out[#out + 1] = { id = "name", label = title_of(mine.name), lines = lines, more = path and end_of(path), is_kept = is_kept }
+			out[#out + 1] = { id = "name", label = title_of(mine.name), lines = lines, more = path and end_of(path), about = about_now(), is_kept = is_kept }
 		end
 		local named, path = out[#out], program.path_of(mine.at)
 		if path then
 			local copies = people.copy_path and people.copy_path.label or ""
 			out[#out + 1] = { id = "copy_path", label = is_copied and "Copied" or copies, lines = {}, is_done = is_copied, is_kept = is_copied or named ~= nil and named.id == "name" and named.is_kept }
+		end
+		for _, by in ipairs(not as and program.ways or {}) do
+			local asked = by.asked
+			local id = asked and asked.control
+			if asked and id and thing.part(types, mine, by.shows) and asked.fits(mine.name, view_way and view_way.id or nil) then
+				local person = people[asked.action]
+				out[#out + 1] = { id = id, label = person and person.label or "", lines = {}, is_kept = false }
+			end
 		end
 		for _, one in ipairs(view and view.choosers and view.choosers() or {}) do
 			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = one.is_kept(), chooser = one }
@@ -937,7 +964,17 @@ function M.open(program, first, saved, told, as)
 			stop_following = folder_at and program.follow(folder_at, name, looked) or nil
 		end
 		-- With `as`, the text isn't the content of the file, so nothing may be replaced in it.
-		local now_own = { find_in_files = function(text) if new.find_in_files then new.find_in_files(text) end end, as = as, text = function() return not as and new.text and new.text() or nil end, is_unsaved = function() return new.unsaved ~= nil and new.unsaved() end, save = function() run("save", { mine }, { via = "key", at = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, thing = mine, moved = function(at, name)
+		local now_own = { find_in_files = function(text) if new.find_in_files then new.find_in_files(text) end end, reshape = function(within, cannot)
+			local window = opened
+			if window then window.reshape(within, cannot) else cannot() end
+		end, size = function()
+			local window = opened
+			if not window then return 0, 0 end
+			return window.size()
+		end, is_over = function()
+			least_opacity = seens.READABLE
+			noted:wrote("over")
+		end, as = as, text = function() return not as and new.text and new.text() or nil end, is_unsaved = function() return new.unsaved ~= nil and new.unsaved() end, save = function() run("save", { mine }, { via = "key", at = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, thing = mine, moved = function(at, name)
 			mine = { at = at, seen = at, type = mine.type, name = name, value = mine.value, can = mine.can }
 			if own then own.thing = mine end
 			see_again()
@@ -1076,6 +1113,89 @@ function M.open(program, first, saved, told, as)
 			end)
 		end
 		--: is_function(read_again, { results.Told(String) }, {})
+		-- take(bytes, is_last) -> whether to go on. As the content is now, even if it was read before.
+		local function read_parts(take, hear)
+			--: is(take, Function({ String, Boolean }, { Boolean })); is(hear, results.Told(Boolean))
+			reads = true
+			local own_thing = mine
+			find_now(function(at, found, one)
+				if found.is ~= "done" then return hear(found) end
+				if not at then return hear(results.failed("The file was replaced by something else.")) end
+				local now = one and thing.part(types, one, by.shows)
+				local size, from = now and now.value.size_bytes, 0
+				local function go_on()
+					reach.call(at, "read_part", { is = "object", fields = { from_byte = from, count_bytes = text_files.PART } }, function(got)
+						if got.is ~= "done" then return hear(got) end
+						local value = got.value.value
+						if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
+						from = from + text_files.PART
+						local is_last = type(size) ~= "number" or from >= size
+						local goes_on = take(value, is_last)
+						if goes_on and not is_last then return go_on() end
+						exact_at = at
+						if one then own_thing.seen, own_thing.value = found.value.at, one.value end
+						hear(results.done(true))
+					end)
+				end
+				--: is_function(go_on, {}, {})
+				go_on()
+			end)
+		end
+		--: is_function(read_parts, { Function({ String, Boolean }, { Boolean }), results.Told(Boolean) }, {})
+		local function has_become(value)
+			--: is(value, Json)
+			local new_at = type(value) == "table" and value.is == "object" and value.fields.at or nil
+			exact_at = type(new_at) == "string" and new_at or nil
+			see_again()
+		end
+		--: is_function(has_become, { Json }, {})
+		-- next_bytes() -> bytes; nil after the last; or nil and why there are none. Nothing is replaced unless all is written.
+		local function replace_parts(next_bytes, hear)
+			--: is(next_bytes, Function({}, { Optional(String), Optional(String) })); is(hear, results.Told(Boolean))
+			local at = exact_at
+			if not at then return hear(results.failed("The file hasn't been loaded.")) end
+			reach.call(at, "replace_in_pieces", { is = "object", fields = {} }, function(begun)
+				if begun.is ~= "done" then return hear(begun) end
+				local value = begun.value.value
+				local writing = type(value) == "table" and value.is == "object" and value.fields.at or nil
+				if type(writing) ~= "string" then return hear(results.failed("It can't be written in parts.")) end
+				local function give_up(result)
+					--: is(result, results.Result(Boolean))
+					reach.call(writing, "give_up", nil, function() hear(result) end)
+				end
+				--: is_function(give_up, { results.Result(Boolean) }, {})
+				local function go_on()
+					local bytes, why = next_bytes()
+					if why then return give_up(results.failed(why)) end
+					if bytes then
+						return reach.call(writing, "write", bytes, function(got) if got.is == "done" then go_on() else give_up(got) end end)
+					end
+					reach.call(writing, "finish", nil, function(got)
+						if got.is ~= "done" then return give_up(got) end
+						has_become(got.value.value)
+						hear(results.done(true))
+					end)
+				end
+				--: is_function(go_on, {}, {})
+				go_on()
+			end)
+		end
+		--: is_function(replace_parts, { Function({}, { Optional(String), Optional(String) }), results.Told(Boolean) }, {})
+		-- As it was when it was asked for first: several Ways look at it before one of them shows it.
+		local function read_once(hear)
+			--: is(hear, results.Told(String))
+			local there = content
+			if there then return hear(there) end
+			readers[#readers + 1] = hear
+			if #readers > 1 then return end
+			read_again(function(result)
+				content = result
+				for _, each in ipairs(readers) do each(result) end
+			end)
+		end
+		--: is_function(read_once, { results.Told(String) }, {})
+		local size_now = part.value.size_bytes
+		local is_long = type(size_now) == "number" and size_now > text_files.PART
 		local frame = { reshape = function(within, cannot)
 			local one = opened
 			if one then one.reshape(within, cannot) else cannot() end
@@ -1146,13 +1266,18 @@ function M.open(program, first, saved, told, as)
 				if not at then return hear(results.failed("The file hasn't been loaded.")) end
 				reach.call(at, "replace", bytes, function(got)
 					if got.is ~= "done" then return hear(got) end
-					local value = got.value.value
-					local new_at = type(value) == "table" and value.is == "object" and value.fields.at or nil
-					exact_at = type(new_at) == "string" and new_at or nil
-					see_again()
+					has_become(got.value.value)
 					hear(results.done(true))
 				end)
-			end, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
+			end, read_parts = function(is_again, take, hear)
+				if is_again or is_long then return read_parts(take, hear) end
+				read_once(function(got)
+					if got.is ~= "done" then return hear(got) end
+					take(got.value, true)
+					hear(results.done(true))
+				end)
+			end,
+			replace_parts = part.can.replace_in_pieces and part.value.is_size_needed_first ~= true and replace_parts or nil, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
 				local one = people[id]
 				return one and one.label or id
 			end, at = function() return mine.at end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.add(name, bytes, (thing.place_of(mine.at)), own, said) end,
@@ -1164,16 +1289,7 @@ function M.open(program, first, saved, told, as)
 					if type(value) ~= "string" then return hear(results.failed("It has no readable content.")) end
 					hear(results.done(value))
 				end)
-			end, read = function(hear)
-				local there = content
-				if there then return hear(there) end
-				readers[#readers + 1] = hear
-				if #readers > 1 then return end
-				read_again(function(result)
-					content = result
-					for _, each in ipairs(readers) do each(result) end
-				end)
-			end }, function(new)
+			end, read = read_once }, function(new)
 				if new then
 					-- Only for the Ways that were asked: a view has the text in its own form, and this could be another long one.
 					content = nil

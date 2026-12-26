@@ -11,7 +11,7 @@
 -- Schemas: { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }
 -- Partial:
 --   "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }
---   "opacity": 0 to 1 for everything, or { "window", "finder", "menu", "marking", "small", "line" }. marking: the marking menu, by default like menus. small: items in a folder, by default like the window. line: edges
+--   "opacity": 0 to 1 for everything, or { "window", "finder", "menu", "marking", "small", "line" }. marking: the marking menu, by default like menus, but at least 0.9. small: items in a folder, by default like the window. line: edges
 --   "blur": whether the desktop blurs the background, if it can. Default: yes, unless letters have no background
 --   "contrast": { "plain", "blurred" }: letters get an outline if their contrast could be below this
 --   "outline": the strength of that outline, 0: none
@@ -32,7 +32,7 @@ local M = {}
 --: local Json = json.Json
 --: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), editor = Map(String, Boolean) }
 --: Layers = { views = Map(String, String), schemas = schema_settings.Settings, as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
---: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
+--: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
 local COLORS = { paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
 local PLACES = { window = true, finder = true, menu = true, marking = true, small = true, line = true } --: is(PLACES, Set(String))
@@ -220,10 +220,10 @@ function M.new(first)
 	end
 	--: is_function(is_dark, {}, { Boolean })
 	-- Only things with their own settings get their own look.
-	local function seen(type_name, key)
-		--: is(type_name, Optional(String)); is(key, Optional(String))
+	local function seen(type_name, key, least)
+		--: is(type_name, Optional(String)); is(key, Optional(String)); is(least, Optional(Number))
 		noted:read("")
-		local at = (type_name or "") .. "\0" .. (key and own.things[key] and key or "")
+		local at = (type_name or "") .. "\0" .. (key and own.things[key] and key or "") .. (least and "\0" .. least or "")
 		local before = known[at]
 		if before then return before end
 		local all, shade = none(), is_dark()
@@ -233,11 +233,12 @@ function M.new(first)
 			lay(all, layers.types[type_name or ""])
 			lay(all, layers.things[key or ""])
 		end
+		if least and (all.opacity.window or 1) < least then all.opacity.window = least end
 		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, editor = all.editor }, is_blurred)
 		known[at] = new
 		return new
 	end
-	--: is_function(seen, { Optional(String), Optional(String) }, { seens.Seen })
+	--: is_function(seen, { Optional(String), Optional(String), Optional(Number) }, { seens.Seen })
 	return { set = function(layers)
 		own = layers
 		other()
