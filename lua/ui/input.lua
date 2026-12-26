@@ -19,6 +19,7 @@ local controls = require("ui.control")
 local fields = require("ui.field")
 local tree = require("ui.tree")
 local typing = require("ui.typing")
+local selections = require("window.selections")
 
 local abs, floor, max, huge = math.abs, math.floor, math.max, math.huge
 
@@ -30,7 +31,7 @@ local SLOP = { mouse = 4, pen = 6, touch = 10 }
 local AGAIN_MS, HOLD_SCROLL_MS = 400, 150
 
 -- which: "clipboard" or "primary", the selection that a middle click pastes.
---: Clipboard = { set = Function({ String, String }, {}), get = Function({ String, Function({ Optional(String) }, {}) }, {}) }
+--: Clipboard = { set = Function({ String, String }, {}), get = Function({ String, Function({ Optional(String) }, {}) }, {}), offer = Optional(Function({ String, selections.Offered }, {})), given = Optional(Function({ String }, { Optional(selections.Given) })) }
 -- time: as for keys.
 --: How = { device = String, shift = Boolean, ctrl = Boolean, alt = Optional(Boolean), time = Number }
 -- paths: from the inside out.
@@ -677,7 +678,17 @@ local function common_key(self, e)
 	local node = node_of(self, self.ui.hub.focus)
 	while node do
 		local is = node.el.is
-		local give, take = is and is.copy, is and is.paste
+		local give, take, offers, takes = is and is.copy, is and is.paste, is and is.offers, is and is.takes
+		local offer, given = self.clipboard.offer, self.clipboard.given
+		if paste and takes and given then
+			local now = given("clipboard")
+			if now then takes(now) end
+			return true
+		elseif not paste and offers and offer then
+			local now = offers(cut or false)
+			if now then offer("clipboard", now) end
+			return true
+		end
 		if paste and take then
 			self.clipboard.get("clipboard", function(text)
 				if text then take(text) end
