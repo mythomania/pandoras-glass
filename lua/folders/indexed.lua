@@ -8,6 +8,8 @@
 --     find(below, conditions, told): what the index says, from the folder at `below`: "" or "a/b/". With list_unread, all things that match. Nothing hidden or ignored
 --     list_unread(below, told): files whose texts have to be read to know whether they match, as the index doesn't have them: new and changed ones, those that may have passwords or keys, and large ones.
 --       nil: there are too many, or the index doesn't know the folder yet, so all have to be read. Ask for this before `find`, as a file can move from here to there
+--     find_names(below, words, most, told): finding.indexed's Keys: the paths from `below` of what has one of these words in its name, as the index has it, without a look at the disk. Nothing hidden or ignored
+--     fetch(below, paths, told): those of them that are there, in that order
 --     list_skipped(below, what, told): entries that are left out; what: "hidden" or "ignored". about(entry): as left_out's Noted. Both can be true of one
 --     count(told): Counts of what isn't searched
 --     state, look_again, hold, give_up, close: finding.indexed's
@@ -31,7 +33,7 @@ local M = {}
 --: Counts = { count = Number, count_unread = Number, count_failed = Number, hidden = Number, ignored = Number, private = Number, binary = Number, encoded = Number, large = Number }
 --: Options = { tools = finding_indexed.Tools, path = String, folder_at = left_out.FolderAt, private = ignoring.Rules, filed = filing.Filed, place = finding_indexed.Place, is_wanted = Boolean, log = Function({ String }, {}), changed = Function({}, {}),
 --:     most_followed = Number, read_text = Function({ String }, { Optional(String), String }), most_bytes = Number, most_searched = Number, read_properties = Optional(file_finding.ReadProperties) }
---: Index = { find = Function({ String, List(property.Condition), results.Told(results.Part(Found)) }, { Running }), list_unread = Function({ String, results.Told(Optional(List(Found))) }, { Running }),
+--: Index = { find_names = Function({ String, List(String), Number, results.Told(finding_indexed.Keys) }, { Running }), fetch = Function({ String, List(String), results.Told(List(Found)) }, { Running }), find = Function({ String, List(property.Condition), results.Told(results.Part(Found)) }, { Running }), list_unread = Function({ String, results.Told(Optional(List(Found))) }, { Running }),
 --:     list_skipped = Function({ String, String, results.Told(List(Found)) }, { Running }), about = Function({ folders.Entry }, { String }), count = Function({ results.Told(Counts) }, { Running }), state = Function({}, { finding_indexed.State }),
 --:     look_again = Function({ results.Told(results.Nothing) }, { Running }), hold = Function({ Boolean }, {}), give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}) }
 
@@ -170,7 +172,39 @@ function M.open(o)
 	end
 	--: is_function(list_with, { String, List(String), results.Told(List(Found)) }, { Running })
 
-	return { about = noted.about, find = find, list_unread = function(below, told)
+	local function find_names(below, words, most, told)
+		--: is(below, String); is(words, List(String)); is(most, Number); is(told, results.Told(finding_indexed.Keys))
+		local any = {} --: is(any, List(property.Condition))
+		for i, word in ipairs(words) do any[i] = { is = "text has", name = property.names.title, text = word } end
+		local wanted = { { is = "any of", conditions = any } } --: is(wanted, List(property.Condition))
+		for _, what in ipairs({ "hidden", "ignored" }) do wanted[#wanted + 1] = { is = "not", condition = { is = "is so", name = name_of(what), is_so = true } } end
+		return index.list_keys(below, wanted, most, function(listed)
+			if listed.is ~= "done" then return told(listed) end
+			local keys = {} --: is(keys, List(String))
+			for i, key in ipairs(listed.value.keys) do keys[i] = key:sub(#below + 1) end
+			local all = { keys = keys, is_all = listed.value.is_all } --: is(all, finding_indexed.Keys)
+			told(results.done(all))
+		end)
+	end
+	--: is_function(find_names, { String, List(String), Number, results.Told(finding_indexed.Keys) }, { Running })
+	local function fetch(below, paths, told)
+		--: is(below, String); is(paths, List(String)); is(told, results.Told(List(Found)))
+		local keys = {} --: is(keys, List(String))
+		for i, path in ipairs(paths) do keys[i] = below .. path end
+		return index.find_several(keys, function(found)
+			if found.is ~= "done" then return told(found) end
+			local all = {} --: is(all, List(Found))
+			for _, key in ipairs(keys) do
+				local one = found.value.there[key]
+				local thing = one and one.thing
+				if thing then all[#all + 1] = thing end
+			end
+			told(results.done(from_there(below, all, is_seen)))
+		end)
+	end
+	--: is_function(fetch, { String, List(String), results.Told(List(Found)) }, { Running })
+
+	return { about = noted.about, find_names = find_names, fetch = fetch, find = find, list_unread = function(below, told)
 		if not index.state().is_whole then return results.later(tools, told, results.done(nil)) end
 		local steps = results.steps()
 		steps.now(index.list_left(MOST_UNREAD + 1, function(left)
