@@ -5,6 +5,8 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 ## Editing and cropping
 - **A cropped image keeps its location** when saved; the original goes to the trash. Taken: yes.
 - **Dropping a cropped, unsaved image onto a folder** moves the uncropped original. Taken: left as it is.
+- **An exact crop of a JPEG is usually saved as a PNG copy beside it,** because nothing is lost then. "Save" in place is only possible if the crop begins at one of the JPEG's blocks, or with Ctrl. The other way would be a JPEG of the same name that is encoded again, a little worse each time. Taken: PNG.
+- **A crop that stays a JPEG can have a few hidden pixels beyond its right and bottom edge** (up to 7, in the colors up to 15 or more). Taken: the app says so before it replaces the file. The other way would be a PNG copy here too.
 - **Edit begins with the crop tool.** Taken: yes, and the crop shows nothing until something is dragged.
 
 ## Windows
