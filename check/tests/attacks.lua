@@ -13858,4 +13858,379 @@ return f(1, { a = 1 })]] },
 local function read(signal) return signal.get() end
 local function second(many) return many.second end
 return read, second, (function(signal) return signal.get() end)]] },
+{ "94 both parameters, one each way", "passes", [[
+--: Animal = { name = String }
+--: Dog = { name = String, age = Number }
+--: extends(Dog, Animal)
+--: function Change(A, B) return { go = Method({ A }, { B }) } end
+local function f(x) return x end --: is_function(f, { Change(Animal, Dog) }, { Change(Dog, Animal) })
+return f
+]] },
+{ "94 both parameters, the wrong way", "refused", [[
+--: Animal = { name = String }
+--: Dog = { name = String, age = Number }
+--: extends(Dog, Animal)
+--: function Change(A, B) return { go = Method({ A }, { B }) } end
+local function f(x) return x end --: is_function(f, { Change(Dog, Animal) }, { Change(Animal, Dog) })
+return f
+]] },
+{ "94 a circle of types, 1", "refused", [[
+--: function A(T) return { x = Optional(B(T)) } end
+--: function B(T) return { y = Optional(A(List(T))) } end
+return 1
+]] },
+{ "94 a circle of types, 2", "refused", [[
+--: function B(T) return { y = Optional(A(List(T))) } end
+--: function A(T) return { x = Optional(B(T)) } end
+return 1
+]] },
+{ "94 a circle of types, 3", "refused", [[
+--: function A(T) return { x = Optional(B(T)) } end
+--: function B(T) return { y = Optional(C(T)) } end
+--: function C(T) return { z = Optional(A(List(T))) } end
+return 1
+]] },
+{ "94 a circle of types, 4", "refused", [[
+--: function C(T) return { z = Optional(A(List(T))) } end
+--: function B(T) return { y = Optional(C(T)) } end
+--: function A(T) return { x = Optional(B(T)) } end
+return 1
+]] },
+{ "94 a circle of types, 5", "refused", [[
+--: function A(T, U) return { x = Optional(A(U, List(T))) } end
+return 1
+]] },
+{ "94 a circle of types, 6", "passes", [[
+--: function A(T) return { x = Optional(B(A(T))) } end
+--: function B(T) return { y = T } end
+return 1
+]] },
+{ "94 a circle of types, 7", "refused", [[
+--: function A(T) return { x = Optional(B(A(T))) } end
+--: function B(T) return { y = Optional(A(T)) } end
+return 1
+]] },
+{ "94 a circle of types, 8", "passes", [[
+--: function A(T) return { x = Optional(B(List(T))) } end
+--: function B(T) return { y = Optional(B(T)) } end
+return 1
+]] },
+{ "94 a circle of types, 9", "passes", [[
+--: function A(T, U) return { x = Optional(A(U, T)) } end
+return 1
+]] },
+{ "94 a circle of types, 10", "passes", [[
+--: function A(T, U) return { x = Optional(A(T, List(T))) } end
+return 1
+]] },
+{ "94 a type that grows by what it extends", "refused", [[
+--: function P(T) return {} end
+--: function C(T) return {} end
+--: extends(C(T), P(C(List(T))))
+return 1
+]] },
+{ "94 a type that extends one of itself", "passes", [[
+--: function P(T) return {} end
+--: function C(T) return {} end
+--: extends(C(T), P(C(T)))
+local function f(x) return x end --: is_function(f, { C(Number) }, { P(C(Number)) })
+return f
+]] },
+{ "94 two ways up to one type", "passes", [[
+--: Animal = { name = String }
+--: Dog = { name = String, age = Number }
+--: extends(Dog, Animal)
+--: function Top(T) return { get = Method({}, { T }) } end
+--: function L(T) return { get = Method({}, { T }) } end
+--: function R(T) return { get = Method({}, { T }), more = Number } end
+--: function Low(T) return { get = Method({}, { T }), more = Number } end
+--: extends(L(T), Top(T))
+--: extends(R(T), Top(T))
+--: extends(Low(T), L(T)); extends(Low(T), R(T))
+local function f(x) return x end --: is_function(f, { Low(Dog) }, { Top(Animal) })
+local function g(x) return x end --: is_function(g, { Low(Dog) }, { R(Animal) })
+return f, g
+]] },
+{ "94 an extends that is only in a file that isn't used", "refused", { a = [[
+--: function P(T) return { v = T } end
+--: function C(T) return { v = T } end
+return {}
+]],
+b = [[
+local a = require("a")
+--: extends(a.C(T), a.P(T))
+return {}
+]],
+main = [[
+local a = require("a")
+local function f(x) return x end --: is_function(f, { a.C(Number) }, { a.P(Number) })
+return f
+]] } },
+{ "94 an extends in a file that is used", "passes", { a = [[
+--: function P(T) return { v = T } end
+--: function C(T) return { v = T } end
+return {}
+]],
+b = [[
+local a = require("a")
+--: extends(a.C(T), a.P(T))
+return {}
+]],
+main = [[
+local a = require("a")
+require("b")
+local function f(x) return x end --: is_function(f, { a.C(Number) }, { a.P(Number) })
+return f
+]] } },
+{ "94 extends with the letters swapped", "refused", [[
+--: function P(A, B) return { a = A, b = B } end
+--: function C(A, B) return { a = A, b = B } end
+--: extends(C(A, B), P(B, A))
+return 1
+]] },
+{ "94 extends with the letters in their order", "passes", [[
+--: function P(X, Y) return { a = Y, b = X } end
+--: function C(A, B) return { a = A, b = B } end
+--: extends(C(U, T), P(T, U))
+local function f(x) return x end --: is_function(f, { C(Number, String) }, { P(String, Number) })
+return f
+]] },
+{ "94 extends with the same letter twice", "refused", [[
+--: function P(X) return { a = X } end
+--: function C(A, B) return { a = A, b = B } end
+--: extends(C(T, T), P(T))
+return 1
+]] },
+{ "94 extends with a letter that only the second has", "refused", [[
+--: function P(X) return { n = Number } end
+--: function C(A) return { n = Number } end
+--: extends(C(T), P(U))
+return 1
+]] },
+{ "94 a letter in the extends of two types without parameters", "refused", [[
+--: P = { n = Number }
+--: C = { n = Number }
+--: extends(C, P(T))
+return 1
+]] },
+{ "94 a record in a record with a parameter", "refused", [[
+--: function S(T) return { a = { b = { c = T } }, n = { m = Number } } end
+local function f(x) return x.a.b.c + x.n.m end --: is_function(f, { S(Number) }, { Number })
+local function g(x) return x.a.b.c + 1 end --: is_function(g, { S(String) }, { Number })
+return f, g
+]] },
+{ "94 a record in a record with two parameters", "passes", [[
+--: function S(T, U) return { a = { t = T, u = { u = U, t = T } }, all = List({ u = U }), n = { m = Number } } end
+local function f(x) return x.a.t + #x.a.u.u + x.a.u.t + #x.all + x.n.m end --: is_function(f, { S(Number, String) }, { Number })
+local function g(x) return #x.a.t + x.a.u.u end --: is_function(g, { S(String, Number) }, { Number })
+return f({ a = { t = 1, u = { u = "a", t = 2 } }, all = { { u = "" } }, n = { m = 1 } }), g
+]] },
+{ "94 a record in the annotation of a function", "refused", [[
+local function f(x) return { v = x.v } end --: is_function(f, { { v = T } }, { { v = T } })
+local a = f({ v = 1 }).v + 1
+return a, f({ v = "a" }).v + 1
+]] },
+{ "94 a record in a type after one with a parameter", "refused", [[
+--: function S(T) return { a = { t = T }, b = { n = Number } } end
+--: Plain = { a = { n = Number }, s = S({ n = Number }) }
+local function f(x) return x.a.n + x.s.a.t.n + x.s.b.n end --: is_function(f, { Plain }, { Number })
+local function g(x) return x.s.a.t.m end --: is_function(g, { Plain }, { Number })
+return f, g
+]] },
+{ "94 T that was tested for nil stays T", "passes", [[
+local function f(x, y) if x == nil then return y end return x end --: is_function(f, { T, T }, { T })
+local function g(x) if x ~= nil then return x end return nil end --: is_function(g, { T }, { Optional(T) })
+local function h(x, s) if x == nil then return s end s[x] = true return s end --: is_function(h, { T, Set(T) }, { Set(T) })
+local function i(x, s) if not x then return s end s[x] = true return s end --: is_function(i, { T, Set(T) }, { Set(T) })
+return f(nil, 1), g(1), h(1, {}), i(2, {})
+]] },
+{ "94 T that is nil after a test isn't T without nil", "refused", [[
+local function h(x, s) if x == nil then s[x] = true end return s end --: is_function(h, { T, Set(T) }, { Set(T) })
+return h
+]] },
+{ "94 T where it was false or nil", "refused", [[
+local function h(x, s) if x then return s end s[x] = true return s end --: is_function(h, { T, Set(T) }, { Set(T) })
+return h(nil, {})
+]] },
+{ "94 T after a test for something else", "refused", [[
+local function h(x, s) if type(x) == "number" then return s end s[x] = true return s end --: is_function(h, { T, Set(T) }, { Set(T) })
+return h(nil, {})
+]] },
+{ "94 a result that is there may be left out only if it can be nil", "refused", [[
+local function h(x) if x == nil then return end return x end --: is_function(h, { T }, { T })
+return h
+]] },
+{ "94 a function in a table, with letters", "refused", [[
+local M = {}
+M.a = function(x) return { x } end --: is_function(M.a, { T }, { List(T) })
+function M.b(x) return { x } end --: is_function(M.b, { T }, { List(T) })
+local c
+c = function(x) return { x } end --: is_function(c, { T }, { List(T) })
+local d
+function d(x) return { x } end --: is_function(d, { T }, { List(T) })
+local n = 0
+for _, f in ipairs({ 1 }) do
+	n = n + (M.a(1)[1] or 0) + #(M.a("")[1] or "") + (M.b(1)[1] or 0) + #(M.b("")[1] or "")
+	n = n + (c(1)[1] or 0) + #(c("")[1] or "") + (d(1)[1] or 0) + #(d("")[1] or "") + f
+end
+return M.a("")[1] + 1
+]] },
+{ "94 a function in a table, with letters, used well", "passes", [[
+local M = {}
+M.a = function(x) return { x } end --: is_function(M.a, { T }, { List(T) })
+function M.b(x) return { x } end --: is_function(M.b, { T }, { List(T) })
+local c
+c = function(x) return { x } end --: is_function(c, { T }, { List(T) })
+local d
+function d(x) return { x } end --: is_function(d, { T }, { List(T) })
+return (M.a(1)[1] or 0) + #(M.a("")[1] or "") + (M.b(1)[1] or 0) + #(M.b("")[1] or "")
+	+ (c(1)[1] or 0) + #(c("")[1] or "") + (d(1)[1] or 0) + #(d("")[1] or "")
+]] },
+{ "94 a function of a table that is defined twice", "refused", [[
+local M = {}
+function M.a(x) return x end --: is_function(M.a, { T }, { T })
+function M.a(x) return x end --: is_function(M.a, { T }, { T })
+return M
+]] },
+{ "94 an annotation with letters before the function", "refused", [[
+local M = {}
+--: is_function(M.id, { T }, { T })
+function M.id(x) return x end
+return M.id(1) + #M.id("a")
+]] },
+{ "94 a function with letters in one with the same", "refused", [[
+local function f(x)
+	local function g(y) return y end --: is_function(g, { T }, { T })
+	return g(1)
+end
+--: is_function(f, { T }, { Number })
+return f("a")
+]] },
+{ "94 a function with letters of its own in one with others", "passes", [[
+local function f(x)
+	local function g(y) return y end --: is_function(g, { U }, { U })
+	return g(x), g(1)
+end
+--: is_function(f, { T }, { T, Number })
+local a, b = f("a")
+return a:upper(), b + 1
+]] },
+{ "94 assigned twice", "refused", [[
+local f = function(x) return x end
+f = function(x) return x end
+--: is_function(f, { T }, { T })
+return f(1)]] },
+{ "94 before", "refused", [[
+local M = {}
+--: is_function(M.id, { Number }, { T })
+function M.id(x) return x end
+return M.id(1)]] },
+{ "94 before local", "refused", [[
+--: is_function(id, { T }, { T })
+local function id(x) return x end
+return id(1)]] },
+{ "94 a OneOf with itself for a certain type in it", "refused", [[
+--: function Rose(T) return OneOf({ k = "a", v = T }, { k = "b", n = Rose(Number) }) end
+local function f(x) --: is(x, Rose(String))
+	if x.k == "b" then
+		local n = x.n
+		if n.k == "a" then return n.v + 1 end
+		return 0
+	end
+	return x.v + 1
+end
+return f]] },
+{ "94 a OneOf with itself for a certain type in it, used well", "passes", [[
+--: function Rose(T) return OneOf({ k = "a", v = T }, { k = "b", n = Rose(Number) }) end
+local function f(x) --: is(x, Rose(String))
+	if x.k == "b" then
+		local n = x.n
+		if n.k == "a" then return n.v + 1 end
+		return 0
+	end
+	return #x.v
+end
+return f({ k = "b", n = { k = "a", v = 1 } }) + f({ k = "a", v = "" })]] },
+{ "94 a function with itself for a certain type in it", "passes", [[
+--: function Then(T) return Function({ T }, { Optional(Then(Number)) }) end
+local function f(g) --: is(g, Then(String))
+	local h = g("a")
+	return h and h(1)
+end
+return f]] },
+{ "94 a function with itself for a certain type in it, used badly", "refused", [[
+--: function Then(T) return Function({ T }, { Optional(Then(Number)) }) end
+local function f(g) --: is(g, Then(String))
+	local h = g("a")
+	return h and h("a")
+end
+return f]] },
+{ "94 one that is kept outside and given back", "refused", [[
+--: function Cell(T) return { all = List(T) } end
+local function empty() return { all = {} } end --: is_function(empty, {}, { Cell(T) })
+local kept = { c = empty() }
+local function set()
+	local c = empty()
+	kept.c = c
+	return c
+end
+set().all[1] = 1
+return (kept.c.all[1] or "a"):upper()]] },
+{ "94 what reads one is kept outside", "refused", [[
+--: function Cell(T) return { all = List(T) } end
+--: function Reader(T) return { get = Method({}, { Optional(T) }) } end
+local function empty() return { all = {} } end --: is_function(empty, {}, { Cell(T) })
+local function reader(cell)
+	error("none of " .. #cell.all)
+end
+--: is_function(reader, { Cell(T) }, { Reader(T) })
+local kept = { r = reader(empty()) }
+local function set()
+	local c = empty()
+	kept.r = reader(c)
+	return c
+end
+set().all[1] = 1
+return (kept.r:get() or "a"):upper()]] },
+{ "94 what writes one is kept outside", "refused", [[
+--: function Cell(T) return { all = List(T) } end
+--: function Writer(T) return { put = Method({ T }, {}) } end
+local function empty() return { all = {} } end --: is_function(empty, {}, { Cell(T) })
+local function writer(cell)
+	error("none of " .. #cell.all)
+end
+--: is_function(writer, { Cell(T) }, { Writer(T) })
+local kept = { w = writer(empty()) }
+local function set()
+	local c = empty()
+	kept.w = writer(c)
+	return c
+end
+local c = set()
+kept.w:put(1)
+return (c.all[1] or "a"):upper()]] },
+{ "94 letters in a function without an annotation of its own", "passes", [[
+--: function Cell(T) return { all = List(T) } end
+local function copy(x) --: is(x, Cell(T))
+	local new = { all = x.all } --: is(new, Cell(T))
+	return new
+end
+local function first(c) return c.all[1] end --: is_function(first, { Cell(Number) }, { Optional(Number) })
+local function text(c) return c.all[1] end --: is_function(text, { Cell(String) }, { Optional(String) })
+return first(copy({ all = { 1 } })), text(copy({ all = { "" } }))]] },
+{ "94 letters in a function without an annotation of its own, used badly", "refused", [[
+--: function Cell(T) return { all = List(T) } end
+local function copy(x) --: is(x, Cell(T))
+	local new = { all = x.all } --: is(new, Cell(T))
+	return new
+end
+local function first(c) return c.all[1] end --: is_function(first, { Cell(Number) }, { Optional(Number) })
+return first(copy({ all = { "a" } }))]] },
+{ "94 what isn't a declaration of a type with parameters, 1", "refused", "--: function A(T) return { a = T }, { b = T } end\nreturn 1" },
+{ "94 what isn't a declaration of a type with parameters, 2", "refused", "--: function A(T, ...) return { a = T } end\nreturn 1" },
+{ "94 what isn't a declaration of a type with parameters, 3", "refused", "local M = {}\n--: function M:a(T) return { a = T } end\nreturn M" },
+{ "94 what isn't a declaration of a type with parameters, 4", "refused", "--: function A(T) return end\nreturn 1" },
+{ "94 what isn't a declaration of a type with parameters, 5", "refused", "--: function A(T) if T then end end\nreturn 1" },
+{ "94 what isn't a declaration of a type, 1", "refused", "--: Aa, Bb = { n = Number }\nreturn 1" },
+{ "94 what isn't a declaration of a type, 2", "refused", "--: Aa = { n = Number }, { n = Number }\nreturn 1" },
 }

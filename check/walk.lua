@@ -28,6 +28,7 @@ return function(state, types, annotations, library)
 	local TRUTHY, IS_NIL = { kind = "truthy" }, { kind = "nil" }
 	-- Instead of a type in `old`: the local wasn't there before.
 	local NONE = {}
+	local ALL = setmetatable({}, { __index = function() return true end })
 	-- MMDEF in lj_obj.h of LuaJIT, and what its library looks up by name.
 	local METAMETHODS = {}
 	for name in ([[index newindex gc mode eq len lt le concat call add sub mul div mod pow unm metatable tostring new
@@ -1369,6 +1370,15 @@ return function(state, types, annotations, library)
 			end
 		end
 
+		-- Whether what an annotation is about is declared, and set if it is a field of a table that this file makes.
+		local function is_there(node)
+			local object = node.type == "Index" and node.object.type == "Name" and env[declarations[node.object]]
+			if object and object.kind == "table" and object.open and constant_key(node) ~= nil then
+				return object.fields[constant_key(node)] ~= nil
+			end
+			return node.type ~= "Name" or declarations[node] ~= nil
+		end
+
 		-- Statements ------------------------------------------------------------------------------------------------------
 
 		-- value?: the node that the type is of, so that an error can say where a nil comes from; nil for `local x`
@@ -2060,7 +2070,8 @@ return function(state, types, annotations, library)
 				local kind = statement.type
 				local call_node = kind == "CallStatement" and statement.call
 				local name = call_node and call_node.callee and call_node.callee.name
-				letters.refused = nil
+				-- Where there is no function yet, that is the mistake, and not its letters.
+				letters.refused = name == "is_function" and #call_node.args == 3 and not is_there(call_node.args[1]) and ALL or nil
 				local of, type = stated_type(statement)
 				if of then
 					if kept then

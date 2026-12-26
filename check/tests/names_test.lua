@@ -130,7 +130,7 @@ for _, case in ipairs({
 	-- Types that annotations declare.
 	{ "--: A = { b = B }\n--: B = OneOf(A)", { "OneOf", undeclared } }, { "--: A = {}\nA()", { "A", undeclared } },
 	{ "--: A = {}\nlocal x --: A = {}", { "A", "the type 'A' is declared twice" } },
-	{ "--: A, B = {}, {}", { "A", undeclared }, { "B", undeclared } }, { "A = {} --: is(1, Ab)", { "A", undeclared },
+	{ "--: Aa, Bb = {}, {}", { "Aa", undeclared }, { "Bb", undeclared } }, { "A = {} --: is(1, Ab)", { "A", undeclared },
 		{ "Ab", undeclared } },
 	{ "local a = b --: a = c", { "b", undeclared }, { "c", undeclared } },
 	-- What only annotations declare.

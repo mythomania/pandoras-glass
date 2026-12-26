@@ -232,7 +232,8 @@ local function errors(source_of)
 
 	-- How to say in this file that the one type is also the other, if it has all of the fields; or nil.
 	local function extension(lhs, rhs, file)
-		if not (lhs.name and rhs.name and lhs.file and rhs.file and rhs.declared) or lhs.kind ~= "table" then
+		if not (lhs.name and rhs.name and lhs.file and rhs.file and rhs.declared) or lhs.kind ~= "table"
+			or lhs.args and lhs.constructor == rhs.constructor then
 			return nil
 		end
 		for _, key in ipairs(rhs.order) do

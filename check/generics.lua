@@ -277,8 +277,16 @@ return function(state, types)
 				end
 				return either
 			end
-			for index = 1, #one.params do
-				found[one][index] = {}
+			-- One that isn't used, as in `function Id(T) return { number = Number } end`, only tells types apart. It is as if it
+			-- came out.
+			local is_used = {}
+			each_field(one, function(type)
+				params_in(type, function(param)
+					is_used[param] = true
+				end)
+			end)
+			for index, param in ipairs(one.params) do
+				found[one][index] = { out = not is_used[param] or nil }
 			end
 			each_field(one, function(type)
 				each_use(type, function(use)
@@ -322,25 +330,18 @@ return function(state, types)
 			each_field(one, walk)
 		end
 		repeat
-			repeat
-				has_changed = false
-				-- What the others are made of comes later in the list.
-				for index = #all, 1, -1 do
-					look(all[index])
-				end
-			until not has_changed
-			-- One that isn't used, as in `function Id(T) return { number = Number } end`, only tells types apart. It is as if it
-			-- came out.
-			for _, one in ipairs(all) do
-				for _, uses in ipairs(found[one]) do
-					if not has_changed and not uses.out and not uses["in"] then
-						uses.out, has_changed = true, true
-					end
-				end
+			has_changed = false
+			-- What the others are made of comes later in the list.
+			for index = #all, 1, -1 do
+				look(all[index])
 			end
 		until not has_changed
-		for one, uses in pairs(found) do
-			one.uses = uses
+		for one, all_uses in pairs(found) do
+			-- One that is only handed around in a circle isn't used either.
+			for _, uses in ipairs(all_uses) do
+				uses.out = uses.out or not uses["in"]
+			end
+			one.uses = all_uses
 		end
 		return constructor.uses
 	end

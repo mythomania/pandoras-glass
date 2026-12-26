@@ -35,6 +35,9 @@ local CASES = {
 	{ "Function({ List({ id = String }) }, {})", "without a name of its own" },
 	{ "Function({ Outer }, {})", nil, "Outer = { is = OneOf(\"a\", \"b\"), n = Optional(Number), inside = List(Outer) }" },
 	{ "Function({ Point }, {})", "fixed places", "Point = { Number, Number }" },
+	{ "Function({ String }, { Got(Song) })", nil, "Song = { id = String }\n--: function Got(T) return OneOf({ is = \"here\", of = Many(T) }, "
+		.. WAITS .. ") end\n--: function Many(T) return { all = List(T), next = Optional(Many(T)) } end" },
+	{ "Function({ Many(Function({}, {})) }, {})", "a function", "function Many(T) return { all = List(T) } end" },
 	{ "String", "neither a function nor a record" },
 }
 

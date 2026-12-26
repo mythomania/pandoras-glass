@@ -405,7 +405,49 @@ local function program(random)
 	return table.concat(lines, "\n") .. "\nreturn 1"
 end
 
+-- What each does with its parameter: "out" can be used as one of a parent, "in" the other way around, "both" as neither.
+-- They can use each other.
+local WAYS = {
+	{ "Reader(T) return { get = Method({}, { T }) }", "out" },
+	{ "Sink(T) return { put = Method({ T }, {}) }", "in" },
+	{ "Cell(T) return { get = Method({}, { T }), put = Method({ T }, {}) }", "both" },
+	{ "Box(T) return { value = T }", "both" },
+	{ "Read(T) return { inner = Method({}, { Reader(T) }) }", "out" },
+	{ "Source(T) return { inner = Method({}, { Sink(T) }) }", "in" },
+	{ "Take(T) return { inner = Method({ Reader(T) }, {}) }", "in" },
+	{ "Flip(T) return { inner = Method({ Sink(T) }, {}) }", "out" },
+	{ "Holds(T) return { inner = Method({}, { Box(T) }) }", "both" },
+	{ "Call(T) return Function({ Sink(T) }, {})", "out" },
+	{ "Later(T) return { inner = Method({ Call(T) }, {}) }", "in" },
+	{ "Maybe(T) return { inner = Method({}, { Optional(Reader(T)) }) }", "out" },
+	{ "Many(T) return { inner = Method({}, { List(T) }) }", "both" },
+	{ "Loop(T) return { value = Method({}, { T }), rest = Method({}, { Optional(Loop(T)) }) }", "out" },
+	{ "Turn(T) return { next = Method({ Turn(T) }, {}), value = Method({}, { T }) }", "both" },
+	{ "Ways(T) return OneOf({ k = \"a\", of = Method({}, { T }) }, { k = \"b\" })", "out" },
+	{ "Mark(T) return { n = Number }", "out" },
+	{ "Marked(T) return { mark = Method({ Mark(T) }, {}) }", "in" },
+	{ "Handed(T) return { next = Method({}, { Handed(T) }) }", "out" },
+}
+
 local failures, accepted = 0, 0
+local declared = "--: Animal = { name = String }\n--: Dog = { name = String, age = Number }\n--: extends(Dog, Animal)\n"
+for _, way in ipairs(WAYS) do
+	declared = declared .. "--: function " .. way[1] .. " end\n"
+end
+for _, way in ipairs(WAYS) do
+	local name = way[1]:match("^%a+")
+	for _, from in ipairs({ "Dog", "Animal" }) do
+		local to = from == "Dog" and "Animal" or "Dog"
+		local source = declared .. ("local function f(x) return x end --: is_function(f, { %s(%s) }, { %s(%s) })\nreturn f"):format(name,
+			from, name, to)
+		local outcome = run({ main = source })
+		if outcome.broken or (#outcome.errors == 0) ~= (way[2] == (from == "Dog" and "out" or "in")) then
+			failures = failures + 1
+			outside.print(("%s(%s) as %s(%s): %s"):format(name, from, name, to, outcome.broken or outcome.text))
+		end
+	end
+end
+
 for index = 0, count - 1 do
 	local source = program(outside.random(seed + index))
 	local outcome = run({ main = source })

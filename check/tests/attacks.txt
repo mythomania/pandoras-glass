@@ -5169,3 +5169,106 @@ m2.lua:14: 'p100' is not declared
    help: write --: is(many, Many(A, B))
 6: parameter 'signal' needs a type
    help: write --: is(signal, Signal(...))
+== 94 both parameters, the wrong way
+5: 'f' returns Change(Dog, Animal), but it has to return Change(Animal, Dog)
+== 94 a circle of types, 1
+1: 'A' contains itself with a larger type each time, as A(List(T))
+   help: use it in itself only with its own parameters
+== 94 a circle of types, 2
+1: 'B' contains itself with a larger type each time, as A(List(T))
+   help: use it in itself only with its own parameters
+== 94 a circle of types, 3
+1: 'A' contains itself with a larger type each time, as A(List(T))
+   help: use it in itself only with its own parameters
+== 94 a circle of types, 4
+1: 'C' contains itself with a larger type each time, as A(List(T))
+   help: use it in itself only with its own parameters
+== 94 a circle of types, 5
+1: 'A' contains itself with a larger type each time, as A(U, List(T))
+   help: use it in itself only with its own parameters
+== 94 a circle of types, 7
+1: 'A' contains itself with a larger type each time, as B(A(T))
+   help: use it in itself only with its own parameters
+== 94 a type that grows by what it extends
+3: 'C' contains itself with a larger type each time, as C(List(T))
+   help: use it in itself only with its own parameters
+== 94 an extends that is only in a file that isn't used
+2: 'f' returns C(Number), but it has to return P(Number)
+   help: if the one may be used as the other, write --: extends(a.C(T), a.P(T))
+== 94 extends with the letters swapped
+3: field 'a' of C(A, B) is A, but P(B, A) has B there
+== 94 extends with the same letter twice
+3: 'extends' needs a letter for each type in C(T, T), and each only once
+   help: write it for any type, as in extends(Setting(T), Signal(T))
+== 94 extends with a letter that only the second has
+3: 'U' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+== 94 a letter in the extends of two types without parameters
+3: 'P' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 94 a record in a record with a parameter
+3: '+' needs Number, but 'x.a.b.c' is String
+== 94 a record in the annotation of a function
+3: '+' needs Number, but 'f({ v = "a" }).v' is String
+== 94 a record in a type after one with a parameter
+4: no field 'm' on type record
+== 94 T that is nil after a test isn't T without nil
+1: the key 'x' is possibly nil
+   help: test it first, as in: if x then
+== 94 T where it was false or nil
+1: the key 'x' is possibly nil
+   help: test it first, as in: if x then
+== 94 T after a test for something else
+1: the key 'x' is possibly nil
+   help: test it first, as in: if x then
+== 94 a result that is there may be left out only if it can be nil
+1: 'h' may return nothing, but it has to return 1
+   help: write return nil where it returns nothing, also at its end
+== 94 a function in a table, with letters
+13: '+' needs Number, but 'M.a("")[1]' is String
+== 94 a function of a table that is defined twice
+3: 'M.a' is defined multiple times
+== 94 an annotation with letters before the function
+2: 'M.id' is used before its definition
+4: '#' needs String or List, but 'M.id("a")' is Number
+4: bad argument #1 to 'M.id' (Number expected, got String)
+== 94 a function with letters in one with the same
+3: bad argument #1 to 'g' (T expected, got Number)
+   help: whoever calls the function decides what T is, so only what it got as T fits
+== 94 assigned twice
+3: 'T' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+== 94 before
+2: 'M.id' is used before its definition
+== 94 before local
+1: 'is' needs a local or a field, as in is(song, Song)
+== 94 a OneOf with itself for a certain type in it
+8: '+' needs Number, but 'x.v' is String
+== 94 a function with itself for a certain type in it, used badly
+4: bad argument #1 to 'h' (Number expected, got String)
+== 94 one that is kept outside and given back
+10: cannot call 'upper' on '(kept.c.all[1] or "a")' (Number): it needs String
+== 94 what reads one is kept outside
+15: cannot call 'upper' on '(kept.r:get() or "a")' (Number): it needs String
+== 94 what writes one is kept outside
+16: cannot call 'upper' on '(c.all[1] or "a")' (Number): it needs String
+== 94 letters in a function without an annotation of its own, used badly
+7: bad argument #1 to 'first' (Cell(Number) expected, got Cell(String))
+== 94 what isn't a declaration of a type with parameters, 1
+1: a type with parameters is a function that only returns a type
+   help: write it as in function A(T) return { value = T } end
+== 94 what isn't a declaration of a type with parameters, 2
+1: a type with parameters is a function that only returns a type
+   help: write it as in function A(T) return { value = T } end
+== 94 what isn't a declaration of a type with parameters, 3
+2: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+== 94 what isn't a declaration of a type with parameters, 4
+1: a type with parameters is a function that only returns a type
+   help: write it as in function A(T) return { value = T } end
+== 94 what isn't a declaration of a type with parameters, 5
+1: a type with parameters is a function that only returns a type
+   help: write it as in function A(T) return { value = T } end
+== 94 what isn't a declaration of a type, 1
+1: an annotation can be Song = { name = String }, is(song, Song), is_function(f, { String }, { Number }) or extends(Dog, Animal)
+== 94 what isn't a declaration of a type, 2
+1: 'Aa' can only be declared as a table or OneOf, as in Aa = { x = Number }

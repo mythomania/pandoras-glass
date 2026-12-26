@@ -204,7 +204,8 @@ main.lua:2:9: error: 'thing' can be of any type here, so it has no field 'name'
   help: write a type with this field instead of T
 ```
 
-`T` can also be `nil`. So `thing` can only be a key in a table once `thing ~= nil` was tested.
+`T` can also be `nil`. So `thing` can only be a key in a table once it was tested, as in `if thing ~= nil`. Other tests
+tell nothing of it: `type(thing) == "string"` doesn't make it a String.
 
 A function with a `T` is defined once and not assigned again. A function that is written as a value, as in
 `f(function(x) ... end)`, can use the `T` of the function around it, but have none of its own.
@@ -589,8 +590,8 @@ an identity, or tests; and nobody has proven the combination of the rules above.
 - `attack_test`: programs written to get past the checker, and good ones that are easily refused. The errors that they
   should have are in `attacks.txt`, as a program can also be refused for a wrong reason
 - `known_test`, `messages_test`, `document_test`: programs with a known outcome or message
-- `random_test`, `fields_test`, `routes_test`, `instances_test`: random programs. Those that are accepted run, and may not use a value of
-  the wrong kind; planted mistakes have to be found
+- `random_test`, `fields_test`, `routes_test`, `instances_test`, `parameters_test`: random programs. Those that are
+  accepted run, and may not use a value of the wrong kind; planted mistakes have to be found
 - `variants_test`: the programs of the first two with random changes
 - `facts_test`: what `facts.lua` tells the compiler to JavaScript about a file
 - `patterns_test`: all short formats and patterns, compared with what LuaJIT makes of them
@@ -602,7 +603,8 @@ an identity, or tests; and nobody has proven the combination of the rules above.
 - `mistakes`: plants mistakes in the checker, such as a condition that always holds or a type swapped with another, and
   prints those that none of these tests notices. `mistakes all` plants every one, `unnoticed.txt` has those
   that no test notices. For 636 of them that isn't explained: a search through many random programs found none that tells
-  them from the right checker, which doesn't prove that there is none
+  them from the right checker, which doesn't prove that there is none. 156 more, in what types with parameters need, were
+  only tried with the tests
 - `order_test`: moving definitions changes nothing
 - `alone_test`: random files that use one module have the same errors alone, together, and in another order
 - `hostile_test`, `growth_test`, `deep_test`: the checker ends soon, also for programs made to prevent it

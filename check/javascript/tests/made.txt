@@ -3204,3 +3204,128 @@ export function list() {
 export function record() {
 	return { a: 1 };
 }
+== Module
+--: function Listener(T) return Function({ T }, {}) end
+--: function Signal(T) return { get = Function({}, { T }), changed = Function({ Listener(T) }, {}) } end
+--: function Tree(T) return { value = T, children = List(Tree(T)) } end
+--: function Result(T) return OneOf({ is = "ok", value = T }, { is = "no", why = String }) end
+--: Wave = { height = Signal(Number), under = Optional(Result(Tree(String))) }
+local M = {}
+-- Hears what it is and what it becomes.
+function M.follow(signal, listener)
+	listener(signal.get())
+	signal.changed(listener)
+end
+--: is_function(M.follow, { Signal(T), Listener(T) }, {})
+function M.map(tree, change) --: is(tree, Tree(T)); is(change, Function({ T }, { U }))
+	local children = {} --: is(children, List(Tree(U)))
+	for _, child in ipairs(tree.children) do
+		children[#children + 1] = M.map(child, change)
+	end
+	return { value = change(tree.value), children = children }
+end
+--: is_function(M.map, { Tree(T), Function({ T }, { U }) }, { Tree(U) })
+function M.unwrap(result, default)
+	if result.is == "ok" then return result.value end
+	local function otherwise() return default end
+	return otherwise()
+end
+--: is_function(M.unwrap, { Result(T), T }, { T })
+function M.known(first, second)
+	local all = {} --: is(all, List(K))
+	if first ~= nil then all[#all + 1] = first end
+	if second ~= nil then table.insert(all, second) end
+	return all
+end
+--: is_function(M.known, { K, K }, { List(K) })
+function M.top(wave) return wave.height.get() end --: is_function(M.top, { Wave }, { Number })
+return M
+== JavaScript
+/**
+ * @template T
+ * @typedef {(t: T) => void} Listener
+ */
+
+/**
+ * @template T
+ * @typedef {object} Signal
+ * @property {() => T} get
+ * @property {(f: (t: T) => void) => void} changed
+ */
+
+/**
+ * @template T
+ * @typedef {object} Tree
+ * @property {T} value
+ * @property {Tree<T>[]} children
+ */
+
+/**
+ * @template T
+ * @typedef {{ is: "ok", value: T } | { is: "no", why: string }} Result
+ */
+
+/**
+ * @typedef {object} Wave
+ * @property {Signal<number>} height
+ * @property {Result<Tree<string>> | undefined} [under]
+ */
+
+/**
+ * Hears what it is and what it becomes.
+ * @template T
+ * @param {Signal<T>} signal
+ * @param {(t: T) => void} listener
+ */
+export function follow(signal, listener) {
+	listener(signal.get());
+	signal.changed(listener);
+}
+
+/**
+ * @template T, U
+ * @param {Tree<T>} tree
+ * @param {(t: T) => U} change
+ * @returns {Tree<U>}
+ */
+export function map(tree, change) {
+	/** @type {Tree<U>[]} */
+	const children = [];
+	for (const child of tree.children) children.push(map(child, change));
+	return { value: change(tree.value), children };
+}
+
+/**
+ * @template T
+ * @param {Result<T>} result
+ * @param {T} default_
+ * @returns {T}
+ */
+export function unwrap(result, default_) {
+	if (result.is === "ok") return result.value;
+	/** @returns {T} */
+	const otherwise = () => default_;
+	return otherwise();
+}
+
+/**
+ * @template K
+ * @param {K} first
+ * @param {K} second
+ * @returns {K[]}
+ */
+export function known(first, second) {
+	/** @type {K[]} */
+	const all = [];
+	if (first !== undefined) all.push(first);
+	if (second !== undefined) all.push(second);
+	return all;
+}
+
+/**
+ * @param {Wave} wave
+ * @returns {number}
+ */
+export function top(wave) {
+	return wave.height.get();
+}
