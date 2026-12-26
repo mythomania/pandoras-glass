@@ -3,6 +3,8 @@
 --
 --   timer.new() -> timers; get the one of a UI from ui.kept
 --   timers:after(ms, f) -> timer: runs f once, this long after the next call of run
+--   timers:at(time, f) -> timer: runs f once at this time of the clock of run, or with the next call of run if that has passed
+--   timers.now: the time that run was last called with, 0 before that. Inside f, it's the current time
 --   timers:stop(timer): cancels it
 --   timers:run(now) -> the time in ms after which it has to be called again, or nil. now: ms of any clock; only differences matter.
 --     Has to be called after each event, and after the returned time. Timers run in the order in which they were due
@@ -10,8 +12,8 @@ local M = {}
 
 local floor, max = math.floor, math.max
 
--- at: when it's due. place: its index in `waiting`, 0 if it isn't in there. order: if two are due at the same time, the one created first runs first
---: Timer = { ms = Number, at = Number, order = Number, place = Number, is_over = Boolean, run = Function({}, {}) }
+-- due: when it was told to run, nil: ms after the next call of run. at: when it's due. place: its index in `waiting`, 0 if it isn't in there. order: if two are due at the same time, the one created first runs first
+--: Timer = { ms = Number, due = Optional(Number), at = Number, order = Number, place = Number, is_over = Boolean, run = Function({}, {}) }
 
 local Timers = {}
 Timers.__index = Timers
@@ -21,7 +23,7 @@ Timers.__index = Timers
 function M.new()
 	local waiting, new = {}, {}
 	--: is(waiting, Map(Number, Timer)); is(new, List(Timer))
-	return setmetatable({ waiting = waiting, count = 0, new = new, made = 0 }, Timers)
+	return setmetatable({ waiting = waiting, count = 0, new = new, made = 0, now = 0 }, Timers)
 end
 
 local function is_before(a, b)
@@ -59,16 +61,21 @@ local function take_out(self, timer)
 end
 --: is_function(take_out, { Timers, Timer }, {})
 
-function Timers:after(ms, f)
-	--: is(ms, Number)
-	--: is(f, Function({}, {}))
+local function add(self, ms, due, f)
+	--: is(self, Timers); is(ms, Number); is(due, Optional(Number)); is(f, Function({}, {}))
 	self.made = self.made + 1
-	local timer = { ms = ms, at = 0, order = self.made, place = 0, is_over = false, run = f }
+	local timer = { ms = ms, due = due, at = 0, order = self.made, place = 0, is_over = false, run = f }
 	--: is(timer, Timer)
 	self.new[#self.new + 1] = timer
 	return timer
 end
+--: is_function(add, { Timers, Number, Optional(Number), Function({}, {}) }, { Timer })
+
+function Timers:after(ms, f) return add(self, ms, nil, f) end
 --: is_function(Timers.after, { Timers, Number, Function({}, {}) }, { Timer })
+
+function Timers:at(time, f) return add(self, 0, time, f) end
+--: is_function(Timers.at, { Timers, Number, Function({}, {}) }, { Timer })
 
 function Timers:stop(timer)
 	--: is(timer, Timer)
@@ -83,7 +90,7 @@ local function begin_new(self, now)
 	self.new = none
 	for _, timer in ipairs(new) do
 		if not timer.is_over then
-			timer.at = now + timer.ms
+			timer.at = timer.due or now + timer.ms
 			self.count = self.count + 1
 			settle(self.waiting, timer, self.count)
 		end
@@ -92,6 +99,7 @@ end
 
 function Timers:run(now)
 	--: is(now, Number)
+	self.now = now
 	begin_new(self, now)
 	local due, waiting = {}, self.waiting
 	--: is(due, List(Timer))

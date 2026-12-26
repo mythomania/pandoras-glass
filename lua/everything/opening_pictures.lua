@@ -52,9 +52,29 @@ return function(o)
 			--: is(part, Optional(pictures.Part))
 			local source = part and croppeds.new(picture, part) or picture --: is(source, larges.Source)
 			local large = larges.new(source, timers)
-			local solid = picture.has_alpha and picture.count > 1 and solids.new(source, told) or nil --: is(solid, Optional(solids.Solid))
-			local new = { large = large, solid = solid and { is_known = function() return solid.is_known end, rects = function(x, y, scale, leeway, w, h) return solid:rects(x, y, scale, leeway, w, h) end } or nil, stop = function()
+			local solid, own, opening = nil, nil, nil --: is(solid, Optional(solids.Solid)); is(own, Optional(pictures.Picture)); is(opening, Optional(pictures.Request))
+			local has_solid = picture.has_alpha and picture.count > 1
+			local function close()
+				local one = own
+				own = nil
+				if one then one:close() end
+			end
+			-- It reads all pictures in a process of its own. A process only decodes forward, so with one for both, each would have the other start again from the first picture.
+			if has_solid then
+				opening = o.open({ bytes = bytes }, function(new)
+					opening, own = nil, new
+					if not new then return end
+					local its = part and croppeds.new(new, part) or new --: is(its, larges.Source)
+					solid = solids.new(its, function()
+						close()
+						told()
+					end)
+				end)
+			end
+			local new = { large = large, solid = has_solid and { is_known = function() return solid ~= nil and solid.is_known end, rects = function(x, y, scale, leeway, w, h) return solid and solid:rects(x, y, scale, leeway, w, h) end } or nil, stop = function()
+				if opening then opening:cancel() end
 				if solid then solid:stop() end
+				close()
 				large:stop()
 			end } --: is(new, views.Showing)
 			return new

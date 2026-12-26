@@ -32,7 +32,7 @@ local popups = require("window.popup")
 
 local M = {}
 
-local floor, max, min = math.floor, math.max, math.min
+local abs, floor, max, min = math.abs, math.floor, math.max, math.min
 
 local LEAST, MOST = 1 / 64, 32
 -- The zoom factor per key press.
@@ -138,6 +138,8 @@ end
 local function within_room(self, zooming, room)
 	--: is(self, Plane); is(zooming, Zooming); is(room, popups.Rect)
 	local scale, own = self.shown or 1, self.room
+	-- What is shown fits a window of whole pixels. Without the scale that was asked for, zooming in and out again would make it a little smaller each time.
+	if abs(self.scale - scale) * min(self.w, self.h) <= 1 then scale = self.scale end
 	local new = zooming.fits and min(1, room.w / self.w, room.h / self.h) or max(LEAST, min(MOST, scale * zooming.factor))
 	local by, wide, high = new / scale, self.w * new, self.h * new
 	local x, w, left = along(zooming.x or own.w / 2, self.left, by, wide, own.w, self.w * scale, room.x, room.x + room.w, not zooming.fits)
@@ -172,12 +174,19 @@ function Plane:zoom_window(frame)
 			-- It didn't get the requested size, or it hasn't changed.
 			self.next = nil
 			self:in_place(zooming)
+			self:zoom_again()
 		end)
 		return box
 	end, function()
 		local zooming = taken()
 		if zooming then self:in_place(zooming) end
 	end)
+end
+
+-- For what was asked for while it waited for the window.
+function Plane:zoom_again()
+	local frame = self.frame
+	if frame and self.zooming and not self.next and not self.is_asked then self:zoom_window(frame) end
 end
 
 function Plane:by(factor, x, y)
@@ -550,7 +559,7 @@ function Plane:put(w, h, room, rtl, x, y)
 		self.pans = pans
 		self.changes:wrote("pans")
 	end
-	if has_come and frame and self.zooming and not self.next and not self.is_asked then frame.after(0, function() if self.zooming and not self.next and not self.is_asked then self:zoom_window(frame) end end) end
+	if has_come and frame and self.zooming then frame.after(0, function() self:zoom_again() end) end
 	return self.left, self.top, x
 end
 
