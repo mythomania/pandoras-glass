@@ -2,8 +2,9 @@
 -- how often each comes and in which component comes from the grammars in the RFCs, as data/net/icalendar.abnf and data/net/vcard.abnf have them.
 --
 --   content_lines.read(text) -> a Format, from either of these files
---   content_lines.parse(format, text) -> values, notes. A list, one for each "VCALENDAR" or "VCARD" in it. notes: what isn't as the grammar says
---   content_lines.write(format, value) -> text
+--   content_lines.parse(format, text) -> values, notes, names. A list, one for each "VCALENDAR" or "VCARD" in it. notes: what isn't as the grammar says.
+--     names: which component each of the values is, as some hand around a lone "VEVENT"
+--   content_lines.write(format, value, name) -> text. name: which component it is, or nil for the outermost
 --   Format: names: its Types (net.types), by the names of the components. top: which component is the outermost
 --
 -- A component is a record. Its properties are fields under their own names, { value, parameters }, and a list of these if there can be several; the
@@ -308,8 +309,8 @@ end
 function M.parse(format, text)
 	--: is(format, Format)
 	--: is(text, String)
-	local notes, whole = {}, {}
-	--: is(notes, List(String)); is(whole, List(Json))
+	local notes, whole, called = {}, {}, {}
+	--: is(notes, List(String)); is(whole, List(Json)); is(called, List(String))
 	--: Open = { name = String, fields = Fields }
 	local stack = {}
 	--: is(stack, List(Open))
@@ -372,7 +373,7 @@ function M.parse(format, text)
 			table.remove(stack)
 			local own, around = { is = "object", fields = open.fields }, stack[#stack]
 			--: is(own, Json)
-			if around then put(around, open.name, own, true) else whole[#whole + 1] = own end
+			if around then put(around, open.name, own, true) else whole[#whole + 1], called[#called + 1] = own, open.name end
 		elseif not open then note(name .. " outside of everything")
 		else
 			local property, component = format.properties[name], format.components[open.name]
@@ -386,13 +387,14 @@ function M.parse(format, text)
 		end
 	end
 	for _, one in ipairs(stack) do note(one.name .. " doesn't end") end
-	return whole, notes
+	return whole, notes, called
 end
---: is_function(M.parse, { Format, String }, { List(Json), List(String) })
+--: is_function(M.parse, { Format, String }, { List(Json), List(String), List(String) })
 
-function M.write(format, value)
+function M.write(format, value, name)
 	--: is(format, Format)
 	--: is(value, Json)
+	--: is(name, Optional(String))
 	local lines = {}
 	--: is(lines, List(String))
 	local function add(line)
@@ -476,9 +478,9 @@ function M.write(format, value)
 		add("END:" .. name)
 	end
 	--: is_function(component, { String, Fields }, {})
-	component(format.top, schema.fields(value) or NONE)
+	component(name or format.top, schema.fields(value) or NONE)
 	return table.concat(lines, "\r\n") .. "\r\n"
 end
---: is_function(M.write, { Format, Json }, { String })
+--: is_function(M.write, { Format, Json, Optional(String) }, { String })
 
 return M
