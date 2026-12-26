@@ -19,7 +19,7 @@ function Cropped:read(wanted, done)
 	--: is(wanted, pictures.Wanted)
 	--: is(done, pictures.Shown)
 	local part, of = self.part, wanted.part
-	local all = { number = wanted.number, size = wanted.size, fit = wanted.fit, is_stored = wanted.is_stored,
+	local all = { number = wanted.number, size = wanted.size, fit = wanted.fit, is_stored = wanted.is_stored, is_mean = wanted.is_mean,
 		part = { x = part.x + (of and of.x or 0), y = part.y + (of and of.y or 0), width = of and of.width or part.width, height = of and of.height or part.height } }
 	--: is(all, pictures.Wanted)
 	return self.of:read(all, done)

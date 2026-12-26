@@ -6,8 +6,9 @@
 --
 --   "about" wide, high -> size, size of the profile. Written: what is in it (picture.picture reads it), each text followed by a zero byte,
 --     and an ICC profile. wide, high: how large the picture is wanted at most, or 0. Then it may be decoded smaller
---   "piece" number, x, y, w, h, to_w, to_h, is_stored. This part of the picture (the first is 0) will be asked for in this size.
---     x, y, w and h are for the whole size, whatever it was decoded in. is_stored: 1 if no colors are to be converted
+--   "piece" number, x, y, w, h, to_w, to_h, how. This part of the picture (the first is 0) will be asked for in this size.
+--     x, y, w and h are for the whole size, whatever it was decoded in. how: 1 if no colors are to be converted, and 2
+--     more if each pixel is to be the mean of those that it covers, and not made from its neighbors, too
 --   "rows" from, count, is_alpha -> bytes. Written: these rows of the piece, 4 bytes for a pixel: blue, green, red, alpha; or
 --     with is_alpha 1 byte, of the picture that has the alpha for this one
 local ffmpeg = require("c.ffmpeg")
@@ -708,13 +709,15 @@ return function(sys)
 		--: is_function(decoded, { Optional(Decoder), Source, Number, Number }, { Decoder })
 
 		-- What FFmpeg makes of the colors by itself: those of files that name them by number, to sRGB. Others it leaves alone.
-		local function convert(frame, w, h, format, is_stored)
+		local function convert(frame, w, h, format, is_stored, is_mean)
 			--: is(is_stored, Boolean)
+			--: is(is_mean, Boolean)
 			--: is(frame, ffmpeg.AVFrame)
 			--: is(w, Number)
 			--: is(h, Number)
 			--: is(format, Number)
 			local target = frame_of()
+			f.SwsContext_set_flags(scaler, is_mean and f.SWS_AREA or f.SWS_BICUBIC)
 			f.AVFrame_set_flags(frame, 0)
 			local primaries, trc = f.AVFrame_color_primaries(frame), f.AVFrame_color_trc(frame)
 			-- Whoever stores numbers with a point means light, as Radiance's HDR does, and FFmpeg says so only for EXR.
@@ -752,9 +755,9 @@ return function(sys)
 			check(ok, "the picture can't be shown", reason)
 			return target
 		end
-		--: is_function(convert, { ffmpeg.AVFrame, Number, Number, Number, Boolean }, { ffmpeg.AVFrame })
+		--: is_function(convert, { ffmpeg.AVFrame, Number, Number, Number, Boolean, Boolean }, { ffmpeg.AVFrame })
 
-		--: Piece = { number = Number, x = Number, y = Number, w = Number, h = Number, to_w = Number, to_h = Number, is_stored = Boolean }
+		--: Piece = { number = Number, x = Number, y = Number, w = Number, h = Number, to_w = Number, to_h = Number, is_stored = Boolean, is_mean = Boolean }
 		local piece, scaled, scaled_alpha = nil, nil, nil
 		--: is(piece, Optional(Piece))
 		--: is(scaled, Optional(ffmpeg.AVFrame))
@@ -765,7 +768,8 @@ return function(sys)
 			local one = { number = numbers[1] or 0, x = numbers[2] or 0, y = numbers[3] or 0, w = numbers[4] or 0, h = numbers[5] or 0,
 				to_w = numbers[6] or 0, to_h = numbers[7] or 0,
 				-- FFmpeg doesn't look for a profile outside of the frame.
-				is_stored = numbers[8] == 1 or picture ~= nil and picture.profile ~= nil }
+				is_stored = (numbers[8] or 0) % 2 == 1 or picture ~= nil and picture.profile ~= nil,
+				is_mean = (numbers[8] or 0) >= 2 }
 			--: is(one, Piece)
 			piece = one
 			if scaled then f.av_frame_free(scaled) end
@@ -783,9 +787,9 @@ return function(sys)
 			-- A frame that was decoded smaller.
 			local x, y = math.floor(one.x / scale), math.floor(one.y / scale)
 			local right, bottom = math.min(f.AVFrame_width(frame), math.ceil((one.x + one.w) / scale)), math.min(f.AVFrame_height(frame), math.ceil((one.y + one.h) / scale))
-			if x == 0 and y == 0 and one.w == all.w and one.h == all.h then return convert(frame, one.to_w, one.to_h, format, one.is_stored) end
+			if x == 0 and y == 0 and one.w == all.w and one.h == all.h then return convert(frame, one.to_w, one.to_h, format, one.is_stored, one.is_mean) end
 			local part = part_of(frame, x, y, right - x, bottom - y)
-			local target = convert(part, one.to_w, one.to_h, format, one.is_stored)
+			local target = convert(part, one.to_w, one.to_h, format, one.is_stored, one.is_mean)
 			f.av_frame_free(part)
 			return target
 		end
@@ -804,7 +808,7 @@ return function(sys)
 			x, y = x - x % 2, y - y % 2
 			local right, bottom = math.min(all.w, one.x + one.w + BESIDE), math.min(all.h, one.y + from + count + BESIDE)
 			local part = part_of(frame, x, y, right - x, bottom - y)
-			local wide = convert(part, right - x, bottom - y, format, one.is_stored)
+			local wide = convert(part, right - x, bottom - y, format, one.is_stored, false)
 			f.av_frame_free(part)
 			local target = part_of(wide, one.x - x, one.y + from - y, one.w, count)
 			f.av_frame_free(wide)
@@ -833,7 +837,7 @@ return function(sys)
 			-- A pixel that is only a bit can't be where a part begins.
 			local kind = f.av_pix_fmt_desc_get(f.AVFrame_format(frame))
 			if kind and f.AVPixFmtDescriptor_flags(kind) % (2 * f.AV_PIX_FMT_FLAG_BITSTREAM) >= f.AV_PIX_FMT_FLAG_BITSTREAM then
-				local target = convert(frame, w, h, f.AV_PIX_FMT_BGRA, one.is_stored)
+				local target = convert(frame, w, h, f.AV_PIX_FMT_BGRA, one.is_stored, false)
 				f.av_frame_free(frame)
 				decoder.frame, frame = target, target
 			end
