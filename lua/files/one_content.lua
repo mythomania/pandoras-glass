@@ -43,7 +43,7 @@ return function(options)
 				--: is(result, results.Result(files.File))
 				if result.is ~= "done" then return told(result) end
 				local new = result.value
-				options.look(steps, new, function(trouble) told({ is = "unclear", why = "it was written, but can't be read again: " .. results.why(trouble) }) end, function(now) told(results.done(content_of(new, now))) end)
+				options.look(steps, new, function(trouble) told({ is = "unclear", why = "it was written, but can't be read back: " .. results.why(trouble) }) end, function(now) told(results.done(content_of(new, now))) end)
 			end
 		end
 		--: is_function(replaced, { results.Steps, results.Told(files.File) }, { results.Told(files.File) })
@@ -62,7 +62,7 @@ return function(options)
 							own.now(packer.piece(text, function(packed) if packed.is == "done" then own.now(writing.write(packed.value, wrote)) else wrote(packed) end end))
 							return own.running
 						end, finish = function(finished)
-							if coming.size_bytes and came ~= coming.size_bytes then return results.later(tools, finished, results.failed(("%.0f bytes came, and not %.0f"):format(came, coming.size_bytes))) end
+							if coming.size_bytes and came ~= coming.size_bytes then return results.later(tools, finished, results.failed(("received %.0f bytes instead of %.0f"):format(came, coming.size_bytes))) end
 							local own = results.steps_with_progress()
 							own.now(packer.finish(function(packed)
 								if packed.is ~= "done" then return finished(packed) end

@@ -43,7 +43,7 @@ function M.new(o)
 	local function set(disk, name)
 		--: is(disk, String)
 		--: is(name, String)
-		if disk == "" or disk:find("[%c]") then return "nobody knows which disk it is" end
+		if disk == "" or disk:find("[%c]") then return "the disk can't be identified" end
 		local one = { disk = disk, name = (name:gsub("%c", " ")) } --: is(one, Known)
 		return write(disk, one)
 	end
