@@ -111,6 +111,7 @@ function IMPLS.logseq(world)
 	own.has_tasks, own.has_task_dates, own.has_headings_to_link, own.has_sayings, own.parts_stay, own.tags_are_links = true, true, true, true, true, true
 	own.type = typing(own, function(text) return "\n- " .. text .. "\n" end)
 	own.box = function(text) return "TODO " .. text end
+	own.moving_loses = "Pears: the property Kind tree"
 	return own
 end
 
@@ -119,6 +120,7 @@ function IMPLS.org(world)
 	own.has_tasks, own.has_task_dates, own.has_headings_to_link, own.has_sayings, own.one_folder = true, true, true, true, true
 	own.type = typing(own, function(text) return "\n" .. text .. "\n" end)
 	own.box = function(text) return "* TODO " .. text end
+	own.has_other_tasks, own.moving_loses = true, "Pears: that something is a task buy them\nPears: that something is a task water them\nPears: the property Kind tree"
 	return own
 end
 
@@ -185,7 +187,7 @@ function IMPLS.joplin(world)
 	local function start()
 		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, folder = nil, poll_ms = 100, unfinished = require("notes.in_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
-	local own = { again = start, has_tasks = true, has_headings_to_link = true, has_same_titles = true, one_folder = true, has_folder = "Inbox", links_need_a_note = true, only_headings = true, first = "author", second = "source_url", connection = connection, server = server }
+	local own = { again = start, has_tasks = true, has_headings_to_link = true, has_same_titles = true, one_folder = true, moving_loses = ": a link Not yet\nPears: the property Kind tree", has_folder = "Inbox", links_need_a_note = true, only_headings = true, first = "author", second = "source_url", connection = connection, server = server }
 	own.notebook = start()
 	function own.ask(name, arguments)
 		local answer
@@ -225,7 +227,7 @@ function IMPLS.notion(world)
 	local function start()
 		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.in_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
-	local own = { again = start, there = there, connection = connection, has_tasks = true, has_same_titles = true, links_need_a_note = true, only_notes = true, first = "Kind", second = "Stage" }
+	local own = { again = start, moving_loses = ": a link Not yet\n: to which part a link leads the dried ones\nPlums: a file that it shows a pear.png\nPlums: the property folder in", there = there, connection = connection, has_tasks = true, has_same_titles = true, links_need_a_note = true, only_notes = true, first = "Kind", second = "Stage" }
 	own.notebook = start()
 	local function find(title) for _, page in pairs(there.pages) do if page.values.Name == title then return page end end error("no " .. title) end
 	own.find = find
@@ -464,7 +466,7 @@ function CHECKS.several_new_ones(world, own, eq)
 	local foreseen = world.value(function(told) return book.foresee({ first, last }, told) end)
 	same_raw(eq, own.raw(), before, "nothing is written")
 	eq(#foreseen.losses, own.only_notes and 1 or 0, "lost: " .. (foreseen.losses[1] and foreseen.losses[1].why or ""))
-	eq(foreseen.pages[1].note.title .. " " .. #foreseen.pages[1].links .. " " .. #foreseen.pages[2].links, "First " .. ((own.only_notes and 3 or 4) + (own.tags_are_links and 1 or 0)) .. " 1", "as it would be")
+	eq(foreseen.pages[1].note.title .. " " .. #foreseen.pages[1].links .. " " .. #foreseen.pages[2].links, "First " .. (own.tags_are_links and 5 or 4) .. " 1", "as it would be")
 	eq(world.ask(foreseen.pages[1].note.read).is, "failed", "it isn't there")
 	local changed = change(world, book, { first, last })
 	eq(#changed.notes .. " " .. #changed.losses, "2 " .. #foreseen.losses, "both")
@@ -477,7 +479,7 @@ function CHECKS.several_new_ones(world, own, eq)
 		local spot = world.value(one.to.open)
 		goals[#goals + 1] = one.block.text:sub(one.from_byte + 1, one.to_byte) .. ": " .. spot.page.note.title .. (spot.block and " " .. spot.block.text or "")
 	end
-	eq(table.concat(goals, "; "), "the last: Last; " .. (own.only_notes and "" or "its part: Last Part; ") .. "itself: First; one that was there: There", "links")
+	eq(table.concat(goals, "; "), "the last: Last; " .. (own.only_notes and "its part: Last; " or "its part: Last Part; ") .. "itself: First; one that was there: There", "links")
 	eq(world.value(page_of(world, again, "Last").links[1].to.open).page.note.title, "First", "and back")
 	for _, content in pairs(own.raw()) do assert(not content:find("f00dfeed", 1, true), content) end
 	world.value(changed.undo)
@@ -990,6 +992,78 @@ function CHECKS_OF.notion(world, own, eq)
 	end
 	local now = there.pages["00000002-1111-4111-8111-000000000002"].text
 	assert(now:find("Mind <that>", 1, true) and now:find("Our \\*end\\*", 1, true) and now:find("\n\nadded$"), now)
+end
+
+-- Everything of a vault of Obsidian goes to each of the others, and comes back.
+local MOVED = {
+	["Pears.md"] = "---\ntags: [fruit]\nKind: \"tree\"\n---\n# Sorts\n\nWilliams and **Conference**, see [[Plums#Dried|the dried ones]], [[Plums]] and [[Not yet]].\n\n- [ ] water them\n- [x] buy *them*\n",
+	["in/Plums.md"] = "Back to [[Pears]] and [the net](https://example.org/).\n\n## Dried\n\nHere: ![[a pear.png]]\n\n| a | b |\n| - | - |\n| 1 | 2 |\n",
+	["a pear.png"] = "\137PNG\r\n\26\n made up",
+}
+function CHECKS.moving(world, own, eq)
+	local moving = require("notes.moving")
+	local vault = IMPLS.obsidian(world)
+	for name, content in pairs(MOVED) do vault.put(name, content) end
+	local before, there = own.raw(), vault.raw()
+	local plan = world.value(function(told) return moving.plan(vault.notebook, own.notebook, told) end)
+	same_raw(eq, own.raw(), before, "nothing is written yet")
+	eq(plan.count_notes .. " " .. plan.count_files, "2 " .. (own.notebook.add_file and 1 or 0), "what would be moved")
+	local lost = {}
+	for _, one in ipairs(plan.losses) do
+		assert(one.loss.why ~= "", "why")
+		lost[#lost + 1] = one.title .. ": " .. one.loss.what .. " " .. (one.loss.content or "")
+	end
+	table.sort(lost)
+	eq(table.concat(lost, "\n"), own.moving_loses or "", "what is lost")
+	local moved = world.value(plan.move)
+	eq(#moved.notes, 2, "both")
+	local book = own.again()
+	eq(titles(world, book), "Pears, Plums", "titles")
+	local pears, plums = page_of(world, book, "Pears"), page_of(world, book, "Plums")
+	eq(values(pears.note, "tag"), "fruit", "a tag")
+	assert(plain(pears):find("Williams and Conference, see the dried ones, Plums and Not yet.", 1, true), plain(pears))
+	local spots = {}
+	for _, link in ipairs(pears.links) do
+		if link.to.is == "note" then
+			local spot = world.value(link.to.open)
+			spots[#spots + 1] = spot.page.note.title .. (spot.block and " " .. spot.block.text or "")
+		elseif link.to.is == "nothing yet" and link.to.title ~= "fruit" then spots[#spots + 1] = link.to.title end
+	end
+	eq(table.concat(spots, ", "), (own.only_notes and "Plums" or "Plums Dried") .. ", Plums" .. (own.links_need_a_note and "" or ", Not yet"), "links")
+	eq(world.value(plums.links[1].to.open).page.note.title, "Pears", "and back")
+	if own.notebook.add_file then
+		local shown
+		for _, link in ipairs(plums.links) do if link.to.is == "file" then shown = link end end
+		assert(shown and shown.is_embedded, "it's shown")
+		eq(world.value(shown.to.file.read), MOVED["a pear.png"], "the picture")
+	end
+	if own.has_tasks and not own.has_other_tasks then
+		eq(#pears.tasks, 2, "tasks")
+		eq(tostring(pears.tasks[1].task.is_done) .. pears.tasks[2].task.title, "falsebuy them", "as they were")
+	end
+	same_raw(eq, vault.raw(), there, "the old ones are untouched")
+	-- And back, into an empty vault.
+	local home = IMPLS.obsidian(world)
+	plan = world.value(function(told) return moving.plan(own.again(), home.notebook, told) end)
+	for _, one in ipairs(plan.losses) do error(one.title .. ": " .. one.loss.what .. ": " .. one.loss.why) end
+	world.value(plan.move)
+	local returned = home.raw()
+	local prefix = own.has_folder and own.has_folder .. "/" or ""
+	local body = returned[prefix .. "Pears.md"]:gsub("^%-%-%-.-\n%-%-%-\n", "")
+	local wanted = MOVED["Pears.md"]:gsub("^%-%-%-.-\n%-%-%-\n", "")
+	if own.links_need_a_note then wanted = wanted:gsub("%[%[Not yet%]%]", "Not yet") end
+	if own.only_notes then wanted = wanted:gsub("#Dried", "") end
+	-- There everything is an item of a list.
+	if own.tags_are_links then body, wanted = ("\n" .. body):gsub("\n%- ([^%[])", "\n%1"):sub(2), wanted:gsub("\n\n", "\n") end
+	eq((body:gsub("%s+$", "")), (wanted:gsub("%s+$", "")), "the same text again")
+	assert(returned[prefix .. "Pears.md"]:find("fruit", 1, true), "with its tag")
+	-- A second time all titles are there; whoever minds gets others.
+	plan = world.value(function(told) return moving.plan(vault.notebook, own.notebook, told) end)
+	local others = 0
+	for _, one in ipairs(plan.losses) do if one.loss.what == "its title" then others = others + 1 end end
+	eq(others, own.has_same_titles and 0 or 2, "called another way")
+	world.value(moved.undo)
+	eq(titles(world, own.again()), "", "undone")
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)

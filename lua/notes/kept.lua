@@ -743,10 +743,18 @@ return function(options)
 					--: is(kept_of, List({ item = Item, content = String, read = keepings.Read }))
 					kept_of[1] = { item = item, content = item.content, read = item.read }
 					if goal and goal ~= item then kept_of[2] = { item = goal, content = goal.content, read = goal.read } end
-					local why = put_link(item, note.blocks, one)
+					local why, text = put_link(item, note.blocks, one), one.block.text:sub(one.from_byte + 1, one.to_byte)
+					local function back() for _, own in ipairs(kept_of) do own.item.content, own.item.read = own.content, own.read end end
+					local to_note, is_to_part = goal and to.is == "new note" and to.note or nil, to.is == "new note" and to.block ~= nil
+					if why and to_note and is_to_part then
+						-- To the note, then, if not to that part of it.
+						back()
+						lose("to which part a link leads", why, text)
+						why = put_link(item, note.blocks, { block = one.block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { is = "new note", note = to_note, block = nil } })
+					end
 					if why then
-						for _, own in ipairs(kept_of) do own.item.content, own.item.read = own.content, own.read end
-						lose("a link", why, one.block.text:sub(one.from_byte + 1, one.to_byte))
+						back()
+						lose("a link", why, text)
 					end
 				end
 			end
