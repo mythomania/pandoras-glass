@@ -37,6 +37,7 @@
 local colors = require("picture.colors")
 local files = require("files.on_disk")
 local finishing = require("picture.finish")
+local turned = require("picture.turned")
 local memories = require("bind.memory")
 local message = require("locked.message")
 local processes = require("locked.process")
@@ -64,7 +65,7 @@ local MOST_TEXT = 2 ^ 25
 --: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
 --: Size = { width = Number, height = Number }
 --: Part = { x = Number, y = Number, width = Number, height = Number }
---: extends(Part, finishing.Area)
+--: extends(Part, turned.Area)
 --: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), is_mean = Optional(Boolean), is_deep = Optional(Boolean) }
 --: Known = { width = Number, height = Number, count = Number, has_alpha = Boolean }
 --: Image = { deep = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), width = Number, height = Number, of = Optional(Known) }
@@ -405,8 +406,8 @@ function read_with(self, process, options, request, done)
 	-- From here on as it's stored: turned the other way.
 	local to_w, to_h, part_w, part_h = w, h, part.width, part.height
 	if way > 4 then to_w, to_h, part_w, part_h = h, w, part_h, part_w end
-	local place = finishing.as_stored(way, self.stored_w, self.stored_h, part)
-	local first, right, down = finishing.spread(way, to_w, to_h)
+	local place = turned.as_stored(way, self.stored_w, self.stored_h, part)
+	local first, right, down = turned.spread(way, to_w, to_h)
 
 	-- The mean of pixels that are transparent isn't what FFmpeg makes of them. But most pictures that could have some don't, above all GIFs. So FFmpeg makes it first, which is much
 	-- faster, and only if a pixel comes out as partly transparent, it's made again here, from then on at once.

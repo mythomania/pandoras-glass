@@ -13,13 +13,14 @@
 -- What is typed next to such a byte can mean something together with it, so whoever writes compares what decoded(encoded(text)) gives.
 local charsets = require("pages.charsets")
 local guessing = require("unicode.encoding_guess")
+local lists = require("unicode.encoding_lists")
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
 local byte, char, floor = string.byte, string.char, math.floor
 
---: Encoding = { id = String, label = String }
+--: local Encoding = lists.Encoding
 -- codes: for characters that have several codes, the one this text uses. broken: how many bytes didn't fit.
 --: Own = { id = String, codes = Map(String, String), broken = Number }
 --: Decoder = { push = Function({ String, Boolean }, { String }), own = Own }
@@ -27,19 +28,7 @@ local byte, char, floor = string.byte, string.char, math.floor
 -- of: the character of a code; back: the code of a character; several: characters that have more than one code, or one that only this program reads
 --: Pairs = { of = Map(String, String), back = Map(String, String), several = Set(String) }
 
-M.all = {
-	{ id = "utf-8", label = "Unicode (UTF-8)" }, { id = "utf-16le", label = "Unicode (UTF-16 LE)" }, { id = "utf-16be", label = "Unicode (UTF-16 BE)" },
-	{ id = "windows-1252", label = "Western (Windows-1252)" }, { id = "iso-8859-15", label = "Western (ISO-8859-15)" }, { id = "macintosh", label = "Western (Mac Roman)" },
-	{ id = "windows-1250", label = "Central European (Windows-1250)" }, { id = "iso-8859-2", label = "Central European (ISO-8859-2)" }, { id = "iso-8859-16", label = "Romanian (ISO-8859-16)" },
-	{ id = "windows-1251", label = "Cyrillic (Windows-1251)" }, { id = "koi8-r", label = "Cyrillic (KOI8-R)" }, { id = "koi8-u", label = "Cyrillic (KOI8-U)" }, { id = "ibm866", label = "Cyrillic (DOS 866)" },
-	{ id = "iso-8859-5", label = "Cyrillic (ISO-8859-5)" }, { id = "x-mac-cyrillic", label = "Cyrillic (Mac)" },
-	{ id = "windows-1253", label = "Greek (Windows-1253)" }, { id = "iso-8859-7", label = "Greek (ISO-8859-7)" }, { id = "windows-1254", label = "Turkish (Windows-1254)" },
-	{ id = "windows-1255", label = "Hebrew (Windows-1255)" }, { id = "iso-8859-8", label = "Hebrew (ISO-8859-8)" }, { id = "windows-1256", label = "Arabic (Windows-1256)" }, { id = "iso-8859-6", label = "Arabic (ISO-8859-6)" },
-	{ id = "windows-1257", label = "Baltic (Windows-1257)" }, { id = "iso-8859-13", label = "Baltic (ISO-8859-13)" }, { id = "iso-8859-4", label = "Baltic (ISO-8859-4)" }, { id = "iso-8859-10", label = "Nordic (ISO-8859-10)" },
-	{ id = "iso-8859-14", label = "Celtic (ISO-8859-14)" }, { id = "iso-8859-3", label = "Maltese (ISO-8859-3)" }, { id = "windows-1258", label = "Vietnamese (Windows-1258)" }, { id = "windows-874", label = "Thai (Windows-874)" },
-	{ id = "shift_jis", label = "Japanese (Shift-JIS)" }, { id = "euc-jp", label = "Japanese (EUC-JP)" }, { id = "gb18030", label = "Simplified Chinese (GB18030)" },
-	{ id = "big5", label = "Traditional Chinese (Big5)" }, { id = "euc-kr", label = "Korean (EUC-KR)" },
-} --: is(M.all, List(Encoding))
+M.all = lists.all
 
 local LABELS = {} --: is(LABELS, Map(String, String))
 for _, one in ipairs(M.all) do LABELS[one.id] = one.label end

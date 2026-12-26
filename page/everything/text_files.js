@@ -1,29 +1,70 @@
 // What a text file has in it besides its text. In a page this replaces lua/everything/text_files.lua. Bytes are texts as in web/bytes.js: a byte that isn't UTF-8 is an unpaired surrogate.
 import { bytes_of, text_of } from "../web/bytes.js";
+import * as encodings_ from "../unicode/encodings.js";
+import { binary_of } from "../unicode/encoding_guess.js";
 
 /** @typedef {{ mark: string, ends: string }} Form */
-/** @typedef {{ id: string, codes: Map<string, string>, broken: number }} Written */
+/** @typedef {import("../unicode/encodings.js").Own} Written */
+/** @typedef {{ letter: string, line: number }} Wrong */
 
-// Only UTF-8: a browser reads other encodings, but doesn't write them.
-export const encodings = [{ id: "utf-8", label: "Unicode (UTF-8)" }];
-export const label = () => "Unicode (UTF-8)";
-/** @param {string} id @returns {Written} */
-export const unwritten = (id) => ({ id, codes: new Map(), broken: 0 });
+export const encodings = encodings_.all;
+export const label = encodings_.label;
+export const unwritten = encodings_.new;
+
+/** What the first bytes say by a byte order mark, but for UTF-8. */
+const MARKS = [["utf-16le", 0xff, 0xfe], ["utf-16be", 0xfe, 0xff]];
+/** For what was cut off: only a byte below 0x30 is always a character of its own. @param {Uint8Array} bytes */
+function whole_of(bytes) {
+	const at = bytes.findLastIndex((b) => b < 0x30);
+	return at < 0 ? bytes : bytes.subarray(0, at + 1);
+}
 /**
  * @param {string} bytes
- * @param {string | undefined} _language
+ * @param {string | undefined} language
  * @param {number | undefined} most
  * @returns {[string | undefined, boolean]}
  */
-export function recognized(bytes, _language, most) {
-	return [is_text(most === undefined ? bytes : whole_letters(bytes, most)) ? "utf-8" : undefined, false];
+export function recognized(bytes, language, most) {
+	if (is_text(most === undefined ? bytes : whole_letters(bytes, most))) return ["utf-8", false];
+	const all = bytes_of(bytes), is_whole = most === undefined || all.length < most, even = is_whole ? all : all.subarray(0, all.length - all.length % 2);
+	const marked = MARKS.find(([, a, b]) => all[0] === a && all[1] === b)?.[0];
+	if (typeof marked === "string") return [is_text(encodings_.decoded(even, marked)[0]) ? marked : undefined, false];
+	const has_zeros = all.includes(0);
+	if (bytes.startsWith(MARK) || !has_zeros && all.some((b) => b < 9 || b > 13 && b < 32 && b !== 27)) return [undefined, false];
+	const id = encodings_.guessed(is_whole ? all : has_zeros ? even : whole_of(all), language);
+	if (has_zeros && !id.startsWith("utf-16")) return [undefined, false];
+	return [id, id !== "utf-8"];
 }
 /** @param {string} bytes @param {string} id @returns {[string, Written]} */
-export const decoded = (bytes, id) => [bytes, unwritten(id)];
-/** @param {string} content @returns {[string | undefined, string | undefined, number | undefined]} */
-export const encoded = (content) => [content, undefined, undefined];
-/** @param {string} bytes */
-export const sample = (bytes) => bytes.slice(0, 72);
+export function decoded(bytes, id) {
+	if (id !== "utf-8") return encodings_.decoded(bytes_of(bytes), id);
+	return bytes.isWellFormed() ? [bytes, unwritten(id)] : encodings_.decoded_utf8(bytes);
+}
+/** @param {string} content @param {Written} written @returns {[string | undefined, string | undefined, number | undefined]} */
+export function encoded(content, written) {
+	if (written.id === "utf-8" && written.broken === 0) return [content, undefined, undefined];
+	/** @type {string} */
+	let bytes;
+	if (written.id === "utf-8") bytes = text_of(bytes_of(encodings_.encoded_utf8(content)));
+	else {
+		const [all, letter] = encodings_.encoded(content, written);
+		if (!all) return [undefined, letter, content.slice(0, content.indexOf(letter ?? "")).split("\n").length];
+		bytes = text_of(new Uint8Array(all));
+	}
+	// What was typed next to bytes that mean nothing can mean something together with them.
+	return [decoded(bytes, written.id)[0] === content ? bytes : undefined, undefined, undefined];
+}
+/** From a place where no character is cut off. @param {string} text */
+export function sample(text) {
+	const BEFORE = 24, SAMPLE = 72, bytes = bytes_of(text), shown = (/** @type {Uint8Array} */ some) => text_of(new Uint8Array(some));
+	if (bytes.subarray(0, 512).includes(0)) return shown(bytes.subarray(0, 2 * SAMPLE));
+	const at = Math.max(0, bytes.findIndex((b) => b >= 128));
+	let from = at;
+	while (from > 0 && at - from < BEFORE && bytes[from - 1] !== 13 && bytes[from - 1] !== 10) from--;
+	const some = bytes.subarray(from, from + SAMPLE + 1), end = binary_of(some).search(/[\r\n]/);
+	if (end >= 0) return shown(some.subarray(0, end));
+	return shown(some.length > SAMPLE ? whole_of(some) : some);
+}
 
 const MARK = "\ufeff";
 
@@ -75,12 +116,30 @@ export const is_long = (_content) => false;
 
 /** @typedef {{ content: string, form: Form, written: Written, id: string, is_guess: boolean, sample: string }} Read */
 
-/** @param {{ id: string | undefined, is_guess: boolean, language: string | undefined }} _to_read */
-export function reader(_to_read) {
+/** @param {{ id: string | undefined, is_guess: boolean, language: string | undefined }} to_read */
+export function reader(to_read) {
 	/** @type {string[]} */
 	const parts = [];
 	// The bytes of a character that goes on in the next part.
 	let rest = "";
+	/** @type {Read | undefined} */
+	let done;
+	/** @param {string} all @returns {"more" | "none"} */
+	function end(all) {
+		let { id, is_guess } = to_read;
+		if (!id || is_guess) {
+			const [found, is_only_guess] = recognized(all, to_read.language, undefined);
+			if (!found) return "none";
+			// Nothing better is known by now than what the person has seen so far.
+			if (!is_only_guess || !id) id = found;
+			is_guess = is_only_guess;
+		}
+		const [text, written] = decoded(all, id);
+		if (!is_text(text)) return "none";
+		const [content, form] = read(text);
+		done = { content, form, written, id, is_guess, sample: sample(all) };
+		return "more";
+	}
 	return {
 		/** @param {string} bytes @param {boolean} is_last @returns {"more" | "none"} */
 		add(bytes, is_last) {
@@ -89,36 +148,32 @@ export function reader(_to_read) {
 				bytes = text_of(bytes_of(rest + more)) + bytes.slice(more.length);
 				rest = "";
 			}
-			if (!is_last) {
-				rest = /[\udc80-\udcff]{1,3}$/.exec(bytes)?.[0] ?? "";
-				bytes = bytes.slice(0, bytes.length - rest.length);
-			}
-			if (!is_text(bytes)) return "none";
-			parts.push(bytes);
+			if (is_last) return end(parts.join("") + bytes);
+			// Most files that aren't texts show it at once, and needn't be read to the end.
+			if (!parts.length && (!to_read.id || to_read.is_guess) && !recognized(bytes, to_read.language, 1)[0]) return "none";
+			rest = /[\udc80-\udcff]{1,3}$/.exec(bytes)?.[0] ?? "";
+			parts.push(bytes.slice(0, bytes.length - rest.length));
 			return "more";
 		},
 		next_id: () => "utf-8",
 		/** @returns {Read} */
-		finish() {
-			const all = parts.join(""), [content, form] = read(all);
-			return { content, form, written: unwritten("utf-8"), id: "utf-8", is_guess: false, sample: sample(all) };
-		},
+		finish: () => done ?? { content: "", form: { mark: "", ends: "\n" }, written: unwritten("utf-8"), id: "utf-8", is_guess: false, sample: "" },
 	};
 }
 
 /**
  * @param {string} content
  * @param {Form} form
- * @param {Written} _written
- * @returns {() => [string | undefined, undefined]}
+ * @param {Written} written
+ * @returns {() => [string | undefined, Wrong | undefined]}
  */
-export function writer(content, form, _written) {
-	/** @type {string | undefined} */
-	let left = write(content, form);
+export function writer(content, form, written) {
+	let is_first = true;
 	return () => {
-		const bytes = left;
-		left = undefined;
-		return [bytes, undefined];
+		if (!is_first) return [undefined, undefined];
+		is_first = false;
+		const [bytes, letter, line] = encoded(write(content, form), written);
+		return [bytes, bytes === undefined ? { letter: letter ?? "", line: line ?? 1 } : undefined];
 	};
 }
 

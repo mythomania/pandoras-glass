@@ -1,0 +1,206 @@
+-- Has the PictureEdits (everything.picture_edits) for the pictures of this computer.
+--
+--   editing_pictures.new({ tools, open, cropping, without, made, originals }) -> a PictureEdits. open: linux.system's open_picture. cropping: picture.crop_file's. without: picture.metadata.removing's
+--     made: of M.made(), whose pictures only this one gives out: each device needs its own, and it stays when the page is loaded again
+--     Originals: put_over(what, told): replaces what the file has, unless its digest (everything.text_files) isn't `expects`. trashes: that goes to the trash first, and told gets its path there
+--       read_trashed(path, told): what was put there
+--
+-- Undoing doesn't depend on how much fits into the memory: originals are read from the trash, and an edited picture that isn't in the memory anymore is made again from the original.
+local crop_files = require("picture.crop_file")
+local edits = require("everything.picture_edits")
+local files = require("files.file")
+local pictures = require("picture.picture")
+local removing = require("picture.metadata.removing")
+local results = require("results")
+local sources = require("film.source")
+local text_files = require("everything.text_files")
+
+local M = {}
+
+-- What is kept of made pictures (bytes). The last two always are.
+local MOST_BYTES, LEAST_COUNT = 2 ^ 28, 2
+
+--: local Running = results.Running
+-- bytes: nil if it's to be made again. digest: of them. from: of what the file has to have for them to replace it. wanted: how it was made; nil: it's an original. trashed: where that is
+-- other: the id of what replacing it gives back: of an edited picture the original, and of that the edited one
+--: Content = { id = String, bytes = Optional(String), digest = String, from = String, wanted = Optional(edits.Wanted), trashed = Optional(String), other = Optional(String) }
+--: Made = { count = Number, all = Map(String, Content), order = List(Content) }
+--: ToPut = { file = files.File, content = String, expects = String, trashes = Boolean }
+--: Originals = { put_over = Function({ ToPut, results.Told(Optional(String)) }, { Running }), read_trashed = Function({ String, results.Told(String) }, { Running }) }
+--: Rendered = { bytes = String, is_png = Boolean, said = Optional(String), from = String }
+--: Options = { tools = results.Tools, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.Without, made = Made, originals = Originals }
+
+function M.made() return { count = 0, all = {}, order = {} } end
+--: is_function(M.made, {}, { Made })
+
+function M.new(o)
+	--: is(o, Options)
+	local made, cropping, tools = o.made, o.cropping, o.tools
+	local function new_id()
+		made.count = made.count + 1
+		return ("%d"):format(made.count)
+	end
+	--: is_function(new_id, {}, { String })
+	-- Has the bytes in the memory, and lets go of the oldest others.
+	local function hold(one, bytes)
+		--: is(one, Content); is(bytes, String)
+		one.bytes = bytes
+		local order, sum = made.order, 0
+		for i = #order, 1, -1 do if order[i] == one then table.remove(order, i) end end
+		order[#order + 1] = one
+		for _, other in ipairs(order) do sum = sum + #(other.bytes or "") end
+		while #order > LEAST_COUNT and sum > MOST_BYTES do
+			local oldest = table.remove(order, 1)
+			if oldest then
+				sum = sum - #(oldest.bytes or "")
+				oldest.bytes = nil
+			end
+		end
+	end
+	--: is_function(hold, { Content, String }, {})
+	local GONE = results.failed("The program on the computer was restarted, so this edit isn't known anymore. Originals of saved pictures are in the trash.")
+	local PNG = "\137PNG\r\n\26\n"
+
+	-- Calls run with the open picture and its content, unless it's stopped before. run has to close it.
+	local function open(file, steps, fail, run)
+		--: is(file, files.File); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(run, Function({ pictures.Picture, String }, {}))
+		steps.now(file.read(function(got)
+			if got.is ~= "done" then return fail(got) end
+			local bytes = got.value
+			local request = o.open({ bytes = bytes }, function(picture, why)
+				if not picture then return fail(results.failed(why or "Can't read the picture.")) end
+				if steps.is_stopped() then
+					picture:close()
+					return fail({ is = "stopped" })
+				end
+				run(picture, bytes)
+			end)
+			steps.now({ stop = function() request:cancel() end })
+		end))
+	end
+	--: is_function(open, { files.File, results.Steps, Function({ results.Trouble }, {}), Function({ pictures.Picture, String }, {}) }, {})
+
+	local function look(file, told)
+		--: is(file, files.File); is(told, results.Told(edits.Look))
+		local steps = results.steps()
+		open(file, steps, function(result) told(result) end, function(picture, bytes)
+			local jpeg = cropping.look(bytes)
+			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.count == 1, jpeg = jpeg and { way = picture.way, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.Look)
+			picture:close()
+			told(results.done(out))
+		end)
+		return steps.running
+	end
+	--: is_function(look, { files.File, results.Told(edits.Look) }, { Running })
+
+	-- file: what to read; it can be a later version of wanted.file.
+	local function render(wanted, file, told)
+		--: is(wanted, edits.Wanted); is(file, files.File); is(told, results.Told(Rendered))
+		local steps, part = results.steps(), wanted.part
+		if wanted.is_bare then
+			steps.now(file.read(function(got)
+				if got.is ~= "done" then return told(got) end
+				local own_part = part and { x = part.x, y = part.y, width = part.width, height = part.height } --: is(own_part, Optional(pictures.Part))
+				o.without(got.value, own_part, nil, function(new, is_png, said)
+					if not new then return told(results.failed(said)) end
+					local out = { bytes = new, is_png = is_png, said = said, from = text_files.digest(got.value) } --: is(out, Rendered)
+					told(results.done(out))
+				end)
+			end))
+			return steps.running
+		end
+		open(file, steps, function(result) told(result) end, function(picture, bytes)
+			local x, y, w, h = part and part.x or 0, part and part.y or 0, part and part.width or picture.width, part and part.height or picture.height
+			-- It comes from another device.
+			local is_inside = x >= 0 and y >= 0 and w >= 1 and h >= 1 and x + w <= picture.width and y + h <= picture.height
+			if not is_inside or x % 1 + y % 1 + w % 1 + h % 1 > 0 then
+				picture:close()
+				return told(results.failed("The picture has changed."))
+			end
+			local jpeg = not wanted.is_png and cropping.look(bytes) or nil
+			cropping.crop({ picture = picture, bytes = bytes, jpeg = jpeg, part = { x = x, y = y, width = w, height = h }, is_bare = false }, function(new, why)
+				picture:close()
+				if not new then return told(results.failed("Can't read the picture" .. (why and ": " .. why or "."))) end
+				local out = { bytes = new.bytes, is_png = new.is_png, said = new.lost, from = text_files.digest(bytes) } --: is(out, Rendered)
+				told(results.done(out))
+			end)
+		end)
+		return steps.running
+	end
+	--: is_function(render, { edits.Wanted, files.File, results.Told(Rendered) }, { Running })
+	local function make(wanted, told)
+		--: is(wanted, edits.Wanted); is(told, results.Told(edits.Made))
+		return render(wanted, wanted.file, function(result)
+			if result.is ~= "done" then return told(result) end
+			local new = result.value
+			local one = { id = new_id(), bytes = nil, digest = text_files.digest(new.bytes), from = new.from, wanted = wanted, trashed = nil, other = nil } --: is(one, Content)
+			made.all[one.id] = one
+			hold(one, new.bytes)
+			local out = { id = one.id, is_png = new.is_png, said = new.said } --: is(out, edits.Made)
+			told(results.done(out))
+		end)
+	end
+	--: is_function(make, { edits.Wanted, results.Told(edits.Made) }, { Running })
+	-- file: what it can be made from again.
+	local function bytes_of(one, file, told)
+		--: is(one, Content); is(file, Optional(files.File)); is(told, results.Told(String))
+		local bytes, trashed, wanted = one.bytes, one.trashed, one.wanted
+		if bytes then return results.later(tools, told, results.done(bytes)) end
+		if trashed then
+			return o.originals.read_trashed(trashed, function(result)
+				if result.is == "done" and text_files.digest(result.value) ~= one.digest then return told(results.failed("The original isn't in the trash anymore.")) end
+				told(result)
+			end)
+		end
+		if not wanted then return results.later(tools, told, GONE) end
+		return render(wanted, file or wanted.file, function(result)
+			if result.is ~= "done" then return told(result) end
+			if result.value.from ~= one.from then return told(results.failed("The file has been changed since then.")) end
+			one.digest = text_files.digest(result.value.bytes)
+			hold(one, result.value.bytes)
+			told(results.done(result.value.bytes))
+		end)
+	end
+	--: is_function(bytes_of, { Content, Optional(files.File), results.Told(String) }, { Running })
+
+	local own = { look = look, make = make, read = function(id, told)
+		local one = made.all[id]
+		if not one then return results.later(tools, told, GONE) end
+		return bytes_of(one, nil, told)
+	end, add = function(what, told)
+		local one, add_file, steps = made.all[what.id], what.folder.add_file, results.steps()
+		if not one then return results.later(tools, told, GONE) end
+		if not add_file then return results.later(tools, told, results.failed("Files can't be added there.")) end
+		steps.now(bytes_of(one, nil, function(got)
+			if got.is ~= "done" then return told(got) end
+			steps.now(add_file({ name = what.name, content = got.value }, function(result)
+				if result.is == "done" then told(results.nothing) else told(result) end
+			end))
+		end))
+		return steps.running
+	end, replace = function(what, told)
+		local one, steps = made.all[what.id], results.steps()
+		if not one then return results.later(tools, told, GONE) end
+		steps.now(bytes_of(one, what.file, function(got)
+			if got.is ~= "done" then return told(got) end
+			-- Only the first time: after that the original is there already.
+			local trashes = one.other == nil
+			local put = { file = what.file, content = got.value, expects = one.from, trashes = trashes } --: is(put, ToPut)
+			steps.now(o.originals.put_over(put, function(result)
+				if result.is ~= "done" then return told(result) end
+				local other, trashed = one.other, result.value
+				if not other then
+					local original = { id = new_id(), bytes = nil, digest = one.from, from = one.digest, wanted = nil, trashed = trashed, other = one.id } --: is(original, Content)
+					made.all[original.id], one.other, other = original, original.id, original.id
+				end
+				local before = { id = other, is_in_trash = trashes } --: is(before, edits.Before)
+				told(results.done(before))
+			end))
+		end))
+		return steps.running
+	end } --: is(own, edits.PictureEdits)
+	return own
+end
+--: is_function(M.new, { Options }, { edits.PictureEdits })
+
+return M

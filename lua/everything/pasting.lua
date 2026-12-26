@@ -24,7 +24,7 @@ local M = {}
 --: local Own = thing_windows.Own
 --: Opened = Function({ Optional(Own), String }, {})
 --: Options = { reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened }, {}) }
---: Pasting = { cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, String, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own) }, {}) }
+--: Pasting = { cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own) }, {}) }
 --: Cut = { all = List(Thing), is_in = Set(String) }
 
 local PROGRESS_MS = 500
@@ -59,7 +59,7 @@ function M.new(o)
 	-- told: its window, if it was opened, or why not. said: as in thing_window's Program.
 	local function add(name, content, folder_at, from, told, said, properties)
 		--: is(said, Optional(String)); is(properties, Optional(List(property.Text)))
-		--: is(name, String); is(content, String)
+		--: is(name, String); is(content, doing.Content)
 		--: is(folder_at, Optional(String))
 		--: is(from, Optional(Own))
 		--: is(told, Optional(Function({ Optional(Own), String }, {})))
@@ -97,7 +97,7 @@ function M.new(o)
 			tell(nil, why)
 		end)
 	end
-	--: is_function(add, { String, String, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})), Optional(String), Optional(List(property.Text)) }, {})
+	--: is_function(add, { String, doing.Content, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})), Optional(String), Optional(List(property.Text)) }, {})
 	-- What is being copied, and the window that says so.
 	local copying = {} --: is(copying, List({ from = Optional(Own), running = results.Running, told = doing.Done }))
 	-- Large copies take a while, so progress is shown, and the program goes on until they're finished.

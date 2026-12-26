@@ -8,7 +8,9 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **An exact crop of a JPEG is usually saved as a PNG copy beside it,** because nothing is lost then. "Save" in place is only possible if the crop begins at one of the JPEG's blocks, or with Ctrl. The other way would be a JPEG of the same name that is encoded again, a little worse each time. Taken: PNG.
 - **Edit begins with the crop tool.** Taken: yes, and the crop shows nothing until something is dragged.
 
+
 ## Windows
+- **☰ stays in the web page when "Hide action buttons" is on,** as a phone has no other way to the actions. Taken: yes.
 - **New windows open on top of the previous one** where windows float. Taken: left as it is.
 - **The same file can't be open in two windows.** Taken: left as it is.
 - **The marking menu and its panels are at least 90 % opaque** unless `opacity.marking` is set. Taken: yes.
@@ -25,6 +27,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **The light on a model.** Taken: one light from behind the viewer's left shoulder, above, and a weaker light from all around that is brighter from above. It stays where it is while the model is turned.
 - **The view when a model opens.** Taken: from the front right and a bit above, all of it in the picture with a tenth of room around. The file's own cameras are choices beside the window, not the opening view.
 - **Behind a model.** Taken: nothing, as for pictures, so the desktop shows through; `behind` in look.json changes it, for all models or one.
+- **In a web page, the computer draws a model** and sends pictures, so turning it is as fast as the connection. Drawing it in the browser (WebGL) would be a second drawer, and the device would have to load the whole model. Taken: pictures.
 - **Which card draws models.** Taken: they are to follow the setting for windows. For now the driver that calculates on the processor draws them whatever the setting says. A picture of a model is drawn in pieces of about 50 ms, but that limit isn't strict, and a model made to take long could still hold a real card until the kernel resets it for every program on it; a strict limit is designed and not built. A picture that isn't done after 10 s is given up, and the window says that the model takes too long to draw: is 10 s right?
 - **Other input on a model:** Ctrl+wheel and the keys for larger and smaller zoom toward the pointer, Home returns to the opening view, the arrow keys turn. Taken: these, all of them bindings.
 - **A model that can't be read** says why in the window, and is shown by the next way (a `.gltf` as data, a `.glb` as an unknown file). Taken: yes.

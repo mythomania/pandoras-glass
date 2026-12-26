@@ -28,10 +28,10 @@ local M = {}
 --: Words = { kind = "words", text = String }
 --: Piece = OneOf(Element, Words)
 
--- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). rows(table) -> the first and the last row to include; the markup
+-- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas. rows(table) -> the first and the last row to include; the markup
 -- states the total.
 -- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
---: Options = { prefix = Optional(String), pictures = Optional(Function({ String }, { Optional(Picture) })), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), rows = Function({ things.Table }, { Number, Number }) }
+--: Options = { prefix = Optional(String), pictures = Optional(Function({ String }, { Optional(Picture) })), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }) }
 
 -- Encodes a key as a part of an id: unique for each key, and without spaces, which ids can't contain. Most keys don't change.
 -- "\0" is kept, because HTML can't contain it.
@@ -216,6 +216,7 @@ function M.plane_style(el)
 	--: is(el, things.Plane)
 	local plane, wide = el.plane, ""
 	if plane.fits == "wide" then wide = "; --wide: 100%"
+	elseif plane.fits == "all" then wide = ("; --wide: min(100cqw, 100cqh * %d / %d)"):format(el.w, el.h)
 	elseif not plane.fits then wide = ("; --wide: calc(%dpx * %d / 1000000)"):format(el.w, math.floor(plane.scale * 1000000 + 0.5)) end
 	-- While an area is being drawn, touches draw instead of scrolling.
 	return ("--w: %d; --h: %d"):format(el.w, el.h) .. wide .. (plane:gives() and "; touch-action: none" or "")
@@ -425,7 +426,8 @@ local function thing(on, el)
 			all_of(on, el.children, before), from), menu, el.label or "", id)
 	elseif el.kind == "plane" then return { plane_of(on, el, all, from, id) }
 	elseif el.kind == "document" then
-		local documents = on.options.documents
+		local documents, is_drawn = on.options.documents, on.options.is_drawn
+		if is_drawn and is_drawn(el.document) then return { element("canvas", all:add("role", "img"):add("aria-label", el.label):add("tabindex", "0").list, {}, from) } end
 		if not documents then error("nobody has said where the document " .. el.document .. " is", 0) end
 		if el.look then error("the document " .. el.document .. " looks as it says itself, not as a look does", 0) end
 		local address = documents(el.document)

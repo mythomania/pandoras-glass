@@ -264,8 +264,11 @@ a setting (1, 2 or 3).
 - **Small previews** (`Way.small`): the same drawer at the side asked for, with the opening view, from files up to 64 MiB. The card's memory for it
   is given back at once. Previews are only kept in memory today [R], so a model is drawn again after each start; keeping them on disk is open for
   pictures as well (media.md, "Thumbnails").
-- **A page in a browser** has its own list of Ways [R] and doesn't get this one in step 1. It could show the frames as pictures; the user asked for
-  the page to run its UI itself, which for models means WebGL and is a drawer of its own.
+- **A page in a browser** has the same Way. `model/opening.lua` opens a model by its path, and an Opener gives the Way its frames:
+  `everything/opening_models.lua` in windows, `page/everything/opening_models.js` in a page. The page has the camera and asks the computer for a
+  picture of each view (`everything/model_views.lua`), one at a time. A picture is a JPEG with the alpha as gray below the colors, and once the view rests, an
+  exact PNG. A device can have 3 models open at once; one that nobody has looked at for 5 minutes is closed, and opened again by the next view. If
+  only the model's file is shared, the files that it names aren't read. A WebGL drawer could take the place of the pictures behind the same Opener.
 
 ### Settings
 
