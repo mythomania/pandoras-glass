@@ -47,11 +47,17 @@ return function(workshop, memory)
 	local none = {} --: is(none, List(Samples))
 	local function whole(rate) return rate % 1 == 0 end
 	--: is_function(whole, { Number }, { Boolean })
+	-- How many new samples there are before the first that is wanted, as it begins with the first old one.
+	local function skipped(step)
+		--: is(step, mixing.ResampledStep)
+		return step.from * step.samples_per_second / step.samples.samples_per_second
+	end
+	--: is_function(skipped, { mixing.ResampledStep }, { Number })
 
 	local function why_not(step)
 		--: is(step, mixing.Step)
 		if step.is == "resampled" then
-			if not (whole(step.samples.samples_per_second) and whole(step.samples_per_second) and step.from % 1 == 0) then return "FFmpeg can only resample between whole rates, and from a sample on" end
+			if not (whole(step.samples.samples_per_second) and whole(step.samples_per_second) and whole(skipped(step))) then return "FFmpeg can only resample between whole rates, and from a sample on" end
 			if step.samples.channels > MOST_CHANNELS then return "FFmpeg can't have so many channels" end
 			return nil
 		elseif step.is == "stretched" then
@@ -107,7 +113,7 @@ return function(workshop, memory)
 		elseif step.is == "resampled" then
 			-- 64 crossings on each side, and falling from 0.95 on. exact_rational: it would take a rate nearby otherwise.
 			local old = step.samples
-			return { inputs = { old }, filters = ("[0:a]atrim=start_sample=%d,asetpts=N/SR/TB,aresample=%d:filter_size=128:cutoff=0.95:exact_rational=1:linear_interp=1:filter_type=kaiser:kaiser_beta=9"):format(step.from, step.samples_per_second),
+			return { inputs = { old }, filters = ("[0:a]aresample=%d:filter_size=128:cutoff=0.95:exact_rational=1:linear_interp=1:filter_type=kaiser:kaiser_beta=9,atrim=start_sample=%d"):format(step.samples_per_second, skipped(step)),
 				samples_per_second = step.samples_per_second, channels = old.channels, count = step.count }
 		else
 			local filters, left = {}, step.speed

@@ -159,12 +159,13 @@ local function read(job, source, samples_per_second, first, count, next_)
 	local whole = floor(first + 0.5)
 	if own == samples_per_second and math.abs(first - whole) < NEARLY then return get(whole, count, next_) end
 	local step, begin = own / samples_per_second, first
+	local around = ceil(AROUND * max(1, step))
 	-- With whole rates, both have a sample at the same time again and again. Beginning at such a one, programs can do it that have no other place to begin.
 	if own % 1 == 0 and samples_per_second % 1 == 0 and math.abs(first - whole) < NEARLY then
-		local period = samples_per_second / largest_common(own, samples_per_second)
-		begin = floor(whole / period) * period
+		local common = largest_common(own, samples_per_second)
+		begin = floor(whole * common / samples_per_second) * samples_per_second / common
+		around = ceil(around * common / own) * own / common
 	end
-	local around = ceil(AROUND * max(1, step))
 	local all = floor(first - begin + 0.5) + count
 	local old = floor(begin * step + NEARLY)
 	get(old - around, ceil(all * step) + 2 * around + 1, function(samples)

@@ -49,6 +49,8 @@ function M.work(workshop, inputs, start, told)
 		--: is(result, results.Result(T))
 		if is_told then return end
 		is_told = true
+		-- Some programs end by themselves when they are told to, with a number of their own, such as FFmpeg with 255. Nothing here lasts, so nothing is unclear then.
+		if result.is ~= "done" and steps.is_stopped() then result = { is = "stopped" } end
 		results.list_all(workshop.folder.list, function(listed)
 			if listed.is ~= "done" then return told(result) end
 			local left = {} --: is(left, List(folders.File))
