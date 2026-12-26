@@ -335,8 +335,9 @@ which the user wants taken as a model of a constrained computer).
 - **Drawing with real indices** (`vkCmdDrawIndexed`) would run the vertex shader once for each vertex instead of three times for each triangle. Both
   ways measured here run it 3 million times; an index buffer would run it 500,000 times, which could take most of lavapipe's 100 ms away. It adds an
   index buffer and its rules, and isn't built: the built-in graphics doesn't need it, and lavapipe is the fallback.
-- **Nothing comes near the 6 s** after which an order counts as hung: some 30 million triangles would on lavapipe. Splitting a frame into several orders
-  isn't built. The depth belongs to the picture, so it can stay between orders if that is needed.
+- **The measured model is far from the 6 s** after which an order counts as hung, but a file can be made that isn't: the same mesh under many
+  nodes, or large triangles behind each other. Splitting a frame into several orders isn't built, and is needed before a real card draws models
+  ("In which order", step 3). The depth belongs to the picture, so it stays between orders.
 - **Reading back isn't needed where the window is painted on the same card.** The drawer's result is `{ image, picture }`: the pixels, and the number of
   the picture on the card. A painter on the same card's process can show the picture and skip the 2 to 3 ms and the copy; today models have a process of
   their own, and a picture can't pass between two. When the window's painter is the card, the model should be drawn in that process. That needs the
@@ -362,6 +363,15 @@ make a frame depend on what is seen; each primitive has its box for that, and it
      with "none" on the driver that calculates on the processor.
    - `lua/everything/ways/model.lua` is the Way. Its drags are bindings: "turn view" on `content:drag`, "pan view" on `content:shift+drag` and
      `content:middle+drag` (`Around.drag_of`). Reset view, the turns by keys and the file's cameras are actions and a chooser like any other.
+
+   **The work of one frame has no limit yet,** so models are drawn by the software driver whatever card draws windows
+   (`lua/linux/models.lua`; `MODELS_ON` in the environment names a card for trials). `most_bytes` limits the geometry, not how often it's
+   drawn: a thousand nodes can name one mesh of three million indices, and large triangles behind each other do the same to the pixels. Ending
+   the process doesn't take back an order that the card has, and one that runs into the kernel's timeout resets the card for every program on
+   it. To come, as the card agent proposed: a frame in several orders (clearing only in the first; the depth stays with the picture) and large
+   draws in parts (a first vertex for each), each order at most twice as large as the last while that took under about 50 ms and smaller
+   after a slower one, and a limit in seconds for the frame after which the window says that the model takes too long to draw. That isn't a
+   strict bound: a small order can be followed by one with far more pixels drawn over each other.
 
    Not there yet: small previews; settings of its own (light, limits); orthographic cameras; the size of textures isn't limited; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:

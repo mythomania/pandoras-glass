@@ -163,7 +163,7 @@ function M.write(saved)
 		by_place[name] = object(own)
 	end
 	for name, one in pairs(saved.fields) do
-		by_field[name] = object({ text = one.text, anchor = one.anchor, caret = one.caret, affinity = one.affinity, done = write_edits(one.done), undone = write_edits(one.undone) })
+		by_field[name] = object({ text = fields.text_of(one.content), anchor = one.anchor, caret = one.caret, affinity = one.affinity, done = write_edits(one.done), undone = write_edits(one.undone) })
 	end
 	for name, one in pairs(saved.focus) do by_focus[name] = object({ path = one.path, by_key = one.by_key }) end
 	for name, one in pairs(saved.planes or {}) do
@@ -210,7 +210,7 @@ function M.read(value)
 			return one
 		end),
 		fields = each(value, "fields", function(own)
-			local one = { text = values.text(own.text), anchor = values.number(own.anchor), caret = values.number(own.caret), affinity = values.text(own.affinity), done = read_edits(own.done), undone = read_edits(own.undone) }
+			local one = { content = fields.version(values.text(own.text)), anchor = values.number(own.anchor), caret = values.number(own.caret), affinity = values.text(own.affinity), done = read_edits(own.done), undone = read_edits(own.undone) }
 			--: is(one, fields.Saved)
 			return one
 		end),

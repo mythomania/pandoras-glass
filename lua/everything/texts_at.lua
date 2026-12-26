@@ -15,6 +15,7 @@ local files = require("files.file")
 local folders = require("folders.folder")
 local json = require("web.json")
 local results = require("results")
+local pieces = require("text.pieces")
 local text_files = require("everything.text_files")
 local values = require("web.values")
 local written = require("everything.written")
@@ -57,6 +58,12 @@ local function fields_of(given)
 end
 --: is_function(fields_of, { Optional(Json) }, { Map(String, Json) })
 
+local function is_text_of(content, text)
+	--: is(content, pieces.Pieces); is(text, String)
+	return pieces.is_equal(content, pieces.of(text))
+end
+--: is_function(is_text_of, { pieces.Pieces, String }, { Boolean })
+
 function M.new(o)
 	--: is(o, Options)
 	-- The view's state of a closed one whose changes are in a table and not in its text, which can't be changed here.
@@ -80,7 +87,7 @@ function M.new(o)
 		for _, path in ipairs(o.written.unsaved()) do
 			if open[path] or not is_below(path, folder) then continue end
 			local saved = o.written.texts(path).text
-			if saved and not is_in_table(path) then out[path] = saved.text else others[path] = true end
+			if saved and not is_in_table(path) then out[path] = pieces.whole(saved.content) else others[path] = true end
 		end
 		return out, others
 	end
@@ -128,8 +135,8 @@ function M.new(o)
 				elseif is_in_table(one) then return told(nil, "“" .. name_of(one) .. "” has unsaved changes in its table.")
 				else
 					local saved, was_unsaved = o.written.texts(one).text, o.written.is_unsaved(one)
-					local before = saved and (was_unsaved or saved.text == in_file) and { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
-						or { text = in_file, anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} }
+					local before = saved and (was_unsaved or is_text_of(saved.content, in_file)) and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
+						or { content = pieces.of(in_file), anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} }
 					--: is(before, edits.Saved)
 					out[one] = { path = one, on = edits.new({ multiline = true, now_ms = o.now_ms, saved = before }), field = nil, in_file = in_file, was_unsaved = was_unsaved }
 				end
@@ -160,12 +167,12 @@ function M.new(o)
 		if field then return field:touched() end
 		local saved = one.on:out()
 		if not saved then return end
-		o.written.adopt(one.path, "text", { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
+		o.written.adopt(one.path, "text", { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone })
 		-- If the file was changed by others since, it has to be asked about when it's opened, so what it was made from stays.
 		local view = fields_of(fields_of(o.written.before(one.path)).view)
 		local made_from = one.in_file --: is(made_from, Optional(String))
 		if one.was_unsaved and view.given ~= nil then made_from = nil end
-		close(one.path, made_from, saved.text ~= one.in_file)
+		close(one.path, made_from, not is_text_of(saved.content, one.in_file))
 	end
 	--: is_function(put_back, { One }, {})
 
@@ -210,17 +217,18 @@ function M.new(o)
 		read(path, function(file, bytes, why)
 			if not file then return told(why) end
 			local in_file, form = text_files.read(bytes)
-			if in_file == saved.text then
+			if is_text_of(saved.content, in_file) then
 				close(path, in_file, false)
 				return told(nil)
 			end
 			if view.given ~= in_file and view.given ~= text_files.digest(in_file) then return told("Another program changed this file.") end
 			local replace = file.replace
 			if not replace then return told("The file can't be changed.") end
-			replace(text_files.write(saved.text, form), function(result)
+			local now = pieces.whole(saved.content)
+			replace(text_files.write(now, form), function(result)
 				if result.is ~= "done" then return told(results.why(result)) end
 				-- Whoever opened it meanwhile has noticed that the file was changed.
-				if not o.windows()[path] then close(path, saved.text, false) end
+				if not o.windows()[path] then close(path, now, false) end
 				told(nil)
 			end)
 		end)

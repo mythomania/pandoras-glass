@@ -298,6 +298,20 @@ local function first_line(source)
 end
 --: is_function(first_line, { Source }, { String, Optional(Number) })
 
+-- In parts, as reading takes twice the memory of each for a moment.
+local READ = 8 * 2 ^ 20
+local function long_text(source, from, bytes)
+	--: is(source, Source); is(from, Number); is(bytes, Number)
+	local all, at = pieces.of(""), 0
+	while at < bytes do
+		local text = source.bytes(from + at, math.min(READ, bytes - at))
+		if text == "" then error("it isn't all there", 0) end
+		all, at = pieces.joined(all, pieces.of(text)), at + #text
+	end
+	return all
+end
+--: is_function(long_text, { Source, Number, Number }, { pieces.Pieces })
+
 function Journal:text(number)
 	--: is(number, Number)
 	local source = opened(self, number)
@@ -308,7 +322,7 @@ function Journal:text(number)
 	return (attempt(function()
 		local f = values.fields(json.read_any(first))
 		local bytes = f.bytes and values.number(f.bytes)
-		local text = bytes and source.bytes(from, bytes) or values.text(f.text)
+		local content = bytes and long_text(source, from, bytes) or pieces.of(values.text(f.text))
 		-- Where the next line begins, or the next long text behind one.
 		local at = bytes and from + bytes or from
 		local function take(count)
@@ -320,7 +334,7 @@ function Journal:text(number)
 		--: is(take, Take)
 		local done, undone = kept_json.read_edits(f.done, take), kept_json.read_edits(f.undone, take)
 		if bytes then at = at + 1 end
-		local on = edits.new({ multiline = true, now_ms = function() return 0 end, saved = { text = text, anchor = values.number(f.anchor), caret = values.number(f.caret), affinity = values.text(f.affinity), done = done, undone = undone } })
+		local on = edits.new({ multiline = true, now_ms = function() return 0 end, saved = { content = content, anchor = values.number(f.anchor), caret = values.number(f.caret), affinity = values.text(f.affinity), done = done, undone = undone } })
 		-- The last line is incomplete if the program ended while writing it. Stop at the first invalid line, because later edits apply to a text that includes it.
 		while true do
 			local line, after = source.line(at)
