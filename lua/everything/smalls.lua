@@ -1,7 +1,8 @@
 -- Previews of things for lists. Each is made when it's first shown, by the first Way that supports it, a few at a time. Only a limited number is kept.
 --
---   smalls({ reach, types, ways, side, most_bytes, follow }) -> { small, again }
+--   smalls({ reach, types, ways, side, most_bytes, follow }) -> { small, small_at, again }
 --     small(thing) -> its preview, or nil if it isn't ready or there is none. Whoever calls it while drawing is notified when it's ready
+--     small_at(at): the same for the thing with that address
 --     again(things): makes new previews, and shows the old ones until then
 --     side(): the maximum size of a picture, in device pixels. most_bytes: only the beginning of larger files is read
 --     follow: everything.following's, because the content of a folder can change without changing the folder's own fields
@@ -19,7 +20,7 @@ local way = require("everything.way")
 --: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow }
 -- stop: stops watching; only for folders.
 --: One = { small = Optional(way.Small), number = Number, stop = Optional(Function({}, {})), ask = Optional(Function({}, {})) }
---: Smalls = { small = Function({ thing.Thing }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
+--: Smalls = { small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
 
 local KEPT, AT_ONCE = 600, 4
 -- The maximum number of names in the preview of a folder.
@@ -156,7 +157,26 @@ return function(o)
 		return nil
 	end
 	--: is_function(small_of, { thing.Thing }, { Optional(way.Small) })
-	local smalls = { small = small_of, again = function(all)
+	local by_at, asked = {}, {} --: is(by_at, Map(String, thing.Thing)); is(asked, Set(String))
+	local function small_at(at)
+		--: is(at, String)
+		noted:read("at " .. at)
+		local one = by_at[at]
+		if one then return small_of(one) end
+		if not asked[at] then
+			asked[at] = true
+			reach.find(at, function(found)
+				if found.is ~= "done" then return end
+				local own = thing.read(o.types, found.value.type, found.value.value)
+				if not own then return end
+				by_at[at] = { at = at, seen = found.value.at, type = own.type, name = own.name, value = own.value, can = own.can }
+				noted:wrote("at " .. at)
+			end)
+		end
+		return nil
+	end
+	--: is_function(small_at, { String }, { Optional(way.Small) })
+	local smalls = { small = small_of, small_at = small_at, again = function(all)
 		for _, one in ipairs(all) do
 			local there = known[key_of(one) or ""]
 			local ask = there and there.ask
