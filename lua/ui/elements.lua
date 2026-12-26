@@ -13,10 +13,11 @@ local M = {}
 -- What the person asked for, whatever the UI looks like.
 --   style(size, weight): a text style at that size times the person's text scale, and at that weight (400) if there is a font
 --   for it. lettered(size, letters): the same for text in other letters: "fixed", which are all as wide as each other as far as the font has
---   them, or the name of a family. nil if there is none. rtl: the UI runs from right to left.
+--   them, or the name of a family. nil if there is none. has_weights: whether style can be asked for a weight
+--   other than 400, which is an error otherwise. rtl: the UI runs from right to left.
 --   dark, still, no_hover: they want dark colors, or less movement; they have no pointer that can be over something without
 --   pressing it. Nobody finds that out yet.
---: Person = { style = Function({ Number, Optional(Number) }, { layouts.Wanted }), lettered = Optional(Function({ Number, String }, { Optional(layouts.Wanted) })), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
+--: Person = { style = Function({ Number, Optional(Number) }, { layouts.Wanted }), lettered = Optional(Function({ Number, String }, { Optional(layouts.Wanted) })), has_weights = Optional(Boolean), rtl = Boolean, dark = Optional(Boolean), still = Optional(Boolean), no_hover = Optional(Boolean) }
 
 -- An arrangement asks its children how wide they'd be, gives each a room, and puts them somewhere.
 -- over, under: of a view: how much further than to its first item and past its last one it can be scrolled. x: where it is from side to

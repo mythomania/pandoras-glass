@@ -5,8 +5,8 @@
 --       so nothing is lost that nobody has seen. nil: they can only be read. Then the tables have to be opened again: one that was opened before tells what was there, or fails.
 --       what_is_lost(changes, told): what else will be gone then, without changing anything
 --   Table: name. columns: id: which one it is, and what conditions call it: its name, or with more to it if that is "" or there twice. name: as it's written there. letter: what formulas call it. reads: "number" or "moment": all its
---     values are texts, but they are compared and looked for as that. is_fixed: it's calculated and can't be changed. A row can have more values than there are columns
---     kinds: of values that this table can hold; one of another kind fails, and nothing is changed into another silently. adds: where rows can be added: "at the end", "anywhere", or nil. removes: whether rows can be removed
+--     values are texts, but they are compared and looked for as that. is_fixed: it's calculated and can't be changed. holds: "text": it makes a text of each number. A row can have more values than there are columns
+--     kinds: of values that this table can hold; one of another kind fails, and nothing is changed into another silently. adds: where rows can be added: "at the end", "anywhere", or nil. removes: whether rows can be removed. are_keys_places: a key says where a row is, so another one is called so once something is put before it
 --     read_rows(asked, told): conditions: all of finding.property that a row has to meet, each column being a property (tables.properties). order: by which columns, the first one first, and rows that have nothing there come last, whichever way it goes; {}: as they are there. place: "first", "last"; "after",
 --       "before", "from" a row: that many next to it, or beginning with it, or next to where it would be if it doesn't meet the conditions; "about": near that part of all of them, 0 to 1. count: how many rows, or a few more or less. from_column, to_column: only these, nil: all
 --     count_rows(conditions, told): can take long where nothing but going through them tells
@@ -14,13 +14,17 @@
 --     first_row_as_names, read_column_as: the same table seen another way, where the file doesn't say which is right. is_first_row_names: how it is now. nil: there's no doubt
 --   Rows: from, to: which part of all rows these are, 0 to 1, or about. is_first, is_last: none is before the first of them, none after the last. They are in the order that was asked for, whatever the place
 --   Row: key: which one it is, until something is changed. at: more than that of each row before it, for the same question; nothing else can be known by it. Always there in Rows. number: what formulas and people call it, nil: nothing. values: those of the columns that were asked for. It is as it was when it was read. looks: for each value how it's shown there,
---     is_hidden: not at all
+--     high: how high it is, in usual rows; is_high_fixed: also if what is in it needs more. is_hidden: not at all. unsaved: what is another one here than in the file (tables.changed)
 --     values can be private, also the numbers, which have no type of their own for that: nothing here tells one in a `why`, and a wrapper for logs has to leave `values` out as a whole
---   Look: text: the value as the format there writes it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". of_text: a part of the row's text is written so, and not all of it
+--   Look: text: the value as the format there writes it. fill, ink: colors, 0xAARRGGBB. align: "start", "middle", "end". upright: where a text stands in a higher row; nil: at its bottom. is_wrapped: goes on in the next line where the column ends. format: how other values are written there (tables.number_format). is_old: a result that may be another one by now, as something was changed that isn't saved. of_text: a part of the row's text is written so, and not all of it
 --   Shape: widths: of columns, in letters. merged: areas shown as one cell, that of their first row and column; rows by their number. rows_in_sight, columns_in_sight: so many of the first ones stay there. hidden: columns. left_out: what the file
 --     has besides that isn't told here
---   Changes: changed: cells: of which column, what it was and what it's to be. added: values, from the first column on, and the key of the row that they come before, nil: at the end. removed: with some cells as they were
---   Value: a String (UTF-8), a Number, a Boolean, or by `is`: "nothing"; "bytes"; "integer": one that a Number can't hold exactly, with its digits; "moment": a date and a time as they are written,
+--   Writes: what takes the changes that somebody makes in a table that they see (ui.grid); each call is one step to undo. nil and why, if it can't be
+--     set(what, puts, added): these cells, and these rows at the end. what: what the step is called, such as "typing". add(what, before, rows) -> their keys. before: nil: at the end. remove(what, rows, next_key): with all their columns; next_key: of the row behind them
+--     table(): as it is to be shown now. renew(row): the same row as it is now. called(key): what it's called now, after it was saved; nil: it isn't there any more
+--     Put: row, as the table told it. first: the column that its values begin with
+--   Changes: changed: cells: of which column, what it was and what it's to be; one that is to be what it was is only looked at, whether it still is. added: values, from the first column on, and the key of the row that they come before, nil: at the end. removed: with some cells as they were
+--   Value: a String (UTF-8), a Number, a Boolean, or by `is`: "nothing"; "bytes": size: how many there are if they weren't read, and `bytes` is "" then: nobody can write or copy such a value; "integer": one that a Number can't hold exactly, with its digits; "moment": a date and a time as they are written,
 --     "2024-01-31T08:00:00", without a time zone; "formula": source: as it's written there. result: its value when it was calculated last, or nil if nobody has done that since something changed
 --   All values have an order: nothing, false, true, numbers, moments, texts by their bytes, bytes. A formula counts as its result. A row that has no such column has nothing there
 --
@@ -32,6 +36,7 @@
 --   tables.sort(rows, column, is_descending): a list of Rows, in place; those that are the same stay in their order
 --   tables.group(table, conditions, by, told): a Group for each value in the column `by`, or one for all if it's nil: how many rows, and the sum, lowest and highest of the numbers of each column
 --   tables.text(value) -> how a person would read it. tables.NOTHING
+--   tables.typed(text, column, kinds, before) -> the value that somebody means who types this where `before` was, or nil and why it can't be there. tables.typing(value) -> what they find there to change, or nil: it can't be typed
 --   tables.same(a, b) -> whether nobody could tell them apart: a formula by its source, "1" isn't 1
 -- For impls:
 --   tables.kind(value), tables.problem_of(name, kinds, values) -> why this can't be a row of it, or nil
@@ -44,7 +49,7 @@ local M = {}
 
 --: local Running = results.Running
 --: Nothing = { is = "nothing" }
---: Bytes = { is = "bytes", bytes = results.Content(String) }
+--: Bytes = { is = "bytes", bytes = results.Content(String), size = Optional(Number) }
 --: Integer = { is = "integer", digits = results.Content(String) }
 --: Moment = { is = "moment", text = results.Content(String) }
 --: Formula = { is = "formula", source = results.Content(String), result = Optional(Value) }
@@ -52,9 +57,11 @@ local M = {}
 --: Value = OneOf(results.Content(String), Number, Boolean, Special)
 --: Kind = OneOf("text", "number", "boolean", "nothing", "bytes", "integer", "moment", "formula")
 --: Reads = OneOf("number", "moment")
---: Column = { id = String, name = String, letter = Optional(String), reads = Optional(Reads), is_fixed = Optional(Boolean) }
---: Look = { text = Optional(String), fill = Optional(Number), ink = Optional(Number), is_bold = Optional(Boolean), is_slanted = Optional(Boolean), align = Optional(String) }
---: Row = { key = results.Key(String), at = Optional(Number), number = Optional(Number), values = List(Value), looks = Optional(List(Look)), is_hidden = Optional(Boolean) }
+--: Column = { id = String, name = String, letter = Optional(String), reads = Optional(Reads), is_fixed = Optional(Boolean), holds = Optional(Kind) }
+--: Look = { text = Optional(String), fill = Optional(Number), ink = Optional(Number), is_bold = Optional(Boolean), is_slanted = Optional(Boolean), align = Optional(String), upright = Optional(OneOf("top", "middle")), is_wrapped = Optional(Boolean), format = Optional(String), is_old = Optional(Boolean) }
+-- columns: those with another value here. others: what somebody else has written there since, by column; it has to be settled before saving.
+--: Unsaved = { is = OneOf("changed", "new", "removed"), columns = Set(Number), others = Map(Number, Value) }
+--: Row = { key = results.Key(String), at = Optional(Number), number = Optional(Number), values = List(Value), looks = Optional(List(Look)), is_hidden = Optional(Boolean), high = Optional(Number), is_high_fixed = Optional(Boolean), unsaved = Optional(Unsaved) }
 --: Rows = { rows = List(Row), from = Number, to = Number, is_first = Boolean, is_last = Boolean }
 -- key: for "after", "before" and "from". part: for "about".
 --: Place = { is = OneOf("first", "last", "after", "before", "from", "about"), key = Optional(String), part = Optional(Number) }
@@ -62,7 +69,7 @@ local M = {}
 --: Asked = { conditions = List(property.Condition), order = List(Order), place = Place, count = Number, from_column = Optional(Number), to_column = Optional(Number) }
 --: Merged = { from_number = Number, to_number = Number, from_column = Number, to_column = Number }
 --: Shape = { widths = Map(Number, Number), merged = List(Merged), rows_in_sight = Number, columns_in_sight = Number, hidden = Set(Number), left_out = List(String) }
---: Table = { name = results.Key(String), columns = List(Column), kinds = List(Kind), adds = Optional(OneOf("at the end", "anywhere")), removes = Boolean, read_rows = results.ReadOnly(Function({ Asked, results.Told(Rows) }, { Running })), count_rows = results.ReadOnly(Function({ List(property.Condition), results.Told(Number) }, { Running })), read_shape = Optional(results.ReadOnly(Function({ results.Told(Shape) }, { Running }))),
+--: Table = { name = results.Key(String), columns = List(Column), kinds = List(Kind), adds = Optional(OneOf("at the end", "anywhere")), removes = Boolean, are_keys_places = Optional(Boolean), read_rows = results.ReadOnly(Function({ Asked, results.Told(Rows) }, { Running })), count_rows = results.ReadOnly(Function({ List(property.Condition), results.Told(Number) }, { Running })), read_shape = Optional(results.ReadOnly(Function({ results.Told(Shape) }, { Running }))),
 --: 	is_first_row_names = Optional(Boolean), first_row_as_names = Optional(results.ReadOnly(Function({ Boolean, results.Told(Table) }, { Running }))), read_column_as = Optional(results.ReadOnly(Function({ String, Optional(Reads), results.Told(Table) }, { Running }))) }
 --: CellChange = { column = Number, was = Value, value = Value }
 --: ChangedRow = { key = String, cells = List(CellChange) }
@@ -70,6 +77,8 @@ local M = {}
 --: Changes = { table_name = String, changed = List(ChangedRow), added = List(AddedRow), removed = List(ChangedRow) }
 -- added: their keys. moved: rows whose key was a number of at least `from` are called `by` more now, by the last of these that holds. others: rows that are called otherwise
 -- for another reason, such as another value in what says which one it is.
+--: Put = { row = Row, first = Number, column = Number, value = Value }
+--: Writes = { set = Function({ String, List(Put), List(List(Value)) }, { Optional(Boolean), Optional(String) }), add = Function({ String, Optional(Row), List(List(Value)) }, { Optional(List(String)), Optional(String) }), remove = Function({ String, List(Row), Optional(String) }, { Optional(Boolean), Optional(String) }), table = Function({}, { Table }), renew = Function({ Row }, { Row }), called = Function({ String }, { Optional(String) }) }
 --: Moved = { from = Number, by = Number }
 --: Called = { added = List(String), moved = List(Moved), others = Map(String, String) }
 --: NewTable = { name = String, column_names = List(String) }
@@ -159,6 +168,7 @@ function M.same(a, b)
 	if first == nil or second == nil or M.kind(first) ~= M.kind(second) then return false end
 	if type(first) == "table" and type(second) == "table" then
 		if first.is == "formula" and second.is == "formula" then return first.source == second.source end
+		if first.is == "bytes" and second.is == "bytes" then return first.size == second.size and first.bytes == second.bytes end
 	end
 	return M.compare(first, second) == 0
 end
@@ -382,7 +392,7 @@ function M.text(value)
 	elseif type(value) == "number" then return value % 1 == 0 and math.abs(value) < 2 ^ 53 and ("%.0f"):format(value) or ("%.15g"):format(value)
 	elseif type(value) == "boolean" then return tostring(value)
 	elseif value.is == "nothing" then return ""
-	elseif value.is == "bytes" then return ("%d bytes"):format(#value.bytes)
+	elseif value.is == "bytes" then return ("%d bytes"):format(value.size or #value.bytes)
 	elseif value.is == "integer" then return value.digits
 	elseif value.is == "moment" then return (value.text:gsub("T00:00:00$", ""):gsub("T", " "))
 	else return M.text(M.given(value.result)) end
@@ -438,10 +448,80 @@ function M.problem_of(name, kinds, values)
 		local kind, is_there = M.kind(value), false
 		for _, one in ipairs(kinds) do is_there = is_there or one == kind end
 		if not is_there then return ("%s can't hold a value of the kind %s"):format(name, kind) end
+		if type(value) == "table" then
+			if value.is == "bytes" then if value.size then return "bytes that weren't read can't be written" end else continue end
+		end
 		if type(value) == "number" and (value ~= value or value == math.huge or value == -math.huge) then return "this isn't a number that can be written" end
 	end
 	return nil
 end
 --: is_function(M.problem_of, { String, List(Kind), List(Value) }, { Optional(String) })
+
+function M.typing(value)
+	--: is(value, Value)
+	if type(value) == "number" then
+		if value % 1 == 0 and math.abs(value) < 2 ^ 53 then return ("%.0f"):format(value) end
+		local short = ("%.15g"):format(value)
+		return tonumber(short) == value and short or ("%.17g"):format(value)
+	elseif type(value) == "table" then
+		if value.is == "bytes" then return nil elseif value.is == "formula" then return "=" .. value.source else return M.text(value) end
+	end
+	return M.text(value)
+end
+--: is_function(M.typing, { Value }, { Optional(String) })
+
+-- The number that a text is, in the way in which spreadsheets and databases take it: 007 isn't one, as it would lose its zeros.
+local function number_in(text)
+	--: is(text, String)
+	local whole = text:match("^[+-]?(%d+)$") or text:match("^[+-]?(%d+)%.%d*$") or text:match("^[+-]?(%d+)%.?%d*[eE][+-]?%d+$") or text:match("^[+-]?(%d*)%.%d+$")
+	if not whole or whole:find("^0%d") then return nil end
+	local number = tonumber((text:gsub("^%+", "")))
+	if not number or number == math.huge or number == -math.huge then return nil end
+	if text:find("^[+-]?%d+$") and math.abs(number) >= 2 ^ 53 then return { is = "integer", digits = (text:gsub("^%+", "")) } end
+	return number
+end
+--: is_function(number_in, { String }, { Optional(Value) })
+local function moment_in(text)
+	--: is(text, String)
+	local year, month, day, rest = text:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)(.*)$")
+	if not year or not month or not day or not rest then return nil end
+	local number = M.days_of(tonumber(year) or 0, tonumber(month) or 0, tonumber(day) or 0)
+	local again_year, again_month, again_day = M.date_of(number)
+	if ("%04d%02d%02d"):format(again_year, again_month, again_day) ~= year .. month .. day then return nil end
+	local hours, minutes, seconds = rest:match("^[T ](%d%d):(%d%d)$"), rest:match("^[T ]%d%d:(%d%d)$"), "00"
+	if not hours then hours, minutes, seconds = rest:match("^[T ](%d%d):(%d%d):(%d%d)$") end
+	if rest == "" then hours, minutes, seconds = "00", "00", "00" end
+	if not hours or not minutes or not seconds or hours > "23" or minutes > "59" or seconds > "59" then return nil end
+	return { is = "moment", text = ("%s-%s-%sT%s:%s:%s"):format(year, month, day, hours, minutes, seconds) }
+end
+--: is_function(moment_in, { String }, { Optional(Value) })
+
+function M.typed(text, column, kinds, before)
+	--: is(text, String); is(column, Column); is(kinds, List(Kind)); is(before, Value)
+	if column.is_fixed then return nil, column.name .. " is calculated and can't be changed" end
+	local holds = {}
+	--: is(holds, Set(Kind))
+	for _, kind in ipairs(kinds) do holds[kind] = true end
+	-- Nothing but texts, so what is typed is one.
+	if not holds.number then return text, nil end
+	if M.typing(before) == text then return before, nil end
+	if text == "" then return holds.nothing and M.NOTHING or text, nil end
+	-- As in spreadsheets: what comes behind it is a text, whatever it looks like.
+	if text:sub(1, 1) == "'" then return text:sub(2), nil end
+	if text:sub(1, 1) == "=" and #text > 1 and holds.formula then return { is = "formula", source = text:sub(2), result = nil }, nil end
+	if column.holds == "text" then return text, nil end
+	local meant, plain_text = nil, text:match("^%s*(.-)%s*$") or ""
+	--: is(meant, Optional(Value))
+	local lower = plain_text:lower()
+	if holds.boolean and (lower == "true" or lower == "false") then return lower == "true", nil end
+	meant = number_in(plain_text)
+	if meant ~= nil and not holds[M.kind(meant)] then return nil, "this number is too large to be kept exactly" end
+	if meant == nil and holds.moment then meant = moment_in(plain_text) end
+	if meant == nil then return text, nil end
+	-- Where a text was that looks like a number, such as a postcode, the next one is a text, too.
+	if type(before) == "string" and (number_in(before) ~= nil or before:find("^0%d+$")) then return text, nil end
+	return meant, nil
+end
+--: is_function(M.typed, { String, Column, List(Kind), Value }, { Optional(Value), Optional(String) })
 
 return M

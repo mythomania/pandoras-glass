@@ -1,5 +1,5 @@
 -- Every kind of value that JavaScript has more than one form for, by every way that it can take, to every use of it: short
--- pieces of Lua, for forms_test.lua. docs/javascript.md, section 3, says what decides each form.
+-- pieces of Lua, for forms_test.lua. docs/javascript.md, "Output", says what decides each form.
 --
 -- forms(random?, count) -> { here, other?, is_good? }[]: here: the body of a function that has call(text); other: what stands in another file that
 -- it requires, as `two`. Names of that file end with "_", for which the test puts a number.

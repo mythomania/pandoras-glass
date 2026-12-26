@@ -1,5 +1,5 @@
-// The songs of examples/run.lua in a page on another device: the same as in its windows, over the line (docs/javascript.md, section
-// 4). It lies beside what page/build makes. The end of the page's address says which window of this device it is; what is open in
+// The songs of examples/run.lua in a page on another device: the same as in its windows, over the line (docs/javascript.md,
+// "The line"). It lies beside what page/build makes. The end of the page's address says which window of this device it is; what is open in
 // it is kept on the computer.
 import stand_ins from "./handed.js";
 import stamp from "./stamp.js";
