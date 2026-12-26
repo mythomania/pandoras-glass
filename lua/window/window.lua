@@ -7,7 +7,8 @@
 --       and not beside them. Some desktops arrange all windows, and only take it from one that can't be resized, so it may not
 --       be until it is shown) }
 --       session: so that the desktop can have it again where it was, in a later run of the program, if it can: id: what `began` was told then; nil: it's a new one. began(id): what to keep for the next time;
---       it's never called where the desktop can't. Everything else that there is to a window, such as its size, is the program's to keep
+--       it's never called where the desktop can't. There, place: what `moved` was told last; nil: it's a new one. moved(place): it's somewhere else now. restored(workspace): it was put to its place, on that
+--       workspace, if that isn't visible. Everything else that there is to a window, such as its size, is the program's to keep
 --   where: window.places' Where; nil: an ordinary one
 --
 -- Fields:
@@ -41,6 +42,8 @@
 --     after a resize all is drawn anew in any case. Who draws it, and when
 --     exactly, is up to the system
 --   room() -> how large an ordinary window can be where this one is, and leave something of the screen free: w, h in logical pixels; nil if nobody knows
+--   tell_place(): tells `moved` where it is right now, if that isn't said yet; waits for the desktop's answer, but not long
+--   go_to(): the desktop shows the workspace that it's on, and gives it the keyboard. Only where `moved` is told; elsewhere nothing happens
 --   own_size() -> how large it is when nobody but the person and the program says so, logical pixels: not as it is while it fills the screen or a part of it
 --   forget(): it isn't to come back, so the desktop needn't remember where it was
 --   blur(w, h, round) -> whether that is another one than before: what is behind that much of it is blurred from the next drawing on, with corners so round, in logical pixels; nil: nothing of it
@@ -177,6 +180,7 @@
 local memory = require("bind.memory")
 local lists = require("draw.list")
 local input_methods = require("input.input_method")
+local placed = require("window.placed")
 local places = require("window.places")
 local popups = require("window.popup")
 local region = require("draw.region")
@@ -190,7 +194,7 @@ local text_input = require("window.text_input")
 --: local Offered = selections.Offered
 --: local Given = selections.Given
 
---: Session = { id = Optional(String), began = Function({ String }, {}) }
+--: Session = { id = Optional(String), began = Function({ String }, {}), place = Optional(placed.Place), moved = Function({ placed.Place }, {}), restored = Function({ Optional(String) }, {}) }
 --: Options = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
 -- What goes along with the pointer, in logical pixels.
@@ -216,6 +220,6 @@ local text_input = require("window.text_input")
 --: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
 
 
---: Window = { w = Number, h = Number, scale = Number, csd = Boolean, own_edges = Boolean, takes = Method({ Optional(List(Rect)) }, {}), edgeless = Method({ Boolean }, {}), keep_shape = Method({ Boolean }, {}), constrained = Boolean, can_blur = Boolean, maximized = Boolean, blur = Method({ Optional(Number), Number, Number }, { Boolean }), where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), show = Method({ lists.DisplayList, List(Drawn) }, {}), room = Method({}, { Optional(Number), Optional(Number) }), own_size = Method({}, { Number, Number }), forget = Method({}, {}), ask_to_show = Method({}, { Optional(String) }), come_forward = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
+--: Window = { go_to = Method({}, {}), tell_place = Method({}, {}), w = Number, h = Number, scale = Number, csd = Boolean, own_edges = Boolean, takes = Method({ Optional(List(Rect)) }, {}), edgeless = Method({ Boolean }, {}), keep_shape = Method({ Boolean }, {}), constrained = Boolean, can_blur = Boolean, maximized = Boolean, blur = Method({ Optional(Number), Number, Number }, { Boolean }), where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), show = Method({ lists.DisplayList, List(Drawn) }, {}), room = Method({}, { Optional(Number), Optional(Number) }), own_size = Method({}, { Number, Number }), forget = Method({}, {}), ask_to_show = Method({}, { Optional(String) }), come_forward = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
 
 return {}

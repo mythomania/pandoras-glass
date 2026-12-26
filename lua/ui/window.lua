@@ -131,8 +131,8 @@ end
 -- show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
 --: Shown = { ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
 -- What whoever opened it has of it.
--- size(), forget(): as window.window's own_size and forget. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
---: Opened = { close = Function({}, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
+-- size(), forget(), go_to(): as window.window's own_size, forget and go_to. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
+--: Opened = { close = Function({}, {}), go_to = Function({}, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
 
 local function open_one(system, o, where)
 	--: is(system, System)
@@ -476,7 +476,7 @@ function Windows:open(o, where)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
 	if self.reader then self.reader:add(shown.ui, o.title) end
-	return { close = shown.close, size = function() return shown.win:own_size() end, forget = function() shown.win:forget() end, come_forward = function()
+	return { close = shown.close, go_to = function() shown.win:go_to() end, size = function() return shown.win:own_size() end, forget = function() shown.win:forget() end, come_forward = function()
 		local from = self.used or shown.win
 		local token = self.passed
 		if not token and from ~= shown.win then token = from:ask_to_show() end
@@ -492,6 +492,11 @@ function Windows:copy(text)
 	--: is(text, String)
 	local win = self.used
 	if win then win:set_clipboard("clipboard", text) end
+end
+
+-- Before the program writes down where its windows are, for the last time.
+function Windows:tell_places()
+	for _, one in ipairs(self.all) do one.win:tell_place() end
 end
 
 -- Whether there is a window; run() goes on for one that was opened after it was over.

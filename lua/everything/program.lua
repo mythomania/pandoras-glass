@@ -33,6 +33,7 @@ local markings = require("ui.marking")
 local paints = require("draw.paint")
 local raster = require("draw.raster")
 local reaching = require("everything.reach")
+local notices = require("everything.notice")
 local results = require("results")
 local selections = require("window.selections")
 local shipped = require("everything.shipped")
@@ -523,8 +524,30 @@ function M.new(o)
 	end
 	--: is_function(complete, { String, Function({ List(finders.Known) }, {}) }, {})
 
+	-- With all windows on workspaces that aren't shown, it would look as if the program hadn't started.
+	local hidden_on = {} --: is(hidden_on, Map(Number, String))
+	local function tell_hidden()
+		if is_starting or is_ending or finder or #all == 0 then return end
+		local names, is_named = {}, {} --: is(names, List(String)); is(is_named, Set(String))
+		for _, one in ipairs(all) do
+			local name = hidden_on[one.id]
+			if not name then return end
+			if not is_named[name] then names[#names + 1], is_named[name] = name, true end
+		end
+		table.sort(names, function(a, b) return (tonumber(a) or math.huge) < (tonumber(b) or math.huge) or tonumber(a) == tonumber(b) and a < b end)
+		local many, last = #all, table.remove(names) or ""
+		hidden_on = {}
+		local why = notices.open({ seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, wake = o.wake, log = o.log },
+			(many == 1 and "1 window" or many .. " windows") .. " restored on " .. (#names == 0 and "workspace " .. last or "workspaces " .. table.concat(names, ", ") .. " and " .. last), function()
+				local front = all[#all]
+				if front then front.go_to() end
+			end)
+		if why then o.log(why) end
+	end
+	--: is_function(tell_hidden, {}, {})
 	local function quit()
 		if is_ending then return end
+		o.windows:tell_places()
 		done_in.settle()
 		keep()
 		is_ending = true
@@ -603,6 +626,9 @@ function M.new(o)
 				break
 			end end
 			save()
+		end, restored = function(own, workspace)
+			hidden_on[own.id] = workspace
+			tell_hidden()
 		end, kept_at_once = function() keep() end, edited = function(own, name, how, edit, field) done_in.heard(key_of(own.thing.at), name, how, edit, field) end,
 		texts = function(at) return done_in.texts(key_of(at)) end, adopt = function(at, name, text) done_in.adopt(key_of(at), name, text) end, gone = function(own, is_lost, out, is_unsaved, is_wanted)
 			done_in.closed(key_of(own.thing.at), out, is_unsaved, is_wanted)
@@ -632,6 +658,7 @@ function M.new(o)
 			if not one then
 				is_starting = false
 				look_for_one()
+				tell_hidden()
 				return
 			end
 			local function next_one()
