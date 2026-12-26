@@ -12,7 +12,9 @@ local UNUSED_MS = 10000
 
 local function searched(tools, look)
 	--: is(tools, results.Tools); is(look, looking.Look)
-	return { find = function(words, told)
+	return { find = function(wanted, told)
+		--: is(wanted, searches.Wanted)
+		local losses = {} --: is(losses, List(results.Loss))
 		local found, is_over, is_given_up, waiting, running = {}, false, false, nil, nil
 		--: is(found, List(searches.Match)); is(waiting, Optional(Told)); is(running, Optional(results.Running))
 		local function give_up()
@@ -27,7 +29,7 @@ local function searched(tools, look)
 			local items = found
 			found = {}
 			if not is_over then tools.wake(give_up, tools.now_ms() + UNUSED_MS) end
-			next_told(results.part(items, not is_over and more and more() or nil))
+			next_told(results.part(items, not is_over and more and more() or nil, is_over and losses or nil))
 		end
 		local function ask(new)
 			--: is(new, Told)
@@ -49,15 +51,16 @@ local function searched(tools, look)
 				end)
 			end
 		end
-		running = look(words, function(all)
+		running = look(wanted.words, function(all)
 			for _, one in ipairs(all) do
-				found[#found + 1] = { at = one.thing.at, name = one.thing.name, is_folder = one.thing.type == "folders.folder.Subfolder", places = one.places, line = one.line }
+				found[#found + 1] = { at = one.thing.at, name = one.thing.name, is_folder = one.thing.type == "folders.folder.Subfolder", places = one.places, line = one.line, rank = one.rank }
 			end
 			answer()
-		end, function()
+		end, function(is_left_out)
+			if is_left_out then losses[1] = { what = "contents", content = nil, why = "Folders without an index are only searched by name.", since_unix_seconds = nil } end
 			is_over = true
 			answer()
-		end)
+		end, wanted.reads)
 		return ask(told)
 	end }
 end

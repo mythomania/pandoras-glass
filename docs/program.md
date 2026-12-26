@@ -36,7 +36,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 
 | Action | Shortcut | |
 |---|---|---|
-| Search files and actions… | Ctrl+K, Ctrl+Space | searches all folders that were opened, by name and text content. There's no index |
+| Search files and actions… | Ctrl+K, Ctrl+Space | searches all folders that were opened by name, and indexed folders also by content. For the others, "Search file contents for …" at the end of the list reads all files |
 | Edit, Done editing | Ctrl+E | |
 | Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |

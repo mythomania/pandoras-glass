@@ -398,7 +398,7 @@ function find(from, got) {
 	const known = (at) => ({ at, name: name_of(at), is_folder: at === SHARED || window_at(at)[1]?.folder() !== undefined, note: above(at).map(({ name }) => name).join(" / ") });
 	const [mine, why] = finders.open({
 		show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", actions: () => from?.actions() ?? [], recent: () => [...new Set([...kept.keys(), ...[...windows.values()].map((own) => own.thing.at)])].reverse().map(known),
-		look: (words, add, ended) => looked_for(words, add, ended), home: known(first.begins), open: go, picked: (at) => got?.(at),
+		look: looked_for, home: known(first.begins), open: go, picked: (at) => got?.(at),
 		small(at) {
 			const small = smalls.small_at(at);
 			return small && { picture: small.picture, text: small.text };
@@ -412,18 +412,18 @@ function find(from, got) {
  * As everything.looking does on the computer.
  * @type {Parameters<typeof finders.open>[0]["look"]}
  */
-function looked_for(words, add, ended) {
+function looked_for(words, add, ended, reads) {
 	let running = { stop() {} };
 	/** @param {Result<Part<Match>>} result */
 	function hear(result) {
-		if (result.is !== "done") return ended();
-		const { items, list_more } = result.value;
-		add(items.map(({ at, name, is_folder, places, line }) => ({ thing: { at, seen: at, type: is_folder ? "folders.folder.Subfolder" : "folders.folder.PlacedFile", name, value: new Map(), can: new Set() }, places, line })));
+		if (result.is !== "done") return ended(false);
+		const { items, list_more, losses } = result.value;
+		add(items.map(({ at, name, is_folder, places, line, rank }) => ({ thing: { at, seen: at, type: is_folder ? "folders.folder.Subfolder" : "folders.folder.PlacedFile", name, value: new Map(), can: new Set() }, places, line, rank })));
 		if (list_more) running = list_more(hear);
-		else ended();
+		else ended(losses.some(({ what }) => what === "contents"));
 	}
-	if (search) running = search.find(words, hear);
-	else ended();
+	if (search) running = search.find({ words, reads: reads ?? "indexed" }, hear);
+	else ended(false);
 	return { stop: () => running.stop() };
 }
 
