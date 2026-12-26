@@ -8,6 +8,7 @@
 --   In the file (JSON): { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }, all of it optional. What comes
 --     later here holds over what comes before. Partial: "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }; "opacity": a number from 0 to 1 for all of them, or { "window", "finder", "menu", "small", "line" }: small: what lies on a sheet in a
 --     folder; as the window, if it isn't said later than that. line: edges; "blur": whether what is behind is blurred where the desktop can: without a word, unless nothing is behind the letters; "contrast": { "plain", "blurred" }: below which an edge is around letters by itself;
+--     "through": whether clicks on empty space go to what is behind the window; "sort", "filter": how folders are sorted and what is shown of them at first (everything.arranging);
 --     "letters", "round", "space": how many times as large; "outline": that of the edge around letters, 0: none; "behind": "nothing", "color" or "checkerboard"
 local changes = require("things.changes")
 local json = require("web.json")
@@ -17,7 +18,7 @@ local seens = require("everything.seen")
 local M = {}
 
 --: local Json = json.Json
---: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean) }
+--: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)) }
 --: Layers = { views = Map(String, String), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}) }
 
@@ -32,7 +33,7 @@ local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHI
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES
 
-local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, blur = nil } end
+local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, blur = nil, through = nil, sort = nil, filter = nil } end
 --: is_function(none, {}, { Partial })
 M.none = none
 
@@ -88,12 +89,28 @@ local function read_partial(value, where, faults)
 	if blur ~= nil then
 		if type(blur) == "boolean" then out.blur = blur else wrong(where .. ": blur must be true or false") end
 	end
+	local through = fields.through
+	if through ~= nil then
+		if type(through) == "boolean" then out.through = through else wrong(where .. ": through must be true or false") end
+	end
+	local function words(name)
+		--: is(name, String)
+		local given = fields[name]
+		if given == nil then return nil end
+		local all = {} --: is(all, Map(String, String))
+		for key, one in pairs(fields_of(given, where .. ": " .. name, faults)) do
+			if type(one) == "string" then all[key] = one else wrong(("%s: %s of %s must be a text"):format(where, key, name)) end
+		end
+		return all
+	end
+	--: is_function(words, { String }, { Optional(Map(String, String)) })
+	out.sort, out.filter = words("sort"), words("filter")
 	local behind = fields.behind
 	if type(behind) == "string" and BEHIND[behind] then out.behind = behind elseif behind ~= nil then wrong(where .. ": behind must be \"nothing\", \"color\" or \"checkerboard\"") end
 	for name, one in pairs(fields) do
 		local size = SIZES[name]
 		if size then out.sizes[name] = number(one, name, size[1] or 0, size[2] or 0)
-		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
+		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "through" and name ~= "sort" and name ~= "filter" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
 	end
 	return out
 end
@@ -133,6 +150,8 @@ local function lay(under, over)
 	for name, one in pairs(over.sizes) do under.sizes[name] = one end
 	under.behind = over.behind or under.behind
 	if over.blur ~= nil then under.blur = over.blur end
+	if over.through ~= nil then under.through = over.through end
+	under.sort, under.filter = over.sort or under.sort, over.filter or under.filter
 end
 --: is_function(lay, { Partial, Optional(Partial) }, {})
 
@@ -170,7 +189,7 @@ function M.new(first)
 			lay(all, layers.types[type_name or ""])
 			lay(all, layers.things[key or ""])
 		end
-		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur }, is_blurred)
+		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur, through = all.through == true, sort = all.sort or {}, filter = all.filter or {} }, is_blurred)
 		known[at] = new
 		return new
 	end

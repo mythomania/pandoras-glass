@@ -236,6 +236,8 @@ all.behind = "color"
 light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, accent = 0xff2f6fde }
 dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 0xff3a404b, accent = 0xff5b93f5 }
 picture.behind = "nothing"
+-- In a folder, a click on empty space ends the selection, and things are dropped there.
+all.through, picture.through = false, true
 M.look = { views = {}, as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
 --: is(M.look, looks.Layers)
 

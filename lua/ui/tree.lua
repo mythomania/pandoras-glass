@@ -830,7 +830,14 @@ local function fill_items(node, seen, el)
 	local room = { w = node.w, h = node.h, rtl = hub.person.rtl, x = at.x, over = seen.is_moved and huge or seen.over, under = seen.is_moved and huge or seen.under }
 	--: is(room, elements.Room)
 	-- If the item it stood at is gone, the one that took its place stands where that was.
-	local index = at.index
+	local index, stays = at.index, source.stays
+	if stays then
+		local other, is_start = stays(at.key or "")
+		local there = other and seen.items[other]
+		if is_start then at = { key = nil, index = 1, offset = huge, x = at.x }
+		elseif other then at = { key = other, index = index, offset = there and there.y > -huge and there.y < huge and there.y or at.offset, x = at.x } end
+		index = at.index
+	end
 	-- As long as that isn't known, it's where it was.
 	if at.key then index = source.index_of(at.key) or index end
 	local first, offset = el.fill.fill(items, room, max(1, min(index, count)), at.offset)

@@ -10,7 +10,7 @@
 --       is_dark() -> whether the colors are the dark ones; by(which): "dark", "light", or nil: as the desktop; said(): which of them that is
 --       change(key, f) -> a Step, or nil and why: f changes the Partial of that thing. clearer(type, key, by): how much of what is behind is seen through what a thing of that type shows, for
 --       everything that has no opacity of its own. for_type(type, key), for_all(key): what was changed for that thing holds for its type, or for
---       everything; usual(key): it's as others are; has_own(key). moved(f): f(place) -> where that is now, or nil
+--       everything; for_folders(key, what): "sort" or "filter" of that folder holds for all folders, also for those that have their own; usual(key): it's as others are; has_own(key). moved(f): f(place) -> where that is now, or nil
 --       view(format): how the person wants files of that format (data.languages) to open: "tree", "text", or nil: they didn't say
 --       applied: for the window that shows the file (everything.way). flush(): writes what isn't written yet; whether nothing is left. out(), restore(kept), changed(f): what isn't written is kept with the program's state;
 --       f() is called when it's another
@@ -64,7 +64,12 @@ local function partial_json(one)
 	if clear.window and clear.window == clear.finder and clear.window == clear.menu and not clear.small and not clear.line then fields.opacity = clear.window else put("opacity", clear) end
 	put("contrast", one.contrast)
 	for name, number in pairs(one.sizes) do fields[name] = number end
-	fields.behind, fields.blur = one.behind, one.blur
+	fields.behind, fields.blur, fields.through = one.behind, one.blur, one.through
+	for name, words in pairs({ sort = one.sort, filter = one.filter }) do
+		local all = {} --: is(all, Map(String, Json))
+		for key, word in pairs(words) do all[key] = word end
+		fields[name] = object(all)
+	end
 	return fields
 end
 --: is_function(partial_json, { Partial }, { Map(String, Json) })
@@ -158,7 +163,7 @@ end
 
 -- All of it --------------------------------------------------------------------------------------------------
 
---: Looks = { view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Looks = { view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 -- which: "things", "types" or "all"; name: which of them.
 --: Place = { which = String, name = String }
 
@@ -365,6 +370,9 @@ function M.new(o)
 			local color = all.colors[part]
 			return color and ("#%06x"):format(color % 2 ^ 24)
 		elseif key == "behind" then return all.behind or "color"
+		elseif key == "through" then return tostring(all.through == true)
+		elseif key == "sort" then return all.sort and all.sort[part or ""] or nil
+		elseif key == "filter" then return all.filter and all.filter[part or ""] or nil
 		elseif key == "blur" then return all.blur ~= nil and tostring(all.blur) or nil end
 		local number = nil --: is(number, Optional(Number))
 		if key == "opacity" then number = all.opacity[part or ""] elseif key == "contrast" then number = all.contrast[part or ""] elseif SIZES[key] then number = all.sizes[key] or 1 end
@@ -461,6 +469,23 @@ function M.new(o)
 	end, said = function() return look.own().as end, has_own = function(key) return look.own().things[key] ~= nil end, change = function(key, f) return step({ { which = "things", name = key } }, function(all) if all[1] then f(all[1]) end end) end,
 		for_type = function(type_name, key) return given_on(key, { which = "types", name = type_name }) end,
 		for_all = function(key) return given_on(key, { which = "all", name = "" }) end,
+		for_folders = function(key, what)
+			local function said_by(one)
+				--: is(one, Partial)
+				if what == "sort" then return one.sort end
+				return one.filter
+			end
+			--: is_function(said_by, { Partial }, { Optional(Map(String, String)) })
+			local now, places = seen("folder", key), { { which = "types", name = "folder" }, { which = "things", name = key } } --: is(places, List(Place))
+			for name, one in pairs(look.own().things) do if said_by(one) and name ~= key then places[#places + 1] = { which = "things", name = name } end end
+			local value = what == "sort" and now.sort or now.filter
+			return step(places, function(all)
+				for i, one in ipairs(all) do
+					local own = i == 1 and value or nil --: is(own, Optional(Map(String, String)))
+					if what == "sort" then one.sort = own else one.filter = own end
+				end
+			end)
+		end,
 		usual = function(key) return step({ { which = "things", name = key } }, function(all) all[1] = none() end) end,
 		moved = function(after)
 			local new = {} --: is(new, Map(String, String))

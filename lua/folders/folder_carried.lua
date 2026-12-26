@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "9f034b5d"
+local VERSION = "d357721a"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local NewFileWriting_of = weak.create() --: is(NewFileWriting_of, weak.Weak(carried.Entry, folder.NewFileWriting))
@@ -411,7 +411,7 @@ function M.Subfolder(side)
 		if own_follow_changes then
 			calls["follow_changes"] = { does = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, carried.text, own_way, hear) end }
 		end
-		local entry = side.add(way, "folders.folder.Subfolder", carried.join({ carried.field("is", "\"folder\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
+		local entry = side.add(way, "folders.folder.Subfolder", carried.join({ carried.field("is", "\"folder\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
 		Subfolder_of.set(entry, value)
 		Folder_of.set(entry, value)
 		return entry.text
@@ -429,6 +429,7 @@ function M.Subfolder(side)
 		local own = {
 			is = "folder",
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
+			changed_at_unix_seconds = carried.optional(carried.number).read(f.changed_at_unix_seconds),
 			told_by = carried.text.read(f.told_by),
 			name = carried.text.read(f.name),
 			is_same_as = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,
@@ -617,7 +618,7 @@ function M.InAnother(side)
 				return carried.give(function(told) return own_move_to(own_given, told) end, M.Subfolder(side), own_way, hear)
 			end }
 		end
-		local entry = side.add(way, "folders.folder.InAnother", carried.join({ carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")) }), calls)
+		local entry = side.add(way, "folders.folder.InAnother", carried.join({ carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("told_by", carried.text.write(value.told_by, way .. "/told_by")) }), calls)
 		InAnother_of.set(entry, value)
 		return entry.text
 	end
@@ -633,6 +634,7 @@ function M.InAnother(side)
 		local can = carried.names(f.can)
 		local own = {
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
+			changed_at_unix_seconds = carried.optional(carried.number).read(f.changed_at_unix_seconds),
 			told_by = carried.text.read(f.told_by),
 			is_same_as = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,
 			is_same_place = function(other) return carried.is_same(at, Subfolder_at.get(other)) end,

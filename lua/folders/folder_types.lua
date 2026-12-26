@@ -79,6 +79,7 @@ local own = {
 		fields = {
 			{ name = "is", kind = { is = "just", text = "folder" } },
 			{ name = "is_hidden", kind = { is = "optional", of = { is = "yes or no" } } },
+			{ name = "changed_at_unix_seconds", kind = { is = "optional", of = { is = "number" } } },
 			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 		},
@@ -123,6 +124,7 @@ local own = {
 	["folders.folder.InAnother"] = { is = "record",
 		fields = {
 			{ name = "is_hidden", kind = { is = "optional", of = { is = "yes or no" } } },
+			{ name = "changed_at_unix_seconds", kind = { is = "optional", of = { is = "number" } } },
 			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 		},
 		functions = {

@@ -1,6 +1,7 @@
 -- What can be in look.json, with what is said of each setting (data.description).
 --
 --   look_described(ids) -> its type. ids: those of the Ways, each of which can look its own way
+local arranging = require("everything.arranging")
 local languages = require("data.languages")
 local types = require("net.types")
 
@@ -26,6 +27,8 @@ return function(ids)
 	--: is(ids, List(String))
 	local color, part, ratio, size = { is = "text", format = "color" }, number(0, 1), number(1, 21), number(0, 4)
 	--: is(color, Type)
+	local orders = {} --: is(orders, List(String))
+	for i, one in ipairs(arranging.orders) do orders[i] = one.id end
 	local partial = record({
 		field("letters", number(0.5, 4), "Text size, relative to normal."),
 		field("space", size, "Spacing, relative to normal."),
@@ -39,6 +42,19 @@ return function(ids)
 			field("line", part, "Opacity of lines and borders."),
 		}) } }, "0: fully transparent, 1: opaque. Open it to set windows and menus separately."),
 		field("blur", { is = "boolean" }, "Blur what is behind windows, where the desktop supports it."),
+		field("through", { is = "boolean" }, "Clicks on empty space go to what is behind the window."),
+		field("sort", record({
+			field("by", { is = "text", choices = orders }, "What folders are sorted by."),
+			field("direction", { is = "text", choices = { "ascending", "descending" } }, nil),
+			field("names", { is = "text", choices = { "natural", "plain" } }, "natural: 2 before 10. plain: 10 before 2."),
+			field("folders", { is = "text", choices = { "mixed", "first" } }, "Whether folders come before files."),
+		}), "How folders are sorted."),
+		field("filter", record({
+			field("text", { is = "text" }, "Words in the name."),
+			field("kinds", { is = "text" }, "Types of files, separated by spaces, such as \"image video\"."),
+			field("modified", { is = "text", choices = arranging.TIME_IDS }, "Date modified."),
+			field("size", { is = "text", choices = arranging.SIZE_IDS }, "File size."),
+		}), "What folders show at first."),
 		field("behind", { is = "text", choices = { "nothing", "color", "checkerboard" } }, "What is behind transparent pictures."),
 		field("colors", record({
 			field("paper", color, "Background."),
