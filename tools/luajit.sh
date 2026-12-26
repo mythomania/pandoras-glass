@@ -113,10 +113,12 @@ case "$target" in
 		cross=${CROSS:-x86_64-w64-mingw32-}
 		echo "1 24 \"$here/windows/luajit.manifest\"" >"$work/manifest.rc"
 		"${cross}windres" "$work/manifest.rc" "$work/manifest.o"
+		{ cat "$work/manifest.rc"; echo "1 ICON \"$here/windows/everything.ico\""; } >"$work/everything.rc"
+		"${cross}windres" "$work/everything.rc" "$work/everything.o"
 		make -C "$src/src" -j"$jobs" amalg BUILDMODE=static HOST_CC="${HOST_CC:-cc}" CROSS="$cross" TARGET_SYS=Windows TARGET_LDFLAGS=-nodefaultlibs \
 			TARGET_XLIBS="$work/manifest.o -Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -Wl,--end-group"
 		cp "$src/src/luajit.exe" "$out/luajit.exe"
-		"${cross}gcc" -O2 -Wall -s -mwindows -nodefaultlibs -I"$src/src" -o "$out/everything.exe" "$here/windows/everything.c" "$work/manifest.o" "$src/src/libluajit.a" \
+		"${cross}gcc" -O2 -Wall -s -mwindows -nodefaultlibs -I"$src/src" -o "$out/everything.exe" "$here/windows/everything.c" "$work/everything.o" "$src/src/libluajit.a" \
 			-Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -lkernel32 -luser32 -lshell32 -lgdi32 -ldwmapi -ladvapi32 -Wl,--end-group
 		;;
 	*)
