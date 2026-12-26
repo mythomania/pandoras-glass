@@ -346,7 +346,8 @@ function M.new(o)
 		for _, one in ipairs(all) do
 			if path and one.as == as and disk.path_of(one.thing.at) == path then
 				one.come_forward()
-				one.say("It's already open.")
+				-- Hyprland and sway only mark it as urgent then.
+				one.go_to()
 				return told(one, "")
 			end
 		end
@@ -636,7 +637,31 @@ function M.new(o)
 		return own
 	end
 	--: is_function(indexing_of, { String, Function({ String }, {}) }, { Optional(way.Indexing) })
-	program = { confirm = confirm, indexing_of = indexing_of, files_at = function(at, say)
+	-- What somebody means who searches in files while a file is open: the innermost folder around it that a window shows; or else the repository that it's in, or its own folder.
+	local function folder_around(path)
+		--: is(path, String)
+		local best, folder = nil, path:match("^(.+)/[^/]*$") --: is(best, Optional(String))
+		for _, one in ipairs(all) do
+			local own = one.folder()
+			local there = own and disk.path_of(own.at)
+			if there and path:sub(1, #there + 1) == there .. "/" and #there > #(best or "") then best = there end
+		end
+		if best then return best end
+		local at = folder
+		while at do
+			if o.kind(at .. "/.git") then return at end
+			at = at:match("^(.+)/[^/]*$")
+		end
+		return folder
+	end
+	--: is_function(folder_around, { String }, { Optional(String) })
+	program = { confirm = confirm, find_around = function(path, text, from)
+		local folder = folder_around(path)
+		if not folder then return end
+		open_at(disk.at_of(reach, folder), name_of(folder), nil, function(own, trouble)
+			if own then own.find_in_files(text) elseif trouble ~= "" then from.say(trouble) end
+		end)
+	end, indexing_of = indexing_of, files_at = function(at, say)
 			local path = disk.path_of(at)
 			return path and { indexing = indexing_of(path, say), path = path, texts = texts, open = function(which, place)
 				open_at(disk.at_of(reach, which), name_of(which), nil, function(own, trouble)

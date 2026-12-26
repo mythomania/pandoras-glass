@@ -101,6 +101,22 @@ add("one_cursor", nil, { "escape" }, { lines = true }, function(ed)
 	return true
 end)
 
+-- Searching ----------------------------------------------------------------------------------
+
+local function finds(id, label, key, how, changes)
+	--: is(id, String); is(label, String); is(key, String); is(how, String); is(changes, Boolean)
+	add(id, label, { key }, { lines = true, changes = changes }, function(_, one)
+		local open = one.finds
+		if not open then return false end
+		open(how)
+		return true
+	end)
+end
+--: is_function(finds, { String, String, String, String, Boolean }, {})
+finds("find_text", "Find…", "ctrl+f", "find", false)
+finds("replace_text", "Replace…", "ctrl+h", "replace", true)
+finds("go_to_line", "Go to line…", "ctrl+g", "line", false)
+
 -- The maximum distance at which a matching bracket is searched.
 local FAR = 4194304
 add("go_to_bracket", "Go to matching bracket", { "ctrl+shift+\\" }, { code = true }, function(ed, one)
@@ -212,8 +228,32 @@ deletes("delete_after", { "delete" }, 1, "char")
 deletes("delete_word_before", { "ctrl+backspace" }, -1, "word")
 deletes("delete_word_after", { "ctrl+delete" }, 1, "word")
 
+-- One level of indentation: detected from the text, or else the default for its language.
+local function unit_of(ed, one)
+	--: is(ed, editor.Editor); is(one, field.Field)
+	local code = one.code
+	return line_edits.indentation(ed.on.content) or code and code.indent or "\t"
+end
+--: is_function(unit_of, { editor.Editor, field.Field }, { String })
+
+local function code_of(ed, one)
+	--: is(ed, editor.Editor); is(one, field.Field)
+	local code = one.code
+	return code and { unit = unit_of(ed, one), line = code.line, blocks = code.blocks } or nil
+end
+--: is_function(code_of, { editor.Editor, field.Field }, { Optional(line_edits.CodeLines) })
+
+-- After a letter was typed.
+function M.typed(ed, one, text)
+	--: is(ed, editor.Editor); is(one, field.Field); is(text, String)
+	if not text:find("^[%]%)}]$") then return end
+	local code = code_of(ed, one)
+	if code then line_edits.type_closing(ed.on, code) end
+end
+--: is_function(M.typed, { editor.Editor, field.Field, String }, {})
+
 add("new_line", nil, { "enter", "shift+enter" }, { changes = true, lines = true }, function(ed, one)
-	if one.code then line_edits.break_line(ed.on) else ed.on:type("\n") end
+	if one.code then line_edits.break_line(ed.on, code_of(ed, one)) else ed.on:type("\n") end
 	return true
 end)
 
@@ -233,14 +273,6 @@ on_lines("move_lines_down", "Move lines down", { "alt+down" }, {}, function(ed) 
 on_lines("duplicate_lines", "Duplicate lines", { "alt+shift+down" }, {}, function(ed) line_edits.duplicate(ed.on) end)
 on_lines("delete_lines", "Delete lines", { "ctrl+shift+k" }, {}, function(ed) line_edits.remove(ed.on) end)
 on_lines("join_lines", "Join lines", { "ctrl+j" }, {}, function(ed) line_edits.join(ed.on) end)
-
--- One level of indentation: detected from the text, or else the default for its language.
-local function unit_of(ed, one)
-	--: is(ed, editor.Editor); is(one, field.Field)
-	local code = one.code
-	return line_edits.indentation(ed.on.content) or code and code.indent or "\t"
-end
---: is_function(unit_of, { editor.Editor, field.Field }, { String })
 
 local function outdent(ed, one)
 	--: is(ed, editor.Editor); is(one, field.Field)

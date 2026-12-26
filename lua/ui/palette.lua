@@ -6,7 +6,7 @@
 --     close(): called before the selected item runs, or when the palette is dismissed. nothing(words): the message if there are no results. help: what can be typed, shown while the field is empty
 --   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette close". palette.active() -> the item, or nil
 --   palette.again(): repeats the current search
---   Item: key: unique. is_first: sorted before all items without it, whenever it's added. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing
+--   Item: key: unique. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -22,7 +22,7 @@ local timers = require("ui.timer")
 local M = {}
 
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
---: Item = { is_first = Optional(Boolean), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
+--: Item = { is_offer = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
 --: Ask = Function({ String, Function({ List(Item) }, {}) }, { Optional(results.Running) })
 --: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), ask = Ask, close = Function({}, {}) }
 --: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), again = Function({}, {}), stop = Function({}, {}) }
@@ -30,6 +30,12 @@ local M = {}
 -- The delay after the last key (ms), to avoid searching while the user is still typing.
 local PAUSE = 90
 local NONE = {} --: is(NONE, looks.Rule)
+
+local function rank_of(item)
+	--: is(item, Item)
+	return item.is_first and 0 or item.rank or math.huge
+end
+--: is_function(rank_of, { Item }, { Number })
 
 function M.new(o)
 	--: is(o, Options)
@@ -84,17 +90,19 @@ function M.new(o)
 			for _, item in ipairs(items) do
 				if by_key[item.key] then continue end
 				local at = #order + 1
-				if item.is_first then while at > 1 and not (order[at - 1] or item).is_first do at = at - 1 end end
+				while at > 1 and rank_of(order[at - 1] or item) > rank_of(item) do at = at - 1 end
 				table.insert(order, at, item)
 				for i = at, #order do by_key[(order[i] or item).key] = i end
 			end
 			local first = order[1]
 			if first and not has_moved then choice:only({ first.key }) end
 			noted:wrote("all")
-			is_current = true
+			-- With none yet, an Enter still waits.
+			is_current = #order > 0
 			if is_run and first then
 				is_run = false
-				pick(first)
+				-- Nobody has seen yet that nothing else was found.
+				if not first.is_offer then pick(first) end
 			end
 		end)
 		if mine == token then running = new end

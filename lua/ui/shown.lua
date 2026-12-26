@@ -13,6 +13,8 @@ local dresses = require("ui.dress")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local elements = require("ui.elements")
+local field_search = require("ui.field_search")
+local fields = require("ui.field")
 local harfbuzz = require("text.harfbuzz")
 local keeping = require("ui.kept")
 local looks = require("ui.looks")
@@ -30,6 +32,9 @@ local typing = require("ui.typing")
 
 
 local M = {}
+
+-- Which bar a key opens (ui.search), where nothing else takes it.
+local SEARCHES = { ["ctrl+f"] = "find", ["ctrl+h"] = "replace", ["ctrl+g"] = "line" } --: is(SEARCHES, Map(String, String))
 
 local max, min, huge = math.max, math.min, math.huge
 
@@ -554,6 +559,22 @@ function M.new(o)
 
 	-- Fields and choices -----------------------------------------------------------------------------
 
+	--: Searchable = { label = String, document = Optional(String), searched = searching.Searched }
+	local search, field_searches = searching.new(o.kept), weak_map() --: is(field_searches, Map(fields.Field, searching.Searched))
+	local function search_of(field)
+		--: is(field, fields.Field)
+		local known = field_searches[field]
+		if known then return known end
+		local new = field_search.new(field, o.kept:timers()) --: is(new, searching.Searched)
+		field_searches[field] = new
+		return new
+	end
+	--: is_function(search_of, { fields.Field }, { searching.Searched })
+	local function open_field_search(label, field, how)
+		--: is(label, String); is(field, fields.Field); is(how, String)
+		search:open(label, search_of(field), how)
+	end
+
 	local function field_of(dress, around, el, fills_page)
 		--: is(dress, Dress)
 		--: is(around, Around)
@@ -567,6 +588,7 @@ function M.new(o)
 		local ink = inked(around.ink, rule)
 		local style = dresser.style(ink, el.letters, el.tab, el.hangs)
 		local ed = typing.wear(field, style)
+		if several and not field.on.password then field.finds = function(how) open_field_search(el.label, field, how) end end
 		local selection, selection_line = looks.selected(ink.color.value, ink.halo and ink.halo.color)
 		if rule.selected then selection, selection_line = rule.selected.value, rule.selected_line and rule.selected_line.value or nil end
 		local text = { kind = "text", key = "field", text = several and "" or field.on:text(), style = style, color = ink.color.value, halo = ink.halo, editor = ed,
@@ -844,18 +866,21 @@ function M.new(o)
 	end
 	--: is_function(plane_of, { Dress, Around, things.Plane, Boolean }, { elements.Element })
 
-	local search, named = searching.new(o.kept), {}
+	local named = {}
 	--: is(named, Map(String, String))
-	-- The documents of a page that can be searched.
+	-- The documents and texts of a page that can be searched.
 	local function searchable(page)
 		--: is(page, things.Page)
 		local documents, found = o.documents, {}
-		--: is(found, List(things.Document))
-		if not documents then return found end
+		--: is(found, List(Searchable))
 		local function look(all)
 			--: is(all, List(things.Thing))
 			for _, el in ipairs(all) do
-				if el.kind == "document" then if documents(el.document).searched then found[#found + 1] = el end
+				if el.kind == "document" then
+					local searched = documents and documents(el.document).searched
+					if searched then found[#found + 1] = { label = el.label, document = el.document, searched = searched } end
+				elseif el.kind == "field" then
+					if el.field.on.multiline and not el.field.on.password then found[#found + 1] = { label = el.label, searched = search_of(el.field) } end
 				elseif el.kind == "group" then look(el.children)
 				elseif el.kind == "unfold" then if el.open then look({ el.inside }) end
 				else end
@@ -867,14 +892,15 @@ function M.new(o)
 		look(page.top)
 		return found
 	end
-	--: is_function(searchable, { things.Page }, { List(things.Document) })
+	--: is_function(searchable, { things.Page }, { List(Searchable) })
 
 	-- What the program describes, and the bar while something in there is searched.
 	local function described()
-		local page, bar, documents = o.page(), search:bar(), o.documents
-		if not bar or not documents then return page end
+		local page = o.page()
+		local bar = search:bar(page.look)
+		if not bar then return page end
 		local is_there = false
-		for _, el in ipairs(searchable(page)) do is_there = is_there or documents(el.document).searched == search.searched end
+		for _, one in ipairs(searchable(page)) do is_there = is_there or one.searched == search.searched end
 		if not is_there then return page end
 		local top = {}
 		--: is(top, List(things.Thing))
@@ -884,21 +910,20 @@ function M.new(o)
 	end
 	--: is_function(described, {}, { things.Page })
 
-	-- The document that has the focus, or else the first; whether there is one that can be searched.
-	local function open_search()
-		local page, documents = o.page(), o.documents
-		if not documents then return false end
-		local found, at = searchable(page), o.kept:state().at
+	-- What is searched already, or the document that has the focus, or else the first; whether there is one that can be searched. A text with the focus opens it itself (ui.text_commands).
+	local function open_search(mode)
+		--: is(mode, String)
+		local found, at = searchable(o.page()), o.kept:state().at
 		local one = found[1]
 		for _, el in ipairs(found) do
 			for path, name in pairs(named) do if name == el.document and at and texts.starts(at, path .. "/") then one = el end end
+			if el.searched == search.searched then one = el break end
 		end
-		local searched = one and documents(one.document).searched
-		if not one or not searched then return false end
-		search:open(one.label, searched)
+		if not one or mode ~= "find" and not one.searched.editing then return false end
+		search:open(one.label, one.searched, mode)
 		return true
 	end
-	--: is_function(open_search, {}, { Boolean })
+	--: is_function(open_search, { String }, { Boolean })
 
 	local function document_of(around, el, fills_page)
 		--: is(around, Around); is(el, things.Document); is(fills_page, Boolean)
@@ -1358,7 +1383,8 @@ function M.new(o)
 						return true
 					end
 				end
-				if not found then return keys == "ctrl+f" and open_search() end
+				local mode = SEARCHES[keys or ""]
+				if not found then return mode ~= nil and open_search(mode) end
 				if found.press and not found.off and not e.again then found.press() end
 				return true
 			end } })

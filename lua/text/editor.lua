@@ -29,6 +29,7 @@
 --   ed.coloring: what is known of its colors (writing.coloring), or nil. ed:colors(first, last, colors) -> by the index of a line from first to last, what
 --     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
 --   ed.emphasis: which marks of its colors make text "bold", "italic" or "bold italic", by the names of marks as for colors, or nil
+--   ed.found: between(from, to) gives what a search has found there, to be marked (ui.field_search), or nil. ed.wants_sight: the caret is scrolled into view the next time it is drawn, also without the focus
 --   ed.help: marks(from, to) gives the problems to mark (ui.field_help), or nil. ed:problem_marks(first, last) -> what to mark in these lines: kind, rects. ed:folded_problems(first, last) -> the FoldMarks whose hidden lines have problems, and their kinds
 --   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
 --     where the layout's origin is at device pixel (x, y).
@@ -54,7 +55,8 @@
 --
 --   ed:add_caret(dir): on the line above the topmost (-1) or below the lowest caret (1), at the same x
 --   ed:select_same(): the word at each caret; or if something is selected, also the next text that is the same. -> whether there was more
---   ed:select_all_same(): everything that is the same as the main selection, or as the word at its caret
+--     After it has selected a word itself, only whole words are the same
+--   ed:select_all_same(): everything that is the same as the main selection, or whole words that are the same as the one at its caret
 --
 --   ed:delete(direction, unit): deletes the selections, or if all are empty one "char" or
 --     "word" before (-1) or after (1) each caret.
@@ -70,6 +72,7 @@ local foldings = require("text.folding")
 local helped = require("writing.helped")
 local layout = require("text.layout")
 local long = require("text.long")
+local pattern = require("text.pattern")
 local pieces = require("text.pieces")
 local segment = require("unicode.segment")
 local utf8 = require("unicode.utf8")
@@ -82,6 +85,7 @@ local one_line = edits.one_line
 -- About how many bytes of text around the caret the input method is given.
 local SURROUNDING = 4000
 
+--: Finding = { between = Function({ Number, Number }, { List(pattern.Match) }) }
 --: Marking = { marks = Method({ Number, Number }, { List(helped.Found) }) }
 
 -- Where the text shows, in positions in the text itself: a layout, or what
@@ -239,7 +243,7 @@ local function lay_out(on, style, revealed, before)
 end
 --: is_function(lay_out, { edits.Text, layout.Wanted, Boolean, Optional(long.Long) }, { Shown, layout.Layout, Optional(long.Long) })
 
--- What a map has for the name of a mark: who has nothing for "function.call" means it as "function".
+-- editor.named(all, name): what a map has for the name of a mark: who has nothing for "function.call" means it as "function".
 local function named(all, name)
 	--: is(name, String)
 	local found = all[name]
@@ -249,6 +253,7 @@ local function named(all, name)
 	end
 	return found
 end
+M.named = named
 
 function M.new(on, style)
 	--: is(on, edits.Text)
@@ -262,7 +267,8 @@ function M.new(on, style)
 	--: is(comparison, Optional(comparisons.Comparison)); is(removed, Map(String, long.Long))
 	local base_chosen, folding = nil, nil --: is(base_chosen, Optional(BaseChosen)); is(folding, Optional(foldings.Folding))
 	local help = nil --: is(help, Optional(Marking))
-	local self = setmetatable({ help = help, on = on, folding = folding, comparison = comparison, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
+	local found, words_selected = nil, nil --: is(found, Optional(Finding)); is(words_selected, Optional(List(edits.Selection)))
+	local self = setmetatable({ help = help, found = found, words_selected = words_selected, wants_sight = false, on = on, folding = folding, comparison = comparison, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil }, Editor)
 	on.shown = {
 		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
@@ -327,6 +333,7 @@ local function color_lines(lines, first, last, marks, by, colors)
 	return out
 end
 --: is_function(color_lines, { List(layout.Line), Number, Number, List(colorers.Mark), Number, Map(String, Number) }, { Map(Number, List(layout.Colored)) })
+M.color_lines = color_lines
 
 function Editor:colors(first, last, colors)
 	--: is(first, Number)
@@ -831,6 +838,21 @@ function Editor:visible(top, bottom)
 	return { first = first, last = last, selection = selection, underline = underline, highlight = highlight, pair = self:pair(first, last), changes = self:changes(top, bottom, first, last) }
 end
 
+-- What a search has found in these lines, besides what is selected.
+function Editor:found_boxes(first, last)
+	--: is(first, Number); is(last, Number)
+	local out, found, lines = {}, self.found, self.layout.lines --: is(out, List(layout.Rect))
+	local start, finish = lines[first], lines[last]
+	if not found or not start or not finish or self.preedit then return out end
+	for _, one in ipairs(found.between(start.start, finish.finish)) do
+		if not self.parts or self.parts:is_seen(one.from) then
+			for _, r in ipairs(self.tl:selection_rects(one.from, one.to, first, last)) do out[#out + 1] = r end
+		end
+	end
+	return out
+end
+--: is_function(Editor.found_boxes, { Editor, Number, Number }, { List(layout.Rect) })
+
 --: MarkBox = { x = Number, y = Number, w = Number, h = Number }
 --: Marked = { kind = String, rects = List(MarkBox) }
 function Editor:problem_marks(first, last)
@@ -1169,6 +1191,17 @@ function Editor:add_caret(dir)
 	self.on:select_several(with)
 end
 
+-- The first place at or after `from` where this text is; is_word: not within a longer word.
+local function next_same(content, text, from, is_word)
+	--: is(content, pieces.Pieces); is(text, String); is(from, Number); is(is_word, Boolean)
+	local at = pieces.search(content, text, from)
+	while at and is_word and (pieces.between(content, at - 1, at) .. " " .. pieces.between(content, at + #text, at + #text + 1)):find("[%w_\128-\255]") do
+		at = pieces.search(content, text, at + #text)
+	end
+	return at
+end
+--: is_function(next_same, { pieces.Pieces, String, Number, Boolean }, { Optional(Number) })
+
 function Editor:select_same()
 	self:drop_preedit()
 	local on = self.on
@@ -1184,8 +1217,10 @@ function Editor:select_same()
 	end
 	if is_new then
 		on:select_several(all)
+		self.words_selected = on.selected
 		return true
 	end
+	local is_word = self.words_selected == on.selected
 	local main = on.selected[#on.selected]
 	if not main or main.anchor == main.caret then return false end
 	local text, from = on:between(min(main.anchor, main.caret), max(main.anchor, main.caret)), max(main.anchor, main.caret)
@@ -1193,15 +1228,16 @@ function Editor:select_same()
 	--: is(taken, Set(Number))
 	for _, one in ipairs(on.selected) do taken[min(one.anchor, one.caret)] = true end
 	-- From the main one on, and from the start again.
-	local at = pieces.search(on.content, text, from)
-	while at and taken[at] do at = pieces.search(on.content, text, at + #text) end
+	local at = next_same(on.content, text, from, is_word)
+	while at and taken[at] do at = next_same(on.content, text, at + #text, is_word) end
 	if not at then
-		at = pieces.search(on.content, text, 0)
-		while at and taken[at] do at = pieces.search(on.content, text, at + #text) end
+		at = next_same(on.content, text, 0, is_word)
+		while at and taken[at] do at = next_same(on.content, text, at + #text, is_word) end
 	end
 	if not at then return false end
 	all[#all + 1] = { anchor = at, caret = at + #text }
 	on:select_several(all)
+	if is_word then self.words_selected = on.selected end
 	return true
 end
 
@@ -1210,14 +1246,15 @@ function Editor:select_all_same()
 	local on = self.on
 	local from, to = on:selection()
 	if on.password then return end
+	local is_word = from == to or self.words_selected == on.selected
 	if from == to then from, to = self.tl:word_at(on.caret) end
 	if from == to then return end
 	local text, all = on:between(from, to), {}
 	--: is(all, List(edits.Selection))
-	local at = pieces.search(on.content, text, 0)
+	local at = next_same(on.content, text, 0, is_word)
 	while at do
 		if at ~= from then all[#all + 1] = { anchor = at, caret = at + #text } end
-		at = pieces.search(on.content, text, at + #text)
+		at = next_same(on.content, text, at + #text, is_word)
 	end
 	all[#all + 1] = { anchor = from, caret = to }
 	on:select_several(all)
