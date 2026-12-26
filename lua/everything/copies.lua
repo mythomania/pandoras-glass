@@ -39,11 +39,12 @@ local M = {}
 --: local Copy = shelves.Copy
 --: local Json = json.Json
 --: Tool = { id = String, run = Function({ ui_windows.Inside }, {}) }
+-- show: the clipboard history, without a window to paste into.
 --: Others = { is_on = Function({}, { Boolean }), needs_x11 = Function({}, { Boolean }), set = Function({ Boolean }, {}), name_of = Function({ String }, { String }), leaves_out = Function({ String }, { Boolean }), leave_out = Function({ String, Boolean }, {}) }
 --: Options = { history = histories.History, reach = reaching.Reach, path_of = Function({ String }, { Optional(String) }), shown = Function({ String }, { String }), read_file = Function({ String }, { Optional(String), Optional(String) }), file_with = Function({ String, String }, { Optional(String) }),
 --:   open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), confirm = Function({ confirms.Asked }, {}), settings = Function({}, {}), say = Function({ String }, {}), front = Function({}, { Optional(String) }), place_of = Function({ String }, { indexed.Place }),
 --:   mark = String, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.Small) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: Copies = { tools = List(Tool), heard = Function({ selections.Offered }, { selections.Offered }), watch = Function({ system_clipboard.SystemClipboard }, {}), offered = Function({ List(thing.Thing) }, { Optional(selections.Offered) }), actions_of = Function({ List(thing.Thing), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
+--: Copies = { tools = List(Tool), show = Function({}, {}), heard = Function({ selections.Offered }, { selections.Offered }), watch = Function({ system_clipboard.SystemClipboard }, {}), offered = Function({ List(thing.Thing) }, { Optional(selections.Offered) }), actions_of = Function({ List(thing.Thing), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
 
 M.PLACE = "copies"
 local TITLE = "Clipboard history"
@@ -279,7 +280,7 @@ function M.new(o)
 	--: is_function(commands, {}, { List(palettes.Item) })
 
 	local function show_history(inside)
-		--: is(inside, ui_windows.Inside)
+		--: is(inside, Optional(ui_windows.Inside))
 		local finder = nil --: is(finder, Optional(finders.Finder))
 		finder = o.open_list({ title = TITLE, help = "Text in a copy, or the name of a file", nothing = function(words) return words == "" and "Nothing has been copied yet" or "No copies with “" .. words .. "”" end, ask = function(words, add)
 			local all = commands()
@@ -300,7 +301,7 @@ function M.new(o)
 							picked = { copy = one, offered = offered }
 							if now then now.copy(offered) end
 							-- Where text can be typed, it's pasted right away. Everywhere else the user decides where it goes.
-							if not inside.input:paste(selections.from_here(offered, later)) then o.say("Copied: " .. (formats.line(one.title, 60) or "")) end
+							if not inside or not inside.input:paste(selections.from_here(offered, later)) then o.say("Copied: " .. (formats.line(one.title, 60) or "")) end
 						end }
 				end
 				for _, one in ipairs(all) do
@@ -314,7 +315,7 @@ function M.new(o)
 			return nil
 		end })
 	end
-	--: is_function(show_history, { ui_windows.Inside }, {})
+	--: is_function(show_history, { Optional(ui_windows.Inside) }, {})
 
 	-- Compositors invalidate what a window knows of the clipboard while another one has the focus, so it can only be read once the list is gone.
 	local function when_focused(inside, go_on)
@@ -362,7 +363,7 @@ function M.new(o)
 	end
 	--: is_function(paste_as, { ui_windows.Inside }, {})
 
-	return { tools = { { id = "clipboard_history", run = show_history }, { id = "paste_as", run = paste_as } }, heard = function(offered)
+	return { show = function() show_history(nil) end, tools = { { id = "clipboard_history", run = show_history }, { id = "paste_as", run = paste_as } }, heard = function(offered)
 		first_copy, was_put_back = nil, false
 		local again = picked and picked.offered == offered and picked.copy or nil
 		if again and again.origin == rules.ANOTHER and not (o.others and o.others.is_on()) then
