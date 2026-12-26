@@ -311,7 +311,7 @@ Differences against PulseAudio 17.0 and PipeWire 1.6.11 with a virtual speaker, 
 
 In one of six runs with 1920×1080 at 90 pictures per second, the picture was 169 ms late for 0.6 s. At the end of a two-hour film, picture and sound were at most 1 ms apart, without counting the drift of a real device.
 
-**Colors** are converted by the graphics card if it draws the windows. The media process then writes the picture as the decoder returned it (`lua/draw/planes.lua`), and a small shader (`data/shaders/planes.frag`) converts it to RGB. It also turns the picture if the film needs that, and averages whole blocks of pixels if the window is smaller; the usual resampling does the rest. If the card's process ends, the processor converts the pictures that are already decoded.
+**Colors** are converted by the graphics card if it draws the windows. The media process then writes the picture as the decoder returned it (`lua/draw/planes.lua`), and a small shader (`data/shaders/planes.frag`) converts it to RGB. It also turns the picture if the film needs that, and resamples it to the size of the window. If the card's process ends, the processor converts the pictures that are already decoded.
 
 FFmpeg's `libswscale` converts everything else, in the media process: without a graphics card, covers, thumbnails and copied pictures, and films with transparency, HDR, a wide gamut or RGB.
 

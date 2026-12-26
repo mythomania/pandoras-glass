@@ -40,11 +40,11 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 --   "texcoord_0", "texcoord_1", ... (2), "color_0", ... (3 or 4), "joints_0", ... and "weights_0", ... (4) if the file has them.
 -- targets: the morph targets, each with what it adds to "position", "normal", "tangent" (3 parts here), "texcoord_n" or "color_n".
 -- material: nil for the default material.
--- least, most: the corners of the box around all positions. boxes: the same for every BOX triangles in the order in which
+-- sizes: for each of the boxes the sum of its triangles' areas and that of their perimeters. least, most: the corners of the box around all positions. boxes: the same for every BOX triangles in the order in which
 --   they're drawn, six numbers each: least and then most. All nil until somebody who has the bytes has stored what
 --   check_primitive calculated.
 --: Primitive = { mode = String, count = Number, indices = Optional(View), attributes = Map(String, View), targets = List(Map(String, View)),
---:     material = Optional(Number), least = Optional(List(Number)), most = Optional(List(Number)), boxes = Optional(List(Number)) }
+--:     material = Optional(Number), least = Optional(List(Number)), most = Optional(List(Number)), boxes = Optional(List(Number)), sizes = Optional(List(Number)) }
 
 -- weights: how much of each morph target is added, unless a node says otherwise.
 --: Mesh = { name = String, primitives = List(Primitive), weights = List(Number) }
@@ -112,7 +112,7 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 --:     lacks = List(Lack) }
 
 --: More = { is = "more" }
---: Sound = { is = "sound", least = List(Number), most = List(Number), boxes = List(Number) }
+--: Sound = { is = "sound", least = List(Number), most = List(Number), boxes = List(Number), sizes = List(Number) }
 --: Damaged = { is = "damaged", why = String }
 --: Checked = OneOf(More, Sound, Damaged)
 --: Checking = { check_more = Function({ Number }, { Checked }) }
@@ -304,7 +304,7 @@ end
 --   { is = "more" }: call again
 --   { is = "sound", least, most }: every View lies within its buffer, every index is below the number of vertices, and every
 --     position is a finite number. least, most: the corners of the box around all positions, as the numbers the attribute
---     stands for (so after `is_normalized`). boxes: as a Primitive has them. The same answer from then on.
+--     stands for (so after `is_normalized`). boxes, sizes: as a Primitive has them. The same answer from then on.
 --   { is = "damaged", why }: not so, and the primitive mustn't be drawn. The same answer from then on.
 -- What the first call costs besides depends on the number of attributes, not of vertices.
 function M.check_primitive(primitive, bytes)
@@ -353,8 +353,8 @@ function M.check_primitive(primitive, bytes)
 	local position_memory, read_position = position and bytes[position.buffer], position and READ[position.kind]
 	local largest = position and position.is_normalized and LARGEST[position.kind] or nil
 	local next_index, next_vertex, next_triangle = 0, 0, 0
-	local boxes = {}
-	--: is(boxes, List(Number))
+	local boxes, sizes = {}, {}
+	--: is(boxes, List(Number)); is(sizes, List(Number))
 	local least, most = { huge, huge, huge }, { -huge, -huge, -huge }
 	--: is(least, List(Number))
 	--: is(most, List(Number))
@@ -411,7 +411,9 @@ function M.check_primitive(primitive, bytes)
 			local ends = math.min(triangles, (box / 6 + 1) * M.BOX)
 			local lx, ly, lz = boxes[box + 1] or huge, boxes[box + 2] or huge, boxes[box + 3] or huge
 			local mx, my, mz = boxes[box + 4] or -huge, boxes[box + 5] or -huge, boxes[box + 6] or -huge
+			local area, around = sizes[box / 3 + 1] or 0, sizes[box / 3 + 2] or 0
 			while left > 0 and next_triangle < ends do
+				local ax, ay, az, bx, by, bz = 0, 0, 0, 0, 0, 0
 				for corner = 0, 2 do
 					local element = next_triangle + corner
 					if mode == "triangles" then
@@ -431,13 +433,20 @@ function M.check_primitive(primitive, bytes)
 					if x > mx then mx = x end
 					if y > my then my = y end
 					if z > mz then mz = z end
+					-- The first two corners, and then the sides from the third.
+					if corner == 0 then ax, ay, az = x, y, z elseif corner == 1 then bx, by, bz = x, y, z
+					else ax, ay, az, bx, by, bz = ax - x, ay - y, az - z, bx - x, by - y, bz - z end
 				end
+				local nx, ny, nz, cx, cy, cz = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx, ax - bx, ay - by, az - bz
+				area = area + math.sqrt(nx * nx + ny * ny + nz * nz) / 2
+				around = around + math.sqrt(ax * ax + ay * ay + az * az) + math.sqrt(bx * bx + by * by + bz * bz) + math.sqrt(cx * cx + cy * cy + cz * cz)
 				next_triangle, left = next_triangle + 1, left - 3
 			end
 			boxes[box + 1], boxes[box + 2], boxes[box + 3], boxes[box + 4], boxes[box + 5], boxes[box + 6] = lx, ly, lz, mx, my, mz
+			sizes[box / 3 + 1], sizes[box / 3 + 2] = area, around
 		end
 		if next_triangle >= triangles then
-			result = { is = "sound", least = least, most = most, boxes = boxes }
+			result = { is = "sound", least = least, most = most, boxes = boxes, sizes = sizes }
 		end
 		return result
 	end

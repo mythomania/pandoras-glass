@@ -46,7 +46,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 ## Graphics cards
 - **The private compositor of an agent also renders on the built-in graphics** during trials there. Taken: yes.
-- **Films on the graphics card:** may it decode them, too? Until then, most of the processor time of a film is for decoding: 0.7 of 1.17 s per second for one of 3840×2160 at 60 per second, on a screen of that size. The colors are already converted on the card. Taken: no.
+- **Films on the graphics card:** may it decode them, too? Until then, most of the processor time of a film is for decoding: 0.71 of 1.14 s per second for one of 3840×2160 at 60 per second, on a screen of that size. The colors are already converted on the card. Taken: no.
 
 ## Repository
 - **Full FFmpeg sources in git,** and cleaning the history before publishing. Taken: nothing changed.

@@ -20,7 +20,8 @@ local SIZE, TEXTURE = 256, 2048
 -- Triangles over the whole picture in one order: at first, and at most.
 local FEW, MANY = 4, 4096
 -- For vertices: how many a draw has, how many different ones, and how many bytes are between two of them. At most so many draws.
-local COUNT, VERTICES, STRIDE, DRAWS = 49152, 131072, 64, 512
+-- What a draw reads doesn't fit into a card's cache, of which the largest have 96 MB. Every driver takes buffers of 128 MiB.
+local COUNT, VERTICES, STRIDE, DRAWS = 249999, 250000, 128, 128
 -- Draws of one triangle, at most.
 local SINGLE = 4096
 
@@ -72,12 +73,14 @@ return function(card, memory, now_ms, is_software)
 	view(0, "position", corners, solid.kinds.float, 3, 9)
 	view(0, "normal", corners + 3, solid.kinds.float, 3, 9)
 	view(0, "uv", corners + 6, solid.kinds.float, 2, 9)
-	for i = vertices, words:size() - 1 do floats:set(i, 1) end
 	-- They all lie around one point, so that a triangle covers a pixel or two.
 	for i = 0, VERTICES - 1 do
 		floats:set(vertices + i * stride, (i % 3 == 1 and 4 or 0) / SIZE)
 		floats:set(vertices + i * stride + 1, (i % 3 == 2 and 4 or 0) / SIZE)
 		floats:set(vertices + i * stride + 2, 0.5)
+		for one = 1, 3 do
+			for part = 0, 3 do floats:set(vertices + (one * VERTICES + i) * stride + part, 1) end
+		end
 	end
 	-- 12347 has no factor in common with VERTICES.
 	for i = 0, COUNT - 1 do words:set(far + i, i * 12347 % VERTICES) end
@@ -115,7 +118,8 @@ return function(card, memory, now_ms, is_software)
 		for i = 1, solid.CONSTANTS - 1 do constants[i + 1] = bits:get(i) end
 		local list = {}
 		--: is(list, List(gpu.SolidDraw))
-		for i = 1, how_many do list[i] = { records = records, count = count, picture = texture, blends = true, x = 0, y = 0, w = SIZE, h = SIZE, constants = constants } end
+		-- Every other one reads the texture, so that each needs other pictures than the one before.
+		for i = 1, how_many do list[i] = { records = records, count = count, picture = i % 2 == 1 and texture or nil, blends = true, x = 0, y = 0, w = SIZE, h = SIZE, pixels = math.huge, constants = constants } end
 		return { { kind = "solid", into = into, clear = true, draws = list } }
 	end
 	--: is_function(draws, { Number, Number, Number }, { List(gpu.Step) })

@@ -6,8 +6,8 @@
 --   source:row(y, out, x0, x1): writes the pixels [x0, x1) of row y to out[x],
 --     premultiplied 0xAARRGGBB
 --   paints:plan(paint, by, where): the parameters, for callers that calculate the rows themselves
---   paints:plan_planes(paint, by, where, convert): the same for a paint of the kind "planes". convert(n, w, h) -> an Image of w x h
---     pixels, which are averages of n x n (draw.planes). Its px aren't read here
+--   paints:plan_planes(paint, by, where, convert): the same for a paint of the kind "planes". convert(w, h) -> all of it as an Image
+--     of w x h pixels. Its px aren't read here. Returns a scaled one or, if the picture only has to be copied, { kind = "placed", image, x, y }
 --
 -- A paint is an immutable table:
 --   { kind = "linear", x0, y0, x1, y1, stops, repeats }: from one point to the other
@@ -487,39 +487,51 @@ local function of_scaled(p)
 end
 --: is_function(of_scaled, { Picture }, { Optional(scaled.Whole) })
 
--- The paint with the converted picture.
---: Convert = Function({ Number, Number, Number }, { Image })
-local function of_planes(p, by, convert)
-	--: is(p, Film); is(by, Affine); is(convert, Convert)
+-- The converted picture has the size at which it's drawn. x, y: its place, in device pixels
+--: Placed = { kind = "placed", image = scaled.Image, x = Number, y = Number }
+-- The paint with the converted picture, and if that has the size at which it's drawn, its place in device pixels.
+--: Convert = Function({ Number, Number }, { Image })
+local function of_planes(p, by, where, convert)
+	--: is(p, Film); is(by, Affine); is(where, Where); is(convert, Convert)
 	if p.w <= 0 or p.h <= 0 then return nil end
 	local scaling, is_across = p.scaling or scalings.linear, p.of.turned % 2 == 1
 	local wide, high = is_across and p.of.h or p.of.w, is_across and p.of.w or p.of.h
-	-- Pixels of the film per screen pixel, in the direction with fewer.
-	local ratio = min(sqrt(by.a * by.a + by.c * by.c) * wide / p.w, sqrt(by.b * by.b + by.d * by.d) * high / p.h)
-	local n, w, h, x, y, box_w, box_h = planes.fit(p.of, { x = p.x, y = p.y, w = p.w, h = p.h }, ratio / 2 ^ scaling.finer)
-	return { kind = "picture", image = convert(n, w, h), x = x, y = y, w = box_w, h = box_h, scaling = scaling, is_on_card = true }
+	-- Pixels of the film per screen pixel.
+	local across, down = sqrt(by.a * by.a + by.c * by.c) * wide / p.w, sqrt(by.b * by.b + by.d * by.d) * high / p.h
+	local w, h, left, top = 0, 0, nil, 0 --: is(left, Optional(Number))
+	w, h = planes.fit(p.of, min(across, down) / 2 ^ scaling.finer)
+	-- As large as on the screen at once, if the conversion averages as this scaling does. Not while the size changes all the time.
+	if scaling == scalings.linear and not where.is_bending and by.a > 0 and by.d > 0 and by.b == 0 and by.c == 0 and min(across, down) >= 1 and max(across, down) <= planes.MOST then
+		local x, y, own_w, own_h = (p.x - by.e) / by.a, (p.y - by.f) / by.d, p.w / by.a, p.h / by.d
+		local is_whole = true
+		for _, v in ipairs({ x, y, own_w, own_h }) do is_whole = is_whole and abs(v - floor(v + 0.5)) < 1e-6 end
+		if is_whole then w, h, left, top = floor(own_w + 0.5), floor(own_h + 0.5), floor(x + 0.5), floor(y + 0.5) end
+	end
+	return { kind = "picture", image = convert(w, h), x = p.x, y = p.y, w = p.w, h = p.h, scaling = scaling, is_on_card = true }, left, top
 end
---: is_function(of_planes, { Film, Affine, Convert }, { Optional(scaled.Whole) })
+--: is_function(of_planes, { Film, Affine, Where, Convert }, { Optional(scaled.Whole), Optional(Number), Optional(Number) })
 
 function Paints:plan_planes(p, by, where, convert)
 	--: is(p, Film); is(by, Affine); is(where, Where)
-	local whole = of_planes(p, by, convert)
+	local whole, x, y = of_planes(p, by, where, convert)
+	if whole and x and y then return { kind = "placed", image = whole.image, x = x, y = y } end
 	return whole and self.scaler:plan(whole, by, where) or nil
 end
---: is_function(Paints.plan_planes, { Paints, Film, Affine, Where, Convert }, { Optional(Plan) })
+--: is_function(Paints.plan_planes, { Paints, Film, Affine, Where, Convert }, { Optional(OneOf(Scaled, Placed)) })
 
 -- Converted by the processor.
-function Paints:converted(p, by)
-	--: is(p, Film); is(by, Affine)
-	return of_planes(p, by, function(n)
-		local all = self.films[p.of] or {} --: is(all, Map(Number, Image))
-		self.films[p.of] = all
-		local image = all[n] or planes.image(self.memory, p.of, n)
-		all[n] = image
+function Paints:converted(p, by, where)
+	--: is(p, Film); is(by, Affine); is(where, Where)
+	local whole = of_planes(p, by, where, function(w, h)
+		local known = self.films[p.of]
+		if known and known.w == w and known.h == h then return known end
+		local image = planes.image(self.memory, p.of, w, h)
+		self.films[p.of] = image
 		return image
 	end)
+	return whole
 end
---: is_function(Paints.converted, { Paints, Film, Affine }, { Optional(scaled.Whole) })
+--: is_function(Paints.converted, { Paints, Film, Affine, Where }, { Optional(scaled.Whole) })
 
 -- The parameters of a paint, for callers that calculate its rows themselves; nil if nothing is visible. by, where: as in rows
 function Paints:plan(p, by, where)
@@ -528,7 +540,7 @@ function Paints:plan(p, by, where)
 	--: is(where, Where)
 	if p.kind == "steps" then return self.scaler:plan(p, by, where) end
 	if p.kind == "planes" then
-		local film = self:converted(p, by)
+		local film = self:converted(p, by, where)
 		return film and self.scaler:plan(film, by, where) or nil
 	end
 	local whole = p.kind == "picture" and of_scaled(p)
@@ -568,7 +580,7 @@ function Paints:rows(p, by, where)
 	--: is(where, Where)
 	if p.kind == "steps" then return self.scaler:rows(p, by, where) end
 	if p.kind == "planes" then
-		local film = self:converted(p, by)
+		local film = self:converted(p, by, where)
 		return film and self.scaler:rows(film, by, where) or nil
 	end
 	local whole = p.kind == "picture" and of_scaled(p)
@@ -591,7 +603,7 @@ function M.new(memory)
 	local tables, sizes = weak_map(), weak_map()
 	--: is(tables, Map(Paint, Table))
 	--: is(sizes, Map(Image, Sizes))
-	local films = weak_map() --: is(films, Map(planes.Planes, Map(Number, Image)))
+	local films = weak_map() --: is(films, Map(planes.Planes, Image))
 	return setmetatable({ memory = memory, films = films, tables = tables, sizes = sizes, scaler = scaled.new(memory) }, Paints)
 end
 

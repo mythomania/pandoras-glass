@@ -16,10 +16,9 @@
 --   planes.layout(planes) -> a Layout: where the planes are, in bytes
 --   planes.coefficients(planes) -> 12 numbers: for red, green and blue the factors for a sample of Y, Cb and Cr, and what is
 --     added. The results are from 0 to 1
---   planes.fit(planes, box, ratio) -> n, w, h, x, y, wide, high. The converted picture averages n x n pixels, and has w x h
---     pixels. box: where the whole film picture is shown; ratio: its pixels per screen pixel. x, y, wide, high: the box of the converted picture, which
---     can be up to n - 1 pixels larger than the film's
---   planes.image(memory, planes, n) -> the converted Image, calculated by the processor
+--   planes.fit(planes, ratio) -> w, h: the size of a converted picture that has at least 1 / ratio of the film's pixels in each direction, as few as that allows
+--     without resampling twice: it averages the same whole number of them for each
+--   planes.image(memory, planes, w, h) -> the converted Image, calculated by the processor
 local memories = require("bind.memory")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
@@ -32,15 +31,15 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 -- bytes: per sample. pitch: from row to row. at_u, at_v: where the chroma planes begin. pitch_color, color_w, color_h: of the chroma planes. size: of all
 --: Layout = { bytes = Number, pitch = Number, at_u = Number, at_v = Number, pitch_color = Number, color_w = Number, color_h = Number, size = Number }
 --: Image = { px = memories.UInt32s, w = Number, h = Number }
---: Box = { x = Number, y = Number, w = Number, h = Number }
 
 local M = {}
 
 -- The shares of red and blue in Y: ITU-T H.273, table 4. BT.709, BT.601, FCC, SMPTE 240M, BT.2020.
 M.MATRICES = { { 0.2126, 0.0722 }, { 0.299, 0.114 }, { 0.3, 0.11 }, { 0.212, 0.087 }, { 0.2627, 0.0593 } }
 --: is(M.MATRICES, List({ Number, Number }))
--- The largest n. As gpu.interface has it.
+-- At most so many of its pixels are averaged in each direction. As gpu.interface has it.
 local MOST = 32
+M.MOST = MOST
 -- The largest side.
 M.MOST_SIDE = 2 ^ 16 - 1
 
@@ -106,23 +105,18 @@ function M.coefficients(p)
 end
 --: is_function(M.coefficients, { Format }, { List(Number) })
 
-function M.fit(p, box, ratio)
-	--: is(p, Planes); is(box, Box); is(ratio, Number)
+function M.fit(p, ratio)
+	--: is(p, Planes); is(ratio, Number)
 	-- The tolerance is for boxes that were rounded to whole pixels.
 	local n = max(1, min(MOST, floor(ratio * 1.005)))
 	local w, h = ceil(p.w / n), ceil(p.h / n)
-	local is_across = p.turned % 2 == 1
-	-- How much of the box the pixels beyond the film's right and lower edges take.
-	local right, below = (w * n - p.w) / p.w * (is_across and box.h or box.w), (h * n - p.h) / p.h * (is_across and box.w or box.h)
-	if is_across then
-		return n, h, w, p.turned == 1 and box.x - below or box.x, p.turned == 3 and box.y - right or box.y, box.w + below, box.h + right
-	end
-	return n, w, h, p.turned == 2 and box.x - right or box.x, p.turned == 2 and box.y - below or box.y, box.w + right, box.h + below
+	if p.turned % 2 == 1 then return h, w end
+	return w, h
 end
---: is_function(M.fit, { Planes, Box, Number }, { Number, Number, Number, Number, Number, Number, Number })
+--: is_function(M.fit, { Planes, Number }, { Number, Number })
 
-function M.image(memory, p, n)
-	--: is(memory, memories.Memory); is(p, Planes); is(n, Number)
+function M.image(memory, p, across, down)
+	--: is(memory, memories.Memory); is(p, Planes); is(across, Number); is(down, Number)
 	local layout, all, bytes = M.layout(p), M.coefficients(p), p.words:bytes()
 	local wide = layout.bytes == 2
 	local function sample(at)
@@ -132,7 +126,8 @@ function M.image(memory, p, n)
 	--: is_function(sample, { Number }, { Number })
 	local ya, r0, g0, b0 = all[1] or 0, all[4] or 0, all[8] or 0, all[12] or 0
 	local rv, gu, gv, bu = all[3] or 0, all[6] or 0, all[7] or 0, all[10] or 0
-	local w, h, turned = ceil(p.w / n), ceil(p.h / n), p.turned
+	local w, h, turned = across, down, p.turned
+	if turned % 2 == 1 then w, h = down, across end
 	local px = memory.UInt32s(w * h)
 	-- Where the first pixel goes, and how far apart neighbors in a row and in a column are.
 	local first, right, below = 0, 1, w
@@ -141,14 +136,16 @@ function M.image(memory, p, n)
 	elseif turned == 3 then first, right, below = (w - 1) * h, -h, 1 end
 	local function level(v) return v <= 0 and 0 or v >= 1 and 255 or floor(v * 255 + 0.5) end
 	--: is_function(level, { Number }, { Number })
-	local size, half, across, down = layout.bytes * p.step, floor(n / 2), 2 ^ p.shift_x, 2 ^ p.shift_y
+	local size, wider, higher = layout.bytes * p.step, p.w / w, p.h / h
 	for y = 0, h - 1 do
-		-- The nearest chroma sample, which is faster than interpolating.
-		local row = layout.at_u + floor(min(p.h - 1, y * n + half) / down) * layout.pitch_color
-		local top, bottom = y * n, min(p.h, y * n + n) - 1
+		-- Whole pixels, and the nearest chroma sample, which is faster than interpolating.
+		local row = layout.at_u + floor((y + 0.5) * higher / 2 ^ p.shift_y) * layout.pitch_color
+		local top = floor(y * higher)
+		local bottom = max(top, ceil((y + 1) * higher) - 1)
 		for x = 0, w - 1 do
-			local left, last = x * n, min(p.w, x * n + n) - 1
-			local at, sum = row + floor(min(p.w - 1, left + half) / across) * size, 0
+			local left = floor(x * wider)
+			local last = max(left, ceil((x + 1) * wider) - 1)
+			local at, sum = row + floor((x + 0.5) * wider / 2 ^ p.shift_x) * size, 0
 			local u, v = sample(at), sample(at + layout.at_v - layout.at_u)
 			for j = top, bottom do
 				for i = left, last do sum = sum + sample(j * layout.pitch + i * layout.bytes) end
@@ -157,9 +154,8 @@ function M.image(memory, p, n)
 			px:set(first + y * below + x * right, 0xff000000 + level(bright + rv * v + r0) * 65536 + level(bright + gu * u + gv * v + g0) * 256 + level(bright + bu * u + b0))
 		end
 	end
-	if turned % 2 == 1 then return { px = px, w = h, h = w } end
-	return { px = px, w = w, h = h }
+	return { px = px, w = across, h = down }
 end
---: is_function(M.image, { memories.Memory, Planes, Number }, { Image })
+--: is_function(M.image, { memories.Memory, Planes, Number, Number }, { Image })
 
 return M

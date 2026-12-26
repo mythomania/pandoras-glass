@@ -62,10 +62,10 @@ M.MOST_SAMPLES = 64
 M.MOST_REDUCTION = 32
 
 -- The paint of an item for planes.frag, which converts a picture of a film (draw.planes) and knows no other paint.
--- at: the byte in the records where the samples begin; reduction: the n of draw.planes; matrix: its 12 coefficients, floats;
+-- at: the byte in the records where the samples begin; to_w, to_h: the size of the converted picture before it's turned; matrix: its 12 coefficients, floats;
 -- the others as in its Planes and Layout
 M.planes = { "at", "pitch", "at_u", "at_v", "pitch_color", "bytes", "step", "w", "h", "color_w", "color_h", "shift_x", "shift_y", "siting_x", "siting_y",
-	"reduction", "turned", "matrix" }
+	"to_w", "to_h", "turned", "matrix" }
 
 -- What each binding is, in the order of their numbers from 0.
 M.bindings = { "records", "masks", "picture", "behind" }

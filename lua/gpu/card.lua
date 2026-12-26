@@ -43,7 +43,8 @@
 --     { kind = "read", from, x, y, w, h, into = a room }: 0xAARRGGBB or bytes
 --     { kind = "solid", into, clear, draws }: triangles into all of a "solid" picture, of which the nearer cover the
 --       farther. clear: nothing is there before, and nothing is near; draws: { { records, count, picture, blends,
---       constants }, ... }: count: how many vertices, three for each triangle, which the shader finds in the records
+--       x, y, w, h, pixels, constants }, ... }: only within x, y, w, h; pixels: whoever gives the triangles knows that no more fragments are calculated for them
+--       (gpu.solid.pixels_of), which counts if it's less than the rectangle allows; count: how many vertices, three for each triangle, which the shader finds in the records
 --       as gpu.solid says; picture: what it reads as the draw's texture; blends: it's put over what is there
 --       and covers nothing that is drawn later; constants: as gpu.solid has them
 --   card.no_solid: why it draws no "solid" steps, or nil
@@ -94,7 +95,7 @@ local floor, min, max = math.floor, math.min, math.max
 --: Drawing = { kind = "draw", into = Picture, x = Number, y = Number, w = Number, h = Number, clear = Boolean, left = Number, top = Number, draws = List(Draw) }
 --: Reading = { kind = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
 -- constants: gpu.solid.CONSTANTS numbers, the whole ones first; each is 32 bits as the shader reads them, so a float is given by its bits
---: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, x = Number, y = Number, w = Number, h = Number, constants = List(Number) }
+--: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, x = Number, y = Number, w = Number, h = Number, pixels = Number, constants = List(Number) }
 --: Solid = { kind = "solid", into = Picture, clear = Boolean, draws = List(SolidDraw) }
 --: Step = OneOf(Upload, Copy, Drawing, Reading, Solid)
 -- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
@@ -881,7 +882,7 @@ return function(vk, memory, shaders)
 		for _, step in ipairs(steps) do
 			if step.kind == "solid" then
 				if not costs then error("nobody has measured what triangles cost here", 3) end
-				for _, one in ipairs(step.draws) do most = most + solid.cost(costs, one.count, one.w, one.h) end
+				for _, one in ipairs(step.draws) do most = most + solid.cost(costs, one.count, math.min(one.pixels, solid.most_pixels(one.count, one.w, one.h))) end
 			else
 				-- What other steps cost depends on the size of a picture alone, which is limited.
 			end

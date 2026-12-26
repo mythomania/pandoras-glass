@@ -20,7 +20,7 @@
 --     read(out, from, x, y, w, h, at): answered with these pixels, which belong
 --       at that byte of the caller's memory
 --     solid(out, into, clear, draws): triangles into a picture of the kind "solid" (gpu.card). draws: { records, picture,
---       blends, count, x, y, w, h, constants..., ... }: eight numbers and then gpu.solid.CONSTANTS for each; records: which were kept
+--       blends, count, x, y, w, h, pixels, constants..., ... }: nine numbers and then gpu.solid.CONSTANTS for each; records: which were kept
 --       under this number, never this order's; picture: 0 for none; blends: 1 or 0
 --   orders.run(card, memory, source, there) -> a Ticket and the Answers, or
 --     nil and why not. there: what stays from one order to the next: { pictures
@@ -46,7 +46,7 @@ local memories = require("bind.memory")
 local PICTURE, GONE, UPLOAD, COPY, DRAW, READ, RECORDS, SOLID = 1, 2, 3, 4, 5, 6, 7, 8
 local KINDS = { "mask", "color", "solid" }
 -- How many numbers a draw of a "solid" step has before its constants.
-local SOLID_FIELDS = 8
+local SOLID_FIELDS = 9
 local HEAD = 3 -- how many steps' numbers, words of data, a sign that it's an order
 local SIGN = 0x6f726431
 local FIELDS = 7
@@ -196,7 +196,7 @@ function M.run(card, memory, source, there)
 			for index = 1, number() do
 				local id, own = number(), number()
 				local draw = { records = kept[id] or error("there are no records " .. id, 0), picture = pictures[own], blends = number() == 1, count = number(), x = number(), y = number(), w = number(),
-					h = number(), constants = {} }
+					h = number(), pixels = number(), constants = {} }
 				--: is(draw, gpu.SolidDraw)
 				for place = 1, solid.CONSTANTS do draw.constants[place] = number() end
 				step.draws[index] = draw

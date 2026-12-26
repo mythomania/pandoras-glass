@@ -140,7 +140,7 @@ function M.new(memory)
 	local samples = {} --: is(samples, List(Sample))
 	local converted = weak_map() --: is(converted, Map(Pixels, Map(Number, Converted)))
 	-- counts: from draw.rewritten, for the pixels that are on the card. pixels: what this order uploads after the words, pixels_size in all; uploads: where
-	-- `before` has their positions. converted: pictures of films, by their samples and by how much they're reduced
+	-- `before` has their positions. converted: pictures of films, by their samples and by their size (w * 65536 + h)
 	-- words: masks to be copied to pictures, and records that are only for this order. records, items: where records are currently written, for a scene or this order.
 	-- epoch: incremented when something is released that scenes may refer to
 	return setmetatable({ memory = memory, scenes = scenes, pending = pending, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
@@ -261,23 +261,33 @@ function Cards:put_picture(px, w, h)
 end
 --: is_function(Cards.put_picture, { Cards, Pixels, Number, Number }, { Place })
 
--- Converts a picture of a film on the card to w x h pixels, by averaging n x n.
-function Cards:put_planes(p, n, w, h)
-	--: is(p, planes.Planes); is(n, Number); is(w, Number); is(h, Number)
+-- Converts a picture of a film on the card to w x h pixels.
+function Cards:put_planes(p, w, h)
+	--: is(p, planes.Planes); is(w, Number); is(h, Number)
 	local all, count = self.converted[p.words] or {}, rewritten.count(p.words)
 	--: is(all, Map(Number, Converted))
 	self.converted[p.words] = all
-	local known = all[n]
-	local place = known and known.image.w == w and known.image.h == h and self.pictures[known.image.px] or nil
+	local known = all[w * 65536 + h]
+	local place = known and self.pictures[known.image.px]
 	local is_new = not place
 	if not known or not place then
+		-- While a window is resized, each size would stay otherwise.
+		for size, other in pairs(all) do
+			local before = self.pictures[other.image.px]
+			local own = before and self.large[before.page.id]
+			if before and own and own.used < self.order - 1 then
+				orders.code.gone(self.before, before.page.id)
+				self.large[before.page.id], self.pictures[other.image.px], self.epoch = nil, nil, self.epoch + 1
+			end
+			if not before or not self.pictures[other.image.px] then all[size] = nil end
+		end
 		local page, px = self:new_page("color", w, h), self.memory.UInt32s(1)
 		local own = { px = px, used = self.order } --: is(own, Large)
 		local there, image = { page = page, x = 0, y = 0, w = w, h = h }, { px = px, w = w, h = h }
 		--: is(there, Place); is(image, Image)
 		local new = { image = image, count = count } --: is(new, Converted)
 		self.large[page.id], self.pictures[px], self.counts[px] = own, there, 0
-		place, known, all[n] = there, new, new
+		place, known, all[w * 65536 + h] = there, new, new
 	end
 	local id = place.page.id
 	local own = self.large[id]
@@ -287,7 +297,7 @@ function Cards:put_planes(p, n, w, h)
 	local layout, words, matrix = planes.layout(p), self.words, planes.coefficients(p)
 	-- As gpu.interface.planes has them. The first one is only known when the order is finished.
 	local list = { 0, layout.pitch, layout.at_u, layout.at_v, layout.pitch_color, layout.bytes, p.step, p.w, p.h, layout.color_w, layout.color_h, p.shift_x, p.shift_y,
-		p.siting_x, p.siting_y, n, p.turned }
+		p.siting_x, p.siting_y, p.turned % 2 == 1 and h or w, p.turned % 2 == 1 and w or h, p.turned }
 	--: is(list, List(Number))
 	local at, item = words:room(#list + #matrix), words:room(ITEM)
 	for index, value in ipairs(list) do words.own:set(at + index - 1, value) end
@@ -307,7 +317,7 @@ function Cards:put_planes(p, n, w, h)
 	orders.code.draw(self.before, id, 0, 0, w, h, is_new, 0, 0, { 0, 1, 0, 0, 0, orders.planes, 1 }, map)
 	return known.image
 end
---: is_function(Cards.put_planes, { Cards, planes.Planes, Number, Number, Number }, { Image })
+--: is_function(Cards.put_planes, { Cards, planes.Planes, Number, Number }, { Image })
 
 -- Orders --------------------------------------------------------------------------------------------------------------
 
@@ -824,6 +834,9 @@ function Target:scaled(source, plan)
 	self:clip(x0, y0, x1, y1)
 end
 
+local WHOLE = { true, true, true, true, true }
+--: is(WHOLE, Map(Number, Boolean))
+
 function Target:paint(source, paint, by)
 	--: is(source, covers.Source)
 	--: is(paint, paints.Paint)
@@ -839,13 +852,15 @@ function Target:paint(source, paint, by)
 	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = self.all_x0, top = self.all_y0, right = self.all_x1, bottom = self.all_y1,
 		is_going_on = self.is_going_on, is_bending = self.is_bending, later = nil }
 	--: is(where, scaled.Where)
-	local plan = nil --: is(plan, Optional(paints.Plan))
 	if paint.kind == "planes" then
 		local film = paint.of
-		plan = cards.paints:plan_planes(paint, by, where, function(n, w, h) return cards:put_planes(film, n, w, h) end)
-	else
-		plan = cards.paints:plan(paint, by, where)
+		local own = cards.paints:plan_planes(paint, by, where, function(w, h) return cards:put_planes(film, w, h) end)
+		if not own then return end
+		if own.kind == "scaled" then return self:scaled(source, own) end
+		local place = cards:put_picture(own.image.px, own.image.w, own.image.h)
+		return self:through(source, { kind = PAINTS.layer, at = cards:write({ own.x, own.y }, WHOLE) }, 0, 1, place.page.id, 0)
 	end
+	local plan = cards.paints:plan(paint, by, where)
 	if not plan then return end
 	if plan.kind == "scaled" then return self:scaled(source, plan) end
 	if plan.kind == "picture" then
@@ -872,9 +887,6 @@ function Target:paint(source, paint, by)
 end
 
 -- Groups ----------------------------------------------------------------------------------------------------------------
-
-local WHOLE = { true, true, true, true, true }
---: is(WHOLE, Map(Number, Boolean))
 
 function Target:whole(as, contents)
 	--: is(as, As)
