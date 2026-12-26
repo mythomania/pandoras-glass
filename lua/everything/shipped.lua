@@ -35,6 +35,13 @@ M.people = {
 	delete_matches = { label = "Delete matches…", words = "remove found text", is_here = true },
 	close_search = { label = "Close search", is_here = true },
 	save_all = { label = "Save all", words = "write unsaved files", is_here = true },
+	layout = { label = "View", words = "layout tiles icons list columns details", is_here = true },
+	layout_tiles = { label = "View as tiles", words = "icons grid layout", is_here = true },
+	layout_list = { label = "View as list", words = "details columns table layout", is_here = true },
+	layout_for_all = { label = "Use this view for all folders", words = "layout columns default", is_here = true },
+	show_size = { label = "Show or hide size", words = "column file size bytes", is_here = true },
+	show_date = { label = "Show or hide date modified", words = "column time changed", is_here = true },
+	show_type = { label = "Show or hide type", words = "column kind", is_here = true },
 	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
 	filter_rows = { label = "Filter", words = "show only rows hide where", is_here = true },
 	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
@@ -240,6 +247,8 @@ M.bindings = {
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
+	{ id = "layout_tiles", scope = "thing", keys = { "ctrl+2" } },
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	-- In a table, Ctrl+F searches. These keys are those of Excel.
 	{ id = "filter_rows", scope = "thing", keys = { "ctrl+shift+l" }, in_text = true },
@@ -334,7 +343,7 @@ M.slots = {
 
 -- What stands beside a window, and where: "top_left", "top_right", "bottom_left", "bottom_end" (the right end of the bottom) or "bottom" (directly below the window and as wide; what is at the other two is then below that). Those with the same side stand next to each other, in this order. "name" is also where something is said or typed.
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
-M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "apply", side = "bottom_end" } }
+M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "apply", side = "bottom_end" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- How everything looks until the person has it otherwise (everything.look says what each word means).

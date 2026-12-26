@@ -35,8 +35,8 @@ local WIDE, HIGH, CELLS = 760, 540, 8.5
 local NONE = {} --: is(NONE, looks.Rule)
 local OVER, CUT, NO_STATES = { "over" }, { "cut" }, {} --: is(OVER, List(String)); is(CUT, List(String)); is(NO_STATES, List(String))
 
--- The direction that people expect at first: names from A, but the newest and the largest first.
-local BEGINS_DOWN = { date = true, size = true } --: is(BEGINS_DOWN, Set(String))
+local BEGINS_DOWN = {} --: is(BEGINS_DOWN, Set(String))
+for _, one in ipairs(arranging.orders) do if one.begins_down then BEGINS_DOWN[one.id] = true end end
 
 local function copy_of(map)
 	--: is(map, Map(String, String))
@@ -120,9 +120,23 @@ return function(o)
 		list = made
 		made:ask()
 
+		-- layout, parts and wides are as look.json says: what is shown of each item, and how wide its columns are; wides: nil as tiles.
+		local layout, parts, wides = nil, {}, nil --: is(layout, Optional(Map(String, String))); is(parts, List(arranging.Part)); is(wides, Optional(List(Number)))
+		local function lay_out()
+			local wanted = around.seen("folder", around.thing).layout
+			if layout and is_same(layout, wanted) then return end
+			layout, parts, wides = copy_of(wanted), arranging.shown(wanted), nil
+			if (wanted.as or arranging.LAYOUT.as) ~= "list" then return end
+			local all = {} --: is(all, List(Number))
+			for i, one in ipairs(parts) do all[i] = one.wide end
+			wides = all
+		end
+		lay_out()
+		local function sheet() return around.seen("folder", around.thing).folder(scale, wides) end
+		--: is_function(sheet, {}, { looks.Sheet })
 		local function rule(name)
 			--: is(name, String)
-			return around.seen("folder", around.thing).folder(scale)[name] or NONE
+			return sheet()[name] or NONE
 		end
 		--: is_function(rule, { String }, { looks.Rule })
 		-- The grids of table previews, by name. They're recreated when the table changes.
@@ -153,9 +167,30 @@ return function(o)
 			else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
 			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
 			if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = key, to = link_to(one) } } end
-			return { seen, title }
+			local cells = { seen, title } --: is(cells, List(things.Cell))
+			local texts = {} --: is(texts, List(String))
+			for _, part in ipairs(parts) do
+				local text = one and arranging.text(part, one, around.written, small and small.count) or ""
+				if text ~= "" then texts[#texts + 1] = text end
+			end
+			if #parts > 0 then cells[3] = { look = rule("note"), text = table.concat(texts, " · ") } end
+			return cells
 		end
 		--: is_function(row, { String }, { List(things.Cell) })
+		local function list_row(key)
+			--: is(key, String)
+			noted:read("entry " .. key)
+			local one, icon = by_name[key], { kind = "group", key = "box", look = rule("icon_other"), children = {} } --: is(icon, things.Thing)
+			local small = one and around.small(one)
+			if small and small.picture then icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } }
+			elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
+			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
+			if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = key, to = link_to(one) } } end
+			local cells = { { look = rule("icon"), thing = icon }, title } --: is(cells, List(things.Cell))
+			for i, part in ipairs(parts) do cells[#cells + 1] = { look = rule("part_" .. i), text = one and arranging.text(part, one, around.written, small and small.count) or "" } end
+			return cells
+		end
+		--: is_function(list_row, { String }, { List(things.Cell) })
 
 		-- Items that the user has just added, until they appear in the listing, and the selection at that time, which may change before then.
 		local brought, chosen_then, waits = nil, "", 0 --: is(brought, Optional(List(String))); is(waits, Number)
@@ -352,6 +387,45 @@ return function(o)
 			return sort[key] or arranging.SORT[key] or ""
 		end
 		--: is_function(said, { String }, { String })
+		local function change_layout(f)
+			--: is(f, Function({ Map(String, String) }, {}))
+			if not change_look then return end
+			local new = {} --: is(new, Map(String, String))
+			for key, one in pairs(arranging.LAYOUT) do new[key] = layout and layout[key] or one end
+			f(new)
+			change_look(function(partial) partial.layout = new end)
+			lay_out()
+			noted:wrote("page")
+			noted:wrote("all")
+		end
+		--: is_function(change_layout, { Function({ Map(String, String) }, {}) }, {})
+		local function layout_do(id)
+			--: is(id, String)
+			local as, part = id:match("^layout_(.*)$"), id:match("^show_(.*)$")
+			if id == "layout_for_all" then
+				if look_for_folders then look_for_folders("layout") end
+			elseif as then change_layout(function(new) new.as = as end)
+			elseif part then
+				change_layout(function(new)
+					local now, was_there = {}, false --: is(now, List(String))
+					for one in (new[new.as or ""] or ""):gmatch("%S+") do if one == part then was_there = true else now[#now + 1] = one end end
+					if not was_there then now[#now + 1] = part end
+					new[new.as or ""] = table.concat(now, " ")
+				end)
+			end
+		end
+		--: is_function(layout_do, { String }, {})
+		local laying = { id = "layout", label = around.label("layout"), says = function()
+			noted:read("page")
+			return wides and "List" or "Tiles"
+		end, is_kept = function() return false end, groups = function()
+			noted:read("page")
+			local is_on, choices = {}, {} --: is(is_on, Set(String)); is(choices, List(choosers.Choice))
+			for _, one in ipairs(parts) do is_on[one.id] = true end
+			for i, one in ipairs(arranging.parts) do choices[i] = { id = "show_" .. one.id, label = one.label, is_on = is_on[one.id] == true } end
+			return { { label = "View", is = "one", choices = { { id = "layout_tiles", label = "Tiles", is_on = not wides }, { id = "layout_list", label = "List", is_on = wides ~= nil } } },
+				{ label = wides and "Columns" or "Below the name", is = "any", choices = choices }, { label = "", is = "do", choices = { { id = "layout_for_all", label = around.label("layout_for_all"), is_on = false } } } }
+		end, pick = layout_do } --: is(laying, choosers.Chooser)
 		local SAYS = { sort_ascending = { "direction", "ascending" }, sort_descending = { "direction", "descending" }, names_natural = { "names", "natural" }, names_plain = { "names", "plain" },
 			folders_first = { "folders", "first" }, folders_mixed = { "folders", "mixed" } } --: is(SAYS, Map(String, List(String)))
 		local function sort_do(id)
@@ -458,6 +532,9 @@ return function(o)
 					local says = SAYS[id]
 					if not says or said(says[1] or "") ~= says[2] then add(id, function() sort_do(id) end) end
 				end
+				add(wides and "layout_tiles" or "layout_list", function() layout_do(wides and "layout_tiles" or "layout_list") end)
+				for _, one in ipairs(arranging.parts) do add("show_" .. one.id, function() layout_do("show_" .. one.id) end) end
+				add("layout_for_all", function() layout_do("layout_for_all") end)
 				if not is_usual() then
 					add("filter_always", function()
 						local own = copy_of(filter)
@@ -471,12 +548,26 @@ return function(o)
 			return out
 		end
 		--: is_function(actions, {}, { List(invoking.Action) })
+		-- Above the list: the names of the columns. Pressing one sorts by it.
+		local function head()
+			local function named(name, id, label)
+				--: is(name, String); is(id, String); is(label, String)
+				local is_by = said("by") == id
+				return { kind = "button", key = name, look = rule(name), text = label .. (is_by and (said("direction") == "descending" and " ↓" or " ↑") or ""), label = around.label("sort_by_" .. id), press = change_look and function() order_by(id) end or nil }
+			end
+			--: is_function(named, { String, String, String }, { things.Thing })
+			local all = { named("head_title", "name", "Name") } --: is(all, List(things.Thing))
+			for i, one in ipairs(parts) do all[#all + 1] = named("head_" .. i, one.id, one.label) end
+			return { kind = "group", key = "head", look = rule("head"), label = "Columns", children = all }
+		end
+		--: is_function(head, {}, { things.Thing })
 		local is_due = false
 		local view = { page = function()
 			noted:read("page")
 			local in_search = searching
 			if in_search then return in_search.page(around.seen("folder", around.thing).search(scale)) end
 			noted:read("all")
+			lay_out()
 			-- The settings were changed elsewhere, such as for all folders.
 			if not is_first and not is_due and not is_same(sort, around.seen("folder", around.thing).sort) then
 				is_due = true
@@ -485,10 +576,12 @@ return function(o)
 					arrange(nil)
 				end)
 			end
-			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = { { name = "Preview" }, { name = "Name" } },
-				source = source, row = row, row_states = function(key) return over == key and OVER or is_cut(key) and CUT or NO_STATES end, list = made } --: is(main, things.Thing)
+			local columns = { { name = "Preview" }, { name = "Name" } } --: is(columns, List(things.Column))
+			if wides then for _, one in ipairs(parts) do columns[#columns + 1] = { name = one.label } end elseif #parts > 0 then columns[3] = { name = "Properties" } end
+			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = columns, shows = wides and "list" or "tiles",
+				source = source, row = wides and list_row or row, row_states = function(key) return over == key and OVER or is_cut(key) and CUT or NO_STATES end, list = made } --: is(main, things.Thing)
 			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or total > 0 and "No items match the filter" or "Empty folder", live = "status" } end
-			return { title = around.thing.name, look = around.seen("folder", around.thing).folder(scale), top = {}, main = main }
+			return { title = around.thing.name, look = sheet(), top = wides and #order > 0 and { head() } or {}, main = main }
 		end, size = function() return WIDE, HIGH end, close = function(done)
 			is_closed = true
 			local now = searching
@@ -506,7 +599,7 @@ return function(o)
 			actions = actions, choosers = function()
 				noted:read("page")
 				if searching then return {} end
-				if change_look then return { sorting, filtering } end
+				if change_look then return { sorting, filtering, laying } end
 				return { filtering }
 			end, pictures = function(name)
 				local one = by_name[name]

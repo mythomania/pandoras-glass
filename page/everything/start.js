@@ -105,7 +105,7 @@ function seen(type, at) {
 // These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 const bound = bindings.bind(shipped.bindings, new Map(["larger", "smaller", "reset_zoom", "reload"].map((id) => [id, []])));
 // What isn't there in a page yet, or needs more than reading.
-const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "edit", "take", "put", "save_copy", "sort", "filter", "marking_opacity", "filter_always"];
+const WITHOUT = ["quit", "edit_look", "look_dark", "look_light", "look_desktop", "more_clear", "all_clear", "less_clear", "behind_nothing", "behind_color", "behind_checkerboard", "edit", "take", "put", "save_copy", "sort", "filter", "layout", "marking_opacity", "filter_always"];
 const people = new Map([...shipped.people].filter(([id, one]) => !one.of_interface && !WITHOUT.includes(id)));
 
 /** @param {string} at */
@@ -183,8 +183,8 @@ const smalls = smalls_of({ reach, types, ways, side: () => SMALL, most_bytes: 0,
 
 /** @typedef {import("./look_layers.js").Partial} Partial */
 /** @type {() => Partial} */
-const nothing_said = () => ({ colors: new Map(), opacity: new Map(), contrast: new Map(), sizes: new Map(), behind: undefined, blur: undefined, through: undefined, sort: undefined, filter: undefined });
-// How folders are sorted and filtered is only changed for this tab: the computer's look.json stays as it is.
+const nothing_said = () => ({ colors: new Map(), opacity: new Map(), contrast: new Map(), sizes: new Map(), behind: undefined, blur: undefined, through: undefined, sort: undefined, filter: undefined, layout: undefined, help: new Map() });
+// How folders are sorted, filtered and laid out is only changed for this tab: the computer's look.json stays as it is.
 /**
  * @param {string} at
  * @param {(partial: Partial) => void} f
@@ -200,15 +200,17 @@ function change(at, f) {
 }
 /**
  * @param {string} at
- * @param {string} what "sort" or "filter"
+ * @param {string} what "sort", "filter" or "layout"
  * @returns {[undefined, string]}
  */
 function for_folders(at, what) {
 	const layers = look.own(), from = layers.things.get(at);
 	if (what === "sort") layers.all.sort = from?.sort;
+	else if (what === "layout") layers.all.layout = from?.layout;
 	else layers.all.filter = from?.filter;
 	for (const one of layers.things.values()) {
 		if (what === "sort") one.sort = undefined;
+		else if (what === "layout") one.layout = undefined;
 		else one.filter = undefined;
 	}
 	look.set(layers);
@@ -220,17 +222,18 @@ function keep_arranged() {
 	const { all, things } = look.own();
 	/** @type {[string, Partial][]} */
 	const each = [["", all], ...things];
-	const said = each.map(([at, { sort, filter }]) => [at, sort && [...sort], filter && [...filter]]);
+	const said = each.map(([at, { sort, filter, layout }]) => [at, sort && [...sort], filter && [...filter], layout && [...layout]]);
 	sessionStorage.setItem(ARRANGED, JSON.stringify(said));
 }
 try {
-	/** @type {[string, [string, string][] | null, [string, string][] | null][]} */
+	/** @type {[string, [string, string][] | null, [string, string][] | null, [string, string][] | null][]} */
 	const said = JSON.parse(sessionStorage.getItem(ARRANGED) ?? "[]");
 	const layers = look.own();
-	for (const [at, sort, filter] of said) {
+	for (const [at, sort, filter, layout] of said) {
 		const one = at === "" ? layers.all : layers.things.get(at) ?? nothing_said();
 		if (sort) one.sort = new Map(sort);
 		if (filter) one.filter = new Map(filter);
+		if (layout) one.layout = new Map(layout);
 		if (at !== "") layers.things.set(at, one);
 	}
 	look.set(layers);
@@ -244,10 +247,26 @@ function clock() {
 	return { now: now.getTime() / 1000, midnight: new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000 };
 }
 
+const bytes = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"].map((unit, i) => new Intl.NumberFormat(undefined, { style: "unit", unit, unitDisplay: i ? "short" : "long", maximumFractionDigits: i ? 1 : 0 }));
+const times = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+/**
+ * As words.of in lua/everything/words.lua, in the browser's language.
+ * @param {string} name
+ * @param {json.Json | undefined} value
+ */
+function written(name, value) {
+	if (typeof value === "string") return value;
+	if (typeof value !== "number") return undefined;
+	if (name.endsWith("_unix_seconds")) return times.format(value * 1000);
+	if (!name.endsWith("_bytes")) return value.toLocaleString();
+	const unit = Math.min(bytes.length - 1, Math.floor(Math.log10(Math.max(value, 1)) / 3));
+	return bytes[unit]?.format(value / 1000 ** unit);
+}
+
 /** @type {Program} */
 const program = {
 	reach, types, ways, people, bindings: bound, follow, look: { ...look, has_own: () => false, said: () => undefined, again_from: () => undefined, seen, change, for_folders },
-	files_at: () => undefined, indexing_of: () => undefined, clock, cut: { has: () => false, begin: () => () => {}, stop: () => undefined }, stop_copying: () => false,
+	files_at: () => undefined, indexing_of: () => undefined, clock, written, cut: { has: () => false, begin: () => () => {}, stop: () => undefined }, stop_copying: () => false,
 	link_to: ({ at }) => link_to(at), applied: () => undefined, path_of: () => undefined, says_of: () => undefined, file_with: () => undefined,
 	add() {}, kept_at_once() {}, edited() {}, texts: () => new Map(), adopt() {}, open_look() {}, first_slots: shipped.slots, layout: arounds.nothing,
 	doing: { actions_of: () => [], move: (_, _to, _verb, told) => told(undefined, cannot), copy(_, _to, told) {
