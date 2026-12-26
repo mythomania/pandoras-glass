@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/libc/ARCH/ data/c/libc/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file a2407ccede8e47850e8ee6af52d0f8cc2effa2e0
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 7e6cf7d47dfae893 data/c/claims/libc/looked-up.claims
+input 68bf13f9bd7f5853 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -271,7 +271,7 @@ needs strerror	declare strerror;
 needs sync	declare sync;
 needs syscall.SYS_landlock_create_ruleset	declare type_landlock_ruleset_attr;declare release_close;declare syscall_SYS_landlock_create_ruleset;layout landlock_ruleset_attr;kind Descriptor;release close;
 needs syscall.SYS_landlock_restrict_self	declare syscall_SYS_landlock_restrict_self;kind Descriptor;
-needs syscall.SYS_pidfd_open	declare syscall_SYS_pidfd_open;
+needs syscall.SYS_pidfd_open	declare release_close;declare syscall_SYS_pidfd_open;kind Descriptor;release close;
 needs timespec	declare type_timespec;layout timespec;
 needs tzset	declare tzset;
 needs unlink	declare unlink;
@@ -358,12 +358,12 @@ call strerror	50678 357
 call sync	51036 211
 call syscall.SYS_landlock_create_ruleset	51248 1091
 call syscall.SYS_landlock_restrict_self	52340 785
-call syscall.SYS_pidfd_open	53126 666
-call tzset	53793 213
-call unlink	54007 444
-call vhangup	54452 401
-call waitpid	54854 771
-call write	55626 740
+call syscall.SYS_pidfd_open	53126 759
+call tzset	53886 213
+call unlink	54100 444
+call vhangup	54545 401
+call waitpid	54947 771
+call write	55719 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -472,24 +472,24 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	56367 466
-layout dirent	56834 864
-layout iovec	57699 1037
-layout landlock_ruleset_attr	58737 3979
-layout msghdr	62717 2792
-layout pollfd	65510 1642
-layout rlimit	67153 739
-layout siginfo_t	67893 2295
-layout sigset_t	70189 195
-layout sock_filter	70385 1692
-layout sock_fprog	72078 995
-layout stat	73074 3062
-layout statvfs	76137 1480
-layout timespec	77618 759
+layout cmsghdr	56460 466
+layout dirent	56927 864
+layout iovec	57792 1037
+layout landlock_ruleset_attr	58830 3979
+layout msghdr	62810 2792
+layout pollfd	65603 1642
+layout rlimit	67246 739
+layout siginfo_t	67986 2295
+layout sigset_t	70282 195
+layout sock_filter	70478 1692
+layout sock_fprog	72171 995
+layout stat	73167 3062
+layout statvfs	76230 1480
+layout timespec	77711 759
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
-values 78378
+values 78471
 
 -- accept4
 local core, library = ...
@@ -2251,6 +2251,7 @@ local C = library.find("syscall_SYS_pidfd_open")
 local flags_values = { [0] = true }
 
 return function(pid, flags)
+	core.sweep()
 	core.whole("syscall.SYS_pidfd_open, pid", pid, -2147483648, 2147483647)
 	core.choice("syscall.SYS_pidfd_open, flags", flags, flags_values)
 	local call = C
@@ -2262,7 +2263,7 @@ return function(pid, flags)
 		core.raise()
 		return nil, reason ~= 0 and reason or nil
 	end
-	local o1 = core.exact(result)
+	local o1 = core.object(library.kinds.Descriptor, result, library.endings.close, false, core.none, core.none)
 	core.raise()
 	return o1
 end

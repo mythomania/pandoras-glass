@@ -1587,4 +1587,10 @@
 --:   is_one_of(flags, 0)
 --:     documented("man-pages 6d4c5b67b948", "man2/pidfd_open.2:40")
 --      argument either has the value 0, or contains the following flags:
+--:   is_handle(result, Descriptor)
+--:     documented("man-pages 6d4c5b67b948", "man2/pidfd_open.2:62")
+--      returns a file descriptor (a nonnegative integer).
+--:   is_released_by(result, close)
+--:     documented("man-pages 6d4c5b67b948", "man2/close.2:23-24")
+--      closes a file descriptor, so that it no longer refers to any file and
 --: end
