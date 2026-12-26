@@ -15,6 +15,14 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
+-- A start without anything to open and without the right to come to the front only calls up finding. If the program runs already, that's done with
+-- the C library alone (linux.calling), about 10 ms instead of 70. The name is the one that only_one gets below, for the folder that the system has for the state.
+if #arg == 0 and jit.os == "Linux" and (os.getenv("XDG_ACTIVATION_TOKEN") or "") == "" then
+	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
+	local state_home = os.getenv("XDG_STATE_HOME") or ""
+	if state_home == "" then state_home = require("path").join(os.getenv("HOME") or "/", ".local/state") end
+	if require("linux.calling")(few.c, few.memory, "everything " .. require("path").join(state_home, "everything")) then os.exit(0) end
+end
 local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
 local home = sys.home
 local state, on_web, on_web_changes
