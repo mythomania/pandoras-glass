@@ -54,7 +54,7 @@ local max, min, huge = math.max, math.min, math.huge
 --: Under = { large = Optional(Large), image = Optional(paints.Image), draw = elements.Draw }
 
 -- What is kept of a plane; el: as it was described last. dress, ink, sign: what else its marks were made with, as for a table. arranged: for the places that `places` says.
---: Plane = { el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, places = String, arranged = elements.Arrange, across = bars.Bar, fill = elements.Fill, size = Function({ Number, Number }, { Number, Number }), make = Function({ String }, { elements.Element }) }
+--: Plane = { el = things.Plane, dress = Dress, ink = Ink, sign = String, near = Near, places = String, arranged = elements.Arrange, across = bars.Bar, fill = elements.Fill, size = dresses.Size, make = Function({ String }, { elements.Element }) }
 
 -- How small the thumb of a scroll bar gets, logical pixels.
 local THUMB, BAR = 28, dresses.BAR

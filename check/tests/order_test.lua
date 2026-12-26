@@ -100,7 +100,7 @@ for number = seed, seed + count - 1 do
 	local problem = after.errors[1] or before.errors[1]
 	if before.broken or after.broken then
 		fail(number, before.broken or after.broken)
-	elseif (#before.errors == 0) ~= (#after.errors == 0) and not problem.message:find("as E%d+, but has no declared type") then
+	elseif (#before.errors == 0) ~= (#after.errors == 0) and not problem.message:find("as an E%d+, but isn.t declared as one") then
 		fail(number, (#before.errors == 0 and "only after moving: " or "only before moving: ") .. problem.message)
 	elseif #before.errors == 0 then
 		passes = passes + 1

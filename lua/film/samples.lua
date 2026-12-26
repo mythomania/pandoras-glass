@@ -34,7 +34,6 @@ local TRIES = 8
 -- How many channels are given for as many: those that a sound server takes. Those that aren't there stay silent.
 local CHANNELS = { 1, 2, 6, 6, 6, 6, 8, 8 }
 
---: Write = Function({ memories.Bytes }, {})
 -- at: its first sample. count: of each channel.
 --: Block = { frame = ffmpeg.AVFrame, at = Number, count = Number }
 --: Goal = { from = Number, count = Number, tries = Number }
@@ -216,7 +215,7 @@ local function samples(sys, track, start_us, write, words)
 	--: is(sys, tracks.System)
 	--: is(track, tracks.Track)
 	--: is(start_us, Number)
-	--: is(write, Write)
+	--: is(write, Function({ memories.Bytes }, {}))
 	--: is(words, Function({ String, Optional(Number) }, { String }))
 	local f = sys.libraries.ffmpeg
 	local stream = f.AVFormatContext_streams(track.film, track.number)

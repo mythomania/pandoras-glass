@@ -21,8 +21,6 @@
 --   parse(bytes, size) -> image or nil: the image of an Xcursor file.
 local path = require("path")
 
---: Getenv = Function({ String }, { Optional(String) })
---: ReadFile = Function({ String }, { Optional(String) })
 --: Image = { width = Number, height = Number, xhot = Number, yhot = Number, pixels = String }
 
 local M = {}
@@ -69,7 +67,7 @@ M.NAMES = {
 --: is(M.NAMES, Map(String, List(String)))
 
 function M.settings(getenv)
-	--: is(getenv, Getenv)
+	--: is(getenv, Function({ String }, { Optional(String) }))
 	local theme = getenv("XCURSOR_THEME")
 	local size = tonumber(getenv("XCURSOR_SIZE") or "")
 	if not theme or theme == "" then theme = "default" end
@@ -86,7 +84,7 @@ local function split(s)
 end
 
 function M.search_path(getenv)
-	--: is(getenv, Getenv)
+	--: is(getenv, Function({ String }, { Optional(String) }))
 	local listed = getenv("XCURSOR_PATH")
 	if listed and listed ~= "" then return split(listed) end
 	local home = getenv("HOME") or ""
@@ -143,7 +141,7 @@ end
 -- The themes theme inherits from, by its index.theme in the first
 -- directory that has one.
 local function inherits(read_file, theme, dirs)
-	--: is(read_file, ReadFile)
+	--: is(read_file, Function({ String }, { Optional(String) }))
 	for _, d in ipairs(dirs) do
 		local text = read_file(path.join(d, theme, "index.theme"))
 		if text then
@@ -157,7 +155,7 @@ local function inherits(read_file, theme, dirs)
 end
 
 local function find(read_file, theme, names, size, dirs, seen)
-	--: is(read_file, ReadFile)
+	--: is(read_file, Function({ String }, { Optional(String) }))
 	if seen[theme] then return nil end
 	seen[theme] = true
 	for _, name in ipairs(names) do

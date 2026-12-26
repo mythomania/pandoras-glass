@@ -16,6 +16,8 @@ local owns = require("example.own")
 local texts = require("unicode.texts")
 local things = require("things.store")
 
+--: extends(handings.Ended, things.Ended)
+
 local M = {}
 
 local floor = math.floor

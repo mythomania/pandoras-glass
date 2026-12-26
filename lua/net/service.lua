@@ -53,8 +53,7 @@ local M = {}
 --: Away = { is = "away", why = String, again_ms = Optional(Number) }
 --: Changed = { is = "changed", what = String, value = Json }
 --: Happening = OneOf(There, Away, Changed)
---: Follow = Function({ Function({ Happening }, {}) }, { Function({}, {}) })
---: Connection = { about = Service, call = Function({ String, Arguments, Hearing }, { Call }), follow = Optional(Follow), close = Optional(Function({}, {})) }
+--: Connection = { about = Service, call = Function({ String, Arguments, Hearing }, { Call }), follow = Optional(Function({ Function({ Happening }, {}) }, { Function({}, {}) })), close = Optional(Function({}, {})) }
 
 function M.operation(service, name)
 	--: is(service, Service)

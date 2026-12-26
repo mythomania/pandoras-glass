@@ -7,7 +7,7 @@
 5: 'name' is possibly nil again when this function runs
    help: test a local instead, which nothing else can change: local name = name
 == 12 play
-4: 'song' is used as Song, but has no declared type
+4: 'song' is used as a Song, but isn't declared as one
    help: write --: is(song, Song) directly below this
 == 12 why
 6: 'why' is possibly nil
@@ -49,7 +49,7 @@
 3: metamethod '__mode' is not supported
    help: use weak_map(), a table that doesn't keep its entries alive
 == 1/07
-12: bad argument #1 to 'add' (Queue expected, got table)
+12: 'add' needs a Queue, but this is a table
 == 1/07b
 3: 'setmetatable' needs a table literal and a class
    help: write setmetatable({ ... }, C), with C.__index = C before it
@@ -62,7 +62,7 @@
 3: 'setmetatable' needs a table literal and a class
    help: write setmetatable({ ... }, C), with C.__index = C before it
 == 1/09
-4: argument #1 to 'up' is missing (String expected)
+4: 'up' needs a String as argument #1, which is missing
 == 1/09b
 1: '...' needs a type
    help: write what it is after the parameters, as in --: Item = { upper = ... }; is_function(f, { Rest(Item) }, { ... })
@@ -78,7 +78,7 @@
 7: 'a.x' is possibly nil again: a test before a loop doesn't count in it or after it
    help: test a local instead, which nothing else can change: local x = a.x
 == 1/13
-6: bad argument #1 to 'id' (Number expected, got String)
+6: 'id' needs a Number, but "a" is a String
 == 1/14
 3: metamethod '__tostring' is not supported
    help: write a function with a name of its own, and call it
@@ -91,33 +91,33 @@
 1: 'select' is not supported
    help: use a list instead
 == 1/19
-4: Queue is the class itself, but an instance is needed (Queue expected)
+4: Queue is the class itself, but an instance is needed, as a Queue
    help: make one with setmetatable({ ... }, Queue)
 == 1/19 callback
-1: argument #2 to 'gsub' takes table, but it may be called with nil
+1: this function takes a table, but 'gsub' may call it with nil
 1: parameter 'b' needs a type
    help: write --: is(b, String)
 == 1/W(W)
 1: 'x(x)' is possibly nil
    help: put it in a local and test that, as in: local value = x(x)
 == 1/a list in itself
-4: cannot use 'y' (List(Number)) as Optional(Number)
+4: 'x' needs a Number or nil, but 'y' is a List(Number)
 == 2/01
-2: 'M' is used as Api, but has no declared type
+2: 'M' is used as an Api, but isn't declared as one
    help: write --: is(M, Api) directly below this
 == 2/01b
-2: 'M' is used as Api, but has no declared type
+2: 'M' is used as an Api, but isn't declared as one
    help: write --: is(M, Api) directly below this
 == 2/01c
-10: C is the class itself, but an instance is needed (Api expected)
+10: C is the class itself, but an instance is needed, as an Api
    help: make one with setmetatable({ ... }, C)
 == 2/01d
-2: 'M' is used as Api, but has no declared type
+2: 'M' is used as an Api, but isn't declared as one
    help: write --: is(M, Api) directly below this
 == 2/01d without a type
 6: cannot assign to 'N.id' because it is read-only
 == 2/mod
-2: 'M' has no declared type in ids.lua, but is used as Api here
+2: 'M' is used as an Api here, but isn't declared as one in ids.lua
    help: write --: is(M, Api) there
 == 2/02
 7: cannot assign to 'self.limit': 'limit' belongs to the class Stream
@@ -130,12 +130,12 @@
 3: 'setmetatable' needs a table literal and a class
    help: write setmetatable({ ... }, C), with C.__index = C before it
 == 2/04
-5: bad argument #2 to 'pad' (Optional(Number) expected, got String)
+5: 'pad' needs a Number or nil, but 'assert(("a"):match("a"), "no match")' is a String
 == 2/05
 6: no field 'seconds' on type Named
-8: cannot use 's' (Named) as Song
+8: this has to be a Song, but 's' is a Named, and not every Named is a Song
 == 2/08
-2: cannot use this table as Shape: only a class can have the method 'area'
+2: cannot use this table as a Shape: only a class can have the method 'area'
    help: make it with setmetatable({ ... }, C), where C has function C:area()
 == 2/09
 3: A and B in OneOf cannot be told apart
@@ -144,7 +144,7 @@
 == 2/09 with a tag
 5: no field 'n' on type B
 == 2/10
-12: '+' needs Number, but 'v' is String
+12: '+' needs a Number, but 'v' is a String
 == 2/13 as a list
 2: 'xs[1]' is possibly nil
    help: test it first, as in: if xs[1] then
@@ -161,9 +161,9 @@
 4: 'x' is possibly nil again after 'g()'
    help: test a local instead, which nothing else can change: local x = x
 == gap: results of ?.
-8: bad argument #2 to 'pad' (Optional(Number) expected, got String)
+8: 'pad' needs a Number or nil, but 'b' is a String
 == gap: math.log
-2: bad argument #2 to 'math.log' (Number expected, but 'bases[1]' is possibly nil)
+2: 'math.log' needs a Number, but 'bases[1]' is possibly nil
    help: test it first, as in: if bases[1] then
 == gap: tostring of no value
 4: 'f(false)' may give no value, but 'tostring' needs one
@@ -181,7 +181,7 @@
 7: parameter 'e' needs a type
    help: write one of --: is(e, E), is(e, F)
 == once: a missing argument, used in several functions
-6: argument #1 to 'line' is missing (Number expected)
+6: 'line' needs a Number as argument #1, which is missing
 == once: a field that isn't there at first
 6: 'self.size' is possibly nil
 == once: reads of one list
@@ -190,8 +190,8 @@
 2: 'xs[2]' is possibly nil
    help: test it first, as in: if xs[2] then
 == once: two swapped arguments
-4: bad argument #1 to 'pad' (String expected, got Number)
-4: bad argument #2 to 'pad' (Number expected, got String)
+4: 'pad' needs a String, but 3 is a Number
+4: 'pad' needs a Number, but "a" is a String
 == once: a local of the wrong type
-2: 'n' is Number, which has no field 'x'
-2: 'n' is Number, which has no field 'x'
+2: 'n' is a Number, which has no field 'x'
+2: 'n' is a Number, which has no field 'x'

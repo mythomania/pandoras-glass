@@ -36,12 +36,113 @@ end
 local function this(what, otherwise)
 	return what and quoted(what) or otherwise or "this"
 end
-local function of_type(what, type)
-	return what and quoted(what) .. " (" .. type .. ")" or type == "table" and "this table" or type
+-- A value: a name or an expression, but a text or a number as it is.
+local function value(what)
+	return what and ((what:find("^[\"']") or tonumber(what)) and what or quoted(what)) or "this"
 end
--- type: as text, in a sentence
-local function is(type)
-	return "is " .. ((type == "table" or type == "Function") and "a " or "") .. type
+
+-- The parts of "String, List(Number)", those between the outermost commas.
+local function parts_of(list)
+	local parts, depth, from = {}, 0, 1
+	for at, sign in list:gmatch("()([(){},])") do
+		if sign == "," and depth == 0 then
+			parts[#parts + 1], from = list:sub(from, at - 1), at + 2
+		elseif sign ~= "," then
+			depth = depth + ((sign == "(" or sign == "{") and 1 or -1)
+		end
+	end
+	parts[#parts + 1] = list:sub(from)
+	return parts
+end
+local LIBRARIES = { string = true, math = true, os = true, bit = true, io = true }
+-- type: as text, with its article as it is spoken: "an Animal", "a User", "a Song or nil", "a String or a Number".
+local function a(type)
+	local optional, cases = type:match("^Optional(%b())$"), type:match("^OneOf(%b())$")
+	if optional and optional:find("^%(OneOf%b()%)$") then
+		return a(optional:sub(2, -3) .. ", nil)")
+	elseif optional then
+		return a(optional:sub(2, -2)) .. " or nil"
+	elseif cases or type:find(" or ") then
+		local list = cases and parts_of(cases:sub(2, -2)) or nil
+		if not list then
+			list = {}
+			for one in (type .. " or "):gmatch("(.-) or ") do
+				list[#list + 1] = one
+			end
+		end
+		for index, one in ipairs(list) do
+			list[index] = a(one)
+		end
+		local last = table.remove(list)
+		return (#list > 0 and table.concat(list, ", ") .. " or " or "") .. last
+	elseif type == "Function" then
+		return "a function"
+	elseif type == "any function" then
+		return type
+	elseif LIBRARIES[type] then
+		return "the library " .. type
+	elseif type == "..." then
+		return "something else"
+	elseif type == "nil" or type == "true" or type == "false" or type:find("^[\"{]") or type:find("^an? ") then
+		return type
+	end
+	local has_vowel = type:find("^[aeio]%w*%.") or type:find("^[AEIO]") and not type:find("^Eu") and not type:find("^Once") and not type:find("^One%f[%A]")
+		or type:find("^U[nmlp]") and not type:find("^Uni") or type:find("^Hour")
+	if type:find("^%u%d?$") or type:find("^%u%d?%A") then
+		has_vowel = type:find("^[AEFHILMNORSX]")
+	end
+	return (has_vowel and "an " or "a ") .. type
+end
+
+-- What is different about one thing: "takes a String, not a Number". difference: see reasons.lua, with types as text
+local function difference_text(difference)
+	local part, got, wanted = difference.part, difference.got, difference.wanted
+	if part == "other" then
+		return "takes or returns something else"
+	elseif got == wanted then
+		-- Two functions, or two of a kind that isn't written out
+		return part .. " another " .. (got == "Function" and "function" or got)
+	elseif part == "is" then
+		return "is " .. a(got) .. ", not " .. a(wanted)
+	elseif part == "takes count" then
+		return "takes " .. count_of(got, "argument") .. ", not " .. wanted
+	elseif part == "returns count" then
+		return got == 0 and "returns nothing" or "returns " .. count_of(got, "value") .. ", not " .. wanted
+	elseif part == "returns" then
+		return "returns " .. a(got) .. ", not " .. a(wanted)
+	end
+	return "takes " .. a(got) .. (difference.position and " as argument #" .. difference.position or "") .. ", not "
+		.. (difference.is_any and "just any function" or a(wanted))
+end
+-- "'a', 'b' or 'c'", "'a', 'b' and 4 more"
+local function list_of(names)
+	local list = {}
+	for index = 1, #names > 3 and 2 or #names do
+		list[index] = quoted(tostring(names[index]))
+	end
+	if #names > 3 then
+		return table.concat(list, ", ") .. " and " .. #names - 2 .. " more"
+	end
+	local last = table.remove(list)
+	return (#list > 0 and table.concat(list, ", ") .. " or " or "") .. last
+end
+-- What the reason of reasons.lua adds to "'x' is a Sharpener". wanted: the type that it isn't. is_only: that is all that is
+-- needed there. is_plain: it has no name, as in "'f' is a function"
+local function because(reason, wanted, is_only, is_plain, got)
+	if not reason then
+		return ""
+	elseif reason.is_parent then
+		return ", and not every " .. got .. " is " .. a(wanted)
+	end
+	local which = is_plain and " that " or ", which "
+	if reason.missing then
+		return which .. "has no " .. list_of(reason.missing)
+	elseif reason.key then
+		return ", whose " .. quoted(tostring(reason.key)) .. " " .. difference_text(reason.difference)
+	elseif reason.difference then
+		return which .. difference_text(reason.difference)
+	end
+	return which .. "isn't declared as " .. (is_only and "one" or a(wanted))
 end
 -- A field as it is written in a table.
 local KEYWORDS = {}
@@ -53,45 +154,81 @@ local function entry(key, value)
 	local is_name = tostring(key):find("^[%a_][%w_]*$") and not KEYWORDS[key]
 	return (is_name and key or "[\"" .. key .. "\"]") .. " = " .. value
 end
+messages.entry = entry
 
 -- Values of the wrong type ------------------------------------------------------------------------------------------
 
--- Lua: bad argument #1 to 'rep' (string expected, got number)
-function messages.argument(position, callee, wanted, got)
-	return "bad argument #" .. position .. " to " .. quoted(callee) .. " (" .. wanted .. " expected, got " .. got .. ")"
+-- For all that is of the wrong type. TS 2345: Argument of type 'A' is not assignable to parameter of type 'B'. Property 'x'
+-- is missing in type 'A' but required in type 'B'. Ours names the argument, and doesn't count.
+-- who: what needs it, of messages.who. what?: the value. got: "nil" if it can be that
+-- reason?, needed?, is_plain?: see `because`; needed: the type in it that the reason is about
+function messages.needs(who, wanted, what, got, reason, needed, is_plain)
+	local needs = who and who .. " needs " .. a(wanted) or this(nil) .. " has to be " .. a(wanted)
+	if got == "nil" then
+		return needs .. ", but " .. (what and what ~= "nil" and value(what) .. " is possibly nil" or "this is nil")
+	end
+	return needs .. ", but " .. (what == got and "this" or value(what)) .. " is " .. a(got)
+		.. because(reason, needed, needed == wanted, is_plain, got)
 end
--- What a method is called on
-function messages.receiver(callee, what, wanted, got)
-	return "cannot call " .. quoted(callee) .. " on " .. of_type(what, got) .. ": it needs " .. wanted
+-- For `is`: what it says of a value isn't so.
+function messages.is_not(what, wanted, got, reason, needed, is_plain)
+	return value(what) .. " has to be " .. a(wanted) .. " here, but is "
+		.. (got == "nil" and "possibly nil" or a(got) .. because(reason, needed, needed == wanted, is_plain, got))
 end
+messages.who = {
+	callee = quoted, -- of an argument, or of what a method is called on
+	operator = quoted,
+	target = quoted, -- what is assigned to
+	field = function(key, type) return "field " .. quoted(key) .. " of " .. type end,
+	key = function(map) return "a key of " .. (map and quoted(map) or "this table") end,
+}
 function messages.no_argument(position, callee, wanted)
-	return "argument #" .. position .. " to " .. quoted(callee) .. " is missing (" .. wanted .. " expected)"
+	return quoted(callee) .. " needs " .. a(wanted) .. " as argument #" .. position .. ", which is missing"
 end
--- wanted, got: the types of the items
-function messages.argument_contains(position, callee, wanted, got)
-	return "argument #" .. position .. " to " .. quoted(callee) .. " contains " .. got .. ", but only " .. wanted
-		.. " is allowed"
+-- Of a function that is handed to `callee`?, or is needed here. wanted, got: the types of its result, or of one of its
+-- parameters. callee?: of messages.who
+function messages.returns(callee, what, wanted, got)
+	return this(what, "this function") .. (got == "nil" and " may return nil" or " returns " .. a(got))
+		.. ", but " .. (callee and callee .. " needs it to return " or "it has to return ") .. a(wanted)
 end
--- For a function, `what` or an argument. wanted, got: the types of its result, or of one of its parameters
-local function function_named(position, callee, what)
-	return position and "argument #" .. position .. " to " .. quoted(callee) or this(what, "this function")
+function messages.takes(callee, what, wanted, got)
+	if callee then
+		return this(what, "this function") .. " takes " .. a(wanted) .. ", but " .. callee
+			.. (got == "nil" and " may call it with nil" or " calls it with " .. a(got))
+	end
+	return this(what, "this function") .. " takes " .. a(wanted) .. ", but it has to take " .. (got == "nil" and "nil, too" or a(got))
 end
-function messages.returns(position, callee, what, wanted, got)
-	return function_named(position, callee, what) .. (got == "nil" and " may return nil" or " returns " .. got)
-		.. ", but it has to return " .. wanted
+-- callee?: of messages.who, what the table is for. wanted: the type of the table; got: that of a key or an item in it
+local function needs_table(callee, wanted)
+	return ", but " .. (callee and callee .. " needs " or "it has to be ") .. a(wanted)
 end
-function messages.takes(position, callee, what, wanted, got)
-	return function_named(position, callee, what) .. " takes " .. wanted .. ", but it "
-		.. (got == "nil" and "may be called with nil" or "is called with " .. got)
+function messages.contains_key(callee, what, wanted, got)
+	return this(what, "this table") .. " has a key that is " .. a(got) .. needs_table(callee, wanted)
 end
--- wanted, got: the types of the keys
-function messages.contains_key(position, callee, what, wanted, got)
-	return (position and "argument #" .. position .. " to " .. quoted(callee) or this(what, "this table"))
-		.. " has a key that is " .. got .. ", but only " .. wanted .. " is allowed"
+-- For a function that takes a declared type, where Function(...) is written
+function messages.name_it(type)
+	return "write " .. type .. " instead of Function(...) in the type that calls it"
+end
+-- For a function of Lua where a declared type is needed
+function messages.library_function(name, count)
+	local names = {}
+	for index = 1, count do
+		names[index] = string.char(96 + index)
+	end
+	names = table.concat(names, ", ")
+	return "write a function that calls it, as in function(" .. names .. ") return " .. name .. "(" .. names .. ") end"
+end
+-- A function type that extends another
+function messages.extended_function(lower, upper, difference)
+	return lower .. " " .. difference_text(difference) .. ", so it cannot extend " .. upper
+end
+-- For what would be one if it was declared: a value whose type has no name
+function messages.declare_it(what, type)
+	return "if it's meant to be one, give it that type where it is made: --: is(" .. what .. ", " .. type .. ")"
 end
 -- The same as no_type, where another file uses the table. file: where it is made
 function messages.no_type_there(name, file, wanted)
-	return (name and quoted(name) or "this table") .. " has no declared type in " .. file .. ", but is used as " .. wanted .. " here",
+	return (name and quoted(name) or "this table") .. " is used as " .. a(wanted) .. " here, but isn't declared as one in " .. file,
 		name and "write --: is(" .. name .. ", " .. wanted .. ") there" or nil
 end
 -- The type of a value of another file isn't known, and this one gives it a value that the other doesn't tell of.
@@ -99,15 +236,15 @@ end
 -- got: the type of what this puts into it, or nil if that is only a part of it, such as what a function in it returns
 function messages.needs_type_there(name, file, got, type)
 	return (name and quoted(name) or "a value") .. " needs a type in " .. file .. ", as "
-		.. (got and "this puts " .. got .. " into it" or "its uses there don't tell all of it"),
+		.. (got and "this puts " .. a(got) .. " into it" or "its uses there don't tell all of it"),
 		type and "write --: is(" .. name .. ", " .. type .. ") there" or nil
 end
-function messages.contains(what, wanted, got)
-	return this(what, "this table") .. " contains " .. got .. ", but only " .. wanted .. " is allowed"
+function messages.contains(callee, what, wanted, got)
+	return this(what, "this table") .. " contains " .. a(got) .. needs_table(callee, wanted)
 end
 -- whole?: the type of all of it, if `what` is something that `is` can name
-function messages.contains_untyped(what, wanted, whole)
-	return this(what, "this table") .. " contains a table that has no declared type, but only " .. wanted .. " is allowed",
+function messages.contains_untyped(what, wanted, whole, is_function)
+	return this(what, "this table") .. " contains a " .. (is_function and "function" or "table") .. " that isn't declared as " .. a(wanted),
 		whole and "write --: is(" .. what .. ", " .. whole .. ") where " .. quoted(what) .. " gets its value" or nil
 end
 -- is_call: the last argument is a call, which can give no value at all. is_further: it had to give more than one
@@ -145,11 +282,11 @@ end
 function messages.count_passed(what, takes, gets)
 	return this(what, "this function") .. " takes " .. count_of(takes, "argument") .. ", but can get " .. gets .. " here"
 end
--- Go: not enough return values, have (number), want (number, string). position?, callee?: of what argument it is.
+-- Go: not enough return values, have (number), want (number, string)
 -- can_be_nil: what is missing
 -- is_path?: it only does where it returns so few. TS 7030: Not all code paths return a value.
-function messages.count_returned(position, callee, what, gives, wanted, can_be_nil, is_path)
-	return function_named(position, callee, what) .. (is_path and " may return " or " returns ") .. (gives == 0 and "nothing" or count_of(gives, "value")) .. ", but it has to return "
+function messages.count_returned(what, gives, wanted, can_be_nil, is_path)
+	return this(what, "this function") .. (is_path and " may return " or " returns ") .. (gives == 0 and "nothing" or count_of(gives, "value")) .. ", but it has to return "
 		.. (wanted == 0 and "none" or wanted), can_be_nil and (gives == 0 and "write return nil"
 		.. (", nil"):rep(wanted - 1) .. " where it returns nothing, also at its end"
 		or "write nil for what is missing, as in: return x, nil") or nil
@@ -168,60 +305,49 @@ end
 function messages.literal(value)
 	return type(value) == "string" and '"' .. value .. '"' or tostring(value)
 end
-function messages.operand(op, what, wanted, got)
-	return quoted(op) .. " needs " .. wanted .. ", but " .. this(what) .. " " .. is(got)
-end
 -- Lua: attempt to compare number with string
 function messages.compare(first, second)
-	return "cannot compare " .. first .. " with " .. second
+	return "cannot compare " .. a(first) .. " with " .. a(second)
 end
 function messages.call(what, type)
-	return "cannot call " .. this(what) .. ": it " .. is(type) .. ", not a function"
+	return "cannot call " .. this(what) .. ": it is " .. a(type) .. ", not a function"
 end
 function messages.no_fields(what, type, key, is_method)
-	return this(what) .. " " .. is(type) .. ", which has no " .. (is_method and "method " or "field ") .. quoted(key)
+	return value(what) .. " is " .. a(type) .. ", which has no " .. (is_method and "method " or "field ") .. quoted(key)
 end
 -- whole: the Index
 function messages.no_items(what, type, whole)
-	return "cannot use " .. this(whole) .. ": " .. this(what, "what it is read from") .. " " .. is(type) .. ", not a list or map"
+	return "cannot use " .. this(whole) .. ": " .. this(what, "what it is read from") .. " is " .. a(type) .. ", not a list or map"
 end
 function messages.unknown_key(what, type, whole)
 	return "the key in " .. this(whole, "[...]") .. " has to be the name of a field of " .. type,
 		"write the name, as in " .. (what or "x") .. ".name, or give " .. this(what) .. " a type such as Map(String, Number)"
 end
 
--- Go: cannot use x (variable of type T) as U value in assignment
--- place?: "assignment to 'x'"
-function messages.cannot_use(what, type, wanted, place)
-	return "cannot use " .. (what == type and quoted(what) or of_type(what, type)) .. " as " .. wanted
-		.. (place and " in " .. place or "")
-end
-messages.place = {
-	set = function(target) return "assignment to " .. quoted(target) end,
-	field = function(key, type) return "field " .. quoted(key) .. " of " .. type end,
-}
 -- For what a pattern finds that isn't written there. test?: the name of the wanted type for `type`
 function messages.captured(what, wanted, test)
-	return "cannot use " .. this(what) .. " as " .. wanted .. ": it can be String or Number, depending on the pattern",
+	return "cannot use " .. this(what) .. " as " .. a(wanted) .. ": it can be a String or a Number, depending on the pattern",
 		test and "test it first, as in: if type(" .. (what or "value") .. ") == \"" .. test .. "\" then" or nil
-end
-function messages.wrong_key(what, type, wanted, map)
-	return "cannot use " .. of_type(what, type) .. " as a key of " .. this(map, "this table") .. ", which takes " .. wanted
 end
 -- For a table without a type, where it is made. name?: of the local that has it, func?: of the function that returns it
 function messages.no_type(name, func, wanted)
-	return this(name, "this table") .. " is used as " .. wanted .. ", but has no declared type",
+	return this(name, "this table") .. " is used as " .. a(wanted) .. ", but isn't declared as one",
 		name and "write --: is(" .. name .. ", " .. wanted .. ") directly below this"
 		or func and "write --: is_function(" .. func .. ", { ... }, { " .. wanted .. " }) directly below the function"
 		or "put it in a local, and write --: is(<local>, " .. wanted .. ") directly below that"
 end
+-- The same for a function, where it is
+function messages.no_function_type(wanted)
+	return "this function is used as " .. a(wanted) .. ", but isn't declared as one",
+		"write --: is(<its name>, " .. wanted .. ") directly below it"
+end
 -- For a table that could be a case of a OneOf. key, value: of the field that would say which, for one of them
 function messages.no_case(what, wanted, key, value)
-	return "cannot use " .. this(what, "this table") .. " as " .. wanted .. ": its field " .. quoted(key) .. " doesn't say which",
+	return "cannot use " .. this(what, "this table") .. " as " .. a(wanted) .. ": its field " .. quoted(key) .. " doesn't say which",
 		"write it in the table, as in " .. entry(key, "\"" .. value .. "\"")
 end
 function messages.class_as_instance(class, wanted)
-	return class .. " is the class itself, but an instance is needed (" .. wanted .. " expected)",
+	return class .. " is the class itself, but an instance is needed, as " .. a(wanted),
 		"make one with setmetatable({ ... }, " .. class .. ")"
 end
 
@@ -257,18 +383,8 @@ end
 function messages.nil_later(what)
 	return this(what, "this value") .. " is possibly nil again when this function runs"
 end
-function messages.argument_nil(position, callee, wanted, what)
-	return "bad argument #" .. position .. " to " .. quoted(callee) .. " (" .. wanted .. " expected, but " .. this(what)
-		.. " is possibly nil)"
-end
-function messages.as_nil(what, wanted)
-	return "cannot use " .. this(what) .. " as " .. wanted .. ": it is possibly nil"
-end
 function messages.key_nil(what)
 	return (what and "the key " .. quoted(what) or "this key") .. " is possibly nil"
-end
-function messages.field_nil(key, type, wanted)
-	return "field " .. quoted(key) .. " of " .. type .. " is possibly nil (" .. wanted .. " expected)"
 end
 
 -- Fields --------------------------------------------------------------------------------------------------------------
@@ -293,15 +409,15 @@ function messages.missing_extended(key, type, extended, is_method)
 end
 -- TS 2416: Property 'x' in type 'A' is not assignable to the same property in base type 'B'
 function messages.wrong_extended(key, type, extended, wanted, got)
-	return "field " .. quoted(key) .. " of " .. type .. " is " .. (got == "nil" and "possibly nil" or got) .. ", but " .. extended
-		.. " has " .. wanted .. " there"
+	return "field " .. quoted(key) .. " of " .. type .. " is " .. (got == "nil" and "possibly nil" or a(got)) .. ", but " .. extended
+		.. " has " .. a(wanted) .. " there"
 end
 -- rustc E0063: missing field `x` in initializer of `T`
 function messages.missing_field(key, type)
 	return "missing field " .. quoted(key) .. " in " .. type
 end
 function messages.needs_class(type, method)
-	return "cannot use this table as " .. type .. ": only a class can have the method " .. quoted(method),
+	return "cannot use this table as " .. a(type) .. ": only a class can have the method " .. quoted(method),
 		"make it with setmetatable({ ... }, C), where C has function C:" .. method .. "()"
 end
 -- TS 2540: Cannot assign to 'x' because it is a read-only property.
@@ -421,8 +537,15 @@ function messages.circular_type(name)
 	return "type " .. quoted(name) .. " is declared as itself",
 		"give it fields, as in " .. name .. " = { next = Optional(" .. name .. ") }"
 end
-function messages.extend(lower, upper)
-	return "if the one may be used as the other, write --: extends(" .. lower .. ", " .. upper .. ")"
+-- fits: that is all it takes
+function messages.extend(lower, upper, fits, is_function)
+	return (fits and lower .. (is_function and " takes and returns what " .. a(upper) .. " has to. If it's"
+		or " has everything " .. a(upper) .. " needs. If it's") or "if it's") .. " meant to be one, write --: extends(" .. lower
+		.. ", " .. upper .. ")"
+end
+-- For a type that is written out in another
+function messages.unnamed_type(got)
+	return "declare that type with a name, which " .. got .. " can extend"
 end
 function messages.circular_extends(lower, upper)
 	return lower .. " cannot extend " .. upper .. ", as " .. upper .. " already extends " .. lower
@@ -487,6 +610,11 @@ function messages.extends_target()
 	return "'extends' needs a declared type or a class, and then a declared type, as in " .. USES.extends
 end
 
+function messages.extends_kinds(lower, upper, is_function)
+	return lower .. " is a " .. (is_function and "function" or "table") .. " and " .. upper .. " a " .. (is_function and "table" or "function")
+		.. ", so the one cannot extend the other"
+end
+
 -- T, U and the like, which stand for any type ---------------------------------------------------------------------------
 
 -- Outside of a function that has it
@@ -499,7 +627,7 @@ function messages.any_field(what, name, key)
 		"write a type with " .. (key and "this field" or "items") .. " instead of " .. name
 end
 function messages.any_use(what, name, wanted)
-	return this(what) .. " can be of any type here, so it cannot be used as " .. wanted, "write " .. wanted .. " instead of " .. name
+	return this(what) .. " can be of any type here, so it cannot be used as " .. a(wanted), "write " .. wanted .. " instead of " .. name
 end
 function messages.only_known(name)
 	return "whoever calls the function decides what " .. name .. " is, so only what it got as " .. name .. " fits"
