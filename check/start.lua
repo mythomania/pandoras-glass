@@ -13,9 +13,12 @@
 --   limited(steps, body): pcall(body), which ends with an error after so many thousand instructions
 --   names: what exists inside, and `inside`: the same as found in a file; `luajit`: what this LuaJIT has. All as in
 --     sandbox.lua's names()
--- For memory: checking all types peaks at 2.8 GB with this, and at 3.8 GB with the default of 200, which takes a fifth less time.
-collectgarbage("setpause", 130)
+-- Checking all types takes 0.7 GB with this, and a tenth more with the default of 200, which isn't faster.
+collectgarbage("setpause", 160)
 collectgarbage("setstepmul", 400)
+-- The checker has far more code that runs often than fits into the default of 512 KB of machine code and 1000 traces. When either is
+-- full, LuaJIT throws all of it away and begins again: that took a third of the time.
+require("jit.opt").start("maxmcode=65536", "maxtrace=8000")
 
 local directory = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/"
 

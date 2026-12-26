@@ -63,7 +63,8 @@ function M.open(o, pending)
 				own[#own + 1] = { kind = "text", key = "replaced", look = look.about, text = "Includes " .. table.concat(names, ", ") .. ", which " .. (#names == 1 and "was" or "were") .. " indexed separately before. “Remove” also removes " .. (#names == 1 and "it" or "them") .. " from the index." }
 			end
 			local actions = {} --: is(actions, List(things.Thing))
-			if one.is_paused then actions[1] = button("resume", "Resume", function() folders.pause(path, false) end)
+			-- With the same key, so that the focus stays on it.
+			if one.is_paused then actions[1] = button("pause", "Resume", function() folders.pause(path, false) end)
 			elseif not one.is_done then actions[1] = button("pause", "Pause", function() folders.pause(path, true) end) end
 			actions[#actions + 1] = button("remove", "Remove", function() folders.remove(path) end)
 			own[#own + 1] = { kind = "group", key = "actions", look = look.actions, children = actions }
