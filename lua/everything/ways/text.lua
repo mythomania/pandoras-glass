@@ -281,8 +281,7 @@ return function(look)
 				out[1] = { id = "keep_mine", needs = {}, run = choose(true) }
 				out[2] = { id = "take_theirs", needs = {}, run = choose(false) }
 				return out
-			end, parts = way.no_parts,
-				history = { text = "typing", can = function(is_forth)
+			end, history = { text = "typing", can = function(is_forth)
 					on:shown()
 					return #(is_forth and on.on.undone or on.on.done) > 0
 				end, step = function(is_forth)

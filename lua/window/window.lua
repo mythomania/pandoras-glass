@@ -171,7 +171,7 @@ local text_input = require("window.text_input")
 --: local Offered = selections.Offered
 --: local Given = selections.Given
 
---: Options = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
+--: Options = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
 -- What goes along with the pointer, in logical pixels.
 --: Icon = { w = Number, h = Number, draw = Function({ raster.Surface }, {}) }

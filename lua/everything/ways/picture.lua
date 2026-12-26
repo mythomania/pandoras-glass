@@ -1,5 +1,5 @@
--- A picture is only itself. What is seen of it can be a part. That is so in this window and not in the file, as in programs that keep what was changed beside the picture: the file stays whole,
--- "Show all of it" always brings it back, and the part can be kept as a picture of its own. Whoever is given the picture from here gets what is seen.
+-- A picture is only itself. What is changed of it is kept as steps over the original, so each can still be changed later; so far there is one kind, the crop. The file stays as it is until the person
+-- wants it written, and whoever is given the picture from here gets what is seen.
 --
 --   picture({ look, open, read, png }) -> a Way. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write
 local changes = require("things.changes")
@@ -23,9 +23,24 @@ local way = require("everything.way")
 --: extends(larges.Large, shown.Large)
 --: extends(croppeds.Cropped, larges.Source)
 
--- How large it is shown at first at most, and how small so that it can still be had with the pointer (logical pixels). LEFT: so many of its pixels stay when it's cropped.
-local MOST_W, MOST_H, LEAST, LEFT = 760, 600, 24, 8
-local CURSORS = { top = "n_resize", right = "e_resize", bottom = "s_resize", left = "w_resize" } --: is(CURSORS, Map(String, String))
+-- How small a window of one can be, so that it can still be had with the pointer, and how large it is at most where nobody says how large the screen is (logical pixels). INSET: which part of each
+-- side is off when somebody begins to crop, so that all edges can be had.
+local LEAST, USUAL_W, USUAL_H, INSET = 24, 1200, 800, 1 / 8
+
+-- What a PNG file (PNG, third edition, 5) can have in it so that draw.png_file writes the same again; anything else would be lost.
+local KEPT = { IHDR = true, PLTE = true, tRNS = true, IDAT = true, IEND = true, sRGB = true } --: is(KEPT, Set(String))
+local function can_be_exact(bytes)
+	--: is(bytes, String)
+	if bytes:sub(1, 8) ~= "\137PNG\r\n\26\n" or (bytes:byte(25) or 16) > 8 then return false end
+	local at = 9
+	while at < #bytes do
+		local a, b, c, d = bytes:byte(at, at + 3)
+		if not a or not b or not c or not d or not KEPT[bytes:sub(at + 4, at + 7)] then return false end
+		at = at + 12 + ((a * 256 + b) * 256 + c) * 256 + d
+	end
+	return true
+end
+--: is_function(can_be_exact, { String }, { Boolean })
 
 -- The part of a picture that is meant, as JSON and back.
 local function part_json(part)
@@ -68,9 +83,17 @@ return function(o)
 					return part or whole
 				end
 				--: is_function(part_of, { Optional(Json) }, { pictures.Part })
-				local part, large, cut = part_of(around.saved), nil, nil
-				--: is(part, pictures.Part); is(large, Optional(larges.Large)); is(cut, Optional({ x = Number, y = Number, w = Number, h = Number }))
+				local function step_of(value)
+					--: is(value, Optional(Json))
+					local step = attempt(function() return values.items(values.fields(value).steps)[1] end)
+					-- Earlier versions kept the part itself.
+					return step == nil and value or step
+				end
+				--: is_function(step_of, { Optional(Json) }, { Optional(Json) })
+				local part, large, is_cropping = part_of(step_of(around.saved)), nil, false
+				--: is(part, pictures.Part); is(large, Optional(larges.Large)); is(is_cropping, Boolean)
 				local plane = kept:plane("picture")
+				if plane.fits == "whole" then plane:fit("all") end
 				local function is_cropped() return part.width ~= whole.width or part.height ~= whole.height end
 				--: is_function(is_cropped, {}, { Boolean })
 				local function look_at(new)
@@ -88,7 +111,7 @@ return function(o)
 					local function show(one)
 						--: is(one, pictures.Part)
 						look_at(part_of(part_json(one)))
-						plane:fit("whole")
+						plane:fit("all")
 						around.keep()
 					end
 					show(new)
@@ -99,41 +122,7 @@ return function(o)
 						show(new)
 						done(nil)
 					end })
-					if is_cropped() then around.say("Cropped here. The file stays whole.") end
-				end
-				-- A side that was moved so many of the picture's pixels to the right or down.
-				local function moved(side, dx, dy)
-					--: is(side, String); is(dx, Number); is(dy, Number)
-					local x0, y0, x1, y1 = part.x, part.y, part.x + part.width, part.y + part.height
-					local function near(v, least, most)
-						--: is(v, Number); is(least, Number); is(most, Number)
-						return math.max(least, math.min(most, math.floor(v + 0.5)))
-					end
-					if side == "left" then x0 = near(x0 + dx, 0, x1 - math.min(LEFT, part.width))
-					elseif side == "right" then x1 = near(x1 + dx, x0 + math.min(LEFT, part.width), whole.width)
-					elseif side == "top" then y0 = near(y0 + dy, 0, y1 - math.min(LEFT, part.height))
-					else y1 = near(y1 + dy, y0 + math.min(LEFT, part.height), whole.height) end
-					return { x = x0, y = y0, width = x1 - x0, height = y1 - y0 }
-				end
-				--: is_function(moved, { String, Number, Number }, { pictures.Part })
-				local parts = {} --: is(parts, List(way.Part))
-				for i, side in ipairs({ "top", "right", "bottom", "left" }) do
-					parts[i] = { key = side, name = side .. " edge", side = side, cursor = CURSORS[side] or "", action = "crop", param = "part", value = function(dx, dy)
-						local scale = plane:shows()
-						return part_json(moved(side, dx / scale, dy / scale))
-					end, moved = function(dx, dy)
-						cut = nil
-						if dx then
-							-- What goes: outside of the picture nothing can be drawn yet that would come back.
-							local scale = plane:shows()
-							local new = moved(side, dx / scale, dy / scale)
-							if side == "left" and new.x > part.x then cut = { x = 0, y = 0, w = new.x - part.x, h = part.height }
-							elseif side == "right" and new.width < part.width then cut = { x = new.width, y = 0, w = part.width - new.width, h = part.height }
-							elseif side == "top" and new.y > part.y then cut = { x = 0, y = 0, w = part.width, h = new.y - part.y }
-							elseif side == "bottom" and new.height < part.height then cut = { x = 0, y = new.height, w = part.width, h = part.height - new.height } end
-						end
-						noted:wrote("cut")
-					end }
+
 				end
 				local function look_again()
 					around.read_again(function(now)
@@ -166,17 +155,85 @@ return function(o)
 					local wanted = { part = part, size = { width = part.width, height = part.height } } --: is(wanted, pictures.Wanted)
 					picture:read(wanted, function(image) give(image and o.png(image) or nil) end)
 				end
+				-- Other bytes in the file, for what is seen now and for what was before.
+				local function write(to, new_part, done)
+					--: is(to, String); is(new_part, pictures.Part)
+					--: is(done, Function({ Optional(String) }, {}))
+					around.replace(to, function(result)
+						if result.is ~= "done" then return done(results.why(result)) end
+						o.open({ bytes = to }, function(new)
+							if not new then return done("It can't be read.") end
+							local before = picture
+							picture, bytes, whole = new, to, { x = 0, y = 0, width = new.width, height = new.height }
+							look_at(new_part)
+							before:close()
+							around.note()
+							done(nil)
+						end)
+					end)
+				end
+				--: is_function(write, { String, pictures.Part, Function({ Optional(String) }, {}) }, {})
+				local function save()
+					cropped_png(function(png)
+						if not png then return around.say("It can't be read.") end
+						local old, old_part = bytes, part
+						local new_part = { x = 0, y = 0, width = part.width, height = part.height } --: is(new_part, pictures.Part)
+						-- However this window ends, what was there before can be had back.
+						around.put_in_trash(old, function(why)
+							if why then return around.say("Not saved, as the old picture can't be kept in the trash: " .. why) end
+							write(png, new_part, function(trouble)
+								if trouble then return around.say("Not saved: " .. trouble) end
+								around.say("Saved. The picture as it was is in the trash.")
+								around.did({ text = "save", back = function(done) write(old, old_part, done) end, forth = function(done) write(png, new_part, done) end })
+							end)
+						end)
+					end)
+				end
+				local function whole_or_inset()
+					if is_cropped() then return { x = part.x, y = part.y, w = part.width, h = part.height } end
+					local x, y = math.floor(whole.width * INSET), math.floor(whole.height * INSET)
+					return { x = x, y = y, w = whole.width - 2 * x, h = whole.height - 2 * y }
+				end
+				--: is_function(whole_or_inset, {}, { planes.Area })
+				-- moved: whether the area is another one than at the beginning. before: the part until then.
+				local begun, before_crop = nil, part --: is(begun, Optional(planes.Area)); is(before_crop, pictures.Part)
+				local function is_moved()
+					local area, first = plane:area(), begun
+					return is_cropping and area ~= nil and first ~= nil and (area.x ~= first.x or area.y ~= first.y or area.w ~= first.w or area.h ~= first.h)
+				end
+				--: is_function(is_moved, {}, { Boolean })
+				local function ask_area()
+					local area = whole_or_inset()
+					begun = area
+					plane:give(function() end, area)
+				end
+				local crops = { id = "crop", says = "Pull the edges to what is to stay.", begin = function()
+					before_crop = part
+					ask_area()
+					is_cropping = true
+					-- All of it is there to choose from, also what was cropped off before.
+					look_at(whole)
+					plane:fit("all")
+				end, finish = function()
+					local area, is_new = plane:area(), is_moved()
+					is_cropping = false
+					plane:leave()
+					look_at(before_crop)
+					if is_new and area then crop(part_of(part_json({ x = area.x, y = area.y, width = area.w, height = area.h }))) end
+				end, give_up = function()
+					if not is_moved() then return false end
+					local first = begun
+					if first then plane:give(function() end, first) end
+					return true
+				end } --: is(crops, way.Tool)
 				look_at(part)
 				told({ page = function()
 						noted:read("")
-						noted:read("cut")
-						local marks = {} --: is(marks, List(planes.Mark))
-						if cut then marks[1] = { key = "cut", x = cut.x, y = cut.y, w = cut.w, h = cut.h } end
-						return { title = around.thing.name, look = o.look, top = {}, main = { kind = "plane", key = "picture", label = around.thing.name, w = part.width, h = part.height, picture = "picture", plane = plane, marks = marks } }
-					end, size = function()
+						return { title = around.thing.name, look = o.look, top = {}, main = { kind = "plane", key = "picture", label = around.thing.name, w = part.width, h = part.height, picture = "picture", plane = plane } }
+					end, size = function(w, h)
 						noted:read("")
 						-- A part is as large as it was in the whole.
-						local scale = math.min(1, MOST_W / whole.width, MOST_H / whole.height)
+						local scale = math.min(1, (w or USUAL_W) / whole.width, (h or USUAL_H) / whole.height)
 						return math.max(LEAST, math.floor(part.width * scale + 0.5)), math.max(LEAST, math.floor(part.height * scale + 0.5))
 					end, close = function(done)
 						token = token + 1
@@ -187,38 +244,37 @@ return function(o)
 					end, says = function()
 						noted:read("")
 						noted:read("says")
-						return gone or is_cropped() and "Cropped here. The file is whole." or nil
+						if is_cropping then return nil end
+						return gone or is_cropped() and "Cropped, but not in the file yet." or nil
+					end, shape = function()
+						noted:read("")
+						return part.width / part.height
 					end, given = function()
 						if not is_cropped() then return nil end
 						return { name = cropped_name(), type = "image/png", write = cropped_png }
-					end, out = function() return part_json(part) end, large = function() return large end,
+					end, out = function()
+						local kept_part, steps = is_cropping and before_crop or part, {}
+						--: is(steps, List(Json))
+						if kept_part.width ~= whole.width or kept_part.height ~= whole.height then steps[1] = part_json(kept_part) end
+						return { is = "object", fields = { steps = { is = "list", items = steps } } }
+					end, large = function() return large end,
 					actions = function()
-						local crops = { id = "crop", needs = { { name = "part", wants = "an area" } }, run = function(args, context)
-							crop(part_of(args.part))
-							context.finish()
-						end } --: is(crops, invoking.Action)
-						local shows = { id = "show_all", needs = {}, run = function(_, context)
+						if not is_cropped() then return {} end
+						local out = { { id = "show_all", needs = {}, run = function(_, context)
 							crop(whole)
 							context.finish()
-						end } --: is(shows, invoking.Action)
-						local keeps = { id = "keep_crop", needs = {}, run = function(_, context)
+						end }, { id = "save_copy", needs = {}, run = function(_, context)
 							cropped_png(function(png)
 								if png then around.add(cropped_name(), png) else around.say("It can't be read.") end
 								context.finish()
 							end)
-						end } --: is(keeps, invoking.Action)
-						return is_cropped() and { crops, shows, keeps } or { crops }
-					end,
-					ask = function(param, asking, got)
-						if param.wants ~= "an area" then return false end
-						around.say("Draw over the part that stays")
-						plane:give(function(area)
-							if not area then return got(nil) end
-							got(part_json({ x = part.x + area.x, y = part.y + area.y, width = area.w, height = area.h }))
-						end)
-						asking.work.when_stopped(function() plane:leave() end)
-						return true
-					end, parts = function() return parts end, looked = look_again })
+						end } } --: is(out, List(invoking.Action))
+						if can_be_exact(bytes) then out[#out + 1] = { id = "save", needs = {}, run = function(_, context)
+							save()
+							context.finish()
+						end } end
+						return out
+					end, tools = { crops }, looked = look_again })
 			end)
 		end)
 	end

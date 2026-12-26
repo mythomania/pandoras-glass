@@ -112,7 +112,7 @@ return function(o)
 			is_closed = true
 			done(nil)
 		end, out = function() return { is = "object", fields = { scale = scale } } end,
-			actions = way.no_actions, parts = way.no_parts, pictures = function(name)
+			actions = way.no_actions, pictures = function(name)
 				local one = by_name[name]
 				local small = one and around.small(one)
 				return small and small.picture or o.blank

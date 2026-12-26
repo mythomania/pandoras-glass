@@ -20,7 +20,7 @@ local texts, folders = {}, {}
 
 function M.text(size)
 	--: is(size, Number)
-	local known = texts[size] or looks.sheet({ page = { fill = white, color = ink, across = 1.25, down = 1 }, field = { size = size, when = { { active = true, ring = looks.NONE } } } })
+	local known = texts[size] or looks.sheet({ page = { fill = white, color = ink, across = 1.25, down = 1 }, top = { down = 0.5 }, trouble = { size = 0.875 }, choice = { fill = over, across = 0.625, down = 0.25, round = 0.375, when = { { hovered = true, fill = soft } } }, field = { size = size, when = { { active = true, ring = looks.NONE } } } })
 	texts[size] = known
 	return known
 end

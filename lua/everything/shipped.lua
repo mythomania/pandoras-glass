@@ -20,12 +20,16 @@ M.people = {
 	undo = { label = "Undo", is_here = true },
 	redo = { label = "Redo", is_here = true },
 	find = { label = "Find or do…", is_here = true },
-	close = { label = "Close window", is_here = true },
+	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
 	show_path = { label = "Show path", is_here = true, asks = "Where it is" },
-	crop = { label = "Crop" },
+	edit = { label = "Edit", is_here = true },
+	apply = { label = "Done editing", is_here = true },
+	cancel = { label = "Cancel", is_here = true },
+	crop = { label = "Crop", is_here = true },
 	show_all = { label = "Show whole picture" },
-	keep_crop = { label = "Save crop as new picture" },
+	save = { label = "Save into the file", is_here = true },
+	save_copy = { label = "Save as new picture", is_here = true },
 	keep_mine = { label = "Write mine into the file" },
 	take_theirs = { label = "Show what the file has" },
 	larger = { label = "Zoom in", is_here = true },
@@ -34,18 +38,23 @@ M.people = {
 --: is(M.people, Map(String, Person))
 
 -- What only a window can do with a control beside a thing, for whoever points at the control.
-M.hands = { carry = "Pull: take it elsewhere", menu = "Click: what can be done", rename = "Click: rename", ["move window"] = "Pull: move the window", ["change part"] = "Pull: crop" }
+M.hands = { carry = "Pull: take it elsewhere", menu = "Click: what can be done", rename = "Click: rename", ["move window"] = "Pull: move the window" }
 --: is(M.hands, Map(String, String))
 
--- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "part": those controls beside a thing, with ":click"
+-- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "apply": those controls beside a thing, with ":click"
 -- or ":drag"; "thing:drag": what is under the pointer is pulled away. A Way's page and its lists have the keys of their own kind (ARIA) besides.
 M.bindings = {
 	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true },
+	{ id = "apply", scope = "thing", keys = { "enter" }, pointer = { "apply:click" } },
+	{ id = "edit", scope = "thing", keys = { "ctrl+e" } },
+	{ id = "save", scope = "thing", keys = { "ctrl+s" } },
+	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" } },
+	-- While the window of a thing with a shape of its own is resized: it doesn't stay in shape.
+	{ id = "any shape", scope = "resize", keys = { "shift" } },
 	{ id = "menu", scope = "thing", keys = { "menu", "shift+f10" }, pointer = { "right:down", "handle:click" }, in_text = true },
 	{ id = "carry", scope = "thing", pointer = { "handle:drag", "thing:drag" } },
 	{ id = "move window", scope = "thing", pointer = { "name:drag" } },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
-	{ id = "change part", scope = "thing", pointer = { "part:drag" } },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	{ id = "open", scope = "thing", keys = { "enter" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
@@ -79,9 +88,9 @@ M.bindings = {
 -- Where actions are in the marking menu until use or the person says otherwise: 1 is up, then clockwise. By what shows the thing; "" for all others.
 M.slots = {
 	[""] = { "take", "rename", "redo", "close", "put", "remove", "undo", "find" },
-	thing = { "take", "rename", "redo", "open", "put", "remove", "undo", "find" },
+	thing = { "take", "rename", "close", "open", "put", "remove", "undo", "find" },
 	folder = { "add_folder", "rename", "redo", "close", "put", "remove", "undo", "find" },
-	picture = { "copy_path", "rename", "show_all", "close", "crop", "remove", "undo", "find" },
+	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 

@@ -63,7 +63,6 @@ local M = {}
 -- at: where it stands in the window; nil: where the name of the window's own thing is
 --: Typed = { at = Optional(ui_windows.Box), is_wide = Boolean, label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
 --: extends(ui_windows.Box, besides.Box)
---: Dragged_part = { part = way.Part, x = Number, y = Number }
 
 -- How long something said stays (ms).
 local SAID_MS = 5000
@@ -93,11 +92,6 @@ local function dots(list, w, h, args, status)
 end
 --: is(dots, elements.Draw)
 
-local function grip(list, w, h, args, status)
-	list:round_rect(1, 1, w - 2, h - 2, math.min(w, h) / 2 - 1, status.hovered and args[3] or args[1], 1, args[2])
-end
---: is(grip, elements.Draw)
-
 local PADDED = { widths = function(children)
 	local narrow, wide = children.at(2):widths()
 	return narrow + 20, wide + 20
@@ -121,7 +115,7 @@ end
 --: is_function(wide, { Number }, { elements.Arrange })
 local WIDE, WIDE_PATH = wide(260), wide(560)
 
-local SIDES = { top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" } }
+local SIDES = { top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, bottom_end = { "bottom_right", "bottom_left" } }
 --: is(SIDES, Map(String, List(String)))
 
 function M.open(program, first, saved, told)
@@ -316,6 +310,20 @@ function M.open(program, first, saved, told)
 	end
 	--: is_function(offered_of, { List(Thing), String }, { selections.Offered })
 
+	-- The tool in the hand, while the thing is edited.
+	local editing = nil --: is(editing, Optional(way.Tool))
+	local function edit(is_begun)
+		--: is(is_begun, Boolean)
+		local before, tools = editing, view and view.tools
+		editing = nil
+		if before then before.finish() end
+		local first_tool = is_begun and tools and tools[1] or nil
+		if first_tool then
+			editing = first_tool
+			first_tool.begin()
+		end
+		noted:wrote("editing")
+	end
 	local function own_actions(what)
 		--: is(what, List(Thing))
 		local out, is_self = {}, what[1] == mine
@@ -363,19 +371,30 @@ function M.open(program, first, saved, told)
 			local to = own
 			add("put", now(function() program.take(given, here, to, nil) end))
 		end
+		-- What is just being done with a tool isn't a step yet.
+		local function put_away()
+			if not editing then return end
+			editing.give_up()
+			edit(false)
+		end
 		if step_of(false) then add("undo", now(function()
+			put_away()
 			local _, step = step_of(false)
 			if step then step() end
 		end)) end
 		if step_of(true) then add("redo", now(function()
+			put_away()
 			local _, step = step_of(true)
 			if step then step() end
 		end)) end
+		if is_self and view and view.tools then
+			if editing then add("apply", now(function() edit(false) end)) else add("edit", now(function() edit(true) end)) end
+		end
 		add("find", now(function() program.find(own) end))
-		if is_self then add("close", now(function()
+		add("close", now(function()
 			local now_open = opened
 			if now_open then now_open.close() end
-		end)) end
+		end))
 		local zoom = is_self and view and view.zoom or nil
 		if zoom then
 			add("larger", now(function() zoom(1.25) end))
@@ -466,7 +485,6 @@ function M.open(program, first, saved, told)
 	end
 	--: is_function(meant, { bindings.Event, Optional(String) }, { List(Thing) })
 
-	local changing = nil --: is(changing, Optional(Dragged_part))
 	local function open_menu(event)
 		--: is(event, bindings.Event)
 		local now_menu, now_inside = menu, inside
@@ -511,6 +529,10 @@ function M.open(program, first, saved, told)
 		out.menu = { run = open_menu }
 		out.cancel = { run = function()
 			if work.cancel() then return true end
+			if editing then
+				if not editing.give_up() then edit(false) end
+				return true
+			end
 			if program.asked then
 				program.asked.got(nil)
 				return true
@@ -538,14 +560,10 @@ function M.open(program, first, saved, told)
 			program.take(given, nil, to, nil)
 			return true
 		end }
-		out["change part"] = { run = function(event)
-			for _, part in ipairs(view and view.parts() or {}) do
-				if "part " .. part.key == event.on then
-					changing = { part = part, x = event.x or 0, y = event.y or 0 }
-					return true
-				end
-			end
-			return false
+		out.apply = { run = function()
+			if not editing then return false end
+			edit(false)
+			return true
 		end }
 		return out
 	end
@@ -585,6 +603,11 @@ function M.open(program, first, saved, told)
 		return { kind = "group", arrange = arranges.row(4), children = { dotted, text_near(hint_of("handle"), { role = "tooltip", name = hint_of("handle") }) } }
 	end
 	--: is_function(handle, { String }, { elements.Element })
+	local function says_now()
+		noted:read("editing")
+		return editing and editing.says or view and view.says and view.says() or nil
+	end
+	--: is_function(says_now, {}, { Optional(String) })
 	local function name_near()
 		noted:read("name")
 		noted:read("on")
@@ -594,7 +617,7 @@ function M.open(program, first, saved, told)
 			--: is(text, String)
 			lines[#lines + 1] = { kind = "text", text = text, style = person.style(12), color = colors.pale, whole = true }
 		end
-		local says, of_place, path = view and view.says and view.says(), program.says_of(mine.at), program.path_of(mine.at)
+		local says, of_place, path = says_now(), program.says_of(mine.at), program.path_of(mine.at)
 		if of_place then line(of_place) end
 		if says then line(says) end
 		if on == "name" and path then line(end_of(path)) end
@@ -625,26 +648,19 @@ function M.open(program, first, saved, told)
 			{ kind = "group", arrange = now.is_wide and WIDE_PATH or WIDE, children = { { kind = "group", arrange = arranges.column(4), children = { { kind = "text", text = now.label, style = person.style(12), color = colors.pale, whole = true }, field } } } } } }
 	end
 	--: is_function(typed_near, { String }, { elements.Element })
-	local grips = {} --: is(grips, Map(String, Function({ String }, { elements.Element })))
-	local function grip_of(part)
-		--: is(part, way.Part)
-		local known = grips[part.key]
-		if known then return known end
-		local is_tall = part.side == "left" or part.side == "right"
-		local new = function() return { kind = "drawing", w = is_tall and 12 or 44, h = is_tall and 44 or 12, draw = grip, args = { colors.fill, colors.line, colors.active }, is = { role = "slider", name = part.name, cursor = part.cursor } } end
-		--: is(new, Function({ String }, { elements.Element }))
-		grips[part.key] = new
-		return new
+	local function done_near()
+		local label, hint = people.apply and people.apply.label or "", bindings.shown(program.bindings, "apply")
+		return text_near(hint and label .. "  " .. hint or label, { role = "button", name = label, cursor = "pointer" })
 	end
-	--: is_function(grip_of, { way.Part }, { Function({ String }, { elements.Element }) })
+	--: is_function(done_near, { String }, { elements.Element })
 	local function stand()
 		local out = {} --: is(out, List(besides.Control))
 		local now = typed
 		if now then out[#out + 1] = { key = "typed", side = now.at and "over_bottom" or "bottom_left", at = now.at, make = typed_near, raw = false, is_kept = true }
 		elseif said ~= "" then out[#out + 1] = { key = "said", side = "bottom_left", make = said_near, raw = false, is_kept = true }
-		elseif mine.name ~= "" then out[#out + 1] = { key = "name", side = "bottom_left", make = name_near, raw = true, is_kept = program.says_of(mine.at) ~= nil } end
+		elseif mine.name ~= "" then out[#out + 1] = { key = "name", side = "bottom_left", make = name_near, raw = true, is_kept = program.says_of(mine.at) ~= nil or says_now() ~= nil } end
 		out[#out + 1] = { key = "handle", side = "top_right", make = handle, raw = true, is_kept = false }
-		for _, part in ipairs(view and view.parts() or {}) do out[#out + 1] = { key = "part " .. part.key, side = part.side, make = grip_of(part), raw = true, is_kept = false } end
+		if editing then out[#out + 1] = { key = "apply", side = "bottom_end", make = done_near, raw = true, is_kept = true } end
 		return out
 	end
 	--: is_function(stand, {}, { List(besides.Control) })
@@ -678,16 +694,8 @@ function M.open(program, first, saved, told)
 			local event = { x = x, y = y, is_held = false, on = key } --: is(event, bindings.Event)
 			if what == "click" or what == "drag" then
 				local is_taken = press("thing", word .. ":" .. what, false, event)
-				-- The compositor has the pointer from here on, if it was carried away.
-				if what == "drag" and is_taken and not changing and beside then beside:let_go() end
-			end
-			local now = changing
-			if now and what == "move" then now.part.moved(x - now.x, y - now.y)
-			elseif now and what == "drop" then
-				changing = nil
-				local value = now.part.value(x - now.x, y - now.y)
-				now.part.moved(nil, 0)
-				run(now.part.action, { mine }, { via = "control", at = nil }, { [now.part.param] = value })
+				-- The compositor has the pointer from here on.
+				if what == "drag" and is_taken and beside then beside:let_go() end
 			end
 		end })
 		beside = stands
@@ -861,7 +869,16 @@ function M.open(program, first, saved, told)
 			return one and thing.part(types, one, KIND) or thing.part(types, mine, KIND)
 		end
 		--: is_function(target, {}, { Optional(Thing) })
-		local window, why = program.windows:open({ title = mine.name, person = person, kept = kept, bare = true, floats = true, size = new.size, min_w = 24, min_h = 24, with = with,
+		local window, why = program.windows:open({ title = mine.name, person = person, kept = kept, bare = true, floats = true, size = new.size, shape = new.shape and function()
+				local win = inside and inside.win
+				if win then
+					local shift, ctrl, alt, super = win:modifiers()
+					for name, is_held in pairs({ shift = shift, ctrl = ctrl, alt = alt, super = super }) do
+						if is_held and bindings.has(program.bindings, "any shape", "resize", name) then return nil end
+					end
+				end
+				return new.shape and new.shape()
+			end or nil, min_w = 24, min_h = 24, with = with,
 			line = new.is_paper and edged(colors.line) or nil, frame = function(root) return root end, paused = program.save, used = program.save, log = program.log,
 			root = shown.new({ person = person, kept = kept, page = function() return program.layout(new.page(), items) end, large = new.large, pictures = new.pictures }),
 			passing = { under = function(paths)
@@ -869,7 +886,8 @@ function M.open(program, first, saved, told)
 				local own_things = new.things
 				if own_things then own_things.over(paths) end
 			end, lifted = function(paths)
-				if not bindings.has(program.bindings, "carry", "thing", "thing:drag") then return nil, nil end
+				-- While it's edited, the hand is for that.
+				if editing or not bindings.has(program.bindings, "carry", "thing", "thing:drag") then return nil, nil end
 				local what = what_at(paths)
 				local where = what[1] ~= mine and paths[1] or ""
 				return offered_of(what, "carry"), where
@@ -944,6 +962,7 @@ function M.open(program, first, saved, told)
 				local one = people[id]
 				return one and one.label or id
 			end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,
+			put_in_trash = function(bytes, hear) program.doing.put_in_trash(mine.at, bytes, function(why) hear(why) end) end,
 			small = program.small, run = function(id, what) run(id, what, { via = "key", at = nil }, nil) end, read = function(hear)
 				local there = content
 				if there then return hear(there) end

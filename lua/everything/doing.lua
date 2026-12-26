@@ -8,6 +8,7 @@
 --     actions_of(things, told) -> what can be done with all of these; told(change, why) as above, for each time that one of them has done something. What a function takes is what the action needs; what the thing says itself is not asked for
 --     move(things, folder_at, verb, told); copy(things, folder_at, told); remove(things, told)
 --     add(name, content, folder_at, told): told(change, "", at)
+--     put_in_trash(at, content, told): this content, as if what is at that address had been removed with it: told(nil), or told(why)
 --   Nothing is written over: what has a name that is taken gets a number. What is removed goes to the bin of the desktop (freedesktop.org, Trash 1.0), so nothing is gone
 local described = require("web.described")
 local http = require("web.http")
@@ -27,7 +28,7 @@ local M = {}
 --: Done = Function({ Optional(Change), String }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
 --: Options = { reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), bin = Function({ String, Function({ Optional(String), Optional(String), String, String }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), date_text = Function({}, { String }) }
---: Doing = { actions_of = Function({ List(Thing), Done }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, {}), copy = Function({ List(Thing), String, Done }, {}), remove = Function({ List(Thing), Done }, {}), add = Function({ String, String, String, Added }, {}) }
+--: Doing = { actions_of = Function({ List(Thing), Done }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, {}), copy = Function({ List(Thing), String, Done }, {}), remove = Function({ List(Thing), Done }, {}), add = Function({ String, String, String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}) }
 -- One thing that was moved: at: where it is by then.
 --: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String }
 --: Told = Function({ Optional(String) }, {})
@@ -228,6 +229,35 @@ function M.new(o)
 	end
 	--: is_function(copy, { List(Thing), String, Done }, {})
 
+	local function info_of(at, name, top)
+		--: is(at, String); is(name, String); is(top, String)
+		local path = o.path_of(at) or name
+		if top ~= "" and path:sub(1, #top + 1) == top .. "/" then path = path:sub(#top + 2) end
+		return "[Trash Info]\nPath=" .. path:gsub("[^%w%-%._~/]", function(c)
+			--: is(c, String)
+			return ("%%%02X"):format(c:byte() or 0)
+		end) .. "\nDeletionDate=" .. o.date_text() .. "\n"
+	end
+	--: is_function(info_of, { String, String, String }, { String })
+
+	local function put_in_trash(at, content, told)
+		--: is(at, String); is(content, String)
+		--: is(told, Told)
+		local _, name = thing.place_of(at)
+		if not name then return told("Only what is in a folder can go to the trash.") end
+		o.bin(o.path_of(at) or "", function(bin_at, info_at, why, top)
+			if not bin_at or not info_at then return told(why) end
+			free_name(bin_at, name, function(free, trouble)
+				if not free then return told(trouble) end
+				reach.call(info_at, "add_file", object({ name = free .. ".trashinfo", content = info_of(at, name, top) }), function(written)
+					if written.is ~= "done" then return told(results.why(written)) end
+					reach.call(bin_at, "add_file", object({ name = free, content = content }), function(put) told(put.is ~= "done" and results.why(put) or nil) end)
+				end)
+			end)
+		end)
+	end
+	--: is_function(put_in_trash, { String, String, Told }, {})
+
 	local function remove(all, told)
 		--: is(all, List(Thing))
 		--: is(told, Done)
@@ -244,12 +274,7 @@ function M.new(o)
 				free_name(bin_at, name, function(free, trouble)
 					if not free then return done(trouble) end
 					-- The place is said first, so that nothing is ever in the bin that nobody knows the place of.
-					local path = o.path_of(one.at) or name
-					if top ~= "" and path:sub(1, #top + 1) == top .. "/" then path = path:sub(#top + 2) end
-					local info = "[Trash Info]\nPath=" .. path:gsub("[^%w%-%._~/]", function(c)
-						--: is(c, String)
-						return ("%%%02X"):format(c:byte() or 0)
-					end) .. "\nDeletionDate=" .. o.date_text() .. "\n"
+					local info = info_of(one.at, name, top)
 					reach.call(info_at, "add_file", object({ name = free .. ".trashinfo", content = info }), function(written)
 						if written.is ~= "done" then return done(results.why(written)) end
 						said[free .. ".trashinfo"] = info
@@ -405,7 +430,7 @@ function M.new(o)
 	end
 	--: is_function(actions_of, { List(Thing), Done }, { List(invoking.Action) })
 
-	return { actions_of = actions_of, move = move, copy = copy, remove = remove, add = add }
+	return { actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, put_in_trash = put_in_trash }
 end
 --: is_function(M.new, { Options }, { Doing })
 

@@ -109,7 +109,8 @@ function M.new(o)
 				local s, ids, placed = values.fields(one), {}, {} --: is(ids, Map(Number, String)); is(placed, Set(String))
 				for slot, id in pairs(values.fields(s.ids)) do
 					local at = tonumber(slot)
-					if at then ids[at] = values.text(id) end
+					-- What there isn't any more leaves its place to others.
+					if at and o.shipped.people[values.text(id)] then ids[at] = values.text(id) end
 				end
 				for _, id in ipairs(values.items(s.placed)) do placed[values.text(id)] = true end
 				slot_state[name] = { ids = ids, placed = placed }
