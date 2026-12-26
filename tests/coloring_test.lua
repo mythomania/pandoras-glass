@@ -12,7 +12,7 @@ local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
 local start = processes({ c = support.libc, memory = support.memory, architecture = support.architecture, root = support.root, socket = sockets,
 	read_file = function(path) return (support.files.read_file(path)) end, now_ms = support.now_ms, log = fail })
-local colorer = tree_colors({ files = support.files, memory = support.memory, root = support.root, start = start, languages = function() return shipped end, log = fail })
+local colorer = tree_colors({ files = support.files, memory = support.memory, root = support.root, start = start, wake = sockets.wake, now_ms = support.now_ms, languages = function() return shipped end, log = fail })
 
 local T = {}
 
@@ -36,6 +36,15 @@ local function answer(colored, text)
 	return got
 end
 
+-- Waits for them: a language that the text only names is there after the others.
+local function comes_to(colored, text, names, wanted)
+	local got
+	colored.ask(0, #text, function(marks) got = said(marks, text, names) end)
+	local give_up = support.now_ms() + 20000
+	while got ~= wanted and support.now_ms() < give_up do idle:recv(16, 50) end
+	eq(got, wanted)
+end
+
 function T.which_language_a_text_is_in()
 	local function name(...)
 		local one = languages.of(shipped, ...)
@@ -47,6 +56,8 @@ function T.which_language_a_text_is_in()
 	eq(name("run", "#!/usr/bin/env -S python3.12 -u\n"), "python")
 	eq(name("notes", "a text"), nil)
 	eq(languages.called(shipped, "JS").name, "javascript")
+	local template, around = languages.of(shipped, "page.html.j2", "")
+	eq(template.name .. " " .. around.name, "jinja2 html")
 end
 
 function T.marks_move_with_what_is_typed()
@@ -65,8 +76,9 @@ end
 
 function T.each_language_has_its_colors()
 	for _, language in ipairs(shipped) do
-		if not language.is_hidden then
-			local colored = assert(colorer.open(language.name, "x"), language.name)
+		-- Not every grammar is in the repository (.gitignore).
+		if not language.is_hidden and support.files.kind(language.grammar.file) then
+			local colored = assert(colorer.open(language.name, function() return "x" end), language.name)
 			answer(colored, "x")
 			colored.close()
 		end
@@ -75,14 +87,18 @@ end
 
 function T.a_language_within_another()
 	local text = "A *b*\n\n```lua\nlocal function now() return os.time() end\n```\n"
-	local colored = assert(colorer.open("markdown", text))
-	eq(said(answer(colored, text), text, { keyword = true }), "local:keyword function:keyword return:keyword end:keyword")
+	local colored = assert(colorer.open("markdown", function() return text end))
+	comes_to(colored, text, { keyword = true }, "local:keyword function:keyword return:keyword end:keyword")
+	colored.close()
+	text = "{% if a %}<p class='b'>{{ c }}</p>{% endif %}"
+	colored = assert(colorer.open("jinja2", function() return text end, "html"))
+	comes_to(colored, text, { keyword = true, tag = true, string = true }, "if:keyword p:tag b:string p:tag endif:keyword")
 	colored.close()
 end
 
 function T.what_is_typed_is_colored_anew()
 	local text = "local a = 1"
-	local colored = assert(colorer.open("lua", text))
+	local colored = assert(colorer.open("lua", function() return text end))
 	local names = { keyword = true, comment = true, number = true }
 	eq(said(answer(colored, text), text, names), "local:keyword 1:number")
 	colored.change({ { at = 0, removed = 0, added = "-- " } })

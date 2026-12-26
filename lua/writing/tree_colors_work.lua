@@ -7,7 +7,8 @@
 --   "names" language -> size, number, mistake, other mistake. Written: the names that its marks can have, each followed by a zero byte. Size below 0: this language can't be used. number: what it has in
 --     marks. The mistakes are places in its two queries from 1 on, or 0: such a query isn't used
 --   "text" size: the text is in the file, from its first byte on
---   "find" edits, size, from, to -> count. `size` bytes with this many edits are in the file (colors.h, colors_edit). Written: what stands between from and to after them, as colors_find gives it
+--   "find" edits, size, from, to -> count, length. `size` bytes with this many edits are in the file (colors.h, colors_edit). Written: what stands between from and to after them, as colors_find gives it,
+--     and after that this many bytes, as colors_missing gives them: languages that parts of the text are in and that aren't there
 local c_colors = require("c.colors")
 local libc = require("c.libc")
 local memories = require("bind.memory")
@@ -17,6 +18,7 @@ local memories = require("bind.memory")
 
 -- The most stretches that are given at once.
 local MOST = 60000
+local MOST_MISSING = 1024 -- COLORS_MISSING
 
 return function(sys)
 	--: is(sys, System)
@@ -79,16 +81,16 @@ return function(sys)
 				at = at + one.colors + one.inner
 			end
 		end
-		local function write(bytes)
-			--: is(bytes, memories.Bytes)
+		local function write(bytes, where)
+			--: is(bytes, memories.Bytes); is(where, Number)
 			local sent = 0
 			while sent < bytes:size() do
-				local n, reason = c.pwrite(place, bytes:part(sent, bytes:size() - sent), sent)
+				local n, reason = c.pwrite(place, bytes:part(sent, bytes:size() - sent), where + sent)
 				if not n and reason ~= c.EINTR then error("cannot write", 0) end
 				sent = sent + (n or 0)
 			end
 		end
-		local found = memory.Bytes(MOST * 12)
+		local found, missing = memory.Bytes(MOST * 12), memory.Bytes(MOST_MISSING)
 
 		return function(numbers_asked, text)
 			--: is(numbers_asked, List(Number)); is(text, String)
@@ -100,7 +102,7 @@ return function(sys)
 				local n = colors.colors_names(all, number, memory.Bytes(1))
 				local room = memory.Bytes(math.max(1, n))
 				colors.colors_names(all, number, room)
-				write(room)
+				write(room, 0)
 				return { n, number, mistakes[a] or 0, inner_mistakes[a] or 0 }, ""
 			elseif text == "text" then
 				local number = numbers[1]
@@ -112,8 +114,10 @@ return function(sys)
 				if not colors.colors_read(all) then error("it can't be read", 0) end
 				local n = colors.colors_find(all, from, to, found)
 				if not n then error("there isn't enough memory", 0) end
-				if n > 0 then write(found:part(0, n * 12)) end
-				return { n }, ""
+				if n > 0 then write(found:part(0, n * 12), 0) end
+				local length = colors.colors_missing(all, missing) or 0
+				if length > 0 then write(missing:part(0, length), n * 12) end
+				return { n, length }, ""
 			end
 			error("nobody asks that", 0)
 		end

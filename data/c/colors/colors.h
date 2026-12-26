@@ -6,7 +6,7 @@
 
 typedef struct colors colors;
 
-// "colors-1". Another number as soon as anything here changes.
+// "colors-2". Another number as soon as anything here changes.
 const char *colors_version(void);
 
 // NULL if there isn't enough memory.
@@ -18,7 +18,7 @@ void colors_free(colors *all);
 // no descriptor of: for grammars that nobody here has looked at, as their code runs when they are loaded. files: their paths, each with a
 // line break after it. Returns 0, or -1 if this system can't do that.
 int colors_shut(const char *files);
-// Loads a grammar, whose code runs from here on. symbol: its function, such as "tree_sitter_lua". names: what a text calls this
+// Loads a grammar, whose code runs from here on. path: a library, as it is or packed by gzip. symbol: its function, such as "tree_sitter_lua". names: what a text calls this
 // language that has parts in it, with spaces around each, such as " js javascript ". Returns its number, from 0, or -1.
 int colors_language(colors *all, const char *path, const char *symbol, const char *names);
 // What is wanted of a language: the text of a query. is_inner: it finds the parts in other languages
@@ -40,3 +40,7 @@ int colors_read(colors *all);
 // its name's number + 65536 * its language's. In the order of the text, none in another, as many as fit. Returns how many, or -1 if
 // there isn't enough memory.
 int colors_find(colors *all, uint32_t from, uint32_t to, unsigned char *room, size_t size);
+// Writes what the text calls languages of its parts that aren't there, as found since the last time, with a space before and after each, or nothing. Returns the length, at most
+// COLORS_MISSING, or -1 if there isn't that much room.
+#define COLORS_MISSING 1024
+int colors_missing(colors *all, unsigned char *room, size_t size);
