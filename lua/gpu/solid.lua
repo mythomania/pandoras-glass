@@ -40,8 +40,9 @@ M.bindings = { "records", "masks", "picture", "behind" }
 -- 32 bits each, whole numbers. at: the word of the draw's table. clears: 1 if the draw only empties the picture and
 -- its depth, and reads nothing. first: the number of the draw's first vertex, a multiple of 3, so that a draw can be
 -- made in pieces. textured: 1 if the draw has a picture, which the card says itself, so that the records needn't
--- change when a picture arrives
-M.constants = { "at", "clears", "first", "textured" }
+-- change when a picture arrives. indexed: 1 if the card has read the vertex's index already (index_size in gpu.card), which the
+-- card says itself, too. `first` counts for nothing then
+M.constants = { "at", "clears", "first", "textured", "indexed" }
 --: is(M.constants, List(String))
 -- Floats. to_screen: from the scene's coordinates to Vulkan's clip space, 16 floats column by column. eye: where the
 -- viewer is. light: the direction to the light, of length 1; light_much: how strong it is; around: how strong the light

@@ -119,7 +119,7 @@ return function(card, memory, now_ms, is_software)
 		local list = {}
 		--: is(list, List(gpu.SolidDraw))
 		-- Every other one reads the texture, so that each needs other pictures than the one before.
-		for i = 1, how_many do list[i] = { records = records, count = count, picture = i % 2 == 1 and texture or nil, blends = true, x = 0, y = 0, w = SIZE, h = SIZE, pixels = math.huge, constants = constants } end
+		for i = 1, how_many do list[i] = { records = records, count = count, picture = i % 2 == 1 and texture or nil, blends = true, x = 0, y = 0, w = SIZE, h = SIZE, pixels = math.huge, index_at = 0, index_size = 0, constants = constants } end
 		return { { kind = "solid", into = into, clear = true, draws = list } }
 	end
 	--: is_function(draws, { Number, Number, Number }, { List(gpu.Step) })

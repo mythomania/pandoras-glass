@@ -8,6 +8,7 @@ local own = {
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 			{ name = "field", kind = { is = "number" } },
 			{ name = "pose", kind = { is = "list", of = { is = "number" } } },
+			{ name = "half", kind = { is = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },

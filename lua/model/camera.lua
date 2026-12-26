@@ -21,7 +21,8 @@ local M = {}
 local sin, cos, tan, sqrt, max, min, pi = math.sin, math.cos, math.tan, math.sqrt, math.max, math.min, math.pi
 
 -- A camera of the file: where one can stand.
---: Standing = { name = String, field = Number, pose = List(Number) }
+-- half: of an orthographic camera, half of the height that it shows; 0 for one with perspective.
+--: Standing = { name = String, field = Number, pose = List(Number), half = Number }
 --: View = { target = List(Number), yaw = Number, pitch = Number, distance = Number, field = Number, pose = Optional(List(Number)), half = Optional(Number) }
 -- to_screen: from the scene to Vulkan's clip space (y down, depth 0 to 1). eye: where the viewer is.
 --: Projection = { to_screen = List(Number), eye = List(Number) }
@@ -29,6 +30,7 @@ local sin, cos, tan, sqrt, max, min, pi = math.sin, math.cos, math.tan, math.sqr
 -- The steepest that the viewer looks down or up: at the poles left and right have no meaning.
 local STEEPEST = pi / 2 - 0.01
 local FIELD = 0.6
+M.FIELD = FIELD
 -- How much of the picture's height the box's sphere takes at opening.
 local FILLS = 0.9
 -- The nearest that is drawn, as a part of the farthest: a depth of 32-bit floats tells more apart than this.

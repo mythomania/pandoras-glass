@@ -169,9 +169,10 @@ return function(o)
 				list[at + 5], list[at + 6], list[at + 7], list[at + 8] = x, y, wide, high
 				-- 32 bits. So many never fit into an order with a limit.
 				list[at + 9] = min(2 ^ 32 - 1, ceil(pixels))
-				list[at + 10], list[at + 11], list[at + 12], list[at + 13] = one.at, 0, first, 0
-				for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 10 + i] = constants:get(i) end
-				at = at + 9 + solid.CONSTANTS
+				list[at + 10], list[at + 11] = one.index_at, one.index_size
+				list[at + 12], list[at + 13], list[at + 14], list[at + 15], list[at + 16] = one.at, 0, first, 0, 0
+				for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 12 + i] = constants:get(i) end
+				at = at + 11 + solid.CONSTANTS
 			end
 			--: is(add, pieces.Add)
 			local function piece()
@@ -210,6 +211,7 @@ return function(o)
 			local how = pieces.check(function(index) return draws[index] end, projection.to_screen)
 			if how == "large" then return done(nil, "it's too large for a graphics card to draw") end
 			if how == "small" then return done(nil, "it's too small for a graphics card to draw") end
+			if how == "far" then return done(nil, "this view is too far away to draw") end
 			draw_since(projection, w, h, done, o.now_ms())
 		end
 

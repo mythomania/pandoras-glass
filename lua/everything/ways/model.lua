@@ -55,9 +55,12 @@ end
 local function view_json(view)
 	--: is(view, cameras.View)
 	return { is = "object", fields = { x = view.target[1] or 0, y = view.target[2] or 0, z = view.target[3] or 0, yaw = view.yaw, pitch = view.pitch, distance = view.distance,
-		field = view.field } }
+		field = view.field, half = view.half or 0 } }
 end
 --: is_function(view_json, { cameras.View }, { Json })
+
+-- How near and how far a view can be, in diagonals of the box around the scene: zooming stops there.
+local NEAREST, FARTHEST = 1e-6, 1e6
 
 -- The view that was stored, if it is one for a box with this diagonal.
 local function view_of(saved, size)
@@ -68,8 +71,11 @@ local function view_of(saved, size)
 		local yaw, pitch, distance, field = values.number(f.yaw), values.number(f.pitch), values.number(f.distance), values.number(f.field)
 		-- NaN isn't as large as itself.
 		for _, one in ipairs({ target[1] or 0, target[2] or 0, target[3] or 0, yaw }) do if one ~= one or math.abs(one) == math.huge then return nil end end
-		if not (distance > size * 1e-6 and distance < size * 1e6 and field > 0.01 and field < pi - 0.01 and math.abs(pitch) < pi / 2) then return nil end
-		local view = { target = target, yaw = yaw, pitch = pitch, distance = distance, field = field, pose = nil }
+		if not (distance > size * NEAREST and distance < size * FARTHEST and field > 0.01 and field < pi - 0.01 and math.abs(pitch) < pi / 2) then return nil end
+		-- A view stored before there were orthographic ones has none.
+		local half = f.half and values.number(f.half) or 0
+		if not (half >= 0 and half < size * FARTHEST) or half > 0 and not (half > size * NEAREST) then return nil end
+		local view = { target = target, yaw = yaw, pitch = pitch, distance = distance, field = field, pose = nil, half = half > 0 and half or nil }
 		--: is(view, cameras.View)
 		return view
 	end)
@@ -177,10 +183,13 @@ function M.new(o)
 			local size_w, size_h = 1, 1
 			local function zoom_at(by, x, y)
 				--: is(by, Number); is(x, Number); is(y, Number)
-				local seen = view
-				if not seen then return end
+				local seen, now = view, showing
+				if not seen or not now then return end
+				local new = cameras.zoom(seen, by, (2 * x - size_w) / size_h, (2 * y - size_h) / size_h)
+				local away, size = new.half or new.distance, cameras.measure(now.least, now.most)
+				if not (away > size * NEAREST and away < size * FARTHEST) then return end
 				moved()
-				look(cameras.zoom(seen, by, (2 * x - size_w) / size_h, (2 * y - size_h) / size_h))
+				look(new)
 			end
 			--: is_function(zoom_at, { Number, Number, Number }, {})
 			local is = { role = "img", name = around.thing.name, focusable = true, asks = true, point = function(p)
@@ -202,7 +211,7 @@ function M.new(o)
 				if not now or not camera then return end
 				standing = index
 				noted:wrote("camera")
-				look(cameras.stand(camera.pose, camera.field, now.least, now.most))
+				look(cameras.stand(camera.pose, camera.field, now.least, now.most, camera.half > 0 and camera.half or nil))
 			end
 			--: is_function(stand, { Number }, {})
 			local function reset()

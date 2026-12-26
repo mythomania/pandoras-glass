@@ -114,7 +114,7 @@ function M.new(o)
 			kept.list[#kept.list + 1] = one
 			watch()
 			local all = {} --: is(all, List(views.Camera))
-			for i, camera in ipairs(opened.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose } end
+			for i, camera in ipairs(opened.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose, half = camera.half } end
 			local read = { id = id, cameras = all, lacks = lacks_of(opened.lacks) } --: is(read, views.Read)
 			told(results.done(read))
 		end)

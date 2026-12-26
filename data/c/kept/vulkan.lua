@@ -469,6 +469,35 @@ return function(commandBuffer, layout, firstSet, pDescriptorSets)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
 ]==],
+vkCmdBindIndexBuffer = [==[
+local core, library = ...
+local kind_VkCommandBuffer = library.kinds.VkCommandBuffer
+local kind_VkBuffer = library.kinds.VkBuffer
+local values_VkIndexType = { [0] = true, [1] = true }
+local call_vkCmdBindIndexBuffer = core.through(library, "vkCmdBindIndexBuffer", "void (*)(void *, void *, uint64_t, int32_t)")
+return function(commandBuffer, buffer, offset, indexType)
+	core.sweep()
+	core.scratch_start()
+	local held = {}
+	local a1
+	core.handle("vkCmdBindIndexBuffer.commandBuffer", kind_VkCommandBuffer, commandBuffer)
+	held[#held + 1] = commandBuffer.cell
+	a1 = commandBuffer.cell.pointer
+	local a2
+	core.handle("vkCmdBindIndexBuffer.buffer", kind_VkBuffer, buffer)
+	held[#held + 1] = buffer.cell
+	a2 = buffer.cell.pointer
+	local a3
+	core.whole("vkCmdBindIndexBuffer.offset", offset, 0, 9007199254740991)
+	a3 = offset
+	local a4
+	core.choice("vkCmdBindIndexBuffer.indexType", indexType, values_VkIndexType)
+	a4 = indexType
+	local whose = core.card.whose("vkCmdBindIndexBuffer", held)
+	call_vkCmdBindIndexBuffer(a1, a2, a3, a4)
+	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
+end
+]==],
 vkCmdBindPipeline = [==[
 local core, library = ...
 local kind_VkCommandBuffer = library.kinds.VkCommandBuffer
@@ -717,6 +746,34 @@ return function(commandBuffer, vertexCount, instanceCount, firstInstance)
 	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
 end
 ]==],
+vkCmdDrawIndexed = [==[
+local core, library = ...
+local kind_VkCommandBuffer = library.kinds.VkCommandBuffer
+local call_vkCmdDrawIndexed = core.through(library, "vkCmdDrawIndexed", "void (*)(void *, uint32_t, uint32_t, uint32_t, int32_t, uint32_t)")
+return function(commandBuffer, indexCount, instanceCount, firstIndex)
+	core.sweep()
+	core.scratch_start()
+	local held = {}
+	local a1
+	core.handle("vkCmdDrawIndexed.commandBuffer", kind_VkCommandBuffer, commandBuffer)
+	held[#held + 1] = commandBuffer.cell
+	a1 = commandBuffer.cell.pointer
+	local a2
+	core.whole("vkCmdDrawIndexed.indexCount", indexCount, 1, 4294967295)
+	a2 = indexCount
+	local a3
+	core.whole("vkCmdDrawIndexed.instanceCount", instanceCount, 1, 4294967295)
+	a3 = instanceCount
+	local a4
+	core.whole("vkCmdDrawIndexed.firstIndex", firstIndex, 0, 4294967295)
+	a4 = firstIndex
+	local a5 = 0
+	local a6 = 0
+	local whose = core.card.whose("vkCmdDrawIndexed", held)
+	call_vkCmdDrawIndexed(a1, a2, a3, a4, a5, a6)
+	for i = 1, #held do core.needs(commandBuffer.cell, held[i]) end
+end
+]==],
 vkCmdEndRenderPass = [==[
 local core, library = ...
 local kind_VkCommandBuffer = library.kinds.VkCommandBuffer
@@ -949,7 +1006,7 @@ end
 vkCreateBuffer = [==[
 local core, library = ...
 local kind_VkDevice = library.kinds.VkDevice
-local masks_VkBufferUsageFlags = { 1, 2, 32 }
+local masks_VkBufferUsageFlags = { 1, 2, 32, 64 }
 local only_those = { [0] = true }
 local function put_VkBufferCreateInfo(p, v, held)
 	if type(v) ~= "table" then core.refuse("VkBufferCreateInfo", "a record", v) end
@@ -3122,6 +3179,7 @@ VK_ACCESS_TRANSFER_READ_BIT = 2048,
 VK_ACCESS_TRANSFER_WRITE_BIT = 4096,
 VK_ATTACHMENT_LOAD_OP_DONT_CARE = 2,
 VK_ATTACHMENT_LOAD_OP_LOAD = 0,
+VK_BUFFER_USAGE_INDEX_BUFFER_BIT = 64,
 VK_BUFFER_USAGE_STORAGE_BUFFER_BIT = 32,
 VK_BUFFER_USAGE_TRANSFER_DST_BIT = 2,
 VK_BUFFER_USAGE_TRANSFER_SRC_BIT = 1,
@@ -3163,6 +3221,8 @@ VK_IMAGE_USAGE_SAMPLED_BIT = 4,
 VK_IMAGE_USAGE_TRANSFER_DST_BIT = 2,
 VK_IMAGE_USAGE_TRANSFER_SRC_BIT = 1,
 VK_INCOMPLETE = 5,
+VK_INDEX_TYPE_UINT16 = 0,
+VK_INDEX_TYPE_UINT32 = 1,
 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT = 1,
 VK_MEMORY_PROPERTY_HOST_CACHED_BIT = 8,
 VK_MEMORY_PROPERTY_HOST_COHERENT_BIT = 4,
