@@ -31,6 +31,7 @@
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
 --       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     open_database(path) -> a tables.sqlite Asking for an SQLite database that can come from anybody, in processes of its own (tables.sqlite_apart)
 --     place_of(path, directory, staying) -> a finding.indexed Place: what `path` is on, for what is known of it and kept in `directory` (finding.indexed's PlaceOf)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
@@ -98,6 +99,7 @@ local keyboard = require("input.keyboard")
 local languages = require("writing.languages")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
+local library_processes = require("apart.libraries")
 local locked = require("locked.process")
 local memories = require("bind.memory")
 local networks = require("linux.network")
@@ -116,6 +118,7 @@ local indexes = require("finding.indexes")
 local index_places = require("linux.places")
 local staying = require("files.staying")
 local sound = require("sound.output")
+local sqlite_apart = require("tables.sqlite_apart")
 local system_fonts = require("text.system_fonts")
 local thumbnails = require("picture.thumbnails")
 local trash = require("linux.trash")
@@ -441,6 +444,8 @@ return function(opts)
 		or function() return nil, "this program was started without what stores need" end
 	local index = indexes({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
+	local database_start = nil --: is(database_start, Optional(Function({ library_processes.What }, { Optional(library_processes.Library), Optional(String) })))
+
 	local place_of = index_places(on_disk)
 
 	return {
@@ -454,6 +459,12 @@ return function(opts)
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		open_database = function(path)
+			--: is(path, String)
+			database_start = database_start or library_processes.libraries({ c = opts.c, memory = memory, architecture = opts.architecture, root = file.realpath(opts.root) or opts.root, socket = socket, now_ms = process.now_ms, log = log })
+			return sqlite_apart.new({ tools = { now_ms = process.now_ms, wake = socket.wake }, start = database_start, library = file.realpath(opts.root .. "/native/linux-" .. opts.architecture .. "/librows.so") or "",
+				files = { kind = file.kind, realpath = function(p) return (file.realpath(p)) end }, path = path })
+		end,
 		place_of = place_of,
 		staying = function(path)
 			--: is(path, String)

@@ -2,6 +2,7 @@
 -- is, and needs neither fonts nor drawing, so it's the same in a window, in a page and where nobody shows anything.
 local bars = require("ui.bar")
 local field = require("ui.field")
+local selections = require("window.selections")
 
 local M = {}
 
@@ -45,7 +46,7 @@ local M = {}
 --   it is brought into view when active or asked is another. reveals: also if the view is new.
 --   cursor: which shape the pointer has over it, as window.cursor_theme calls them; nil: the usual one.
 --   focusable: Tab stops here. asks: it wants the focus, now. stays: a press leaves the focus where it is, for controls
---   that act on what has it. key(e): whether it took the key. copy(cut): the text to copy, or nil. context: a menu was asked for, by the right button, the
+--   that act on what has it. key(e): whether it took the key. copy(cut): the text to copy, or nil. offers(cut), takes(given): instead of copy and paste, where the clipboard has more than text. context: a menu was asked for, by the right button, the
 --   menu key or Shift+F10. entered(at): the pointer moved over it; left(): it isn't over it any more. drag: instead of
 --   press; with press, once the pointer has moved a little. can_drag(): whether there is anything to drag at the moment; only with press. bar: a wheel over it scrolls the view of that bar. scrolls: keys that scroll do so in the view of that bar, which is
 --   in it. focused(got, by_key): the focus came or went, and whether by
@@ -55,7 +56,7 @@ local M = {}
 --   the next element, so that nobody is caught there.
 --   zoom(dy, x, y): it is made smaller by a wheel with Ctrl, or by two fingers, that would have scrolled so far down; the place x, y in it
 --   stays where it is. across: a scroll bar that goes from side to side.
---: Is = { point = Optional(Function({ Pointing }, { Boolean })), keeps = Optional(Function({ Key }, { Boolean })), cursor = Optional(String), zoom = Optional(Function({ Number, Number, Number }, {})), across = Optional(Boolean), role = String, name = Optional(String), level = Optional(Level), cells = Optional(Cells), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), choice = Optional(Chosen), columns = Optional(List(String)), expanded = Optional(Boolean), popup = Optional(String), modal = Optional(Boolean), active = Optional(String), asked = Optional(Number), focusable = Optional(Boolean), asks = Optional(Boolean), reveals = Optional(Boolean), stays = Optional(Boolean), press = Optional(Function({ Press }, {})), context = Optional(Function({ Press }, {})), entered = Optional(Function({ Pointer }, {})), left = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})), can_drag = Optional(Function({}, { Boolean })), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), edit = Optional(field.Field), focused = Optional(Function({ Boolean, Boolean }, {})) }
+--: Is = { point = Optional(Function({ Pointing }, { Boolean })), keeps = Optional(Function({ Key }, { Boolean })), cursor = Optional(String), zoom = Optional(Function({ Number, Number, Number }, {})), across = Optional(Boolean), role = String, name = Optional(String), level = Optional(Level), cells = Optional(Cells), value = Optional(String), selected = Optional(Boolean), checked = Optional(String), disabled = Optional(Boolean), choice = Optional(Chosen), columns = Optional(List(String)), expanded = Optional(Boolean), popup = Optional(String), modal = Optional(Boolean), active = Optional(String), asked = Optional(Number), focusable = Optional(Boolean), asks = Optional(Boolean), reveals = Optional(Boolean), stays = Optional(Boolean), press = Optional(Function({ Press }, {})), context = Optional(Function({ Press }, {})), entered = Optional(Function({ Pointer }, {})), left = Optional(Function({}, {})), drag = Optional(Function({ Drag }, {})), can_drag = Optional(Function({}, { Boolean })), bar = Optional(bars.Bar), scrolls = Optional(bars.Bar), key = Optional(Function({ Key }, { Boolean })), copy = Optional(Function({ Boolean }, { Optional(String) })), paste = Optional(Function({ String }, {})), offers = Optional(Function({ Boolean }, { Optional(selections.Offered) })), takes = Optional(Function({ selections.Given }, {})), edit = Optional(field.Field), focused = Optional(Function({ Boolean, Boolean }, {})) }
 
 -- What a view shows: things in an order, by key.
 --   key_at(index): nil if there is one but it isn't here yet. Being asked is the time to get it; when it is here, the source

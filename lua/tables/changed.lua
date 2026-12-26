@@ -5,14 +5,17 @@
 --   changed.table: the table with all of it: a tables.Table to be shown. A removed row stays there until it's saved, and says so; new ones stand before the row that they were put before, or at the end; those also if they don't meet the conditions
 --   changed:renew(row) -> the same row as it is now, for one that `table` has told
 --   changed:set(what, puts, added), changed:add(what, before, rows), changed:remove(what, rows, next_key); changed:writes() -> all this as tables.Writes, which says more
+--   changed:discard(what): everything as it is in the file, as one step. changed:changes(): what save() would write
 --   changed:can(is_forth), changed:step(is_forth) -> key, column of the first cell or row that is another one now. changed:last(is_forth) -> what the step is called
 --   changed:count() -> in how many rows something isn't saved
 --   changed.lost: what else will be gone once it's saved (results.Loss), as far as that is known; is_lost_known: whether it is
 --   changed:save(told): all or nothing. Something that is lost and hasn't been told before is told first, by failing; then it's done when asked again. If somebody else has changed one of these rows, nothing is written: it's looked up what is there now, and changed.others counts the rows
+--   changed.save(list, told): the same for several tables of one file, all in one step
 --   changed:check(told): looks up again whether the rows are as they were, such as when somebody else has written the file
 --   changed:settle(keys, is_ours): of these rows what somebody else has written is seen and written over, or what was changed here is given up. keys: nil: all
 --   changed:called(key) -> what a row is called now that was called so before the last save, for whoever holds a key; nil: it isn't there any more
 --   changed:out() -> what is needed to have it again, as JSON. Steps to undo aren't kept
+local copied = require("tables.copied")
 local json = require("web.json")
 local number_format = require("tables.number_format")
 local property = require("finding.property")
@@ -20,6 +23,8 @@ local results = require("results")
 local tables = require("tables.table")
 
 local M = {}
+
+local to_json, from_json = copied.to_json, copied.from_json
 
 --: local Value = tables.Value
 --: What = OneOf("cells", "rows", "table", "said")
@@ -560,6 +565,39 @@ function Changed:step(is_forth)
 end
 --: is_function(Changed.step, { Changed, Boolean }, { Optional(String), Optional(Number) })
 
+-- Back to what is in the file, as one step that can be undone.
+function Changed:discard(what)
+	--: is(what, String)
+	local parts, problem = {}, self:why_not()
+	--: is(parts, List(Part))
+	if problem then return nil, problem end
+	for key, entry in pairs(self.entries) do
+		for _, column in ipairs(by_number(entry.values)) do
+			local before, after = entry.values[column], entry.was[column]
+			if before ~= nil and after ~= nil then parts[#parts + 1] = { is = "cell", key = key, column = column, before = before, after = after } end
+		end
+		if entry.is_removed then
+			local values, last = {}, by_number(entry.was)
+			--: is(values, List(Value))
+			for column = 1, last[#last] or 0 do values[column] = tables.given(entry.was[column]) end
+			parts[#parts + 1] = { is = "row", key = key, values = values, next_key = "", at = 0, is_added = true }
+		end
+	end
+	for _, group in ipairs(self.groups) do
+		for i, one in ipairs(group.rows) do
+			local following = group.rows[i + 1]
+			parts[#parts + 1] = { is = "row", key = one.key, values = one.values, next_key = following and following.key or group.before, at = group.at, is_added = false }
+		end
+	end
+	if #parts > 0 then do_now(self, what, parts) end
+	return true, nil
+end
+--: is_function(Changed.discard, { Changed, String }, { Optional(Boolean), Optional(String) })
+
+-- For whoever writes them somewhere else than into this file.
+function Changed:changes() return changes_now(self) end
+--: is_function(Changed.changes, { Changed }, { tables.Changes })
+
 function Changed:writes()
 	return { set = function(what, puts, added) return self:set(what, puts, added) end, add = function(what, before, rows) return self:add(what, before, rows) end, remove = function(what, rows, next_key) return self:remove(what, rows, next_key) end,
 		table = function() return self.table end, renew = function(row) return self:renew(row) end, called = function(key) return self:called(key) end }
@@ -739,74 +777,103 @@ local function is_written(self, written, called)
 end
 --: is_function(is_written, { Changed, tables.Changes, Optional(tables.Called) }, {})
 
-function Changed:save(told)
-	--: is(told, results.Told(results.Nothing))
-	local change, problem, steps = self.o.tables.change, self:why_not(), results.steps()
-	if problem or not change then return results.later(self.o.tools, told, results.failed(problem or "")) end
-	if self:count() == 0 then return results.later(self.o.tools, told, results.nothing) end
-	if self.others > 0 then return results.later(self.o.tools, told, results.failed("somebody else has changed some of these rows: choose first which values are right")) end
-	self.is_saving = true
+local function save(all, told)
+	--: is(all, List(Changed)); is(told, results.Told(results.Nothing))
+	local meant, steps, first = {}, results.steps(), all[1]
+	--: is(meant, List(Changed))
+	if not first then error("nothing to save", 0) end
+	local options = first.o
+	local change = options.tables.change
+	for _, one in ipairs(all) do
+		local problem = one:why_not()
+		if problem then return results.later(options.tools, told, results.failed(problem)) end
+		if one.others > 0 then return results.later(options.tools, told, results.failed("Some of these rows were changed by another program. Choose which version to keep first.")) end
+		if one:count() > 0 then meant[#meant + 1] = one end
+	end
+	if #meant == 0 or not change then return results.later(options.tools, told, results.nothing) end
+	for _, one in ipairs(all) do one.is_saving = true end
 	local function finish(result)
 		--: is(result, results.Result(results.Nothing))
-		self.is_saving = false
-		tell(self, "said")
+		for _, one in ipairs(all) do
+			one.is_saving = false
+			tell(one, "said")
+		end
 		told(result)
 	end
 	--: is_function(finish, { results.Result(results.Nothing) }, {})
+	-- What others have written since is only known after looking at each of them again.
+	local function check(i, others, next_)
+		--: is(i, Number); is(others, Number); is(next_, Function({ Number }, {}))
+		local one = all[i]
+		if not one then return next_(others) end
+		steps.now(one:check(function(checked) check(i + 1, others + (checked.is == "done" and checked.value or 0), next_) end))
+	end
+	--: is_function(check, { Number, Number, Function({ Number }, {}) }, {})
 	local function write()
-		local written = changes_now(self)
-		steps.now(change({ written }, function(changed)
+		local written = {}
+		--: is(written, List(tables.Changes))
+		for i, one in ipairs(meant) do written[i] = changes_now(one) end
+		steps.now(change(written, function(changed)
 			--: is(changed, results.Result(List(tables.Called)))
 			if changed.is ~= "done" then
 				if changed.is ~= "failed" then return finish(changed) end
-				steps.now(self:check(function(checked)
-					if checked.is == "done" and checked.value > 0 then return finish(results.failed((checked.value == 1 and "1 of these rows was" or ("%d of these rows were"):format(checked.value)) .. " changed or removed by somebody else: nothing is saved")) end
+				return check(1, 0, function(others)
+					if others > 0 then return finish(results.failed(others == 1 and "Not saved: another program has changed one of these rows." or ("Not saved: another program has changed %d of these rows."):format(others))) end
 					finish(changed)
-				end))
-				return
+				end)
 			end
-			is_written(self, written, changed.value[1])
-			steps.now(self.o.tables.open(self.source.name, function(opened)
-				--: is(opened, results.Result(tables.Table))
-				-- What is seen is out of date then, but all is saved.
-				if opened.is == "done" then use(self, opened.value) else self.is_lost_known = true end
-				tell(self, "table")
-				finish(results.nothing)
-			end))
+			for i, one in ipairs(meant) do
+				local own = written[i]
+				if own then is_written(one, own, changed.value[i]) end
+			end
+			-- The others were opened before the file was replaced, too.
+			local function open(i)
+				--: is(i, Number)
+				local one = all[i]
+				if not one then return finish(results.nothing) end
+				steps.now(options.tables.open(one.source.name, function(opened)
+					--: is(opened, results.Result(tables.Table))
+					-- What is seen is out of date then, but all is saved.
+					if opened.is == "done" then use(one, opened.value) else one.is_lost_known = true end
+					tell(one, "table")
+					open(i + 1)
+				end))
+			end
+			--: is_function(open, { Number }, {})
+			open(1)
 		end))
 	end
 	--: is_function(write, {}, {})
-	if self.is_lost_known then
-		write()
-		return steps.running
+	local untold = {}
+	--: is(untold, List(results.Loss))
+	local function look(i)
+		--: is(i, Number)
+		local one = meant[i]
+		if not one then
+			local loss = untold[1]
+			if loss then return finish(results.failed("Not saved yet. Saving removes " .. loss.what .. ". Save again to continue.")) end
+			return write()
+		end
+		if one.is_lost_known then return look(i + 1) end
+		local running = ask_what_is_lost(one, function(lost)
+			if lost.is ~= "done" then return finish(lost) end
+			if not same_losses(one.lost, lost.value) then for _, each in ipairs(lost.value) do untold[#untold + 1] = each end end
+			one.lost, one.is_lost_known = lost.value, true
+			look(i + 1)
+		end)
+		if running then steps.now(running) end
 	end
-	local running = ask_what_is_lost(self, function(lost)
-		if lost.is ~= "done" then return finish(lost) end
-		local is_known = same_losses(self.lost, lost.value)
-		self.lost, self.is_lost_known = lost.value, true
-		if not is_known then return finish(results.failed("nothing is saved yet: " .. (lost.value[1] and lost.value[1].what or "") .. " will be gone. Save again if that is right")) end
-		write()
-	end)
-	if running then steps.now(running) end
+	--: is_function(look, { Number }, {})
+	look(1)
 	return steps.running
 end
+--: is_function(save, { List(Changed), results.Told(results.Nothing) }, { results.Running })
+
+function Changed:save(told) return save({ self }, told) end
 --: is_function(Changed.save, { Changed, results.Told(results.Nothing) }, { results.Running })
 
 -- Over a new start --------------------------------------------------------------------------------------------------------------------
 
-local function to_json(value)
-	--: is(value, Value)
-	if type(value) == "string" then return { is = "object", fields = { text = value } }
-	elseif type(value) == "number" or type(value) == "boolean" then return value
-	elseif value.is == "nothing" then return { is = "null" }
-	elseif value.is == "bytes" then
-		local size = value.size
-		return { is = "object", fields = { bytes = value.bytes:gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end), size = size or { is = "null" } } }
-	elseif value.is == "integer" then return { is = "object", fields = { integer = value.digits } }
-	elseif value.is == "moment" then return { is = "object", fields = { moment = value.text } }
-	else return { is = "object", fields = { formula = value.source } } end
-end
---: is_function(to_json, { Value }, { json.Json })
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	if type(value) == "table" then if value.is == "object" then return value.fields else return {} end end
@@ -820,19 +887,6 @@ local function items_of(value)
 end
 --: is_function(items_of, { Optional(json.Json) }, { List(json.Json) })
 
-local function from_json(value)
-	--: is(value, Optional(json.Json))
-	if type(value) == "number" or type(value) == "boolean" then return value end
-	local all = fields_of(value)
-	local text, bytes, integer, moment, formula, size = all.text, all.bytes, all.integer, all.moment, all.formula, all.size
-	if type(text) == "string" then return text
-	elseif type(bytes) == "string" then return { is = "bytes", bytes = bytes:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end), size = type(size) == "number" and size or nil }
-	elseif type(integer) == "string" then return { is = "integer", digits = integer }
-	elseif type(moment) == "string" then return { is = "moment", text = moment }
-	elseif type(formula) == "string" then return { is = "formula", source = formula, result = nil } end
-	return tables.NOTHING
-end
---: is_function(from_json, { Optional(json.Json) }, { Value })
 local function map_to_json(map)
 	--: is(map, Map(Number, Value))
 	local fields = {}
@@ -904,6 +958,6 @@ function M.new(o)
 end
 --: is_function(M.new, { Options }, { Changed })
 
-M.Changed = Changed
+M.Changed, M.save = Changed, save
 
 return M
