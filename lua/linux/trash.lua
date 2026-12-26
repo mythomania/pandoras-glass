@@ -4,6 +4,7 @@
 --     at(path) -> a folder.Folder. files: files.on_disk's Files. home: the person's own directory. data: $XDG_DATA_HOME. user: their number. zone: the clocks here (times.zones)
 local days = require("times.days")
 local folder = require("folders.folder")
+local moving = require("files.moving")
 local on_disk = require("files.on_disk")
 local paths = require("path")
 local results = require("results")
@@ -96,23 +97,7 @@ local function trash(o)
 	end
 	--: is_function(take_name, { String, Function({ Optional(Place), String }, {}) }, {})
 
-	local function move(from, to, told)
-		--: is(from, String)
-		--: is(to, String)
-		--: is(told, Told)
-		local name = name_of(from)
-		folder.find(o.at(paths.dirname(from)), name, function(found)
-			if found.is ~= "done" then return told(results.why(found)) end
-			local one, place = found.value, { folder = o.at(paths.dirname(to)), name = name_of(to) } --: is(place, folder.NewPlace)
-			if one.is == "file" and one.move_to then one.move_to(place, function(moved) told(moved.is ~= "done" and results.why(moved) or nil) end)
-			elseif one.is == "folder" and one.move_to then one.move_to(place, function(moved) told(moved.is ~= "done" and results.why(moved) or nil) end)
-			else
-				local ok, why = files.rename_to_free(from, to)
-				told(not ok and (why or "it can't be moved") or nil)
-			end
-		end)
-	end
-	--: is_function(move, { String, String, Told }, {})
+	local move = moving({ at = o.at, files = files })
 
 	local function is_in(path)
 		--: is(path, String)
@@ -127,18 +112,18 @@ local function trash(o)
 		if things and name and is_in(path) then files.remove(things .. "/info/" .. name .. NOTE) end
 	end
 
-	return { put = function(path, told)
+	return { put = function(path, seen, told)
 		take_name(path, function(place, name)
 			if not place then return told(nil, name) end
 			local to = place.things .. "/" .. name
-			move(path, to, function(why)
+			move(path, to, seen, function(why)
 				if not why then return told(to, "") end
 				forget(to)
 				told(nil, why)
 			end)
 		end)
-	end, put_back = function(path, to, told)
-		move(path, to, function(why)
+	end, put_back = function(path, to, seen, told)
+		move(path, to, seen, function(why)
 			if not why then forget(path) end
 			told(why)
 		end)
@@ -153,8 +138,8 @@ local function trash(o)
 				told(results.why(added))
 			end)
 		end)
-	end, delete = function(path, told)
-		return folder.remove_at(o.at(paths.dirname(path)), name_of(path), function(gone)
+	end, delete = function(path, seen, told)
+		return folder.remove_at(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
 			if gone.is ~= "done" then return told(results.why(gone)) end
 			forget(path)
 			told(nil)

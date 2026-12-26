@@ -200,10 +200,10 @@ function M.new(o)
 			--: is_function(failed, { String }, {})
 			local from, to = o.path_of(at), o.path_of(to_place)
 			if from and to and o.trash.is_in(from) then
-				-- The trash goes by the path.
+				-- The trash goes by the path, and compares told_by.
 				return look(seen, function(one, trouble)
 					if not one then return failed(trouble) end
-					o.trash.put_back(from, to .. "/" .. to_name, function(wrong)
+					o.trash.put_back(from, to .. "/" .. to_name, thing.told_by(one), function(wrong)
 						if wrong then return failed(wrong) end
 						moved_there()
 					end)
@@ -231,7 +231,7 @@ function M.new(o)
 		--: is_function(fail, { String }, {})
 		look(seen, function(one, trouble)
 			if not one then return fail(trouble) end
-			o.trash.put(path, function(now, why)
+			o.trash.put(path, thing.told_by(one), function(now, why)
 				local place, to_name = (now or ""):match("^(.*)/([^/]+)$")
 				if not place or not to_name then return fail(why) end
 				local to_folder_at = o.folder_at(place)

@@ -55,6 +55,8 @@ int win_is_dark(void);
 win_file *win_open(const char *path, int how);
 #define WIN_READ 0
 #define WIN_CREATE 1 // to read and write; fails if there is something
+#define WIN_HOLD 2 // a file, a folder or a link, whose name and that of all folders around it stay until it's closed
+#define WIN_HOLD_TARGET 3 // the same with what a link leads to
 // What a program has written about a file: a stream of its own beside the content (NTFS). name: "" for a list of all, which is only read: names, each with a zero after it.
 win_file *win_open_note(const char *path, const char *name, int how);
 void win_close(win_file *file);
@@ -66,9 +68,11 @@ int win_seek(win_file *file, long long at);
 // Waits until the disk has it.
 int win_sync(win_file *file);
 // about: WIN_ABOUT numbers: kind (WIN_FILE and so on), whether it can be written, size, when it changed (seconds since 1970, and nanoseconds), the number of its disk, its own number
-// (the low 32 bits and the high ones), how many names it has, when anything about it changed (as before). follows: whether a link leads on
+// (the low 32 bits and the high ones), how many names it has, when anything about it changed (as before), when it was made (as before), whether Windows encrypts it by itself, with a key of its user's. follows: whether a link leads on
 int win_look(const char *path, int follows, double *about);
-#define WIN_ABOUT 11
+// The same of what is open.
+int win_look_open(win_file *file, double *about);
+#define WIN_ABOUT 14
 #define WIN_FILE 0
 #define WIN_FOLDER 1
 #define WIN_LINK 2

@@ -37,13 +37,13 @@ input - data/c/libc/x86_64/math.h
 input - data/c/libc/x86_64/stdbool.h
 input - data/c/libc/x86_64/stddef.h
 input - data/c/libc/x86_64/stdint.h
-input 9da1a241dde6bb00 lua/bind/cells.lua
+input 8f9d0d47329163c7 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
 input 3216aebfdd6122e0 lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
 input 73d50d619b8deaee lua/bind/core.lua
 input 711e8372b5d2b004 lua/bind/declarations.lua
-input d10576cf3df54888 lua/bind/derive.lua
+input 4ffe5e34c9efb9b2 lua/bind/derive.lua
 input 4a703c36249aae90 lua/bind/deriving.lua
 input fc34258a6e1e3578 lua/bind/expressions.lua
 input b30c4eff3d4271e2 lua/bind/fields.lua

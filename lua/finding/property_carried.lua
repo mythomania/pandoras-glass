@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "028123ec"
+local VERSION = "c4a748b7"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local UnreadText_of = weak.create() --: is(UnreadText_of, weak.Weak(carried.Entry, property.UnreadText))

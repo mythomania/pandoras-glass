@@ -1150,6 +1150,9 @@ return function(options)
 
 	local heads_of, follow_changes = weak_map(), own.follow_changes
 	--: is(heads_of, Map(Note, Head))
+	local follow_all, is_hearing = nil, nil
+	--: is(follow_all, Optional(sources.Follow)); is(is_hearing, Optional(Function({}, { Boolean })))
+	if follow_changes then follow_all, is_hearing = sources.following(follow_changes, function(happening) return happening.note.key end) end
 	local function whole(head)
 		--: is(head, Head)
 		local note, known = make_note(head), seen[head.key]
@@ -1192,6 +1195,6 @@ return function(options)
 		local known, head = notebooks.properties_of(note), heads_of[note]
 		if head then known[#known + 1] = text_of(head) end
 		return next_(known, nil)
-	end, follow = follow_changes and sources.following(follow_changes, function(happening) return happening.note.key end), again_ms = sources.AGAIN_MS, is_tree = false, version = "1" }
+	end, follow = follow_all, is_heard = function() return is_hearing ~= nil and is_hearing() and not keeping.is_heard_late end, again_ms = sources.AGAIN_MS, is_tree = false, version = "1" }
 	return own
 end

@@ -261,7 +261,8 @@ In the order of the C parameters:
 
 `extends(Bytes, View)` holds, so memory goes where a `View` is wanted, and `view(s)` makes one from a `String` without
 copying. No new rule of the type system is needed: all of these are declared types with `Method`s, or a handle, which is
-one whose only method is `is_open`.
+one whose only method is `is_open`, and `get_number` if it's a number, such as a file descriptor. That number is for names
+of the system that have it in them (`/proc/self/fd/7`); no function takes it for the handle.
 
 **Why this is sound.** In the core, each derived function is a constant, so Definition 10.5.5 asks for two things.
 

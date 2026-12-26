@@ -28,7 +28,8 @@
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
---       to be the user's alone, and belongs into their cache. For what is on an encrypted or removable disk, or needs a password, there is none unless the user wants it (finding.indexes)
+--       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     place_of(path, directory, staying) -> a finding.indexed Place: what `path` is on, for what is known of it and kept in `directory` (finding.indexed's PlaceOf)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
@@ -53,7 +54,8 @@
 --     trash(at) -> files.trash' Trash. at: as disk_folders has it
 --     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
---     small_looks(most_bytes) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. most_bytes(): so much of what this program made stays
+--     staying(path) -> files.staying's Staying: which disks stay, as the person says, kept in that file
+--     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
 --     disk_folders() -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     passing(directory): files.passing's, for files that other programs are to have
@@ -106,7 +108,8 @@ local servers = require("web.server")
 local sockets = require("linux.sockets")
 local keepers = require("things.keepers")
 local indexes = require("finding.indexes")
-local mounts = require("linux.mounts")
+local index_places = require("linux.places")
+local staying = require("files.staying")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local thumbnails = require("picture.thumbnails")
@@ -412,6 +415,8 @@ return function(opts)
 		or function() return nil, "this program was started without what stores need" end
 	local index = indexes({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
+	local place_of = index_places(on_disk)
+
 	return {
 		now_ms = process.now_ms,
 		memory = memory,
@@ -423,6 +428,14 @@ return function(opts)
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		place_of = place_of,
+		staying = function(path)
+			--: is(path, String)
+			return staying.new({ read = function() return (file.read_file(path)) end, replace = function(text)
+				local ok, why = file.replace_file(path, text)
+				return not ok and (why or "it can't be written") or nil
+			end })
+		end,
 		sound = output,
 		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,
@@ -448,12 +461,12 @@ return function(opts)
 			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		zone = zone,
-		small_looks = function(most_bytes)
-			--: is(most_bytes, Function({}, { Number }))
+		small_looks = function(o)
+			--: is(o, { staying = staying.Staying, most_bytes = Function({}, { Number }) })
 			local own, why = own_directory("cache")
 			if not own then return nil, why end
-			return thumbnails.new({ files = on_disk, may_keep = mounts(on_disk).may_keep, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = path.join(base("cache"), "thumbnails"), own = own .. "/small looks",
-				name = opts.app_id, most_bytes = most_bytes, log = log })
+			return thumbnails.new({ files = on_disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = path.join(base("cache"), "thumbnails"), own = own .. "/small looks",
+				name = opts.app_id, most_bytes = o.most_bytes, log = log })
 		end,
 		disk_folders = function()
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })

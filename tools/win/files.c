@@ -471,6 +471,23 @@ GIVEN win_file *win_open(const char *path, int how)
 	wchar_t *wide = own_path(path);
 	if (!wide)
 		return NULL;
+	if ((how == WIN_HOLD || how == WIN_HOLD_TARGET) && !*wide) {
+		// All drives together, which are no folder to Windows.
+		free(wide);
+		win_file *file = calloc(1, sizeof *file);
+		if (!file)
+			return own_nothing(ERROR_NOT_ENOUGH_MEMORY);
+		file->handle = INVALID_HANDLE_VALUE;
+		return file;
+	}
+	if (how == WIN_HOLD || how == WIN_HOLD_TARGET) {
+		// Who only asks for attributes shares everything, so it asks to read. Nobody can rename a folder in which something is open.
+		HANDLE handle = CreateFileW(wide, FILE_READ_DATA | FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | (how == WIN_HOLD ? FILE_FLAG_OPEN_REPARSE_POINT : 0), NULL);
+		DWORD code = GetLastError();
+		free(wide);
+		SetLastError(code);
+		return file_of(handle);
+	}
 	// Others may rename or remove it meanwhile, as on every other system.
 	HANDLE handle = how == WIN_CREATE ? CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, ALL_SHARED, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL)
 		: CreateFileW(wide, GENERIC_READ, ALL_SHARED, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -610,32 +627,17 @@ GIVEN int win_sync(win_file *file)
 	return FlushFileBuffers(file->handle) ? 0 : own_failure();
 }
 
-GIVEN int win_look(const char *path, int follows, double *about)
+static int look_at(HANDLE handle, double *about)
 {
-	wchar_t *wide = own_path(path);
-	if (!wide)
-		return own_failure();
 	memset(about, 0, WIN_ABOUT * sizeof *about);
-	if (!*wide) {
-		free(wide);
-		about[0] = WIN_FOLDER, about[8] = 1;
-		return 0;
-	}
-	HANDLE handle = open_to_look(wide, FILE_READ_ATTRIBUTES, follows != 0);
-	DWORD code = GetLastError();
-	free(wide);
-	SetLastError(code);
-	if (handle == INVALID_HANDLE_VALUE)
-		return own_failure();
 	BY_HANDLE_FILE_INFORMATION found;
 	FILE_ATTRIBUTE_TAG_INFO tag = { 0 };
 	FILE_BASIC_INFO basic = { 0 };
 	DWORD type = GetFileType(handle);
 	BOOL ok = GetFileInformationByHandle(handle, &found);
-	code = GetLastError();
+	DWORD code = GetLastError();
 	GetFileInformationByHandleEx(handle, FileAttributeTagInfo, &tag, sizeof tag);
 	GetFileInformationByHandleEx(handle, FileBasicInfo, &basic, sizeof basic);
-	CloseHandle(handle);
 	if (!ok && type != FILE_TYPE_DISK) {
 		about[0] = WIN_OTHER, about[8] = 1;
 		return 0;
@@ -661,7 +663,46 @@ GIVEN int win_look(const char *path, int follows, double *about)
 	seconds = changed / TICKS - (changed % TICKS < 0);
 	about[9] = (double)seconds;
 	about[10] = (double)((changed - seconds * TICKS) * 100);
+	long long made = basic.CreationTime.QuadPart > 0 ? basic.CreationTime.QuadPart - UNTIL_1970 * TICKS : 0;
+	seconds = made / TICKS - (made % TICKS < 0);
+	about[13] = (found.dwFileAttributes & FILE_ATTRIBUTE_ENCRYPTED) != 0;
+	about[11] = (double)seconds;
+	about[12] = (double)((made - seconds * TICKS) * 100);
 	return 0;
+}
+
+static int look_at_drives(double *about)
+{
+	memset(about, 0, WIN_ABOUT * sizeof *about);
+	about[0] = WIN_FOLDER, about[8] = 1;
+	return 0;
+}
+
+GIVEN int win_look_open(win_file *file, double *about)
+{
+	return file->handle == INVALID_HANDLE_VALUE ? look_at_drives(about) : look_at(file->handle, about);
+}
+
+GIVEN int win_look(const char *path, int follows, double *about)
+{
+	wchar_t *wide = own_path(path);
+	if (!wide)
+		return own_failure();
+	if (!*wide) {
+		free(wide);
+		return look_at_drives(about);
+	}
+	HANDLE handle = open_to_look(wide, FILE_READ_ATTRIBUTES, follows != 0);
+	DWORD code = GetLastError();
+	free(wide);
+	SetLastError(code);
+	if (handle == INVALID_HANDLE_VALUE)
+		return own_failure();
+	int result = look_at(handle, about);
+	code = GetLastError();
+	CloseHandle(handle);
+	SetLastError(code);
+	return result;
 }
 
 struct win_list {

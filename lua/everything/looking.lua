@@ -40,7 +40,7 @@ local function without(told)
 		for _, one in ipairs(listed.value.items) do
 			if one.name:sub(1, 1) == "." then continue end
 			if one.is == "folder" and seen then
-				out[#out + 1] = folders.subfolder(one.name, seen(one), { is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+				out[#out + 1] = folders.subfolder(one.name, seen(one), { told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
 			else out[#out + 1] = one end
 		end
 		local list_more = nil --: is(list_more, Optional(Function({ results.Told(results.Part(folders.Entry)) }, { results.Running })))

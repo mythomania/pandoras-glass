@@ -1,18 +1,18 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
-file f64d40fed79246a5
-input 4049cd3d8a04a812 data/c/claims/win/looked-up.claims
+file d28a9d3612f6ab59
+input 2121800d67a9509d data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
-input 0776fa0855924afb data/c/win/win.h
+input 55ff670fb4a1d5ec data/c/win/win.h
 input 72faca084c790765 data/c/windows/stddef.h
-input 9da1a241dde6bb00 lua/bind/cells.lua
+input 8f9d0d47329163c7 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
 input 3216aebfdd6122e0 lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
 input 73d50d619b8deaee lua/bind/core.lua
 input 711e8372b5d2b004 lua/bind/declarations.lua
-input d10576cf3df54888 lua/bind/derive.lua
+input 4ffe5e34c9efb9b2 lua/bind/derive.lua
 input 4a703c36249aae90 lua/bind/deriving.lua
 input fc34258a6e1e3578 lua/bind/expressions.lua
 input b30c4eff3d4271e2 lua/bind/fields.lua
@@ -68,6 +68,7 @@ needs win_listen	declare release_win_listener_close;declare win_listen;kind win_
 needs win_listener_close	declare win_listener_close;kind win_listener;
 needs win_listener_port	declare win_listener_port;kind win_listener;
 needs win_look	declare win_look;
+needs win_look_open	declare win_look_open;kind win_file;
 needs win_message	declare win_message;
 needs win_modifiers	declare win_modifiers;
 needs win_next_event	declare win_next_event;
@@ -160,70 +161,71 @@ call win_listen	12891 598
 call win_listener_close	13490 497
 call win_listener_port	13988 439
 call win_look	14428 616
-call win_message	15045 589
-call win_modifiers	15635 284
-call win_next_event	15920 772
-call win_now_ms	16693 278
-call win_offer	16972 653
-call win_offered	17626 614
-call win_only_one	18241 404
-call win_open	18646 660
-call win_open_note	19307 738
-call win_parent	20046 598
-call win_process_id	20645 286
-call win_program_close	20932 487
-call win_program_id	21420 423
-call win_program_result	21844 437
-call win_program_stream	22282 767
-call win_random	23050 580
-call win_read	23631 762
-call win_read_link	24394 650
-call win_real_path	25045 650
-call win_screen	25696 827
-call win_seek	26524 532
-call win_shown	27057 630
-call win_shut	27688 664
-call win_size	28353 457
-call win_start	28811 1529
-call win_stream_close	30341 477
-call win_stream_finish	30819 496
-call win_stream_is_ready	31316 431
-call win_stream_read	31748 822
-call win_stream_waiting	32571 428
-call win_stream_write	33000 825
-call win_sync	33826 455
-call win_take	34282 649
-call win_trash	34932 570
-call win_trash_close	35503 482
-call win_trash_result	35986 846
-call win_unix_time	36833 284
-call win_unshut	37118 462
-call win_version	37581 286
-call win_wait	37868 426
-call win_was_called	38295 286
-call win_watch_close	38582 467
-call win_watch_folder	39050 681
-call win_watch_next	39732 736
-call win_window_about	40469 728
-call win_window_close	41198 477
-call win_window_draw	41676 1250
-call win_window_fill	42927 582
-call win_window_grab	43510 570
-call win_window_keep_free	44081 937
-call win_window_least	45019 631
-call win_window_margin	45651 832
-call win_window_menu	46484 626
-call win_window_name	47111 555
-call win_window_number	47667 425
-call win_window_open	48093 857
-call win_window_pointer	48951 586
-call win_window_present	49538 499
-call win_window_put	50038 755
-call win_window_shape	50794 576
-call win_window_take_keyboard	51371 517
-call win_window_typing	51889 862
-call win_write	52752 765
-call win_written	53518 640
+call win_look_open	15045 695
+call win_message	15741 589
+call win_modifiers	16331 284
+call win_next_event	16616 772
+call win_now_ms	17389 278
+call win_offer	17668 653
+call win_offered	18322 614
+call win_only_one	18937 404
+call win_open	19342 660
+call win_open_note	20003 738
+call win_parent	20742 598
+call win_process_id	21341 286
+call win_program_close	21628 487
+call win_program_id	22116 423
+call win_program_result	22540 437
+call win_program_stream	22978 767
+call win_random	23746 580
+call win_read	24327 762
+call win_read_link	25090 650
+call win_real_path	25741 650
+call win_screen	26392 827
+call win_seek	27220 532
+call win_shown	27753 630
+call win_shut	28384 664
+call win_size	29049 457
+call win_start	29507 1529
+call win_stream_close	31037 477
+call win_stream_finish	31515 496
+call win_stream_is_ready	32012 431
+call win_stream_read	32444 822
+call win_stream_waiting	33267 428
+call win_stream_write	33696 825
+call win_sync	34522 455
+call win_take	34978 649
+call win_trash	35628 570
+call win_trash_close	36199 482
+call win_trash_result	36682 846
+call win_unix_time	37529 284
+call win_unshut	37814 462
+call win_version	38277 286
+call win_wait	38564 426
+call win_was_called	38991 286
+call win_watch_close	39278 467
+call win_watch_folder	39746 681
+call win_watch_next	40428 736
+call win_window_about	41165 728
+call win_window_close	41894 477
+call win_window_draw	42372 1250
+call win_window_fill	43623 582
+call win_window_grab	44206 570
+call win_window_keep_free	44777 937
+call win_window_least	45715 631
+call win_window_margin	46347 832
+call win_window_menu	47180 626
+call win_window_name	47807 555
+call win_window_number	48363 425
+call win_window_open	48789 857
+call win_window_pointer	49647 586
+call win_window_present	50234 499
+call win_window_put	50734 755
+call win_window_shape	51490 576
+call win_window_take_keyboard	52067 517
+call win_window_typing	52585 862
+call win_write	53448 765
+call win_written	54214 640
 declare release_win_close	void @release_win_close(void *) __asm__("win_close");
 declare release_win_list_close	void @release_win_list_close(void *) __asm__("win_list_close");
 declare release_win_listener_close	void @release_win_listener_close(void *) __asm__("win_listener_close");
@@ -261,6 +263,7 @@ declare win_listen	void * @win_listen(int32_t) __asm__("win_listen");
 declare win_listener_close	void @win_listener_close(void *) __asm__("win_listener_close");
 declare win_listener_port	int32_t @win_listener_port(void *) __asm__("win_listener_port");
 declare win_look	int32_t @win_look(const char *, int32_t, void *) __asm__("win_look");
+declare win_look_open	int32_t @win_look_open(void *, void *) __asm__("win_look_open");
 declare win_message	int32_t @win_message(int32_t, void *, uint64_t) __asm__("win_message");
 declare win_modifiers	int32_t @win_modifiers(void) __asm__("win_modifiers");
 declare win_next_event	int32_t @win_next_event(void *, void *, uint64_t) __asm__("win_next_event");
@@ -343,7 +346,7 @@ release win_trash_close	release_win_trash_close
 release win_unshut	release_win_unshut
 release win_watch_close	release_win_watch_close
 release win_window_close	release_win_window_close
-values 54159
+values 54855
 
 -- win_about
 local core, library = ...
@@ -843,11 +846,32 @@ local C = library.find("win_look")
 return function(path, follows, about)
 	core.text("win_look, path", path)
 	core.whole("win_look, follows", follows, -2147483648, 2147483647)
-	core.memory("win_look, about", library.layouts.Doubles, about, 11)
+	core.memory("win_look, about", library.layouts.Doubles, about, 14)
 	core.writable(about)
 	local call = C
 	if library.callback_count > 0 or about.store.leads_back then call = core.calling(library, C, core.list(path, about)) end
 	local result = call(path, follows, about.p)
+	if result < 0 then
+		core.raise()
+		return nil, tonumber(result)
+	end
+	local o1 = tonumber(result)
+	core.raise()
+	return o1
+end
+
+-- win_look_open
+local core, library = ...
+local C = library.find("win_look_open")
+
+return function(file, about)
+	core.handle("win_look_open, file", library.kinds.win_file, file)
+	core.memory("win_look_open, about", library.layouts.Doubles, about, 14)
+	core.writable(about)
+	core.apart("win_look_open, file and about", file.cell, about.store, true, true)
+	local call = C
+	if library.callback_count > 0 or file.cell.leads_back or about.store.leads_back then call = core.calling(library, C, core.list(file, about)) end
+	local result = call(file.cell.pointer, about.p)
 	if result < 0 then
 		core.raise()
 		return nil, tonumber(result)
@@ -2092,7 +2116,7 @@ return function(text, room)
 end
 
 
-constant WIN_ABOUT	11
+constant WIN_ABOUT	14
 constant WIN_ADD_NAME	5
 constant WIN_ASKED	16
 constant WIN_BOTTOM	32
@@ -2115,6 +2139,8 @@ constant WIN_FRAME	3
 constant WIN_FRAMED	1
 constant WIN_FREEZE	8
 constant WIN_GIVEN	18
+constant WIN_HOLD	2
+constant WIN_HOLD_TARGET	3
 constant WIN_HOME	3
 constant WIN_IME	12
 constant WIN_KEY	11

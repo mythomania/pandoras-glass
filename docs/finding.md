@@ -45,7 +45,7 @@ What a folder adds to that is names and places: it isn't needed to find anything
 
 ## Not going through everything
 
-**Built: the index, `lua/finding/indexed.lua`. Only designed: which conditions fit a thing, and our own store on the same files.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
+**Built: the index, `lua/finding/indexed.lua`, and which conditions fit a thing, `lua/finding/conditions_by.lua`. Only designed: our own store on the same files.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
 
 ### Which things fit: one index for whatever can't search by itself
 
@@ -82,6 +82,9 @@ feeds, accounts and sessions give one. Whoever has a thing gets no more by it th
 **Before it's filled,** `find` tells what is filed that fits, and in the losses one line for each source: how many things weren't looked at yet, or that nobody knows how many. The same goes for texts that aren't read yet, as names and other small things are filed first, then the
 texts. It goes on after a new start where it was. It works in pieces and in another process, as our store's helper does, so nothing waits for it.
 
+**What may be missing** has a time. Where nothing says what changes, such as a feed, an account or a folder on a server, the source is only asked every 15 minutes, a calendar more often. So each search there has a loss with `since_unix_seconds`: what is new or was changed since then may not be found. It's the same
+after a start until everything was compared, and while a server is away. `look_again` is what "Reload" does: it asks at once.
+
 **Is it the one of our store?** Parts of it: `c.rows`, the folding, the pairs, the helper, and a list of what isn't filed yet. Not the rest:
 - `lua/things/kept.lua` keeps who said what and how it was before. For things of others that would be a second past.
 - It has no values by name, only the order of a kind by a field that a list was sorted by.
@@ -91,12 +94,13 @@ So our store has the same mistake. It should find through the same files as this
 
 ### Which conditions fit: the other direction
 
-`fitting = conditions_by.new()`, then `fitting:add(conditions, what)`, which gives a function that takes it out again, and `fitting:of(properties)` -> all `what` whose conditions hold, in no order. It's for how something is shown, what makes a sound, what is told to the user, and what runs
+`fitting = conditions_by.new()`, then `fitting.add(conditions, what)`, which gives a function that takes it out again, and `fitting.of(properties, unread)` -> all `what` whose conditions hold, in no order. It's for how something is shown, what makes a sound, what is told to the user, and what runs
 by itself. What several that fit mean together is up to whoever asks. Something that happened has properties like any thing.
 
 - **Each set is filed under one of its conditions,** the one that the fewest others are filed under. If too many gather in one place, those that can go elsewhere do. "any of" is filed under each of its parts.
 - **Exact values** are looked up, by name and value, or by value alone. **Numbers and times** are in a sorted tree of ranges, which gives those around a number.
-- **Texts** are all looked for in one pass over the text, however many there are ([Aho and Corasick, 1975](https://doi.org/10.1145/360825.360855)). New ones go into a small tree beside the large one, and are put together now and then, so that adding one doesn't build all of it again.
+- **Texts** that have to be contained are filed under a piece of 8 bytes, or of 4 or less if they are shorter: that piece of them that the fewest others are under. Of a thing's text each piece is looked up, so it's gone through once, or a few times if there are short ones. The first plan was one tree of all
+  texts ([Aho and Corasick, 1975](https://doi.org/10.1145/360825.360855)), which has to be built again now and then as more come.
 - What is found this way is checked with `property.fits`. An `UnreadText` isn't known, so a condition that depends on it doesn't fit, also within "not". Nothing is read, and the answer is there at once.
 
 It's in memory. Whoever keeps the conditions, such as our store, hands them over at each start.
@@ -129,6 +133,7 @@ more, not measured. So beside photos and films it's nothing, beside a notebook a
 it's in the cache directory and in no backup.
 
 **Private:** whoever has the file can read nearly all of the texts, as the words are in it in their order. So only its user may read it, it's as private as the things themselves, and a log says nothing of what is in it. What is deleted is overwritten in it (`secure_delete` of SQLite, and that of its index of words),
-but only once the index hears of it. What is on an encrypted or removable disk, or needs a password, isn't filed elsewhere unless the user wants it. Passwords are never filed.
+at once when the program itself deletes something (`take_out`), else once the index hears of it. What is on an encrypted or removable disk, or needs a password, isn't filed elsewhere unless the user wants it: without having been told that they do,
+`indexed.new` gives no index for such a place, nor for one of which nobody knows. `sys.place_of` says what a folder is on, for the kept looks of `media.md` as well, and a person can say that a disk stays (`sys.staying`). If a whole disk is encrypted and the index is on it as well, nothing leaves it. Passwords are never filed.
 
 **Up to the user:** which places are filed with the texts of their files. Until they say, only those that they have opened as a source (`read_text_if` in `lua/folders/finding.lua`).
