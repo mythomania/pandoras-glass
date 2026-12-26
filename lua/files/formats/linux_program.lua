@@ -21,7 +21,7 @@ return function(tools)
 			if got.is ~= "done" then return fail(got) end
 			local head = got.value
 			local is_64, is_big_endian = head:byte(5) == 2, head:byte(6) == 2
-			if head:sub(1, 4) ~= MAGIC or #head < 52 then return fail(results.failed("it isn't a program of Linux")) end
+			if head:sub(1, 4) ~= MAGIC or #head < 52 then return fail(results.failed("it isn't a Linux program")) end
 			local function number(text, at, count)
 				--: is(text, String); is(at, Number); is(count, Number)
 				local value = 0

@@ -81,7 +81,7 @@ return function(options)
 			disk.ask(name, given, function(values, why)
 				if values then return next_(values) end
 				if why then return fail(results.failed(why or "")) end
-				local ended = "the process that works with the disk has ended"
+				local ended = "the process for disk access ended unexpectedly"
 				if is_change then fail({ is = "unclear", why = ended }) else fail({ is = "not now", why = ended, again_in_ms = nil }) end
 			end)
 		end
@@ -271,7 +271,7 @@ return function(options)
 			return checked(place.name, told, function()
 				local folder = places[place.folder]
 				if not folder then
-					tools.wake(function() told(results.failed("that folder isn't on a disk of this computer")) end, tools.now_ms())
+					tools.wake(function() told(results.failed("that folder isn't on a local disk")) end, tools.now_ms())
 					return { stop = function() end }
 				end
 				return rename(full, before, folder, place.name, told, next_)
@@ -421,17 +421,17 @@ return function(options)
 						if is_over then return end
 						if what == "gone" or what == "went" and name == "" then
 							if stop then stop() end
-							steady.interrupted("the folder is gone")
+							steady.interrupted("the folder no longer exists")
 							return tools.wake(begin_again, tools.now_ms() + LOOK_AGAIN_MS)
 						elseif what == "lost" then
-							steady.interrupted("too much changed at once")
+							steady.interrupted("there were too many changes at once")
 							return steady.started({ can_have_missed_some = true })
 						end
 						-- Not what is being written, which gets another name once it's there; nor the folder itself.
 						if name ~= "" and not name:find("^%..*%.part%-%x+$") then steady.heard(name) end
 					end)
 					if not own then
-						steady.interrupted(why or "nobody says what changes")
+						steady.interrupted(why or "changes can't be watched")
 						return tools.wake(begin_again, tools.now_ms() + LOOK_AGAIN_MS)
 					end
 					stop = own
@@ -514,7 +514,7 @@ return function(options)
 				add_same_file = function(placed, told)
 					return checked(placed.name, told, function()
 						local known, full = known_files[placed.file], below(where, placed.name)
-						if not known then return results.later(tools, told, results.failed("that file isn't on a disk of this computer")) end
+						if not known then return results.later(tools, told, results.failed("that file isn't on a local disk")) end
 						ask("add_name", { known.path, disk_work.to_value(known.status), path, was, placed.name }, true, told, function(values)
 							local now = disk_work.to_status(values[1])
 							if now then told(results.done(M.placed(full, placed.name, now))) end

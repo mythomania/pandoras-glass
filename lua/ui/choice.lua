@@ -1,19 +1,19 @@
--- Which items of a list are chosen, by key, and which of them is the active one: where the keys act. It knows no elements,
--- so any number of UIs can show the same one. Get one from ui.kept.
+-- The selection of a list, by key, and its active item, which keys act on. It's independent of elements,
+-- so several UIs can share one. Get one from ui.kept.
 --
---   choice.changes: a key is written when it starts or stops being chosen or active; "active" when that may be another,
---     or has to be shown again
---   choice.count; choice.active, choice.from: nil if there is none. from: where a range begins.
---   A chosen key stays chosen while there is no such item, so one that comes back is as it was.
---   What is too many to be listed is chosen as a set, by a name that whoever has the items gave it, and what isn't chosen of it: choice.many,
---     choice.but. choice.is_in(name, key) says whether a key is in it; whoever takes such sets has to put it there
+--   choice.changes: a key is written when it's selected, deselected, or becomes active or inactive; "active" when the active item may have
+--     changed, or has to be scrolled into view again
+--   choice.count; choice.active, choice.from: nil if there is none. from: the start of a range.
+--   Keys stay selected while their item doesn't exist, so an item that reappears is still selected.
+--   Selections that are too large to list are stored as a set, with a name given by the owner of the items, and the keys that are excluded from it: choice.many,
+--     choice.but. choice.is_in(name, key) says whether a key is in the set; code that uses such sets has to assign it
 local changes = require("things.changes")
 
 local M = {}
 
--- name: what whoever has the items calls it. count: how many are in it
+-- name: chosen by the owner of the items. count: the number of items in it
 --: Many = { name = String, count = Number }
--- many: with that, keys are what is chosen beside it, and but what isn't, though it's in it
+-- many: a selected set. In that case, keys has the items selected in addition to it, and but the ones excluded from it
 --: Some = { keys = List(String), many = Optional(Many), but = Optional(List(String)) }
 --: Saved = { keys = List(String), many = Optional(Many), but = Optional(List(String)), active = Optional(String), from = Optional(String) }
 local Choice = {}
@@ -53,7 +53,7 @@ function Choice:out()
 	return saved
 end
 
--- What is chosen, in the order of the keys, without looking for what is in the set.
+-- The selection, with keys sorted, without looking up what is in the set.
 function Choice:some()
 	self.changes:read("*")
 	local some = { keys = sorted(self.keys), many = self.many, but = self.many and sorted(self.but) }
@@ -80,7 +80,7 @@ function Choice:is_active(key)
 	return self.active == key
 end
 
--- The active one, and a number that is another each time it has to be brought into view.
+-- The active key, and a number that changes each time it should be scrolled into view.
 function Choice:the_active()
 	self.changes:read("active")
 	return self.active, self.asked
@@ -99,7 +99,7 @@ function Choice:set(key, on)
 	self.changes:wrote(key)
 end
 
--- Makes key the active one and brings it into view.
+-- Makes key the active one and scrolls it into view.
 function Choice:activate(key)
 	--: is(key, Optional(String))
 	local before = self.active
@@ -111,19 +111,19 @@ function Choice:activate(key)
 	self.changes:wrote("active")
 end
 
--- Chooses the keys in wanted and no others.
+-- Selects exactly the keys in wanted.
 local function set_all(self, wanted)
 	--: is(self, Choice)
 	--: is(wanted, Set(String))
 	local before, but, was_many = self.keys, {}, self.many ~= nil
 	--: is(but, Set(String))
 	self.many, self.but = nil, but
-	-- A new table, as one that held 100,000 keys stays that large.
+	-- Creates a new table, because one that had 100,000 keys doesn't shrink.
 	local keys, count = {}, 0
 	--: is(keys, Set(String))
 	for key in pairs(wanted) do keys[key], count = true, count + 1 end
 	self.keys, self.count = keys, count
-	-- Which those were isn't known here.
+	-- The keys in the previous set are unknown.
 	if was_many then return self.changes:wrote_much() end
 	for key in pairs(before) do
 		if not wanted[key] then self.changes:wrote(key) end
@@ -133,13 +133,13 @@ local function set_all(self, wanted)
 	end
 end
 
--- Those that are chosen, in no order, without what is chosen as a set.
+-- The selected keys, without order and without those in a set.
 function Choice:all()
 	self.changes:read("*")
 	return self.keys
 end
 
--- Chooses these and no others.
+-- Selects exactly these keys.
 function Choice:choose(chosen)
 	--: is(chosen, List(String))
 	local wanted = {}
@@ -148,7 +148,7 @@ function Choice:choose(chosen)
 	set_all(self, wanted)
 end
 
--- The same with what can be a set.
+-- The same for a selection that may include a set.
 function Choice:take(some)
 	--: is(some, Some)
 	set_all(self, {})
@@ -160,7 +160,7 @@ function Choice:take(some)
 	self.changes:wrote_much()
 end
 
--- Chooses these and no others, and the first of them is the active one.
+-- Selects exactly these keys, and makes the first one active.
 function Choice:only(chosen)
 	--: is(chosen, List(String))
 	self:choose(chosen)

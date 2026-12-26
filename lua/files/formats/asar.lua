@@ -74,7 +74,7 @@ return function(tools)
 				--: is(value, Optional(json.Json)); is(why, Optional(String))
 				if #got.value == count and json.is_utf8(got.value) then value, why = json.read(got.value, DEEPEST) end
 				local top = fields_of(value)
-				if not top then return fail(results.failed("this asar archive is broken: " .. (why or "its names can't be read"))) end
+				if not top then return fail(results.failed("this asar archive is damaged: " .. (why or "its list of files can't be read"))) end
 				local directory = { content_at = 8 + four(head.value, 4), has_hashes = false, fields = top } --: is(directory, Directory)
 				directories[listing] = directory
 				local items = listing.items
@@ -129,7 +129,7 @@ return function(tools)
 				if head.is ~= "done" then return told(head) end
 				if count == 0 then return told(results.done("")) end
 				steps.now(file.read_part({ from_byte = 8 + four(head.value, 4) + (entry.offset or 0) + range.from_byte, count_bytes = count }, function(got)
-					if got.is == "done" and #got.value ~= count then told(results.failed("the archive ended too early")) else told(got) end
+					if got.is == "done" and #got.value ~= count then told(results.failed("the archive is incomplete")) else told(got) end
 				end))
 			end))
 			return steps.running
@@ -230,7 +230,7 @@ return function(tools)
 			next_({ before = segments, piece = function(piece) return piece end, after = function() return {} end, size_bytes = nil })
 		end
 		if not new then return finish() end
-		if not json.is_utf8(new.path) then return fail(results.failed("a name in an asar archive has to be a text")) end
+		if not json.is_utf8(new.path) then return fail(results.failed("names in an asar archive have to be valid UTF-8")) end
 		if new.is == "folder" then
 			put(split(new.path), { files = { is = "object", fields = {} } })
 			return finish()

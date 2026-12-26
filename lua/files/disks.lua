@@ -46,7 +46,7 @@ return function(opts)
 					if done then
 						waiting[message.id], count = nil, count - 1
 						local why_not = message.values[1]
-						if message.word == "done" then done(message.values, nil) else done(nil, type(why_not) == "string" and why_not or "it can't be done") end
+						if message.word == "done" then done(message.values, nil) else done(nil, type(why_not) == "string" and why_not or "unknown error") end
 					end
 				end
 				rest()
@@ -63,7 +63,7 @@ return function(opts)
 			local own, why = link, nil
 			if not own then own, why = start() end
 			if not own then
-				local reason = why or "the disk can't be asked"
+				local reason = why or "the process for disk access couldn't be started"
 				return opts.wake(function() done(nil, reason) end, opts.now_ms())
 			end
 			last, count = last + 1, count + 1

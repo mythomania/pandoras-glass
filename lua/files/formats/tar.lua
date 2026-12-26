@@ -177,7 +177,7 @@ return function(tools)
 			blocks_of[listing] = blocks
 			next_(listing)
 		end
-		local function broken() fail(results.failed("this tar archive is broken, or a part of it is missing")) end
+		local function broken() fail(results.failed("this tar archive is damaged or incomplete")) end
 		local function add(header)
 			--: is(header, String)
 			local records, given = {}, own
@@ -270,7 +270,7 @@ return function(tools)
 		function go_on()
 			looked = looked + 1
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
-			if #items > archives.MOST_ITEMS then return fail(results.failed("there is more in it than can be listed")) end
+			if #items > archives.MOST_ITEMS then return fail(results.failed("it contains too many files to list")) end
 			-- Others have their turn.
 			if looked % 100 == 0 then return tools.wake(function() with(BLOCK, look) end, tools.now_ms()) end
 			with(BLOCK, look)
@@ -289,7 +289,7 @@ return function(tools)
 			local count = math.max(0, math.min(range.count_bytes, entry.count_bytes - range.from_byte))
 			-- Even if there is nothing to read, as the archive can have been changed.
 			return file.read_part({ from_byte = count > 0 and entry.content_at + range.from_byte or 0, count_bytes = count }, function(got)
-				if got.is == "done" and #got.value ~= count then told(results.failed("the archive ended too early")) else told(got) end
+				if got.is == "done" and #got.value ~= count then told(results.failed("the archive is incomplete")) else told(got) end
 			end)
 		end }
 	end
@@ -353,7 +353,7 @@ return function(tools)
 			if same_as then
 				local entry = assert(known[same_as])
 				leads_to, kind, content_bytes = holders[entry.first or same_as], SAME_FILE, 0
-				if not leads_to then return fail(results.failed("that file isn't in this archive any more")) end
+				if not leads_to then return fail(results.failed("that file is no longer in this archive")) end
 			elseif new.is == "folder" then path, kind, content_bytes = path .. "/", FOLDER, 0
 			elseif new.is == "link" then kind, content_bytes = LINK, 0 end
 			if content_bytes > LARGEST then records.size = ("%.0f"):format(content_bytes) end
