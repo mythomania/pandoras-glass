@@ -123,7 +123,13 @@ done]], what) end
 	plugs("bind")
 	world.run(is_there)
 	-- Taken out as it should be, with something open on it.
-	divide(world, stick(world, disks), { { label = "STICK", format = "vfat" } })
+	-- UDisks finds out bit by bit what is on it, and what was planned before that is refused.
+	surroundings.wait(world, function()
+		local plan = world.value(function(told) return stick(world, disks).plan_division({ { label = "STICK", format = "vfat" } }, told) end)
+		local became = world.ask(plan.carry_out)
+		assert(became.is == "done" or became.why:find("isn't as it was", 1, true), became.why)
+		return became.is == "done"
+	end)
 	local own = with(world, function() return stick(world, disks) end, function(one) return one.volumes[1] and one.volumes[1].open end)
 	eq(world.value(own.volumes[1].open).is, "open")
 	world.value(stick(world, disks).take_out)
