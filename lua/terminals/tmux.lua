@@ -143,7 +143,7 @@ function M.new(options)
 		--: is(pane, Pane)
 		--: is(then_do, Optional(Function({}, {})))
 		local formats = { "#{alternate_on}", "#{cursor_x}", "#{cursor_y}", "#{keypad_flag}", "#{pane_width}", "#{pane_height}", "#{scroll_region_upper}", "#{scroll_region_lower}", "#{history_size}", "#{?#{==:#{alternate_saved_x},},0,#{alternate_saved_x}}",
-			"#{?#{==:#{alternate_saved_y},},0,#{alternate_saved_y}}" }
+			"#{?#{==:#{alternate_saved_y},},0,#{alternate_saved_y}}", "#{pane_dead}" }
 		for _, mode in ipairs(MODES) do formats[#formats + 1] = "#{" .. (mode[1] or "") .. "}" end
 		local target = " -t " .. pane.id
 		ask({ "display-message -p" .. target .. ' "' .. table.concat(formats, " ") .. '|#{pane_title}"', "capture-pane -p -e -J -S - -E -1" .. target, "capture-pane -p -e -a -q" .. target,
@@ -158,9 +158,11 @@ function M.new(options)
 			--: is(out, List(String))
 			pane.columns, pane.rows = columns, rows
 			if history > 0 then for _, line in ipairs(before) do out[#out + 1] = line .. "\27[m\r\n" end end
+			-- Once a program has ended, tmux moves everything up by a row for what it says there itself.
+			local shown_rows = (numbers[12] == 1 and history > 0) and rows - 1 or rows
 			local function add(lines)
 				--: is(lines, List(String))
-				for i = 1, rows do out[#out + 1] = (lines[i] or "") .. "\27[m" .. (i < rows and "\r\n" or "") end
+				for i = 1, shown_rows do out[#out + 1] = (lines[i] or "") .. "\27[m" .. (i < shown_rows and "\r\n" or "") end
 			end
 			if is_other then
 				add(main)
@@ -172,7 +174,7 @@ function M.new(options)
 			if top > 1 or bottom < rows then out[#out + 1] = ("\27[%d;%dr"):format(top, bottom) end
 			out[#out + 1] = ("\27[%d;%dH"):format((numbers[3] or 0) + 1, (numbers[2] or 0) + 1)
 			for i, mode in ipairs(MODES) do
-				local is_on, number = numbers[11 + i] == 1, mode[2] or ""
+				local is_on, number = numbers[12 + i] == 1, mode[2] or ""
 				if is_on ~= (number == "25" or number == "7") then out[#out + 1] = "\27[?" .. number .. (is_on and "h" or "l") end
 			end
 			if numbers[4] == 1 then out[#out + 1] = "\27=" end
