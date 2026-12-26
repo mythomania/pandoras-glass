@@ -535,8 +535,14 @@ function M.read(from, most_made)
 		local mesh, camera, skin = optional_index(mesh_count), optional_index(camera_count), optional_index(skin_count)
 		local weights = nil --: is(weights, Optional(List(Number)))
 		if flag() then weights = numbers() end
-		nodes[place] = { name = name, parent = parent, children = children, matrix = matrix, pose = pose, mesh = mesh, camera = camera, skin = skin,
-			weights = weights }
+		-- As model.gltf makes them: only with the fields that most nodes have, which takes 256 bytes instead of 448.
+		local node = { name = name, parent = parent, children = children, matrix = matrix, pose = pose }
+		--: is(node, scenes.Node)
+		if mesh then node.mesh = mesh end
+		if camera then node.camera = camera end
+		if skin then node.skin = skin end
+		if weights then node.weights = weights end
+		nodes[place] = node
 	end
 
 	-- A forest. First: the children of a node are exactly the nodes that name it as their parent, each once.
