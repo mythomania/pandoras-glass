@@ -17,6 +17,7 @@
 //   await browser.so(words): what the person or the device is like: dark, still, no_hover; only in Chromium
 //   await browser.picture() -> a PNG in base64; browser.said(asked) -> what a screen reader is told, see below
 //   await browser.end(): also of whatever else it has started
+// The browser ends with this process as well, also if that is killed, and then its profile is deleted. That needs bubblewrap.
 //
 // It starts nothing outside of tests/apart: Chromium writes to the folders of whoever runs it even with a profile of its own.
 import { spawn } from "node:child_process";
@@ -282,14 +283,25 @@ async function firefox(start, dir, text, front, bars) {
 }
 
 // bars: how wide scroll bars are, which take up room then, as on many desktops; the page has to tell Chromium the same with ::-webkit-scrollbar.
+// $1: the profile; then the browser with its arguments. The standard input ends with whoever started this, however that ends. In a PID namespace, all
+// processes of the browser end with the first one. What they still write at their end can hinder the first rm.
+const RUN = `exec 3<&0
+profile=$1; shift
+bwrap --die-with-parent --unshare-pid --dev-bind / / --proc /proc -- "$@" < /dev/null 3<&- & browser=$!
+trap "" TERM INT HUP
+(read _ <&3; kill -9 $browser) & watcher=$!
+wait $browser; code=$?
+kill -9 $watcher
+rm -rf "$profile" 2> /dev/null || rm -rf "$profile"
+exit $code`;
+
 export async function launch(kind, binary, dir, text = 16, front, bars = 0) {
 	let child;
-	// It has processes of its own, all in the group that it leads.
-	const kill = () => { try { process.kill(-child.pid, "SIGKILL"); } catch {} };
+	const kill = () => child?.stdin.destroy();
 	// Who ends a test that takes too long only ends us.
 	for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => { kill(); process.exit(1); });
 	const start = (args, ready) => new Promise((good, bad) => {
-		child = spawn(binary, args, { stdio: ["ignore", "ignore", "pipe"], env, detached: true });
+		child = spawn("sh", ["-c", RUN, "sh", `${dir}/profile-${kind}`, binary, ...args], { stdio: ["pipe", "ignore", "pipe"], env, detached: true });
 		let said = "";
 		const late = setTimeout(() => bad(new Error(`${kind} doesn't start: ${said.slice(-2000)}`)), PATIENCE);
 		late.unref();

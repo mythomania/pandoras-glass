@@ -73,7 +73,7 @@ local PACKED_FROM = 1000
 local KEPT = "private, no-cache"
 
 --: local Header = http.Header
---: Connection = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
+--: Connection = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}), drop = Method({}, {}) }
 --: Listener = { port = Number, close = Method({}, {}) }
 --: Content = { type = String, body = String, keep = Optional(Boolean), headers = Optional(Map(String, String)), status = Optional(Number) }
 --: First = Function({ List(String) }, { String })
@@ -145,8 +145,10 @@ local function mode_of(self)
 end
 --: is_function(mode_of, { Visitor }, { Optional(String) })
 
-local function close(self)
+-- is_cut: what was sent and hasn't arrived isn't to arrive any more.
+local function close(self, is_cut)
 	--: is(self, Visitor)
+	--: is(is_cut, Optional(Boolean))
 	local line, leave = self.line, self.leave
 	self.out, self.unsent = {}, 0
 	self.state = "over"
@@ -158,7 +160,7 @@ local function close(self)
 		self.line = nil
 		line:gone()
 	end
-	self.connection:close()
+	if is_cut then self.connection:drop() else self.connection:close() end
 	local visitors = self.handing.visitors
 	for i, one in ipairs(visitors) do
 		if one == self then
@@ -791,7 +793,7 @@ function Handing:finish(id)
 	if calls then calls:close() end
 	-- Also a page or a file that is on its way.
 	for _, one in ipairs(visitors_of(self)) do
-		if one.device == id and not one.is_line then close(one) end
+		if one.device == id and not one.is_line then close(one, true) end
 	end
 end
 

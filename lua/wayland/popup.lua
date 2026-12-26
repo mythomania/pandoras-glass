@@ -91,6 +91,8 @@ function Popups:positioner(on, around, place)
 	local anchor, gravity = named(SIDES, place.anchor, "anchor"), named(SIDES, place.gravity, "gravity")
 	local adjust = 0
 	for _, name in ipairs(place.adjust or {}) do adjust = bit.bor(adjust, named(ADJUSTMENTS, name, "adjustment")) end
+	-- The anchor rectangle has to be inside of what the parent shows. While that is behind its size, what is asked for can be larger.
+	local is_cut = x + r.w > ceil(w * scale) or y + r.h > ceil(h * scale)
 	local x0, x1 = inside(x, x + r.w, scale, w)
 	local y0, y1 = inside(y, y + r.h, scale, h)
 	local id = conn:new_id()
@@ -102,8 +104,9 @@ function Popups:positioner(on, around, place)
 	conn:send(id, 5, u32(adjust)) -- set_constraint_adjustment
 	conn:send(id, 6, u32(floor((place.dx or 0) / scale + 0.5)) .. u32(floor((place.dy or 0) / scale + 0.5))) -- set_offset
 	if wm.version >= 3 then conn:send(id, 7) end -- set_reactive
-	return id
+	return id, is_cut
 end
+--: is_function(Popups.positioner, { Popups, Surface, Margin, Place }, { Number, Boolean })
 
 function Popups:open(parent, place)
 	--: is(parent, Optional(Popup))
@@ -124,7 +127,7 @@ function Popups:open(parent, place)
 		if parent and not parent.grab then error("a popup with a grab can't belong to one without", 0) end
 		if top ~= parent then error("another popup has the grab; it has to be closed first", 0) end
 	end
-	local positioner = self:positioner(on, parent and parent.around or NONE, place)
+	local positioner, is_cut = self:positioner(on, parent and parent.around or NONE, place)
 	local around = logical_margin(place.margin, on.scale)
 	local surface = surfaces(shared, logical(place.w, on.scale) + around.left + around.right,
 		logical(place.h, on.scale) + around.top + around.bottom, on.scale, place.translucent or place.margin ~= nil)
@@ -138,10 +141,10 @@ function Popups:open(parent, place)
 	-- x, y: relative to the parent, in logical pixels; pending: until a
 	-- configure; later: where to move it once it's shown. around: its margin in
 	-- logical pixels; told_w, told_h: the size for which the window geometry
-	-- was last sent.
+	-- was last sent. short: a place that didn't fit in what the parent showed.
 	local popup = setmetatable({ popups = self, parent = parent, surface = surface, xdg_surface = xdg_surface, id = id,
 		grab = place.grab or false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = false,
-		closed = false, pending = nil, later = nil, around = around, margin = NONE, told_w = nil, told_h = nil }, Popup)
+		closed = false, pending = nil, later = nil, short = is_cut and place or nil, around = around, margin = NONE, told_w = nil, told_h = nil }, Popup)
 	local function measure()
 		local scale = surface.scale
 		popup.w, popup.h, popup.scale = surface.w, surface.h, scale
@@ -278,6 +281,16 @@ function Popup:move_later()
 	end
 end
 
+-- The window has been shown: some places may only fit now.
+function Popups:shown(is_resized)
+	--: is(is_resized, Boolean)
+	if not is_resized then return end
+	for _, p in ipairs(self.list) do
+		local short = p.short
+		if short and not p.parent then p:move(p.later or short) end
+	end
+end
+
 function Popup:open_popup(place) return self.popups:open(self, place) end
 
 function Popup:move(place)
@@ -289,7 +302,8 @@ function Popup:move(place)
 		self.later = place
 		return true
 	end
-	local positioner = popups:positioner(parent and parent.surface or popups.surface, parent and parent.around or NONE, place)
+	local positioner, is_cut = popups:positioner(parent and parent.surface or popups.surface, parent and parent.around or NONE, place)
+	self.short = is_cut and place or nil
 	popups.shared.conn:send(self.id, 2, u32(positioner) .. u32(0)) -- reposition
 	popups.shared.conn:destroy(positioner, 0)
 	return true

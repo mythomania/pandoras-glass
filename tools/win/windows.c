@@ -101,7 +101,8 @@ static void paint(win_window *window)
 		POINT from = { 0, 0 };
 		BLENDFUNCTION blend = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
 		if (window->picture && size.cx == inner.right && size.cy == inner.bottom)
-			UpdateLayeredWindow(window->hwnd, NULL, NULL, &size, window->picture, &from, 0, &blend, ULW_ALPHA);
+			UpdateLayeredWindow(window->hwnd, NULL, window->goes ? &window->goes_to : NULL, &size, window->picture, &from, 0, &blend, ULW_ALPHA);
+		window->goes = window->is_ahead = false;
 	} else {
 		PAINTSTRUCT ps;
 		HDC to = BeginPaint(window->hwnd, &ps);
@@ -203,6 +204,14 @@ GIVEN int win_window_draw(win_window *window, const unsigned int *pixels, size_t
 	return 0;
 }
 
+GIVEN int win_window_shift(win_window *window, int x, int y)
+{
+	EnterCriticalSection(&window->lock);
+	window->goes_to = (POINT){ x, y }, window->goes = window->is_ahead = true;
+	LeaveCriticalSection(&window->lock);
+	return 0;
+}
+
 GIVEN int win_window_present(win_window *window)
 {
 	return window->hwnd && PostMessageW(window->hwnd, OWN_SHOWN, 0, 0) ? 0 : own_failure();
@@ -242,7 +251,9 @@ static void say_frames(void)
 
 static void say_pointer(win_window *window, int kind, int x, int y, double a, double b)
 {
-	double numbers[6] = { x, y, a, b };
+	// The window may have gone since: with the place that belongs to the message, it's known where the pointer was on the screen.
+	DWORD at = GetMessagePos();
+	double numbers[6] = { x, y, a, b, GET_X_LPARAM(at) - x, GET_Y_LPARAM(at) - y };
 	own_say(kind, window, numbers, NULL);
 }
 
@@ -483,7 +494,7 @@ static LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam,
 			ReleaseSemaphore(wants_frames, 1, NULL);
 		return 0;
 	case OWN_AGAIN:
-		if (window->is_shown && (window->looks & WIN_CLEAR))
+		if (window->is_shown && (window->looks & WIN_CLEAR) && !window->is_ahead)
 			paint(window);
 		return 0;
 	case OWN_MENU: {
@@ -558,6 +569,16 @@ static LRESULT CALLBACK window_procedure(HWND hwnd, UINT message, WPARAM wparam,
 		RECT m = window->margin;
 		// Only leads to what is below if that's a window of ours; that of another program isn't pressed then.
 		bool is_beside = at.x < m.left || at.y < m.top || at.x >= window->w - m.right || at.y >= window->h - m.bottom;
+		// Something pinned can show more than it takes, such as a popup that lies below it.
+		if (!is_beside && (window->looks & WIN_PINNED) && (window->looks & WIN_CLEAR)) {
+			EnterCriticalSection(&window->lock);
+			is_beside = window->is_taken_partly;
+			for (size_t i = 0; is_beside && i + 4 <= window->taken_count; i += 4) {
+				const double *one = window->taken + i;
+				is_beside = at.x < one[0] || at.y < one[1] || at.x >= one[0] + one[2] || at.y >= one[1] + one[3];
+			}
+			LeaveCriticalSection(&window->lock);
+		}
 		return (window->looks & WIN_THROUGH) || is_beside ? HTTRANSPARENT : HTCLIENT;
 	}
 	case WM_NCACTIVATE:
@@ -705,6 +726,9 @@ static DWORD WINAPI run(void *is_there)
 {
 	OleInitialize(NULL);
 	WNDCLASSEXW about = { .cbSize = sizeof about, .style = CS_HREDRAW | CS_VREDRAW, .lpfnWndProc = window_procedure, .hInstance = GetModuleHandleW(NULL), .lpszClassName = L"own window" };
+	// Of everything.exe; luajit.exe has none.
+	about.hIcon = LoadIconW(about.hInstance, MAKEINTRESOURCEW(1));
+	about.hIconSm = LoadImageW(about.hInstance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
 	RegisterClassExW(&about);
 	about.lpfnWndProc = desk_procedure, about.lpszClassName = L"own desk";
 	RegisterClassExW(&about);
@@ -966,6 +990,51 @@ GIVEN int win_window_about(win_window *window, double *about)
 {
 	asked a = { .window = window, .numbers = about };
 	return own_there(about_there, &a);
+}
+
+typedef struct { double *numbers; size_t count, found; } standing;
+
+static BOOL CALLBACK stand(HWND hwnd, LPARAM given)
+{
+	standing *all = (standing *)given;
+	DWORD process = 0, is_cloaked = 0;
+	wchar_t kind[16] = L"";
+	RECT rect;
+	if (!IsWindowVisible(hwnd) || IsIconic(hwnd))
+		return TRUE;
+	GetWindowThreadProcessId(hwnd, &process);
+	GetClassNameW(hwnd, kind, 16);
+	win_window *own = process == GetCurrentProcessId() && !wcscmp(kind, L"own window") ? (win_window *)GetWindowLongPtrW(hwnd, GWLP_USERDATA) : NULL;
+	// Cloaked: on another virtual desktop, or an app that sleeps.
+	if (SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &is_cloaked, sizeof is_cloaked)) && is_cloaked)
+		return TRUE;
+	if (own ? own->looks & (WIN_POPUP | WIN_THROUGH) : !wcscmp(kind, L"Progman") || !wcscmp(kind, L"WorkerW") || (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TRANSPARENT))
+		return TRUE;
+	if (own) {
+		GetClientRect(hwnd, &rect);
+		MapWindowPoints(hwnd, NULL, (POINT *)&rect, 2);
+	// Without the edges that nobody sees, by which it can be pulled.
+	} else if (FAILED(DwmGetWindowAttribute(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, &rect, sizeof rect)) && !GetWindowRect(hwnd, &rect))
+		return TRUE;
+	if (IsRectEmpty(&rect))
+		return TRUE;
+	if ((all->found + 1) * WIN_STAND <= all->count) {
+		double one[WIN_STAND] = { own ? own->number : 0, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top };
+		memcpy(all->numbers + all->found * WIN_STAND, one, sizeof one);
+	}
+	all->found++;
+	return TRUE;
+}
+
+static int stands_there(void *with)
+{
+	return EnumWindows(stand, (LPARAM)with) ? (int)((standing *)with)->found : own_failure();
+}
+
+GIVEN int win_stands(double *numbers, size_t count)
+{
+	standing all = { numbers, count, 0 };
+	return own_there(stands_there, &all);
 }
 
 static int take_keyboard_there(void *with)

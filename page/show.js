@@ -690,7 +690,8 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 		const field = field_of(target);
 		if (!field || !(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
 		port.uncover(target);
-		if (!is_due) requestAnimationFrame(() => is_due && update());
+		// What follows may be a timer, such as that of a search.
+		requestAnimationFrame(settle);
 		is_due = true;
 		field.on.text = target.value;
 		field.touched();

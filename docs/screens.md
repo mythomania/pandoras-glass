@@ -921,12 +921,11 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 
 **Passing the picture to the compositor:** the finished picture stays on the card. The compositor's buffers are dma-bufs, and only the rectangles that changed are copied into them. If the compositor uses another card, or doesn't accept the buffer, the picture is read back and goes through shared memory. [T] with weston and a software driver.
 
-**After a compositor restart** a window tries to reconnect every 250 ms for 10 s, then closes. It doesn't reconnect after a protocol error, or if the compositor ends again within 5 s of a reconnect. What was copied in the window is lost. [T] with sway and weston, killed and started again. While KWin restarts, its socket stays open and nothing answers. The window waits for that in `poll` like for any other event, without a time limit. [T] with KWin 6.8.3 and an artificial 4 s delay: the longest turn of the event loop stayed at 22 ms, of which 20 were asked for.
+**After a compositor restart** a window tries to reconnect every 250 ms for 10 s, then closes. It doesn't reconnect after a protocol error, or if the compositor ends again within 5 s of a reconnect. What was copied in the window is lost. [T] with sway and weston, killed and started again, and with Hyprland 0.57.2, where the windows also got back to their positions and workspaces; its new instance is found through `hyprland.lock`. While KWin restarts, its socket stays open and nothing answers. The window waits for that in `poll` like for any other event, without a time limit. [T] with KWin 6.8.3 and an artificial 4 s delay: the longest turn of the event loop stayed at 22 ms, of which 20 were asked for.
 
 **Not tested yet:**
 
 - any real graphics card, and with that tiled buffers (format modifiers other than linear) and version 4 of `zwp_linux_dmabuf_v1`, which names the compositor's card
-- restarting a real Hyprland, as it doesn't start without a graphics card. Its new instance is found through `hyprland.lock`; that was tried with sway and a stand-in for Hyprland's own socket [T]
 
 Simpler than designed above, for now:
 
@@ -1016,9 +1015,9 @@ A lens (`lens.lens`) is a round area that shows the content under it changed, su
 
 `lens.over_windows` puts one over all windows of the program. It's a small layer-shell surface on each screen that the lens reaches, moved by its margins in the same commit as its picture. Three things follow from how Wayland works:
 
-- A program isn't told where its windows are. `window.stands` asks the desktop: Hyprland over its control socket (`j/clients`, `j/monitors`), sway with `get_tree`. Neither sends an event for every move, so they're asked again every 100 ms, and every 16 ms while something moves. Our windows are recognized by their `xdg-toplevel-tag-v1` tag and the process id.
+- A program isn't told where its windows are. `window.stands` asks the desktop: Hyprland over its control socket (`j/clients`, `j/monitors`), sway with `get_tree`. Neither sends an event for every move, so they're asked again every 100 ms, and every 16 ms while something moves. Our windows are recognized by their `xdg-toplevel-tag-v1` tag and the process id. (Windows does tell: docs/windows.md.)
 - Most of our windows aren't opaque, so the original would show behind the lens. Each window leaves out the circle under it. Those are separate surfaces, so while the lens is dragged the hole can be one frame ahead or behind. It ends near the inner edge of the ring, which hides most of that.
-- Positions of the pointer are relative to the lens's surface, which moves while it's dragged. sway counts them from where the surface was at the press, Hyprland from where it is when the event is sent. For the latter, `wl_display.sync` after each commit says which margins an event belongs to.
+- Positions of the pointer are relative to the lens's surface, which moves while it's dragged. sway counts them from where the surface was at the press, KWin from where it is when the event is sent. For the latter, `wl_display.sync` after each commit says which margins an event belongs to. Hyprland animates the surface to its new margins, and the positions are relative to where it is during the animation. There the surface covers the whole screen and doesn't move; only what changed is drawn. [T] with Hyprland 0.57.2: before, a quick drag left the lens 30 to 40 pixels off the pointer.
 
 Other programs' windows can't be read, so the lens is clear there and lets the pointer through. Drags out of a window and moving a window need a press on that window itself, and can't start through the lens.
 

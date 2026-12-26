@@ -214,14 +214,19 @@ function Selections:offer(which, offered, serial)
 	local had = sel.source
 	if had then
 		conn:destroy(had, 1)
+		local tell = sel.ours and sel.ours.ended
 		sel.source, sel.ours = nil, nil
+		if tell then tell(false) end
 	end
 	if not offered then
 		if had then conn:send(sel.device, k.set_selection, u32(0) .. (k.has_serial and u32(serial) or "")) end
 		return
 	end
 	local source = source_of(self, sel, offered, function(gone)
-		if sel.source == gone then sel.source, sel.ours = nil, nil end
+		if sel.source ~= gone then return end
+		sel.source, sel.ours = nil, nil
+		local tell = offered.ended
+		if tell then tell(false) end
 	end, nothing)
 	conn:send(sel.device, k.set_selection, u32(source) .. (k.has_serial and u32(serial) or ""))
 	sel.source, sel.ours = source, offered

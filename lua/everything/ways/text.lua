@@ -10,6 +10,8 @@ local way = require("everything.way")
 -- Logical pixels. LETTERS: the approximate number of letters per line at that width.
 local WIDE, LEAST_HIGH, MOST_HIGH, LETTERS, AROUND = 520, 96, 640, 62, 40
 local SMALL_LETTERS = 220
+-- The number of bytes from which its height is estimated.
+local BEGINS = 65536
 -- The additional height while an error message is visible.
 local TROUBLE = 96
 
@@ -18,8 +20,9 @@ return function(coloring)
 	local function small(begins, _, _, told)
 		--: is(begins, String)
 		--: is(told, Function({ Optional(way.Small) }, {}))
-		local text = text_files.whole_letters(begins, way.BEGINS)
-		if text == "" or not text_files.is_text(text) then return told(nil) end
+		local id = text_files.recognized(begins, coloring.language, way.BEGINS)
+		if begins == "" or not id then return told(nil) end
+		local text = text_files.whole_letters(text_files.decoded(begins, id), way.BEGINS)
 		local short = texts.first(text, SMALL_LETTERS)
 		told({ text = short == text and text or short .. "…" })
 	end
@@ -32,7 +35,7 @@ return function(coloring)
 			local kept_scale = text.saved.scale
 			if type(kept_scale) == "number" then scale = kept_scale end
 			local lines = 0
-			for line in (text.begun .. "\n"):gmatch("(.-)\n") do
+			for line in (field.on:between(0, BEGINS) .. "\n"):gmatch("(.-)\n") do
 				lines = lines + math.max(1, math.ceil(texts.size(line) / LETTERS))
 				if lines > 40 then break end
 			end
@@ -47,7 +50,7 @@ return function(coloring)
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("scale")
 				around.keep()
-			end, is_paper = true, looked = text.looked, reload = text.reload })
+			end, is_paper = true, text = function() return field end, looked = text.looked, reload = text.reload })
 		end)
 	end
 	local own = { id = "text", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)

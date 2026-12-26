@@ -352,6 +352,9 @@ function Window:hear_surface()
 			-- Already handled above.
 		elseif what == "shown" then
 			self.is_shown = true
+			local shown = ("%d %d"):format(surface.shown_w or 0, surface.shown_h or 0)
+			self.popups:shown(shown ~= self.shown_size)
+			self.shown_size = shown
 			self:know_origin()
 			self:let_grow()
 			self:put_back()

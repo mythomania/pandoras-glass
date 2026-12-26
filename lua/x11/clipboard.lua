@@ -268,9 +268,16 @@ end
 
 -- Giving ours -------------------------------------------------------------------
 
+local function set_ours(self, offered)
+	--: is(self, Client); is(offered, Optional(selections.Offered))
+	local tell = self.ours and self.ours.ended
+	self.ours = offered
+	if tell then tell(false) end
+end
+
 local function own(self, offered)
 	--: is(self, Client); is(offered, selections.Offered)
-	self.ours = offered
+	set_ours(self, offered)
 	-- Changing a property is how a client learns the server's time, which owning the clipboard needs (ICCCM 2.1).
 	ask(self, CHANGE_PROPERTY, 2, u32(self.window) .. u32(self.atoms.EVERYTHING_TIME or 0) .. u32(INTEGER) .. string.char(32, 0, 0, 0) .. u32(0), nil)
 end
@@ -355,7 +362,7 @@ local function heard(self, kind, event)
 			for _, one in ipairs({ unpack(self.sending) }) do if one.requestor == window and one.property == atom then return send_piece(self, one) end end
 		end
 	elseif kind == SELECTION_CLEAR then
-		self.ours = nil
+		set_ours(self, nil)
 	elseif kind == SELECTION_REQUEST then
 		give(self, event)
 	elseif kind == SELECTION_NOTIFY then

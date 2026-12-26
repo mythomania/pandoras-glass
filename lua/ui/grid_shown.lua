@@ -6,7 +6,7 @@
 --   shown:element(key, grows), shown.bar, shown.searched: as in ui.shown. grows: it's as high as its rows, up to the available height
 --   shown.menu(): the cell that a context menu applies to: grid.active. Set by the code that provides menus; nil: no menu
 --   shown:resize(size): sets the text size, in logical pixels. shown:natural() -> w, h: the size of the whole table, as far as it's known
---   shown:offered(cut) -> the selection for the clipboard, or nil
+--   shown:offered(cut) -> the selection for the clipboard, or nil. cut: pasting it in a grid moves the cells; until then they are shown dimmed
 --   shown:end_typing() -> whether no cell is being edited any more: the entered value was accepted, or there was none. false if it isn't valid
 --   shown:point_at(x, y): makes the cell there active, unless it's selected, as for a right click
 --   Colors: ink; ground: 0 if it's transparent; halo: around text, if the contrast is too low otherwise; solid: an opaque version of the ground; accent: for the selection
@@ -57,6 +57,10 @@ local abs = math.abs
 local SIZE, THUMB = 14, 28
 -- The distance from the edge of a column's name at which it can be dragged, and the interval for scrolling while dragging beyond the grid's edge.
 local NEAR, DRAG_MS = 5, 50
+-- The opacity of cells that were cut and not pasted yet.
+local DIMMED = 0.4
+-- The width of the arrow in a column header that sorts by the column.
+local ARROW = 8
 -- Text colors for cells that have a background color but no text color.
 local DARK, LIGHT = 0xff1c1c1e, 0xfff4f4f5
 -- The maximum number of cached layouts.
@@ -71,20 +75,6 @@ local AT_BOTTOM = { widths = function() return 0, 0 end, place = function(childr
 	child:put(math.floor((room.w - w) / 2), math.max(0, (room.h or h) - h - 2 * dresses.BAR))
 	return room.w, room.h or h
 end } --: is(AT_BOTTOM, elements.Arrange)
--- What is behind, what is above, and the cells in the rest of the room.
-local BELOW = {
-	widths = function(children) return children.at(3):widths() end,
-	place = function(children, room)
-		local above, cells = children.at(2), children.at(3)
-		local _, high = above:measure(room.w, nil)
-		local w, h = cells:measure(room.w, room.h and max(0, room.h - high) or nil)
-		above:put(0, 0)
-		cells:put(0, high)
-		children.at(1):measure(w, high + h)
-		children.at(1):put(0, 0)
-		return w, high + h
-	end,
-} --: is(BELOW, elements.Arrange)
 
 local Shown = {}
 Shown.__index = Shown
@@ -381,9 +371,12 @@ local function draw_names(self, list, region)
 		if one.is_chosen then fill_chosen(list, colors, x, 0, w, h, EVERYWHERE) end
 		local name, letter = one.column.name, one.column.letter
 		local room = w - 2 * m.gap
-		if one.order then
-			draw_order(list, x + w - m.gap - 8, h / 2 - 2, 8, one.order.is_descending, colors.accent)
-			room = room - 11
+		if one.order or self.sorts == one.index then
+			-- Brighter when pressing it sorts. Without an order yet, it shows the one it would give.
+			local is_at = self.sorts == one.index
+			if is_at then list:round_rect(x + w - m.gap - ARROW - 4, 2, ARROW + 8, h - 5, 4, thin(colors.ink, 0.12)) end
+			draw_order(list, x + w - m.gap - ARROW, h / 2 - 2, ARROW, one.order ~= nil and one.order.is_descending, one.order and colors.accent or thin(colors.ink, 0.6))
+			room = room - ARROW - 3
 		end
 		if name ~= "" then
 			local layout = laid_in(self.laid, m, one_line(name), true, max(0, room))
@@ -522,7 +515,12 @@ local function draw_cells(self, list, region, is_focused)
 
 			if text ~= "" then
 				local at = self.is_rtl and region.w - x - room or x
-				draw_value(list, self.laid, m, colors, value, look, one.column, text, at, top, self.is_rtl and room or w, h, room)
+				local wide = self.is_rtl and room or w
+				if grid:is_cut(line, one.index) then
+					local own = display.new()
+					draw_value(own, self.laid, m, colors, value, look, one.column, text, at, top, wide, h, room)
+					list:group(own, { solid = DIMMED })
+				else draw_value(list, self.laid, m, colors, value, look, one.column, text, at, top, wide, h, room) end
 			end
 			local unsaved = from.row.unsaved
 			if unsaved then
@@ -613,7 +611,7 @@ function M.new(grid, options)
 	--: is(laid, Laid)
 	local bar, across = bars.new(), bars.new()
 	local self = setmetatable({ grid = grid, options = options, measures = own, colors = options.colors(), is_rtl = options.person.rtl, bar = bar, across = across, is_still = options.small ~= nil, searched = not options.small and grid:search() or nil, regions = {}, draws = {}, seen = nil, places = "", laid = laid, w = 0, h = 0, new_w = 0, new_h = 0, gutter = 0, grows = false, is = nil, make = nil, arrange = nil,
-		menu = nil, resizing = nil, is_dragged = false, dragging = nil, pointer_x = 0, pointer_y = 0, is_near_edge = false, finger = nil, has_moved = false, sizing = nil, typed = nil, field = nil, typed_at = nil, named = nil, typed_place = "", typed_arrange = nil, padded = arranges.behind(own.gap, floor(own.pad + 0.5)) }, Shown)
+		menu = nil, resizing = nil, is_dragged = false, dragging = nil, pointer_x = 0, pointer_y = 0, is_near_edge = false, sorts = nil, finger = nil, has_moved = false, sizing = nil, typed = nil, field = nil, typed_at = nil, named = nil, typed_place = "", typed_arrange = nil, padded = arranges.behind(own.gap, floor(own.pad + 0.5)) }, Shown)
 	--: is(self.typed, Optional(grids.Typed)); is(self.field, Optional(fields.Field)); is(self.typed_at, Optional(Box)); is(self.named, Optional(List(tables.Column))); is(self.typed_arrange, Optional(elements.Arrange))
 	--: is(self.regions, List(Region)); is(self.draws, List(elements.Draw)); is(self.seen, Optional(grids.Seen)); is(self.laid, Laid); is(self.is, Optional(controls.Is)); is(self.make, Optional(Function({ String }, { elements.Element }))); is(self.arrange, Optional(elements.Arrange)); is(self.menu, Optional(Function({ controls.Press }, {})))
 	--: is(self.resizing, Optional(Number)); is(self.dragging, Optional(timers.Timer)); is(self.finger, Optional(controls.Pointing)); is(self.sizing, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched)); is(self.is_still, Optional(Boolean))
@@ -860,6 +858,21 @@ local function under(self, x, y)
 end
 --: is_function(under, { Shown, Number, Number }, { Number, Number, Optional(Number) })
 
+-- The column whose header is there, and whether it's where the arrow is.
+local function header_at(self, x, y)
+	--: is(self, Shown); is(x, Number); is(y, Number)
+	local m, seen = self.measures, self.seen
+	if self.is_rtl then x = self.w - x end
+	if y < 0 or y >= m.head or x < self.gutter or not seen or self.options.small then return nil, false end
+	for _, one in ipairs(seen.columns) do
+		local right = self.gutter + (one.x + one.w) * m.letter
+		-- Frozen columns come first, and are above the others.
+		if x < right and x >= self.gutter + one.x * m.letter then return one.index, one.w * m.letter > 4 * ARROW and x >= right - m.gap - ARROW - 4 and x < right - NEAR end
+	end
+	return nil, false
+end
+--: is_function(header_at, { Shown, Number, Number }, { Optional(Number), Boolean })
+
 local function stop_drag(self)
 	--: is(self, Shown)
 	local timer = self.dragging
@@ -919,6 +932,12 @@ local function point(self, p)
 			if p.count == 2 then grid:wide(edge, nil) else self.resizing = edge end
 			return true
 		end
+		local header, is_arrow = header_at(self, p.x, p.y)
+		if header and is_arrow then
+			local first, own = grid.order[1], grid.table.columns[header]
+			grid:sort(header, first and own and first.column == own.id and not first.is_descending and "down" or "up")
+			return true
+		end
 		if row > #grid.lines or row == 0 and column == 0 and p.count > 1 then return true end
 		local open = grid.o.open
 		if p.count == 2 and row > 0 and column > 0 and grid.can_change then
@@ -948,6 +967,11 @@ local function point(self, p)
 		local _, _, edge = under(self, p.x, p.y)
 		if (edge ~= nil) ~= self.is_near_edge then
 			self.is_near_edge = edge ~= nil
+			grid.changes:wrote("")
+		end
+		local header = header_at(self, p.x, p.y)
+		if header ~= self.sorts then
+			self.sorts = header
 			grid.changes:wrote("")
 		end
 	end
@@ -1005,26 +1029,42 @@ end
 --: is_function(cells_of, { Shown }, { controls.Cells })
 
 -- The selection in all clipboard formats. It's read once and immediately, because the cells can have changed when it's pasted.
+-- The cells that were cut last. There is only one clipboard.
+local cut_last, cuts = nil, 0 --: is(cut_last, Optional({ id = String, grid = grids.Grid }))
 local function offered_of(self, cut)
 	--: is(self, Shown); is(cut, Boolean)
-	local grid, values, waiting = self.grid, nil, {}
+	local grid, values, waiting, id, is_read = self.grid, nil, {}, nil, false
+	--: is(id, Optional(String))
 	--: is(values, Optional(results.Result(List(List(tables.Value))))); is(waiting, List(Function({}, {})))
 	if #grid.areas == 0 then return nil end
+	local before = cut_last
+	if before then before.grid:end_cut(before.id) end
+	cut_last = nil
+	if cut then
+		cuts = cuts + 1
+		-- Another instance of this program, or an earlier run, doesn't use the same one.
+		local new = grid.o.tools.now_ms() .. " " .. cuts
+		if grid:begin_cut(new) then id, cut_last = new, { id = new, grid = grid } end
+	end
 	grid:values(function(read)
 		values = read
-		if read.is == "done" then if cut then grid:empty("cutting") end
-		elseif read.is == "failed" then grid:tell_hint(read.why) else grid:tell_hint("Not copied.") end
+		if read.is == "done" then is_read = true elseif read.is == "failed" then grid:tell_hint(read.why) else grid:tell_hint("Not copied.") end
+		if not is_read then grid:end_cut(id) end
 		for _, go_on in ipairs(waiting) do go_on() end
 	end)
 	local types = { copied.OWN, "text/html" }
 	--: is(types, List(String))
 	local text = selections.text("")
 	for _, one in ipairs(text.types) do types[#types + 1] = one end
-	return { types = types, keeps = { copied.OWN, text.types[1] or "" }, write = function(type_, give)
+	return { types = types, keeps = { copied.OWN, text.types[1] or "" }, ended = id and function()
+		grid:end_cut(id)
+		local now = cut_last
+		if now and now.id == id then cut_last = nil end
+	end or nil, write = function(type_, give)
 		local function go_on()
 			local read = values
 			if not read or read.is ~= "done" then return give(nil) end
-			if type_ == copied.OWN then return give(copied.write(read.value)) elseif type_ == "text/html" then return give(copied.html(read.value)) end
+			if type_ == copied.OWN then return give(copied.write(read.value, id)) elseif type_ == "text/html" then return give(copied.html(read.value)) end
 			selections.text(grids.text_of_values(read.value)).write(type_, give)
 		end
 		if values then return go_on() end
@@ -1047,8 +1087,11 @@ function Shown:take(given)
 	--: is_function(as_text, {}, {})
 	if given.types[copied.OWN] then
 		return given.read(copied.OWN, function(text)
-			local rows = text and copied.read(text)
-			if rows then grid:paste_values(rows, nil) else as_text() end
+			local rows, id = nil, nil --: is(rows, Optional(List(List(tables.Value)))); is(id, Optional(String))
+			if text then rows, id = copied.read(text) end
+			local cut = cut_last
+			if rows and cut and cut.id == id and cut.grid.cut then grid:move_here(rows, cut.grid)
+			elseif rows then grid:paste_values(rows, nil) else as_text() end
 		end)
 	end
 	if not given.types["text/html"] then return as_text() end
@@ -1183,21 +1226,7 @@ local function make(self)
 	end
 	local cells = { kind = "group", key = "grid", is = not self.options.small and is or nil, arrange = WHOLE, clip = { border = 0, round = self.options.small and self.options.small.round or 0 }, children = inner }
 	--: is(cells, elements.Element)
-	if #grid.conditions == 0 then return { kind = "group", key = "table", arrange = WHOLE, children = { back, cells } } end
-	local chips = {}
-	--: is(chips, List(elements.Element))
-	for i, one in ipairs(grid.conditions) do
-		local text = grid:say(one)
-		chips[i] = { kind = "group", key = "condition " .. text, arrange = PADDED, clip = { border = 0, round = 0 }, is = behaviors.button({ name = "Remove filter: " .. text, press = function()
-			local rest = {}
-			--: is(rest, List(property.Condition))
-			for _, other in ipairs(grid.conditions) do if other ~= one then rest[#rest + 1] = other end end
-			grid:only(rest)
-		end }), children = { { kind = "drawing", w = 0, h = 0, draw = draw_chip, args = { colors.ink } }, { kind = "text", text = text .. "  ×", style = m.style, color = colors.ink } } }
-	end
-	local above = { kind = "group", key = "conditions", arrange = PADDED, clip = { border = 0, round = 0 }, children = { { kind = "group", arrange = SIDE_BY_SIDE, children = chips } } }
-	--: is(above, elements.Element)
-	return { kind = "group", key = "table", arrange = BELOW, children = { back, above, cells } }
+	return { kind = "group", key = "table", arrange = WHOLE, children = { back, cells } }
 end
 --: is_function(make, { Shown }, { elements.Element })
 

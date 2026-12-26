@@ -10,9 +10,12 @@
 --   own:choose(entries, so): the entries of these indices are chosen from now on, or not
 --   own:show(row): selects a row of the list, by its key
 --   own:replace(set, left_out): the same proposal for texts that have changed, as edit_set.moved returns it
+--   own:add(texts, entries): more of them, after those that are there, which stay as they are. In the entries, 1 is the first of all texts of the set. They're chosen
+--   own:changed(): the replacements or labels of entries of own.set were changed, and nothing else
 --   own:status() -> such as "3 of 5 changes in 2 files"; own:trouble() -> why what is chosen can't be applied, or nil
 --   own:main(), own:side() -> for things.Page; own:side(row_look): row_look: of the rows of the list (things.Table); nil if there are no edits, as a page has nothing beside a main that is only a line
 --   own:close()
+--   edit_review.line(content, from, to, replacement) -> how the line with these bytes is called if they become that
 -- The page's look needs a rule "box", since without one a checkbox that isn't checked shows nothing.
 local changes = require("things.changes")
 local choices = require("ui.choice")
@@ -29,8 +32,8 @@ local things = require("ui.things")
 
 local M = {}
 
--- How much of a line is shown in the list, in bytes.
-local MOST = 200
+-- How much of a line is shown in the list, and how much of it before the edit, in bytes.
+local MOST, MOST_BEFORE = 200, 60
 
 --: Options = { set = edit_set.EditSet, now_ms = Function({}, { Number }), kept = keeping.Kept, name = Function({ String }, { String }), colors = Function({ Number, Function({}, { String }) }, { Optional(colorers.Colored) }), code = Function({ Number }, { Optional(fields.Code) }) }
 -- text: its index. at, count: which one it is of how many on its level. entry: nil for the row of the text itself. part: the first one of the entry in that text.
@@ -202,14 +205,28 @@ function Review:chosen()
 	return self.picked
 end
 
+-- What is before and after these bytes in their line. Of a long line, only so much before that they can be seen.
 local function line_around(content, from, to)
 	--: is(content, String); is(from, Number); is(to, Number)
 	local start = from
 	while start > 0 and from - start < MOST and content:byte(start) ~= 10 do start = start - 1 end
-	local finish = content:find("\n", to + 1, true) or #content + 1
-	return content:sub(start + 1, from), content:sub(to + 1, math.min(finish - 1, to + MOST))
+	local finish, before = content:find("\n", to + 1, true) or #content + 1, content:sub(start + 1, from):gsub("^%s+", "")
+	if #before > MOST_BEFORE then
+		before = before:sub(-MOST_BEFORE):gsub("^[\128-\191]+", "")
+		-- From the beginning of a word, if there is one.
+		before = "…" .. (before:match("%s(%S.*)$") or before)
+	end
+	return before, content:sub(to + 1, math.min(finish - 1, to + MOST))
 end
 --: is_function(line_around, { String, Number, Number }, { String, String })
+local function line_of(content, from, to, replacement)
+	--: is(content, String); is(from, Number); is(to, Number); is(replacement, String)
+	local before, after = line_around(content, from, to)
+	local line = (before .. replacement .. after):gsub("^%s+", ""):gsub("[\r\n].*$", " …")
+	if #line > MOST then line = line:sub(1, MOST):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
+	return line
+end
+--: is_function(line_of, { String, Number, Number, String }, { String })
 
 -- What a row is called: the text, what the entry says about itself, or the line as it would become.
 function Review:label(key)
@@ -220,10 +237,8 @@ function Review:label(key)
 	local entry, part = row.entry and self.set.entries[row.entry], row.part
 	if not entry or not part then return self.o.name(text.address) end
 	if entry.label then return entry.label end
-	local before, after = line_around(text.content, part.from_byte, part.to_byte)
-	local line = (before .. part.replacement .. after):gsub("^%s+", ""):gsub("[\r\n].*$", " …")
+	local line = line_of(text.content, part.from_byte, part.to_byte, part.replacement)
 	if line == "" then line = "Delete “" .. text.content:sub(part.from_byte + 1, math.min(part.to_byte, part.from_byte + MOST)):gsub("^%s+", ""):gsub("[\r\n].*$", "") .. "”" end
-	if #line > MOST then line = line:sub(1, MOST):gsub("[\192-\255][\128-\191]*$", "") .. "…" end
 	return line
 end
 --: is_function(Review.label, { Review, String }, { String })
@@ -275,6 +290,27 @@ function Review:preview(key)
 	end
 	field:touched()
 	self.noted:wrote("shown")
+end
+
+function Review:add(texts, entries)
+	--: is(texts, List(edit_set.EditedText)); is(entries, List(edit_set.EditEntry))
+	local set = self.set
+	for _, one in ipairs(texts) do set.texts[#set.texts + 1] = one end
+	for _, one in ipairs(entries) do
+		set.entries[#set.entries + 1] = one
+		self.picked[#set.entries] = true
+	end
+	index_rows(self)
+	self.noted:wrote("rows")
+	self.noted:wrote("chosen")
+	if not self.field then self:show(self.keys[2] or self.keys[1]) end
+end
+--: is_function(Review.add, { Review, List(edit_set.EditedText), List(edit_set.EditEntry) }, {})
+
+function Review:changed()
+	self:preview(nil)
+	self.noted:wrote("rows")
+	self.noted:wrote("chosen")
 end
 
 function Review:replace(set, left_out)
@@ -349,6 +385,6 @@ function Review:close()
 	self.field = nil
 end
 
-M.Review = Review
+M.Review, M.line = Review, line_of
 
 return M

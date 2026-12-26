@@ -1,12 +1,13 @@
 -- Colors by tree-sitter (https://tree-sitter.github.io) and a grammar for each language, as a writing.colorer. Each text that is open has a process of its own, to which the kernel refuses nearly everything
 -- (locked.process): a grammar is a program in C, and how long it takes depends on what is in the text. Typing never waits for it.
 --
---   tree_colors(options) -> a Colorer. options: { files, memory, root, start, wake, now_ms, log }: as linux.system has them; languages() -> those that there are by now (writing.languages)
+--   tree_colors(options) -> a Colorer. options: { files, memory, root, start, wake, now_ms, log }: as linux.system has them; languages() -> those that there are by now (writing.languages); places (optional): writing.unpacking's, where grammars can't be loaded from where they are
 local colorers = require("writing.colorer")
 local languages = require("writing.languages")
 local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
 local processes = require("locked.process")
+local unpacking = require("writing.unpacking")
 
 -- What a process may have: addresses, and shared memory, which its text goes through.
 local LIMITS = { memory = 2 ^ 32, file = 2 ^ 28 }
@@ -20,7 +21,7 @@ local REST_MS, LONGEST_REST_MS = 2000, 60000
 -- As in writing.tree_colors_work.
 local MOST, MOST_MISSING = 60000, 1024
 
---: Options = { files = on_disk.Files, memory = memories.Memory, root = String, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), languages = Function({}, { List(languages.Language) }), log = Function({ String }, {}) }
+--: Options = { places = Optional(unpacking.Places), files = on_disk.Files, memory = memories.Memory, root = String, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), languages = Function({}, { List(languages.Language) }), log = Function({ String }, {}) }
 -- One process, and what is under way with it. edits: those it doesn't know yet, since it was given the text.
 --: Run = { process = processes.Process, film = on_disk.File, titles = List(String), taken = Map(String, Boolean), names = Map(Number, List(String)), edits = List(colorers.Edit), is_busy = Boolean, is_over = Boolean }
 --: Asked = { from_byte = Number, to_byte = Number, told = colorers.Told, is_new = Boolean }
@@ -36,8 +37,8 @@ return function(o)
 	local function can_be_used(language) return language.grammar ~= nil and o.files.kind(language.grammar.file) == "file" end
 	--: is_function(can_be_used, { languages.Language }, { Boolean })
 
-	-- What the process gets as its file: the language of the text first, then all that can be in it. more: names of further ones; around: what the text is in besides, or nil.
-	local function file_of(language, more, around)
+	-- The language of the text first, then all that can be in it. more: names of further ones; around: what the text is in besides, or nil.
+	local function wanted_of(language, more, around)
 		--: is(language, languages.Language); is(more, List(String)); is(around, Optional(String))
 		local all, wanted, taken, at = o.languages(), { language }, { [language.name] = true }, 1
 		--: is(wanted, List(languages.Language)); is(taken, Map(String, Boolean))
@@ -55,6 +56,13 @@ return function(o)
 			if grammar then take(grammar.within) end
 			at = at + 1
 		end
+		return wanted, taken
+	end
+	--: is_function(wanted_of, { languages.Language, List(String), Optional(String) }, { List(languages.Language), Map(String, Boolean) })
+
+	-- What the process gets as its file. where: its libraries, by the files of the languages; one that isn't in it stays as it is.
+	local function file_of(wanted, where, around)
+		--: is(wanted, List(languages.Language)); is(where, Map(String, String)); is(around, Optional(String))
 		local lines, queries, titles = {}, {}, {}
 		--: is(lines, List(String)); is(queries, List(String)); is(titles, List(String))
 		for _, one in ipairs(wanted) do
@@ -66,16 +74,16 @@ return function(o)
 				local inner, marks = o.files.read_file(grammar.inner) or "", table.concat(parts, "\n")
 				local names = " " .. one.name .. " " .. table.concat(one.also, " "):lower() .. " " .. (one.name == around and "around " or "")
 				titles[#titles + 1] = one.label
-				for _, line in ipairs({ grammar.file, grammar.symbol, grammar.is_shipped and "1" or "0", grammar.first_wins and "1" or "0", names, tostring(#marks), tostring(#inner) }) do
+				for _, line in ipairs({ where[grammar.file] or grammar.file, grammar.symbol, grammar.is_shipped and "1" or "0", grammar.first_wins and "1" or "0", names, tostring(#marks), tostring(#inner) }) do
 					lines[#lines + 1] = (line:gsub("\n", " "))
 				end
 				queries[#queries + 1] = marks .. inner
 			end
 		end
 		local first = table.concat(lines, "\n") .. "\n"
-		return o.files.in_memory("languages", ("%d %d\n"):format(#titles, #first) .. first .. table.concat(queries)), titles, taken
+		return o.files.in_memory("languages", ("%d %d\n"):format(#titles, #first) .. first .. table.concat(queries)), titles
 	end
-	--: is_function(file_of, { languages.Language, List(String), Optional(String) }, { Optional(on_disk.File), List(String), Map(String, Boolean) })
+	--: is_function(file_of, { List(languages.Language), Map(String, String), Optional(String) }, { Optional(on_disk.File), List(String) })
 
 	local function open(name, read, around)
 		--: is(name, String); is(read, Function({}, { String })); is(around, Optional(String))
@@ -221,11 +229,13 @@ return function(o)
 		end
 		--: is_function(ask_names, { Run, String, Number }, {})
 
-		function begin()
+		local is_unpacking = false
+		local function start(wanted, taken, where)
+			--: is(wanted, List(languages.Language)); is(taken, Map(String, Boolean)); is(where, Map(String, String))
 			local text = read()
 			-- It may become shorter.
 			if #text > LONGEST then return give_up(nil) end
-			local film, titles, taken = file_of(language, more, around)
+			local film, titles = file_of(wanted, where, around)
 			if not film then return give_up("no room for the languages") end
 			local process, why = o.start({ directory = o.root .. "/lua/", module = "writing/tree_colors_work", libraries = { "colors" }, film = film, limits = LIMITS, start_ms = START_MS })
 			if not process then
@@ -237,10 +247,23 @@ return function(o)
 			run = now
 			ask_names(now, text, 1)
 		end
+		--: is_function(start, { List(languages.Language), Map(String, Boolean), Map(String, String) }, {})
+		function begin()
+			local places = o.places
+			local wanted, taken = wanted_of(language, more, around)
+			if not places then return start(wanted, taken, {}) end
+			local files = {} --: is(files, List(String))
+			for _, one in ipairs(wanted) do if one.grammar then files[#files + 1] = one.grammar.file end end
+			is_unpacking = true
+			places(files, function(where)
+				is_unpacking = false
+				if not is_closed then start(wanted, taken, where) end
+			end)
+		end
 		--: is_function(begin, {}, {})
 		local function try_again()
 			is_waiting = false
-			if not run and not is_closed then begin() end
+			if not run and not is_closed and not is_unpacking then begin() end
 		end
 		--: is_function(try_again, {}, {})
 
