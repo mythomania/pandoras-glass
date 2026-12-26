@@ -1,17 +1,18 @@
--- What all archives have in common, whatever their format: a Folder of what is in a File, and that each change writes the File anew. For formats that hold files with paths.
+-- The part that all archive formats share: presents a File as a Folder. Every change writes a new File. For formats that store files with paths.
 --
---   archive({ tools, codec }) -> a Format of lua/files/inside.lua. codec: what is different in each format:
+--   archive({ tools, codec }) -> a Format of lua/files/inside.lua. The codec implements one format:
 --     name, recognize: as in the Format
---     list(steps, file, fail, next_): next_(listing), all at once. Item: path: as it's written there; what leads out isn't shown. file_id: the same for those that are one file.
---       items: in the order in which somebody who unpacks it would find them
+--     list(steps, file, fail, next_): next_(listing), with everything at once. Item: path: as stored; items that lead outside aren't shown. file_id: equal for entries that are the
+--       same file. items: in the order of unpacking
 --     content(file, item) -> read_part as in a File, and unpacks_before_bytes
---     write(steps, job, fail, next_): nil for formats that can't be written. next_(writer): how the job is done. kept: the items that stay, with a new path or is_program, if they get one;
---       new: what is added, with its content if that's there as a whole. Else writer.piece(text) gets it piece by piece, and gives what is to be written
---       before: all until the new content; after(): all behind it. A Segment is a part of the file as it was, or a text. size_bytes: of all, if that's known before
---     needs_size: whether the size of what is added has to be known first. takes_pieces: false if all of it has to be known before anything is written. has_links, has_programs, has_same_files: what can be added
+--     write(steps, job, fail, next_): nil if the format can't be written. next_(writer). job.kept: the items that stay, with a new path or is_program if those change. job.new: the added
+--       item, with its content if that's available as a whole. Otherwise the content goes through writer.piece(text), which returns what to write
+--       before: everything up to the new content; after(): everything behind it. A Segment is a range of the old file, or a text. size_bytes: the total size, if known in advance
+--     needs_size: the size of new content must be known first. takes_pieces: false if the whole content must be known before anything is written. has_links, has_programs, has_same_files:
+--       what can be added
 --
--- A File that others replace fails as it does by itself. What was told stays valid through changes that are made here.
--- A Writing into an archive doesn't make others wait. If something else was changed until it's finished, that fails, as it would undo the other.
+-- Everything fails if others have replaced the File. Returned objects stay valid through changes made here.
+-- A Writing into an archive doesn't block other changes. It fails at the end if there were any, because it would undo them.
 local files = require("files.file")
 local folders = require("folders.folder")
 local insides = require("files.inside")
@@ -33,13 +34,13 @@ local M = {}
 --: Writer = { before = List(Segment), piece = Function({ String }, { String }), after = Function({}, { List(Segment) }), size_bytes = Optional(Number) }
 --: Codec = { name = String, needs_size = Boolean, takes_pieces = Boolean, has_links = Boolean, has_programs = Boolean, has_same_files = Boolean, recognize = Function({ files.File, results.Told(Boolean) }, { Running }), list = Function({ results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Listing }, {}) }, {}), content = Function({ files.File, Item }, { Content }), write = Optional(Function({ results.ProgressingSteps, Job, Function({ results.Trouble }, {}), Function({ Writer }, {}) }, {})) }
 --: Options = { tools = results.Tools, codec = Codec }
--- A Writing before it's known what it tells at the end
+-- A Writing whose result type isn't fixed yet
 --: Raw = { write = Function({ String, results.Told(Nothing) }, { Running }), finish = Function({ Function({ results.Trouble }, {}), Function({}, {}) }, { Running }), give_up = Function({ results.Told(Nothing) }, { Running }) }
--- What is there by its clean path. places: how many items are the file with this id
+-- The current content by clean path. places: the paths of each file_id
 --: Latest = { version = Number }
 --: State = { file = files.File, listing = Listing, found = Map(String, Item), is_folder = Set(String), names = Map(String, List(String)), places = Map(String, List(String)), problems = List(String) }
 
--- Bytes that are read or written at once.
+-- Bytes per read or write.
 local PIECE = 4 * 2 ^ 20
 M.MOST_ITEMS = 2 ^ 20
 
@@ -54,7 +55,7 @@ function M.part(from_byte, count_bytes)
 end
 --: is_function(M.part, { Number, Number }, { Segment })
 
--- A path without what makes no difference: "" for the archive itself, or nil and why nothing here can be there.
+-- Normalizes a path: "" for the archive itself, or nil and why it can't be represented.
 function M.clean(path)
 	--: is(path, String)
 	if path:sub(1, 1) == "/" then return nil, "leads out of the archive" end
@@ -108,7 +109,7 @@ local function state_of(file, listing)
 		elseif item.is == "folder" then add_folder(path)
 		elseif path == "" then problems[#problems + 1] = "something in it has no name"
 		else
-			-- The last is what is there after unpacking one after the other.
+			-- The last one counts, as when unpacking in order.
 			if found[path] then problems[#problems + 1] = path .. " is there more than once; this is the last" end
 			found[path] = item
 			add_folder(above(path))
@@ -135,7 +136,7 @@ local function state_of(file, listing)
 end
 --: is_function(state_of, { files.File, Listing }, { State })
 
--- Hands over all of it, a piece at a time.
+-- Passes on all segments, one piece at a time.
 local function pour(steps, file, segments, total, take, fail, next_)
 	--: is(steps, results.ProgressingSteps)
 	--: is(file, files.File)
@@ -144,7 +145,7 @@ local function pour(steps, file, segments, total, take, fail, next_)
 	--: is(take, Function({ String, results.Told(Nothing) }, { Running }))
 	--: is(fail, Function({ results.Trouble }, {}))
 	--: is(next_, Function({}, {}))
-	-- Those that follow each other are read at once, and short ones go together.
+	-- Adjacent segments are read together, and short ones are combined.
 	local merged = {}
 	--: is(merged, List(Segment))
 	for _, one in ipairs(segments) do
@@ -221,7 +222,7 @@ local function look_inside(options, archive_file, listing)
 	for _, one in ipairs(archive_file.loses_if_changed) do loses[#loses + 1] = one end
 	for _, one in ipairs(listing.loses_if_changed) do loses[#loses + 1] = one end
 
-	-- One change after the other: they all replace the same file.
+	-- Changes run one at a time, because they all replace the same file.
 	local queue, is_busy = {}, false
 	--: is(queue, List(Function({ Function({}, {}) }, {})))
 	local function work()
@@ -235,7 +236,7 @@ local function look_inside(options, archive_file, listing)
 		end)
 	end
 
-	-- When something new came to a path: the how manieth change that was. The archive itself says nothing by which two files of the same size could be told apart.
+	-- The number of the change that last put something at a path. The archive itself has nothing that distinguishes two files of the same size.
 	local came_at, changes = {}, 0
 	--: is(came_at, Map(String, Number))
 	local function came(path)
@@ -243,13 +244,13 @@ local function look_inside(options, archive_file, listing)
 		changes = changes + 1
 		came_at[path] = changes
 	end
-	-- The archive as it was at first is part of it, as the counting begins anew when somebody looks into it again.
+	-- Includes the original version of the archive, because the numbers start again whenever the archive is opened.
 	local at_first = archive_file.version or ("%.0f %.9f"):format(archive_file.size_bytes or 0, archive_file.changed_at_unix_seconds or 0)
 	local function told_by(version)
 		--: is(version, Number)
 		return ("%s %.0f"):format(at_first, version)
 	end
-	-- What has this path, if it's still what was told.
+	-- The item at this path, if it's still the one that was returned.
 	local function still(path, version)
 		--: is(path, String)
 		--: is(version, Number)
@@ -258,7 +259,7 @@ local function look_inside(options, archive_file, listing)
 		return nil, name_of(path) .. " was changed since"
 	end
 	--: is_function(still, { String, Number }, { Optional(Item), Optional(String) })
-	-- Why it isn't the folder that was told. version: nil for the outermost, which there is always
+	-- Why this isn't the folder that was returned, or nil. version: nil for the outermost, which always exists
 	local function problem_of_folder(path, version)
 		--: is(path, String)
 		--: is(version, Optional(Number))
@@ -268,11 +269,10 @@ local function look_inside(options, archive_file, listing)
 		return nil
 	end
 	--: is_function(problem_of_folder, { String, Optional(Number) }, { Optional(String) })
-	-- By which each that was given out is known again. None for the outermost.
+	-- The versions of all returned objects, to recognize them. The outermost folder has none.
 	local folder_versions = weak_map() --: is(folder_versions, Map(folders.Folder, Number))
 	local file_versions = weak_map() --: is(file_versions, Map(files.File, Number))
 
-	-- After the file was replaced by `new`.
 	local function take_over(steps, new, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(new, files.File)
@@ -323,7 +323,7 @@ local function look_inside(options, archive_file, listing)
 		for _, one in ipairs(more) do all[#all + 1] = one end
 		return all
 	end
-	-- edit() -> the items that stay and what is new, or nil and why it can't be done. next_: once the archive has it
+	-- edit() -> the items that stay and the new one, or nil and why it isn't possible. next_: called once the archive is replaced
 	local function change(edit, told, next_)
 		--: is(edit, Function({}, { Optional(List(Kept)), Optional(New), Optional(String) }))
 		--: is(told, Function({ results.Trouble }, {}))
@@ -363,7 +363,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(path, String)
 		return now.found[path] ~= nil or now.is_folder[path] ~= nil
 	end
-	-- Why nothing can be put there, or nil. path, version: of a folder
+	-- Why nothing can be added there, or nil. path, version: of a folder
 	local function problem_of(path, version, name)
 		--: is(path, String); is(version, Optional(Number)); is(name, String)
 		local full = path == "" and name or path .. "/" .. name
@@ -383,7 +383,7 @@ local function look_inside(options, archive_file, listing)
 		local steps, before, in_pieces = results.steps_with_progress(), now, now.file.replace_in_pieces
 		local kept, why = begin()
 		if codec.needs_size and not new.size_bytes then why = "how large it will be has to be known first in this kind of archive" end
-		-- Nothing that is told may come before this has returned, and a codec may be done at once.
+		-- Results must come after this function has returned, but a codec may call back immediately.
 		tools.wake(function()
 			if why or not kept or not write or not in_pieces then return fail_told(results.failed(why or "it can't be written in pieces")) end
 			write(steps, { file = before.file, listing = before.listing, kept = kept, new = new }, fail_told, function(writer)
@@ -450,7 +450,7 @@ local function look_inside(options, archive_file, listing)
 	end
 	--: is_function(writing_into, { Function({}, { Optional(List(Kept)), Optional(String) }), New, Function({ results.Trouble }, {}), Function({ Raw }, {}) }, { Running })
 
-	-- What is there by now, of which a moment ago it was known that it is.
+	-- Only for paths that were just checked to be files.
 	local function placed_there(path)
 		--: is(path, String)
 		return own.placed(path, assert((now.found[path])))
@@ -481,12 +481,12 @@ local function look_inside(options, archive_file, listing)
 	end
 	--: is_function(without, { String, Latest }, { Function({}, { Optional(List(Kept)), Optional(String) }) })
 
-	-- latest: what the PlacedFile goes by, which has to know what was made of its file here.
+	-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
 	function own.file(path, item, latest)
 		--: is(path, String)
 		--: is(item, Item)
 		--: is(latest, Latest)
-		-- What it's read with belongs to the file as it was then.
+		-- Reading uses the archive as it was at this time.
 		local state, content, version = now, codec.content(now.file, item), latest.version
 		local kept_without = without(path, { version = version })
 		local function read_part(range, told)
@@ -557,7 +557,7 @@ local function look_inside(options, archive_file, listing)
 	end
 	--: is_function(removing, { String, Latest }, { Optional(Function({ results.Told(Nothing) }, { Running })) })
 
-	-- is_folder: it goes with all that is in it. version: of what was told. to_version: of the folder that it's put into, or nil if that's the outermost or whichever it's in
+	-- is_folder: includes its content. version: of the returned object. to_version: of the target folder; nil if that's the outermost, or for renaming in place
 	local function rename(path, is_folder, version, to_folder, to_version, to_name, told, next_)
 		--: is(path, String)
 		--: is(is_folder, Boolean)
@@ -670,7 +670,7 @@ local function look_inside(options, archive_file, listing)
 			return { is = "other", told_by = told_by(came_at[one] or 0), name = name, remove = removing(one, { version = came_at[one] or 0 }) }
 		end
 		--: is_function(entry, { String }, { folders.Entry })
-		-- next_: once it's sure that the archive is as it was read.
+		-- next_: called once it's certain that the archive is unchanged.
 		local function looking(told, next_)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(next_, Function({}, {}))
@@ -679,7 +679,7 @@ local function look_inside(options, archive_file, listing)
 				if steps.is_stopped() then return told({ is = "stopped" }) end
 				local problem = problem_of_folder(path, version)
 				if problem then return told(results.failed(problem)) end
-				-- Somebody else can have changed it. Whoever reads would hear of that.
+				-- Reading a byte fails if others have changed the file.
 				steps.now(now.file.read_part({ from_byte = 0, count_bytes = 1 }, function(first)
 					if first.is ~= "done" then return told(first) end
 					next_()
@@ -701,7 +701,7 @@ local function look_inside(options, archive_file, listing)
 				told(results.done(is_there and entry(name) or nil))
 			end)
 		end } --: is(folder, folders.Folder)
-		-- Nothing is put where something is, or into a folder that is gone.
+		-- Checks that the name is free and the folder still exists.
 		local function free(name)
 			--: is(name, String)
 			local problem = folders.problem_of_name(name) or problem_of(path, version, name)
@@ -719,7 +719,7 @@ local function look_inside(options, archive_file, listing)
 			end, told, next_)
 		end
 		--: is_function(add, { New, Function({ results.Trouble }, {}), Function({}, {}) }, { Running })
-		-- A name with "/" in it would be another path.
+		-- A name containing "/" would be a different path.
 		local function checked(name, told, next_)
 			--: is(name, String)
 			--: is(told, Function({ results.Trouble }, {}))

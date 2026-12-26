@@ -1,9 +1,9 @@
--- Which disks stay: a person can say of any that it does, although it could be taken away, such as a USB disk that is always plugged in. Then what is known about its files may be kept
--- elsewhere, as for those of a disk inside of the computer. It says nothing about encryption.
+-- Removable disks that the user has declared permanent, such as a USB disk that is always connected. Data about their files may then be stored elsewhere, as for internal disks. Says nothing
+-- about encryption.
 --
---   staying.new({ read, replace }) -> a Staying. read() -> what was written last, or nil. replace(text) -> nil, or why it can't be written
---   Staying: has(disk). disk: as finding.indexed's Place has it, which is the same wherever it's plugged in. list() -> a list of { disk, name }, also of those that aren't there now
---     set(disk, name): it stays; name: what the person knows it by. take_back(disk): whoever keeps something that came from it removes that, and learns of it from changes: the key is the disk.
+--   staying.new({ read, replace }) -> a Staying. read() -> the last written text, or nil. replace(text) -> nil, or why it can't be written
+--   Staying: has(disk). disk: as in finding.indexed's Place, independent of where it's connected. list() -> a list of { disk, name }, including disks that aren't connected
+--     set(disk, name): declares it permanent; name: for the user. take_back(disk): stored data about its files must then be removed; `changes` reports it, with the disk as the key.
 --     Both return nil, or why it can't be written; then nothing has changed
 local changes = require("things.changes")
 
@@ -18,7 +18,7 @@ function M.new(o)
 	local known, noted = {}, changes.new()
 	--: is(known, List(Known))
 	for disk, name in (o.read() or ""):gmatch("([^\t\n]+)\t([^\n]*)\n") do known[#known + 1] = { disk = disk, name = name } end
-	-- With this one as it's to be now, or without it.
+	-- one: the new entry for this disk, or nil to remove it.
 	local function write(disk, one)
 		--: is(disk, String)
 		--: is(one, Optional(Known))
