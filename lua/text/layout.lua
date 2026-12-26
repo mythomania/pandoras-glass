@@ -403,7 +403,7 @@ local function new_para(text, style, from, begun, emphasis)
 		text = text, style = style, cps = cps, offs = offs, n = #cps, cls = cls, brk = linebreak.breaks(cps), gb = gb,
 		wb = nil, segs = nil, bidi = levels, rtl = levels.level % 2 == 1, item_at = item_at, adv = adv, unsafe = unsafe,
 		pieces = pieces, origin = origin, lines = nil, laid_width = nil, line_at = nil, height = 0, intrinsic = nil,
-		minimum = nil, index = 0, start = 0, top = 0, emphasis = emphasized, is_continued = begun ~= nil,
+		minimum = nil, index = 0, start = 0, top = 0, above = 0, skipped = 0, emphasis = emphasized, is_continued = begun ~= nil,
 		indent = style.hangs and (begun and begun.indent or not begun and indent_of(text, style)) or 0, has_tabs = text:find("\t", 1, true) ~= nil,
 	}, Para)
 	-- Scripts are resolved within each run of one level, so a Common
@@ -857,6 +857,7 @@ function Layout:assemble()
 	--: is(lines, List(Line))
 	local offset, top, widest = self.from_byte, self.from_y, 0
 	for i, p in ipairs(self.pars) do
+		offset, top = offset + p.skipped, top + p.above
 		p.index, p.start, p.top = i, offset, top
 		for _, line in ipairs(p:layout(self.max_width)) do
 			line.start, line.finish, line.content_end = offset + line.rstart, offset + line.rfinish, offset + line.rend
