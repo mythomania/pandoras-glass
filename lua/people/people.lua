@@ -2,7 +2,7 @@
 --
 --   AddressBookAccount: list_address_books(told), add_address_book(name, told)
 --   AddressBook:
---     list_people(told): by name. search(words, told): those that have all the words in a name, an address, a number, the organization or the notes
+--     list_people(told): by name.
 --     add_person(person, told): the Person as they are then. nil where one can only read
 --     follow_changes(follower): from now on, wherever it was done
 --   Person: as they were when they were told
@@ -12,7 +12,11 @@
 --     change(changes, told), remove(told): fail if somebody else has changed them since
 --   PersonChanges: nil: stays as it is. A text is taken away with "", and a list is all that there is then. is_without_birthday, is_without_picture: takes that away
 --   A book that can't keep something of a NewPerson fails, and adds nothing.
-local has_words = require("finding.words")
+--
+--   people.properties_of(person), people.findable(book) -> for finding: "title": the name. "nickname", "organization", "position", "mail_address", "phone_number": also with
+--     nothing but its digits, "postal_address", "link", "note". "tag": the labels
+local finding = require("finding.finding")
+local property = require("finding.property")
 local results = require("results")
 
 local M
@@ -32,7 +36,7 @@ local M
 --: PersonChanged = { is = "changed", person = Person }
 --: PersonRemoved = { is = "removed", person = Person }
 --: PersonHappening = OneOf(PersonAdded, PersonChanged, PersonRemoved)
---: AddressBook = { name = String, list_people = Function({ results.Told(results.Part(Person)) }, { Running }), search = Function({ String, results.Told(results.Part(Person)) }, { Running }), add_person = Optional(Function({ NewPerson, results.Told(Person) }, { Running })), follow_changes = Optional(Function({ results.Follower(PersonHappening) }, { Running })), remove_with_all_people = Optional(Function({ results.Told(Nothing) }, { Running })) }
+--: AddressBook = { name = String, list_people = Function({ results.Told(results.Part(Person)) }, { Running }), add_person = Optional(Function({ NewPerson, results.Told(Person) }, { Running })), follow_changes = Optional(Function({ results.Follower(PersonHappening) }, { Running })), remove_with_all_people = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: AddressBookAccount = { list_address_books = Function({ results.Told(List(AddressBook)) }, { Running }), add_address_book = Optional(Function({ String, results.Told(AddressBook) }, { Running })) }
 
 -- Who only has a name.
@@ -42,19 +46,35 @@ function M.new(name)
 end
 --: is_function(M.new, { String }, { NewPerson })
 
--- For impls that have to look themselves.
-function M.has_words(person, words)
+function M.properties_of(person)
 	--: is(person, Person)
-	--: is(words, String)
-	local all = { person.name, person.organization, person.position, person.notes }
-	--: is(all, List(String))
-	for _, one in ipairs(person.nicknames) do all[#all + 1] = one end
-	for _, one in ipairs(person.labels) do all[#all + 1] = one end
-	for _, one in ipairs(person.mail_addresses) do all[#all + 1] = one.address end
-	for _, one in ipairs(person.phone_numbers) do all[#all + 1] = one.number .. " " .. one.number:gsub("[^%d+]", "") end
-	for _, one in ipairs(person.postal_addresses) do all[#all + 1] = table.concat({ one.street, one.postal_code, one.city, one.region, one.country }, " ") end
-	return has_words(table.concat(all, "\n"), words)
+	local all = { property.title(person.name) }
+	--: is(all, List(property.Property))
+	local function add(kind, text)
+		--: is(kind, String); is(text, String)
+		if text ~= "" then all[#all + 1] = { is = "text", name = kind, text = text } end
+	end
+	add("organization", person.organization)
+	add("position", person.position)
+	add(property.names.note, person.notes)
+	for _, one in ipairs(person.nicknames) do add("nickname", one) end
+	for _, one in ipairs(person.labels) do add(property.names.tag, one) end
+	for _, one in ipairs(person.links) do add("link", one) end
+	for _, one in ipairs(person.mail_addresses) do add("mail_address", one.address) end
+	for _, one in ipairs(person.phone_numbers) do
+		local digits = one.number:gsub("[^%d+]", "")
+		add("phone_number", one.number)
+		if digits ~= one.number then add("phone_number", digits) end
+	end
+	for _, one in ipairs(person.postal_addresses) do add("postal_address", table.concat({ one.street, one.postal_code, one.city, one.region, one.country }, " ")) end
+	return all
 end
---: is_function(M.has_words, { Person, String }, { Boolean })
+--: is_function(M.properties_of, { Person }, { List(property.Property) })
+
+function M.findable(book)
+	--: is(book, AddressBook)
+	return finding.by_looking(book.list_people, M.properties_of)
+end
+--: is_function(M.findable, { AddressBook }, { finding.Findable(Person) })
 
 return M

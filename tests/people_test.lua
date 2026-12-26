@@ -19,7 +19,7 @@ for name, make in pairs(exchanged.places) do
 	end
 end
 local function list(world, own, words)
-	local part = world.value(function(told) if words then return own.book.search(words, told) end return own.book.list_people(told) end)
+	local part = world.value(function(told) if words then return people.findable(own.book).find({ words = words, conditions = {} }, told) end return own.book.list_people(told) end)
 	eq(part.list_more, nil)
 	return part.items
 end

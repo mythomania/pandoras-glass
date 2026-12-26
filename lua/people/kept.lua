@@ -284,8 +284,7 @@ function M.address_book(options)
 	local function look(told) return cards.list({ component = "VCARD",
  from_unix_seconds = nil, before_unix_seconds = nil }, told) end
 	--: is_function(look, { results.Told(List(card.Card)) }, { Running })
-	local function list(words, told)
-		--: is(words, Optional(String))
+	local function list(told)
 		--: is(told, results.Told(results.Part(Person)))
 		return look(function(listed)
 			if listed.is ~= "done" then return told(listed) end
@@ -293,15 +292,15 @@ function M.address_book(options)
 			--: is(all, List(Person))
 			for _, one in ipairs(listed.value) do
 				local person = make(one)
-				if person and (not words or people.has_words(person, words)) then all[#all + 1] = person end
+				if person then all[#all + 1] = person end
 			end
 			table.sort(all, function(a, b) return a.name:lower() < b.name:lower() end)
 			told(results.part(all, nil))
 		end)
 	end
-	--: is_function(list, { Optional(String), results.Told(results.Part(Person)) }, { Running })
+	--: is_function(list, { results.Told(results.Part(Person)) }, { Running })
 	local add = cards.add
-	return { name = options.name, list_people = function(told) return list(nil, told) end, search = list, add_person = add and function(person, told)
+	return { name = options.name, list_people = list, add_person = add and function(person, told)
 		local uid, own = hash.hex(tools.random(16)), {}
 		--: is(own, Component)
 		fields.put(own, "VERSION", fields.property("3.0", nil))

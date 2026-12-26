@@ -13,8 +13,13 @@
 --   TaskChanges: nil: stays as it is. A text is taken away with "". is_without_due, is_without_priority: takes that away
 --   NewTask: comes_back_after: so long after it was due
 --   A list that can't keep something of a NewTask fails, and adds nothing.
+--
+--   task.properties_of(task, unix_of), task.findable(list, unix_of) -> for finding, also what is part of another one: "title", "note". "tag": the labels. "priority": "high",
+--     "normal" or "low". "due_at": of a day, when it ends; unix_of: of a Clock wherever one is. "done_at". "is_done"
 
 local days = require("times.days")
+local finding = require("finding.finding")
+local property = require("finding.property")
 local results = require("results")
 
 local M = {}
@@ -43,5 +48,49 @@ function M.new(title)
 	return { title = title, notes = "", due = nil, priority = nil, labels = {}, comes_back_after = nil }
 end
 --: is_function(M.new, { String }, { NewTask })
+
+function M.properties_of(task, unix_of)
+	--: is(task, Task)
+	--: is(unix_of, Function({ Number }, { Number }))
+	local all = { property.title(task.title), { is = "yes or no", name = "is_done", is_so = task.is_done } }
+	--: is(all, List(property.Property))
+	local due, priority, done_at = task.due, task.priority, task.done_at_unix_seconds
+	if task.notes ~= "" then all[#all + 1] = property.note(task.notes) end
+	for _, one in ipairs(task.labels) do all[#all + 1] = property.tag(one) end
+	if priority then all[#all + 1] = { is = "text", name = "priority", text = priority } end
+	if done_at then all[#all + 1] = { is = "time", name = "done_at", unix_seconds = done_at } end
+	if due then all[#all + 1] = { is = "time", name = "due_at", unix_seconds = due.is == "day" and unix_of(days.clock(due.day, 24, 0, 0)) or due.is == "time" and due.unix_seconds or 0 } end
+	return all
+end
+--: is_function(M.properties_of, { Task, Function({ Number }, { Number }) }, { List(property.Property) })
+
+local function add_with_parts(all, tasks)
+	--: is(all, List(Task))
+	--: is(tasks, List(Task))
+	for _, one in ipairs(tasks) do
+		all[#all + 1] = one
+		add_with_parts(all, one.parts)
+	end
+end
+--: is_function(add_with_parts, { List(Task), List(Task) }, {})
+
+function M.findable(list, unix_of)
+	--: is(list, TaskList)
+	--: is(unix_of, Function({ Number }, { Number }))
+	return finding.by_looking(function(told)
+		--: is(told, results.Told(results.Part(Task)))
+		return list.list_tasks(function(listed)
+			if listed.is ~= "done" then return told(listed) end
+			local all = {}
+			--: is(all, List(Task))
+			add_with_parts(all, listed.value)
+			told(results.part(all, nil))
+		end)
+	end, function(task)
+		--: is(task, Task)
+		return M.properties_of(task, unix_of)
+	end)
+end
+--: is_function(M.findable, { TaskList, Function({ Number }, { Number }) }, { finding.Findable(Task) })
 
 return M

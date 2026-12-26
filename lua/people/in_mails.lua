@@ -13,8 +13,7 @@ local results = require("results")
 
 local function in_mails(options)
 	--: is(options, Options)
-	local function list(words, told)
-		--: is(words, Optional(String))
+	local function list(told)
 		--: is(told, results.Told(results.Part(Person)))
 		local steps, names, order, mine, at = results.steps(), {}, {}, {}, 0
 		--: is(names, Map(String, String)); is(order, List(String)); is(mine, Set(String))
@@ -37,7 +36,7 @@ local function in_mails(options)
 				local name = names[address] or ""
 				local person = { name = name ~= "" and name or address, nicknames = {}, organization = "", position = "", mail_addresses = { { address = address, label = "" } }, phone_numbers = {}, postal_addresses = {}, links = {},
 					birthday = nil, notes = "", labels = {}, read_picture = nil, change = nil, remove = nil } --: is(person, Person)
-				if not words or people.has_words(person, words) then all[#all + 1] = person end
+				all[#all + 1] = person
 			end
 			table.sort(all, function(a, b) return a.name:lower() < b.name:lower() end)
 			told(results.part(all, nil))
@@ -67,8 +66,8 @@ local function in_mails(options)
 		next_mailbox()
 		return steps.running
 	end
-	--: is_function(list, { Optional(String), results.Told(results.Part(Person)) }, { Running })
-	return { name = options.name, list_people = function(told) return list(nil, told) end, search = list }
+	--: is_function(list, { results.Told(results.Part(Person)) }, { Running })
+	return { name = options.name, list_people = list }
 end
 --: is_function(in_mails, { Options }, { people.AddressBook })
 

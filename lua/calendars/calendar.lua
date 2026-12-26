@@ -34,12 +34,15 @@
 --   EventChanges: nil: stays as it is. A text is taken away with ""
 --   A calendar that can't keep something of a NewEvent fails, and adds nothing.
 --
---   calendar.search(calendar, search, told): the events in the period that have all the words in the title, the place or the notes
+--   calendar.properties_of(event, unix_of), calendar.findable(calendar, period, unix_of) -> for finding what is in a period: "starts_at" and "ends_at" are times. "title",
+--     "place", "note", "link". "person": whoever is invited or invites, by name and address. "tag": the labels. "is_busy", "is_canceled". What can't be understood can't be
+--     found either; only list_events tells about it
 --   calendar.free_times(calendars, period, at_least_seconds, unix_of, told): when nothing is in any of them that makes busy, for at least so long. unix_of(clock): for
 --     what is by the clocks of wherever one is
 local days = require("times.days")
 local repeats = require("times.repeats")
-local has_words = require("finding.words")
+local finding = require("finding.finding")
+local property = require("finding.property")
 local results = require("results")
 
 local M = {}
@@ -67,7 +70,6 @@ local M = {}
 --: EventHappening = OneOf(EventAdded, EventChanged, EventRemoved)
 --: Calendar = { name = String, list_events = Function({ Period, results.Told(results.WithLosses(List(Event))) }, { Running }), add_event = Optional(Function({ NewEvent, results.Told(Event) }, { Running })), follow_changes = Optional(Function({ results.Follower(EventHappening) }, { Running })), remove_with_all_events = Optional(Function({ results.Told(Nothing) }, { Running })) }
 --: CalendarAccount = { list_calendars = Function({ results.Told(List(Calendar)) }, { Running }), add_calendar = Optional(Function({ String, results.Told(Calendar) }, { Running })) }
---: EventSearch = { words = String, period = Period }
 --: Free = { from_unix_seconds = Number, to_unix_seconds = Number }
 
 -- What only has a title and a time.
@@ -88,21 +90,46 @@ function M.times_of(when, unix_of)
 end
 --: is_function(M.times_of, { When, Function({ Number }, { Number }) }, { Number, Number })
 
-function M.search(calendar, search, told)
+function M.properties_of(event, unix_of)
+	--: is(event, Event)
+	--: is(unix_of, Function({ Number }, { Number }))
+	local from, to = M.times_of(event.when, unix_of)
+	local all = { property.title(event.title), { is = "time", name = "starts_at", unix_seconds = from }, { is = "time", name = "ends_at", unix_seconds = to }, { is = "yes or no", name = "is_busy", is_so = event.is_busy },
+		{ is = "yes or no", name = "is_canceled", is_so = event.is_canceled } }
+	--: is(all, List(property.Property))
+	local function add(kind, text)
+		--: is(kind, String); is(text, String)
+		if text ~= "" then all[#all + 1] = { is = "text", name = kind, text = text } end
+	end
+	add("place", event.place)
+	add("link", event.link)
+	add(property.names.note, event.notes)
+	for _, one in ipairs(event.labels) do add(property.names.tag, one) end
+	local everybody, organizer = {}, event.organizer
+	--: is(everybody, List(Guest))
+	for i, one in ipairs(event.guests) do everybody[i] = one end
+	if organizer then everybody[#everybody + 1] = organizer end
+	for _, one in ipairs(everybody) do
+		add(property.names.person, one.name)
+		add(property.names.person, one.address)
+	end
+	return all
+end
+--: is_function(M.properties_of, { Event, Function({ Number }, { Number }) }, { List(property.Property) })
+
+function M.findable(calendar, period, unix_of)
 	--: is(calendar, Calendar)
-	--: is(search, EventSearch)
-	--: is(told, results.Told(List(Event)))
-	return calendar.list_events(search.period, function(result)
-		if result.is ~= "done" then return told(result) end
-		local found = {}
-		--: is(found, List(Event))
-		for _, event in ipairs(result.value.value) do
-			if has_words(event.title .. "\n" .. event.place .. "\n" .. event.notes, search.words) then found[#found + 1] = event end
-		end
-		told(results.done(found))
+	--: is(period, Period)
+	--: is(unix_of, Function({ Number }, { Number }))
+	return finding.by_looking(function(told)
+		--: is(told, results.Told(results.Part(Event)))
+		return calendar.list_events(period, function(listed) if listed.is == "done" then told(results.part(listed.value.value, nil)) else told(listed) end end)
+	end, function(event)
+		--: is(event, Event)
+		return M.properties_of(event, unix_of)
 	end)
 end
---: is_function(M.search, { Calendar, EventSearch, results.Told(List(Event)) }, { Running })
+--: is_function(M.findable, { Calendar, Period, Function({ Number }, { Number }) }, { finding.Findable(Event) })
 
 -- unix_of: for whole days, and for what is by the clock on the wall.
 function M.free_times(calendars, period, at_least_seconds, unix_of, told)

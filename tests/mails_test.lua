@@ -313,6 +313,23 @@ function CHECKS.searching(world, own, eq)
 	finds({ words = "to:nobody" }, "Invoice")
 	finds({ words = "is:read" }, "")
 	for _, words in ipairs({ "", "  ", "a\r\nb" }) do eq(world.ask(function(told) return own.mailbox.search({ words = words }, told) end).is, "failed") end
+	-- The same by what is known of anything (docs/finding.md).
+	local findable = require("mails.finding").findable(own.mailbox)
+	local function has(words, conditions, expected)
+		comes_to(world, eq, expected, function()
+			local all = {}
+			for i, mail in ipairs(world.value(function(told) return results.list_all(function(part) return findable.find({ words = words, conditions = conditions }, part) end, told) end)) do all[i] = mail.subject end
+			return table.concat(all, ", ")
+		end)
+	end
+	has("", {}, "third, Invoice, Holiday plans")
+	has("holiday", {}, "Invoice, Holiday plans")
+	-- One word in the subject, one in the text, and one in an address.
+	has("harbor carla holiday", {}, "Holiday plans")
+	has("harbor invoice", {}, "")
+	has("holiday", { { is = "text has words", name = "sender", words = "dan" } }, "Invoice")
+	has("", { { is = "is so", name = "is_read", is_so = false }, { is = "not", condition = { is = "text is", name = "person", text = "Carla Rossi" } } }, "Invoice")
+	has("", { { is = "time from before", name = "arrived_at", from_unix_seconds = now + 3600 } }, "")
 end
 
 function CHECKS.a_long_search(world, own, eq)

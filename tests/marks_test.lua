@@ -9,11 +9,16 @@ local support = ...
 local eq = support.eq
 
 local function async(world, value) return function(told) return results.later(world.tools, told, value.is and value or results.done(value)) end end
+local function told_of(world, note) return function(thing, told)
+	local own = note(thing)
+	return results.later(world.tools, told, own and results.done(own) or results.failed("it isn't one"))
+end end
+
 -- Pages are tables with an address, games have none: a game is found again by its title among those there are.
 local function kinds(world, games)
 	return marks.one_of(world.tools, {
-		{ name = "page", note = function(thing) return thing.address end, find = function(note, told) return async(world, { address = note })(told) end },
-		{ name = "game", note = function(thing) return thing.launch and thing.title end, find = function(note, told)
+		{ name = "page", note = told_of(world, function(thing) return thing.address end), find = function(note, told) return async(world, { address = note })(told) end },
+		{ name = "game", note = told_of(world, function(thing) return thing.launch and thing.title end), find = function(note, told)
 			for _, one in ipairs(games) do if one.title == note then return async(world, one)(told) end end
 			return async(world, results.failed("it's gone"))(told)
 		end },
@@ -29,7 +34,7 @@ local function shelf_in(form, kind_of, file_name) return function(world)
 end end
 IMPLS.as_lines = shelf_in(require("marks.lines"), kinds, "marks.jsonl")
 IMPLS.as_browsers_do = shelf_in(require("marks.netscape"), function(world)
-	return { name = "page", note = function(thing) return thing.address end, find = function(note, told) return async(world, { address = note })(told) end }
+	return { name = "page", note = told_of(world, function(thing) return thing.address end), find = function(note, told) return async(world, { address = note })(told) end }
 end, "bookmarks.html")
 
 local function put(world, own, thing, properties) return world.value(function(told) return own.shelf.put_on(thing, properties, told) end) end

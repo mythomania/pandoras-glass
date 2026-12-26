@@ -227,7 +227,10 @@ function CHECKS.searching_and_free_times(world, own)
 	local idle = calendars.new("Somebody's birthday", days_from(2))
 	idle.is_busy = false
 	add(world, own, idle)
-	eq(#world.value(function(told) return calendars.search(own.calendar, { words = "LUN ch", period = MARCH }, told) end), 1)
+	local findable = calendars.findable(own.calendar, MARCH, function(clock) return clock end)
+	local function found(words, conditions) return #world.value(function(told) return findable.find({ words = words, conditions = conditions }, told) end).items end
+	eq(found("LUN ch", {}), 1)
+	eq(found("", { { is = "time from before", name = "starts_at", from_unix_seconds = MONDAY + 1 }, { is = "is so", name = "is_busy", is_so = true } }), 1)
 	local free = world.value(function(told) return calendars.free_times({ own.calendar }, { from_unix_seconds = MONDAY - 1800, before_unix_seconds = MONDAY + 8 * 3600 }, 3600, function(clock) return clock end, told) end)
 	local all = {}
 	for i, one in ipairs(free) do all[i] = (one.from_unix_seconds - MONDAY) / 3600 .. "-" .. (one.to_unix_seconds - MONDAY) / 3600 end

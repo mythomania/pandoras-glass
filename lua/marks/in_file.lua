@@ -65,19 +65,27 @@ local function in_file(options)
 		--: is(thing, T)
 		--: is(properties, List(property.Property))
 		--: is(told, results.Told(marks.Mark(T)))
-		local note = kind.note(thing)
-		if not note then return results.later(tools, told, results.failed("this shelf has no such things")) end
-		local text, why = form.write(note, properties)
-		if not text then return results.later(tools, told, results.failed(why or "it can't be written")) end
-		return file.change(function(before)
-			for _, one in ipairs(form.read(before)) do if one.note == note then return nil, "it's there already" end end
-			return form.add(before, text), nil
-		end, function(result) if result.is == "done" then told(results.done(make(note, properties, text))) else told(result) end end)
+		local steps = results.steps()
+		steps.now(kind.note(thing, function(noted)
+			if noted.is ~= "done" then return told(noted) end
+			local note = noted.value
+			local text, why = form.write(note, properties)
+			if not text then return told(results.failed(why or "it can't be written")) end
+			steps.now(file.change(function(before)
+				for _, one in ipairs(form.read(before)) do if one.note == note then return nil, "it's there already" end end
+				return form.add(before, text), nil
+			end, function(result) if result.is == "done" then told(results.done(make(note, properties, text))) else told(result) end end))
+		end))
+		return steps.running
 	end, list_marks_of = function(thing, told)
 		--: is(thing, T)
 		--: is(told, results.Told(List(marks.Mark(T))))
-		local note = kind.note(thing)
-		return list(function(one) return one.note == note end, told)
+		local steps = results.steps()
+		steps.now(kind.note(thing, function(noted)
+			if noted.is ~= "done" then return told(noted) end
+			steps.now(list(function(one) return one.note == noted.value end, told))
+		end))
+		return steps.running
 	end, find = function(wanted, told)
 		--: is(wanted, property.Wanted)
 		--: is(told, results.Told(results.Part(marks.Mark(T))))
