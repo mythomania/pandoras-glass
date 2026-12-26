@@ -39,6 +39,7 @@ aria2^bin ARIA2=bin/aria2c
 transmission_4 TRANSMISSION=bin/transmission-daemon
 yt-dlp YT_DLP=bin/yt-dlp
 hledger HLEDGER=bin/hledger
+osrm-backend OSRM=bin/osrm-routed
 butler BUTLER=bin/butler
 radicale RADICALE=bin/radicale
 sqlite^bin SQLITE=bin/sqlite3
