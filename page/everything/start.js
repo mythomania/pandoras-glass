@@ -398,7 +398,7 @@ function find(from, got, list) {
 		}, got ? "names" : reads_all ? "all" : "indexed");
 	}));
 	const [mine, why] = finders.open({
-		list, show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", sources: searched,
+		list, show: shown.own.open_palette, wants: got ? "folder" : "all", words: "", sources: searched, wake,
 		open: go, picked: (at) => got?.(at), small: small_of,
 		seen: () => seen(undefined, undefined), blank, now_ms, takes: () => undefined, take() {}, closed: () => { if (finder === mine) finder = undefined; },
 	});

@@ -70,7 +70,8 @@ function M.open(o)
 	end
 	--: is_function(status, {}, { Optional(String) })
 	local function tell_slow()
-		if #looking == 0 or o.now_ms() - asked_at < SLOW_MS then return end
+		-- Not by the clock: a timer of a browser can come a moment early, and each asking sets this one anew.
+		if #looking == 0 then return end
 		is_slow = true
 		if changed then changed() end
 	end
