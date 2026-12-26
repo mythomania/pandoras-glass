@@ -6,9 +6,11 @@
 -- just then, that one stays. Another change in the moment between looking and renaming isn't noticed, as the protocol has no way to say
 -- "only if". Its times are in whole seconds: a change in the same second that keeps the size isn't noticed either. Nor does it say what changes.
 -- To rename without overwriting, OpenSSH gives a file its second name before it takes the first, and looks before it renames a folder.
+local files = require("files.file")
 local folders = require("folders.folder")
 local hash = require("web.hash")
 local outcomes = require("services.outcomes")
+local places_of = require("folders.places")
 local results = require("results")
 local services = require("net.service")
 local sftp = require("services.sftp")
@@ -52,9 +54,7 @@ return function(options)
 	--: is(options, Options)
 	local tools, connection = options.tools, options.connection
 	local M = {}
-	-- Where each folder is that was given out, for what is moved into one.
-	local places = weak_map() --: is(places, Map(folders.Folder, String))
-	local files = weak_map() --: is(files, Map(folders.File, String))
+	local places = places_of.new()
 
 	-- Whatever is at a path, as next_ gets it.
 	local function look(steps, path, fail, next_)
@@ -94,11 +94,12 @@ return function(options)
 		look(steps, path, function() told({ is = "unclear", why = "it was done, but can't be found" }) end, next_)
 	end
 
-	-- attributes: of the file that it replaces, or nil: then nothing may be there.
-	local function beginning(path, name, attributes)
+	-- attributes: of the file that it replaces, or nil: then nothing may be there. make: of what is there then.
+	local function beginning(path, name, attributes, make)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Optional(Attributes))
+		--: is(make, Function({ Attributes }, { T }))
 		return function(told)
 			local part = path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
 			local rights = attributes and attributes.permissions and { permissions = attributes.permissions % RIGHTS } or nil
@@ -116,7 +117,7 @@ return function(options)
 			--: is_function(write, { String, results.Told(Nothing) }, { Running })
 			local writing = { write = write, finish = function(finished)
 				local steps = results.steps()
-				local function done() found(steps, path, finished, function(now) finished(results.done(M.file(path, name, now))) end) end
+				local function done() found(steps, path, finished, function(now) finished(results.done(make(now))) end) end
 				local function put_there()
 					-- What the server says if there is something is only "Failure", so it's looked for.
 					check(steps, path, name, attributes, finished, function()
@@ -135,13 +136,13 @@ return function(options)
 				return steps.running
 			end, give_up = function(gone)
 				return sftp.remove(connection, { filename = part }, function() gone(results.nothing) end)
-			end } --: is(writing, folders.Writing)
+			end } --: is(writing, results.Writing(T))
 			local steps = results.steps()
 			check(steps, path, name, attributes, told, function() told(results.done(writing)) end)
 			return steps.running
 		end
 	end
-	--: is_function(beginning, { String, String, Optional(Attributes) }, { Function({ results.Told(folders.Writing) }, { Running }) })
+	--: is_function(beginning, { String, String, Optional(Attributes), Function({ Attributes }, { T }) }, { Function({ results.Told(results.Writing(T)) }, { Running }) })
 
 	-- attributes: of a file, or nil for a folder
 	local function rename(path, name, attributes, to, to_name, told, next_)
@@ -161,7 +162,10 @@ return function(options)
 		local steps = results.steps()
 		local function go_on()
 			check(steps, to, to_name, nil, told, function()
-				steps.now(sftp.rename(connection, { oldpath = path, newpath = to }, outcomes.expect(true, told, function() found(steps, to, told, next_) end)))
+				steps.now(sftp.rename(connection, { oldpath = path, newpath = to }, outcomes.expect(true, told, function()
+					if path ~= to then places.renamed(path, to) end
+					found(steps, to, told, next_)
+				end)))
 			end)
 		end
 		if attributes then check(steps, path, name, attributes, told, go_on) else go_on() end
@@ -172,7 +176,7 @@ return function(options)
 	local function into(place, told)
 		--: is(place, folders.NewPlace)
 		--: is(told, Function({ results.Trouble }, {}))
-		local own = places[place.folder]
+		local own = places.path_of(place.folder)
 		if own then return own .. "/" .. place.name end
 		tools.wake(function() told(results.failed("that folder isn't on this server")) end, tools.now_ms())
 		return nil
@@ -182,7 +186,10 @@ return function(options)
 	local function remove(path, told)
 		--: is(path, String)
 		--: is(told, results.Told(Nothing))
-		return sftp.remove(connection, { filename = path }, outcomes.expect(true, told, function() told(results.nothing) end))
+		return sftp.remove(connection, { filename = path }, outcomes.expect(true, told, function()
+			places.removed(path)
+			told(results.nothing)
+		end))
 	end
 	--: is_function(remove, { String, results.Told(Nothing) }, { Running })
 
@@ -190,20 +197,15 @@ return function(options)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
-		local beside = path:sub(1, #path - #name)
-		local function renamed(to, to_name, told)
-			--: is(to, String)
-			--: is(to_name, String)
-			--: is(told, results.Told(folders.File))
-			return rename(path, name, attributes, to, to_name, told, function(now) told(results.done(M.file(to, to_name, now))) end)
-		end
-		--: is_function(renamed, { String, String, results.Told(folders.File) }, { Running })
 		local permissions = attributes.permissions
-		local own = {
-			is = "file", name = name, is_same_as = function(other) return files[other] == path end, size_bytes = attributes.size or 0, changed_at_unix_seconds = attributes.mtime,
-			is_program = permissions and permissions % 128 >= 64,
+		local begin_again = beginning(path, name, attributes, function(now) return M.file(path, name, now) end)
+		return places.file(path, {
+			is_same_as = places_of.never, size_bytes = attributes.size or 0, changed_at_unix_seconds = attributes.mtime, is_program = permissions and permissions % 128 >= 64,
+			loses_if_changed = {},
 			read = function(told)
 				local steps = results.steps_with_progress()
+				local problem = files.problem_of_size(attributes.size or 0)
+				if problem then return results.later(tools, told, results.failed(problem)) end
 				steps.now(sftp.get(connection, { path = path }, outcomes.expect(false, told, function(content) told(results.done(content)) end),
 					{ progress = function(done, total) steps.tell_progress({ done = done, total = total, unit = "bytes" }) end }))
 				return steps.running
@@ -215,8 +217,36 @@ return function(options)
 				end)
 				return steps.running
 			end,
-			replace = function(content, told) return folders.write_whole(beginning(path, name, attributes), content, PIECE, told) end,
-			replace_in_pieces = beginning(path, name, attributes),
+			replace = function(content, told) return files.write_whole(begin_again, content, PIECE, told) end,
+			replace_in_pieces = function(_, told) return begin_again(told) end,
+			set_is_program = permissions and function(whether, told)
+				local steps = results.steps()
+				local attrs = { permissions = with_program(permissions % RIGHTS, whether) } --: is(attrs, Attributes)
+				check(steps, path, name, attributes, told, function()
+					steps.now(sftp.setstat(connection, { path = path, attrs = attrs }, outcomes.expect(true, told, function()
+						found(steps, path, told, function(now) told(results.done(M.file(path, name, now))) end)
+					end)))
+				end)
+				return steps.running
+			end,
+		})
+	end
+	--: is_function(M.file, { String, String, Attributes }, { files.File })
+
+	function M.placed(path, name, attributes)
+		--: is(path, String)
+		--: is(name, String)
+		--: is(attributes, Attributes)
+		local beside = path:sub(1, #path - #name)
+		local function renamed(to, to_name, told)
+			--: is(to, String)
+			--: is(to_name, String)
+			--: is(told, results.Told(folders.PlacedFile))
+			return rename(path, name, attributes, to, to_name, told, function(now) told(results.done(M.placed(to, to_name, now))) end)
+		end
+		--: is_function(renamed, { String, String, results.Told(folders.PlacedFile) }, { Running })
+		return places.placed(path, {
+			is = "file", name = name, file = M.file(path, name, attributes), is_same_place = places_of.never,
 			remove = function(told)
 				local steps = results.steps()
 				check(steps, path, name, attributes, told, function() steps.now(remove(path, told)) end)
@@ -228,21 +258,9 @@ return function(options)
 				if not to then return { stop = function() end } end
 				return renamed(to, place.name, told)
 			end,
-			set_is_program = permissions and function(whether, told)
-				local steps = results.steps()
-				local attrs = { permissions = with_program(permissions % RIGHTS, whether) } --: is(attrs, Attributes)
-				check(steps, path, name, attributes, told, function()
-					steps.now(sftp.setstat(connection, { path = path, attrs = attrs }, outcomes.expect(true, told, function()
-						found(steps, path, told, function(now) told(results.done(M.file(path, name, now))) end)
-					end)))
-				end)
-				return steps.running
-			end,
-		} --: is(own, folders.File)
-		files[own] = path
-		return own
+		})
 	end
-	--: is_function(M.file, { String, String, Attributes }, { folders.File })
+	--: is_function(M.placed, { String, String, Attributes }, { folders.PlacedFile })
 
 	local function link(path, name, leads_to)
 		--: is(path, String)
@@ -263,21 +281,31 @@ return function(options)
 			return rename(path, name, nil, to, to_name, told, function() told(results.done(M.subfolder(to, to_name))) end)
 		end
 		--: is_function(renamed, { String, String, results.Told(folders.Subfolder) }, { Running })
-		local own = folders.subfolder(name, M.folder(path), function(other) return places[other] == path end, function(told)
-			return sftp.rmdir(connection, { path = path }, outcomes.expect(true, told, function() told(results.nothing) end))
-		end, function(to, told) return renamed(beside .. to, to, told) end, function(place, told)
+		return places.subfolder(path, folders.subfolder(name, M.folder(path), { is_same_as = places_of.never, is_same_place = places_of.never, remove_if_empty = function(told)
+			return sftp.rmdir(connection, { path = path }, outcomes.expect(true, told, function()
+				places.removed(path)
+				told(results.nothing)
+			end))
+		end, rename = function(to, told) return renamed(beside .. to, to, told) end, move_to = function(place, told)
 			local to = into(place, told)
 			if not to then return { stop = function() end } end
 			return renamed(to, place.name, told)
-		end)
-		places[own] = path
-		return own
+		end }))
 	end
 	--: is_function(M.subfolder, { String, String }, { folders.Subfolder })
 
 	function M.folder(path)
 		--: is(path, String)
-		local own = {
+		local function adding(name)
+			--: is(name, String)
+			local full = path .. "/" .. name
+			return beginning(full, name, nil, function(now)
+				--: is(now, Attributes)
+				return M.placed(full, name, now)
+			end)
+		end
+		--: is_function(adding, { String }, { Function({ results.Told(folders.NewFileWriting) }, { Running }) })
+		return places.folder(path, {
 			list = function(told)
 				local steps, is_over = results.steps(), false
 				steps.now(sftp.list(connection, { path = path }, outcomes.expect(false, told, function(listed)
@@ -298,7 +326,7 @@ return function(options)
 						local name, attributes = one.filename, one.attrs or {}
 						--: is(attributes, Attributes)
 						local full, kind = path .. "/" .. name, kind_of(attributes)
-						if kind == FILE then items[#items + 1] = M.file(full, name, attributes)
+						if kind == FILE then items[#items + 1] = M.placed(full, name, attributes)
 						elseif kind == FOLDER then items[#items + 1] = M.subfolder(full, name)
 						elseif kind == LINK then
 							left = left + 1
@@ -319,12 +347,13 @@ return function(options)
 			add_file = function(file, told)
 				local problem = folders.problem_of_name(file.name)
 				if problem then return results.later(tools, told, results.failed(problem)) end
-				return folders.write_whole(beginning(path .. "/" .. file.name, file.name, nil), file.content, PIECE, told)
+				return files.write_whole(adding(file.name), file.content, PIECE, told)
 			end,
-			add_file_in_pieces = function(name, told)
+			add_file_in_pieces = function(file, told)
+				local name = file.name
 				local problem = folders.problem_of_name(name)
 				if problem then return results.later(tools, told, results.failed(problem)) end
-				return beginning(path .. "/" .. name, name, nil)(told)
+				return adding(name)(told)
 			end,
 			add_folder = function(name, told)
 				local problem = folders.problem_of_name(name)
@@ -338,9 +367,7 @@ return function(options)
 				local full = path .. "/" .. new.name
 				return sftp.symlink(connection, { linkpath = full, targetpath = new.leads_to }, outcomes.expect(true, told, function() told(results.done(link(full, new.name, new.leads_to))) end))
 			end,
-		} --: is(own, folders.Folder)
-		places[own] = path
-		return own
+		})
 	end
 	--: is_function(M.folder, { String }, { folders.Folder })
 
