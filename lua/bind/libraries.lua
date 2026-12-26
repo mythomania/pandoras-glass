@@ -52,6 +52,10 @@ return function(root)
 			directories = { c .. "win/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/win/looked-up.claims" }, platforms = { "windows-x86_64" },
 			root = root, kept = c .. "kept/win.PLATFORM", builds = {} },
+		colors = { name = "colors", version = "colors 1", headers = { "colors.h" },
+			directories = { c .. "colors/", c .. "LIBC/" }, defines = {},
+			claims = { c .. "claims/colors/looked-up.claims" },
+			root = root, kept = c .. "kept/colors.PLATFORM", builds = {} },
 	}
 	--: is(list, Map(String, Entry))
 	return list

@@ -29,6 +29,7 @@ function M.wear(one, style)
 	local known = worn[one]
 	if not known then
 		local ed = editor.new(one.on, style)
+		ed.coloring = one.coloring
 		worn[one] = { style = style, editor = ed }
 		return ed
 	elseif known.style ~= style then
@@ -36,6 +37,7 @@ function M.wear(one, style)
 		known.editor:restyle(style)
 		one:touched()
 	end
+	known.editor.coloring = one.coloring
 	return known.editor
 end
 --: is_function(M.wear, { field.Field, layouts.Wanted }, { editor.Editor })

@@ -33,7 +33,7 @@ local huge = math.huge
 --: Database = { faces = List(Record), by_family = Map(String, List(Record)) }
 -- A family, and whether it is preferred strongly.
 --: Preference = { String, Boolean }
---: System = { database = Function({}, { Database }), preferred = Function({ Optional(String) }, { List(Preference) }) }
+--: System = { database = Function({}, { Database }), preferred = Function({ Optional(String), Optional(String) }, { List(Preference) }) }
 --: local File = font_file.File
 --: local View = memory.View
 --: Files = { open = Function({ String }, { Optional(File), Optional(String) }) }
@@ -529,6 +529,18 @@ return function(opts)
 
 	local function no_system() return { faces = {}, by_family = {} } end
 	local function no_preference() return {} end
+
+	-- The face for text in these letters: "fixed", which are all as wide as each other, or the name of a family. nil if the system has none.
+	function M.lettered_face(letters)
+		--: is(letters, String)
+		local system = opts.system
+		if letters ~= "fixed" or not system then return M.family_face(letters) end
+		for _, one in ipairs(system.preferred(nil, "monospace")) do
+			local face = M.family_face(one[1])
+			if face then return face end
+		end
+		return nil
+	end
 
 	-- An ordered font list from faces (at least one); the first is primary:
 	-- it gives the metrics of empty lines. more (optional):
