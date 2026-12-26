@@ -23,6 +23,7 @@ return function(opts)
 	local c, socket = opts.c, opts.socket
 	local connection = connections(c, opts.memory, socket)
 	local files = require("linux.files")(c, opts.memory)
+	local ending = require("linux.ending")(c)
 
 	local function start(path, arguments, environment, theirs, answers, complaints)
 		--: is(path, String)
@@ -46,7 +47,7 @@ return function(opts)
 			if ok and fd > 2 then ok, reason = c.posix_spawn_file_actions_addclose(actions, fd) end
 		end
 		local pid
-		if ok then pid, reason = c.posix_spawn(path, actions, nil, all, environment) end
+		if ok then pid, reason = ending.spawn(path, actions, nil, all, environment) end
 		c.posix_spawn_file_actions_destroy(actions)
 		return pid, not pid and "cannot start " .. path .. ": " .. (reason and c.strerror(reason) or "") or nil
 	end

@@ -43,6 +43,8 @@ local selections = require("window.selections")
 local shipped = require("everything.shipped")
 local slots = require("actions.slots")
 local smalls = require("everything.smalls")
+local naming = require("loose.naming")
+local property = require("finding.property")
 local taking = require("loose.taking")
 local texts_at = require("everything.texts_at")
 local thing = require("everything.thing")
@@ -62,7 +64,7 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
---: Options = { clock = Function({}, { arranging.Clock }), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Options = { hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}) }
 --: Recent = { path = String, is_folder = Boolean }
@@ -72,12 +74,15 @@ local KIND = "folders.folder.Folder"
 -- The delay between a change and saving it (ms). Typed text is saved immediately.
 local KEEP_MS = 1000
 local MOST_RECENT = 30
+local PROGRESS_MS = 500
 -- When the program starts, how long each window waits for the previous one (ms).
 local PATIENCE_MS = 300
+-- How long another program may take to say where something is from. What it gives itself may take longer.
+local ANSWER_MS = 1000
+-- Where a file is from, as browsers, wget and curl write it down (freedesktop.org, CommonExtendedAttributes).
+local ORIGIN = "xdg.origin.url"
 -- The delay until a message says that something is being opened, and the interval for repeating it, because messages in windows disappear by themselves (ms).
 local LOADING_MS, AGAIN_MS = 600, 4000
-local ENDINGS = { ["image/png"] = ".png", ["image/jpeg"] = ".jpg", ["image/gif"] = ".gif", ["image/webp"] = ".webp", ["image/avif"] = ".avif", ["image/bmp"] = ".bmp", ["image/svg+xml"] = ".svg", ["image/tiff"] = ".tiff" }
---: is(ENDINGS, Map(String, String))
 
 local function object(fields)
 	--: is(fields, Map(String, Json))
@@ -191,14 +196,18 @@ function M.new(o)
 		if not is_ending then finding = finder and finder.words() end
 		o.journal:keep(object({ look = o.look.out(), finding = finding, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), slots = object(placed_in), keys = object(keys) }))
 	end
+	-- At logout, windows are told to end, and what changed in the last second would be lost.
+	local hold_ending = o.hold_ending or function() end
 	local function keep_now()
 		if not is_due then return end
 		is_due = false
 		keep()
+		hold_ending(false)
 	end
 	local function save()
 		if is_due or is_ending then return end
 		is_due = true
+		hold_ending(true)
 		o.wake(keep_now, o.now_ms() + KEEP_MS)
 	end
 	save_soon = save
@@ -233,7 +242,7 @@ function M.new(o)
 		return path:sub(1, #from + 1) == from .. "/" and to .. path:sub(#from + 1) or nil
 	end
 	--: is_function(after, { String, String, String }, { Optional(String) })
-	local work = doing.new({ reach = reach, types = o.types, is_wanted = function(name)
+	local work = doing.new({ folder = o.folder, reach = reach, types = o.types, is_wanted = function(name)
 		local person = o.shipped.people[name]
 		return person ~= nil and person.of_interface == true
 	end, trash = o.trash, path_of = disk.path_of, folder_at = function(path) return disk.folder_at(reach, path) end, moved = function(from_at, to_at)
@@ -413,8 +422,8 @@ function M.new(o)
 	end
 	--: is_function(own_folder, { Function({ Optional(String), String }, {}) }, {})
 	-- told: its window, if it was opened, or why not. said: as in thing_window's Program.
-	local function add(name, content, folder_at, from, told, said)
-		--: is(said, Optional(String))
+	local function add(name, content, folder_at, from, told, said, properties)
+		--: is(said, Optional(String)); is(properties, Optional(List(property.Text)))
 		--: is(name, String); is(content, String)
 		--: is(folder_at, Optional(String))
 		--: is(from, Optional(Own))
@@ -442,7 +451,7 @@ function M.new(o)
 					if own then own.did(change, said or "") end
 					tell(own, trouble)
 				end)
-			end)
+			end, properties)
 		end
 		--: is_function(put, { String, Boolean }, {})
 		if folder_at then return put(folder_at, false) end
@@ -452,7 +461,47 @@ function M.new(o)
 			tell(nil, why)
 		end)
 	end
-	--: is_function(add, { String, String, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})), Optional(String) }, {})
+	--: is_function(add, { String, String, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})), Optional(String), Optional(List(property.Text)) }, {})
+	-- What is being copied, and the window that says so.
+	local copying = {} --: is(copying, List({ from = Optional(Own), running = results.Running, told = doing.Done }))
+	-- Large copies take a while, so progress is shown, and the program goes on until they're finished.
+	local function copy(things, folder_at, from, told)
+		--: is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
+		opening = opening + 1
+		local files, is_over = 0, false
+		local name = doing.called("Copying", things)
+		local running = work.copy(things, folder_at, function(change, why)
+			is_over = true
+			opening = opening - 1
+			for i, one in ipairs(copying) do if one.told == told then table.remove(copying, i) break end end
+			if files > 0 and why == "" and from then from.say("") end
+			told(change, why)
+		end)
+		if is_over then return end
+		copying[#copying + 1] = { from = from, running = running, told = told }
+		local follow = running.follow_progress
+		if follow then follow(function(progress) files = progress.unit == "files" and progress.done or files end) end
+		local function show()
+			if is_over or not from then return end
+			local key = bindings.shown(bound, "cancel")
+			from.say(name .. (files > 0 and ": " .. files .. (files == 1 and " file" or " files") or "") .. "…" .. (key and " To stop, press " .. key .. "." or ""))
+			o.wake(show, o.now_ms() + PROGRESS_MS)
+		end
+		o.wake(show, o.now_ms() + PROGRESS_MS)
+	end
+	--: is_function(copy, { List(Thing), String, Optional(Own), doing.Done }, {})
+	local function stop_copying(from)
+		--: is(from, Own)
+		local is_any = false
+		for _, one in ipairs(copying) do
+			if one.from == from then
+				one.running.stop()
+				is_any = true
+			end
+		end
+		return is_any
+	end
+	--: is_function(stop_copying, { Own }, { Boolean })
 	local function put_own(text, folder_at, from)
 		--: is(text, String)
 		--: is(folder_at, Optional(String))
@@ -467,21 +516,21 @@ function M.new(o)
 			--: is(told, doing.Done)
 			if folder_at then
 				if verb == "take" then cutting.stop() end
-				if verb == "copy" then work.copy(found, folder_at, told) else work.move(found, folder_at, "move", told) end
+				if verb == "copy" then copy(found, folder_at, from, told) else work.move(found, folder_at, "move", told) end
 			elseif verb == "copy" then
-				for _, one in ipairs(found) do
-					local file = thing.part(o.types, one, "files.file.File")
-					if not file then
-						told(nil, one.name .. ": copying folders isn't supported yet.")
-						continue
+				own_folder(function(own_at, trouble)
+					if not own_at then return told(nil, trouble) end
+					for _, one in ipairs(found) do
+						copy({ one }, own_at, from, function(change, why)
+							local brought = change and change.brought
+							local new = brought and brought(true)[1]
+							if not change or not new then return told(change, why) end
+							open_at(thing.in_folder(reach, new.folder_at, new.name), new.name, nil, function(own, not_opened)
+								if own then own.did(change, why) else told(change, not_opened) end
+							end)
+						end)
 					end
-					opening = opening + 1
-					reach.call(file.at, "read", nil, function(read)
-						opening = opening - 1
-						local content = read.is == "done" and read.value.value or nil
-						if type(content) == "string" then add(one.name, content, nil, from, nil) else told(nil, one.name .. ": can't read the file.") end
-					end)
-				end
+				end)
 			elseif verb == "take" then told(nil, "Files can only be moved into a folder.") end
 			if #lost > 0 then told(nil, table.concat(lost, " ")) end
 		end
@@ -525,13 +574,18 @@ function M.new(o)
 			end)
 		end
 		opening = opening + 1
-		taking.take(given, o.is_file, function(came, why)
+		taking.take(given, { is_there = function(path) return o.is_file(path) or o.kind(path) == "dir" end, later = function(fn) o.wake(fn, o.now_ms() + ANSWER_MS) end }, function(came, why)
 			opening = opening - 1
 			if is_read then is_read() end
 			if why and from then from.say(why) end
 			local stamp = o.date_text():gsub("T", " "):gsub(":", ".")
+			local function told(change, trouble) if from then from.did(change, trouble) elseif trouble ~= "" then o.log(trouble) end end
+			--: is(told, doing.Done)
+			-- All of them are one step to undo.
+			local found, left = {}, 0 --: is(found, List(Thing)); is(left, Number)
+			for _, one in ipairs(came) do if one.path and folder_at then left = left + 1 end end
 			for _, one in ipairs(came) do
-				local path, bytes, text = one.path, one.bytes, one.text
+				local path, bytes, text, link = one.path, one.bytes, one.text, one.link
 				if path then
 					local at = disk.at_of(reach, path)
 					-- Without a target folder, a file is only opened where it is.
@@ -540,17 +594,17 @@ function M.new(o)
 						continue
 					end
 					opening = opening + 1
-					reach.find(at, function(found)
-						opening = opening - 1
-						local there = found.is == "done" and thing.read(o.types, found.value.type, found.value.value) or nil
-						local function told(change, trouble) if from then from.did(change, trouble) elseif trouble ~= "" then o.log(trouble) end end
-						--: is(told, doing.Done)
-						if not there then return told(nil, name_of(path) .. ": " .. (found.is ~= "done" and results.why(found) or "can't read the file.")) end
-						work.copy({ { at = at, seen = found.is == "done" and found.value.at or at, type = there.type, name = name_of(path), value = there.value, can = there.can } }, folder_at, told)
+					reach.find(at, function(result)
+						opening, left = opening - 1, left - 1
+						local there = result.is == "done" and thing.read(o.types, result.value.type, result.value.value) or nil
+						if there then found[#found + 1] = { at = at, seen = result.is == "done" and result.value.at or at, type = there.type, name = name_of(path), value = there.value, can = there.can }
+						else told(nil, name_of(path) .. ": " .. (result.is ~= "done" and results.why(result) or "can't read the file.")) end
+						if left == 0 and #found > 0 then copy(found, folder_at, from, told) end
 					end)
 				elseif bytes then
-					local own_name = one.name
-					add(own_name and name_of(own_name) or "Picture " .. stamp .. (ENDINGS[one.type or ""] or ""), bytes, folder_at, from, nil)
+					local source = one.from
+					add(naming.of_bytes(one.name, source, one.type) or "Picture " .. stamp .. naming.ending(one.type), bytes, folder_at, from, nil, nil, source and { { is = "text", name = ORIGIN, text = source } } or nil)
+				elseif link then add(naming.of_link(link, one.title), naming.link_file(link), folder_at, from, nil)
 				elseif text then add("Text " .. stamp .. ".txt", text, folder_at, from, nil) end
 			end
 		end)
@@ -635,6 +689,7 @@ function M.new(o)
 		o.look.flush()
 		keep()
 		is_ending = true
+		hold_ending(false)
 		local now = finder
 		if now then now.close() end
 		for _, one in ipairs(all) do one.close() end
@@ -684,7 +739,7 @@ function M.new(o)
 	program = { files_at = function(at)
 			local path = disk.path_of(at)
 			return path and { path = path, texts = texts } or nil
-		end, cut = cutting, clock = o.clock, share = share and function(path, own)
+		end, cut = cutting, stop_copying = stop_copying, clock = o.clock, share = share and function(path, own)
 			local why = share(path, bound)
 			if why then own.say(why) end
 		end or nil, open_with = o.open_with, reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
