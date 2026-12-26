@@ -411,6 +411,18 @@ function M.open(program, first, saved, told, as)
 			end)
 		end
 		--: is_function(offer, { String, Function({}, { Optional(everything_looks.Step), String }) }, {})
+		-- Only where the program draws the text itself.
+		local set_editor = look.set_editor --: is(set_editor, Optional(Function({ String, String, String, Boolean }, { Optional(everything_looks.Step), String })))
+		local own_text = now_view.text and now_view.text() or nil
+		if set_editor and own_text then
+			local change = set_editor --: is(change, Function({ String, String, String, Boolean }, { Optional(everything_looks.Step), String }))
+			local set, is_code = look.seen("text", key).editor, own_text.code ~= nil
+			for name, usual in pairs({ line_numbers = is_code, wrap = true, indent_guides = is_code, whitespace = false, same_word = true, position = is_code }) do
+				local so = set[name]
+				if so == nil then so = usual end
+				offer((so and "hide_" or "show_") .. name, function() return change("text", key, name, not so) end)
+			end
+		end
 		-- Also for a picture, as what is beside it and the menus are as clear as all else.
 		if seen_now().window > 0 then
 			offer("more_clear", function() return look.clearer(id, key, CLEARER) end)
@@ -809,7 +821,9 @@ function M.open(program, first, saved, told, as)
 			if says_place then lines[#lines + 1] = says_place end
 			if program.cut.has(mine.at) then lines[#lines + 1] = "Cut" end
 			if says then lines[#lines + 1] = says end
-			out[#out + 1] = { id = "name", label = title_of(mine.name), lines = lines, more = path and end_of(path), is_kept = #lines > 0 }
+			local is_kept, notes = #lines > 0, view and not editing and view.notes and view.notes() or nil
+			if notes then lines[#lines + 1] = notes end
+			out[#out + 1] = { id = "name", label = title_of(mine.name), lines = lines, more = path and end_of(path), is_kept = is_kept }
 		end
 		local named, path = out[#out], program.path_of(mine.at)
 		if path then

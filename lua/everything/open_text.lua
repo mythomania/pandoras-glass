@@ -13,6 +13,7 @@
 --     out(own) -> own with what this has to have again. closing(), unsaved(), close(told), actions(), history, looked(), reload(told): as those of a View
 local changes = require("things.changes")
 local colorers = require("writing.colorer")
+local elements = require("ui.elements")
 local encoded = require("everything.encoded")
 local fields = require("ui.field")
 local invoking = require("actions.invoking")
@@ -287,6 +288,7 @@ local function open(around, coloring, join, told, given_encoding)
 			if held and not is_changed() then on:replace_with(held) end
 			now.changed()
 		end
+		local shows = nil --: is(shows, Optional(elements.Shows))
 		local function top(sheet)
 			--: is(sheet, looks.Sheet)
 			noted:read("trouble")
@@ -310,9 +312,16 @@ local function open(around, coloring, join, told, given_encoding)
 		--: is_function(top, { looks.Sheet }, { List(things.Thing) })
 		told({ field = on, saved = own, top = top, page = function(sheet, more)
 			--: is(sheet, looks.Sheet); is(more, List(things.Thing))
-			local above = top(sheet)
+			local above, set = top(sheet), around.seen("text", around.thing).editor
 			for _, one in ipairs(more) do above[#above + 1] = one end
-			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = is_code } }
+			local numbers, guides = set.line_numbers, set.indent_guides
+			if numbers == nil then numbers = is_code end
+			if guides == nil then guides = is_code end
+			-- The same table as long as nothing in it changes: elements.Shows is compared by identity.
+			local now = { wraps = set.wrap ~= false, guides = guides, spaces = set.whitespace == true, same = set.same_word ~= false } --: is(now, elements.Shows)
+			local old = shows
+			if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.same ~= now.same then shows = now end
+			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = numbers, shows = shows } }
 		end, is_troubled = function()
 			noted:read("trouble")
 			return trouble ~= nil or #encoding.top(nil) > 0

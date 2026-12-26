@@ -19,6 +19,7 @@
 --   "through": whether clicks on empty space go to the window behind
 --   "sort", "filter", "layout": how folders are sorted, what they show at first, and whether as tiles or as a list (everything.arranging)
 --   "help": { "problems", "completion", "explanations" }: true or false: what is shown by itself while typing (ui.field_help)
+--   "editor": { "line_numbers", "wrap", "indent_guides", "whitespace", "same_word", "position" }: true or false. One that isn't set depends on the text (everything.open_text)
 --   "behind": "nothing", "color" or "checkerboard"
 local changes = require("things.changes")
 local json = require("web.json")
@@ -29,7 +30,7 @@ local seens = require("everything.seen")
 local M = {}
 
 --: local Json = json.Json
---: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean) }
+--: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), editor = Map(String, Boolean) }
 --: Layers = { views = Map(String, String), schemas = schema_settings.Settings, as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
@@ -41,11 +42,12 @@ local SURE = { plain = true, blurred = true } --: is(SURE, Set(String))
 -- The allowed ranges.
 local SIZES = { letters = { 0.5, 4 }, round = { 0, 4 }, space = { 0, 4 }, outline = { 0, 4 } } --: is(SIZES, Map(String, List(Number)))
 local HELP = { problems = true, completion = true, explanations = true } --: is(HELP, Set(String))
+local EDITOR = { line_numbers = true, wrap = true, indent_guides = true, whitespace = true, same_word = true, position = true } --: is(EDITOR, Set(String))
 local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHIND, Set(String))
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES
 
-local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {} } end
+local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, editor = {} } end
 --: is_function(none, {}, { Partial })
 M.none = none
 
@@ -117,11 +119,13 @@ local function read_partial(value, where, faults)
 	end
 	--: is_function(words, { String }, { Optional(Map(String, String)) })
 	out.sort, out.filter, out.layout = words("sort"), words("filter"), words("layout")
-	local help = fields.help
-	if help ~= nil then
-		for key, one in pairs(fields_of(help, where .. ": help", faults)) do
-			if not HELP[key] then wrong(("%s: unknown name in help: “%s”"):format(where, key))
-			elseif type(one) == "boolean" then out.help[key] = one else wrong(("%s: %s of help must be true or false"):format(where, key)) end
+	for name, there in pairs({ help = { names = HELP, into = out.help }, editor = { names = EDITOR, into = out.editor } }) do
+		local given = fields[name]
+		if given ~= nil then
+			for key, one in pairs(fields_of(given, where .. ": " .. name, faults)) do
+				if not there.names[key] then wrong(("%s: unknown name in %s: “%s”"):format(where, name, key))
+				elseif type(one) == "boolean" then there.into[key] = one else wrong(("%s: %s of %s must be true or false"):format(where, key, name)) end
+			end
 		end
 	end
 	local behind = fields.behind
@@ -129,7 +133,7 @@ local function read_partial(value, where, faults)
 	for name, one in pairs(fields) do
 		local size = SIZES[name]
 		if size then out.sizes[name] = number(one, name, size[1] or 0, size[2] or 0)
-		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
+		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" and name ~= "editor" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
 	end
 	return out
 end
@@ -187,6 +191,7 @@ local function lay(under, over)
 	for name, one in pairs(over.contrast) do under.contrast[name] = one end
 	for name, one in pairs(over.sizes) do under.sizes[name] = one end
 	for name, one in pairs(over.help) do under.help[name] = one end
+	for name, one in pairs(over.editor) do under.editor[name] = one end
 	under.behind = over.behind or under.behind
 	if over.blur ~= nil then under.blur = over.blur end
 	if over.through ~= nil then under.through = over.through end
@@ -228,7 +233,7 @@ function M.new(first)
 			lay(all, layers.types[type_name or ""])
 			lay(all, layers.things[key or ""])
 		end
-		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help }, is_blurred)
+		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", blur = all.blur, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, editor = all.editor }, is_blurred)
 		known[at] = new
 		return new
 	end
