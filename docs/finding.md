@@ -36,3 +36,89 @@ A mailbox, a shelf, a collection of files, a notebook and a deck of cards are Fi
 interface, which lists all and looks at each; a store is asked for the texts. There is no other way to search in any of them.
 
 What a folder adds to that is names and places: it isn't needed to find anything.
+
+## Not going through everything
+
+**Designed, not built, and nothing here is measured.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
+
+### Which things fit: one index for whatever can't search by itself
+
+`indexed(source, …)` is a Findable of the same things. Whoever calls `find` sees no difference. There is one piece of code and one format, whatever the things are, and a file for each source: a notebook, a folder, a calendar. So giving up a source is
+deleting its file, what is private stays with its source, and the time that a search takes says nothing about another one. `finding.all` asks each, which grows with the sources. What can search by itself, such as mail servers and our store, gets none.
+
+**Filing.** Everything has a number in the file, and these are sorted, so that any of them is found without going through the others:
+
+| | for |
+|---|---|
+| value, name, thing | "text is", with a name or without |
+| name, number, thing; the same for times and yes or no | "from to", "from before", "is so" |
+| name, thing | "has" |
+| each different word, folded, and each of its endings | "text has": "voice" is how the ending "voice" of "invoice" begins. Words are what is between spaces |
+| word, name, thing | where the words that were found are |
+| thing: its properties, and its texts as numbers of words, in their order | the other conditions, also with several words after each other; and taking it out again |
+
+Scripts without spaces have pairs of characters instead of words, as our store does for all of them now. In those scripts a pair is about as rare as a word. In others "st" is in nearly every text, so a search for "store" goes through long lists.
+
+**Finding.** The conditions that can lead are looked up a step at a time, all in turn. The first one whose list ends is the rarest, and leads. The others are checked with what is filed of each thing in that list, so nothing is read again. "any of" leads if each of
+them can. "not" never leads. Each thing that fits is then fetched, and if it has changed since, it's filed again and looked at again. So nothing is told that doesn't fit.
+
+**Back to the thing.** What is filed is the way to it: the `results.Key` of each step, as in the addresses of `lua/web/carried.lua`. It's a way inside of the source, so it gives no right that the source doesn't.
+- Games, people, events, tasks, notes, entries of feeds, bookings and sessions have no `Key` yet. They need one, or the note that `lua/marks/kinds.lua` makes of some.
+- Following a way goes through each list on it now. What has a `Key` needs a function that gets one by it, `find_one(key, told)`: on a disk, a server and in our store that is a single step. Shelves and pages (`marks.Kind`, `web.reaching`) need the same one, so then
+  coming back to a thing is there once, not three times.
+
+**Following.** A source says for each thing what tells whether it's another one now, without reading it: size and time of a file, `ETag`, the version of a note, the key of a mail. How the text was read counts, too, so a better reader reads again.
+- While it's followed, only what changed is filed. `follow_changes` of a folder is about that folder alone, so it takes one for each folder.
+- After a new start, or after a gap, all is listed once and compared, and only what is another one is read. What isn't there any more is only taken out after a complete list.
+- Calendars, people, tasks and notebooks tell what was changed. But the first three find that out by fetching everything each time (`lua/cards/card.lua`), which has to change first. Mailboxes and feeds only tell what is new, not what is gone. Games, bookings and sessions tell nothing, so they are listed again now and then.
+
+**Before it's filled,** `find` tells what is filed that fits, and in the losses one line for each source: how many things weren't looked at yet, or that nobody knows how many. The same goes for texts that aren't read yet, as names and other small things are filed first, then the
+texts. It goes on after a new start where it was. It works in pieces and in another process, as our store's helper does, so nothing waits for it.
+
+**Is it the one of our store?** Parts of it: `c.rows`, the folding, the pairs, the helper, and a list of what isn't filed yet. Not the rest:
+- `lua/things/kept.lua` keeps who said what and how it was before. For things of others that would be a second past.
+- It has no values by name, only the order of a kind by a field that a list was sorted by.
+- `lua/things/found.lua` goes through all things of a kind for each new question. It marks them in as many bytes as there are things, and then walks the list. That is fast, but it grows with everything: 91 ms for 3,849 of a million (docs/store.md).
+
+So our store has the same mistake. It should find through the same files as this index once that is there, and keep its lists that stay right after a change.
+
+### Which conditions fit: the other direction
+
+`fitting = conditions_by.new()`, then `fitting:add(conditions, what)`, which gives a function that takes it out again, and `fitting:of(properties)` -> all `what` whose conditions hold, in no order. It's for how something is shown, what makes a sound, what is told to the user, and what runs
+by itself. What several that fit mean together is up to whoever asks. Something that happened has properties like any thing.
+
+- **Each set is filed under one of its conditions,** the one that the fewest others are filed under. If too many gather in one place, those that can go elsewhere do. "any of" is filed under each of its parts.
+- **Exact values** are looked up, by name and value, or by value alone. **Numbers and times** are in a sorted tree of ranges, which gives those around a number.
+- **Texts** are all looked for in one pass over the text, however many there are ([Aho and Corasick, 1975](https://doi.org/10.1145/360825.360855)). New ones go into a small tree beside the large one, and are put together now and then, so that adding one doesn't build all of it again.
+- What is found this way is checked with `property.fits`. An `UnreadText` isn't known, so a condition that depends on it doesn't fit, also within "not". Nothing is read, and the answer is there at once.
+
+It's in memory. Whoever keeps the conditions, such as our store, hands them over at each start.
+
+### How it grows
+
+*Rarest*: how many things the rarest condition fits, or how many sets are filed where this thing leads.
+
+| | grows with | not with |
+|---|---|---|
+| finding things | the rarest of the conditions, times how many there are; and the different words that contain the text | all things |
+| finding one after a change | what was changed | all things |
+| filing a change | the size of that thing | all things, other than one more level of a sorted tree now and then |
+| which conditions fit | the size of the thing, and the rarest | all conditions |
+| adding or taking out a set | its size, and a little with the logarithm of all | all conditions |
+
+**What does grow with everything, and why:**
+- **The first filling** reads everything once, and texts are most of that. Nothing else can know what is in them.
+- **A disk after a new start:** each file has to be asked for its size and time, as Linux doesn't say what was changed while nobody listened. No content is read. Servers with sync tokens or `MODSEQ` tell only what changed, but our CalDAV, CardDAV and IMAP don't ask for that yet.
+- **Listening to a disk** takes one watch for each folder, and the system has a limit for these. Folders beyond that are listed again now and then.
+- **Two common conditions that hardly anything fits together:** the rarer of the two is gone through. To avoid that, each pair of conditions would need a list of its own.
+- **Only "not", or nothing at all** goes through everything, and mostly finds nearly everything. Sets of conditions like that are checked for each thing.
+- **Conditions at a start:** all are filed once, as they have to be read then anyway.
+- **One letter** is in most words, and finds most things. The first of them come at once.
+
+**On disk,** estimated: for texts in words between half of the texts and as much as they are; in Chinese or Japanese more; for everything else some 100 bytes for each value. So beside photos and films it's nothing, beside a notebook about another notebook. It can always be made again, so
+it's in the cache directory and in no backup.
+
+**Private:** whoever has the file can read nearly all of the texts, as the words are in it in their order. So only its user may read it, it's as private as the things themselves, and a log says nothing of what is in it. What is deleted is overwritten in it (`secure_delete` of SQLite, and that of its index of words),
+but only once the index hears of it. What is on an encrypted or removable disk, or needs a password, isn't filed elsewhere unless the user wants it. Passwords are never filed.
+
+**Up to the user:** which places are filed with the texts of their files. Until they say, only those that they have opened as a source.

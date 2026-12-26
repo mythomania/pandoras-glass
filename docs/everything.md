@@ -47,6 +47,13 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 - Use what describes itself instead of bindings by hand: "dbus, openapi, mcp, symbols, manpages, --help, document format/protocol
   formal specs, rfcs, etc etc".
 
+## How it grows
+
+- "asymptotics. 'just' go through a list", "sounds like bad asymptotics :/". Nobody here picks how many there are. "A few dozen, so it's fast enough" isn't a reason: for
+  a "few dozen" rules the user said "you mean a few hundred thousand". What is asked often must not get slower with all there is, only with what it finds.
+- This isn't a call for benchmarks or for made-up amounts of data. It's about how the work grows, which one can see in the code.
+- Known to be wrong: a search in notes reads all of them, `finding.by_looking` and `by_asking` look at each thing, and a folder is searched file by file.
+
 ## Things
 
 - "folders are wrong". A file knows no name and no place, and is found by any metadata it has. A folder is a
@@ -74,6 +81,11 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
   settled with the user, on something they can open.
 - "dude i hope we dont manually virtualize": in a page, long lists are the browser's work.
 - Searching what is shown (Ctrl+F) belongs to the UI, for everything.
+
+## Where it runs
+
+- "ideally we must run seamlessly on gnome too", "this all has to work on windows too", "keep in mind every linux + windows + macos method". No system is the normal
+  case with the others as exceptions: what a system has of its own is in an impl, and no interface takes one for granted. There's nothing for Windows or macOS yet.
 
 ## Safety
 

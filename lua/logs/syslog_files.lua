@@ -8,6 +8,7 @@ local folders = require("folders.folder")
 local http = require("net.http")
 local local_times = require("schedules.local_times")
 local logs = require("logs.log")
+local property = require("finding.property")
 local results = require("results")
 local times = require("services.times")
 
@@ -209,9 +210,10 @@ return function(options)
 	end
 	--: is_function(persistent, { results.Steps, Function({ Function({ results.Trouble }, {}) }, {}), Function({ results.Trouble }, {}) }, {})
 
-	local function find(query, told)
-		--: is(query, logs.Query)
+	local function find(conditions, told)
+		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(logs.Entry)))
+		local oldest = logs.span(conditions)
 		-- following: when the entry after this position was.
 		local function part(position, following, hear)
 			--: is(position, Optional(Position))
@@ -261,8 +263,8 @@ return function(options)
 										local whole = { entry.text } --: is(whole, List(String))
 										for k = #lines, 1, -1 do whole[#whole + 1] = lines[k] end
 										entry.text, lines = table.concat(whole, "\n"), {}
-										if query.from_unix_seconds and after < query.from_unix_seconds - DAY then return hear(results.part(entries, nil)) end
-										if logs.fits(entry, query) then entries[#entries + 1] = entry end
+										if oldest and after < oldest - DAY then return hear(results.part(entries, nil)) end
+										if property.fits(logs.properties_of(entry), conditions) then entries[#entries + 1] = entry end
 										if #entries >= PAGE then
 											local next_position, before = { head = head, at = from + begins - 1 }, after
 											--: is(next_position, Position)

@@ -3,18 +3,20 @@
 --
 --   popups(shared, wm, surface, xdg_surface, tell) -> popups, those of a window
 --     shared: as window.surface takes it; wm: { id, version } of its
---     xdg_wm_base; surface: the window's window.surface; xdg_surface: its object
+--     xdg_wm_base; surface: the window's window.surface; xdg_surface: its object, nil if it's pinned
+--   popups:belong_to(surface, xdg_surface, layer): the window has others from now on; layer: the window.layer that it's pinned with
 --     tell(what, popup): "resize", "scale", "frame" or "popup_done"
 --   popups.seat: the wl_seat, or nil; popups.serial: of the press, or the key's
 --     release, that a grab is asked for with, or nil
 --   popups:open(parent, place) -> popup, or nil and why; parent: a popup, or nil
 --     for the window; place: as window.window's open_popup takes it
 --   popups:find(surface) -> the popup of a wl_surface, or nil
---   popups:close(): all of them
+--   popups:close(told): all of them; told: whether "popup_done" comes for each
 --   popup:offset() -> x, y: from the window's top-left, in logical pixels
 --   popup.surface: its window.surface
 --   the rest of a popup: see window.window
 local bit = require("bit")
+local layers = require("window.layer")
 local surfaces = require("window.surface")
 local wire = require("window.wire")
 
@@ -127,7 +129,9 @@ function Popups:open(parent, place)
 	local xdg_surface = conn:new_id()
 	conn:send(self.wm.id, 2, u32(xdg_surface) .. u32(surface.id)) -- get_xdg_surface
 	local id = conn:new_id()
-	conn:send(xdg_surface, 2, u32(id) .. u32(parent and parent.xdg_surface or self.xdg_surface) .. u32(positioner)) -- get_popup
+	conn:send(xdg_surface, 2, u32(id) .. u32(parent and parent.xdg_surface or self.xdg_surface or 0) .. u32(positioner)) -- get_popup
+	local layer = self.layer
+	if layer and not parent then layer:adopt(id) end
 	conn:destroy(positioner, 0)
 	-- x, y: from the parent's top-left, in logical pixels; pending: until a
 	-- configure; later: where to move it once it's shown. around: its margin in
@@ -163,6 +167,13 @@ function Popups:open(parent, place)
 	return popup
 end
 
+function Popups:belong_to(surface, xdg_surface, layer)
+	--: is(surface, Surface)
+	--: is(xdg_surface, Optional(Number))
+	--: is(layer, Optional(layers.Layer))
+	self.surface, self.xdg_surface, self.layer = surface, xdg_surface, layer
+end
+
 function Popups:find(surface)
 	for _, p in ipairs(self.list) do
 		if p.surface.id == surface then return p end
@@ -170,10 +181,11 @@ function Popups:find(surface)
 	return nil
 end
 
-function Popups:close()
+function Popups:close(told)
+	--: is(told, Optional(Boolean))
 	for i = #self.list, 1, -1 do
 		local p = self.list[i]
-		if p then p:close() end
+		if p then p:finish(told or false) end
 	end
 end
 
@@ -297,9 +309,10 @@ return function(shared, wm, surface, xdg_surface, tell)
 	--: is(shared, surfaces.Shared)
 	--: is(wm, Wm)
 	--: is(surface, Surface)
+	--: is(xdg_surface, Optional(Number))
 	--: is(tell, Function({ String, Popup }, {}))
 	local list = {}
 	--: is(list, List(Popup))
-	return setmetatable({ shared = shared, wm = wm, surface = surface, xdg_surface = xdg_surface, tell = tell, list = list,
+	return setmetatable({ shared = shared, wm = wm, surface = surface, xdg_surface = xdg_surface, tell = tell, list = list, layer = nil,
 		seat = nil, serial = nil }, Popups)
 end

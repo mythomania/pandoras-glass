@@ -1,7 +1,10 @@
--- A window on a Wayland compositor (xdg-shell), spoken to over the wire
--- protocol directly.
+-- A window on a Wayland compositor (xdg-shell, or wlr-layer-shell where it is
+-- pinned to the screen), spoken to over the wire protocol directly.
 --
---   window.open(system, opts) -> window, or nil and why
+--   window.problem_with(socket, close_fd, where) -> why no window can be there, or nil;
+--     socket: a new connection to the compositor, which it closes
+--   window.open(system, opts, where) -> window, or nil and why
+--     where: window.places' Where; nil: an ordinary one
 --     system, what the window uses of the system:
 --       socket: a connection to the compositor (linux.sockets)
 --       descriptors: linux.descriptors
@@ -28,7 +31,15 @@
 --   csd: true when the compositor draws no title bar and borders, so the
 --     program must draw its own and offer moving, resizing and closing
 --
+--   where: where it is, by window.places
+--   is_waiting: whether it's pinned to a screen that isn't there, and is shown
+--     once it is. ready() is false until then
+--
 -- Methods:
+--   put(where) -> whether it can, and why not: from now on it's there. What it
+--     shows has to be drawn again after a "resize"; its popups are closed, and
+--     the keyboard, pointer and fingers leave it, unless it's only pinned in another way
+--   problem_with(where) -> why it can't be there, or nil
 --   poll(timeout_ms) -> events: what happened, waiting up to timeout_ms (-1:
 --     without limit) for something to. It may return none early, when other
 --     connections of the program were served meanwhile, as what they
@@ -164,8 +175,10 @@ local cursor_theme = require("window.cursor_theme")
 local descriptors = require("linux.descriptors")
 local input_methods = require("input.input_method")
 local keyboards = require("input.keyboard")
+local layers = require("window.layer")
 local libc = require("c.libc")
 local memory = require("bind.memory")
+local places = require("window.places")
 local popups = require("window.popup")
 local raster = require("draw.raster")
 local selections = require("window.selections")
@@ -175,7 +188,7 @@ local text_input = require("window.text_input")
 local touches = require("window.touch")
 local wire = require("window.wire")
 
-local floor, ceil, max = math.floor, math.ceil, math.max
+local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local bit = require("bit")
 local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i32, wire.read_fixed
 
@@ -186,6 +199,8 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
 --: local Popup = popups.Popup
+--: local Where = places.Where
+--: local Connection = connection.Connection
 --: local Surface = surfaces.Surface
 --: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
 -- In logical pixels from the window's top-left; scale: device pixels in one.
@@ -231,6 +246,9 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: Pending = { w = Number, h = Number, constrained = Boolean }
 -- Scrolling since the last wl_pointer frame, in logical pixels.
 --: Scrolling = { any = Boolean, x = Number, y = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number) }
+--: Size = { w = Number, h = Number }
+-- The surface that the window has now, for what was made with the first.
+--: Here = { surface = Surface }
 -- What the pointer is on; popup: nil for the window.
 --: Target = { surface = Surface, popup = Optional(Popup) }
 
@@ -265,10 +283,11 @@ end
 -- Makes the window's objects in conn. An object's request has to be sent
 -- before the next object's id is taken, see Connection:new_id; so what
 -- handles their events is set when all are there.
-local function setup(conn, system, opts)
+local function setup(conn, system, opts, where)
 	--: is(conn, connection.Connection)
 	--: is(system, System)
 	--: is(opts, Options)
+	--: is(where, Where)
 	local function required(interface)
 		return conn:global(interface) or error("the Wayland compositor offers no " .. interface, 0)
 	end
@@ -291,9 +310,7 @@ local function setup(conn, system, opts)
 		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory }
 	--: is(shared, surfaces.Shared)
 	local surface = surfaces(shared, opts.width, opts.height, 1, opts.bare or false)
-	local xdg_surface = conn:new_id()
-	conn:send(wm_base, 2, u32(xdg_surface) .. u32(surface.id)) -- get_xdg_surface
-	local above = popups(shared, { id = wm_base, version = wm_version }, surface, xdg_surface, function(what, popup)
+	local above = popups(shared, { id = wm_base, version = wm_version }, surface, nil, function(what, popup)
 		if what == "resize" then
 			push(queue, { type = "resize", w = popup.w, h = popup.h, popup = popup })
 		elseif what == "scale" then
@@ -304,6 +321,7 @@ local function setup(conn, system, opts)
 			push(queue, { type = "frame", popup = popup })
 		end
 	end)
+	local here = { surface = surface } --: is(here, Here)
 	local pointer_image = cursor(conn, { compositor = compositor, compositor_version = compositor_version, shm = shm,
 		image = system.cursor_image, memory = system.memory, shared_memory = shared_memory })
 	local seat = nil
@@ -314,7 +332,7 @@ local function setup(conn, system, opts)
 		seat = { id = id, version = version,
 			selections = selections.new(conn, id, system.descriptors, function(fn) run_later(queue, fn) end),
 			text_input = text_input(conn, id, function(on)
-				if on == surface.id then return 0, 0 end
+				if on == here.surface.id then return 0, 0 end
 				local popup = above:find(on)
 				if popup then return popup:offset() end
 				return nil, nil
@@ -322,29 +340,16 @@ local function setup(conn, system, opts)
 		above.seat = id
 	end
 
-	local toplevel = conn:new_id()
-	conn:send(xdg_surface, 1, u32(toplevel)) -- get_toplevel
-	conn:send(toplevel, 2, wire.string(opts.title)) -- set_title
-	conn:send(toplevel, 3, wire.string(opts.app_id)) -- set_app_id
-	if opts.floats then
-		conn:send(toplevel, 7, u32(opts.width) .. u32(opts.height)) -- set_max_size
-		conn:send(toplevel, 8, u32(opts.width) .. u32(opts.height)) -- set_min_size
-	elseif opts.min_width or opts.min_height then
-		conn:send(toplevel, 8, u32(opts.min_width or 0) .. u32(opts.min_height or 0)) -- set_min_size
-	end
-	local decorations = conn:global("zxdg_decoration_manager_v1")
-	local decoration = nil
-	if decorations then
-		local manager = conn:bind(decorations, 1)
-		decoration = conn:new_id()
-		conn:send(manager, 1, u32(decoration) .. u32(toplevel)) -- get_toplevel_decoration
-		conn:send(decoration, 1, u32(opts.bare and 1 or 2)) -- set_mode client_side or server_side
-	end
+	local decorations, layer_shell = conn:global("zxdg_decoration_manager_v1"), conn:global(layers.INTERFACE)
+	local decoration_manager = decorations and conn:bind(decorations, 1) or nil
 
-	-- min_width, min_height: what it can't be smaller than once it is shown; nil: said already.
-	local self = setmetatable({ conn = conn, system = system, queue = queue, shared = shared, icon = nil,
-		held_size = opts.floats and { width = opts.min_width or 0, height = opts.min_height or 0 } or nil, cursor = pointer_image,
-		seat = seat, surface = surface, outputs = outputs, popups = above, xdg_surface = xdg_surface, toplevel = toplevel,
+	local self = setmetatable({ conn = conn, system = system, opts = opts, queue = queue, shared = shared, icon = nil, cursor = pointer_image,
+		seat = seat, surface = surface, here = here, outputs = outputs, popups = above, wm_base = wm_base,
+		-- What makes it a window or pinned: either xdg_surface and toplevel, or layer, or neither while it waits for a screen.
+		where = where, title = opts.title, decoration_manager = decoration_manager, layer_shell = layer_shell, layer_manager = nil,
+		xdg_surface = nil, toplevel = nil, decoration = nil, layer = nil, is_waiting = false,
+		-- held_size: what it can't be smaller than once it is shown; nil: said already. window_size: how large it is as an ordinary one, while it is pinned.
+		held_size = nil, window_size = nil,
 		-- constrained: whether the compositor determines the size; pending:
 		-- until a configure; opened: whether the first is done with.
 		w = opts.width, h = opts.height, scale = 1, csd = true, configured = false, opened = false, constrained = false,
@@ -360,17 +365,6 @@ local function setup(conn, system, opts)
 		--: is(m, String)
 		if opcode == 0 then conn:send(wm_base, 3, m:sub(1, 4)) end -- ping -> pong
 	end)
-	surface:adopt(function(what)
-		self.w, self.h, self.scale = surface.w, surface.h, surface.scale
-		if what == "scale" then
-			push(queue, { type = "scale", scale = surface.scale })
-			self.cursor:set_scale(surface.scale)
-		elseif what == "frame" then
-			push(queue, { type = "frame" })
-		elseif self.opened then
-			push(queue, { type = "resize", w = surface.w, h = surface.h })
-		end
-	end)
 	if seat then
 		local present = seat
 		present.selections:hear(function(what, given, on, x, y)
@@ -381,39 +375,232 @@ local function setup(conn, system, opts)
 			if opcode == 0 then self:seat_capabilities(present, read_u32(m, 0)) end
 		end)
 	end
-	conn:adopt(xdg_surface, function(opcode, m)
-		if opcode == 0 then self:configure(m) end
-	end)
-	conn:adopt(toplevel, function(opcode, m) self:toplevel_event(opcode, m) end)
-	if decoration then
-		conn:adopt(decoration, function(opcode, m)
-			local csd = read_u32(m, 0) == 1
-			if opcode == 0 and csd ~= self.csd then
-				self.csd = csd
-				push(queue, { type = "decoration", csd = csd })
-			end
-		end)
-	end
 	conn:each_global("wl_output", function(g) self:add_output(g) end, function(g) self:remove_output(g) end)
-	surface:commit()
-	while not self.configured and not conn.dead do conn:dispatch(-1) end
+	-- What the screens are called.
+	local screen = places.screen(where)
+	if screen then conn:roundtrip() end
+	self:hear_surface()
+	self:take_place()
+	while not self.configured and not self.is_waiting and not conn.dead do conn:dispatch(-1) end
 	self.opened = true
-	surface:resized()
+	self.surface:resized()
 	return self
 end
 
-function M.open(system, opts)
+local function problem_on(conn, where)
+	--: is(conn, Connection)
+	--: is(where, Where)
+	local why = layers.problem(conn:global(layers.INTERFACE), where)
+	if why or where.is == "ordinary" or not where.screen then return why end
+	local output = conn:global("wl_output")
+	if output and output.version < 4 then return "this desktop doesn't say what its screens are called" end
+	return nil
+end
+--: is_function(problem_on, { Connection, Where }, { Optional(String) })
+
+function M.problem_with(socket, close_fd, where)
+	--: is(socket, sockets.Socket)
+	--: is(close_fd, Function({ libc.Descriptor }, {}))
+	--: is(where, Where)
+	local conn = connection(socket, close_fd)
+	local why = conn.dead or problem_on(conn, where)
+	conn:close()
+	return why
+end
+--: is_function(M.problem_with, { sockets.Socket, Function({ libc.Descriptor }, {}), Where }, { Optional(String) })
+
+function M.open(system, opts, where)
 	--: is(system, System)
+	--: is(opts, Options)
+	--: is(where, Optional(Where))
+	local there = where or places.ORDINARY --: is(there, Where)
 	local conn = connection(system.socket, system.descriptors.close)
 	if conn.dead then
 		conn:close()
 		return nil, conn.dead
 	end
-	local self, why = attempt(function() return setup(conn, system, opts) end)
+	local problem = problem_on(conn, there)
+	if problem then
+		conn:close()
+		return nil, problem
+	end
+	local self, why = attempt(function() return setup(conn, system, opts, there) end)
 	if self and not conn.dead then return self end
 	conn:close()
 	return nil, conn.dead or why
 end
+
+-- Where it is -------------------------------------------------------------------
+
+function Window:hear_surface()
+	local surface = self.surface
+	surface:adopt(function(what)
+		self.w, self.h, self.scale = surface.w, surface.h, surface.scale
+		if what == "scale" then
+			push(self.queue, { type = "scale", scale = surface.scale })
+			self.cursor:set_scale(surface.scale)
+		elseif what == "frame" then
+			push(self.queue, { type = "frame" })
+		elseif self.opened then
+			push(self.queue, { type = "resize", w = surface.w, h = surface.h })
+		end
+	end)
+end
+
+function Window:decorated(csd)
+	--: is(csd, Boolean)
+	if csd == self.csd then return end
+	self.csd = csd
+	if self.opened then push(self.queue, { type = "decoration", csd = csd }) end
+end
+
+-- The compositor has said how large it is, which it does before anything can be shown.
+function Window:shown_as(w, h)
+	--: is(w, Optional(Number)); is(h, Optional(Number))
+	local is_first = not self.configured
+	self.configured = true
+	if w and h then self.surface:resize(w, h) end
+	if is_first and self.opened then self.surface:resized() end
+end
+
+function Window:be_ordinary()
+	local conn, opts, surface = self.conn, self.opts, self.surface
+	local xdg_surface = conn:new_id()
+	conn:send(self.wm_base, 2, u32(xdg_surface) .. u32(surface.id)) -- get_xdg_surface
+	local toplevel = conn:new_id()
+	conn:send(xdg_surface, 1, u32(toplevel)) -- get_toplevel
+	conn:send(toplevel, 2, wire.string(self.title)) -- set_title
+	conn:send(toplevel, 3, wire.string(opts.app_id)) -- set_app_id
+	if opts.floats then
+		local size = u32(max(1, ceil(surface.logical_w))) .. u32(max(1, ceil(surface.logical_h)))
+		conn:send(toplevel, 7, size) -- set_max_size
+		conn:send(toplevel, 8, size) -- set_min_size
+		self.held_size = { width = opts.min_width or 0, height = opts.min_height or 0 }
+	elseif opts.min_width or opts.min_height then
+		conn:send(toplevel, 8, u32(opts.min_width or 0) .. u32(opts.min_height or 0)) -- set_min_size
+	end
+	self.xdg_surface, self.toplevel = xdg_surface, toplevel
+	conn:adopt(xdg_surface, function(opcode, m)
+		if opcode == 0 then self:configure(m) end
+	end)
+	conn:adopt(toplevel, function(opcode, m) self:toplevel_event(opcode, m) end)
+	self:decorated(true)
+	local manager = self.decoration_manager
+	if manager then
+		local decoration = conn:new_id()
+		conn:send(manager, 1, u32(decoration) .. u32(toplevel)) -- get_toplevel_decoration
+		conn:send(decoration, 1, u32(opts.bare and 1 or 2)) -- set_mode client_side or server_side
+		conn:adopt(decoration, function(opcode, m)
+			if opcode == 0 then self:decorated(read_u32(m, 0) == 1) end
+		end)
+		self.decoration = decoration
+	end
+	self.popups:belong_to(surface, xdg_surface, nil)
+	surface:commit()
+end
+
+-- Whether the screen that it's for is there, and which it is, nil if the compositor chooses.
+function Window:screen_for(name)
+	--: is(name, Optional(String))
+	for id, output in pairs(self.outputs) do
+		if not name then return true, nil elseif output.name == name then return true, id end
+	end
+	return false, nil
+end
+--: is_function(Window.screen_for, { Window, Optional(String) }, { Boolean, Optional(Number) })
+
+function Window:be_pinned(where)
+	--: is(where, places.Pinned)
+	local conn, surface, global = self.conn, self.surface, self.layer_shell
+	self:decorated(false)
+	self.popups:belong_to(surface, nil, nil)
+	local is_there, output = self:screen_for(where.screen)
+	self.is_waiting = not is_there
+	if not is_there or not global then return end
+	local manager = self.layer_manager or (conn:bind(global, 4))
+	self.layer_manager = manager
+	local layer = layers.new({ conn = conn, manager = manager, version = min(global.version, 4), surface = surface.id, name = self.opts.app_id, output = output }, where,
+		where.width or surface.logical_w, where.height or surface.logical_h, function(w, h)
+			if w then self:shown_as(w, h) else self:lost_screen() end
+		end)
+	self.layer = layer
+	self.popups:belong_to(surface, nil, layer)
+	surface:commit()
+end
+
+function Window:take_place()
+	local where = self.where
+	if where.is == "ordinary" then self:be_ordinary() else self:be_pinned(where) end
+end
+
+-- A surface keeps the role that it has, so another one needs a new surface. Nothing comes for the old one any more.
+function Window:leave_place(w, h)
+	--: is(w, Number); is(h, Number)
+	local conn, layer, old = self.conn, self.layer, self.surface
+	self.popups:close(true)
+	if self:pointed() then push(self.queue, { type = "pointer_leave" }) end
+	self.on = nil
+	if self.fingers then self.fingers:cancel() end
+	self.keyboard_on = nil
+	if self.focused then self:keyboard_focus(false) end
+	if self.decoration then conn:destroy(self.decoration, 0) end
+	if self.toplevel then conn:destroy(self.toplevel, 0) end
+	if self.xdg_surface then conn:destroy(self.xdg_surface, 0) end
+	if layer then layer:close() end
+	old:close()
+	self.decoration, self.toplevel, self.xdg_surface, self.layer, self.held_size, self.pending = nil, nil, nil, nil, nil, nil
+	self.configured, self.constrained, self.is_waiting = false, false, false
+	local surface = surfaces(self.shared, w, h, self.scale, self.opts.bare or false)
+	self.surface, self.here.surface = surface, surface
+	self:hear_surface()
+	self.w, self.h = surface.w, surface.h
+end
+
+-- What is pinned was closed: with its screen, or because the person wants it gone. A compositor takes the screen away in the same go, so that is known once it has answered.
+function Window:lost_screen()
+	local was_on = self.surface.last_on
+	self:leave_place(self.surface.logical_w, self.surface.logical_h)
+	self.is_waiting = true
+	self.conn:after_all(function()
+		local is_there, has_any = false, false
+		for _, output in pairs(self.outputs) do is_there, has_any = is_there or output == was_on, true end
+		-- One that never came to a screen, though there are some, would only be closed again.
+		if is_there or has_any and not was_on then push(self.queue, { type = "close" }) else self:look_for_screen() end
+	end)
+end
+
+function Window:look_for_screen()
+	if self.is_waiting then self:take_place() end
+end
+
+function Window:problem_with(where)
+	--: is(where, Where)
+	return problem_on(self.conn, where)
+end
+--: is_function(Window.problem_with, { Window, Where }, { Optional(String) })
+
+function Window:put(where)
+	--: is(where, Where)
+	local why = self.conn.dead or problem_on(self.conn, where)
+	if why then return false, why end
+	local old, surface, layer = self.where, self.surface, self.layer
+	if old.is == "ordinary" and where.is == "ordinary" then return true, nil end
+	self.where = where
+	local w, h, size = surface.logical_w, surface.logical_h, self.window_size
+	if size then w, h = size.w, size.h end
+	if where.is == "ordinary" then self.window_size = nil
+	else
+		self.window_size = { w = w, h = h }
+		if layer and where.screen == places.screen(old) and layer:change(where, where.width or w, where.height or h) then
+			surface:commit()
+			return true, nil
+		end
+	end
+	self:leave_place(w, h)
+	self:take_place()
+	return true, nil
+end
+--: is_function(Window.put, { Window, Where }, { Boolean, Optional(String) })
 
 -- Size and scale --------------------------------------------------------------
 
@@ -434,25 +621,25 @@ end
 
 function Window:configure(m)
 	--: is(m, String)
-	self.conn:send(self.xdg_surface, 4, m:sub(1, 4)) -- ack_configure
-	self.configured = true
+	local xdg_surface = self.xdg_surface
+	if xdg_surface then self.conn:send(xdg_surface, 4, m:sub(1, 4)) end -- ack_configure
 	local p = self.pending
 	self.pending = nil
-	if not p then return end
-	self.constrained = p.constrained
-	if p.w > 0 and p.h > 0 then self.surface:resize(p.w, p.h) end
+	if p then self.constrained = p.constrained end
+	if p and p.w > 0 and p.h > 0 then self:shown_as(p.w, p.h) else self:shown_as(nil, nil) end
 end
 
 function Window:add_output(global)
 	--: is(global, wire.Global)
-	local id, version = self.conn:bind(global, 3)
-	local output = { global = global, id = id, version = version, scale = 1 }
+	local id, version = self.conn:bind(global, 4)
+	local output = { global = global, id = id, version = version, scale = 1, name = nil }
 	--: is(output, surfaces.Output)
 	self.conn:adopt(id, function(opcode, m)
 		if opcode == 3 then
 			output.scale = read_i32(m, 0)
 			self:update_scales()
-		end
+		elseif opcode == 4 then output.name = (wire.read_string(m, 0))
+		elseif opcode == 2 then self:look_for_screen() end
 	end)
 	self.outputs[id] = output
 end
@@ -477,6 +664,17 @@ end
 -- is maximized, fullscreen or tiled; otherwise the client picks its size
 -- and commits a buffer of it.
 function Window:resize(w, h)
+	--: is(w, Number); is(h, Number)
+	local where, layer = self.where, self.layer
+	if where.is == "pinned" then
+		-- It comes with a "resize", and it's how large it is as an ordinary window again, too.
+		self.window_size = { w = w, h = h }
+		if layer then
+			layer:change(where, where.width or w, where.height or h)
+			self.surface:commit()
+		else self.surface:resize(where.width or w, where.height or h) end
+		return false
+	end
 	if self.constrained then return false end
 	self.surface:resize(w, h)
 	return true
@@ -495,12 +693,15 @@ function Window:open_popup(place) return self.popups:open(nil, place) end
 local function grab(self, opcode, payload)
 	--: is(self, Window)
 	local seat, serial = self.seat, self.button_serial
-	if seat and serial then self.conn:send(self.toplevel, opcode, u32(seat.id) .. u32(serial) .. payload) end
+	local toplevel = self.toplevel
+	if seat and serial and toplevel then self.conn:send(toplevel, opcode, u32(seat.id) .. u32(serial) .. payload) end
 end
 
 function Window:set_title(title)
 	--: is(title, String)
-	self.conn:send(self.toplevel, 2, wire.string(title))
+	self.title = title
+	local toplevel = self.toplevel
+	if toplevel then self.conn:send(toplevel, 2, wire.string(title)) end
 end
 
 function Window:begin_move() grab(self, 5, "") end
@@ -895,17 +1096,20 @@ end
 
 -- Running -------------------------------------------------------------------------
 
-function Window:ready() return self.surface:ready() end
+function Window:ready() return self.configured and self.surface:ready() end
 
-function Window:buffer() return (self.surface:buffer()) end
+function Window:buffer()
+	if not self.configured then return nil end
+	return (self.surface:buffer())
+end
 
 function Window:present(rects)
 	self.surface:present(rects)
-	local held = self.held_size
-	if not held then return end
+	local held, toplevel = self.held_size, self.toplevel
+	if not held or not toplevel then return end
 	self.held_size = nil
-	self.conn:send(self.toplevel, 7, u32(0) .. u32(0)) -- set_max_size
-	self.conn:send(self.toplevel, 8, u32(held.width) .. u32(held.height)) -- set_min_size
+	self.conn:send(toplevel, 7, u32(0) .. u32(0)) -- set_max_size
+	self.conn:send(toplevel, 8, u32(held.width) .. u32(held.height)) -- set_min_size
 	self.surface:commit()
 end
 
