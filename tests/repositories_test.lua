@@ -1,5 +1,5 @@
 -- The repositories: the same tests for each impl of lua/repositories/repository.lua, with real programs. GIT, JJ, PIJUL, SVN, SVNADMIN and
--- SVNSERVE say where these are, and SSH_AGENT, SSH_ADD and SSH_KEYGEN what Pijul signs with.
+-- SVNSERVE say where these are, SSH_AGENT, SSH_ADD and SSH_KEYGEN what Pijul signs with, and SSH_PROGRAM and SOFT_SERVE how git reaches a server.
 local neighbors = require("neighbors")
 local results = require("results")
 local support = ...
@@ -22,14 +22,33 @@ local function options(world, path, name, variable)
 	return { tools = world.tools, program = assert(world.commands.open(world.need(name, variable))), place = place, folder = world.folder(path), author = ANN }
 end
 
+-- Fills `ssh`, which the repositories were made with, so that a server of git with SSH is reached: with keys and known servers of its own. What
+-- it gives has names of the settings that lead to it: "right", "unknown" (another key than the known one) and "refused" (a key that isn't let in).
+local function git_over_ssh(world, ssh)
+	local own, port, keygen = world.directory(), world.port(), world.need("ssh-keygen", "SSH_KEYGEN")
+	for _, name in ipairs({ "ann", "stranger" }) do assert(support.run(10, keygen, "-q", "-t", "ed25519", "-N", "", "-C", "", "-f", own.path .. "/" .. name)) end
+	local git_path = world.need("git", "GIT")
+	local server = world.serve(world.need("soft", "SOFT_SERVE"), { "serve" }, { "PATH=" .. git_path:match("^(.*)/"), "SOFT_SERVE_DATA_PATH=" .. own.path .. "/data", "SOFT_SERVE_INITIAL_ADMIN_KEYS=" .. support.read(own.path .. "/ann.pub"),
+		"SOFT_SERVE_SSH_LISTEN_ADDR=127.0.0.1:" .. port, "SOFT_SERVE_SSH_PUBLIC_URL=ssh://127.0.0.1:" .. port, "SOFT_SERVE_HTTP_ENABLED=false", "SOFT_SERVE_GIT_ENABLED=false", "SOFT_SERVE_STATS_ENABLED=false" }, port)
+	local function known(name, key) own.write(name, ("[127.0.0.1]:%d %s"):format(port, key)) end
+	known("known", support.read(own.path .. "/data/ssh/soft_serve_host_ed25519.pub"))
+	known("others", support.read(own.path .. "/stranger.pub"))
+	-- Without IdentityAgent, IdentitiesOnly and the files, ssh would look at those of whoever runs the tests.
+	for name, with in pairs({ right = { "ann", "known" }, unknown = { "ann", "others" }, refused = { "stranger", "known" } }) do
+		own.write(name, ("User ann\nIdentityFile %s/%s\nIdentitiesOnly yes\nIdentityAgent none\nUserKnownHostsFile %s/%s\nGlobalKnownHostsFile /dev/null\n"):format(own.path, with[1], own.path, with[2]))
+	end
+	return { address = ("ssh://127.0.0.1:%d/things"):format(port), server = server, use = function(name) ssh.settings_path = own.path .. "/" .. name end }
+end
+
 local GIT_CAN = "add_name branches lines names remove save_parts sources switch_to"
 
 function IMPLS.with_git(world)
 	local own, git = world.directory(), require("commands.made.git")
 	local all = options(world, own.path, "git", "GIT")
+	all.ssh = { path = support.program("SSH_PROGRAM", "ssh") or "/nonexistent/ssh" }
 	local function again() return require("repositories.git")(all) end
 	run(world, all.program, git.init.call({ git.init.quiet() }), all.place)
-	return { repository = again(), again = again, path = own.path, ignore = ".gitignore", begun = 0, can = GIT_CAN, takes_logins = true, other = function() return IMPLS.with_git(world) end, place_for_source = function()
+	return { repository = again(), again = again, path = own.path, ignore = ".gitignore", begun = 0, can = GIT_CAN, takes_logins = true, ssh = all.ssh, forbid_ssh = function() all.ssh = nil end, other = function() return IMPLS.with_git(world) end, place_for_source = function()
 		local there = world.directory()
 		run(world, all.program, git.init.call({ git.init.quiet(), git.init.bare() }), world.commands.place(there.path, "write"))
 		return there.path
@@ -48,9 +67,10 @@ function IMPLS.with_jj(world)
 	local own, jj, git = world.directory(), require("commands.made.jj"), require("commands.made.git")
 	local all = options(world, own.path, "jj", "JJ")
 	all.git_path = world.need("git", "GIT")
+	all.ssh = { path = support.program("SSH_PROGRAM", "ssh") or "/nonexistent/ssh" }
 	local function again() return require("repositories.jj")(all) end
 	run(world, all.program, jj.git_init.call({}), all.place)
-	return { repository = again(), again = again, path = own.path, ignore = ".gitignore", begun = 0, can = "add_name branches lines names remove sources switch_to undo", takes_logins = true, other = function() return IMPLS.with_jj(world) end, place_for_source = function()
+	return { repository = again(), again = again, path = own.path, ignore = ".gitignore", begun = 0, can = "add_name branches lines names remove sources switch_to undo", takes_logins = true, ssh = all.ssh, forbid_ssh = function() all.ssh = nil end, other = function() return IMPLS.with_jj(world) end, place_for_source = function()
 		local there = world.directory()
 		run(world, assert(world.commands.open(all.git_path)), git.init.call({ git.init.quiet(), git.init.bare() }), world.commands.place(there.path, "write"))
 		return there.path
@@ -718,6 +738,51 @@ function CHECKS.a_login(world, own, eq)
 	eq(ok and found or "", "")
 	eq(world.texts_in_log():find("made up", 1, true), nil)
 	close()
+end
+
+function CHECKS.a_source_over_ssh(world, own, eq)
+	local ssh = own.ssh
+	if not ssh then return end
+	world.need("ssh", "SSH_PROGRAM")
+	local over = git_over_ssh(world, ssh)
+	change(own, { a = "1" })
+	save(world, own, "first")
+	local main = home(world, own)
+	assert(support.run(5, "sh", "-c", [[cd "$1" && printf '[core]\n\tsshCommand = touch "%s/ran"; false\n' "$1" >> .git/config]], "sh", own.path))
+	local function made(settings)
+		over.use(settings)
+		return own.again()
+	end
+	local function only(repository) return world.value(repository.sources.list)[1] end
+	world.value(function(told) return made("right").sources.add({ name = "origin", address = over.address }, told) end)
+	for settings, why in pairs({ unknown = "Host key verification failed", refused = "not authorized" }) do
+		local result = world.ask(only(made(settings)).send_versions)
+		eq(result.is, "failed")
+		assert(result.why:find(why, 1, true), result.why)
+	end
+	eq(world.value(only(made("right")).send_versions).is, "done")
+	change(own, { a = "2" })
+	save(world, own, "second")
+	eq(world.value(only(made("right")).send_versions).is, "done")
+	-- Another one gets them, with the same ssh.
+	local other = own.other()
+	other.ssh.settings_path = ssh.settings_path
+	local theirs = world.value(function(told) return other.again().sources.add({ name = "origin", address = over.address }, told) end)
+	eq(world.value(theirs.get_versions).is, "done")
+	world.value(function(told) return branch(world, other, "origin/" .. main.name).merge("x", told) end)
+	eq(files(other), "a=2")
+	over.server.stop()
+	-- jj asks nobody when it has nothing new to send.
+	change(own, { a = "3" })
+	save(world, own, "third")
+	eq(world.ask(only(made("right")).get_versions).is, "not now")
+	eq(world.ask(only(made("right")).send_versions).is, "not now")
+	-- One that may not use SSH doesn't, whatever the repository itself says.
+	own.forbid_ssh()
+	local result = world.ask(only(own.again()).get_versions)
+	eq(result.is, "failed")
+	assert(result.why:find("may not use SSH", 1, true), result.why)
+	eq(support.run(5, "test", "-e", own.path .. "/ran"), false)
 end
 
 local function closing(checks)

@@ -171,6 +171,8 @@ nothing, can be taken back the same way, and means the same whether a program ke
 isn't saved, or if a file that is ignored, and so in no version, is in the way. Which changes to save is a choice of what `list_unsaved` told: how git
 keeps that choice is its own matter. In Subversion what is saved is seen by all at once, so `is_seen_by_others` says that, and there
 is nothing to send. Merging and what others have saved can end in conflicts, which are a value like any other.
+Another repository is reached over HTTP with a login that is asked for, or over SSH only if the impl was handed that, with its keys and the servers that are known. A server that
+isn't known fails: whether to trust it isn't asked yet.
 
 **Printer** (IPP; PDF files in any Folder). `print_pdf` tells `done` when the paper is there, not when the printer has taken it, and stopping it
 cancels the job. That can take long, so `list_problems` says what somebody has to see to. Copies, sides, paper, trays and pages are values to

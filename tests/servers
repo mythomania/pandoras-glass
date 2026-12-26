@@ -21,7 +21,8 @@ while read -r package variables; do
 	}
 	for one in $missing; do echo "export ${one%%=*}='$path/${one#*=}'"; done
 done <<'END'
-openssh SFTP_SERVER=libexec/sftp-server SSH_KEYGEN=bin/ssh-keygen SSH_ADD=bin/ssh-add SSH_AGENT=bin/ssh-agent
+openssh SFTP_SERVER=libexec/sftp-server SSH_KEYGEN=bin/ssh-keygen SSH_ADD=bin/ssh-add SSH_AGENT=bin/ssh-agent SSH_PROGRAM=bin/ssh
+soft-serve SOFT_SERVE=bin/soft
 rclone RCLONE=bin/rclone
 versitygw VERSITYGW=bin/versitygw
 stalwart STALWART=bin/stalwart
