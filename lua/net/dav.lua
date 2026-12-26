@@ -50,7 +50,7 @@ local TABLE = {
 	{ name = "mkcol", method = "MKCOL", headers = "if", sends = { DAV, "mkcol" }, is_bare = true, about = "Makes a collection; with \"mkcol\", one of a kind, such as an address book." },
 	{ name = "delete", method = "DELETE", headers = "if-match if", gives = { DAV, "multistatus" }, about = "With all that is in it." },
 	{ name = "copy", method = "COPY", headers = "destination! depth overwrite if", gives = { DAV, "multistatus" }, about = "" },
-	{ name = "move", method = "MOVE", headers = "destination! overwrite if", gives = { DAV, "multistatus" }, about = "" },
+	{ name = "move", method = "MOVE", headers = "destination! overwrite if-match if", gives = { DAV, "multistatus" }, about = "" },
 	{ name = "lock", method = "LOCK", headers = "depth timeout if", sends = { DAV, "lockinfo" }, gives = { DAV, "prop" }, about = "" },
 	{ name = "unlock", method = "UNLOCK", headers = "lock-token!", about = "" },
 	{ name = "options", method = "OPTIONS", headers = "", about = "What the server can do: the header DAV." },

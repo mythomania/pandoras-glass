@@ -15,7 +15,8 @@ local CHUNK = 65536
 --: local Stat = path.Stat
 --: local Entry = path.Entry
 --: Attribute = { name = String, text = String }
---: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, places = Number, size = Number, mtime = Number, mtime_ns = Number, ctime = Number, ctime_ns = Number }
+--: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, places = Number, size = Number, mtime = Number, mtime_ns = Number, ctime = Number, ctime_ns = Number, born = String }
+--: Held = { path = String, status = Function({}, { Optional(Status), Optional(String) }), close = Function({}, {}) }
 
 -- What C is given for p. No file has a zero byte in its name, but a
 -- configuration file or a theme can name one that does: that is given as a
@@ -144,17 +145,37 @@ return function(c, memory)
 	end
 	--: is_function(M.stat, { String }, { Optional(Stat), Optional(String) })
 
+	-- p itself, until it's closed, whatever has its name by then: held.path leads to this very thing. In a directory that is held, held.path .. "/NAME" is what has that name
+	-- there. held.status(): as it is now, as M.status. follows: what a link leads to is held, and not the link.
+	function M.hold(p, follows)
+		--: is(p, String)
+		--: is(follows, Boolean)
+		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_PATH + c.O_CLOEXEC + (follows and 0 or c.O_NOFOLLOW))
+		if not fd then return nil, message("cannot find", p, reason) end
+		local own = fd
+		return { path = ("/proc/self/fd/%d"):format(own:get_number()), status = function()
+			local st = c.new.statx(1)
+			local ok, why = c.statx(own, "", c.AT_EMPTY_PATH, c.STATX_BASIC_STATS + c.STATX_BTIME, st)
+			if not ok then return nil, message("cannot read file information of", p, why) end
+			local mode, says_born = st:get_stx_mode(0), st:get_stx_mask(0) / c.STATX_BTIME % 2 >= 1
+			local kind = mode - mode % 4096
+			return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, number = st:get_stx_ino(0),
+				device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), places = st:get_stx_nlink(0), size = st:get_stx_size(0), mtime = st:get_stx_mtime_tv_sec(0), mtime_ns = st:get_stx_mtime_tv_nsec(0),
+				ctime = st:get_stx_ctime_tv_sec(0), ctime_ns = st:get_stx_ctime_tv_nsec(0), born = says_born and ("%.0f.%09.0f"):format(st:get_stx_btime_tv_sec(0), st:get_stx_btime_tv_nsec(0)) or "" }
+		end, close = function() c.close(own) end }
+	end
+	--: is_function(M.hold, { String, Boolean }, { Optional(Held), Optional(String) })
+
 	-- Of p itself, even if it's a link. kind: "dir", "file", "link" or "other". rights: the lowest 9 bits of its mode. number: no two files of one
-	-- file system, which is `device`, have the same at one time. places: how many names it has. ctime: when anything about it was changed, which nobody can set.
+	-- file system, which is `device`, have the same at one time, but the next one can get it as soon as one is gone. born: when it was made, which no change of it changes, or "" if the
+	-- file system doesn't say. places: how many names it has. ctime: when anything about it was changed, which nobody can set.
 	function M.status(p)
 		--: is(p, String)
-		local st = c.new.stat(1)
-		local ok, reason = c.lstat(named(p), st)
-		if not ok then return nil, message("cannot read file information of", p, reason) end
-		local mode = st:get_st_mode(0)
-		local kind = mode - mode % 4096
-		return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, number = st:get_st_ino(0), device = st:get_st_dev(0), places = st:get_st_nlink(0),
-			size = st:get_st_size(0), mtime = st:get_st_mtime(0), mtime_ns = st:get_st_mtim_tv_nsec(0), ctime = st:get_st_ctime(0), ctime_ns = st:get_st_ctim_tv_nsec(0) }
+		local held, why = M.hold(p, false)
+		if not held then return nil, why end
+		local status, trouble = held.status()
+		held.close()
+		return status, trouble
 	end
 	--: is_function(M.status, { String }, { Optional(Status), Optional(String) })
 
@@ -382,6 +403,24 @@ return function(c, memory)
 	end
 	--: is_function(M.rename_to_free, { String, String }, { Optional(Boolean), Optional(String) })
 
+	-- Each gets the other's name, in one step. Fails if one of them isn't there, and where the file system can't do that, such as NFS.
+	function M.exchange(p, other)
+		--: is(p, String); is(other, String)
+		local dir, reason = c.open(path.dirname(named(p)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
+		if not dir then return nil, message("cannot rename", p, reason) end
+		local other_dir, why = c.open(path.dirname(named(other)), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC)
+		if not other_dir then
+			c.close(dir)
+			return nil, message("cannot rename", other, why)
+		end
+		local ok, cause = c.renameat2(dir, last_of(p), other_dir, last_of(other), c.RENAME_EXCHANGE)
+		c.close(dir)
+		c.close(other_dir)
+		if ok then return true end
+		return nil, message("cannot rename", p, cause)
+	end
+	--: is_function(M.exchange, { String, String }, { Optional(Boolean), Optional(String) })
+
 	-- Where a link leads, as it's written.
 	function M.read_link(p)
 		--: is(p, String)
@@ -413,13 +452,13 @@ return function(c, memory)
 
 	-- XATTR_SIZE_MAX and XATTR_LIST_MAX of linux/limits.h
 	local MOST_KNOWN = 65536
-	-- What programs have written about p itself, with their names without the "user." that all of them have: extended attributes, xattr(7). None where the file
+	-- What programs have written about p, with their names without the "user." that all of them have: extended attributes, xattr(7). None where the file
 	-- system doesn't have them. Those that go in between are left out.
 	function M.attributes(p)
 		--: is(p, String)
 		local room, found = memory.Bytes(MOST_KNOWN), {}
 		--: is(found, List(Attribute))
-		local size, reason = c.llistxattr(named(p), room)
+		local size, reason = c.listxattr(named(p), room)
 		if not size then
 			if reason == c.EOPNOTSUPP then return found end
 			return nil, message("cannot read what is known about", p, reason)
@@ -427,7 +466,7 @@ return function(c, memory)
 		for full in room:text(0, size):gmatch("[^%z]+") do
 			local name = full:match("^user%.(.+)$")
 			if name then
-				local count, why = c.lgetxattr(named(p), full, room)
+				local count, why = c.getxattr(named(p), full, room)
 				if count then found[#found + 1] = { name = name, text = room:text(0, count) } elseif why ~= c.ENODATA then return nil, message("cannot read what is known about", p, why) end
 			end
 		end
@@ -438,7 +477,7 @@ return function(c, memory)
 	function M.set_attribute(p, name, text)
 		--: is(p, String); is(name, String); is(text, String)
 		if name == "" or name:find("%z") then return nil, ("nothing can be called %q"):format(name) end
-		local ok, reason = c.lsetxattr(named(p), "user." .. name, memory.view(text), 0)
+		local ok, reason = c.setxattr(named(p), "user." .. name, memory.view(text), 0)
 		if ok then return true end
 		return nil, message("cannot write " .. name .. " about", p, reason)
 	end
@@ -448,7 +487,7 @@ return function(c, memory)
 	function M.remove_attribute(p, name)
 		--: is(p, String); is(name, String)
 		if name == "" or name:find("%z") then return true end
-		local ok, reason = c.lremovexattr(named(p), "user." .. name)
+		local ok, reason = c.removexattr(named(p), "user." .. name)
 		if ok or reason == c.ENODATA then return true end
 		return nil, message("cannot remove " .. name .. " from", p, reason)
 	end

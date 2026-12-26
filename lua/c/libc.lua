@@ -16,7 +16,7 @@ local memory = require("bind.memory")
 --: local Floats = memory.Floats
 --: local Doubles = memory.Doubles
 --: DIR = { is_open = Method({}, { Boolean }) }
---: Descriptor = { is_open = Method({}, { Boolean }) }
+--: Descriptor = { is_open = Method({}, { Boolean }), get_number = Method({}, { Number }) }
 --: cmsghdr = { size = Method({}, { Number }),
 --: 	get_handles = Method({}, { List(Descriptor) }),
 --: 	set_handles = Method({ List(Descriptor) }, {}) }
@@ -262,6 +262,7 @@ local memory = require("bind.memory")
 --: 	getppid = Function({}, { Number }),
 --: 	getsockname = Function({ Descriptor, Bytes }, { Optional(Number), Optional(Number) }),
 --: 	getuid = Function({}, { Number }),
+--: 	getxattr = Function({ String, String, Bytes }, { Optional(Number), Optional(Number) }),
 --: 	inotify_add_watch = Function({ Descriptor, String, Number }, { Optional(Number), Optional(Number) }),
 --: 	inotify_init1 = Function({ Number }, { Optional(Descriptor), Optional(Number) }),
 --: 	inotify_rm_watch = Function({ Descriptor, Number }, { Optional(Number), Optional(Number) }),
@@ -269,6 +270,7 @@ local memory = require("bind.memory")
 --: 	lgetxattr = Function({ String, String, Bytes }, { Optional(Number), Optional(Number) }),
 --: 	link = Function({ String, String }, { Boolean, Optional(Number) }),
 --: 	listen = Function({ Descriptor, Number }, { Boolean, Optional(Number) }),
+--: 	listxattr = Function({ String, Optional(Bytes) }, { Optional(Number), Optional(Number) }),
 --: 	llistxattr = Function({ String, Optional(Bytes) }, { Optional(Number), Optional(Number) }),
 --: 	lremovexattr = Function({ String, String }, { Boolean, Optional(Number) }),
 --: 	lseek = Function({ Descriptor, Number, Number }, { Optional(Number), Optional(Number) }),
@@ -303,6 +305,7 @@ local memory = require("bind.memory")
 --: 	readlink = Function({ String, Bytes }, { Optional(Number), Optional(Number) }),
 --: 	realpath = Function({ String, Bytes }, { Optional(String), Optional(Number) }),
 --: 	recvmsg = Function({ Descriptor, msghdr, Number }, { Optional(Number), Optional(Number) }),
+--: 	removexattr = Function({ String, String }, { Boolean, Optional(Number) }),
 --: 	rename = Function({ String, String }, { Boolean, Optional(Number) }),
 --: 	renameat2 = Function({ Descriptor, String, Descriptor, String, Number }, { Boolean, Optional(Number) }),
 --: 	rmdir = Function({ String }, { Boolean, Optional(Number) }),
@@ -313,6 +316,7 @@ local memory = require("bind.memory")
 --: 	setsockopt_SO_REUSEADDR = Function({ Descriptor, Number, View }, { Optional(Number), Optional(Number) }),
 --: 	setsockopt_TCP_NODELAY = Function({ Descriptor, Number, View }, { Optional(Number), Optional(Number) }),
 --: 	setusershell = Function({}, {}),
+--: 	setxattr = Function({ String, String, View, Number }, { Boolean, Optional(Number) }),
 --: 	sigaddset = Function({ sigset_t, Number }, { Boolean, Optional(Number) }),
 --: 	sigemptyset = Function({ sigset_t }, { Boolean, Optional(Number) }),
 --: 	sigismember = Function({ sigset_t, Number }, { Optional(Number), Optional(Number) }),
