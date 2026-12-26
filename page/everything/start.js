@@ -19,11 +19,13 @@ import * as pasting from "./pasting.js";
 import * as selections from "../window/selections.js";
 import * as shipped from "./shipped.js";
 import * as finders from "./finder.js";
+import * as results from "../results.js";
 import * as search_carried from "./search_carried.js";
 import * as slots from "../actions/slots.js";
 import * as thing_windows from "./thing_window.js";
 import * as usages from "../actions/usage.js";
 import * as thing from "./thing.js";
+import * as text_colors_carried from "./text_colors_carried.js";
 import * as tiles_carried from "../picture/tiles_carried.js";
 import * as languages from "../writing/languages.js";
 import files_there from "./files_there.js";
@@ -46,6 +48,7 @@ import { uploading } from "./uploading.js";
 /** @import { Own, Program } from "./thing_window.js" */
 /** @import { Way } from "./way.js" */
 /** @import { Match, Search } from "./search.js" */
+/** @import { TextColors } from "./text_colors.js" */
 /** @import { Part, Result } from "../results.js" */
 
 /** How large thumbnails are (device pixels), and how many windows there are at most where only one is seen at a time. */
@@ -404,6 +407,14 @@ function go(at) {
 }
 const follow_history = () => open(wanted());
 
+/** @type {Promise<TextColors>} */
+const colors = new Promise((resolve) => begin("colors", text_colors_carried.TextColors(carrying), (found) => { if (found.is === "done") resolve(found.value); }));
+/** @type {TextColors["read"]} */
+function color(what, told) {
+	const steps = results.steps();
+	colors.then(({ read }) => { if (!steps.is_stopped()) steps.now(read(what, told)); });
+	return steps.running;
+}
 begin("search", search_carried.Search(carrying), (found) => { if (found.is === "done") search = found.value; });
 begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 	if (tiles.is !== "done") return void document.body.append("why" in tiles ? tiles.why : "");
@@ -415,7 +426,7 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 			checkers.set(key, known);
 			return known;
 		},
-	}), text({ languages: languages.shipped("", ""), colorer: { open: () => undefined } }), unknown());
+	}), text({ languages: languages.shipped("", ""), colorer: { open: (language, _, around) => ({ ask: (text, told) => color({ language, around, text }, told) }) } }), unknown());
 	// One after the other, so that they lie as they did.
 	const active = wanted(), all = shown.is_single() ? [] : were_open.filter((at) => at !== active);
 	/** @param {number} i */

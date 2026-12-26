@@ -178,7 +178,7 @@ return function(o)
 				local has_more = lacks(now, count * 12, answer.numbers[2] or 0)
 				local latest = asked
 				-- They are of the text as it was when it was asked. The edits since then stay for the next time.
-				if latest and not latest.is_new then latest.told(#now.edits > 0 and colorers.moved(marks, now.edits) or marks) end
+				if latest and not latest.is_new then latest.told(#now.edits > 0 and colorers.moved(marks, now.edits) or marks, has_more) end
 				if now.is_over then return end
 				if has_more then
 					finish()
