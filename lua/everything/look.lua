@@ -51,7 +51,7 @@ end
 local function fields_of(value, where, faults)
 	--: is(value, Json); is(where, String); is(faults, List(String))
 	if type(value) == "table" and value.is == "object" then return value.fields end
-	faults[#faults + 1] = where .. " is an object, in braces"
+	faults[#faults + 1] = where .. " must be an object in braces"
 	return {}
 end
 --: is_function(fields_of, { Json, String, List(String) }, { Map(String, Json) })
@@ -69,7 +69,7 @@ local function read_partial(value, where, faults)
 	local function number(one, name, least, most)
 		--: is(one, Optional(Json)); is(name, String); is(least, Number); is(most, Number)
 		if type(one) == "number" and one >= least and one <= most then return one end
-		wrong(("%s: %s is a number from %g to %g"):format(where, name, least, most))
+		wrong(("%s: %s must be a number from %g to %g"):format(where, name, least, most))
 		return nil
 	end
 	--: is_function(number, { Optional(Json), String, Number, Number }, { Optional(Number) })
@@ -78,16 +78,16 @@ local function read_partial(value, where, faults)
 		local given = fields[name]
 		if given == nil then return end
 		for key, one in pairs(fields_of(given, where .. ": " .. name, faults)) do
-			if known[key] then into[key] = number(one, name .. " of " .. key, least, most) else wrong(("%s: there is no %s called “%s”"):format(where, name, key)) end
+			if known[key] then into[key] = number(one, name .. " of " .. key, least, most) else wrong(("%s: unknown name in %s: “%s”"):format(where, name, key)) end
 		end
 	end
 	local colors = fields.colors
 	if colors ~= nil then
 		for key, one in pairs(fields_of(colors, where .. ": colors", faults)) do
 			local digits = type(one) == "string" and one:match("^#(%x%x%x%x%x%x)$")
-			if not COLORS[key] then wrong(("%s: there is no color called “%s”"):format(where, key))
+			if not COLORS[key] then wrong(("%s: unknown color “%s”"):format(where, key))
 			elseif digits then out.colors[key] = 0xff000000 + (tonumber(digits, 16) or 0)
-			else wrong(("%s: the color %s is written like #1d2127"):format(where, key)) end
+			else wrong(("%s: the color %s must be written like #1d2127"):format(where, key)) end
 		end
 	end
 	local clear = fields.opacity
@@ -97,14 +97,14 @@ local function read_partial(value, where, faults)
 	each("contrast", SURE, out.contrast, 1, 21)
 	local blur = fields.blur
 	if blur ~= nil then
-		if type(blur) == "boolean" then out.blur = blur else wrong(where .. ": blur is true or false") end
+		if type(blur) == "boolean" then out.blur = blur else wrong(where .. ": blur must be true or false") end
 	end
 	local behind = fields.behind
-	if type(behind) == "string" and BEHIND[behind] then out.behind = behind elseif behind ~= nil then wrong(where .. ": behind is \"nothing\", \"color\" or \"checkerboard\"") end
+	if type(behind) == "string" and BEHIND[behind] then out.behind = behind elseif behind ~= nil then wrong(where .. ": behind must be \"nothing\", \"color\" or \"checkerboard\"") end
 	for name, one in pairs(fields) do
 		local size = SIZES[name]
 		if size then out.sizes[name] = number(one, name, size[1] or 0, size[2] or 0)
-		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" then wrong(("%s: there is nothing called “%s”"):format(where, name)) end
+		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
 	end
 	return out
 end
@@ -113,17 +113,17 @@ end
 -- An error, if it can't be read at all.
 local function read_layers(text, faults)
 	--: is(text, String); is(faults, List(String))
-	if not json.is_utf8(text) then error("it isn't a text", 0) end
+	if not json.is_utf8(text) then error("it isn't valid UTF-8", 0) end
 	local value, why = json.read(text)
-	if value == nil then error(why or "it isn't JSON", 0) end
-	local fields = fields_of(value, "all of it", faults)
+	if value == nil then error(why or "it isn't valid JSON", 0) end
+	local fields = fields_of(value, "look.json", faults)
 	local out = { as = nil, all = read_partial(fields.all, "all", faults), light = read_partial(fields.light, "light", faults), dark = read_partial(fields.dark, "dark", faults), types = {}, things = {} } --: is(out, Layers)
 	local as, types, things = fields.as, fields.types, fields.things
-	if type(as) == "string" and (as == "dark" or as == "light") then out.as = as elseif as ~= nil then faults[#faults + 1] = "as is \"dark\" or \"light\"" end
+	if type(as) == "string" and (as == "dark" or as == "light") then out.as = as elseif as ~= nil then faults[#faults + 1] = "as must be \"dark\" or \"light\"" end
 	if types ~= nil then for name, one in pairs(fields_of(types, "types", faults)) do out.types[name] = read_partial(one, name, faults) end end
 	if things ~= nil then for name, one in pairs(fields_of(things, "things", faults)) do out.things[name] = read_partial(one, name, faults) end end
 	for name in pairs(fields) do
-		if name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("there is nothing called “%s”"):format(name) end
+		if name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
 	end
 	table.sort(faults)
 	return out
@@ -250,9 +250,9 @@ function M.new(o)
 			own = text and text:find("%S") and read_layers(text, faults) or empty()
 			return true
 		end)
-		if not ok then return o.told("The look stays as it was. " .. tostring(why)) end
+		if not ok then return o.told("Can't read look.json, so the appearance is unchanged: " .. tostring(why)) end
 		other()
-		if #faults > 0 then o.told("This in look.json doesn't count: " .. table.concat(faults, "; ")) end
+		if #faults > 0 then o.told("Ignored in look.json: " .. table.concat(faults, "; ")) end
 	end
 	-- Only the places that say something of their own have a look of their own.
 	local function seen(type_name, key)
@@ -284,8 +284,8 @@ function M.new(o)
 			return true
 		end)
 		-- What can't be read is theirs, and isn't written over.
-		if not ok then return "the file with the look can't be read: " .. tostring(why) end
-		if #faults > 0 then return "look.json isn't written while there is something in it that doesn't count, as that would be lost: " .. table.concat(faults, "; ") end
+		if not ok then return "Can't read look.json: " .. tostring(why) end
+		if #faults > 0 then return "look.json has invalid settings that saving would delete. Fix them first: " .. table.concat(faults, "; ") end
 		f(new)
 		local out = write_layers(new)
 		local done, trouble = o.write(out)
@@ -368,7 +368,7 @@ function M.new(o)
 		local now = seen(type_name, key)
 		local before = now.window
 		local next_ = math.floor(math.max(0, math.min(1, before - by)) * 100 + 0.5) / 100
-		if not place or math.abs(next_ - before) < 0.005 then return nil, by > 0 and "Nothing is behind the letters any more." or "Nothing can be seen through it." end
+		if not place or math.abs(next_ - before) < 0.005 then return nil, by > 0 and "The window is already fully transparent." or "The window is already opaque." end
 		return step({ place }, function(all) for _, one in ipairs(all) do for _, name in ipairs(ALL) do one.opacity[name] = next_ end end end)
 	end
 	--: is_function(clearer, { String, String, Number }, { Optional(Step), String })

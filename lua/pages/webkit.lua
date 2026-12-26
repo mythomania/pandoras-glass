@@ -157,7 +157,7 @@ return function(options)
 			local left = 4
 			local function step(answer, why)
 				if not answer then
-					if steered then steered.ended("WebKit doesn't do what is needed: " .. (why or "")) end
+					if steered then steered.ended("WebKit lacks a required feature: " .. (why or "")) end
 					if asked then asked.stop() end
 					return
 				end
@@ -409,7 +409,7 @@ return function(options)
 		asked = program
 		tools.wake(function()
 			if own.is_shown() or own.is_over() then return end
-			own.ended("WebKit has drawn nothing")
+			own.ended("WebKit didn't draw the page")
 			program.stop()
 		end, tools.now_ms() + PATIENCE_MS)
 
@@ -418,7 +418,7 @@ return function(options)
 			--: is(next_, Function({ json.Json }, {}))
 			return function(answer, refused)
 				if answer then return next_(answer) end
-				own.ended("WebKit doesn't do what is needed: " .. (refused or ""))
+				own.ended("WebKit lacks a required feature: " .. (refused or ""))
 				program.stop()
 			end
 		end
