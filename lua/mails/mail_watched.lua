@@ -19,8 +19,8 @@ local watching = require("watching")
 --: Mail_move_to = { does = "mail.Mail.move_to", on = Mail, given = mail.Mailbox, result = Optional(results.Result(results.Nothing)) }
 --: Mail_move_to_trash = { does = "mail.Mail.move_to_trash", on = Mail, result = Optional(results.Result(results.Nothing)) }
 --: Mail_remove_for_good = { does = "mail.Mail.remove_for_good", on = Mail, result = Optional(results.Result(results.Nothing)) }
---: Draft_read = { does = "mail.Draft.read", on = mail.Draft, result = Optional(results.Result(results.WithLosses(NewMail))) }
---: Draft_replace = { does = "mail.Draft.replace", on = mail.Draft, given = NewMail, result = Optional(results.Result(results.WithLosses(Mail))) }
+--: Draft_read = { does = "mail.Draft.read", on = mail.Draft, result = Optional(results.Result(watching.SeenWithLosses(NewMail))) }
+--: Draft_replace = { does = "mail.Draft.replace", on = mail.Draft, given = NewMail, result = Optional(results.Result(watching.SeenWithLosses(Mail))) }
 --: Mailbox_list_mails = { does = "mail.Mailbox.list_mails", on = mail.Mailbox, part = Number, result = Optional(results.Result(watching.SomeOf(Mail))) }
 --: Mailbox_follow_new_mails = { does = "mail.Mailbox.follow_new_mails", on = mail.Mailbox, heard = Optional(watching.Heard(Mail)) }
 --: Mailbox_search = { does = "mail.Mailbox.search", on = mail.Mailbox, given = Search, part = Number, result = Optional(results.Result(watching.SomeOf(Mail))) }
@@ -57,7 +57,7 @@ end
 --: is_function(kinds.Person, { Watcher }, { watching.Kind(mail.Person, mail.Person) })
 function texts.Person(value)
 	--: is(value, mail.Person)
-	return "Person { name = " .. watching.quoted(value.name) .. ", address = " .. watching.quoted(value.address) .. " }"
+	return watching.fields("Person", watching.field("name", watching.quoted(value.name)) .. watching.field("address", watching.quoted(value.address)))
 end
 
 function kinds.Attachment(watcher)
@@ -73,7 +73,7 @@ end
 --: is_function(kinds.Attachment, { Watcher }, { watching.Kind(mail.Attachment, Attachment) })
 function texts.Attachment(value)
 	--: is(value, Attachment)
-	return "Attachment { name = " .. watching.quoted(value.name) .. ", content_type = " .. watching.quoted(value.content_type) .. ", content = " .. watching.content_text(value.content) .. " }"
+	return watching.fields("Attachment", watching.field("name", watching.quoted(value.name)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("content", watching.content_text(value.content)))
 end
 
 function kinds.MailContent(watcher)
@@ -89,7 +89,7 @@ end
 --: is_function(kinds.MailContent, { Watcher }, { watching.Kind(mail.MailContent, MailContent) })
 function texts.MailContent(value)
 	--: is(value, MailContent)
-	return "MailContent { text = " .. watching.optional_text(watching.content_text)(value.text) .. ", html = " .. watching.optional_text(watching.content_text)(value.html) .. ", attachments = " .. watching.list_text(texts.Attachment)(value.attachments) .. " }"
+	return watching.fields("MailContent", watching.field("text", watching.optional_text(watching.content_text)(value.text)) .. watching.field("html", watching.optional_text(watching.content_text)(value.html)) .. watching.field("attachments", watching.list_text(texts.Attachment)(value.attachments)))
 end
 
 function kinds.Reference(_)
@@ -98,7 +98,7 @@ end
 --: is_function(kinds.Reference, { Watcher }, { watching.Kind(mail.Reference, mail.Reference) })
 function texts.Reference(value)
 	--: is(value, mail.Reference)
-	return "Reference { message_id = " .. watching.quoted(value.message_id) .. ", earlier_message_ids = " .. watching.list_text(watching.quoted)(value.earlier_message_ids) .. " }"
+	return watching.fields("Reference", watching.field("message_id", watching.quoted(value.message_id)) .. watching.field("earlier_message_ids", watching.list_text(watching.quoted)(value.earlier_message_ids)))
 end
 
 function kinds.Mail(watcher)
@@ -194,7 +194,7 @@ end
 --: is_function(kinds.Mail, { Watcher }, { watching.Kind(mail.Mail, Mail) })
 function texts.Mail(value)
 	--: is(value, Mail)
-	return "Mail { sender = " .. watching.optional_text(texts.Person)(value.sender) .. ", recipients = " .. watching.list_text(texts.Person)(value.recipients) .. ", copy_recipients = " .. watching.list_text(texts.Person)(value.copy_recipients) .. ", hidden_recipients = " .. watching.list_text(texts.Person)(value.hidden_recipients) .. ", subject = " .. watching.content_text(value.subject) .. ", reference = " .. watching.optional_text(texts.Reference)(value.reference) .. ", arrived_at_unix_seconds = " .. watching.number_text(value.arrived_at_unix_seconds) .. ", is_read = " .. watching.boolean_text(value.is_read) .. ", is_flagged = " .. watching.optional_text(watching.boolean_text)(value.is_flagged) .. ", labels = " .. watching.list_text(watching.quoted)(value.labels) .. ", draft = " .. watching.optional_text(texts.Draft)(value.draft) .. " }"
+	return watching.fields("Mail", watching.field("sender", watching.optional_text(texts.Person)(value.sender)) .. watching.field("recipients", watching.list_text(texts.Person)(value.recipients)) .. watching.field("copy_recipients", watching.list_text(texts.Person)(value.copy_recipients)) .. watching.field("hidden_recipients", watching.list_text(texts.Person)(value.hidden_recipients)) .. watching.field("subject", watching.content_text(value.subject)) .. watching.field("reference", watching.optional_text(texts.Reference)(value.reference)) .. watching.field("arrived_at_unix_seconds", watching.number_text(value.arrived_at_unix_seconds)) .. watching.field("is_read", watching.boolean_text(value.is_read)) .. watching.field("is_flagged", watching.optional_text(watching.boolean_text)(value.is_flagged)) .. watching.field("labels", watching.list_text(watching.quoted)(value.labels)) .. watching.field("draft", watching.optional_text(texts.Draft)(value.draft)))
 end
 function walks.Mail(value, visitor)
 	--: is(value, Mail)
@@ -262,7 +262,7 @@ end
 --: is_function(kinds.NewMail, { Watcher }, { watching.Kind(mail.NewMail, NewMail) })
 function texts.NewMail(value)
 	--: is(value, NewMail)
-	return "NewMail { recipients = " .. watching.list_text(texts.Person)(value.recipients) .. ", copy_recipients = " .. watching.list_text(texts.Person)(value.copy_recipients) .. ", hidden_recipients = " .. watching.list_text(texts.Person)(value.hidden_recipients) .. ", subject = " .. watching.content_text(value.subject) .. ", text = " .. watching.content_text(value.text) .. ", html = " .. watching.optional_text(watching.content_text)(value.html) .. ", attachments = " .. watching.list_text(texts.Attachment)(value.attachments) .. ", replies_to = " .. watching.optional_text(texts.Reference)(value.replies_to) .. " }"
+	return watching.fields("NewMail", watching.field("recipients", watching.list_text(texts.Person)(value.recipients)) .. watching.field("copy_recipients", watching.list_text(texts.Person)(value.copy_recipients)) .. watching.field("hidden_recipients", watching.list_text(texts.Person)(value.hidden_recipients)) .. watching.field("subject", watching.content_text(value.subject)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("html", watching.optional_text(watching.content_text)(value.html)) .. watching.field("attachments", watching.list_text(texts.Attachment)(value.attachments)) .. watching.field("replies_to", watching.optional_text(texts.Reference)(value.replies_to)))
 end
 
 function kinds.Search(watcher)
@@ -278,7 +278,7 @@ end
 --: is_function(kinds.Search, { Watcher }, { watching.Kind(mail.Search, Search) })
 function texts.Search(value)
 	--: is(value, Search)
-	return "Search { words = " .. watching.optional_text(watching.content_text)(value.words) .. ", sender = " .. watching.optional_text(watching.quoted)(value.sender) .. ", recipient = " .. watching.optional_text(watching.quoted)(value.recipient) .. ", subject = " .. watching.optional_text(watching.content_text)(value.subject) .. ", label = " .. watching.optional_text(watching.quoted)(value.label) .. ", is_read = " .. watching.optional_text(watching.boolean_text)(value.is_read) .. ", arrived_since_unix_seconds = " .. watching.optional_text(watching.number_text)(value.arrived_since_unix_seconds) .. ", arrived_before_unix_seconds = " .. watching.optional_text(watching.number_text)(value.arrived_before_unix_seconds) .. " }"
+	return watching.fields("Search", watching.field("words", watching.optional_text(watching.content_text)(value.words)) .. watching.field("sender", watching.optional_text(watching.quoted)(value.sender)) .. watching.field("recipient", watching.optional_text(watching.quoted)(value.recipient)) .. watching.field("subject", watching.optional_text(watching.content_text)(value.subject)) .. watching.field("label", watching.optional_text(watching.quoted)(value.label)) .. watching.field("is_read", watching.optional_text(watching.boolean_text)(value.is_read)) .. watching.field("arrived_since_unix_seconds", watching.optional_text(watching.number_text)(value.arrived_since_unix_seconds)) .. watching.field("arrived_before_unix_seconds", watching.optional_text(watching.number_text)(value.arrived_before_unix_seconds)))
 end
 
 function kinds.MailboxUse(_)
@@ -362,7 +362,7 @@ end
 --: is_function(kinds.Mailbox, { Watcher }, { watching.Kind(mail.Mailbox, mail.Mailbox) })
 function texts.Mailbox(value)
 	--: is(value, mail.Mailbox)
-	return "Mailbox { name = " .. watching.quoted(value.name) .. ", is_for = " .. texts.MailboxUse(value.is_for) .. " }"
+	return watching.fields("Mailbox", watching.field("name", watching.quoted(value.name)) .. watching.field("is_for", texts.MailboxUse(value.is_for)))
 end
 function walks.Mailbox(value, visitor)
 	--: is(value, mail.Mailbox)
@@ -422,7 +422,7 @@ end
 --: is_function(kinds.Unreached, { Watcher }, { watching.Kind(mail.Unreached, mail.Unreached) })
 function texts.Unreached(value)
 	--: is(value, mail.Unreached)
-	return "Unreached { person = " .. texts.Person(value.person) .. ", why = " .. watching.quoted(value.why) .. " }"
+	return watching.fields("Unreached", watching.field("person", texts.Person(value.person)) .. watching.field("why", watching.quoted(value.why)))
 end
 
 function kinds.SentMail(_)
@@ -431,7 +431,7 @@ end
 --: is_function(kinds.SentMail, { Watcher }, { watching.Kind(mail.SentMail, mail.SentMail) })
 function texts.SentMail(value)
 	--: is(value, mail.SentMail)
-	return "SentMail { not_sent_to = " .. watching.list_text(texts.Unreached)(value.not_sent_to) .. ", reference = " .. watching.optional_text(texts.Reference)(value.reference) .. ", sent_at_unix_seconds = " .. watching.number_text(value.sent_at_unix_seconds) .. " }"
+	return watching.fields("SentMail", watching.field("not_sent_to", watching.list_text(texts.Unreached)(value.not_sent_to)) .. watching.field("reference", watching.optional_text(texts.Reference)(value.reference)) .. watching.field("sent_at_unix_seconds", watching.number_text(value.sent_at_unix_seconds)))
 end
 
 function kinds.SentCopy(watcher)
@@ -447,7 +447,7 @@ end
 --: is_function(kinds.SentCopy, { Watcher }, { watching.Kind(mail.SentCopy, SentCopy) })
 function texts.SentCopy(value)
 	--: is(value, SentCopy)
-	return "SentCopy { mail = " .. texts.NewMail(value.mail) .. ", sent = " .. texts.SentMail(value.sent) .. " }"
+	return watching.fields("SentCopy", watching.field("mail", texts.NewMail(value.mail)) .. watching.field("sent", texts.SentMail(value.sent)))
 end
 
 function kinds.MailSender(watcher)
@@ -489,6 +489,27 @@ function walks.MailSender(value, visitor)
 	local take = visitor.MailSender
 	if take then take(value) end
 end
+
+function M.Mail(value, watcher)
+	--: is(value, mail.Mail)
+	--: is(watcher, Watcher)
+	return kinds.Mail(watcher).wrap(value)
+end
+--: is_function(M.Mail, { mail.Mail, Watcher }, { mail.Mail })
+
+function M.Draft(value, watcher)
+	--: is(value, mail.Draft)
+	--: is(watcher, Watcher)
+	return kinds.Draft(watcher).wrap(value)
+end
+--: is_function(M.Draft, { mail.Draft, Watcher }, { mail.Draft })
+
+function M.Mailbox(value, watcher)
+	--: is(value, mail.Mailbox)
+	--: is(watcher, Watcher)
+	return kinds.Mailbox(watcher).wrap(value)
+end
+--: is_function(M.Mailbox, { mail.Mailbox, Watcher }, { mail.Mailbox })
 
 function M.MailAccount(value, watcher)
 	--: is(value, mail.MailAccount)
@@ -621,4 +642,6 @@ function M.to_text(call)
 end
 --: is_function(M.to_text, { Call }, { String })
 
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
 return M
