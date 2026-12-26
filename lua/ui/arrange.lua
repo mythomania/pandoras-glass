@@ -325,6 +325,8 @@ function M.plane(plane, w, h, across, path, on)
 		if from then x, across.wanted = room.rtl and room.w - wide + from * wide or -from * wide, nil end
 		local left, top
 		left, top, room.x = plane:put(w, h, all, room.rtl, x, offset)
+		-- put() may have changed the scale.
+		wide, high = plane:size(w, h, all)
 		local child = items.at(1)
 		child:measure(wide, high)
 		child:put(left, top)

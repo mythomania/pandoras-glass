@@ -24,6 +24,7 @@ local things = require("ui.things")
 local way = require("everything.way")
 
 --: local Json = json.Json
+--: Compared = { thing = thing.Thing, all = List(property.Property) }
 --: local Thing = thing.Thing
 -- key: the name for its state in `kept`. size: of the letters. high: the height. Both in logical pixels
 --: Small = { person = elements.Person, kept = keeping.Kept, key = String, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
@@ -66,8 +67,8 @@ return function(o)
 		local by_name, total, order, places, spots, trouble, is_closed, token = {}, 0, {}, {}, {}, nil, false, 0
 		--: is(by_name, Map(String, Thing)); is(order, List(String)); is(places, Map(String, Number)); is(spots, Map(String, Number)); is(trouble, Optional(String)); is(token, Number)
 		local sort, sorter = {}, nil --: is(sort, Map(String, String)); is(sorter, Optional(Function({ List(Thing) }, {})))
-		-- properties: what the filter compares, by thing.
-		local filter, properties = {}, weak_map() --: is(filter, Map(String, String)); is(properties, Map(Thing, List(property.Property)))
+		-- properties: what the filter compares, by name.
+		local filter, properties = {}, {} --: is(filter, Map(String, String)); is(properties, Map(String, Compared))
 		local saved_filter = type(saved) == "table" and saved.is == "object" and saved.fields.filter or nil
 		if type(saved_filter) == "table" and saved_filter.is == "object" then
 			for key, one in pairs(saved_filter.fields) do if type(one) == "string" then filter[key] = one end end
@@ -203,9 +204,12 @@ return function(o)
 			for _, one in pairs(by_name) do
 				total = total + 1
 				if #conditions > 0 then
-					local own = properties[one] or property.folded(arranging.properties(one))
-					properties[one] = own
-					if not property.fits_folded(own, conditions) then continue end
+					local known = properties[one.name]
+					if not known or known.thing ~= one then
+						known = { thing = one, all = property.folded(arranging.properties(one)) } --: is(known, Compared)
+						properties[one.name] = known
+					end
+					if not property.fits_folded(known.all, conditions) then continue end
 				end
 				list[#list + 1] = one
 			end
@@ -255,6 +259,7 @@ return function(o)
 			local before = by_name
 			by_name = all
 			for name in pairs(drawn) do if not all[name] then drawn[name] = nil end end
+			for name in pairs(properties) do if not all[name] then properties[name] = nil end end
 			for name, one in pairs(all) do
 				local old = before[name]
 				-- A different item with the same name, or changed content.
@@ -517,6 +522,8 @@ return function(o)
 				noted:wrote("page")
 				around.keep()
 			end, looked = function() if look_again then look_again() end end, reload = function(done)
+				local now = searching
+				if now then now.again() end
 				hearers[#hearers + 1] = done
 				local all = {} --: is(all, List(Thing))
 				for _, one in pairs(by_name) do all[#all + 1] = one end

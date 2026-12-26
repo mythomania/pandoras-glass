@@ -23,6 +23,9 @@ local M = {}
 --: local Thing = thing.Thing
 --: Value = OneOf(String, Number)
 --: Order = { id = String, value = Function({ Thing, Boolean }, { Optional(Value) }) }
+-- What the look of a folder says of this.
+--: Arranged = { sort = Optional(Map(String, String)), filter = Optional(Map(String, String)) }
+--: Compared = { thing = thing.Thing, name = String, value = Optional(Value) }
 --: Clock = { now = Number, midnight = Number }
 -- days: from so many days before today. to_days: until before that. from_bytes, to_bytes: both inclusive
 --: Time = { id = String, label = String, days = Optional(Number), to_days = Optional(Number) }
@@ -54,7 +57,15 @@ for i, one in ipairs(M.SIZES) do M.SIZE_IDS[i] = one.id end
 local function natural(text)
 	--: is(text, String)
 	-- The count of digits before them makes longer numbers larger. The zero keeps them where digits are among other characters.
-	return (texts.fold(text):gsub("0*(%d+)", function(digits) return ("0%03d%s"):format(#digits, digits) end))
+	text = texts.fold(text)
+	if not text:find("%d") then return text end
+	local out = {} --: is(out, List(String))
+	for before, digits in text:gmatch("(%D*)(%d+)") do
+		local number = digits:gsub("^0+", "")
+		out[#out + 1] = before .. "0" .. tostring(1000 + texts.size(number)) .. number
+	end
+	out[#out + 1] = text:match("%d(%D+)$") or ""
+	return table.concat(out)
 end
 --: is_function(natural, { String }, { String })
 
@@ -96,7 +107,7 @@ M.orders = {
 	{ id = "name", value = function(one, is_plain) return by_name(one.name, is_plain) end },
 	{ id = "date", value = function(one, _) return changed_at(one) end },
 	{ id = "size", value = function(one, _) return size_of(one) end },
-	{ id = "type", value = function(one, _) return ("%02d %s"):format(places[kind_of(one)] or 99, is_folder(one) and "" or kinds.ending(one.name)) end },
+	{ id = "type", value = function(one, _) return tostring(10 + (places[kind_of(one)] or 80)) .. " " .. (is_folder(one) and "" or kinds.ending(one.name)) end },
 }
 --: is(M.orders, List(Order))
 
@@ -106,21 +117,28 @@ function M.sorter(sort)
 	local order = M.orders[1] --: is(order, Optional(Order))
 	for _, one in ipairs(M.orders) do if one.id == by then order = one end end
 	local value_of = order and order.value
-	-- By the thing itself, as a changed one is another table.
-	local names, values = weak_map(), weak_map() --: is(names, Map(Thing, String)); is(values, Map(Thing, Value))
+	-- By name, of the things in the last list. A thing that has changed is another table.
+	local known = {} --: is(known, Map(String, Compared))
 	return function(list)
 		--: is(list, List(Thing))
+		local now = {} --: is(now, Map(String, Compared))
 		for _, one in ipairs(list) do
-			if names[one] then continue end
-			names[one] = by_name(one.name, is_plain)
-			values[one] = value_of and value_of(one, is_plain)
+			local own = known[one.name]
+			if not own or own.thing ~= one then
+				local new = { thing = one, name = by_name(one.name, is_plain), value = value_of and value_of(one, is_plain) } --: is(new, Compared)
+				own = new
+			end
+			now[one.name] = own
 		end
+		known = now
 		table.sort(list, function(a, b)
 			if first then
 				local one, other = is_folder(a), is_folder(b)
 				if one ~= other then return one end
 			end
-			local one, other = values[a], values[b]
+			local first_one, second = now[a.name], now[b.name]
+			if not first_one or not second then return false end
+			local one, other = first_one.value, second.value
 			if one ~= other then
 				if one == nil then return false elseif other == nil then return true end
 				local is_less = false
@@ -128,7 +146,7 @@ function M.sorter(sort)
 				elseif type(one) == "string" and type(other) == "string" then is_less = one < other end
 				return is_less ~= is_down
 			end
-			return (names[a] or "") < (names[b] or "")
+			return first_one.name < second.name
 		end)
 	end
 end

@@ -252,7 +252,7 @@ local function open_window(o, options)
 		local now = open_id and control(open_id)
 		local chooser = now and now.chooser
 		if not chooser then return nothing() end
-		return choosers.panel(chooser, { person = person, colors = colors_now(), is_open = true, press = function() open_chooser(nil) end })
+		return choosers.panel(chooser, { person = person, colors = options.seen().marking, is_open = true, press = function() open_chooser(nil) end })
 	end
 	--: is_function(panel_near, { String }, { elements.Element })
 	-- What isn't in o.beside isn't shown, except what is said and asked, which is where the name is.

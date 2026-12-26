@@ -27,7 +27,6 @@ local json = require("web.json")
 local keeping = require("ui.kept")
 local kept_json = require("ui.kept_json")
 local everything_looks = require("everything.look")
-local layers = require("everything.look_layers")
 local markings = require("ui.marking")
 local planes = require("ui.plane")
 local palettes = require("ui.palette")
@@ -59,7 +58,8 @@ local M = {}
 -- link_to: the address of a thing, where things are links.
 -- has(at): it was cut and hasn't been pasted yet. begin(things) -> what is to be called once they aren't on the clipboard any more. stop() -> what was cut, or nil if nothing was
 --: Cutting = { has = Function({ String }, { Boolean }), begin = Function({ List(Thing) }, { Function({}, {}) }), stop = Function({}, { Optional(List(Thing)) }) }
---: Program = { files_at = Function({ String }, { Optional(way.Files) }), cut = Cutting, clock = Function({}, { arranging.Clock }), link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
+-- share: shows how others can see what is at that path; nil: that can't be done here.
+--: Program = { files_at = Function({ String }, { Optional(way.Files) }), cut = Cutting, clock = Function({}, { arranging.Clock }), share = Optional(Function({ String, Own }, {})), link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
 --:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), small_again = Function({ List(Thing) }, {}), usage = usages.Usage, slots = slots.Slots, windows = presentations.Presentation, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
 --:   open_with = Optional(OpenWith), open = Function({ Thing }, {}), find = Function({ Optional(Own) }, {}), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}), restored = Function({ Own, String }, {}), came_forward = Function({ Own }, {}) }
 
@@ -411,11 +411,11 @@ function M.open(program, first, saved, told)
 		if look.is_dark() then offer("look_light", function() return look.by("light") end) else offer("look_dark", function() return look.by("dark") end) end
 		if look.said() then offer("look_desktop", function() return look.by(nil) end) end
 		add("marking_opacity", function(context)
-			ask_line(people.marking_opacity and people.marking_opacity.asks or "", ("%g"):format(seen_now().marking_opacity * 100), function(text)
-				local part = tonumber((text:gsub("%s*%%%s*$", "")))
-				if part and part >= 0 and part <= 100 then
+			ask_line(people.marking_opacity and people.marking_opacity.asks or "", tostring(math.floor(seen_now().marking_opacity * 1000 + 0.5) / 10), function(text)
+				local part = attempt(function() return json.read_any((text:gsub("[%s%%]+$", ""))) end)
+				if type(part) == "number" and part >= 0 and part <= 100 then
 					local step, why = look.change_all(function(partial) partial.opacity.marking = part / 100 end)
-					did(step and look_change("“" .. (people.marking_opacity and people.marking_opacity.label or "") .. "”", step) or nil, why)
+					did(step and look_change("“" .. (people.marking_opacity and people.marking_opacity.label or ""):gsub("…$", "") .. "”", step) or nil, why)
 				else say("Enter a number from 0 to 100") end
 			end)
 			context.finish()
@@ -494,6 +494,11 @@ function M.open(program, first, saved, told)
 				if context.trigger.via == "control" then show_copied() else say("Copied: " .. (#paths == 1 and end_of(first_path) or #paths .. " paths")) end
 				context.finish()
 			end)
+			local share = program.share
+			if share and own and #paths == 1 then
+				local by = own
+				add("share", now(function() share(first_path, by) end))
+			end
 			if is_self then add("show_path", now(function() show_text(people.show_path and people.show_path.asks or "", first_path) end)) end
 		end
 		if can_move then
@@ -998,11 +1003,15 @@ function M.open(program, first, saved, told)
 		end
 		--: is_function(copied, { selections.Hear }, {})
 		local function change_look(f)
-			--: is(f, Function({ layers.Partial }, {}))
-			local _, why = program.look.change(look_key(mine.at), f)
+			--: is(f, Function({ arranging.Arranged }, {}))
+			local _, why = program.look.change(look_key(mine.at), function(partial)
+				local own = { sort = partial.sort, filter = partial.filter } --: is(own, arranging.Arranged)
+				f(own)
+				partial.sort, partial.filter = own.sort, own.filter
+			end)
 			if why ~= "" then say(why) end
 		end
-		--: is_function(change_look, { Function({ layers.Partial }, {}) }, {})
+		--: is_function(change_look, { Function({ arranging.Arranged }, {}) }, {})
 		by.open({ timers = kept:timers(), files = program.files_at(mine.at), change_look = change_look, look_for_folders = function(what)
 			local step, why = program.look.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
