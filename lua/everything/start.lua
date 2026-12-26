@@ -493,14 +493,26 @@ local function model_path_beside(path, names)
 	if not real_folder or not real or real:sub(1, #real_folder + 1) ~= (real_folder == "/" and "/" or real_folder .. "/") then return nil end
 	return real
 end
+-- How many bytes of a file beside a model are read at once.
+local MODEL_PIECE = 4 * 2 ^ 20
 local function model_beside(path, names, into, done)
 	local real = model_path_beside(path, names)
 	if not real then return done("it isn't in the model's folder") end
 	local file = sys.files.open(real)
 	if not file then return done("it can't be opened") end
-	local got = file:fill(into)
-	file:close()
-	done(got ~= into:size() and "it's shorter than the model says" or nil)
+	-- In pieces, between which everything else gets its turn: the file can be large and on a slow disk.
+	local at, size = 0, into:size()
+	local function go_on()
+		local count = math.min(MODEL_PIECE, size - at)
+		local got = count > 0 and file:fill(into:part(at, count)) or 0
+		at = at + count
+		if got ~= count or at >= size then
+			file:close()
+			return done(got ~= count and "it's shorter than the model says" or nil)
+		end
+		sys.wake(go_on, 0)
+	end
+	go_on()
 end
 local model_card, read_model = sys.model_card, sys.read_model
 local model_way = model_card and read_model and require("everything.ways.model")({ memory = sys.memory, now_ms = sys.now_ms, path_of = on_disk.path_of,
