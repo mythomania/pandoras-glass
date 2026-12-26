@@ -15,6 +15,7 @@
 --   on:replace(a, b, s, kind, anchor, caret): bytes [a, b) by s. kind: "type", "delete_before" and "delete_after" are undone
 --     together with neighbors of their kind; any other stands alone. Without anchor and caret, the caret goes after s.
 --   on:undo(), on:redo()
+--   on.heard(a, b, s): told once bytes [a, b) have become s and it can be undone, for whoever writes down each edit; there can be one
 --   on.shown: who is told; there can be one. before(): it may be selected or changed now; replaced(a, b, s)
 --   edit.one_line(s): s with its line breaks as spaces
 local M = {}
@@ -63,10 +64,12 @@ function M.new(opts)
 	if not multiline then text = one_line(text) end
 	local shown = nil
 	--: is(shown, Optional(Showing))
+	local heard = nil
+	--: is(heard, Optional(Function({ Number, Number, String }, {})))
 	-- Closed, as the times of saved edits are of another clock.
 	return setmetatable({ text = text, anchor = saved and saved.anchor or #text, caret = saved and saved.caret or #text,
 		affinity = saved and saved.affinity or "down", multiline = multiline, password = password, now_ms = opts.now_ms,
-		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown }, Text)
+		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard }, Text)
 end
 
 function Text:out()
@@ -75,6 +78,15 @@ function Text:out()
 		done = copied(self.done), undone = copied(self.undone) }
 	--: is(saved, Saved)
 	return saved
+end
+
+local function tell(self, a, b, s)
+	--: is(self, Text)
+	--: is(a, Number)
+	--: is(b, Number)
+	--: is(s, String)
+	local heard = self.heard
+	if heard then heard(a, b, s) end
 end
 
 local function before(self)
@@ -175,6 +187,7 @@ function Text:replace(a, b, s, kind, anchor, caret)
 	splice(self, a, b, s, after.anchor, after.caret)
 	record(self, { pos = a, removed = removed, inserted = s, before = was, after = after, kind = kind,
 		at = self.now_ms() })
+	tell(self, a, b, s)
 end
 
 local function insert(self, text, kind)
@@ -203,6 +216,7 @@ function Text:undo()
 	splice(self, e.pos, e.pos + #e.inserted, e.removed, e.before.anchor, e.before.caret)
 	self.closed = true
 	self.undone[#self.undone + 1] = e
+	tell(self, e.pos, e.pos + #e.inserted, e.removed)
 end
 
 function Text:redo()
@@ -212,6 +226,7 @@ function Text:redo()
 	splice(self, e.pos, e.pos + #e.removed, e.inserted, e.after.anchor, e.after.caret)
 	self.closed = true
 	self.done[#self.done + 1] = e
+	tell(self, e.pos, e.pos + #e.removed, e.inserted)
 end
 
 M.Text = Text
