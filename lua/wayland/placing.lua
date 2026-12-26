@@ -66,7 +66,7 @@ function M.stands(desktop)
 	--: is(desktop, Desktop)
 	-- The program's windows at the last look, by tag.
 	local ids = {} --: is(ids, Map(String, String))
-	return { pointer = nil, keeps_press = desktop.keeps_press, popups_above = desktop.popups_above, look = function(told)
+	return { pointer = nil, keeps_press = desktop.keeps_press, popups_above = desktop.popups_above, animates_gaps = false, look = function(told)
 		desktop.look(function(seen)
 			--: is(seen, Optional(Seen))
 			if not seen then return told(nil) end
