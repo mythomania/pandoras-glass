@@ -35,13 +35,47 @@ There are four features: show it, copy a value of it, keep it when a cropped ima
 - Values are written for people: `1/250 s`, `f/2.8`, `Jul 4, 2024 18:30:05`.
 - Texts are shown whole and wrapped. Ctrl+C or "Copy value" copies the plain value.
 - It's view only, follows changes of the file, and comes back after a restart.
-- A ComfyUI workflow is shown as data. A graph view would need: a view with nodes and links on a plane that can be zoomed (`ui.plane` exists), node sizes and positions from the workflow, curves between slots, and wrapped text in nodes. The user's `ComfyuiGraph.vue` does this in 500 lines. The data for it is already read here.
+- A ComfyUI workflow can also be shown as a graph (below).
+
+## Graphs
+
+The user's own tool shows a ComfyUI image in tabs: the most important values, the workflow as a graph, its nodes as lists, and the JSON. Here the tree has the values and the JSON, and the graph is another view of the same data.
+
+- **What it shows:** nodes with their title, inputs, outputs and values; links in the color of their type; groups; which nodes are muted, bypassed or collapsed. Positions, sizes and colors are those of the workflow.
+- **Where:** in every window that shows JSON, so for metadata and for workflow files. Ctrl+T goes from the tree to the graph, if the data has one, then to the text, then back. "Show as graph" is in the menu too. If there are several graphs, such as a workflow and a subgraph in it, it's the one that contains the selected entry.
+- **Beside the graph** is an outline: a line for each node, which opens to its inputs, outputs and values. Long texts are whole there. Selecting a node in one selects it in the other. Ctrl+C copies a value or the values of a node, Enter on an input goes to the node it comes from, and Ctrl+F searches titles, types and values.
+- **Moving and zooming** are those of `ui.plane`, as for images: drag, wheel, touchpad, Ctrl++ and Ctrl+-, +, - and 0. The lens draws the graph anew at its scale, so text in it is sharp.
+- **View only.** Changes are made in the tree or the text.
+
+| Part | Does |
+|---|---|
+| `lua/graphs/graph.lua` | the value: nodes, ports, values, links, groups. `graph.new` takes what a reader found and makes it safe (below). It knows nothing about ComfyUI |
+| `lua/graphs/comfyui.lua` | a reader: from a workflow, a subgraph, or a prompt (the nodes that were run) to a graph |
+| `lua/graphs/layered.lua` | positions for nodes without any: columns in the direction of the links, ordered by where their links come from |
+| `lua/graphs/drawing.lua` | draws the visible part at a scale (`large` of `ui.shown`) |
+| `lua/everything/graph_view.lua` | the page: plane, outline, search, copying |
+
+A second format needs only another reader in the list of `lua/everything/graph_view.lua`.
+
+**Only what is visible is drawn.** Nodes and links are found with `draw.boxes`. Text is only laid out where it's large enough to be read, and parts of a node that would be smaller than a few pixels are left out. So the work depends on what is visible, not on the size of the workflow.
+
+**Workflows come from strangers,** so `graph.new` assumes nothing:
+
+- A position that isn't a finite number, or is far away from most others (100,000 units), counts as none. Such nodes are laid out below the rest.
+- Sizes are limited, and a node is at least as large as its ports.
+- Links to nodes or ports that don't exist are left out. Links in a circle are drawn, and the layout ignores the one that closes the circle.
+- There are limits for nodes, links, ports, values and groups. If something is left out for that, a line above the graph says so.
+- Two nodes with the same ID: links go to the first.
+
+**A prompt without a workflow** has the names of its values, but no positions and no names of outputs, so its nodes are laid out, and an output is called by its number.
+
+Not built: the graph in the browser (`page/`), where the tree is shown instead, and opening the inside of a subgraph from its node. It's in the tree under `definitions`.
 
 ## Keeping
 
-Before this, cropping lost all metadata: "Save a copy" wrote a PNG without it. "Save" wasn't offered for a PNG with text, because it would have been lost.
+Before this, cropping lost all metadata: "Save a copy" wrote a PNG without it, with 8 bits per channel in sRGB.
 
-Now a cropped image (`cropping.lua`) keeps EXIF (`eXIf`), XMP, texts and IPTC. A color profile isn't kept, because the pixels are converted to sRGB. Changed or removed, because it's no longer true:
+Now a cropped image (`cropping.lua`) keeps EXIF, XMP, texts, IPTC and the color profile. Changed or removed, because it's no longer true:
 
 - orientation (already applied), dimensions, the subject area and face regions
 - Content Credentials (C2PA), whose signature wouldn't match any more, and the modification time of a PNG
@@ -56,15 +90,31 @@ Now a cropped image (`cropping.lua`) keeps EXIF (`eXIf`), XMP, texts and IPTC. A
 - Anything unknown with more than 1000 bytes is left out.
 - Images and videos behind the image (MPF, gain maps, motion photos) are never copied.
 
-After saving, a message says what was left out for this reason, or because it was damaged.
-
-"Save" is now offered for PNGs with text, EXIF or XMP, too. Their pixels are written exactly as they were.
+What is left out for this reason, or because it is damaged, is said before the file is replaced: "Save" then asks "Replace “name”?" and lists it. If nothing is lost, it doesn't ask. The original goes to the trash either way. "Save a copy" doesn't ask, because the original stays, and lists it afterwards.
 
 Cropping destroys stealth metadata, so its text is stored as PNG text with the same names.
 
+### Pixels
+
+A cropped image has the pixels, bit depth and color profile of the file (`crop_file.lua`).
+
+| Format | Cropped, it is | Lost | "Save" |
+|---|---|---|---|
+| PNG | a PNG with the same pixels, 8 or 16 bits, gray or color, transparency, color profile. Encoded again, but without loss | palette, interlacing, suggested background | yes |
+| Animated PNG | a PNG of the first frame | the other frames | no |
+| JPEG, edges on blocks | a JPEG with the same blocks, not encoded again (`jpeg_crop.lua`, the same result as `jpegtran -crop`) | nothing | yes |
+| JPEG, exact edges | a PNG of the decoded pixels | nothing visible, but the file is larger | no |
+| TIFF, WebP, HEIC, AVIF | a PNG of the decoded pixels, with 16 bits if the file has more than 8 | floating point is rounded to 16 bits, CMYK becomes RGB | no |
+| GIF | a PNG of the first frame | the other frames | no |
+
+- **JPEG edges** snap to blocks while they are dragged, 8 or 16 pixels depending on the file. Ctrl while dragging ignores the blocks. An image whose orientation isn't the usual one keeps its orientation tag.
+- **JPEGs with arithmetic coding** can't be cropped by blocks. They become PNG.
+- **The clipboard and dragging to other programs** always get a PNG.
+- Lossy WebP, HEIC and AVIF predict each block from its neighbors, so they can't be cropped without encoding them again.
+
 ## Removing
 
-"Save a copy without metadata" (`removing.lua`) writes a new file beside the original, which can be undone. The original isn't changed. If the image is cropped, the copy is of what is seen, as a PNG. The pixels aren't encoded again, except as noted below.
+"Save a copy without metadata" (`removing.lua`) writes a new file beside the original, which can be undone. The original isn't changed. If the image is cropped, the copy is of what is seen, as under Pixels. The pixels aren't encoded again, except as noted below.
 
 | Format | Kept | Everything else is removed |
 |---|---|---|
@@ -109,3 +159,4 @@ Not built: conditions for the location, character cards, and these conditions in
 
 - Does metadata open in a window of its own or in the image's window? Default: its own.
 - Should saving a crop keep the location? Default: yes, it keeps everything that is still true.
+- Should the edges of a JPEG snap to its blocks, so that it stays a JPEG without loss? Default: yes, and Ctrl gives exact edges as a PNG.

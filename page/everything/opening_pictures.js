@@ -42,7 +42,8 @@ export default function opening_pictures({ tiles, file_of }) {
 			if (!large) return told(undefined, why);
 			const { width, height, count, has_alpha, close } = large;
 			told({
-				width, height, count, has_alpha, exact: undefined, close,
+				width, height, count, has_alpha, content: "", is_png: false, grid: undefined, close,
+				can_save: () => false,
 				// Always all of it, as nothing here crops.
 				show: () => ({ large, solid: undefined, stop() {} }),
 				again({ reach, types, thing: whole }, is_anew, hear) {
@@ -54,7 +55,7 @@ export default function opening_pictures({ tiles, file_of }) {
 						open(now, (opened, trouble) => hear({ opened, why: trouble }));
 					});
 				},
-				png: (_, give) => give(undefined),
+				crop: (_, _is_png, give) => give(undefined),
 			});
 		});
 	}

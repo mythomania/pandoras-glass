@@ -16,8 +16,8 @@ local M = {}
 -- The pointer, and the boxes of everything open above the UI, in the same coordinates. there: it was already over the element before it moved.
 --: Pointer = { x = Number, y = Number, above = List(Box), there = Boolean }
 
--- A pointer held down on an element. start: it was just pressed. ends: it's being released. x, y: can be outside the element.
---: Drag = { x = Number, y = Number, w = Number, h = Number, start = Boolean, ends = Boolean, device = String }
+-- A pointer held down on an element. ctrl: whether Ctrl was held when it was pressed. start: it was just pressed. ends: it's being released. x, y: can be outside the element.
+--: Drag = { x = Number, y = Number, w = Number, h = Number, start = Boolean, ends = Boolean, ctrl = Boolean, device = String }
 
 -- Raw pointer input for an element with input handling of its own, such as a terminal. x, y: in the element's coordinates, also outside it while a button is held. button: "left",
 -- "middle" or "right"; nil for wheels and for moves without a button. dx, dy: the distance that a wheel would scroll, else 0. count: consecutive presses including this one.

@@ -1,7 +1,11 @@
 -- What a color profile (ICC.1) says about itself.
 --
 --   name(profile) -> its description, or nil
+--   space(profile) -> the colors that it's for, such as "RGB", "GRAY" and "CMYK"
+--   chunk(profile) -> for a PNG file (third edition, 11.3.2.3), compressed as blocks that are only stored (RFC 1950 and 1951)
 local bytes = require("picture.metadata.bytes")
+
+local png_file = require("draw.png_file")
 
 local M = {}
 
@@ -33,5 +37,26 @@ function M.name(s)
 	return name
 end
 --: is_function(M.name, { String }, { Optional(String) })
+
+function M.space(s)
+	--: is(s, String)
+	return (s:sub(17, 20):gsub("%s+$", ""))
+end
+--: is_function(M.space, { String }, { String })
+
+function M.chunk(profile)
+	--: is(profile, String)
+	local a, b, parts = 1, 0, {} --: is(parts, List(String))
+	for i = 1, #profile do
+		a = (a + (profile:byte(i) or 0)) % 65521
+		b = (b + a) % 65521
+	end
+	for at = 1, #profile, 65535 do
+		local part = profile:sub(at, at + 65534)
+		parts[#parts + 1] = (at + 65535 > #profile and "\1" or "\0") .. bytes.write(#part, 2, true) .. bytes.write(65535 - #part, 2, true) .. part
+	end
+	return { kind = "iCCP", data = "ICC profile\0\0\120\1" .. table.concat(parts) .. bytes.write(b, 2, false) .. bytes.write(a, 2, false) }
+end
+--: is_function(M.chunk, { String }, { png_file.Chunk })
 
 return M
