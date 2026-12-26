@@ -74,8 +74,8 @@
 --     (window.selections' Offered)
 --   picture() -> what is shown, as the draw.raster image of w x h pixels that was drawn last, which the next frame changes
 --   given(which) -> what is there (window.selections' Given), or nil
---   drag(offered, icon) -> whether it begins: the pointer, whose button is
---     still pressed, takes that along to wherever it's let go. No event comes for
+--   drag(offered, icon, popup) -> whether it begins: the pointer, whose button is
+--     still pressed, in that popup, or in the window if it's nil, takes that along to wherever it's let go. No event comes for
 --     the button any more. icon: { w, h (logical pixels), draw(surface) }, or nil
 --   open_popup(place) -> popup, or nil and why: a surface above the window,
 --     which may reach beyond it. place, in the window's device pixels:
@@ -1069,9 +1069,10 @@ function Window:given(which)
 end
 --: is_function(Window.given, { Window, String }, { Optional(Given) })
 
-function Window:drag(offered, icon)
+function Window:drag(offered, icon, popup)
 	--: is(offered, Offered)
 	--: is(icon, Optional(Icon))
+	--: is(popup, Optional(Popup))
 	local seat, serial = self.seat, self.button_serial
 	if not seat or not serial then return false end
 	local old = self.icon
@@ -1079,7 +1080,7 @@ function Window:drag(offered, icon)
 	self.icon = nil
 	local along = icon and surfaces(self.shared, icon.w, icon.h, self.scale, true) or nil
 	if along then along:resized() end
-	if not seat.selections:drag(offered, serial, self.surface.id, along and along.id) then
+	if not seat.selections:drag(offered, serial, popup and popup.surface.id or self.surface.id, along and along.id) then
 		if along then along:close() end
 		return false
 	end
