@@ -73,6 +73,7 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **An application entry for the app** (`everything.desktop` among the user's applications). The desktop's portal gives a key from anywhere only to a program that has one, and the desktop's menu and "Open with" of other programs need it too. Taken: nothing writes one; without it the app says which command to set a key for.
 - **Which folders are notebooks.** Taken: the person names each in the search window, with the folder in front; nothing looks for vaults by itself. Only Markdown folders (Obsidian) so far.
 - **Which kind a notebook is** (Markdown as in Obsidian, a Logseq graph, Org files). Taken: found out from what is in the folder when it's named, and written into `notebooks.json` where it can be corrected; the search window doesn't ask.
+- **Naming a notebook could index its folder, too,** so that the notes' text is found from the start. Taken: it doesn't; a folder is only indexed when somebody chooses that, and the message that names the notebook says how. An index is a readable copy of the notes' text in the app's cache folder.
 - **Finished tasks in the search.** Taken: only unfinished tasks of notes are listed.
 - **The app's own actions when no window is open** (clipboard history, indexed folders). Taken: listed first in the search while nothing is typed; notices then appear in a small window of their own.
 

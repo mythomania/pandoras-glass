@@ -678,7 +678,7 @@ end, set = function(path, is_one)
 	if not there then return "Can't create " .. settings .. ": " .. tostring(why) end
 	local ok, trouble = sys.replace_file(sys.files.realpath(notebooks_path) or notebooks_path, require("web.json").write_any({ is = "object", fields = { folders = { is = "list", items = folders } } }) .. "\n")
 	return not ok and "Can't save notebooks.json: " .. tostring(trouble) or nil
-end }
+end, has_texts = function(path) return indexes.place(path) ~= nil end }
 local sharing_path, devices_path = settings .. "/sharing.json", state .. "/devices.json"
 sharing = sharings.new({ read = function() return read_settings(sharing_path) end, write = function(text) return write_settings(sharing_path, "sharing.json", text) end, read_devices = function() return saving.read(devices_path) end, write_devices = function(text)
 	saving.replace(devices_path, text, function(ok, trouble)
@@ -814,19 +814,21 @@ program = require("everything.program").new({ target_of = target_of, pick_color 
 		end
 		local notes = shipped.sources.notes
 		if notes then
-			local kept = require("everything.kept_notebooks")(function(path, name, told)
-				local tools = { now_ms = sys.now_ms, wake = sys.wake }
-				local clock, kind = require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), "obsidian"
-				for _, one in ipairs(notebook_folders()) do if one.path == path then kind = one.kind end end
-				if kind == "logseq" then return require("notes.logseq").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), unfinished = nil }, told) end
-				if kind == "org" then return require("notes.org").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), unfinished = nil, habits = nil }, told) end
-				return require("notes.obsidian").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), boards = require("boards.canvas").reader(tools), unfinished = nil }, told)
-			end)
-			local function open(path, title) program.open(on_disk.at_of(reach, path), title) end
-			local function at_of(path) return on_disk.at_of(reach, path) end
-			out[#out + 1] = require("everything.notes_source")({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, notebooks = kept, open = open, at_of = at_of })
+			-- Notes are files, found as files are; no notebook is opened (everything.note_files says why).
+			local tools = { now_ms = sys.now_ms, wake = sys.wake }
+			local look = looking.new({ tools = tools, reach = reach, types = types, roots = function()
+				local roots = {}
+				for i, one in ipairs(notebook_folders()) do roots[i] = { at = on_disk.at_of(reach, one.path), name = one.name, folder = disk.at(one.path), path = one.path } end
+				return roots
+			end, read_properties = nil, folder_at = disk.at, index = function(path) return indexes.place(path) end })
+			local function read(folder, paths, told) return require("notes.in_folder").read(tools, disk.at(folder.path), paths, told) end
+			local function open(at, title) program.open(at, title) end
+			out[#out + 1] = require("everything.notes_source").new({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, look = look, has_texts = function(path) return indexes.place(path) ~= nil end, path_of = on_disk.path_of, read = read, open = open })
 			local tasks = shipped.sources.tasks
-			if tasks then out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = notebook_folders, notebooks = kept, open = open, at_of = at_of }) end
+			if tasks then
+				local tasks_of = require("everything.note_files").tasks(tools, require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), require("boards.canvas").reader(tools))
+				out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = notebook_folders, look = look, path_of = on_disk.path_of, read = read, open = open, tasks_of = tasks_of })
+			end
 		end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications

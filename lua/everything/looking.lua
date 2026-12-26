@@ -30,7 +30,7 @@ local words_of = require("everything.words")
 local M = {}
 
 --: Root = { at = String, name = String, folder = folders.Folder, path = Optional(String) }
--- rank: how well the name fits: 1 for the same, 2 if it begins with it, 3 if it has all words, 4 if only the path has them, 5 for what isn't found by its name
+-- rank: how well the name fits: 1 for the same, with or without what is behind its last dot, 2 if it begins with it, 3 if it has all words, 4 if only the path has them, 5 for what isn't found by its name
 --: Found = { thing = thing.Thing, places = List(String), line = Optional(String), rank = Number }
 --: Walk = { root = Root, list = Function({ results.Told(results.Part(folder_finding.Found)) }, { results.Running }) }
 --: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })) }
@@ -100,7 +100,8 @@ local function rank_of(name, names, folded)
 	local own, first = unicode_texts.fold(name), folded[1]
 	if not first then return nil end
 	local whole = table.concat(folded, " ")
-	if own == whole then return 1 end
+	-- A file that is called as the text is that one, whatever kind of file it is: "notes" is "notes.txt".
+	if own == whole or own:match("^(.+)%.[^./ ]*$") == whole then return 1 end
 	if has_all(own, folded) then return own:sub(1, #first) == first and 2 or 3 end
 	local is_in_name = false
 	for _, word in ipairs(folded) do is_in_name = is_in_name or own:find(word:match("[^/]*$") or word, 1, true) ~= nil end

@@ -85,8 +85,8 @@ local M = {}
 --: Shipped = { signs = Map(String, List(List(Number))), sources = Map(String, shipped.Source), most_buttons = Number, changes = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
 -- indexes: folders: everything.indexed_folders'. open(bindings, pending): opens everything.indexed_window -> nil, or why it can't
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
--- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept
---: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }) }
+-- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept has_texts(path): whether the texts of its files are found, too, as it has an index
+--: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
 --: Anywhere = { keys = Optional(Function({}, { global_keys.Keys })), hint = String }
 --: General = { id = String, run = Function({}, {}) }
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
@@ -819,7 +819,7 @@ function M.new(o)
 					local is_one = notebooks.has(folder)
 					offer(is_one and "no_notes_here" or "notes_here", function()
 						local why = notebooks.set(folder, not is_one)
-						notice(why or (is_one and "Notes in “" .. short(folder) .. "” are no longer searched." or "Notes in “" .. short(folder) .. "” are searched from now on."), nil)
+						notice(why or (is_one and "Notes in “" .. short(folder) .. "” are no longer searched." or "Notes in “" .. short(folder) .. "” are searched from now on." .. (notebooks.has_texts(folder) and "" or "\nBy their names. Choose “Index this folder” to search their text, too.")), nil)
 					end)
 				end
 				add(out)
