@@ -56,6 +56,57 @@ function T.deleting_beside_a_fold()
 	end
 end
 
+-- Beside each other, what both texts have is level: removed lines begin where the added ones do, and what they need more is left free below these.
+function T.the_base_is_beside_the_text()
+	local on, own = compared("one\na\nb\nc\ntwo\nd\nthree\nlast\nx\ny", "one\nA\ntwo\nnew\nthree\nlast")
+	local ed = editor.new(on, style)
+	ed:compare(own) ed:set_beside(true, 600, 50) ed:set_width(500)
+	ed:show(0, 2000)
+	local high, changes = ed.parts.line_height, ed:visible(0, 2000).changes
+	local rows = {}
+	for i, one in ipairs(changes.rows) do rows[i] = ("%s %d %d"):format(one.is, math.floor(one.y / high + 0.5), math.floor(one.h / high + 0.5)) end
+	eq(table.concat(rows, ","), "removed 1 3,removed 5 1,removed 7 3")
+	eq(#changes.added, 3) eq(math.floor(ed:height() / high + 0.5), 10)
+	eq(changes.same[1].number, 1) eq(changes.same[2], nil) eq(changes.same[3].number, 5) eq(changes.same[5].number, 7)
+	-- Selecting in the base, whose column is 600 to the left.
+	local function chosen(from_line, to_line, unit)
+		ed:press(-600, high * (from_line - 0.5), unit) ed:drag(-600, high * (to_line - 0.5))
+		return (ed:selected_text())
+	end
+	eq(chosen(1, 3, "char"), "one\na\n") eq(chosen(3, 4, "word"), "b\nc") eq(chosen(5, 6, "char"), "two\n") eq(chosen(6, 7, "paragraph"), "d\nthree") eq(chosen(9, 9, "word"), "x")
+	eq(#ed:visible(0, 2000).changes.base_selection, 1)
+	ed:press(0, 2, "word") eq(ed:selected_text(), "one") eq(#ed:visible(0, 2000).changes.base_selection, 0)
+	on:select(0, 0)
+	own:revert(own.regions[1]) ed:show(0, 2000)
+	eq(ed:visible(0, 2000).changes.same[5].number, 5) eq(math.floor(ed:height() / high + 0.5), 10)
+	own:set_how({ ignores_space = true }) ed:show(0, 2000) eq(#own.regions, 2)
+	ed:set_beside(false, 0, 0) ed:show(0, 2000) eq(ed:visible(0, 2000).changes.same, nil)
+	eq(math.floor(ed:height() / high + 0.5), 11)
+end
+
+function T.long_texts_stay_level()
+	local before, after = {}, {} --: is(before, List(String)); is(after, List(String))
+	for i = 1, 3000 do
+		local line = ("%d %s\n"):format(i, ("word "):rep(i * 7 % 40))
+		if i % 11 ~= 0 then before[#before + 1] = line end
+		if i % 13 > 1 then after[#after + 1] = line end
+	end
+	local on, own = compared(table.concat(before), table.concat(after))
+	local ed = editor.new(on, style)
+	ed:compare(own) ed:set_beside(true, 600, 50) ed:set_width(300)
+	for i = 0, 60 do
+		local top = (i * 7919) % math.floor(ed:height())
+		top = top + ed:show(top, top + 600)
+		eq(ed:show(top, top + 600), 0)
+		local parts = ed.parts
+		for _, one in ipairs(ed:removed_between(top, top + 600)) do
+			local region = one.region
+			local below = parts:y_at(region.to_after)
+			assert(one.y + one.h <= below + 0.1 or below >= parts:height() - 0.1, "it ends before what is unchanged")
+		end
+	end
+end
+
 function T.unchanged_lines_are_folded()
 	local lines = numbered(40)
 	local before = table.concat(lines)

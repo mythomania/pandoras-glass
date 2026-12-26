@@ -329,7 +329,9 @@ local function is_on_selected(node, field, x, y)
 	local from, to = field.on:selection()
 	if from == to or field.on.password then return false end
 	x, y = tree.place_in(node, x, y)
-	local at = typing.of(field):position_at(x - node.sx + tree.slide_of(node), y - node.sy)
+	local own = x - node.sx + tree.slide_of(node)
+	if typing.of(field):is_in_base(own) then return false end
+	local at = typing.of(field):position_at(own, y - node.sy)
 	return at >= from and at < to
 end
 

@@ -589,7 +589,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 ### Comparing, and previewing edits
 
-**Built:** the diff, the inline view of one text (`field:compare(base)`) with folding, `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** side by side, the list over many files, comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
+**Built:** the diff, the view of one text (`field:compare(base)`), inline and side by side, with folding, two texts whose sides can be swapped (`ui.compared`), `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** the list over many files, comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
 
 **One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
 
@@ -606,11 +606,18 @@ A part names its text, and not the other way around, so that one entry can move 
 
 **View.** The current text stays the usual field: editable, colored, with undo.
 
-- **Inline:** removed lines are shown between the lines, read-only. **Side by side:** two fields that scroll together, with gaps so that equal lines are level.
+- **Inline:** removed lines are shown between the lines, read-only. **Side by side:** one field, with the base drawn beside it. Unchanged lines are the same layout drawn twice, removed lines stand beside the added ones, and a gap below the shorter side keeps the rest level. So there is one layout and one scroll position, and equal lines can't get out of step. Text can be selected and copied on both sides, but typed only on the right.
+- **Whitespace hidden:** a line that differs only in whitespace counts as unchanged, and both sides then show it as it is in the edited text.
 - Changed lines have a background, changed words a stronger one, and the gutter shows + and −, so nothing depends on color alone.
 - Unchanged parts are folded to one row, such as "124 unchanged lines", which expands when clicked. Three lines around each change stay.
 
 All of this needs one addition to `text.long`: a row of a given height that stands for the paragraphs from a to b. With an empty range it is a removed block or a gap; otherwise it is a fold. Folding (step 7) uses the same.
+
+**Editing both texts.** `ui.compared` holds two fields and shows one as the base of the other. The action "Swap sides" goes on with the other one, at the corresponding line; both keep their unsaved changes, history and undo. The base may change while it isn't shown (`comparison:base_replaced`).
+
+To type on both sides without swapping, the left column would need: carets and an input method position in the column of the base (`Editor:is_in_base` and the selection there exist already); every command sent to the text of the side with the caret, instead of always `field.on`; after an edit there, `base_replaced`, which exists but compares everything again, so it should use `difference.replaced` with the sides exchanged; two texts for screen readers instead of one with children. The rows, the layout and the comparison stay as they are, so nothing built so far rules it out.
+
+**Folds and edits.** What an edit does never depends on what is folded. A step or a deletion by a character or a word goes into a fold, which opens it, and so does a caret or a selection that reaches into it; nothing that an edit changed is hidden afterwards. Up and Down skip a fold. `tests/ui_test.lua` runs every editing command beside folds, with one and several cursors, and compares with the same edit in an unfolded text. Folding of code has to keep to this.
 
 **Applying.** Each entry has Apply (a proposal) or Revert (a difference to an earlier version), and there is Apply All. Each is one edit in the history of the text. The other direction is offered if the other text can be changed too.
 
