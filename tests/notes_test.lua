@@ -11,6 +11,8 @@ local support = ...
 --   raw(): everything there, by path or id, as text, but for what was thrown away. type(title, text): somebody else adds text to the end of this note, in another program
 --   has_tasks, has_task_dates, has_sayings, has_headings_to_link: what such notes can have. one_folder: a note is in one, and its name is told as property "folder" }
 local IMPLS, CHECKS = {}, {}
+-- Those of a single one.
+local CHECKS_OF = {}
 -- 2026-12-26 12:00:00 UTC, a Saturday
 local NOW = 1798286400
 
@@ -366,4 +368,90 @@ function CHECKS.hears_of_changes(world, own, eq)
 	running.stop()
 end
 
-return neighbors.each(support, IMPLS, CHECKS)
+-- What Obsidian says about its links, blocks and tags (https://obsidian.md/help), as it was written there.
+function CHECKS_OF.obsidian(world, own, eq)
+	own.put("Notes/Goal.md", "---\ntags: [a, b/c]\naliases:\n  - Another name\n---\n# One\n\ntext **bold** ^id-1\n\n## Two: the \"second\"?\n\n- item ^in-list\n- other\n\n> quoted\n^quote\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n^table\n\n# Three\n\n## Two\n\nlast #c #1 #2nd #x/y-z, http://a.b/#no `#code` %%#hidden%% ==marked==\n")
+	own.put("Goal.md", "The other.\n")
+	own.put("Notes/Start.md", "[[Notes/Goal]] [[Notes/Goal#Two the second]] [[notes/goal#Three#Two|t]] [[./Goal#^id-1]] [[./Goal#^in-list]] [[./Goal#^quote]] [[./Goal#^table]] [[/Goal]] [[../Goal]] [m](./Goal.md#Three) [n](../Goal.md) ![[Goal]] [[Another name]] [[No.such]] [[#Own]]\n\n# Own\n")
+	local page = page_of(world, own.notebook, "Start")
+	local goals = {}
+	for i, one in ipairs(page.links) do
+		if one.to.is ~= "note" then goals[i] = one.to.is .. " " .. (one.to.title or "")
+		else
+			local spot = world.value(one.to.open)
+			local where = values(spot.page.note, "folder") .. "/" .. spot.page.note.title
+			goals[i] = where .. (one.to.part and ":" .. (spot.block and documents.plain({ spot.block }):gsub("%s+", " "):gsub(" $", "") or "lost") or "")
+		end
+	end
+	eq(table.concat(goals, "\n"), table.concat({ "Notes/Goal", 'Notes/Goal:Two: the "second"?', "Notes/Goal:Two", "Notes/Goal:text bold", "Notes/Goal:item", "Notes/Goal:quoted", "Notes/Goal:a b 1 2", "/Goal", "/Goal", "Notes/Goal:Three", "/Goal", "/Goal",
+		"nothing yet Another name", "nothing yet No.such", "Notes/Start:Own" }, "\n"), "goals")
+	local goal = world.value(page.links[1].to.open).page
+	eq(values(goal.note, "tag"), "2nd,a,b/c,c,x/y-z", "tags")
+	eq(values(goal.note, "alias"), "Another name", "alias")
+	-- A second one with the same name: links that would lead to it now have its path.
+	local before = own.raw()
+	own.put("Notes/Deep/Start 2.md", "[[Start]] ![[Start#Own|x]] [s](Start.md)\n")
+	local changed = world.value(function(told) return notebooks.rename(own.notebook, called(world, own.notebook, "Start"), "Goal 2", told) end)
+	eq(own.raw()["Notes/Deep/Start 2.md"], "[[Goal 2]] ![[Goal 2#Own|x]] [s](Goal%202.md)\n", "written as before")
+	eq(own.raw()["Notes/Goal 2.md"], before["Notes/Start.md"], "itself unchanged")
+	world.value(changed.undo)
+	local moved = change(world, own.notebook, { { is = "new properties", note = goal.note, taken = { { is = "text", name = "folder", text = "Notes" } }, put = { { is = "text", name = "folder", text = "Elsewhere" } } } })
+	assert(own.raw()["Notes/Start.md"]:find("[[Elsewhere/Goal]] [[Elsewhere/Goal#Two the second]] [[Elsewhere/Goal#Three#Two|t]]", 1, true), own.raw()["Notes/Start.md"])
+	world.value(moved.undo)
+	eq(own.raw()["Notes/Start.md"], before["Notes/Start.md"], "back")
+end
+
+local tests = neighbors.each(support, IMPLS, CHECKS)
+for of, check in pairs(CHECKS_OF) do tests["own_" .. of] = neighbors.each(support, { [of] = IMPLS[of] }, { own = check })["own_" .. of] end
+
+-- A vault that somebody else wrote, such as that with Obsidian's own help (https://github.com/obsidianmd/obsidian-help). OBSIDIAN_VAULT says where it is; the test works on a copy.
+function tests.a_vault_of_others()
+	local from = support.program("OBSIDIAN_VAULT")
+	if not from then support.skip("there is no vault of others (OBSIDIAN_VAULT)") end
+	local world = neighbors.new(support)
+	local own = in_files(world, require("notes.obsidian").open)
+	assert(support.run(60, "cp", "-r", from .. "/.", own.path))
+	local book = own.again()
+	local before = own.raw()
+	-- With SHOWS=1 it fails at the end, and says what it saw.
+	local shows, told_of = support.setting("SHOWS", 0) == 1, {}
+	local function show(...) told_of[#told_of + 1] = string.format(...) end
+	local counts, count_links, heads = {}, {}, all_notes(world, book)
+	for _, note in ipairs(heads) do
+		local page = read(world, note)
+		for _, one in ipairs(page.links) do
+			counts[one.to.is] = (counts[one.to.is] or 0) + 1
+			if one.to.is == "note" then
+				local spot = one.to.part and world.value(one.to.open)
+				if spot and spot.is_part_lost then
+					counts["lost part"] = (counts["lost part"] or 0) + 1
+					show("%s: %s", note.title, one.to.part)
+				end
+			elseif one.to.is == "nothing yet" then show("%s -> %s", note.title, one.to.title) end
+		end
+	end
+	for _, note in ipairs(heads) do count_links[note] = 0 end
+	local said = {}
+	for name, number in pairs(counts) do said[#said + 1] = number .. " " .. name end
+	table.sort(said)
+	show("%d notes; links: %s", #heads, table.concat(said, ", "))
+	assert((counts.note or 0) > 100, "links between them")
+	-- Each note that has the most links to it.
+	local best, most = nil, 0
+	for i = 1, #heads, math.ceil(#heads / 40) do
+		local number = #world.value(heads[i].list_links_here)
+		if number > most then best, most = heads[i], number end
+	end
+	local renamed = world.value(function(told) return notebooks.rename(book, best, "Renamed by a test", told) end)
+	show("%q, with %d links to it, was renamed; %d others were changed", best.title, most, renamed.count_others)
+	support.eq(#world.value(renamed.notes[1].list_links_here), most, "links here")
+	local count_changed = 0
+	for key, content in pairs(own.raw()) do if before[key] ~= content then count_changed = count_changed + 1 end end
+	support.eq(count_changed, renamed.count_others + 1, "no other is touched")
+	world.value(renamed.undo)
+	same_raw(support.eq, own.raw(), before, "undone")
+	world.close()
+	assert(not shows, table.concat(told_of, "\n"))
+end
+
+return tests

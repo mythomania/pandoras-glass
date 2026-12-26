@@ -93,9 +93,9 @@ function M.tag(take)
 end
 --: is_function(M.tag, { Function({ String, Number }, { Optional(String), Optional(Number) }) }, { SpanRule })
 
-M.block_name = { first = " ^", read = function(text, at, run)
-	local ends = text:match("^ *%^[%w%-]+[ \t]*()$", at) or text:match("^ *%^[%w%-]+[ \t]*()\n", at)
-	if not ends or at > 1 and text:sub(at, at) == "^" then return nil end
+M.block_name = { first = " \n^", read = function(text, at, run)
+	local ends = text:match("^[ \n]*%^[%w%-]+[ \t]*()$", at) or text:match("^ *%^[%w%-]+[ \t]*()\n", at)
+	if not ends or at > 1 and text:sub(at, at) == "^" and not text:find("^%]%]", at - 2) then return nil end
 	-- Nothing of it is said, but the rule has done something.
 	run.mark(function() return nil end, at, ends, ends, ends)
 	return ends
@@ -324,13 +324,13 @@ function M.appended(content, text)
 end
 --: is_function(M.appended, { String, String }, { String })
 
--- By their names, with the blocks that these are of. One that stands alone is that of what is before it.
+-- By their names, with the blocks that these are of. One that stands alone is that of what is before it, and one below a quote, without its sign, is that of the quote.
 function M.block_names(content, document, reading)
 	--: is(content, String); is(document, documents.Document); is(reading, source.Reading)
 	local names, previous = {}, nil
 	--: is(names, Map(String, documents.Block)); is(previous, Optional(documents.Block))
-	local function look(blocks)
-		--: is(blocks, List(documents.Block))
+	local function look(blocks, quote)
+		--: is(blocks, List(documents.Block)); is(quote, Optional(documents.Block))
 		for _, block in ipairs(blocks) do
 			local own = documents.text_block(block)
 			if own then
@@ -341,8 +341,10 @@ function M.block_names(content, document, reading)
 				if own.is == "code" then can_have = false else can_have = true end
 				if can_have and place and at then
 					local from, to = M.line(content, at)
-					local name = content:sub(at + 1, to):match("^%s*%^([%w%-]+)%s*$")
-					if name and own.text ~= "" then names[name] = names[name] or block
+					local name = (" " .. content:sub(from + 1, to)):match("[%s%]]%^([%w%-]+)%s*$")
+					local below = content:match("^[^\n]*\n%^([%w%-]+)[ \t]*\r?\n", from + 1) or content:match("^[^\n]*\n%^([%w%-]+)[ \t]*$", from + 1)
+					if below and own.text ~= "" then names[below] = names[below] or quote or block
+					elseif name and own.text ~= "" then names[name] = names[name] or block
 					elseif name and content:sub(from + 1, to):find("^[%s>]*%^[%w%-]+%s*$") then
 						local before = previous
 						if before then names[name] = names[name] or before end
@@ -350,13 +352,13 @@ function M.block_names(content, document, reading)
 				end
 			else
 				local go = look
-				go(documents.inner(block))
+				go(documents.inner(block), quote or block.is == "quote" and block or nil)
 			end
 			if not own or own.text ~= "" then previous = block end
 		end
 	end
-	--: is_function(look, { List(documents.Block) }, {})
-	look(document.blocks)
+	--: is_function(look, { List(documents.Block), Optional(documents.Block) }, {})
+	look(document.blocks, nil)
 	return names
 end
 --: is_function(M.block_names, { String, documents.Document, source.Reading }, { Map(String, documents.Block) })

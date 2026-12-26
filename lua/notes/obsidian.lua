@@ -6,8 +6,8 @@
 --   obsidian.settings_needed(settings) -> the paths of others that count, such as the template of daily notes, or {}
 --   obsidian.is_note(path), obsidian.is_hidden(path)
 --
--- Which note "[[Pears]]" is, if there are several: the one in the same folder, else the one with the shortest path, else the first by its path. Obsidian doesn't document that; this is what is known of
--- it. So a link that we write to a name that is there twice always has the whole path.
+-- Which note "[[Pears]]" is, if there are several: the one with that path, else the one in the same folder, else the one with the shortest path. Obsidian doesn't document that, and it wasn't tried, so this
+-- can be wrong. A link that we write to a name that is there twice always has the whole path, and is clear.
 -- Tasks: those of the community plugin Tasks, which is what most people have for dates: "📅 2026-12-26", "✅ 2026-12-26", "⏫". Without a date it's a usual box.
 -- What Obsidian has and this doesn't know, and leaves: Dataview, Templater and what other plugins read, Bases, boxes with other signs than " " and "x".
 local days = require("times.days")
@@ -92,9 +92,14 @@ local function heading_name(text)
 	--: is(text, String)
 	return (text:gsub("[#|^%[%]\\:]", " "):gsub("%%%%", " "):gsub("%s+", " "):match("^ ?(.-) ?$"))
 end
+-- Obsidian's stripHeading: these signs make no difference.
+local function compared(text)
+	--: is(text, String)
+	return (" " .. text .. " "):gsub("[!\"#$%%&()*+,.:;<=>?@^`{|}~/%[%]\\\r\n]", " "):gsub("%s+", " ")
+end
 local function same_heading(a, b)
 	--: is(a, String); is(b, String)
-	return folded(heading_name(a) or "") == folded(heading_name(b) or "")
+	return folded(compared(a)) == folded(compared(b))
 end
 
 local DATES = { { "due", "📅" }, { "due", "📆" }, { "due", "🗓️" }, { "due", "🗓" }, { "done", "✅" }, { "scheduled", "⏳" }, { "starts", "🛫" }, { "made", "➕" }, { "given up", "❌" } }
@@ -258,6 +263,7 @@ function M.notation(options)
 			if not M.is_note(key) then count = #(index.files_called[small] or {}) end
 			if count <= 1 then return short end
 		end
+		if link_format ~= "absolute" and not without:find("/", 1, true) then return "/" .. without end
 		return without
 	end
 	--: is_function(called, { Index, String, String, Boolean }, { String })
