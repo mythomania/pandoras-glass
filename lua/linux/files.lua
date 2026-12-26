@@ -592,9 +592,9 @@ return function(c, memory)
 	--: is_function(M.remove, { String }, { Optional(Boolean), Optional(String) })
 
 	-- Writes p in one step, making its directory. A reader sees the old contents or the new, and so does who starts the
-	-- computer after a power cut. When it returns true, those are the new ones.
-	function M.replace_file(p, bytes)
-		--: is(p, String)
+	-- computer after a power cut, unless it may be lost then. When it returns true, those are the new ones.
+	function M.replace_file(p, bytes, may_be_lost)
+		--: is(p, String); is(may_be_lost, Optional(Boolean))
 		local ok, err = make_dirs(path.dirname(p), nil)
 		if not ok then return nil, err end
 		local tmp = p .. ".tmp" .. c.getpid()
@@ -603,7 +603,7 @@ return function(c, memory)
 		local fd, reason = c.open_O_CREAT(tmp, c.O_WRONLY + c.O_CREAT + c.O_EXCL + c.O_CLOEXEC, 420) -- 0644
 		if not fd then return nil, message("cannot create", tmp, reason) end
 		local written, why = write_all(fd, memory.view(bytes))
-		if written then
+		if written and not may_be_lost then
 			-- Else some file systems store the new name before the bytes, and a power cut leaves an empty file.
 			local kept, cause = sync(fd)
 			written, why = kept == true, cause
@@ -618,6 +618,7 @@ return function(c, memory)
 			c.unlink(tmp)
 			return nil, message("cannot replace", p, cause)
 		end
+		if may_be_lost then return true end
 		return sync_dir(path.dirname(p))
 	end
 

@@ -28,6 +28,8 @@ ssize_t card_receive(int, CardMessage *, int) __asm__("recvmsg");
 ssize_t card_send_with(int, const CardMessage *, int) __asm__("sendmsg");
 typedef struct { int fd; short events, revents; } CardPoll;
 int card_poll(CardPoll *, unsigned long, int) __asm__("poll");
+typedef struct { uint32_t flags; int32_t fd; } CardFence;
+int card_ioctl(int, unsigned long, CardFence *) __asm__("ioctl");
 ]])
 local C = ffi.C
 -- PR_SET_PDEATHSIG, SIGKILL: it ends with the program, whatever it does then.
@@ -103,7 +105,9 @@ end
 local function open(settings)
 	for name, value in pairs(settings.environment.fields) do C.card_setenv(name, value, 1) end
 	local limits = settings.limits.fields
-	local shaders = { vertex = contents(root .. "/data/shaders/quad.vert.spv"), fragment = contents(root .. "/data/shaders/item.frag.spv") }
+	local shaders = { vertex = contents(root .. "/data/shaders/quad.vert.spv"), fragment = contents(root .. "/data/shaders/item.frag.spv"),
+		plain_fragment = contents(root .. "/data/shaders/plain.frag.spv"),
+		solid_vertex = contents(root .. "/data/shaders/solid.vert.spv"), solid_fragment = contents(root .. "/data/shaders/solid.frag.spv") }
 	dofile(root .. "/lua/apart/lock.lua")(ffi, { read = texts(limits.read), write = texts(limits.write), sockets = {}, libraries = texts(limits.libraries), calls = texts(limits.calls),
 		domains = {}, landlock = limits.landlock.fields, architecture = limits.architecture, socket = limits.socket, has_network = false, may_be_open = true })
 	local vk, memory = dofile(root .. "/lua/card.lua")(root, settings.driver)
@@ -158,6 +162,27 @@ local function each(f, fd, bytes, size, at)
 	end
 end
 
+-- DMA_BUF_IOCTL_IMPORT_SYNC_FILE and DMA_BUF_SYNC_WRITE of linux/dma-buf.h, since Linux 6.0: whoever reads the picture then waits until the order is finished.
+-- https://docs.kernel.org/driver-api/dma-buf.html
+local IMPORT, WRITES = 0x40086203, 2
+
+-- Whether whoever shows the pictures of this order will wait for it by themselves.
+local function hand_over(ticket)
+	local signal = ticket.signal
+	if not signal then return false end
+	local is_right = true
+	for _, picture in ipairs(ticket.exported) do
+		for id, fd in pairs(exported) do
+			-- -1: it's finished already.
+			if there.pictures[id] == picture and signal >= 0 then
+				is_right = is_right and C.card_ioctl(fd, IMPORT, ffi.new("CardFence[1]", { { WRITES, signal } })) == 0
+			end
+		end
+	end
+	if signal >= 0 then C.card_close(signal) end
+	return is_right
+end
+
 -- Returns whether it can go on.
 local function draw(message)
 	local from, into = table.remove(fds, 1), message.values[1] and table.remove(fds, 1)
@@ -168,13 +193,16 @@ local function draw(message)
 	local done, ticket, answers = pcall(orders.run, card, memory, source, there)
 	C.card_close(from)
 	if not done or not ticket then say("cannot", 0, tostring(done and answers or ticket)) return false end
+	-- The program can show the pictures while the card still draws. Before the next order, this one has to be finished.
+	local is_told = #answers == 0 and hand_over(ticket)
+	if is_told then say("done", message.id) end
 	if ticket:wait(LONGEST_MS) ~= "done" then say("cannot", 0, "the card is gone, or hangs") return false end
 	for _, answer in ipairs(answers) do
 		each(C.card_pwrite, into, ffi.cast("const char *", answer.room:bytes().p), answer.size, answer.at)
 		card:give_back(answer.room)
 	end
 	if into then C.card_close(into) end
-	say("done", message.id)
+	if not is_told then say("done", message.id) end
 	return true
 end
 

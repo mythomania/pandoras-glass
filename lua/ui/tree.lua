@@ -1145,8 +1145,9 @@ function UI:close() drop(self.root) end
 function UI:resize(w, h, scale)
 	--: is(scale, Number)
 	local hub = self.hub
+	-- One to the same size doesn't reach the views inside, as nothing is measured again.
+	if w ~= self.w or h ~= self.h then hub.sized = hub.sized + 1 end
 	self.w, self.h, hub.scale, hub.stale = w, h, scale, true
-	hub.sized = hub.sized + 1
 	hub.state:resize(w)
 	hub.damage = { { 0, 0, ceil(w * scale), ceil(h * scale) } }
 end

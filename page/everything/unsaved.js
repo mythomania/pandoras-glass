@@ -44,7 +44,7 @@ export function unsaved(share) {
 				if (typeof value !== "object" || value.is !== "object") return undefined;
 				const out = value.fields.get("out"), given = value.fields.get("texts"), texts = new Map();
 				if (out === undefined || typeof given !== "object" || given.is !== "object") return undefined;
-				for (const [name, text] of given.fields) if (typeof text === "string") texts.set(name, { text, anchor: 0, caret: 0, affinity: "down", done: [], undone: [] });
+				for (const [name, text] of given.fields) if (typeof text === "string") texts.set(name, { content: text, anchor: 0, caret: 0, affinity: "down", done: [], undone: [] });
 				return { out, texts };
 			} catch (error) {
 				console.warn("Can't read what wasn't saved.", error);

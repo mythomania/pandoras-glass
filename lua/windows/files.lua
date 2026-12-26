@@ -480,8 +480,8 @@ return function(c, memory)
 	end
 	--: is_function(M.remove, { String }, { Optional(Boolean), Optional(String) })
 
-	function M.replace_file(p, bytes)
-		--: is(p, String); is(bytes, String)
+	function M.replace_file(p, bytes, may_be_lost)
+		--: is(p, String); is(bytes, String); is(may_be_lost, Optional(Boolean))
 		local ok, why = make_dirs(path.dirname(p), false)
 		if not ok then return nil, why end
 		local tmp = p .. ".tmp" .. c.win_process_id()
@@ -490,13 +490,13 @@ return function(c, memory)
 		local file, trouble = create(tmp)
 		if not file then return nil, trouble end
 		ok, why = file:write(memory.view(bytes))
-		if ok then ok, why = file:sync() end
+		if ok and not may_be_lost then ok, why = file:sync() end
 		file:close()
 		if ok then ok, why = done("cannot replace", p, c.win_do(c.WIN_RENAME, named(tmp), named(p))) end
 		if not ok then c.win_do(c.WIN_REMOVE, "", named(tmp)) end
 		return ok, why
 	end
-	--: is_function(M.replace_file, { String, String }, { Optional(Boolean), Optional(String) })
+	--: is_function(M.replace_file, { String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) })
 
 	local function random(count)
 		--: is(count, Number)

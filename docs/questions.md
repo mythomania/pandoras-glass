@@ -22,6 +22,12 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 ## Films and models
 - **Dragging turns a 3D model,** Shift+drag and the middle button pan. Taken: yes.
+- **The light on a model.** Taken: one light from behind the viewer's left shoulder, above, and a weaker light from all around that is brighter from above. It stays where it is while the model is turned.
+- **The view when a model opens.** Taken: from the front right and a bit above, all of it in the picture with a tenth of room around. The file's own cameras are choices beside the window, not the opening view.
+- **Behind a model.** Taken: nothing, as for pictures, so the desktop shows through; `behind` in look.json changes it, for all models or one.
+- **Which card draws models.** Taken: the one that the setting for windows names, and the driver that calculates on the processor while that says none. A picture of a model is drawn in pieces of about 50 ms, so that a model made to take long can't hold a real card until the kernel resets it for every program; that limit isn't strict. A picture that isn't done after 10 s is given up, and the window says that the model takes too long to draw: is 10 s right?
+- **Other input on a model:** Ctrl+wheel and the keys for larger and smaller zoom toward the pointer, Home returns to the opening view, the arrow keys turn. Taken: these, all of them bindings.
+- **A model that can't be read** says why in the window, and is shown by the next way (a `.gltf` as data, a `.glb` as an unknown file). Taken: yes.
 
 ## Fonts and look
 - **With nothing set, the app's own font comes before the system's.** Taken: yes; the system's default can be chosen.
@@ -37,6 +43,8 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 ## Graphics cards
 - **The private compositor of an agent also renders on the built-in graphics** during trials there. Taken: yes.
+- **Films on the graphics card:** may it decode them, too? Until then, drawing films on the card takes more processor time than without it (1.36 against 1.21 s per second at 1920×1080, 2.23 against 1.58 at 3840×2160, for a film of 3840×2160 at 60 per second). The other way is to send the decoder's planes to the card and convert colors there, which is a larger change to films. Taken: neither is built.
+- **A film saves processor time if the processor draws it.** Should its window be drawn by the processor although a card is chosen? Taken: no, the card draws all windows.
 
 ## Repository
 - **Full FFmpeg sources in git,** and cleaning the history before publishing. Taken: nothing changed.
@@ -59,6 +67,7 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **Passwords as a source.** Taken: no.
 - **The other actions of a result.** Taken: not built; planned as the menu of a right-click, for the selected result.
 - **What was typed and chosen is remembered,** to order results by use. Taken: yes, in the state file.
+- **An application entry for the app** (`everything.desktop` among the user's applications). The desktop's portal gives a key from anywhere only to a program that has one, and the desktop's menu and "Open with" of other programs need it too. Taken: nothing writes one; without it the app says which command to set a key for.
 
 ## Publishing
 - **The repository `pterror/everything` is private.** The user's other repositories are mostly public. Taken: private, because the history holds built FFmpeg libraries (about 23 MB each, several versions), and publishing those means offering their sources too; once it's public, the history can't be cleaned quietly.

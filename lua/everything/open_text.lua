@@ -22,6 +22,7 @@ local languages = require("writing.languages")
 local looks = require("ui.looks")
 local results = require("results")
 local pieces = require("text.pieces")
+local long = require("text.long")
 local outlines = require("writing.outlines")
 local text_files = require("everything.text_files")
 local things = require("ui.things")
@@ -64,10 +65,11 @@ local function open(around, coloring, join, told, given_encoding)
 		--: is(coming, Optional(Version)); is(theirs, Optional(Version)); is(trouble, Optional(String))
 		-- is_said: that it's saved is still to be read.
 		-- starts_over: it reads otherwise now, so nothing that was done to it can be undone.
-		local is_again, is_said, starts_over, told_closed = false, false, false, nil
+		-- is_unwritable: trouble is about a character that this encoding doesn't have.
+		local is_again, is_said, is_unwritable, starts_over, told_closed = false, false, false, false, nil
 		-- Which version of the file `given` is.
 		local version = around.version and around.version() --: is(version, Optional(String))
-		--: is(is_again, Boolean); is(is_said, Boolean); is(starts_over, Boolean); is(told_closed, Optional(Function({}, {})))
+		--: is(is_again, Boolean); is(is_said, Boolean); is(is_unwritable, Boolean); is(starts_over, Boolean); is(told_closed, Optional(Function({}, {})))
 		local field = nil --: is(field, Optional(fields.Field))
 		local applying = nil --: is(applying, Optional(way.Applying))
 		local function typed() return field and field:version() or given end
@@ -93,7 +95,7 @@ local function open(around, coloring, join, told, given_encoding)
 		--: is_function(is_changed, {}, { Boolean })
 		local function wrong(why)
 			--: is(why, Optional(String))
-			trouble = why
+			trouble, is_unwritable = why, false
 			noted:wrote("trouble")
 		end
 		-- Whoever closed it hears once nothing more is going to be written.
@@ -118,20 +120,38 @@ local function open(around, coloring, join, told, given_encoding)
 			local content = typed()
 			if coming then return end
 			if applying then
-				local ok, why = applying.save(text_files.write(fields.text_of(content), form))
-				if not ok then return wrong(why) end
-				now_given(content)
-				wrong(nil)
-				around.note()
-				around.say("Saved")
-				is_said = true
-				return
+				coming = content
+				return applying.save(text_files.write(fields.text_of(content), form), function(ok, why)
+					coming = nil
+					if ok then
+						now_given(content)
+						wrong(nil)
+						around.note()
+						if not told_closed then around.say("Saved") end
+						is_said = true
+					else wrong(why) end
+					if is_again then
+						is_again = false
+						look_again(nil, false)
+					end
+					settled()
+				end)
 			end
 			coming, version = content, nil
 			-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
 			around.note()
-			encoding.replace(content, form, function(result)
+			encoding.replace(content, form, function(result, lacks_some)
 				coming = nil
+				-- Whatever the file is by now, this content can't be written.
+				if result.is ~= "done" and lacks_some then
+					wrong("Not saved: " .. results.why(result))
+					is_unwritable = true
+					if is_again then
+						is_again = false
+						look_again(nil, false)
+					end
+					return settled()
+				end
 				-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
 				if result.is ~= "done" then return look_again(results.why(result), is_once_more) end
 				now_given(content)
@@ -221,12 +241,14 @@ local function open(around, coloring, join, told, given_encoding)
 		local on = kept:field("text", { content = given, multiline = true, can_change = around.part.can.replace == true, now_ms = around.now_ms, changed = function()
 			noted:wrote("unsaved")
 			if applying then applying.changed() end
+			if is_unwritable and not is_changed() then wrong(nil) end
 			if is_said then
 				is_said = false
 				around.say("")
 			end
 		end })
 		field = on
+		on.on.stuck = function(is_forth) around.say((is_forth and "Can't redo: typing. The file with the text" or "Can't undo: typing. The file with the removed text") .. " can't be read.") end
 		-- What was read from the journal is another string.
 		on:share(given)
 		-- Whether that was what the file had when it was here the last time.
@@ -266,6 +288,11 @@ local function open(around, coloring, join, told, given_encoding)
 		else end
 		local anchor, caret = own.anchor, own.caret
 		if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
+		local top, over = own.top, own.top_over
+		if type(top) == "number" and type(over) == "number" and top > 0 then
+			local begins = { at = top, over = over } --: is(begins, long.Top)
+			on.begins = begins
+		end
 		-- What differs from the file, shown in the text itself.
 		local function compare(so)
 			--: is(so, Boolean)
@@ -356,6 +383,8 @@ local function open(around, coloring, join, told, given_encoding)
 			--: is(out, Map(String, json.Json))
 			out.given = text_files.digest_of(given)
 			out.anchor, out.caret = on:selection()
+			local top = on:top()
+			if top then out.top, out.top_over = top.at, top.over end
 			if is_comparing then out.compares = true end
 			local folding = on.folding
 			if folding and #folding.folded > 0 then
@@ -421,7 +450,7 @@ local function open(around, coloring, join, told, given_encoding)
 			return out
 		end, history = { text = "typing", can = function(is_forth)
 			return on:can_step(is_forth)
-		end, step = function(is_forth) on:step(is_forth) end }, looked = function() look_again(nil, false) end, reload = function(done)
+		end, step = function(is_forth) return on:step(is_forth) end }, looked = function() look_again(nil, false) end, reload = function(done)
 			hearers[#hearers + 1] = done
 			look_again(nil, false)
 		end })

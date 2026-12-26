@@ -9,6 +9,7 @@
 local ROOT = arg[0]:match("^(.*)/tools/card/[^/]*$") or "."
 package.path = ROOT .. "/lua/?.lua"
 local interface = require("gpu.interface")
+local solid = require("gpu.solid")
 local spirv = require("gpu.spirv")
 local compiler, validator, directory, compare = assert(arg[1]), assert(arg[2]), assert(arg[3]), arg[4] == "compare"
 
@@ -29,15 +30,19 @@ local function run(...)
 	assert(os.execute(table.concat(words, " ")) == 0, words[1] .. " failed")
 end
 
-for name, stage in pairs({ ["quad.vert"] = "vertex", ["item.frag"] = "fragment" }) do
+-- Those that are compiled from another one's source, with a macro
+local VARIANTS = { ["plain.frag"] = { "item.frag", "PLAIN" } }
+for name, stage in pairs({ ["quad.vert"] = "vertex", ["item.frag"] = "fragment", ["plain.frag"] = "fragment", ["solid.vert"] = "vertex", ["solid.frag"] = "fragment" }) do
+	local variant = VARIANTS[name] or { name }
+	local like = name:find("^solid") and solid or nil
 	local source, result = directory .. "/" .. name, directory .. "/" .. name .. ".spv"
-	write(source, "#version 450\n#extension GL_EXT_samplerless_texture_functions : require\n" .. interface.glsl() .. "#line 1\n" .. read(ROOT .. "/data/shaders/" .. name))
+	write(source, "#version 450\n#extension GL_EXT_samplerless_texture_functions : require\n" .. (variant[2] and "#define " .. variant[2] .. "\n" or "") .. (like or interface).glsl() .. "#line 1\n" .. read(ROOT .. "/data/shaders/" .. variant[1]))
 	run(compiler, "-V", "--target-env", "vulkan1.1", "-g0", "-S", name:match("%.(%a+)$"), "-o", result, source)
 	run(validator, "--target-env", "vulkan1.1", result)
 	local code, target = read(result), ROOT .. "/data/shaders/" .. name .. ".spv"
 	os.remove(source)
 	os.remove(result)
-	local wrong = spirv.wrong(code, stage)
+	local wrong = spirv.wrong(code, stage, like)
 	assert(not wrong, name .. ": " .. (wrong or ""))
 	if compare then assert(read(target) == code, target .. " would be another") else write(target, code) end
 	print(target, #code)

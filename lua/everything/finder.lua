@@ -25,7 +25,7 @@ local M = {}
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
 -- title: of the window. help: what can be typed. nothing(words): said if there is nothing. ask: as of ui.palette
 --: Listed = { title = String, help = String, nothing = Function({ String }, { String }), ask = palettes.Ask }
---: Options = { list = Optional(Listed), wants = String, words = String, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), sources = List(sources.Source), chosen = Optional(sources.Chosen), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
+--: Options = { list = Optional(Listed), wants = String, words = String, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
 --:   seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
 --: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
 
@@ -49,6 +49,9 @@ end
 --: is_function(matches, { String, String }, { Boolean })
 M.matches = matches
 
+-- After so long, the window says which sources still look.
+local SLOW_MS = 700
+
 function M.open(o)
 	--: is(o, Options)
 	local kept, opened, is_over, wants_folder, is_searching = keeping.new(nil), nil, false, o.wants == "folder", false --: is(is_searching, Boolean)
@@ -56,6 +59,22 @@ function M.open(o)
 	local again = nil --: is(again, Optional(Function({}, {})))
 	-- Each source is opened when it's first asked. One that can't be had is only in `whys`, with why.
 	local opened_by, whys, said = {}, {}, nil --: is(opened_by, Map(String, sources.Asked)); is(whys, Map(String, String)); is(said, Optional(String))
+	-- Of the text that was asked last: the labels of the sources that haven't ended, in their order, what those that failed said, and since when it's looked.
+	local looking, failed, asked_at, is_slow = {}, {}, 0, false --: is(looking, List(String)); is(failed, List(String))
+	local changed = nil --: is(changed, Optional(Function({}, {})))
+	local function status()
+		local parts = {} --: is(parts, List(String))
+		if is_slow and #looking > 0 then parts[1] = "Still searching: " .. table.concat(looking, ", ") end
+		for _, one in ipairs(failed) do parts[#parts + 1] = one end
+		return #parts > 0 and table.concat(parts, " · ") or nil
+	end
+	--: is_function(status, {}, { Optional(String) })
+	local function tell_slow()
+		if #looking == 0 or o.now_ms() - asked_at < SLOW_MS then return end
+		is_slow = true
+		if changed then changed() end
+	end
+	--: is_function(tell_slow, {}, {})
 	local function finish(at)
 		--: is(at, Optional(String))
 		if is_over then return end
@@ -82,7 +101,7 @@ function M.open(o)
 			window.pass_on()
 			window.close()
 		end
-	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or is_searching and "Searching…" or said or "No results for “" .. words .. "”" end, ask = function(words, add)
+	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or is_searching and "Searching…" or said or status() or "No results for “" .. words .. "”" end, status = function() return not list and status() or nil end, ask = function(words, add)
 		if list then return list.ask(words, add) end
 		local complete = o.complete
 		if complete and words:find("^[~/]") then
@@ -98,7 +117,7 @@ function M.open(o)
 		for word in texts.fold(rest):gmatch("%S+") do folded[#folded + 1] = word end
 		local place_of = {} --: is(place_of, Map(String, Number))
 		for place, source in ipairs(o.sources) do place_of[source.id] = place end
-		said = nil
+		said, looking, failed, asked_at, is_slow = nil, {}, {}, o.now_ms(), false
 		for _, source in ipairs(asked) do
 			local now = opened_by[source.id]
 			if not now and not whys[source.id] then
@@ -117,14 +136,24 @@ function M.open(o)
 		local left, is_any, chosen = #ready, false, o.chosen
 		is_searching = left > 0
 		if left == 0 then add({}) end
-		local function ended()
-			left = left - 1
-			if left > 0 then return end
-			is_searching = false
-			if not is_any then add({}) end
-		end
+		-- Whoever asks again stops these; what comes from them afterwards is no more about what is shown.
+		local mine, is_stopped = looking, false
+		for i, one in ipairs(ready) do mine[i] = one.source.label end
 		for _, one in ipairs(ready) do
-			local id = one.source.id
+			local id, label, is_ended = one.source.id, one.source.label, false
+			local function ended(why)
+				--: is(why, Optional(String))
+				if is_ended or is_stopped then return end
+				is_ended = true
+				for i, name in ipairs(mine) do if name == label then
+					table.remove(mine, i)
+					break
+				end end
+				if why then failed[#failed + 1] = label .. ": " .. why end
+				left = left - 1
+				if left == 0 then is_searching = false end
+				if left == 0 and not is_any then add({}) elseif (why or is_slow) and changed then changed() end
+			end
 			local running = one.asked.ask(rest, function(entries)
 				local items = {} --: is(items, List(palettes.Item))
 				for i, entry in ipairs(entries) do
@@ -146,9 +175,14 @@ function M.open(o)
 			end, ended, function() if again then again() end end)
 			if running then stops[#stops + 1] = running end
 		end
-		return { stop = function() for _, one in ipairs(stops) do one.stop() end end }
+		local wake = o.wake
+		if wake and #mine > 0 then wake(tell_slow, asked_at + SLOW_MS) end
+		return { stop = function()
+			is_stopped = true
+			for _, one in ipairs(stops) do one.stop() end
+		end }
 	end })
-	again = palette.again
+	again, changed = palette.again, palette.changed
 	if o.words ~= "" then palette.set_text(o.words) end
 	local commands = palette.commands()
 	local quit = o.quit

@@ -322,12 +322,21 @@ local function around_view(rule, bar, o, d)
 			local high = wanted and max(s.least_h, min(most_h, wanted)) or max(s.least_h, most_h)
 			local inside, below = max(0, w - before - after), d.below and BAR or 0
 			local inner = max(0, high - 2 * border - below)
-			-- First as it was before: with less width, a text is higher, and where it is scrolled to can be impossible with more width.
-			local _, h, scrolls = 0, 0, false
-			for try = 1, 2 do
-				if try == 1 or scrolls ~= (bar.to - bar.from < 1 and inside > BAR) then
-					scrolls = bar.to - bar.from < 1 and inside > BAR
-					_, h = view:measure(scrolls and inside - BAR or inside, inner < huge and inner or nil)
+			local limit, h = inner < huge and inner or nil, 0 --: is(limit, Optional(Number))
+			local function tries(with_bar)
+				--: is(with_bar, Boolean)
+				local _, high_ = view:measure(with_bar and inside - BAR or inside, limit)
+				h = high_
+				return bar.to - bar.from < 1 and inside > BAR
+			end
+			-- First as it was the last time: in another width a text has another height, and a view at its end would be scrolled to the end of that.
+			local before_ = bar.to - bar.from < 1 and inside > BAR
+			local scrolls = tries(before_)
+			if scrolls ~= before_ then
+				local still = tries(scrolls)
+				if still and not scrolls then
+					tries(true)
+					scrolls = true
 				end
 			end
 			if not wanted then high = max(s.least_h, h + 2 * border + below) end

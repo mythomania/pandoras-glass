@@ -1,0 +1,78 @@
+-- What the shaders for triangles with depth take (data/shaders/solid.vert, solid.frag), as gpu.interface says it for
+-- the quads: said once, here. tools/card/shaders.lua makes the start of their GLSL from it and compares the compiled
+-- ones with it; model.on_card writes what they read.
+--
+-- A draw is `count` vertices, three for each triangle. The vertex shader finds each by its number in the records:
+-- which index it has, and then its attributes, read the way a View says (model.scene). So the records hold the bytes
+-- of a file as they are, and nothing is converted for the card.
+--
+-- A draw's table is DRAW words in the records, at the word that the constant `at` names. Places in it are bytes from
+-- the start of the records, and a place of floats is a multiple of 4.
+local M = {}
+
+-- matrix: where 16 floats are, column by column: from the mesh's coordinates to the scene's
+-- mode: one of `modes`. turned: 1 if the matrix mirrors, so that front and back change places
+-- indices: a View without `parts`; kind 0: the vertices in their order
+-- position, normal, uv, color: a View each (VIEW words); kind 0: there is none
+-- base: four floats, the color that all is multiplied with, not premultiplied
+-- alpha: one of `alphas`; cutoff: a float, below which a pixel is left out if alpha is "mask"
+-- sides: 2 if both sides are seen. unlit: 1 if the color is shown without light
+-- texture: 1 if the draw's picture is its color; then its width, height, how it goes on beyond its edges across and
+--   down (one of `wraps`), and six floats a to f that are applied to the uv first
+M.draw = { "matrix", "mode", "turned", "indices", "indices_stride", "indices_kind", "indices_parts", "indices_normalized", "position", "position_stride", "position_kind",
+	"position_parts", "position_normalized", "normal", "normal_stride", "normal_kind", "normal_parts", "normal_normalized", "uv", "uv_stride", "uv_kind", "uv_parts",
+	"uv_normalized", "color", "color_stride", "color_kind", "color_parts", "color_normalized", "base", "base_g", "base_b", "base_a", "alpha", "cutoff", "sides", "unlit",
+	"texture", "texture_w", "texture_h", "wrap_across", "wrap_down", "uv_a", "uv_b", "uv_c", "uv_d", "uv_e", "uv_f" }
+M.DRAW = #M.draw
+-- place, stride, kind, parts, normalized
+M.VIEW = 5
+
+-- The numbers of glTF's component types, which a View's `kind` is one of, and 0 for none.
+M.kinds = { none = 0, i8 = 5120, u8 = 5121, i16 = 5122, u16 = 5123, u32 = 5125, float = 5126 }
+M.SIZES = { [5120] = 1, [5121] = 1, [5122] = 2, [5123] = 2, [5125] = 4, [5126] = 4 }
+M.modes = { triangles = 0, strip = 1, fan = 2 }
+M.alphas = { opaque = 0, mask = 1, blend = 2 }
+M.wraps = { ["repeat"] = 0, mirror = 1, clamp = 2 }
+
+-- The bindings are gpu.interface's, of which only the records and `picture` are read.
+M.bindings = { "records", "masks", "picture", "behind" }
+--: is(M.bindings, List(String))
+-- 32 bits each, whole numbers. at: the word of the draw's table. clears: 1 if the draw only empties the picture and
+-- its depth, and reads nothing. first: the number of the draw's first vertex, a multiple of 3, so that a draw can be
+-- made in pieces
+M.constants = { "at", "clears", "first" }
+--: is(M.constants, List(String))
+-- Floats. to_screen: from the scene's coordinates to Vulkan's clip space, 16 floats column by column. eye: where the
+-- viewer is. light: the direction to the light, of length 1; light_much: how strong it is; around: how strong the light
+-- from everywhere is, above and below
+M.reals = { "to_screen_0", "to_screen_1", "to_screen_2", "to_screen_3", "to_screen_4", "to_screen_5", "to_screen_6", "to_screen_7", "to_screen_8", "to_screen_9",
+	"to_screen_10", "to_screen_11", "to_screen_12", "to_screen_13", "to_screen_14", "to_screen_15", "eye_x", "eye_y", "eye_z", "light_x", "light_y", "light_z",
+	"light_much", "around_above", "around_below" }
+--: is(M.reals, List(String))
+M.CONSTANTS = #M.constants + #M.reals
+-- What the vertex stage hands on: place in the scene, normal, uv, color, and the word of the draw's table.
+M.between = { 3, 3, 2, 4, 0 }
+--: is(M.between, List(Number))
+-- gl_FrontFacing
+M.built_ins = { [17] = true }
+--: is(M.built_ins, Set(Number))
+
+-- The same as GLSL.
+function M.glsl()
+	local lines = {}
+	local function number(name, value) return ("const uint %s = %du;"):format(name:upper(), value) end
+	--: is_function(number, { String, Number }, { String })
+	for index, name in ipairs(M.draw) do lines[#lines + 1] = number("draw_" .. name, index - 1) end
+	local named = {}
+	for group, values in pairs({ kind = M.kinds, mode = M.modes, alpha = M.alphas, wrap = M.wraps }) do
+		for name, value in pairs(values) do named[#named + 1] = number(group .. "_" .. name, value) end
+	end
+	table.sort(named)
+	for _, line in ipairs(named) do lines[#lines + 1] = line end
+	lines[#lines + 1] = "layout(std430, set = 0, binding = 0) readonly buffer Records { uint records[]; };"
+	lines[#lines + 1] = "layout(set = 0, binding = 2) uniform texture2D picture;"
+	lines[#lines + 1] = "layout(push_constant) uniform Constants { int " .. table.concat(M.constants, "; int ") .. "; float " .. table.concat(M.reals, "; float ") .. "; };"
+	return table.concat(lines, "\n") .. "\n"
+end
+
+return M

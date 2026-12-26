@@ -17,10 +17,11 @@
 --   field:show_caret(): scrolls it into view, with some of what is around it, although the field doesn't have the focus; as soon as the field is shown
 --   field:replace_with(text): sets a new text by replacing only the differences, so that the caret keeps its place in the rest
 --     field:become(version): the same with a Version, such as of a long text that was read in parts
---   field:can_step(is_forth), field:step(is_forth): undo and redo
+--   field:can_step(is_forth), field:step(is_forth) -> whether that could be done: undo and redo
 --   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. fields.text_of(version), fields.text_within(version, most): nil if it has more bytes; fields.is_same(a, b), fields.sharing(a, b): of versions, as in text.pieces. field:go_to_change(): moves the caret to the first difference
 --   field:share(version): keeps its text, but no more of it than what differs from this one. Two versions made from strings share nothing
 --     field:know(version): this one is in memory anyway, so what undoing brings back shares it
+--   field.begins: a Top as from field:top(), of which line is to be the first visible one when it's shown for the first time. field:top() -> that of now, or nil if it isn't known
 --   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
 --   field.finds: set by what shows it, if it can be searched there: called with "find", "replace" or "line" to open the search bar for it
 --   field:outlines_by(read): sets how what its text defines is found (Outline). field.outline: that, or nil
@@ -38,6 +39,7 @@ local field_help = require("ui.field_help")
 local foldings = require("text.folding")
 local layouts = require("text.layout")
 local line_edits = require("text.line_edits")
+local long = require("text.long")
 local pieces = require("text.pieces")
 
 local M = {}
@@ -50,7 +52,7 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 --: local Version = pieces.Pieces
 
 -- The saved state, as in text.edit.
---: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
+--: Saved = { content = pieces.Pieces, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
 -- changed(text): called after each change, but not for the initial text. text() -> the text, which is slow for long ones.
 --: Options = { text = Optional(String), content = Optional(Version), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
 
@@ -74,7 +76,7 @@ function M.new(o, saved)
 	local before = nil
 	--: is(before, Optional(edits.Saved))
 	if saved then
-		before = { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
+		before = { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
 	end
 	local on = edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
 	local coloring = nil
@@ -85,7 +87,7 @@ function M.new(o, saved)
 	--: is(comparison, Optional(comparisons.Comparison))
 	local folding = nil
 	--: is(folding, Optional(foldings.Folding))
-	local worn, finds = nil, nil --: is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
+	local worn, finds, begins = nil, nil, nil --: is(begins, Optional(long.Top)); is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
 	local help = nil
@@ -93,15 +95,22 @@ function M.new(o, saved)
 	local outline = nil
 	--: is(outline, Optional(Outline))
 	return setmetatable({ on = on, outline = outline, help = help, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
-		asks = false, sought = false, worn = worn, finds = finds }, Field)
+		asks = false, sought = false, worn = worn, finds = finds, begins = begins }, Field)
 end
 
 -- nil for a password, which must never be exposed.
 function Field:out()
 	local saved = self.on:out()
-	return saved and { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
+	return saved and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
 end
 --: is_function(Field.out, { Field }, { Optional(Saved) })
+
+function Field:top()
+	local parts = self.worn and self.worn.editor.parts
+	if parts then return parts:top() end
+	return self.begins
+end
+--: is_function(Field.top, { Field }, { Optional(long.Top) })
 
 function Field:text() return self.on:text() end
 -- In bytes.
@@ -195,9 +204,12 @@ end
 
 function Field:step(is_forth)
 	--: is(is_forth, Boolean)
+	local before = is_forth and #self.on.undone or #self.on.done
 	if is_forth then self.on:redo() else self.on:undo() end
 	self:touched()
+	return (is_forth and #self.on.undone or #self.on.done) < before
 end
+--: is_function(Field.step, { Field, Boolean }, { Boolean })
 
 function Field:adopt(o)
 	--: is(o, Options)

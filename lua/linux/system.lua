@@ -28,7 +28,8 @@
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
---     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
+--     replace_file(path, bytes, may_be_lost) -> true, or nil and why: all of it or nothing (files.on_disk). It waits for the disk
+--     saving() -> a files.saving, which saves the program's own files without waiting for the disk
 --     clipboards: linux.clipboards': open(can_start_x11) -> clipboard.system_clipboard's SystemClipboard, or nil if this desktop has none for programs without focus. can_start_x11: XWayland may be started for it
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
@@ -39,6 +40,9 @@
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
+--     model_card: where 3D models are drawn, for model.card_drawer: a process with a graphics card that is only for them
+--     read_model(from, done) -> { cancel }: the 3D model of a file, read in a locked process (model.reading's read). from: { path } or
+--       { bytes }. done(model, why) is called while the program waits for something. Whoever gets a model closes it
 --     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
@@ -86,6 +90,7 @@ local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
 local clipboards = require("linux.clipboards")
 local companions = require("linux.companions")
+local starting = require("companions")
 local connections = require("linux.connections")
 local desktops_of = require("linux.desktops")
 local streams = require("net.streams")
@@ -121,6 +126,7 @@ local only_one = require("linux.only_one")
 local outline = require("text.outline")
 local paint = require("text.paint")
 local passing = require("files.passing")
+local saving = require("files.saving")
 local path = require("path")
 local png = require("draw.png")
 local processes = require("linux.processes")
@@ -161,6 +167,17 @@ local BUS_MS = 250
 --: extends(connections.Connection, streams.Stream)
 --: extends(listeners.Listener, servers.Listener)
 --: extends(inflate.Decoder, http.Decoder)
+
+-- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
+local function watched_folders(about, start, now_ms, is_low)
+	--: is(about, watching.Options); is(start, starting.Start); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean))
+	local watch = watching(about)
+	local disk = folders({ start = start, wake = about.socket.wake, now_ms = now_ms, watch = watch.file, is_low = is_low })
+	return { at = disk.at, copy = disk.copy, close = function()
+		disk.close()
+		watch.close()
+	end }
+end
 
 return function(opts)
 	--: is(opts, Options)
@@ -368,6 +385,7 @@ return function(opts)
 	end
 	--: is_function(card_of_all, {}, { cards.Card })
 
+
 	local function start_connection()
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
@@ -429,6 +447,11 @@ return function(opts)
 	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
 		opts.architecture, own_data and own_data .. "/libraries")
 
+	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
+		log = log, files = file, getenv = opts.getenv, told = function(why) log("graphics card for models: " .. why) end, kept_in = function() return nil end },
+		share = function(size) return descriptor.shared_memory("model", size) end, which = wanted or "none", files = on_disk,
+		reading = { start = start, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms } })
+
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
@@ -459,7 +482,10 @@ return function(opts)
 			choose = function(which, told)
 				--: is(which, String); is(told, Function({ String }, {}))
 				said = told
-				if not wanted then card_of_all():choose(which) end
+				if not wanted then
+					card_of_all():choose(which)
+					of_models.choose(which)
+				end
 			end,
 		},
 		staying = function(path)
@@ -474,6 +500,8 @@ return function(opts)
 		problem_with_films = media.problem_with_films,
 		open_picture = media.open_picture,
 		read_picture = media.read_picture,
+		read_model = of_models.read,
+		model_card = of_models.drawing,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
@@ -523,14 +551,10 @@ return function(opts)
 		power = capacity.power,
 		room = capacity.room,
 		most_followed = capacity.most_followed,
+		saving = function() return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log }) end,
 		disk_folders = function(is_low)
 			--: is(is_low, Optional(Boolean))
-			local watch = watching({ c = opts.c, memory = memory, socket = socket })
-			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
-			return { at = disk.at, copy = disk.copy, close = function()
-				disk.close()
-				watch.close()
-			end }
+			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low)
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
 		random = random,
