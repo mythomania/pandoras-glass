@@ -315,7 +315,10 @@ function M.write(mail, from, stamp)
 	add("Content-Type", 'multipart/mixed; boundary="' .. mark .. '"')
 	local parts = { table.concat(lines, "\r\n") .. "\r\n", text }
 	for _, one in ipairs(mail.attachments) do
-		parts[#parts + 1] = "Content-Type: " .. (one.content_type:match("^[%w!#$&^_.+-]+/[%w!#$&^_.+-]+$") or "application/octet-stream")
+		local kind, said = one.content_type:match("^([%w!#$&^_.+-]+/[%w!#$&^_.+-]+)(.*)$")
+		-- Parameters such as "; method=REQUEST", which others need to see an invitation in it.
+		for each in (said or ""):gmatch(";%s*([%w-]+=[%w!#$&^_.+-]+)") do kind = (kind or "") .. "; " .. each end
+		parts[#parts + 1] = "Content-Type: " .. (kind or "application/octet-stream")
 			.. "\r\nContent-Disposition: attachment; filename" .. parameter(one.name) .. "\r\nContent-Transfer-Encoding: base64\r\n\r\n" .. base64_lines(one.content)
 	end
 	return table.concat(parts, "\r\n--" .. mark .. "\r\n") .. "\r\n--" .. mark .. "--\r\n"
