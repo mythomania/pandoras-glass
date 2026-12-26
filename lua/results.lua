@@ -14,6 +14,7 @@
 --     if that was asked for, and a password never. Names aren't content
 --   What a function of an interface does, for who reads the annotation, such as tools/watched: the type is the same. The words are those of fractal and server-less.
 --     ReadOnly(F): it changes nothing that anybody could see later. So it's Idempotent, too, and never Destructive
+--     Lasting(F): it's ReadOnly, and what it gives depends on nothing but what it's given and what it belongs to, so whoever has an answer need never ask again
 --     Idempotent(F): doing it again with the same leaves everything as doing it once did, also if it fails the second time
 --     Destructive(F): something is gone that nothing in the interface brings back
 --     Without one of them nobody knows, and it counts as neither
@@ -50,6 +51,7 @@ local M = {}
 --: function Content(T) return T end
 --: function Password(T) return T end
 --: function ReadOnly(F) return F end
+--: function Lasting(F) return F end
 --: function Idempotent(F) return F end
 --: function Destructive(F) return F end
 --: function Key(T) return T end

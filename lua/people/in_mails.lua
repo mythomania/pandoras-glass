@@ -34,7 +34,7 @@ local function in_mails(options)
 			--: is(all, List(Person))
 			for _, address in ipairs(order) do
 				local name = names[address] or ""
-				local person = { name = name ~= "" and name or address, nicknames = {}, organization = "", position = "", mail_addresses = { { address = address, label = "" } }, phone_numbers = {}, postal_addresses = {}, links = {},
+				local person = { key = address, name = name ~= "" and name or address, nicknames = {}, organization = "", position = "", mail_addresses = { { address = address, label = "" } }, phone_numbers = {}, postal_addresses = {}, links = {},
 					birthday = nil, notes = "", labels = {}, read_picture = nil, change = nil, remove = nil } --: is(person, Person)
 				all[#all + 1] = person
 			end
@@ -68,7 +68,14 @@ local function in_mails(options)
 		return steps.running
 	end
 	--: is_function(list, { results.Told(results.Part(Person)) }, { Running })
-	return { name = options.name, list_people = list }
+	return { name = options.name, list_people = list, find_one = function(key, told)
+		-- Who is in it only the mails say.
+		return list(function(listed)
+			if listed.is ~= "done" then return told(listed) end
+			for _, one in ipairs(listed.value.items) do if one.key == key then return told(results.done(one)) end end
+			told(results.done(nil))
+		end)
+	end }
 end
 --: is_function(in_mails, { Options }, { people.AddressBook })
 

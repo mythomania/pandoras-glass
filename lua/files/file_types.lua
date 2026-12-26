@@ -27,6 +27,7 @@ local own = {
 		fields = {
 			{ name = "size_bytes", kind = { is = "optional", of = { is = "number" } } },
 			{ name = "changed_at_unix_seconds", kind = { is = "optional", of = { is = "number" } } },
+			{ name = "version", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
 			{ name = "is_program", kind = { is = "optional", of = { is = "yes or no" } } },
 			{ name = "unpacks_before_bytes", kind = { is = "optional", of = { is = "number" } } },
 			{ name = "loses_if_changed", kind = { is = "list", of = { is = "loss" } } },

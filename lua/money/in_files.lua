@@ -4,20 +4,13 @@
 -- Statements overlap, so what is the same in two files (day, amount, who and text) counts once; the same twice in one file is two bookings. Files that aren't statements are told
 -- as lost.
 local accounts = require("money.accounts")
-local amounts = require("money.amount")
 local days = require("times.days")
 local folders = require("folders.folder")
 local results = require("results")
 local statements = require("money.statements")
 
 --: Options = { tools = results.Tools, folder = folders.Folder, tables = List(statements.Table) }
---: Known = { name = String, balance = Optional(accounts.Balance), bookings = List(accounts.Booking), counts = Map(String, Number) }
-
-local function key_of(booking)
-	--: is(booking, accounts.Booking)
-	return table.concat({ ("%d"):format(days.number(booking.on)), amounts.write(booking.amount), booking.with, booking.text }, "\n")
-end
---: is_function(key_of, { accounts.Booking }, { String })
+--: Known = { name = String, balance = Optional(accounts.Balance), bookings = List(accounts.Said), counts = Map(String, Number) }
 
 local function add(known, one)
 	--: is(known, Known)
@@ -25,7 +18,7 @@ local function add(known, one)
 	local seen, balance, before = {}, one.balance, known.balance
 	--: is(seen, Map(String, Number))
 	for _, booking in ipairs(one.bookings) do
-		local key = key_of(booking)
+		local key = accounts.key_of(booking)
 		local count = (seen[key] or 0) + 1
 		seen[key] = count
 		if count > (known.counts[key] or 0) then
@@ -83,8 +76,7 @@ return function(options)
 			local all = {}
 			--: is(all, List(accounts.Account))
 			for i, known in ipairs(result.value.value) do
-				all[i] = { name = known.name, read_balances = function(told_it) return results.later(tools, told_it, results.done({ known.balance })) end,
-					list_bookings = function(told_it) return results.later(tools, told_it, results.part(accounts.newest_first(known.bookings), nil)) end }
+				all[i] = accounts.account(tools, known.name, known.bookings, function(told_it) return results.later(tools, told_it, results.done({ known.balance })) end)
 			end
 			told(results.with_losses(all, result.value.losses))
 		end)

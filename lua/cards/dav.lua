@@ -7,6 +7,7 @@
 --   dav_cards.home({ connection, path, kind }, told): the path in which they are, as the server says. path: where to ask, such as "/"
 --   dav_cards.add_collection({ connection, path, kind, component, name, folder_name }, told): the path of the new one
 local card = require("cards.card")
+local changes = require("finding.changes")
 local days = require("times.days")
 local dav = require("services.dav")
 local http = require("net.http")
@@ -23,6 +24,9 @@ local M = {}
 --: Place = { connection = services.Connection, path = String, kind = Kind }
 --: Collection = { path = String, name = String, components = Optional(Set(String)) }
 --: NewCollection = { connection = services.Connection, path = String, kind = Kind, component = String, name = String, folder_name = String }
+
+-- So many cards are asked for in one question.
+local AT_ONCE = 100
 
 local function href(path)
 	--: is(path, String)
@@ -82,32 +86,161 @@ function M.cards(options)
 	end
 	--: is_function(make, { String, String, String }, { Card })
 
-	return { list = function(wanted, told)
-		local function hear(answer)
+	-- next_(each card with its ETag)
+	local function hearing_tags(fail, next_)
+		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(changes.Changed(Card)) }, {}))
+		return outcomes.expect(false, fail, function(answer)
 			--: is(answer, dav.DAV_multistatus)
 			local all = {}
-			--: is(all, List(Card))
+			--: is(all, List(changes.Changed(Card)))
 			for _, response in ipairs(answer.response or {}) do
 				local own = response.href and response.href[1]
 				for _, some in ipairs(response.propstat or {}) do
 					local prop = some.prop
 					local calendar, contacts = prop["calendar-data"], prop["address-data"]
 					local text, tag = calendar and calendar[""] or contacts and contacts[""], prop.getetag
-					if own and text and tag and some.status:find(" 2%d%d") then all[#all + 1] = make(path_of(own), text, tag) end
+					if own and text and tag and some.status:find(" 2%d%d") then
+						local key = path_of(own)
+						all[#all + 1] = { key = key, stamp = tag, thing = make(key, text, tag) }
+					end
 				end
 			end
+			next_(all)
+		end)
+	end
+	--: is_function(hearing_tags, { Function({ results.Trouble }, {}), Function({ List(changes.Changed(Card)) }, {}) }, { Function({ Optional(dav.DAV_multistatus), services.Outcome }, {}) })
+	local function hearing(told)
+		--: is(told, results.Told(List(Card)))
+		return hearing_tags(told, function(tagged)
+			local all = {}
+			--: is(all, List(Card))
+			for _, one in ipairs(tagged) do all[#all + 1] = one.thing end
 			told(results.done(all))
+		end)
+	end
+	local function query(filter, told)
+		--: is(filter, dav.Urn_ietf_params_xml_ns_caldav_comp_filter); is(told, results.Told(List(Card)))
+		return dav.calendar_query(connection, { href = href(options.path), depth = "1", ["calendar-query"] = { prop = { "getetag", "calendar-data" },
+			filter = { ["comp-filter"] = { name = "VCALENDAR", ["comp-filter"] = { filter } } } } }, hearing(told))
+	end
+	--: is_function(query, { dav.Urn_ietf_params_xml_ns_caldav_comp_filter, results.Told(List(Card)) }, { Running })
+
+	-- Those with these paths, as many as there still are.
+	local function read_all(steps, paths, fail, next_)
+		--: is(steps, results.Steps); is(paths, List(String)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(changes.Changed(Card)) }, {}))
+		local all, at = {}, 0
+		--: is(all, List(changes.Changed(Card)))
+		local function go_on()
+			if at >= #paths then return next_(all) end
+			local some = {}
+			--: is(some, List(String))
+			for i = at + 1, math.min(at + AT_ONCE, #paths) do some[#some + 1] = href(paths[i] or "") end
+			at = at + #some
+			local hear = hearing_tags(fail, function(tagged)
+				for _, one in ipairs(tagged) do all[#all + 1] = one end
+				go_on()
+			end)
+			if kind == "contacts" then steps.now(dav.addressbook_multiget(connection, { href = href(options.path), ["addressbook-multiget"] = { prop = { "getetag", "address-data" }, href = some } }, hear))
+			else steps.now(dav.calendar_multiget(connection, { href = href(options.path), ["calendar-multiget"] = { prop = { "getetag", "calendar-data" }, href = some } }, hear)) end
 		end
+		--: is_function(go_on, {}, {})
+		go_on()
+	end
+	--: is_function(read_all, { results.Steps, List(String), Function({ results.Trouble }, {}), Function({ List(changes.Changed(Card)) }, {}) }, {})
+
+	-- Not every server has RFC 6578.
+	local can_sync = true
+	local function list_changes(known, told)
+		--: is(known, changes.Known); is(told, results.Told(changes.Changes(Card)))
+		local steps, new, listed = results.steps(), changes.none(true), {}
+		--: is(new, changes.Changes(Card)); is(listed, List(changes.Listed))
+		-- Whether that was only a part of it (RFC 6578, section 3.6).
+		local function take(answer)
+			--: is(answer, dav.DAV_multistatus)
+			local is_part = false
+			for _, response in ipairs(answer.response or {}) do
+				local own = response.href and response.href[1]
+				local path, status = path_of(own or ""), response.status or ""
+				if path == options.path or path .. "/" == options.path then is_part = is_part or status:find(" 507") ~= nil
+				elseif status:find(" 404") then new.gone[#new.gone + 1] = path
+				else
+					for _, some in ipairs(response.propstat or {}) do
+						local tag = some.prop.getetag
+						if tag and some.status:find(" 2%d%d") then
+							local one = { key = path, stamp = tag } --: is(one, changes.Listed)
+							listed[#listed + 1] = one
+						end
+					end
+				end
+			end
+			return is_part
+		end
+		--: is_function(take, { dav.DAV_multistatus }, { Boolean })
+		local function read()
+			steps.now(changes.compare(known, listed, told, function(same, others)
+				local paths = {}
+				--: is(paths, List(String))
+				for i, one in ipairs(others) do paths[i] = one.key end
+				new.same = same
+				read_all(steps, paths, told, function(all)
+					new.changed = all
+					told(results.done(new))
+				end)
+			end))
+		end
+		local function compare()
+			steps.now(dav.propfind(connection, { href = href(options.path), depth = "1", propfind = { prop = { "getetag" } } }, outcomes.expect(false, told, function(answer)
+				--: is(answer, dav.DAV_multistatus)
+				take(answer)
+				read()
+			end)))
+		end
+		-- is_more: the rest of what the answer before had only a part of
+		local function ask(token, is_more)
+			--: is(token, String); is(is_more, Boolean)
+			steps.now(dav.sync_collection(connection, { href = href(options.path), ["sync-collection"] = { ["sync-token"] = token, ["sync-level"] = "1", prop = { "getetag" } } }, function(answer, outcome)
+				if outcome.is == "refused" then
+					-- A server may forget what it said long ago.
+					if token ~= "" then
+						new, listed = changes.none(true), {}
+						return ask("", false)
+					end
+					can_sync = false
+					return compare()
+				end
+				if not answer then return told(outcomes.trouble(outcome, false)) end
+				if not is_more then new.is_all = token == "" end
+				new.token = answer["sync-token"] or ""
+				if take(answer) and new.token ~= "" and new.token ~= token then ask(new.token, true) else read() end
+			end))
+		end
+		--: is_function(ask, { String, Boolean }, {})
+		if can_sync then ask(known.token, false) else compare() end
+		return steps.running
+	end
+	--: is_function(list_changes, { changes.Known, results.Told(changes.Changes(Card)) }, { Running })
+
+	return { list_changes = list_changes, list = function(wanted, told)
 		if kind == "contacts" then
-			return dav.addressbook_query(connection, { href = href(options.path), depth = "1", ["addressbook-query"] = { prop = { "getetag", "address-data" }, filter = {} } }, outcomes.expect(false, told, hear))
+			return dav.addressbook_query(connection, { href = href(options.path), depth = "1", ["addressbook-query"] = { prop = { "getetag", "address-data" }, filter = {} } }, hearing(told))
 		end
 		local from, before = wanted.from_unix_seconds, wanted.before_unix_seconds
 		local range = nil
 		--: is(range, Optional(dav.Urn_ietf_params_xml_ns_caldav_time_range))
 		if from and before then range = { start = utc(from), ["end"] = utc(before) } end
-		return dav.calendar_query(connection, { href = href(options.path), depth = "1", ["calendar-query"] = { prop = { "getetag", "calendar-data" },
-			filter = { ["comp-filter"] = { name = "VCALENDAR", ["comp-filter"] = { { name = wanted.component, ["time-range"] = range } } } } } }, outcomes.expect(false, told, hear))
-	end, add = function(new, told)
+		return query({ name = wanted.component, ["time-range"] = range }, told)
+	end, find_one = function(key, told)
+		-- Another path would be none of these cards.
+		if key:sub(1, #options.path) ~= options.path or not key:find("^[^/]+$", #options.path + 1) then return results.later(options.tools, told, results.done(nil)) end
+		return dav.get(connection, { href = href(key) }, function(got, outcome)
+			if outcome.is == "refused" and (outcome.code == "404" or outcome.code == "410") then return told(results.done(nil)) end
+			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, false)) end
+			local text, tag = got and got.content, got and got.etag
+			if text and tag then told(results.done(make(key, text, tag))) else told(results.failed("the server doesn't say which version it is")) end
+		end)
+	end, list_parts = kind == "calendar" and function(uid, told)
+		return query({ name = "VTODO", ["prop-filter"] = { { name = "RELATED-TO", ["text-match"] = { [""] = uid } } } }, told)
+	end or nil, add = function(new, told)
 		-- What others called it can have anything in it.
 		return put(options.path .. new.uid:gsub("[^%w@._-]", "-"):sub(1, 200) .. ending, new.text, nil, told)
 	end, remove_all = function(told)

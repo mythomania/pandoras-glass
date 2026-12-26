@@ -272,7 +272,7 @@ return function(options)
 		end
 		--: is_function(follow, { Function({ results.Follower(String) }, { Running }), results.Follower(sessions.Happening) }, { Running })
 
-		local session = { about = about, is_same_as = known.is_session(id), list_entries = function(told) return list(math.huge, told) end, find_usage = find_usage, follow = folder_changes and function(follower)
+		local session = { key = id, about = about, list_entries = function(told) return list(math.huge, told) end, find_usage = find_usage, follow = folder_changes and function(follower)
 			return follow(folder_changes, follower)
 		end } --: is(session, sessions.Session)
 		known.session(id, session)
@@ -280,15 +280,15 @@ return function(options)
 	end
 	--: is_function(open_session, { String, sessions.About }, { sessions.Session })
 
-	local function list_sessions(from, told)
-		--: is(from, Number)
-		--: is(told, results.Told(results.Part(sessions.Session)))
-		local found = read(function(db, tables)
+	-- which: SQL that says which of all, with what it's given.
+	local function read_sessions(which, given)
+		--: is(which, String); is(given, List(rows.Value))
+		return read(function(db, tables)
 			local all = {}
 			--: is(all, List(sessions.Session))
 			local model = "(select json_extract(m.data, '$.model.id') from session_message m where m.session_id = s.id and m.type = 'assistant' and json_valid(m.data) order by m.seq desc limit 1)"
-			local query = db:query("select id, title, directory, time_created, time_updated, " .. model .. " from " .. tables.sessions .. " s where parent_id is null or parent_id = '' order by time_updated desc, id desc limit " .. SESSIONS_AT_ONCE .. " offset ?")
-			query:each({ from }, function()
+			local query = db:query("select id, title, directory, time_created, time_updated, " .. model .. " from " .. tables.sessions .. " s where (parent_id is null or parent_id = '') and " .. which)
+			query:each(given, function()
 				local created, updated, title = query:number(4), query:number(5), query:text(2)
 				local about = { program_name = "OpenCode", title = title ~= "" and title or nil, directory = query:text(3), started_at_unix_seconds = created and created / 1000, changed_at_unix_seconds = updated and updated / 1000, model_name = query:text(6) } --: is(about, sessions.About)
 				all[#all + 1] = open_session(query:text(1) or "", about)
@@ -296,13 +296,27 @@ return function(options)
 			end)
 			return all
 		end)
+	end
+	--: is_function(read_sessions, { String, List(rows.Value) }, { results.Result(List(sessions.Session)) })
+	local function list_sessions(from, told)
+		--: is(from, Number)
+		--: is(told, results.Told(results.Part(sessions.Session)))
+		local found = read_sessions("1 order by time_updated desc, id desc limit " .. SESSIONS_AT_ONCE .. " offset ?", { from })
 		if found.is ~= "done" then return results.later(tools, told, found) end
 		if #found.value < SESSIONS_AT_ONCE then return results.later(tools, told, results.part(found.value, nil)) end
 		return results.later(tools, told, results.part(found.value, function(hear) return list_sessions(from + SESSIONS_AT_ONCE, hear) end))
 	end
 	--: is_function(list_sessions, { Number, results.Told(results.Part(sessions.Session)) }, { Running })
 
-	return { list_sessions = function(told)
+	return { find_one = function(key, told)
+		local steps = results.steps()
+		steps.now(folders.find(options.folder, options.name, function(there)
+			if there.is ~= "done" then return told(there) end
+			local found = read_sessions("s.id = ?", { key })
+			if found.is == "done" then told(results.done(found.value[1])) else told(found) end
+		end))
+		return steps.running
+	end, list_sessions = function(told)
 		--: is(told, results.Told(results.Part(sessions.Session)))
 		local steps = results.steps()
 		-- Opening a file that isn't there would make it.

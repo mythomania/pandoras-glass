@@ -37,7 +37,7 @@ local function with_scans(names, act)
 	local function log(why) problems[#problems + 1] = why end
 	local sockets, _, pair = support.connections(log)
 	local idle, other_end = pair()
-	local open_store = require("linux.stores")({ c = c, memory = memory, library = support.rows, architecture = support.architecture, root = support.root, socket = sockets, files = support.files,
+	local open_store = require("things.keepers")({ start = support.companions(sockets), memory = memory, library = support.rows, wake = sockets.wake, files = support.files,
 		random = random, unix_time = process.unix_time, now_ms = support.now_ms, log = log })
 	local started = {}
 	local start = processes({ c = c, memory = memory, architecture = support.architecture, root = support.root, socket = sockets,

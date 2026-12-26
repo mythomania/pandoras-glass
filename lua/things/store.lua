@@ -6,7 +6,7 @@
 --     keeper.work; helper: things.helping's, or nil
 --   Nothing here takes longer than a moment, so a window can call all of it. What would take longer goes on in keeper.work:
 --   lists of very many things, very large changes, and changes while another process is writing. Without a helper that is also where words are read, things
---   are sorted, and now and then the disk is waited for. linux.stores opens a store with a helper, and calls `work` itself
+--   are sorted, and now and then the disk is waited for. things.keepers opens a store with a helper, and calls `work` itself
 -- What is handed on is a record of functions, and nothing leads from it to more than it says: it has no field with the store in it.
 -- Whoever is handed one can use all of it. For less, hand on less:
 --   keeper: everything, and the only one that says who is speaking

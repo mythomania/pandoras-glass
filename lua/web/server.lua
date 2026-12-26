@@ -347,17 +347,18 @@ local function give_reached(self, request, heard, may_keep)
 		end
 		return answer(self, heard.status, headers, body, nil, nil, nil, SAFE_DATA)
 	end
+	local keep = heard.lasts or KEPT
 	-- Of what is in it, however it's packed.
 	local tag = 'W/"' .. hash.hex(self.handing.digest(body)):sub(1, 32) .. '"'
 	headers[#headers + 1] = { "ETag", tag }
 	-- What a 304 leaves out stays as it was (RFC 9111, section 3.2).
-	if request.headers["if-none-match"] == tag then return answer(self, 304, headers, "", nil, KEPT, nil, {}) end
+	if request.headers["if-none-match"] == tag then return answer(self, 304, headers, "", nil, keep, nil, {}) end
 	headers[#headers + 1] = { "Vary", "Accept-Encoding" }
 	if #body >= PACKED_FROM and heard.type == "application/json" and http.takes(request, "gzip") then
 		headers[#headers + 1] = { "Content-Encoding", "gzip" }
 		body = self.handing.gzip(body)
 	end
-	answer(self, heard.status, headers, body, nil, KEPT, nil, SAFE_DATA)
+	answer(self, heard.status, headers, body, nil, keep, nil, SAFE_DATA)
 end
 
 local function calls_of(self, device)

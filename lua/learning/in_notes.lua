@@ -279,7 +279,7 @@ function M.open(options)
 		local own = { question = blocks_of(own_side.question), answer = blocks_of(own_side.answer), properties = all, comes_back_at_unix_seconds = day and clock.from(day, 0, 0) or nil,
 		is_due = not (schedule and schedule.why_not) and (not day or days.number(day) <= days.number((clock.at(clock.now())))), is_same_as = function(other)
 			local mine, theirs = { note = page.note, number = number, side = side }, origins[other]
-			return theirs ~= nil and mine.number == theirs.number and mine.side == theirs.side and mine.note.is_same_as(theirs.note)
+			return theirs ~= nil and mine.number == theirs.number and mine.side == theirs.side and mine.note.key == theirs.note.key
 		end, grade = function(how, told)
 			local steps = results.steps()
 			for _, one in ipairs(asked.schedules) do if one.why_not and one == schedule then return results.later(tools, told, results.failed(one.why_not)) end end

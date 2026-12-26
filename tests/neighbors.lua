@@ -103,7 +103,7 @@ function M.new(support)
 	local function commands(wall) return require("linux.commands")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, environment = { "HOME=" .. home.path, "LC_ALL=C.UTF-8", "PATH=/nonexistent", "TZ=UTC" }, shut_in = wall }) end
 	world.commands = commands(nil)
 	local watching = require("linux.watching")({ c = c, memory = memory, socket = sockets })
-	local disk = require("linux.folders")({ c = c, memory = memory, architecture = support.architecture, root = support.root, socket = sockets, now_ms = processes.now_ms, watch = watching.file })
+	local disk = require("folders.on_disk")({ start = support.companions(sockets), wake = sockets.wake, now_ms = processes.now_ms, watch = watching.file })
 	world.folder = disk.at
 	closing[#closing + 1] = function()
 		disk.close()

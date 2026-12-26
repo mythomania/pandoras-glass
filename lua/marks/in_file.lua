@@ -66,28 +66,22 @@ local function in_file(options)
 	return { name = options.name, put_on = function(new, told)
 		--: is(new, marks.NewMark(T))
 		--: is(told, results.Told(marks.Mark(T)))
-		local steps, properties = results.steps(), new.properties
-		steps.now(kind.note(new.thing, function(noted)
-			if noted.is ~= "done" then return told(noted) end
-			local note = noted.value
-			local text, why = form.write(note, properties)
-			if not text then return told(results.failed(why or "it can't be written")) end
-			steps.now(file.change(function(before)
-				local entries = form.read(before)
-				for _, one in ipairs(entries) do if one.note == note then return nil, "it's there already" end end
-				return form.add(before, text), nil
-			end, function(result) if result.is == "done" then told(results.done(make(note, properties, text))) else told(result) end end))
-		end))
-		return steps.running
+		local properties = new.properties
+		local note, no = kind.note(new.thing)
+		if not note then return results.later(tools, told, results.failed(no or "it can't be noted")) end
+		local text, why = form.write(note, properties)
+		if not text then return results.later(tools, told, results.failed(why or "it can't be written")) end
+		return file.change(function(before)
+			local entries = form.read(before)
+			for _, one in ipairs(entries) do if one.note == note then return nil, "it's there already" end end
+			return form.add(before, text), nil
+		end, function(result) if result.is == "done" then told(results.done(make(note, properties, text))) else told(result) end end)
 	end, list_marks_of = function(thing, told)
 		--: is(thing, T)
 		--: is(told, results.Told(results.WithLosses(List(marks.Mark(T)))))
-		local steps = results.steps()
-		steps.now(kind.note(thing, function(noted)
-			if noted.is ~= "done" then return told(noted) end
-			steps.now(list(function(one) return one.note == noted.value end, told))
-		end))
-		return steps.running
+		local note, why = kind.note(thing)
+		if not note then return results.later(tools, told, results.failed(why or "it can't be noted")) end
+		return list(function(one) return one.note == note end, told)
 	end, find = function(conditions, told)
 		--: is(conditions, List(property.Condition))
 		--: is(told, results.Told(results.Part(marks.Mark(T))))

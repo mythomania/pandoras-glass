@@ -43,13 +43,11 @@ local function steam(options)
 		--: is(name, String)
 		--: is(fail, Fail)
 		--: is(next_, Function({ Optional(String) }, {}))
-		steps.now(results.list_all(folder.list, function(listed)
-			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return fail(listed) end
-			for _, one in ipairs(listed.value) do
-				if one.name == name and one.is == "file" then return steps.now(one.file.read(function(got) if got.is == "done" then next_(got.value) else fail(got) end end)) end
-			end
-			next_(nil)
+		steps.now(folder.find_one(name, function(found)
+			if found.is ~= "done" then return fail(found) end
+			local one = found.value
+			if not one or one.is ~= "file" then return next_(nil) end
+			steps.now(one.file.read(function(got) if got.is == "done" then next_(got.value) else fail(got) end end))
 		end))
 	end
 	--: is_function(read, { results.Steps, folders.Folder, String, Fail, Function({ Optional(String) }, {}) }, {})
@@ -65,10 +63,10 @@ local function steam(options)
 		local rest = {}
 		--: is(rest, List(String))
 		for i = 2, #names do rest[i - 1] = names[i] or "" end
-		steps.now(results.list_all(folder.list, function(listed)
-			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return fail(listed) end
-			for _, one in ipairs(listed.value) do if one.name == name and one.is == "folder" then return inside(steps, one, rest, fail, next_) end end
+		steps.now(folder.find_one(name, function(found)
+			if found.is ~= "done" then return fail(found) end
+			local one = found.value
+			if one and one.is == "folder" then return inside(steps, one, rest, fail, next_) end
 			next_(nil)
 		end))
 	end
@@ -143,7 +141,7 @@ local function steam(options)
 		--: is(about, games.About)
 		--: is(is_installed, Boolean)
 		--: is(tag, Optional(String))
-		return { about = about, game = is_installed and game_of(app_id) or nil, install = not is_installed and asked_for("steam://install/" .. app_id) or nil, uninstall = is_installed and asked_for("steam://uninstall/" .. app_id) or nil,
+		return { key = app_id, about = about, game = is_installed and game_of(app_id) or nil, install = not is_installed and asked_for("steam://install/" .. app_id) or nil, uninstall = is_installed and asked_for("steam://uninstall/" .. app_id) or nil,
 			saves = nil, list_mods = nil, language = tag and { tag = tag, choose = nil } or nil, ways = {} }
 	end
 	--: is_function(entry_of, { String, games.About, Boolean, Optional(String) }, { games.Entry })
@@ -165,8 +163,9 @@ local function steam(options)
 	end
 	--: is_function(cover_of, { String }, { Function({ results.Told(people.Picture) }, { Running }) })
 
-	return { name = "Steam", list_games = function(told)
-		--: is(told, results.Told(results.WithLosses(List(games.Entry))))
+	-- only: the one that is wanted, or nil for all.
+	local function gather(only, told)
+		--: is(only, Optional(String)); is(told, results.Told(results.WithLosses(List(games.Entry))))
 		local steps, all, losses, known = results.steps(), {}, {}, {}
 		--: is(all, List(games.Entry)); is(losses, List(results.Loss)); is(known, Map(String, games.About))
 		local function finish()
@@ -182,7 +181,8 @@ local function steam(options)
 					if there then
 						there.played_seconds = one.about.played_seconds
 						there.last_played_unix_seconds = one.about.last_played_unix_seconds or there.last_played_unix_seconds
-					else all[#all + 1] = entry_of(one.app_id, one.about, false, nil) end
+					elseif not only or only == one.app_id then all[#all + 1] = entry_of(one.app_id, one.about, false, nil)
+					else continue end
 				end
 				told(results.with_losses(all, losses))
 			end))
@@ -215,6 +215,16 @@ local function steam(options)
 			--: is(at, Number)
 			local place = places[at]
 			if not place then return finish() end
+			if only then
+				local name = "appmanifest_" .. only .. ".acf"
+				return read(steps, place, name, function(trouble)
+					losses[#losses + 1] = { what = name, why = results.why(trouble) }
+					look(places, at + 1)
+				end, function(text)
+					if text then add(text, name) end
+					look(places, at + 1)
+				end)
+			end
 			steps.now(results.list_all(place.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.is ~= "done" then
@@ -267,6 +277,16 @@ local function steam(options)
 			end)
 		end)
 		return steps.running
+	end
+	--: is_function(gather, { Optional(String), results.Told(results.WithLosses(List(games.Entry))) }, { Running })
+	return { name = "Steam", list_games = function(told) return gather(nil, told) end, find_one = function(key, told)
+		if not key:find("^%d+$") then return results.later(tools, told, results.done(nil)) end
+		return gather(key, function(found)
+			if found.is ~= "done" then return told(found) end
+			local one, loss = found.value.value[1], found.value.losses[1]
+			if not one and loss then return told(results.failed("it isn't in what could be read of Steam: " .. loss.why)) end
+			told(results.done(one))
+		end)
 	end }
 end
 --: is_function(steam, { Options }, { games.Library })

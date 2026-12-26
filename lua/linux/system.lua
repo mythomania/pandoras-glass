@@ -26,7 +26,9 @@
 --       arrives for one window ends the wait of another's poll
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
---       another process, and while the program waits for something (linux.stores)
+--       another process, and while the program waits for something (things.keepers)
+--     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
+--       to be the user's alone, and belongs into their cache. For what is on an encrypted or removable disk, or needs a password, there is none unless the user wants it (finding.indexes)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
@@ -49,7 +51,8 @@
 --     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
 --       last, or "cache", for what can be made again
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
---     disk_folders() -> { at(path) -> a folder.Folder, close() }: linux.folders, with changes that others make. For the part of a program that decides who may reach what
+--     small_looks(most_bytes) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. most_bytes(): so much of what this program made stays
+--     disk_folders() -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     passing(directory): files.passing's, for files that other programs are to have
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
@@ -57,13 +60,14 @@
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
+local companions = require("linux.companions")
 local connections = require("linux.connections")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
 local dbus = require("input.dbus")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
-local folders = require("linux.folders")
+local folders = require("folders.on_disk")
 local watching = require("linux.watching")
 local dbus_service = require("dbus.service")
 local dbus_value = require("input.dbus_value")
@@ -97,9 +101,12 @@ local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
-local stores = require("linux.stores")
+local keepers = require("things.keepers")
+local indexes = require("finding.indexes")
+local mounts = require("linux.mounts")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
+local thumbnails = require("picture.thumbnails")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local tree_colors = require("writing.tree_colors")
@@ -201,16 +208,8 @@ return function(opts)
 		log("no system fonts: " .. tostring(config_error))
 	end
 
-	-- Bytes that nobody can guess (random.4).
-	local function random(count)
-		--: is(count, Number)
-		local source, why = file.open("/dev/urandom")
-		if not source then error(why or "no random bytes", 0) end
-		local bytes, reason = source:read(count)
-		source:close()
-		if not bytes or #bytes < count then error(reason or "too few random bytes", 0) end
-		return bytes
-	end
+	local random = file.random
+	local companion = companions.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms })
 
 	local function read_file(p) return (file.read_file(p)) end
 
@@ -370,9 +369,10 @@ return function(opts)
 	local picture = pictures({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms })
 
 	local rows = opts.rows
-	local open_store = rows and stores({ c = opts.c, memory = memory, library = rows, architecture = opts.architecture, root = opts.root, socket = socket, files = on_disk,
+	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
+	local index = indexes({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
 	return {
 		now_ms = process.now_ms,
@@ -384,6 +384,7 @@ return function(opts)
 		problem_with_window = problem_with_window,
 		replace_file = file.replace_file,
 		open_store = open_store,
+		open_index = index.open,
 		sound = output,
 		open_film = films({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,
@@ -403,9 +404,16 @@ return function(opts)
 		files = on_disk,
 		own_directory = own_directory,
 		zone = zone,
+		small_looks = function(most_bytes)
+			--: is(most_bytes, Function({}, { Number }))
+			local own, why = own_directory("cache")
+			if not own then return nil, why end
+			return thumbnails.new({ files = on_disk, may_keep = mounts(on_disk).may_keep, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = directory_of("cache", "thumbnails"), own = own .. "/small looks",
+				name = opts.app_id, most_bytes = most_bytes, log = log })
+		end,
 		disk_folders = function()
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })
-			local disk = folders({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, watch = watch.file })
+			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file })
 			return { at = disk.at, close = function()
 				disk.close()
 				watch.close()

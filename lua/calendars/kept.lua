@@ -360,6 +360,8 @@ function M.of(options)
 	end
 	--: is_function(not_now, { Function({ results.Trouble }, {}), String }, { Running })
 
+	-- A key is that of the card, and in front which time it is, or this for what doesn't repeat, so that it can be moved.
+	local ONCE = "once"
 	local make
 	-- Tells the event of this clock in a card as it is after a change; nil: the first there is.
 	local function tell(clock, told)
@@ -669,7 +671,7 @@ function M.of(options)
 			--: is(told, results.Told(Event))
 			return change_this(function(own) set_answer(own, said, mine) end, true, told)
 		end or nil
-		return { icalendar = found.card.text, title = fields.text(component, "SUMMARY"),
+		return { key = (is_single and next(found.others) == nil and ONCE or ("%.0f"):format(at)) .. " " .. found.card.key, icalendar = found.card.text, title = fields.text(component, "SUMMARY"),
  when = when_of(moment, long), place = fields.text(component, "LOCATION"), notes = fields.text(component, "DESCRIPTION"), link = fields.text(component, "URL"),
 			labels = fields.texts(component, "CATEGORIES"), is_busy = fields.text(component, "TRANSP"):upper() ~= "TRANSPARENT", is_canceled = fields.text(component, "STATUS"):upper() == "CANCELLED", guests = guests,
 			organizer = organizer and guest(organizer) or nil, reminders = reminders, series = series_of(found, at), change = change, remove = remove_this, answer = answer }
@@ -716,6 +718,18 @@ function M.of(options)
 			end)
 			told(results.with_losses(all, losses))
 		end)
+	end, find_one = function(key, told)
+		local which, own = key:match("^(%S+) (.*)$")
+		return cards.find_one(own or "", function(got)
+			if got.is ~= "done" then return told(got) end
+			local there = got.value
+			if not there then return told(results.done(nil)) end
+			local found, clock = read(there), tonumber(which or "")
+			if not found then return told(results.failed("it isn't a calendar")) end
+			-- One that has begun to repeat since is told as its first time.
+			if clock and not found.others[clock] and not clocks_of(found, clock, clock + 1)[1] then return told(results.done(nil)) end
+			told(results.done(make(found, clock)))
+		end)
 	end, add_event = add and function(event, told)
 		--: is(event, calendars.NewEvent)
 		--: is(told, results.Told(Event))
@@ -736,13 +750,25 @@ function M.of(options)
 		add_zone(whole, start)
 		return add({ uid = uid, text = text_of(whole) }, tell(start.clock, told))
 	end or nil, follow_changes = function(follower)
-		return card.followed(tools, options.poll_ms, look, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
+		return card.followed(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
 			local found = read(changed.card)
 			local event = found and make(found, nil)
 			if not event then return end
 			if changed.is == "added" then follower.heard({ is = "added", event = event }) elseif changed.is == "changed" then follower.heard({ is = "changed", event = event }) else follower.heard({ is = "removed", event = event }) end
 		end })
 	end, remove_with_all_events = cards.remove_all } --: is(calendar, calendars.Calendar)
+	local function first_of(own)
+		--: is(own, card.Card)
+		local found = read(own)
+		return found and make(found, nil)
+	end
+	--: is_function(first_of, { card.Card }, { Optional(Event) })
+	calendars.sources[calendar] = card.source({ tools = tools, poll_ms = options.poll_ms, cards = cards, make = first_of, find_one = function(key, told)
+		return cards.find_one(key, function(got)
+			if got.is ~= "done" then return told(got) end
+			told(results.done(got.value and first_of(got.value)))
+		end)
+	end, properties_of = function(event) return calendars.properties_of(event, function(clock) return zones.unix_seconds(options.here, clock) end) end })
 	return { calendar = calendar, event_of
  = function(own, clock)
 		local found = read(own)

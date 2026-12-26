@@ -143,6 +143,7 @@ function kinds.File(watcher)
 			is_same_as = watching.compared(value.is_same_as, kinds.File(watcher)),
 			size_bytes = value.size_bytes,
 			changed_at_unix_seconds = value.changed_at_unix_seconds,
+			version = value.version,
 			is_program = value.is_program,
 			unpacks_before_bytes = value.unpacks_before_bytes,
 			loses_if_changed = value.loses_if_changed,
@@ -219,7 +220,7 @@ end
 --: is_function(kinds.File, { Watcher }, { watching.Kind(file.File, file.File) })
 function texts.File(value)
 	--: is(value, file.File)
-	return watching.fields("File", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("is_program", watching.optional_text(watching.boolean_text)(value.is_program)) .. watching.field("unpacks_before_bytes", watching.optional_text(watching.number_text)(value.unpacks_before_bytes)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.loses_if_changed)) .. watching.field("is_size_needed_first", watching.optional_text(watching.boolean_text)(value.is_size_needed_first)))
+	return watching.fields("File", watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("version", watching.optional_text(watching.quoted)(value.version)) .. watching.field("is_program", watching.optional_text(watching.boolean_text)(value.is_program)) .. watching.field("unpacks_before_bytes", watching.optional_text(watching.number_text)(value.unpacks_before_bytes)) .. watching.field("loses_if_changed", watching.list_text(watching.loss_text)(value.loses_if_changed)) .. watching.field("is_size_needed_first", watching.optional_text(watching.boolean_text)(value.is_size_needed_first)))
 end
 function walks.File(value, visitor)
 	--: is(value, file.File)

@@ -2,6 +2,7 @@
 --
 --   Notebook: knows what a link in one of its notes means. It can be used as a finding.Findable of Notes
 --     find(wanted, told): words are looked for in the title, in what is said about a note, and in what it says
+--     find_one(key, told): nil if there is no note with this key now
 --     change(edits, told): all of them or none. What is changed in other notes so that links still lead where they did belongs to it
 --     foresee(edits, told): what would become of them, and nothing is written. It fails if `change` would
 --     write_down(text, told): the Note in which it is now. Where that is, is a habit of whoever keeps the notes. The text is one that is typed: nothing in it is a sign of a format
@@ -11,7 +12,7 @@
 --   Note: as it was when it was told
 --     properties: with a name each, and also: "tag": of the note and in its text. "alias": what else it's called. "folder": what it's in, if there is such a thing; "a/b" is in "a"
 --       "day": what a note says in a property of its own is one if it's written as "2026-12-26": it's a text. day: which day a daily note is for
---     is_same_as(other): the same note, one of them perhaps as it was before. After somebody else has renamed it, nobody knows that
+--     key: the same after a change, but after a new name only where notes have an id. A place in a folder is its key where they have none
 --     read(told): the Page. Fails if it isn't there any more
 --     list_links_here(told): all links to it or to a part of it, also those that show it
 --   Page: a note as it is when it's read, and what is in it
@@ -44,6 +45,7 @@
 --   notebook.task_list(notebook): the same as a tasks.task TaskList, to be seen with all others. A task is added by writing it in a note
 --   notebook.write_down(notebooks, text, told): in the first of these that can now, such as one on this computer after one that is only there with a network. Only "not now" lets it go on to the next: what
 --     is unclear could be written twice. If none can, it's told as the last one did
+--   notebook.source(notebook) -> a finding.sources Source of its notes, for finding.indexed, or nil if it finds by itself
 --   notebook.properties_of(note): with the title, as finding has it
 local boards = require("boards.board")
 local days = require("times.days")
@@ -51,6 +53,7 @@ local documents = require("documents.document")
 local finding = require("finding.finding")
 local property = require("finding.property")
 local results = require("results")
+local sources = require("finding.sources")
 local tasks = require("tasks.task")
 
 local M = {}
@@ -60,7 +63,7 @@ local M = {}
 --: local Document = documents.Document
 --: AttachedFile = { name = String, is_same_as = Function({ AttachedFile }, { Boolean }), read = results.ReadOnly(Function({ results.Told(results.Content(String)) }, { Running })) }
 --: NewFile = { name = String, content = results.Content(String) }
---: Note = { title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), is_same_as = Function({ Note }, { Boolean }), read = results.ReadOnly(Function({ results.Told(Page) }, { Running })), list_links_here = results.ReadOnly(Function({ results.Told(List(Reference)) }, { Running })) }
+--: Note = { key = results.Key(String), title = results.Content(String), properties = List(property.Property), day = Optional(days.Day), read = results.ReadOnly(Function({ results.Told(Page) }, { Running })), list_links_here = results.ReadOnly(Function({ results.Told(List(Reference)) }, { Running })) }
 --: Saying = { block = documents.Block, properties = List(property.Property) }
 --: TaskThere = { block = Optional(documents.Block), task = tasks.Task }
 --: Page = { note = Note, document = Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(boards.Board) }
@@ -94,7 +97,7 @@ local M = {}
 --: NoteChanged = { is = "changed", note = Note }
 --: NoteRemoved = { is = "removed", note = Note }
 --: Happening = OneOf(NoteAdded, NoteChanged, NoteRemoved)
---: Notebook = { name = String, find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(Note)) }, { Running })), change = Function({ List(Edit), results.Told(Changed) }, { Running }), foresee = results.ReadOnly(Function({ List(Edit), results.Told(Foreseen) }, { Running })), write_down = Function({ results.Content(String), results.Told(Note) }, { Running }), note_of_day = Optional(results.Idempotent(Function({ days.Day, results.Told(Note) }, { Running }))), add_file = Optional(Function({ NewFile, results.Told(AttachedFile) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))) }
+--: Notebook = { find_one = results.ReadOnly(Function({ String, results.Told(Optional(Note)) }, { Running })), name = String, find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(Note)) }, { Running })), change = Function({ List(Edit), results.Told(Changed) }, { Running }), foresee = results.ReadOnly(Function({ List(Edit), results.Told(Foreseen) }, { Running })), write_down = Function({ results.Content(String), results.Told(Note) }, { Running }), note_of_day = Optional(results.Idempotent(Function({ days.Day, results.Told(Note) }, { Running }))), add_file = Optional(Function({ NewFile, results.Told(AttachedFile) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))) }
 --: extends(Notebook, finding.Findable(Note))
 
 M.names = { alias = "alias", folder = "folder" }
@@ -107,6 +110,15 @@ function M.properties_of(note)
 	return all
 end
 --: is_function(M.properties_of, { Note }, { List(property.Property) })
+
+-- For impls: a Source of the notes with their texts. A notebook without one finds by itself.
+M.sources = weak_map() --: is(M.sources, Map(Notebook, sources.Source(Note)))
+
+function M.source(notebook)
+	--: is(notebook, Notebook)
+	return M.sources[notebook]
+end
+--: is_function(M.source, { Notebook }, { Optional(sources.Source(Note)) })
 
 function M.add(notebook, note, told)
 	--: is(notebook, Notebook); is(note, NewNote); is(told, results.Told(Changed))
@@ -176,6 +188,21 @@ function M.task_list(notebook)
 			for i, one in ipairs(listed.value.value) do all[i] = one.task end
 			told(results.with_losses(all, listed.value.losses))
 		end)
+	end, find_one = function(key, told)
+		--: is(key, String); is(told, results.Told(Optional(tasks.Task)))
+		-- As notes.kept makes it: which task of the note, and its note.
+		local steps = results.steps()
+		steps.now(notebook.find_one(key:match("^%S+ (.*)$") or "", function(found)
+			if found.is ~= "done" then return told(found) end
+			local note = found.value
+			if not note then return told(results.done(nil)) end
+			steps.now(note.read(function(page)
+				if page.is ~= "done" then return told(page) end
+				for _, one in ipairs(page.value.tasks) do if one.task.key == key then return told(results.done(one.task)) end end
+				told(results.done(nil))
+			end))
+		end))
+		return steps.running
 	end, add_task = nil, follow_changes = nil, remove_with_all_tasks = nil }
 end
 --: is_function(M.task_list, { Notebook }, { tasks.TaskList })
