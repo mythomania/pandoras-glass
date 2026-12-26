@@ -33,7 +33,7 @@ local WIDE, LEAST_HIGH, MOST_HIGH, AROUND = 640, 120, 640, 72
 -- Heights of the text: how much further in a level is, what is before the name of the first one, and how wide the mark before that is.
 local LEVEL, BEFORE, MARK = 1.125, 0.5, 1
 -- So many bytes of a value are seen; all of it where it's typed.
-local LONG, SHORT = 400, 48
+local LONG, SHORT = 400, 32
 local NONE = {} --: is(NONE, looks.Rule)
 
 local function begin_of(text, most)
@@ -85,8 +85,8 @@ return function()
 				for _, one in ipairs(values.items(kept_open)) do if type(one) == "string" then all[#all + 1] = one end end
 				opened = all
 			end
-			local function hint() around.say("It's only looked at now. “" .. around.label("edit") .. "” lets you change it.") end
-			local structure = structures.new({ field = text.field, language = spoken, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, say = around.say, opened = opened, only_looked = hint })
+			local function hint() around.say("View only. " .. (around.key("edit") or around.label("edit")) .. ": edit") end
+			local structure = structures.new({ field = text.field, language = spoken, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, say = around.say, key = around.key, opened = opened, only_looked = hint })
 			local list = structure.list
 			local searched = nil --: is(searched, Optional(fields.Field))
 
@@ -174,7 +174,7 @@ return function()
 				local top, path, wrong, many = text.top(sheet), structure.path(), structure.wrong(), structure.mistakes()
 				--: is(top, List(things.Thing))
 				if now then
-					top[#top + 1] = { kind = "field", key = "search", label = "Find in this", field = now, search = true, done = function(how)
+					top[#top + 1] = { kind = "field", key = "search", label = "Find", field = now, search = true, done = function(how)
 						if how == "enter" then
 							structure.find(now:text())
 							now:ask()
@@ -182,14 +182,14 @@ return function()
 						elseif how == "escape" then end_search() end
 					end }
 				end
-				top[#top + 1] = { kind = "text", key = "path", look = sheet.path, text = path == "" and "The whole file" or path }
+				top[#top + 1] = { kind = "text", key = "path", look = sheet.path, text = path == "" and "Whole file" or path }
 				if wrong then top[#top + 1] = { kind = "text", key = "wrong", look = sheet.trouble, text = wrong } end
-				if many and many > 0 then top[#top + 1] = { kind = "button", key = "next_mistake", look = sheet.choice, text = (many == 1 and "1 mistake" or many .. " mistakes") .. ": show the next", press = structure.next_mistake } end
+				if many and many > 0 then top[#top + 1] = { kind = "button", key = "next_mistake", look = sheet.choice, text = (many == 1 and "1 error" or many .. " errors") .. ": go to next", press = structure.next_mistake } end
 				return { title = around.thing.name, look = sheet, top = top, main = { kind = "table", key = "all", look = sheet.table, row_look = sheet.row, name = around.thing.name, columns = { { name = "Name" }, { name = "Value" }, { name = "Note" } }, source = list.o.source, row = row, list = list } }
 			end
 			--: is_function(structure_page, {}, { things.Page })
 
-			local tool = { id = "structure", stays = true, says = "Enter: change the value · Insert: add · Delete: remove · Alt+↑ ↓: move", begin = function() structure.let_change(true) end, finish = function() structure.let_change(false) end, give_up = function()
+			local tool = { id = "structure", stays = true, says = "Enter: edit value · Insert: add · Delete: delete · Alt+↑ ↓: move", begin = function() structure.let_change(true) end, finish = function() structure.let_change(false) end, give_up = function()
 				if structure.give_up() then return true end
 				if not searched then return false end
 				end_search()
@@ -273,6 +273,7 @@ return function()
 				end) end
 				if not can then return out end
 				add("add_entry", structure.add)
+				if structure.removing() then add("remove_entry", structure.remove) end
 				if not one or one.kind == "comment" then return out end
 				if one.kind ~= "record" and one.kind ~= "list" then
 					add("change_value", function() structure.change("value") end)
@@ -282,7 +283,6 @@ return function()
 				if one.name then add("change_name", function() structure.change("name") end) end
 				add("entry_up", function() structure.move(-1) end)
 				add("entry_down", function() structure.move(1) end)
-				if structure.removing() then add("remove_entry", function() structure.remove(true) end) end
 				return out
 			end, label = function(id) return id == "remove_entry" and structure.removing() or nil end, tools = not is_text and tools or nil, history = history, zoom = function(by)
 				scale = math.max(0.5, math.min(4, scale * by))

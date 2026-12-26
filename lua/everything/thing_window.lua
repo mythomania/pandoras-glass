@@ -747,7 +747,7 @@ function M.open(program, first, saved, told)
 		local now = view
 		if not now then return nil end
 		local says, unsaved = now.says, now.unsaved
-		return says and says() or unsaved and unsaved() and "Not in the file yet" or nil
+		return says and says() or unsaved and unsaved() and "Unsaved changes" or nil
 	end
 	--: is_function(says_now, {}, { Optional(String) })
 	local function name_near()
@@ -1152,7 +1152,7 @@ function M.open(program, first, saved, told)
 					exact_at = type(new_at) == "string" and new_at or nil
 					hear(results.done(true))
 				end)
-			end, note = function() if own then program.kept_at_once(own) end end, label = function(id)
+			end, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
 				local one = people[id]
 				return one and one.label or id
 			end, follow = function(folder_at, hear) stops[#stops + 1] = program.follow(folder_at, nil, function() hear() end) end, add = function(name, bytes) program.add(name, bytes, (thing.place_of(mine.at)), own) end,

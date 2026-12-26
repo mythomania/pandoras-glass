@@ -128,7 +128,7 @@ local function open(around, told)
 		local function conflict(text)
 			--: is(text, String)
 			theirs = text
-			wrong("Something else has changed this file, too. What you typed is here, and not in the file.")
+			wrong("Another program changed this file. Your changes aren't saved.")
 		end
 		local look_again
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
@@ -171,11 +171,11 @@ local function open(around, told)
 				end
 				local heard = hearers
 				hearers = {}
-				for _, hear in ipairs(heard) do hear(now.is ~= "done" and "It can't be read." or nil) end
-				if now.is ~= "done" then wrong("The file can't be read any more: " .. results.why(now))
+				for _, hear in ipairs(heard) do hear(now.is ~= "done" and "Can't read the file." or nil) end
+				if now.is ~= "done" then wrong("Can't read the file: " .. results.why(now))
 				elseif not is_text(now.value) then
 					theirs = theirs or ""
-					wrong("Something else has changed this file, and it isn't a text any more.")
+					wrong("Another program changed this file, and it's no longer text.")
 				else
 					local before_mark, before_ends = mark, ends
 					local text, mine, on = shown_of(now.value), typed(), field

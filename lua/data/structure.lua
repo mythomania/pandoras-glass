@@ -1,15 +1,15 @@
 -- What is in a file with data, as a tree that somebody looks at and changes, whatever shows it. The text is the only truth: the tree is read from it, and all that is done is an edit of it. So the text has the
 -- undo of both, and either can be shown.
 --
---   structure.new({ field, language, choice, asking, name, now_ms, say, opened, only_looked }) -> Structure. choice, asking: from ui.kept. opened: what out() gave some time. say(text): to the person.
+--   structure.new({ field, language, choice, asking, name, now_ms, say, opened, only_looked }) -> Structure. choice, asking: from ui.kept. opened: what out() gave some time. say(text): to the person. key(id): what runs an action, or nil.
 --     only_looked(): somebody wants to change something while that isn't allowed
 --   Structure: list: for ui.things; its items are lines
 --     line(key) -> Line; whoever asks while drawing is told when it's another one. title(entry) -> what a person calls it
 --     let_change(so), can_change(). typing() -> what is being typed, or nil: for a field in the place of what it's for, whose `done` is done(how). give_up() -> whether something was being typed, which is as before now
 --     active() -> the entry that is meant. path() -> where that is, as people write it. chosen() -> all that are meant
 --     typed_of(entry): as the language has it. to_text(): the caret of the text goes to where one is here. from_text(): the other way. toggle(key): opens or closes it. press(key): as Enter does there. source(entry): as it's written
---     change(what): the "name" or the "value" is typed; yes becomes no. make(kind): "text" or "number" of what is there. add(), move(by), find(text), next_mistake(). remove(is_said), removing(): what that does, in
---     words, or nil if there's nothing to remove; is_said: whoever asked for it has seen that, else what goes along is said first
+--     change(what): the "name" or the "value" is typed; yes becomes no. make(kind): "text" or "number" of what is there. add(), move(by), find(text), next_mistake(). remove(), removing(): what that does, in
+--     words, or nil if there's nothing to remove
 --     mistakes() -> how many there are, or nil if that would take long; wrong() -> what is wrong with the file as a whole, or nil
 local asking = require("ui.asking")
 local changes = require("things.changes")
@@ -24,7 +24,7 @@ local M = {}
 --: local Entry = language.Entry
 --: local Doc = language.Doc
 --: local Edit = language.Edit
---: Options = { field = fields.Field, language = language.Language, choice = choices.Choice, asking = asking.Asking, name = String, now_ms = Function({}, { Number }), say = Function({ String }, {}), opened = Optional(List(String)), only_looked = Function({}, {}) }
+--: Options = { field = fields.Field, language = language.Language, choice = choices.Choice, asking = asking.Asking, name = String, now_ms = Function({}, { Number }), say = Function({ String }, {}), key = Function({ String }, { Optional(String) }), opened = Optional(List(String)), only_looked = Function({}, {}) }
 -- count: how many are beside it, with it. is_open: nil if it can't be. in_at, in_key: of what it is in.
 --: Line = { entry = Entry, level = Number, count = Number, is_open = Optional(Boolean), in_at = Number, in_key = String }
 -- What is being typed: the name or the value of the one at key. of it: is_new: it isn't in the text yet, and comes behind `after` others into what begins at in_at.
@@ -55,9 +55,6 @@ function M.new(o)
 	local is_read, can_change, is_all_open = false, false, false
 	local typing = nil --: is(typing, Optional(Typing))
 	local list = nil --: is(list, Optional(lists.ListBox))
-	-- Of the last removal that would take comments along, and wasn't done yet.
-	local warned = "" --: is(warned, String)
-
 	for _, key in ipairs(o.opened or {}) do to_open[key] = true end
 	is_all_open = o.opened == nil and #doc.text <= SMALL_BYTES
 
@@ -167,10 +164,16 @@ function M.new(o)
 
 	local function title(one)
 		--: is(one, Entry)
-		if one.kind == "comment" then return "the comment" end
+		if one.kind == "comment" then return "comment" end
 		return one.name and "“" .. one.name .. "”" or "item " .. one.index - 1
 	end
 	--: is_function(title, { Entry }, { String })
+	local function only_as_text(done)
+		--: is(done, String)
+		local key = o.key("as_text")
+		return "Comments can only be " .. done .. " in the text view" .. (key and " (" .. key .. ")" or "")
+	end
+	--: is_function(only_as_text, { String }, { String })
 
 	-- What is meant -------------------------------------------------------------------------------
 
@@ -238,7 +241,6 @@ function M.new(o)
 		if now_open then to_open = now_open end
 		field.on:change(edit.parts, kind, { { anchor = edit.after, caret = edit.after } })
 		field:touched()
-		warned = ""
 		again()
 		if edit.key then
 			reveal(edit.after)
@@ -273,17 +275,17 @@ function M.new(o)
 		local line = active()
 		if not line or line.entry.key == NEW or not may() then return end
 		local one = line.entry
-		if one.kind == "comment" then return o.say("A comment can be changed as text.") end
+		if one.kind == "comment" then return o.say(only_as_text("edited")) end
 		if what == "name" then
 			local name = one.name
-			if not name then return o.say("Only what is in a record has a name.") end
+			if not name then return o.say("List items have no name.") end
 			return type_at(one.key, "name", name, one, nil)
 		end
 		if holds_others(one) then return toggle(line, not line.is_open) end
 		if one.kind == "yes or no" then
 			local said = o.language.typed_of(doc.text, one)
 			local edit, why = doc.set(one, said == "true" and "false" or "true")
-			apply(edit, why, "changing " .. title(one), nil)
+			apply(edit, why, "editing " .. title(one), nil)
 			return
 		end
 		local said = o.language.typed_of(doc.text, one)
@@ -310,15 +312,15 @@ function M.new(o)
 			local edit, no = doc.rename(one, text)
 			return apply(edit, no, "renaming " .. title(one), nil)
 		end
-		local said = o.language.typed_of(doc.text, one)
+		local said, is_source = o.language.typed_of(doc.text, one)
 		if text == said then return true end
-		local typed_source, why = o.language.source_of(text, one.kind)
+		local typed_source, why = o.language.source_of(text, is_source and "" or one.kind)
 		if not typed_source then
 			o.say(why or "")
 			return false
 		end
 		local edit, no = doc.set(one, typed_source)
-		return apply(edit, no, "changing " .. title(one), nil)
+		return apply(edit, no, "editing " .. title(one), nil)
 	end
 	--: is_function(commit, { Typing }, { Boolean })
 	local function done(how)
@@ -336,7 +338,7 @@ function M.new(o)
 			if how == "left" then return stop_typing() end
 			for _, other in ipairs(doc.inside(new.in_at, new.in_key).entries) do
 				if other.name == text then
-					o.say("“" .. text .. "” is there already.")
+					o.say("“" .. text .. "” already exists.")
 					now.field:ask()
 					return again()
 				end
@@ -397,43 +399,33 @@ function M.new(o)
 		return #all == 1 and first and title(first) or #all .. " entries"
 	end
 	--: is_function(names_of, { List(Entry) }, { String })
-	-- What goes along with them, in words.
-	local function along(lost) return lost == 0 and "" or lost == 1 and " and the comment that belongs to it" or " and " .. lost .. " comments that belong to it" end
-	--: is_function(along, { Number }, { String })
-	-- Comments are only removed by themselves as text.
-	local function removable()
-		local out = {} --: is(out, List(Entry))
-		for _, one in ipairs(chosen()) do if one.kind ~= "comment" then out[#out + 1] = one end end
-		return out
+	-- What a removal does, in words.
+	local function removal(all, lost)
+		--: is(all, List(Entry)); is(lost, Number)
+		for _, one in ipairs(all) do if one.kind == "comment" then lost = lost - 1 end end
+		return names_of(all) .. (lost <= 0 and "" or " and " .. (#all == 1 and "its " or "their ") .. (lost == 1 and "comment" or lost .. " comments"))
 	end
-	--: is_function(removable, {}, { List(Entry) })
-	-- is_said: that comments go along was seen by whoever asked for it.
-	local function remove(is_said)
-		--: is(is_said, Boolean)
-		if not may() then return false end
-		local all = removable()
-		if #all == 0 then
-			o.say("A comment can be removed as text.")
-			return false
-		end
+	--: is_function(removal, { List(Entry), Number }, { String })
+	local function remove(all)
+		--: is(all, List(Entry))
+		if not may() then return nil end
+		if #all == 0 then return nil end
 		local edit, why = doc.remove(all)
-		local keys = {} --: is(keys, List(String))
-		for i, one in ipairs(all) do keys[i] = one.key end
-		local now = table.concat(keys, "\n")
-		if edit and edit.lost > 0 and not is_said and warned ~= now then
-			warned = now
-			o.say("Once more removes " .. names_of(all) .. along(edit.lost))
-			return false
-		end
-		return apply(edit, why, "removing " .. names_of(all), nil)
+		local said = removal(all, edit and edit.lost or 0)
+		if not apply(edit, why, "deleting " .. names_of(all), nil) then return nil end
+		return said
 	end
-	--: is_function(remove, { Boolean }, { Boolean })
+	--: is_function(remove, { List(Entry) }, { Optional(String) })
+	local function delete()
+		local said, key = remove(chosen()), o.key("undo")
+		if said then o.say("Deleted " .. said .. (key and " · " .. key .. ": undo" or "")) end
+	end
 	local function move(by)
 		--: is(by, Number)
 		local line = active()
 		if not line or line.entry.key == NEW or not may() then return end
 		local one, inside = line.entry, doc.inside(line.in_at, line.in_key)
-		if one.kind == "comment" then return o.say("A comment is moved with what it belongs to, or as text.") end
+		if one.kind == "comment" then return o.say(only_as_text("moved")) end
 		local other = inside.entries[one.index + by]
 		if not other then return end
 		local now_open = {} --: is(now_open, Set(String))
@@ -458,7 +450,7 @@ function M.new(o)
 		local new_source, why = o.language.source_of(said, kind)
 		if not new_source then return o.say(why or "") end
 		local edit, no = doc.set(one, new_source)
-		apply(edit, no, "changing " .. title(one), nil)
+		apply(edit, no, "editing " .. title(one), nil)
 	end
 	--: is_function(make, { String }, {})
 
@@ -466,6 +458,8 @@ function M.new(o)
 
 	local function first_key(e)
 		--: is(e, controls.Key)
+		-- What a field has no use for is for nobody else either, but for going to the next.
+		if typing then return e.key ~= "tab" and not (e.ctrl or e.super) end
 		if e.ctrl or e.super or e.shift then return false end
 		local key, line = e.key, active()
 		if e.alt then
@@ -473,7 +467,7 @@ function M.new(o)
 			move(key == "up" and -1 or 1)
 			return true
 		end
-		if key == "delete" then if not e.again then remove(false) end
+		if key == "delete" then if not e.again then delete() end
 		elseif key == "insert" then add()
 		elseif not line then return false
 		elseif key == "right" then
@@ -513,8 +507,13 @@ function M.new(o)
 		for _, one in ipairs(chosen()) do if one.kind ~= "comment" then all[#all + 1] = one end end
 		if #all == 0 then return nil end
 		local text = o.language.copied(doc.text, all)
-		if cut and not remove(false) then return nil end
-		o.say((cut and "Cut: " or "Copied: ") .. names_of(all))
+		local said = names_of(all)
+		if cut then
+			local gone = remove(all)
+			if not gone then return nil end
+			said = gone
+		end
+		o.say((cut and "Cut " or "Copied ") .. said)
 		return text
 	end, paste = paste, level = function(key)
 		local line = line_of(key)
@@ -569,18 +568,18 @@ function M.new(o)
 	end, to_text = to_text, from_text = function()
 		reveal(field.on.caret)
 		ask_list()
-	end, change = change, make = make, add = add, remove = remove, move = move, removing = function()
-		local all = removable()
+	end, change = change, make = make, add = add, remove = delete, move = move, removing = function()
+		local all = chosen()
 		if #all == 0 then return nil end
 		local edit = doc.remove(all)
-		return "Remove " .. names_of(all) .. along(edit and edit.lost or 0)
+		return "Delete " .. removal(all, edit and edit.lost or 0)
 	end, find = function(text)
 		--: is(text, String)
 		if text == "" then return end
 		local line, all, wanted = active(), doc.text:lower(), text:lower()
 		local from = line and line.entry.key ~= NEW and (holds_others(line.entry) and line.entry.value_from or line.entry.to) or 0
 		local at = all:find(wanted, from + 1, true) or all:find(wanted, 1, true)
-		if not at then return o.say("“" .. text .. "” isn't in here.") end
+		if not at then return o.say("“" .. text .. "” not found.") end
 		reveal(at - 1)
 	end, next_mistake = function()
 		up_to_date()
@@ -590,7 +589,7 @@ function M.new(o)
 		for _, one in ipairs(doc.mistakes()) do if not top or one.at ~= top.value_from then all[#all + 1] = one end end
 		local from, first = line and line.entry.value_from or -1, all[1]
 		if not first then
-			if top and top.why then return o.say(top.why) end 			return o.say("Nothing is wrong with how this is written.")
+			return o.say(top and top.why or "No errors.")
 		end
 		for _, one in ipairs(all) do
 			if one.at > from then
