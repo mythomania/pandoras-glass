@@ -350,6 +350,13 @@ export function presentation(shared) {
 			if (e.button !== 0 || stack.is_single() || !(target instanceof Element) || target.closest("a, button, input, menu") || !target.closest("article > header")) return;
 			on_bar = { e, moves: false };
 		}, { signal });
+		// Once the finger is lifted, as it can also scroll to what is wanted.
+		root.addEventListener("click", (e) => {
+			const { x, y } = inside(e);
+			if (!(e.target instanceof Element) || e.target.closest("article > header, menu") || !options.picks(window.at(x, y))) return;
+			e.preventDefault();
+			e.stopImmediatePropagation();
+		}, { capture: true, signal });
 		// A fast pointer has left the window by the first time that it says so.
 		document.addEventListener("pointermove", (e) => {
 			if (on_bar?.e.pointerId !== e.pointerId || on_bar.moves) return;
