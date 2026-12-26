@@ -92,6 +92,11 @@ If another program has changed the file, it isn't overwritten: the window offers
 
 **Moving and copying** uses the clipboard or dragging (`everything/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/everything/things` and opened in a window. Files from other programs are always copied.
 
+- Nothing is overwritten. If a name is taken, a number is added. The system call guarantees this, even if another program creates the file at the same moment.
+- Read-only files aren't replaced.
+- Deleted files go to the system's trash (`files/trash.lua`).
+- **Copied content stays available after its window closes,** because the window's Wayland connection stays open until something else is copied. It's lost when the program ends. clipboard.md is the design for keeping it.
+
 **Dropping from other programs** (`loose/taking.lua`, `everything/pasting.lua`). Of several types, the file's own bytes come before converted ones, and a picture before its address. The page and the address are kept as properties (`xdg.origin.url`, `everything/origins.lua`).
 - Dropped on a folder it's saved there, on a folder's item in that folder. On a window that has no use for it, it opens as its own window.
 - Firefox 160 only gives pictures that it encoded again (PNG or JPEG, so a GIF is a still), whatever types it offers. "Download original" (`net/downloading.lua`, up to 256 MB) fetches the address; nothing is fetched without that. Chromium gives the original bytes.
@@ -126,11 +131,6 @@ PanelWindow { // one per screen, such as an existing background window
 	}
 }
 ```
-
-- Nothing is overwritten. If a name is taken, a number is added. The system call guarantees this, even if another program creates the file at the same moment.
-- Read-only files aren't replaced.
-- Deleted files go to the system's trash (`files/trash.lua`).
-- **Copied content stays available after its window closes,** because the window's Wayland connection stays open until something else is copied. It's lost when the program ends. clipboard.md is the design for keeping it.
 
 **Undo** is separate for each window, continues after a restart, and says what was undone. If a step can't be undone, the window says why, and "Skip step" removes it. A text's own undo comes first.
 
