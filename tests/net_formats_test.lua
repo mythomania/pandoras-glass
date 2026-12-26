@@ -89,6 +89,9 @@ return {
 		local speech = imap.speaker(text("imap.abnf") .. text("imap.added.abnf"))
 		eq(imap.command(speech, "login", { userid = "ann", password = 'a "b"' }), 'LOGIN ann "a \\"b\\""')
 		eq(imap.command(speech, "login", { userid = "ann" }), nil)
+		-- What fits nothing, where a rule has itself in it: search-key = ... / "(" search-key *(SP search-key) ")"
+		eq(speech.speaker.write("search-key", "NONSENSE"), nil)
+		eq(speech.speaker.write("search-key", "FLAGGED"), "FLAGGED")
 	end,
 
 	dav_asks_for_names = function()

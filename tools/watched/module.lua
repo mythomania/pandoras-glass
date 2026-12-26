@@ -4,8 +4,9 @@
 --     "folders.folder", and source: the text of that file. In it is a function for each type with functions that no other type of the file has in it,
 --     named as the type: folder_watched.Folder(folder, watcher). An error if the interface has something that can't be watched yet
 --
--- What an interface is made of is a table with functions, each { Told(T) }, { some value, Told(T) } or { Follower(T) } -> { Running }, texts, numbers, booleans,
--- and such tables again, with List, Optional and OneOf. Those of a OneOf are told apart by a field that is a text for each.
+-- What an interface is made of is a table with functions, each { Told(T) }, { some value, Told(T) } or { Follower(T) } -> { Running }, or { some value } -> { Boolean }
+-- for one that only compares; texts, numbers, booleans; and such tables again, with List, Optional, WithLosses and OneOf. Those of a OneOf are told apart by a
+-- field that is a text for each. A field that is called `password` is never shown.
 local M = {}
 
 -- "results.Told" of results.Told(T), and T.
@@ -19,13 +20,17 @@ end
 
 function M.write(parse, name, source)
 	local chunk = assert(parse(source))
-	local types, aliases, order, used = {}, {}, {}, {}
+	local types, aliases, order, used, extended = {}, {}, {}, {}, {}
 	for _, annotation in ipairs(chunk.body) do
 		for _, one in ipairs(annotation.type == "Annotation" and annotation.statements or {}) do
 			if one.type == "Local" then aliases[one.names[1].name] = one.values[1]
 			elseif one.type == "Assign" and one.targets[1].type == "Name" then
 				types[one.targets[1].name] = one.values[1]
 				order[#order + 1] = one.targets[1].name
+			elseif one.type == "CallStatement" and one.call.callee.name == "extends" and one.call.args[1].type == "Name" and one.call.args[2].type == "Name" then
+				local own = one.call.args[1].name
+				extended[own] = extended[own] or {}
+				table.insert(extended[own], one.call.args[2].name)
 			end
 		end
 	end
@@ -50,33 +55,52 @@ function M.write(parse, name, source)
 		end
 		return false
 	end
-	-- What gives the Kind of a type.
-	local function kind(node)
+	-- What gives the Kind of a type. where: for whoever decides which texts are shown.
+	local function kind(node, where)
 		if node.type == "Name" and aliases[node.name] then node = aliases[node.name] end
 		if node.type == "Name" then
-			local simple = ({ String = "watching.text", Number = "watching.number", Boolean = "watching.boolean" })[node.name]
+			if node.name == "String" then return where:find("%.password$") and "watching.secret" or ("watching.text(watcher, %q)"):format(where) end
+			local simple = ({ Number = "watching.number", Boolean = "watching.boolean" })[node.name]
 			if simple then return simple end
 			if types[node.name] then return ("kinds.%s(watcher)"):format(node.name) end
 		elseif node.type == "Index" then
 			if node.object.name == "results" and node.key.value == "Nothing" then return "watching.nothing" end
+			if node.object.name == "results" and node.key.value == "Login" then return "watching.login(watcher)" end
 		else
 			local called, args = call_of(node, aliases)
-			if called == "List" then return ("watching.list(%s)"):format(kind(args[1])) end
-			if called == "Optional" then return ("watching.optional(%s)"):format(kind(args[1])) end
+			if called == "List" then return ("watching.list(%s)"):format(kind(args[1], where)) end
+			if called == "Optional" then return ("watching.optional(%s)"):format(kind(args[1], where)) end
+			if called == "results.WithLosses" then return ("watching.with_losses(watcher, %s)"):format(kind(args[1], where)) end
 		end
 		fail(node, "this type")
 	end
-	local function watched(field, node)
+	-- The function of a type, or of an Optional one, and whether it is that.
+	local function function_of(node)
+		if node.type ~= "Call" then return nil end
+		local called, args = call_of(node, aliases)
+		if called == "Function" then return node, false end
+		if called == "Optional" and args[1].type == "Call" and call_of(args[1], aliases) == "Function" then return args[1], true end
+		return nil
+	end
+	local function is_thing(node)
+		if node.type ~= "Table" then return false end
+		for _, item in ipairs(node.items) do if function_of(item.value) then return true end end
+		return false
+	end
+	local function watched(own, field, node)
 		local _, args = call_of(node, aliases)
+		local where = own .. "." .. field
 		local takes = args[1].items
 		local last = takes[#takes].value
+		local result = args[2].items[1]
+		if #takes == 1 and result and result.value.type == "Name" and result.value.name == "Boolean" then return ("watching.same(value.%s, %s)"):format(field, kind(last, where)) end
 		local called, inner = call_of(last, aliases)
 		local gives
-		if called == "results.Follower" and #takes == 1 then return ("watching.following(watcher, on, %q, value.%s, %s)"):format(field, field, kind(inner[1])) end
+		if called == "results.Follower" and #takes == 1 then return ("watching.following(watcher, on, %q, value.%s, %s)"):format(field, field, kind(inner[1], where)) end
 		if called ~= "results.Told" or #takes > 2 then fail(node, "this function") end
 		local part, of = call_of(inner[1], aliases)
-		if part == "results.Part" then gives = ("watching.part(watcher, on, %q, %s)"):format(field .. "'s list_more", kind(of[1])) else gives = kind(inner[1]) end
-		if #takes == 2 then return ("watching.called_with(watcher, on, %q, value.%s, %s, %s)"):format(field, field, kind(takes[1].value), gives) end
+		if part == "results.Part" then gives = ("watching.part(watcher, on, %q, %s)"):format(field .. "'s list_more", kind(of[1], where)) else gives = kind(inner[1], where) end
+		if #takes == 2 then return ("watching.called_with(watcher, on, %q, value.%s, %s, %s)"):format(field, field, kind(takes[1].value, where), gives) end
 		return ("watching.called(watcher, on, %q, value.%s, %s)"):format(field, field, gives)
 	end
 
@@ -85,37 +109,64 @@ function M.write(parse, name, source)
 	put('local watching = require("watching")')
 	put("")
 	put("--: local Watcher = watching.Watcher")
+	put("-- What each wrapped one was, for when it's given back.")
 	put("local kinds, M = {}, {}")
 	for _, own in ipairs(order) do
+		if is_thing(types[own]) then put("local %s_originals = weak_map() --: is(%s_originals, Map(%s.%s, %s.%s))", own, own, short, own, short, own) end
+	end
+	for _, own in ipairs(order) do
 		local node = types[own]
+		local thing = is_thing(node)
 		put("")
 		put("function kinds.%s(watcher)", own)
 		put("\t--: is(watcher, Watcher)")
 		if node.type == "Table" then
-			local shown, copied, has = {}, {}, has_functions(node, {})
+			local shown, copied, back, has = {}, {}, {}, has_functions(node, {})
 			for _, item in ipairs(node.items) do
 				local field, value = item.key.value, item.value
-				local is_function = value.type == "Call" and call_of(value, aliases) == "Function"
-				if is_function then copied[#copied + 1] = ("%s = %s"):format(field, watched(field, value))
-				elseif value.type == "String" then copied[#copied + 1] = ("%s = %q"):format(field, value.value)
+				local called, is_optional = function_of(value)
+				if called then
+					local how = watched(own, field, called)
+					if is_optional then
+						copied[#copied + 1] = ("%s = value.%s and %s or nil"):format(field, field, how)
+					else copied[#copied + 1] = ("%s = %s"):format(field, how) end
+				elseif value.type == "String" then
+					copied[#copied + 1] = ("%s = %q"):format(field, value.value)
+					back[#back + 1] = copied[#copied]
 				else
-					shown[#shown + 1] = ('"%s%s = " .. %s.describe(value.%s)'):format(#shown > 0 and ", " or "", field, kind(value), field)
-					copied[#copied + 1] = has_functions(value, {}) and ("%s = %s.wrap(value.%s)"):format(field, kind(value), field) or ("%s = value.%s"):format(field, field)
+					local how = kind(value, own .. "." .. field)
+					shown[#shown + 1] = ('"%s%s = " .. %s.describe(value.%s)'):format(#shown > 0 and ", " or "", field, how, field)
+					copied[#copied + 1] = has_functions(value, {}) and ("%s = %s.wrap(value.%s)"):format(field, how, field) or ("%s = value.%s"):format(field, field)
+					back[#back + 1] = has_functions(value, {}) and ("%s = %s.unwrap(value.%s)"):format(field, how, field) or ("%s = value.%s"):format(field, field)
 				end
 			end
+			local text = #shown > 0 and ('"%s { " .. %s .. " }"'):format(own, table.concat(shown, " .. ")) or ("%q"):format(own)
 			put("\tlocal function describe(%s)", #shown > 0 and "value" or "")
 			if #shown > 0 then put("\t\t--: is(value, %s.%s)", short, own) end
-			put(#shown > 0 and '\t\treturn "%s { " .. %s .. " }"' or '\t\treturn "%s"%s', own, table.concat(shown, " .. "))
+			put("\t\treturn %s", text:gsub('" %.%. "', ""))
 			put("\tend")
-			put("\treturn { describe = describe, wrap = function(value)")
-			if has then
+			if not has then
+				put("\treturn { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }")
+			else
+				put("\treturn { describe = describe, unwrap = function(value)")
 				put("\t\t--: is(value, %s.%s)", short, own)
-				put("\t\tlocal function on() return describe(%s) end", #shown > 0 and "value" or "")
-				put("\t\treturn {")
+				if thing then put("\t\treturn %s_originals[value] or value", own) else put("\t\treturn { %s }", table.concat(back, ", ")) end
+				put("\tend, wrap = function(value)")
+				put("\t\t--: is(value, %s.%s)", short, own)
+				if thing then
+					put("\t\tlocal function on() return describe(%s) end", #shown > 0 and "value" or "")
+					put("\t\tlocal wrapped = {")
+				else put("\t\treturn {") end
 				for _, one in ipairs(copied) do put("\t\t\t%s,", one) end
-				put("\t\t}")
-			else put("\t\treturn value") end
-			put("\tend }")
+				if thing then
+					put("\t\t} --: is(wrapped, %s.%s)", short, own)
+					put("\t\t%s_originals[wrapped] = value", own)
+					-- It can be given back as what it extends, too.
+					for _, more in ipairs(extended[own] or {}) do put("\t\t%s_originals[wrapped] = value", more) end
+					put("\t\treturn wrapped")
+				else put("\t\t}") end
+				put("\tend }")
+			end
 		else
 			local called, args = call_of(node, aliases)
 			if called ~= "OneOf" then fail(node, "this type") end
@@ -136,6 +187,9 @@ function M.write(parse, name, source)
 			put("\tend, wrap = function(value)")
 			put("\t\t--: is(value, %s.%s)", short, own)
 			branches("wrap")
+			put("\tend, unwrap = function(value)")
+			put("\t\t--: is(value, %s.%s)", short, own)
+			branches("unwrap")
 			put("\tend }")
 		end
 		put("end")

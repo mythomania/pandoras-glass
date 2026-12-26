@@ -7,7 +7,10 @@
 --     "unclear": nobody knows whether it happened. To do it again could be to do it twice
 --     "stopped": it didn't, as whoever asked for it stopped it in time
 --   why: for people
---   Running: stop() asks for its end. What became of it is still told: often "stopped", but it can be anything else
+--   Running: stop() asks for its end. What became of it is still told: often "stopped", but it can be anything else. follow_progress(hear): how far it is, from
+--     then on; nil if nothing can be said on the way. total: nil if nobody knows
+--   WithLosses: a value that isn't all that was asked for: what is lost, and why. No losses: nothing is
+--   Login: what something needs that tells "needs login"
 --   Part: of a list that can be long, in its order. list_more: the next part, or nil if this is the last
 --   Follower: started(gap): from now on it hears: told once at first, and again after each interruption. heard(value): one more. interrupted(why):
 --     nothing can be heard for now, or it can't begin yet, but it goes on by itself. can_have_missed_some: whether something in between may be missing
@@ -16,6 +19,7 @@
 --   results.done(value), results.part(items, list_more), results.failed(why), results.nothing
 --   results.why(trouble) -> why it isn't "done"
 --   results.steps() -> a Steps: several things, one after the other, as a single Running. now(running) says which one is under way
+--   results.steps_with_progress() -> the same, and tell_progress(Progress)
 --   results.steady(follower) -> a Follower that passes on what follows from the one before: started only if it doesn't hear already, heard only
 --     while it does, and interrupted if it did or if the reason is another one
 --   results.list_all(list, told) -> a Running: all parts of a list as one
@@ -29,7 +33,12 @@ local M = {}
 --: Trouble = OneOf(Failed, NotNow, Unclear, Stopped)
 --: function Result(T) return OneOf(Done(T), Failed, NotNow, Unclear, Stopped) end
 --: function Told(T) return Function({ Result(T) }, {}) end
---: Running = { stop = Function({}, {}) }
+--: Progress = { done = Number, total = Optional(Number), unit = OneOf("bytes", "files", "pages", "versions") }
+--: HearProgress = Function({ Progress }, {})
+--: Running = { stop = Function({}, {}), follow_progress = Optional(Function({ HearProgress }, {})) }
+--: Loss = { what = String, why = String }
+--: function WithLosses(T) return { value = T, losses = List(Loss) } end
+--: Login = { user_name = String, password = String }
 --: function Part(T) return { items = List(T), list_more = Optional(Function({ Told(Part(T)) }, { Running })) } end
 --: Gap = { can_have_missed_some = Boolean }
 --: function Follower(T) return { heard = Function({ T }, {}), interrupted = Function({ String }, {}), started = Function({ Gap }, {}) } end
@@ -37,6 +46,8 @@ local M = {}
 --: Nothing = {}
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: Steps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }) }
+--: ProgressingSteps = { now = Function({ Running }, {}), running = Running, is_stopped = Function({}, { Boolean }), tell_progress = HearProgress }
+--: extends(ProgressingSteps, Steps)
 
 M.nothing = { is = "done", value = {} } --: is(M.nothing, Done(Nothing))
 
@@ -86,6 +97,14 @@ function M.steps()
 	end } }
 end
 --: is_function(M.steps, {}, { Steps })
+
+function M.steps_with_progress()
+	local steps, hearing = M.steps(), {}
+	--: is(hearing, List(HearProgress))
+	return { now = steps.now, is_stopped = steps.is_stopped, running = { stop = steps.running.stop, follow_progress = function(hear) hearing[#hearing + 1] = hear end },
+		tell_progress = function(progress) for _, hear in ipairs(hearing) do hear(progress) end end }
+end
+--: is_function(M.steps_with_progress, {}, { ProgressingSteps })
 
 function M.list_all(list, told)
 	local steps, all = M.steps(), {}

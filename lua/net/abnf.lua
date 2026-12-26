@@ -1164,7 +1164,24 @@ function M.speaker(grammar, options)
 	end
 	--: is_function(write_choice, { List(Node), Json }, { Optional(String) })
 
+	-- For each rule the values that it's being written for right now. Asked for the same value again inside of that, it could go on forever: search-key
+	-- can be a "(" search-key ")".
+	local under_way = {}
+	--: is(under_way, Map(String, Set(Json)))
+	local write_once
 	function write_rule(name, value)
+		--: is(name, String)
+		--: is(value, Json)
+		local own = under_way[name] or {}
+		under_way[name] = own
+		if own[value] then return nil end
+		own[value] = true
+		local text = write_once(name, value)
+		own[value] = nil
+		return text
+	end
+	--: is_function(write_rule, { String, Json }, { Optional(String) })
+	function write_once(name, value)
 		--: is(name, String)
 		--: is(value, Json)
 		local kind, body, known = kind_of(name), rules[name], values[name]
@@ -1178,7 +1195,7 @@ function M.speaker(grammar, options)
 		if kind == "choice" and body.is == "one of" then return write_choice(body.nodes, value) end
 		return write_value(body, value)
 	end
-	--: is_function(write_rule, { String, Json }, { Optional(String) })
+	--: is_function(write_once, { String, Json }, { Optional(String) })
 
 	local function write(name, value)
 		--: is(name, String)

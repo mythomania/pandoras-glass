@@ -33,11 +33,38 @@ A list that can be long comes in parts: `{ items, list_more }`. Where the next p
 What happens over there is told to a follower: `started` once it hears, `heard` for each, and `interrupted` when nothing can be heard for
 now. It goes on by itself, and tells `started` again then, with whether something in between may be missing.
 
+**Progress.** What takes long returns a `Running` with `follow_progress`: `{ done, total, unit }`, with no total if nobody knows. Where nothing can be
+said on the way, there is none.
+
+**Done, but something was lost.** That isn't an outcome of its own, as most functions can't lose anything, and who asks them shouldn't have to
+think of it. A function that can tells `WithLosses(T)`: `{ value, losses }`. Whoever wants the value sees the losses beside it.
+
+**Something has to be asked in between.** Nothing asks by itself. The function tells what it needs as its value, with a function to go on: a merge tells
+`conflicted`, with the conflicts and `finish`; sending versions tells `needs login`, with `go_on(login, told)`. So its type says that it can ask, the
+typechecker sees to it that it's answered or left alone, and nothing hangs while nobody answers.
+
+### What only some can do
+
+**A function that isn't everywhere is `Optional`, on the thing itself**: `file.rename` is nil for a file in S3. The typechecker lets nobody call it
+without a test, and the test is how to ask beforehand, for instance to leave out a button. It's on the single thing, since in one mailbox
+mails can be flagged and in the next they can't. Functions that are only there together are one table: `repository.branches`.
+
+**What differs is only which values are possible: then they are told as values** to choose from, such as the paper that a printer has. A
+choice that isn't among them fails, and nothing is done.
+
+What needs one of the optional functions says so by taking it: `Function({ String, Told(File) }, { Running })` instead of a File. Nothing
+pretends. A file is moved by copying with `folder.move_by_copying`, whose name says that it can stop halfway.
+
+An interface of its own is what somebody can have without the other: sending mail without a mailbox.
+
 ### Seeing everything that is done (`lua/watching.lua`)
 
 Whoever wants to log puts a wrapper around an interface: `folder_watched.Folder(folder, watcher)` is a Folder, too. Its functions tell the
-watcher, and so do those of all that it gives out, such as the files in it. One wrapper serves every impl. `watching.log(tools, write)` is a
-watcher that writes lines. What was given and told is in them, cut to 60 bytes for each text, so a log holds what is private.
+watcher, and so do those of all that it gives out, such as the files in it. One wrapper serves every impl. What isn't there in the impl isn't
+there in the wrapper. A thing that is given back, as in `file.move_to`, is unwrapped before the impl gets it.
+
+Whoever makes the watcher decides which texts are shown: `show(where, text)` is asked for each, with "File.name" or "Chat.send_text". Without that, a
+log has only their lengths. Why something failed is always shown, and can name a file. A password is never shown to a watcher.
 
 A wrapper for all interfaces can't be a function that the typechecker accepts: it would have to replace functions with any
 parameters in tables with any fields, and there is no `any`. What it does with one function it can: `lua/watching.lua` has that once, for any
@@ -48,23 +75,26 @@ wrote. A test writes the wrappers again and fails if one differs.
 
 Each is in its file, with what it promises. Why they are so:
 
-**Folder** (disk, SFTP, WebDAV, S3). `add_file` never overwrites. `replace` and `remove` fail if the file isn't the one that was listed any
+**Folder** (disk, SFTP, WebDAV, S3, ZIP). `add_file` never overwrites. `replace` and `remove` fail if the file isn't the one that was listed any
 more, so nothing is lost that nobody has seen. Only an empty folder can be removed: removing all that is in it is done with
-`folder.remove_with_contents`, so each removal goes through the interface and is seen by who watches. Renaming isn't there: S3 has none, and
-done as copy and remove it can stop halfway.
+`folder.remove_with_contents`, so each removal goes through the interface and is seen by who watches. Reading a part is everywhere, and
+writing in pieces where something can be put together over there. Renaming and moving, links, programs and hearing of changes are optional.
+A disk is reached through a process of its own, so that a slow one doesn't stop the program.
 
-**Mailbox** and **MailSender** (IMAP; SMTP; Mailpit's API for both). Two interfaces, as reading and sending are often two servers, and a script
-that sends a report needs no mailbox. Reading a mail doesn't mark it as read. `send_mail` tells whom it won't go to, as a server can refuse
-some and take the others.
+**Mailbox**, **MailAccount** and **MailSender** (IMAP; SMTP; Mailpit's API). Whoever may read one mailbox needn't get the others. Reading and
+sending are often two servers, and a script that sends a report needs no mailbox. Reading a mail doesn't mark it as read. `remove_for_good`
+says what it does, and `move_to_trash` is only there where there is a trash. `send_mail` tells whom it won't go to, as a server can refuse some and take the others.
 
-**Chat** and **PastMessages** (IRC; Matrix). Two interfaces, as IRC gives nobody what was said before. Whoever needs that asks for a PastMessages, and
-the typechecker says that IRC isn't one. `remembered(chat)` makes one of any chat, of what is said from then on.
+**Chat** (IRC; Matrix). What was said before is optional, as IRC gives it to nobody; `remembered(chat)` is a chat that has it, from then on. Those who
+follow hear what was said, edited, removed and reacted to. A text that is too long, or has lines where there are none, fails: several messages are
+something else than one, and `chat.send_in_several` does that.
 
-**Repository** (git, jj, Pijul). `version.bring_back` makes a new version with the files as they were in that one. So going back loses nothing, can be
-taken back the same way, and means the same whether a program keeps versions or changes. It fails if there is something that isn't saved, or if a
-file that is ignored, and so in no version, is in the way: git would write over it. What the three have in common, which is nearly all of it, is in
-`lua/repositories/keeping.lua`. It isn't an interface for whoever uses a repository.
+**Repository** (git, jj, Pijul, Subversion). `version.bring_back` makes a new version with the files as they were in that one. So going back loses
+nothing, can be taken back the same way, and means the same whether a program keeps versions or changes. It fails if there is something that
+isn't saved, or if a file that is ignored, and so in no version, is in the way. Which changes to save is a choice of what `list_unsaved` told: how git
+keeps that choice is its own matter. In Subversion what is saved is seen by all at once, so `is_seen_by_others` says that, and there
+is nothing to send. Merging and what others have saved can end in conflicts, which are a value like any other.
 
 **Printer** (IPP; PDF files in any Folder). `print_pdf` tells `done` when the paper is there, not when the printer has taken it, and stopping it
-cancels the job. That can take long, so `list_problems` says what somebody has to see to. Copies and sides aren't in it: a file has none. They are for
-whoever makes the printer.
+cancels the job. That can take long, so `list_problems` says what somebody has to see to. Copies, sides, paper, trays and pages are values to
+choose from, as far as the printer says that it has them.

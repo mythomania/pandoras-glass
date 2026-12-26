@@ -28,6 +28,7 @@
 --   service.operation(service, name) -> an Operation, or nil
 --   service.checked(service, name, arguments) -> what is wrong with a call, or nil
 local json = require("web.json")
+local results = require("results")
 local schema = require("net.schema")
 local types = require("net.types")
 
@@ -48,7 +49,8 @@ local M = {}
 --: Stopped = { is = "stopped", was_sent = Boolean }
 --: Outcome = OneOf(Answer, Refused, NotNow, Unclear, Broken, Wrong, Stopped)
 --: Hearing = { ended = Function({ Outcome }, {}), part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
---: Call = { stop = Function({}, {}) }
+-- follow_progress: never there, as `progress` of Hearing tells it. So that a Call is a Running.
+--: Call = { stop = Function({}, {}), follow_progress = Optional(Function({ results.HearProgress }, {})) }
 --: There = { is = "there" }
 --: Away = { is = "away", why = String, again_ms = Optional(Number) }
 --: Changed = { is = "changed", what = String, value = Json }

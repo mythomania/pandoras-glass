@@ -3,17 +3,19 @@ local mail = require("mails.mail")
 local watching = require("watching")
 
 --: local Watcher = watching.Watcher
+-- What each wrapped one was, for when it's given back.
 local kinds, M = {}, {}
+local Mail_originals = weak_map() --: is(Mail_originals, Map(mail.Mail, mail.Mail))
+local Mailbox_originals = weak_map() --: is(Mailbox_originals, Map(mail.Mailbox, mail.Mailbox))
+local MailSender_originals = weak_map() --: is(MailSender_originals, Map(mail.MailSender, mail.MailSender))
 
 function kinds.Person(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, mail.Person)
-		return "Person { " .. "name = " .. watching.text.describe(value.name) .. ", address = " .. watching.text.describe(value.address) .. " }"
+		return "Person { name = " .. watching.text(watcher, "Person.name").describe(value.name) .. ", address = " .. watching.text(watcher, "Person.address").describe(value.address) .. " }"
 	end
-	return { describe = describe, wrap = function(value)
-		return value
-	end }
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
 end
 --: is_function(kinds.Person, { Watcher }, { watching.Kind(mail.Person) })
 
@@ -21,11 +23,9 @@ function kinds.Attachment(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, mail.Attachment)
-		return "Attachment { " .. "name = " .. watching.text.describe(value.name) .. ", content_type = " .. watching.text.describe(value.content_type) .. ", content = " .. watching.text.describe(value.content) .. " }"
+		return "Attachment { name = " .. watching.text(watcher, "Attachment.name").describe(value.name) .. ", content_type = " .. watching.text(watcher, "Attachment.content_type").describe(value.content_type) .. ", content = " .. watching.text(watcher, "Attachment.content").describe(value.content) .. " }"
 	end
-	return { describe = describe, wrap = function(value)
-		return value
-	end }
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
 end
 --: is_function(kinds.Attachment, { Watcher }, { watching.Kind(mail.Attachment) })
 
@@ -33,11 +33,9 @@ function kinds.MailContent(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, mail.MailContent)
-		return "MailContent { " .. "text = " .. watching.optional(watching.text).describe(value.text) .. ", html = " .. watching.optional(watching.text).describe(value.html) .. ", attachments = " .. watching.list(kinds.Attachment(watcher)).describe(value.attachments) .. " }"
+		return "MailContent { text = " .. watching.optional(watching.text(watcher, "MailContent.text")).describe(value.text) .. ", html = " .. watching.optional(watching.text(watcher, "MailContent.html")).describe(value.html) .. ", attachments = " .. watching.list(kinds.Attachment(watcher)).describe(value.attachments) .. " }"
 	end
-	return { describe = describe, wrap = function(value)
-		return value
-	end }
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
 end
 --: is_function(kinds.MailContent, { Watcher }, { watching.Kind(mail.MailContent) })
 
@@ -45,12 +43,15 @@ function kinds.Mail(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, mail.Mail)
-		return "Mail { " .. "sender = " .. watching.optional(kinds.Person(watcher)).describe(value.sender) .. ", recipients = " .. watching.list(kinds.Person(watcher)).describe(value.recipients) .. ", copy_recipients = " .. watching.list(kinds.Person(watcher)).describe(value.copy_recipients) .. ", subject = " .. watching.text.describe(value.subject) .. ", message_id = " .. watching.text.describe(value.message_id) .. ", arrived_at_unix_seconds = " .. watching.number.describe(value.arrived_at_unix_seconds) .. ", is_read = " .. watching.boolean.describe(value.is_read) .. " }"
+		return "Mail { sender = " .. watching.optional(kinds.Person(watcher)).describe(value.sender) .. ", recipients = " .. watching.list(kinds.Person(watcher)).describe(value.recipients) .. ", copy_recipients = " .. watching.list(kinds.Person(watcher)).describe(value.copy_recipients) .. ", subject = " .. watching.text(watcher, "Mail.subject").describe(value.subject) .. ", message_id = " .. watching.text(watcher, "Mail.message_id").describe(value.message_id) .. ", arrived_at_unix_seconds = " .. watching.number.describe(value.arrived_at_unix_seconds) .. ", is_read = " .. watching.boolean.describe(value.is_read) .. " }"
 	end
-	return { describe = describe, wrap = function(value)
+	return { describe = describe, unwrap = function(value)
+		--: is(value, mail.Mail)
+		return Mail_originals[value] or value
+	end, wrap = function(value)
 		--: is(value, mail.Mail)
 		local function on() return describe(value) end
-		return {
+		local wrapped = {
 			sender = value.sender,
 			recipients = value.recipients,
 			copy_recipients = value.copy_recipients,
@@ -62,7 +63,9 @@ function kinds.Mail(watcher)
 			mark_as_read = watching.called(watcher, on, "mark_as_read", value.mark_as_read, kinds.Mail(watcher)),
 			mark_as_unread = watching.called(watcher, on, "mark_as_unread", value.mark_as_unread, kinds.Mail(watcher)),
 			remove = watching.called(watcher, on, "remove", value.remove, watching.nothing),
-		}
+		} --: is(wrapped, mail.Mail)
+		Mail_originals[wrapped] = value
+		return wrapped
 	end }
 end
 --: is_function(kinds.Mail, { Watcher }, { watching.Kind(mail.Mail) })
@@ -72,13 +75,18 @@ function kinds.Mailbox(watcher)
 	local function describe()
 		return "Mailbox"
 	end
-	return { describe = describe, wrap = function(value)
+	return { describe = describe, unwrap = function(value)
+		--: is(value, mail.Mailbox)
+		return Mailbox_originals[value] or value
+	end, wrap = function(value)
 		--: is(value, mail.Mailbox)
 		local function on() return describe() end
-		return {
+		local wrapped = {
 			list_mails = watching.called(watcher, on, "list_mails", value.list_mails, watching.part(watcher, on, "list_mails's list_more", kinds.Mail(watcher))),
 			follow_new_mails = watching.following(watcher, on, "follow_new_mails", value.follow_new_mails, kinds.Mail(watcher)),
-		}
+		} --: is(wrapped, mail.Mailbox)
+		Mailbox_originals[wrapped] = value
+		return wrapped
 	end }
 end
 --: is_function(kinds.Mailbox, { Watcher }, { watching.Kind(mail.Mailbox) })
@@ -87,11 +95,13 @@ function kinds.NewMail(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, mail.NewMail)
-		return "NewMail { " .. "recipients = " .. watching.list(kinds.Person(watcher)).describe(value.recipients) .. ", copy_recipients = " .. watching.list(kinds.Person(watcher)).describe(value.copy_recipients) .. ", hidden_recipients = " .. watching.list(kinds.Person(watcher)).describe(value.hidden_recipients) .. ", subject = " .. watching.text.describe(value.subject) .. ", text = " .. watching.text.describe(value.text) .. ", attachments = " .. watching.list(kinds.Attachment(watcher)).describe(value.attachments) .. ", replies_to = " .. watching.optional(kinds.Mail(watcher)).describe(value.replies_to) .. " }"
+		return "NewMail { recipients = " .. watching.list(kinds.Person(watcher)).describe(value.recipients) .. ", copy_recipients = " .. watching.list(kinds.Person(watcher)).describe(value.copy_recipients) .. ", hidden_recipients = " .. watching.list(kinds.Person(watcher)).describe(value.hidden_recipients) .. ", subject = " .. watching.text(watcher, "NewMail.subject").describe(value.subject) .. ", text = " .. watching.text(watcher, "NewMail.text").describe(value.text) .. ", attachments = " .. watching.list(kinds.Attachment(watcher)).describe(value.attachments) .. ", replies_to = " .. watching.optional(kinds.Mail(watcher)).describe(value.replies_to) .. " }"
 	end
-	return { describe = describe, wrap = function(value)
+	return { describe = describe, unwrap = function(value)
 		--: is(value, mail.NewMail)
-		local function on() return describe(value) end
+		return { recipients = value.recipients, copy_recipients = value.copy_recipients, hidden_recipients = value.hidden_recipients, subject = value.subject, text = value.text, attachments = value.attachments, replies_to = watching.optional(kinds.Mail(watcher)).unwrap(value.replies_to) }
+	end, wrap = function(value)
+		--: is(value, mail.NewMail)
 		return {
 			recipients = value.recipients,
 			copy_recipients = value.copy_recipients,
@@ -109,11 +119,9 @@ function kinds.Unreached(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, mail.Unreached)
-		return "Unreached { " .. "person = " .. kinds.Person(watcher).describe(value.person) .. ", why = " .. watching.text.describe(value.why) .. " }"
+		return "Unreached { person = " .. kinds.Person(watcher).describe(value.person) .. ", why = " .. watching.text(watcher, "Unreached.why").describe(value.why) .. " }"
 	end
-	return { describe = describe, wrap = function(value)
-		return value
-	end }
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
 end
 --: is_function(kinds.Unreached, { Watcher }, { watching.Kind(mail.Unreached) })
 
@@ -121,11 +129,9 @@ function kinds.SentMail(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, mail.SentMail)
-		return "SentMail { " .. "not_sent_to = " .. watching.list(kinds.Unreached(watcher)).describe(value.not_sent_to) .. " }"
+		return "SentMail { not_sent_to = " .. watching.list(kinds.Unreached(watcher)).describe(value.not_sent_to) .. " }"
 	end
-	return { describe = describe, wrap = function(value)
-		return value
-	end }
+	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
 end
 --: is_function(kinds.SentMail, { Watcher }, { watching.Kind(mail.SentMail) })
 
@@ -134,12 +140,17 @@ function kinds.MailSender(watcher)
 	local function describe()
 		return "MailSender"
 	end
-	return { describe = describe, wrap = function(value)
+	return { describe = describe, unwrap = function(value)
+		--: is(value, mail.MailSender)
+		return MailSender_originals[value] or value
+	end, wrap = function(value)
 		--: is(value, mail.MailSender)
 		local function on() return describe() end
-		return {
+		local wrapped = {
 			send_mail = watching.called_with(watcher, on, "send_mail", value.send_mail, kinds.NewMail(watcher), kinds.SentMail(watcher)),
-		}
+		} --: is(wrapped, mail.MailSender)
+		MailSender_originals[wrapped] = value
+		return wrapped
 	end }
 end
 --: is_function(kinds.MailSender, { Watcher }, { watching.Kind(mail.MailSender) })
