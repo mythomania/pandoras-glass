@@ -350,11 +350,25 @@ make a frame depend on what is seen; each primitive has its box for that, and it
 
 ## In which order
 
-1. **The reader and the `Scene`,** with models written by hand or generated. Nothing of the app is touched. *Built.* It doesn't run in a locked
-   process yet: `gltf.read` takes a source that gives ranges of the file, which a descriptor or a string can be.
+1. **The reader and the `Scene`.** *Built.* The description is read in a locked process (`lua/model/work.lua`, asked by `lua/model/reading.lua`),
+   which hands the Scene over as numbers and bytes in a fixed order (`lua/model/flat.lua`); the app's side checks every one of them again. The
+   process ends when it has answered: the file's bytes are read by the app from its own open file, copied, and only then checked.
 2. **The step "solid",** into memory. *Built and measured* (above); Khronos' validation layers, with synchronization, were silent on lavapipe.
-3. **The drawer and the Way:** `lua/model/on_card.lua`, a card process for models, opening, turning, zoom, cameras, messages for what is missing, small previews,
-   settings. Tried in a private compositor.
+3. **The drawer and the Way.** *Built, up to a model that opens in a window and is turned, moved and zoomed;* tried in a private compositor on
+   lavapipe with a model written by a script and one exported by Godot. What there is:
+   - `lua/model/drawing.lua` says what a drawer is; `lua/model/card_drawer.lua` is the one for the card, with `lua/model/on_card.lua` (the
+     records) and `lua/model/card_writer.lua` (its orders). `lua/model/camera.lua` has the view.
+   - `lua/linux/models.lua` starts the reader and a card process that is only for models, on the card that the setting for windows names, and
+     with "none" on the driver that calculates on the processor.
+   - `lua/everything/ways/model.lua` is the Way. Its drags are bindings: "turn view" on `content:drag`, "pan view" on `content:shift+drag` and
+     `content:middle+drag` (`Around.drag_of`). Reset view, the turns by keys and the file's cameras are actions and a chooser like any other.
+
+   Not there yet: small previews; settings of its own (light, limits); orthographic cameras; the size of textures isn't limited; a message
+   while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
+   - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
+   - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;
+   - a file beside a `.gltf` is read in one piece, during which the window waits;
+   - the reader's process needs about 35 times the description's size in memory: 512 MiB are enough for about 13 MB of JSON.
 4. Then materials (step 2 of "Light and materials"), then animations and skins.
 
 ## Open

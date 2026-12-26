@@ -38,8 +38,8 @@ void main() {
 		result = vec4(0.0);
 		return;
 	}
-	// Clip space has y downwards, so what Vulkan takes for the back is the front, unless the matrix mirrors.
-	bool is_front = gl_FrontFacing == (records[draw + DRAW_TURNED] != 0u);
+	// A matrix that mirrors turns each triangle around.
+	bool is_front = gl_FrontFacing != (records[draw + DRAW_TURNED] != 0u);
 	if (!is_front && records[draw + DRAW_SIDES] != 2u) discard;
 
 	vec4 base = vec4(real(DRAW_BASE), real(DRAW_BASE_G), real(DRAW_BASE_B), real(DRAW_BASE_A)) * color;

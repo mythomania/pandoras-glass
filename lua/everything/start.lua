@@ -261,7 +261,7 @@ local function write_look(bytes)
 end
 local card_ids = {}
 for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then card_ids[#card_ids + 1] = card.id end end
-look = require("everything.look").new({ first = shipped.look, cards = card_ids, ids = { "folder", "picture", "film", "data", "text", "unknown" }, problem = function()
+look = require("everything.look").new({ first = shipped.look, cards = card_ids, ids = { "folder", "picture", "film", "model", "data", "text", "unknown" }, problem = function()
 	local _, why = look_target()
 	return why
 end, usual_font = function(is_code)
@@ -478,6 +478,27 @@ end
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
 local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake })
 local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, font_families)
+-- A file that a model names: only below the folder of the model's file, also where links lead.
+local function model_path_beside(path, names)
+	local folder = path:match("^(.*)/[^/]*$") or ""
+	local real_folder, real = sys.files.realpath(folder == "" and "/" or folder), sys.files.realpath(folder .. "/" .. table.concat(names, "/"))
+	if not real_folder or not real or real:sub(1, #real_folder + 1) ~= (real_folder == "/" and "/" or real_folder .. "/") then return nil end
+	return real
+end
+local function model_beside(path, names, into, done)
+	local real = model_path_beside(path, names)
+	if not real then return done("it isn't in the model's folder") end
+	local file = sys.files.open(real)
+	if not file then return done("it can't be opened") end
+	local got = file:fill(into)
+	file:close()
+	done(got ~= into:size() and "it's shorter than the model says" or nil)
+end
+local model_card, read_model = sys.model_card, sys.read_model
+local model_way = model_card and read_model and require("everything.ways.model")({ memory = sys.memory, now_ms = sys.now_ms, path_of = on_disk.path_of,
+	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
+	picture = function(from, done) sys.read_picture(from, {}, done) end,
+	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms, most_bytes = 2 ^ 28 }) })
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -493,6 +514,8 @@ local ways = {
 	require("everything.ways.text")(coloring, nil, require("everything.text_place")),
 	require("everything.ways.unknown")(),
 }
+-- Before the Way for tables and data, which would show a .gltf as JSON.
+if model_way then table.insert(ways, 4, model_way) end
 
 -- Sharing with other devices ---------------------------------------------------------------------------
 --

@@ -179,6 +179,12 @@ M.people = {
 	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
 	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
 	usual_speed = { label = "Normal speed", words = "playback rate reset 1", is_here = true },
+	reset_view = { label = "Reset view", words = "model camera home frame all fit", is_here = true },
+	camera = { label = "Camera", words = "model view viewpoint", is_here = true },
+	turn_left = { label = "Turn left", words = "model rotate orbit", is_here = true },
+	turn_right = { label = "Turn right", words = "model rotate orbit", is_here = true },
+	turn_up = { label = "Turn up", words = "model rotate orbit", is_here = true },
+	turn_down = { label = "Turn down", words = "model rotate orbit", is_here = true },
 	sound_track = { label = "Audio track", words = "language sound dub", is_here = true },
 	next_sound_track = { label = "Next audio track", words = "language sound dub", is_here = true },
 	subtitles = { label = "Subtitles", words = "captions language text", is_here = true },
@@ -340,6 +346,14 @@ M.bindings = {
 	{ id = "usual_speed", scope = "thing", keys = { "backspace" } },
 	{ id = "next_sound_track", scope = "thing", keys = { "b" } },
 	{ id = "next_subtitles", scope = "thing", keys = { "v" } },
+	{ id = "turn_left", scope = "thing", keys = { "left" } },
+	{ id = "turn_right", scope = "thing", keys = { "right" } },
+	{ id = "turn_up", scope = "thing", keys = { "up" } },
+	{ id = "turn_down", scope = "thing", keys = { "down" } },
+	{ id = "reset_view", scope = "thing", keys = { "home" } },
+	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
+	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
+	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
 	{ id = "menu 1", scope = "menu", keys = { "up" } },
 	{ id = "menu 3", scope = "menu", keys = { "right" } },
 	{ id = "menu 5", scope = "menu", keys = { "down" } },
@@ -366,12 +380,13 @@ M.slots = {
 	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
 	film = { "copy_path", "rename", "mute", "close", "play_pause", "remove", "undo", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "show_metadata", "find" },
+	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 
 -- What stands beside a window, and where: "top_left", "top_right", "bottom_left", "bottom_end" (the right end of the bottom) or "bottom" (directly below the window and as wide; what is at the other two is then below that). Those with the same side stand next to each other, in this order. "name" is also where something is said or typed.
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
-M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "tools", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "changes", side = "bottom_left" } }
+M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "tools", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "changes", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
@@ -403,7 +418,7 @@ dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 
 picture.behind = "nothing"
 -- In a folder, a click on empty space ends the selection, and things are dropped there.
 all.through, picture.through = false, true
-M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture, film = picture }, things = {} }
+M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture, film = picture, model = picture }, things = {} }
 --: is(M.look, looks.Layers)
 
 -- The clipboard settings, as they are written into clipboard.json when the user opens them (clipboard.rules says what can be in it). The first rule that matches a copy counts.

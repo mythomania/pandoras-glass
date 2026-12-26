@@ -16,9 +16,9 @@ start	VkAttachmentDescription-flags-11775
 start	VkAttachmentDescription-flags-11776
 start	VkAttachmentDescription-flags-11777
 registry	VkAttachmentDescription-flags-parameter
-constant	VkAttachmentDescription-format-03280
+start	VkAttachmentDescription-format-03280
 start	VkAttachmentDescription-format-03281
-constant	VkAttachmentDescription-format-03282
+start	VkAttachmentDescription-format-03282
 start	VkAttachmentDescription-format-03283
 constant	VkAttachmentDescription-format-03286
 constant	VkAttachmentDescription-format-03287
@@ -49,7 +49,7 @@ constant	VkAttachmentDescription-synchronization2-06908
 constant	VkAttachmentDescription-synchronization2-06909
 constant	VkAttachmentReference-attachmentFeedbackLoopLayout-07311
 constant	VkAttachmentReference-dynamicRenderingLocalRead-09546
-constant	VkAttachmentReference-layout-03077
+start	VkAttachmentReference-layout-03077
 registry	VkAttachmentReference-layout-parameter
 constant	VkAttachmentReference-separateDepthStencilLayouts-03313
 constant	VkAttachmentReference-synchronization2-06910
@@ -934,7 +934,7 @@ constant	VkImageMemoryBarrier-image-03319
 constant	VkImageMemoryBarrier-image-03320
 same	VkImageMemoryBarrier-image-09117
 same	VkImageMemoryBarrier-image-09118
-constant	VkImageMemoryBarrier-image-09241
+same	VkImageMemoryBarrier-image-09241
 same	VkImageMemoryBarrier-image-09242
 same	VkImageMemoryBarrier-image-10749
 constant	VkImageMemoryBarrier-image-10750
@@ -1025,7 +1025,7 @@ constant	VkImageViewCreateInfo-image-02401
 constant	VkImageViewCreateInfo-image-02571
 constant	VkImageViewCreateInfo-image-02724
 constant	VkImageViewCreateInfo-image-03569
-constant	VkImageViewCreateInfo-image-04441
+same	VkImageViewCreateInfo-image-04441
 constant	VkImageViewCreateInfo-image-04817
 constant	VkImageViewCreateInfo-image-04818
 constant	VkImageViewCreateInfo-image-04970
@@ -1564,7 +1564,7 @@ constant	VkSubmitInfo-variableSampleLocations-06017
 constant	VkSubpassDescription-None-09431
 start	VkSubpassDescription-attachment-00853
 constant	VkSubpassDescription-attachment-06912
-constant	VkSubpassDescription-attachment-06913
+start	VkSubpassDescription-attachment-06913
 constant	VkSubpassDescription-attachment-06914
 start	VkSubpassDescription-attachment-06915
 constant	VkSubpassDescription-attachment-06916
@@ -1768,11 +1768,11 @@ constant	vkCmdBeginRenderPass-dstStageMask-06452
 constant	vkCmdBeginRenderPass-framebuffer-02532
 constant	vkCmdBeginRenderPass-framebuffer-09045
 same	vkCmdBeginRenderPass-initialLayout-00895
-constant	vkCmdBeginRenderPass-initialLayout-00897
-constant	vkCmdBeginRenderPass-initialLayout-00898
-constant	vkCmdBeginRenderPass-initialLayout-00899
+same	vkCmdBeginRenderPass-initialLayout-00897
+same	vkCmdBeginRenderPass-initialLayout-00898
+same	vkCmdBeginRenderPass-initialLayout-00899
 derived	vkCmdBeginRenderPass-initialLayout-00900
-constant	vkCmdBeginRenderPass-initialLayout-01758
+same	vkCmdBeginRenderPass-initialLayout-01758
 constant	vkCmdBeginRenderPass-initialLayout-02842
 constant	vkCmdBeginRenderPass-initialLayout-07000
 constant	vkCmdBeginRenderPass-initialLayout-07001
@@ -2200,7 +2200,7 @@ constant	vkCmdDraw-None-10678
 constant	vkCmdDraw-None-10679
 constant	vkCmdDraw-None-10772
 compared	vkCmdDraw-None-10795
-constant	vkCmdDraw-None-10796
+compared	vkCmdDraw-None-10796
 constant	vkCmdDraw-None-10797
 constant	vkCmdDraw-None-10862
 constant	vkCmdDraw-None-10864
@@ -2240,7 +2240,7 @@ constant	vkCmdDraw-None-11866
 constant	vkCmdDraw-None-11868
 constant	vkCmdDraw-None-11869
 compared	vkCmdDraw-None-12338
-constant	vkCmdDraw-None-12339
+compared	vkCmdDraw-None-12339
 constant	vkCmdDraw-None-12340
 constant	vkCmdDraw-None-12472
 constant	vkCmdDraw-None-13118

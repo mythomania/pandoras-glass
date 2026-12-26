@@ -537,6 +537,8 @@ return function(vk, memory, shaders)
 	local function readable(order, picture)
 		--: is(order, Order)
 		--: is(picture, Picture)
+		-- Its image can only be an attachment, and is one while triangles are drawn.
+		if picture.kind == "depth" then error("a picture of depths can only be drawn into by triangles", 4) end
 		if picture.is_exported then error("a picture for others can only be filled", 4) end
 		if not picture.is_whole and not order.whole[picture] then error("nothing is in this picture yet", 4) end
 	end
@@ -623,6 +625,7 @@ return function(vk, memory, shaders)
 		--: is(step, Upload)
 		local into, regions, all = step.into, {}, false
 		--: is(regions, List(vulkan.VkBufferImageCopy))
+		if into.kind == "depth" then error("a picture of depths can only be drawn into by triangles", 3) end
 		if #step.parts == 0 then return nil end
 		for index, part in ipairs(step.parts) do
 			all = within(into, part.x, part.y, part.w, part.h) or all
