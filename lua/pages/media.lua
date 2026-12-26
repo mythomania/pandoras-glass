@@ -8,8 +8,8 @@ local values = require("pages.values")
 local M = {}
 
 --: local Word = css.Word
--- Where a page is shown. w, h: of what is seen at once, in CSS pixels. density: device pixels in one of them. text_px: how large the person wants text.
---: Setting = { w = Number, h = Number, screen_w = Number, screen_h = Number, density = Number, is_dark = Boolean, text_px = Number }
+-- Where a page is shown. zero: how wide "0" is in a font of these families, in heights of the text. w, h: of what is seen at once, in CSS pixels. density: device pixels in one of them. text_px: how large the person wants text.
+--: Setting = { w = Number, h = Number, screen_w = Number, screen_h = Number, density = Number, is_dark = Boolean, text_px = Number, zero = Function({ List(String) }, { Number }) }
 --: Answer = OneOf("yes", "no", "maybe")
 
 local function opposite(answer)

@@ -12,8 +12,11 @@ local M = {}
 --: local Element = tree.Element
 
 M.SHEET = [[
-html, body, address, blockquote, center, dialog, div, figure, figcaption, footer, form, header, hr, legend, listing, main, p, plaintext, pre, search, xmp, article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section,
-	dir, dd, dl, dt, menu, ol, ul, fieldset, details, summary, optgroup, option { display: block }
+html, body { display: block }
+address, blockquote, center, dialog, div, figure, figcaption, footer, form, header, hr, legend, listing, main, p, plaintext, pre, search, xmp, article, aside, h1, h2, h3, h4, h5, h6, hgroup, nav, section,
+	dir, dd, dl, dt, menu, ol, ul, fieldset, optgroup, option { display: block; unicode-bidi: isolate }
+:where(summary) { display: block; unicode-bidi: isolate }
+details { display: block }
 area, base, basefont, datalist, head, link, meta, noembed, noframes, param, rp, script, style, template, title, [hidden], dialog:not([open]) { display: none }
 body { margin: 8px }
 blockquote, figure, listing, p, plaintext, pre, xmp, dl, dir, menu, ol, ul { margin-top: 1em; margin-bottom: 1em }
@@ -50,25 +53,26 @@ h5 { margin-top: 1.67em; margin-bottom: 1.67em; font-size: 0.83em; font-weight: 
 h6 { margin-top: 2.33em; margin-bottom: 2.33em; font-size: 0.67em; font-weight: bold }
 dd { margin-inline-start: 40px }
 dir, menu, ol, ul { padding-inline-start: 40px }
-:is(dir, menu, ol, ul) :is(dir, menu, ol, ul) { margin-top: 0; margin-bottom: 0 }
-li { display: list-item }
+:is(dir, dl, menu, ol, ul) :is(dir, dl, menu, ol, ul) { margin-top: 0; margin-bottom: 0 }
+li { display: list-item; unicode-bidi: isolate }
 dir, menu, ul { list-style-type: disc }
 ol { list-style-type: decimal }
 :is(dir, menu, ol, ul) :is(dir, menu, ul) { list-style-type: circle }
 :is(dir, menu, ol, ul) :is(dir, menu, ol, ul) :is(dir, menu, ul) { list-style-type: square }
 table { display: table; box-sizing: border-box; border-spacing: 2px; border-collapse: separate; text-indent: 0 }
 caption { display: table-caption; text-align: -webkit-center }
-colgroup, colgroup[hidden] { display: table-column-group }
-col, col[hidden] { display: table-column }
-thead, thead[hidden] { display: table-header-group }
-tbody, tbody[hidden] { display: table-row-group }
-tfoot, tfoot[hidden] { display: table-footer-group }
-tr, tr[hidden] { display: table-row }
+colgroup { display: table-column-group }
+col { display: table-column }
+thead { display: table-header-group }
+tbody { display: table-row-group }
+tfoot { display: table-footer-group }
+tr { display: table-row }
 td, th { display: table-cell; padding: 1px }
 th { font-weight: bold; text-align: -internal-center }
 thead, tbody, tfoot, table > tr { vertical-align: middle }
-tr, td, th { vertical-align: inherit; border-color: inherit }
-table, thead, tbody, tfoot { border-color: gray }
+tr, td, th { vertical-align: inherit }
+thead, tbody, tfoot, tr { border-color: inherit }
+table, caption, colgroup, col, thead, tbody, tfoot, tr, td, th { unicode-bidi: isolate }
 input, select, button, textarea { display: inline-block; text-indent: 0; letter-spacing: normal; word-spacing: normal }
 input[type=checkbox], input[type=radio] { margin: 3px 3px 3px 4px; padding: 0; width: 13px; height: 13px; box-sizing: border-box }
 input[type=radio] { margin: 3px 3px 0 5px }
@@ -77,14 +81,17 @@ hr { color: gray; border-style: inset; border-width: 1px; margin: 0.5em auto; ov
 fieldset { margin-inline: 2px; border: 2px groove; padding: 0.35em 0.75em 0.625em }
 legend { padding-inline: 2px }
 img { overflow: clip }
-summary { display: list-item; list-style: disclosure-closed inside }
-details[open] > summary { list-style-type: disclosure-open }
+:where(details > summary:first-of-type) { display: list-item; list-style: disclosure-closed inside }
+details[open] > summary:first-of-type { list-style-type: disclosure-open }
 iframe { border: 2px inset }
 video { object-fit: contain }
 ]]
 
 M.QUIRKS = [[
-table { font-weight: normal; font-style: normal; font-size: medium; line-height: normal; white-space: normal; text-align: start }
+table { color: -internal-quirk-inherit; font-weight: normal; font-style: normal; font-size: medium; line-height: normal; white-space: normal; text-align: start }
+li { list-style-position: inside }
+li :is(dir, menu, ol, ul) { list-style-position: outside }
+:is(dir, menu, ol, ul) :is(dir, menu, ol, ul, li) { list-style-position: unset }
 ]]
 
 -- "rules for parsing dimension values" and "nonzero dimension values": digits, then what isn't one ends it.
@@ -194,7 +201,7 @@ function M.hints(element)
 			local width = pixels(own.border) or "1px"
 			if width:find("[1-9]") then
 				put("border-width", width)
-				put("border-style", "outset")
+				put("border-style", own.bordercolor and "solid" or "outset")
 			end
 		end
 	elseif name == "td" or name == "th" or name == "tr" or name == "thead" or name == "tbody" or name == "tfoot" then
@@ -211,7 +218,7 @@ function M.hints(element)
 				local border = around.attributes.border
 				if border and (pixels(border) or "1px"):find("[1-9]") then
 					put("border-width", "1px")
-					put("border-style", "inset")
+					put("border-style", around.attributes.bordercolor and "solid" or "inset")
 					put("border-color", color(around.attributes.bordercolor))
 				end
 			end
@@ -220,7 +227,8 @@ function M.hints(element)
 	elseif name == "caption" then
 		if align == "bottom" then put("caption-side", "bottom") elseif align == "top" then put("caption-side", "top") else put("text-align", align and BLOCK_ALIGN[align]) end
 	elseif name == "div" or name == "p" or name == "h1" or name == "h2" or name == "h3" or name == "h4" or name == "h5" or name == "h6" then
-		put("text-align", align and BLOCK_ALIGN[align])
+		-- What is in a heading isn't moved with it.
+		if name == "div" or name == "p" then put("text-align", align and BLOCK_ALIGN[align]) elseif align and BLOCK_ALIGN[align] then put("text-align", align == "middle" and "center" or align) end
 	elseif name == "img" or name == "iframe" or name == "embed" or name == "object" or name == "video" or name == "canvas" or name == "input" and own.type == "image" then
 		put("width", length(own.width, false))
 		put("height", length(own.height, false))
@@ -228,7 +236,9 @@ function M.hints(element)
 			local x, y = length(own.hspace, false), length(own.vspace, false)
 			for _, side in ipairs({ "left", "right" }) do put("margin-" .. side, x) end
 			for _, side in ipairs({ "top", "bottom" }) do put("margin-" .. side, y) end
-			if align == "left" or align == "right" then put("float", align)
+			if align == "left" or align == "right" then 
+				put("float", align)
+				put("vertical-align", "top")
 			elseif align == "top" then put("vertical-align", "top")
 			elseif align == "middle" or align == "center" or align == "absmiddle" or align == "abscenter" then put("vertical-align", "middle")
 			elseif align == "texttop" then put("vertical-align", "text-top")
@@ -240,14 +250,15 @@ function M.hints(element)
 			end
 		end
 	elseif name == "hr" then
-		if align == "left" then put("margin-left", "0") elseif align == "right" then put("margin-right", "0") end
+		if align == "left" then put("margin", "0.5em auto 0.5em 0") elseif align == "right" then put("margin", "0.5em 0 0.5em auto") elseif align == "center" then put("margin-inline", "auto") end
 		put("width", length(own.width, false))
-		put("color", color(own.color))
+		local line = color(own.color) or own.noshade and "#808080" or nil
+		put("border-color", line)
+		put("background-color", line)
 		if own.color or own.noshade then put("border-style", "solid") end
 		local size = tonumber(((own.size or ""):match("^%s*(%d+)")))
 		if size then
-			if own.color or own.noshade then put("border-width", ("%gpx"):format(size / 2))
-			elseif size <= 1 then put("border-bottom-width", "0") else put("height", ("%dpx"):format(size - 2)) end
+			if size <= 1 then put("border-bottom-width", "0") else put("height", ("%dpx"):format(size - 2)) end
 		end
 	elseif name == "font" then
 		put("color", color(own.color))

@@ -17,7 +17,7 @@ local M = {}
 --: Length = { px = Number, percent = Number }
 -- What a length needs to know: the size of the text, of that of the root and how large what is seen is. zero: how wide "0" is, in heights of the text
 --: Scale = { font = Number, root = Number, w = Number, h = Number, zero = Number }
--- argb: nil: the color of the text, or one of those that go by whether the page is light or dark: "canvas", "canvastext" or "linktext".
+-- argb: nil: the color of the text, or one of those that go by whether the page is light or dark: "canvas", "canvastext" or "linktext"; or "body": that of its text.
 --: Color = { argb = Optional(Number), system = Optional(String) }
 --: Kinds = { percent = Optional(Boolean), negative = Optional(Boolean), number = Optional(Boolean), old = Optional(Boolean) }
 
@@ -271,6 +271,7 @@ function M.color(words)
 	if name == "currentcolor" then return { argb = nil } end
 	if name == "transparent" then return { argb = 0 } end
 	if name == "canvas" or name == "canvastext" or name == "linktext" then return { system = name } end
+	if name == "-internal-quirk-inherit" then return { system = "body" } end
 	if name == "-webkit-link" then return { system = "linktext" } end
 	local argb = NAMED[name]
 	return argb and { argb = argb } or nil

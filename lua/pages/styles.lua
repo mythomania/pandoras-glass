@@ -415,7 +415,7 @@ function M.at(sheets, setting)
 	local root_style = properties.initial(text_px, false)
 	local none = { id = 0, style = root_style, variables = {}, marks = {} }
 	--: is(none, Computed)
-	local root_px = text_px
+	local root_px, body_color = text_px, root_style.color
 
 	-- The rules about an element, or about what is beside it.
 	local function rules_of(element)
@@ -495,8 +495,8 @@ function M.at(sheets, setting)
 	end
 	--: is_function(mark_of, { Prepared, String, Boolean, Optional(String) }, { Mark })
 
-	local function computed(parent, hits)
-		--: is(parent, Computed); is(hits, List(Hit))
+	local function computed(parent, hits, is_table)
+		--: is(parent, Computed); is(hits, List(Hit)); is(is_table, Boolean)
 		table.sort(hits, function(a, b)
 			--: is(a, Hit); is(b, Hit)
 			if a.priority ~= b.priority then return a.priority > b.priority end
@@ -540,7 +540,7 @@ function M.at(sheets, setting)
 			for name, words in pairs(all) do variables[name] = resolved(words, all, 0) end
 		end
 		local style = properties.inherited(parent.style)
-		local making = { style = style, parent = parent.style, root_px = root_px, w = setting.w, h = setting.h, is_dark = setting.is_dark, zero = 0.5, text_px = text_px }
+		local making = { style = style, parent = parent.style, root_px = root_px, w = setting.w, h = setting.h, is_dark = setting.is_dark, zero = setting.zero(parent.style.families), text_px = text_px, body_color = body_color, density = setting.density, is_old = is_loose }
 		--: is(making, properties.Making)
 		-- What each declaration says, once the variables are known.
 		local all_said = {}
@@ -587,7 +587,9 @@ function M.at(sheets, setting)
 		for _, name in ipairs(properties.FIRST) do
 			local set = sets[name]
 			if set then set(making) end
+			if name == "font-size" then properties.settle_size(making) end
 		end
+		making.zero = setting.zero(style.families)
 		for name, set in pairs(sets) do if not properties.is_first(name) then set(making) end end
 		-- What is outside only together with something else.
 		if style.is_positioned and style.is_moved then
@@ -598,9 +600,16 @@ function M.at(sheets, setting)
 			local hit = by["overflow-y"]
 			if hit then note(hit, false, "overflow: auto; height") end
 		end
+		-- Tables only cut what is too much.
+		local shape = style.display
+		if shape == "table" or shape == "table-row" or shape == "table-row-group" or shape == "table-header-group" or shape == "table-footer-group" then
+			if style.overflow_x ~= style.overflow_y or style.overflow_x == "auto" then style.overflow_x, style.overflow_y = "visible", "visible" end
+		end
 		-- CSS Overflow 3: one that is cut in one direction isn't visible in the other.
 		if style.overflow_x ~= "visible" and style.overflow_x ~= "clip" and style.overflow_y == "visible" then style.overflow_y = "auto" end
 		if style.overflow_y ~= "visible" and style.overflow_y ~= "clip" and style.overflow_x == "visible" then style.overflow_x = "auto" end
+		-- A table is moved to the middle; what's in it isn't.
+		if is_table and style.is_centered_inside then style.align, style.is_centered_inside = "start", false end
 		-- Lines through the text go through everything that is in the same flow of it.
 		local display = style.display
 		if display == "inline-block" or display == "inline-table" then style.decorations = {} end
@@ -617,7 +626,7 @@ function M.at(sheets, setting)
 		end
 		return { id = next_id(), style = style, variables = variables, marks = marks }
 	end
-	--: is_function(computed, { Computed, List(Hit) }, { Computed })
+	--: is_function(computed, { Computed, List(Hit), Boolean }, { Computed })
 
 	local hints, attributes = {}, {}
 	--: is(hints, Map(String, List(Prepared))); is(attributes, Map(String, List(Prepared)))
@@ -702,13 +711,14 @@ function M.at(sheets, setting)
 				local key = key_of(around, found, "") .. "\0" .. hint .. "\0" .. own
 				local style = shared[key]
 				if not style then
-					style = computed(around, hits_of(found, "", hint == "" and {} or inline(hints, hint, "HTML", one.from_byte), own == "" and {} or inline(attributes, own, "", one.from_byte)))
+					style = computed(around, hits_of(found, "", hint == "" and {} or inline(hints, hint, "HTML", one.from_byte), own == "" and {} or inline(attributes, own, "", one.from_byte)), one.name == "table")
 					if around == none then
 						root_px = style.style.font_size
-						if style.style.display == "inline" then style.style.display = "block" end
+						if style.style.display == "inline" or style.style.display == "contents" then style.style.display = "block" end
 					end
 					shared[key] = style
 				end
+				if one.name == "body" then body_color = style.style.color end
 				known[one] = style
 				around = style
 			end
@@ -727,7 +737,7 @@ function M.at(sheets, setting)
 		local key = key_of(around, found, which)
 		local made = beside_of[key]
 		if not made then
-			made = computed(around, hits_of(found, which, {}, {}))
+			made = computed(around, hits_of(found, which, {}, {}), false)
 			beside_of[key] = made
 		end
 		return made

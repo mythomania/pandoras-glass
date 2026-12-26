@@ -42,20 +42,6 @@ local function take(names, words)
 	local all = set(words)
 	for name in names:gmatch("%S+") do M.taken[name] = all end
 end
-take([[-moz-box-sizing -webkit-box-sizing box-sizing]],
-	[[border-box content-box]])
-take([[-moz-hyphens hyphens]],
-	[[auto manual none]])
-take([[-moz-margin-end -moz-margin-start -webkit-margin-after -webkit-margin-before -webkit-margin-end -webkit-margin-start bottom inset left margin margin-block margin-block-end
-	margin-block-start margin-bottom margin-inline margin-inline-end margin-inline-start margin-left margin-right margin-top right text-underline-offset top]],
-	[[0 <length> <negative-percent> <negative> <percent> <zero> auto]])
-take([[-moz-padding-end -moz-padding-start -webkit-border-bottom-left-radius -webkit-border-bottom-right-radius -webkit-border-radius -webkit-border-top-left-radius
-	-webkit-border-top-right-radius -webkit-padding-end -webkit-padding-start border-bottom-left-radius border-bottom-right-radius border-radius border-top-left-radius
-	border-top-right-radius padding padding-block padding-block-end padding-block-start padding-bottom padding-inline padding-inline-end padding-inline-start padding-left padding-right
-	padding-top]],
-	[[0 <length> <percent> <zero>]])
-take([[-moz-tab-size tab-size]],
-	[[0 <length> <number> <zero>]])
 take([[-webkit-animation animation]],
 	[[-moz-available -moz-box -moz-center -moz-crisp-edges -moz-default-color -moz-fit-content -moz-inline-box -moz-isolate -moz-left -moz-max-content -moz-min-content -moz-none
 	-moz-pre-wrap -moz-right -webkit-auto -webkit-body -webkit-box -webkit-center -webkit-fill-available -webkit-fit-content -webkit-flex -webkit-inline-box -webkit-inline-flex
@@ -80,12 +66,21 @@ take([[-webkit-animation animation]],
 	view-box visible wavy wrap x-large x-small xx-large xx-small xxx-large yes]])
 take([[-webkit-appearance appearance]],
 	[[auto button checkbox listbox menulist menulist-button meter none progress-bar radio searchfield textarea textfield]])
+take([[-webkit-border-bottom-left-radius -webkit-border-bottom-right-radius -webkit-border-radius -webkit-border-top-left-radius -webkit-border-top-right-radius -webkit-padding-end
+	-webkit-padding-start border-bottom-left-radius border-bottom-right-radius border-radius border-top-left-radius border-top-right-radius padding padding-block padding-block-end
+	padding-block-start padding-bottom padding-inline padding-inline-end padding-inline-start padding-left padding-right padding-top]],
+	[[0 <length> <percent> <zero>]])
 take([[-webkit-box-decoration-break box-decoration-break]],
 	[[clone slice]])
 take([[-webkit-box-shadow -webkit-filter -webkit-transform backdrop-filter background-image border-image-source box-shadow filter list-style-image mask-image rotate text-shadow transform]],
 	[[none]])
+take([[-webkit-box-sizing box-sizing]],
+	[[border-box content-box]])
 take([[-webkit-line-clamp]],
 	[[<number> none]])
+take([[-webkit-margin-after -webkit-margin-before -webkit-margin-end -webkit-margin-start bottom inset left margin margin-block margin-block-end margin-block-start margin-bottom
+	margin-inline margin-inline-end margin-inline-start margin-left margin-right margin-top right text-underline-offset top]],
+	[[0 <length> <negative-percent> <negative> <percent> <zero> auto]])
 take([[-webkit-opacity opacity]],
 	[[0 <negative-number> <negative-percent> <number> <percent> <zero>]])
 take([[-webkit-text-fill-color background-color border-block-end-color border-block-start-color border-bottom-color border-color border-inline-end-color border-inline-start-color
@@ -217,6 +212,8 @@ take([[font-weight]],
 	[[<number> bold bolder lighter normal]])
 take([[hanging-punctuation]],
 	[[]])
+take([[hyphens]],
+	[[auto manual none]])
 take([[image-rendering]],
 	[[-moz-crisp-edges -webkit-optimize-contrast auto crisp-edges pixelated smooth]])
 take([[isolation]],
@@ -250,10 +247,14 @@ take([[perspective]],
 	[[0 <length> <zero> none]])
 take([[position]],
 	[[absolute fixed relative static sticky]])
+take([[quotes]],
+	[[auto none]])
 take([[scale]],
 	[[0 <negative-number> <negative-percent> <number> <percent> <zero> none]])
 take([[shape-outside]],
 	[[border-box content-box margin-box none padding-box]])
+take([[tab-size]],
+	[[0 <length> <number> <zero>]])
 take([[table-layout]],
 	[[auto fixed]])
 take([[text-align]],
