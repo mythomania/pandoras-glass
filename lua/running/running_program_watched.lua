@@ -28,7 +28,7 @@ function kinds.Use(watcher)
 	--: is(watcher, Watcher)
 	local function describe(value)
 		--: is(value, running_program.Use)
-		return "Use { processor_seconds = " .. watching.number.describe(value.processor_seconds) .. ", memory_bytes = " .. watching.number.describe(value.memory_bytes) .. ", read_bytes = " .. watching.optional(watching.number).describe(value.read_bytes) .. ", written_bytes = " .. watching.optional(watching.number).describe(value.written_bytes) .. " }"
+		return "Use { processor_seconds = " .. watching.optional(watching.number).describe(value.processor_seconds) .. ", memory_bytes = " .. watching.number.describe(value.memory_bytes) .. ", read_bytes = " .. watching.optional(watching.number).describe(value.read_bytes) .. ", written_bytes = " .. watching.optional(watching.number).describe(value.written_bytes) .. " }"
 	end
 	return { describe = describe, wrap = function(value) return value end, unwrap = function(value) return value end }
 end

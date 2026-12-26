@@ -1,7 +1,7 @@
 -- A computer that can be put to sleep and turned off: this one, or a virtual one.
 --
 --   Computer:
---     turn_off(told), restart(told): programs are asked to end first. done once it has begun: for this computer there is no later
+--     turn_off(told), restart(told): programs are asked to end first. done once it has begun, for the computer that this runs on, as there is no later. For another one, once it is off, or on again
 --     sleep(told): done once it woke up again. nil if it can't. hibernate(told): the same, but it needs no power meanwhile
 --     Each of these is "not now" if somebody keeps it from that, and why says who
 --     keep_awake(why, told): it doesn't go to sleep, nor turns off, by itself: tells the Hold. nil where that can't be done

@@ -13,14 +13,14 @@
 --       waiting, which is unclear
 --     end_now(told): without asking. What it had not saved is lost
 --     is_same_as(other): whether both are the same one, as two lists have the same ones
---   Use: processor_seconds: of one processor, since it began: the difference of two is what it uses. memory_bytes: now, without what others would have to
+--   Use: processor_seconds: of one processor, since it began: the difference of two is what it uses. nil if nobody knows. memory_bytes: now, without what others would have to
 --     load anyway, as far as that can be told. read_bytes, written_bytes: from and to disks, nil if nobody knows
 local results = require("results")
 
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: State = OneOf("running", "paused", "ended")
---: Use = { processor_seconds = Number, memory_bytes = Number, read_bytes = Optional(Number), written_bytes = Optional(Number) }
+--: Use = { processor_seconds = Optional(Number), memory_bytes = Number, read_bytes = Optional(Number), written_bytes = Optional(Number) }
 --: Pausing = { pause = Function({ results.Told(Nothing) }, { Running }), go_on = Function({ results.Told(Nothing) }, { Running }) }
 --: RunningProgram = { name = String, command = Optional(String), started_at_unix_seconds = Optional(Number), find_state = Function({ results.Told(State) }, { Running }), measure = Function({ results.Told(Use) }, { Running }), pausing = Optional(Pausing), ask_to_end = Function({ results.Told(Nothing) }, { Running }), end_now = Function({ results.Told(Nothing) }, { Running }), is_same_as = Function({ RunningProgram }, { Boolean }) }
 --: RunningPrograms = { list = Function({ results.Told(List(RunningProgram)) }, { Running }) }
