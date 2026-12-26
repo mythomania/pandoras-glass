@@ -1,13 +1,13 @@
--- Controls that belong to what a window shows, but stand beside it, as something at its edge can be had better there, and nothing of it is covered. Where there is no room, as at the edge of the
--- screen, they lie on the edge instead. They come when the pointer is over the thing or somebody asks for them, and stay while it is on the way to them or on them (WCAG 1.4.13).
+-- Controls that are shown next to a window's content, because they're easier to use there and don't cover anything. If there's no space, such as at the edge of the
+-- screen, they are placed over the edge instead. They appear when the pointer is over the content or when requested, and stay while the pointer moves to them or is on them (WCAG 1.4.13).
 --
---   beside.new({ controls, open, told }) -> beside. controls(): which there are now
+--   beside.new({ controls, open, told }) -> beside. controls(): the current ones
 --     open(control, pointer) -> a ui.near for it, or nil
---     told(what, key, x, y): of the pointer on a control: "enter" and "leave"; and on one that is `raw`: "press", then "drag" once it has moved a little and "move" from then on, and at the end "drop", or "click" if it hasn't moved
---   Control: key. side: "top", "right", "bottom", "left", or a corner such as "top_right". at: the box in the window that `side` is meant of, instead of all of it (logical pixels). make: what it is. is_kept: it stays wherever the pointer is
---   beside:over(is_over): whether the pointer is over the thing. beside:hide(): until it comes in again. beside:call(): shows them without a pointer
---   beside:event(e) -> whether it was for one of them. beside:moved(): the window has another size. beside:near(key)
---   beside:run(): opens and closes what is due. show(), is_drawn(), next_ms(), close(): of all of them
+--     told(what, key, x, y): pointer events on a control: "enter" and "leave"; for `raw` controls also "press", then "drag" when it has moved far enough and "move" from then on, and at the end "drop", or "click" if it hasn't been dragged
+--   Control: key. side: "top", "right", "bottom", "left", or a corner such as "top_right". at: the box in the window that `side` refers to, instead of the whole window (logical pixels). make: creates its content. is_kept: it's shown wherever the pointer is
+--   beside:over(is_over): whether the pointer is over the content. beside:hide(): until the pointer enters again. beside:call(): shows the controls without a pointer
+--   beside:event(e) -> whether it was for one of them. beside:moved(): has to be called when the window's size has changed. beside:near(key)
+--   beside:run(): opens and closes controls that are due. show(), is_drawn(), next_ms(), close(): for all of them
 local elements = require("ui.elements")
 local nears = require("ui.near")
 local windows = require("window.window")
@@ -16,7 +16,7 @@ local M = {}
 
 local abs, max, min = math.abs, math.max, math.min
 
--- Until they come and go (ms), so that a pointer that only crosses the window calls none, and that one gets to them. How far the pointer moves until it drags (logical pixels).
+-- Delays in ms before they appear, so that a pointer passing over the window doesn't trigger them, and before they disappear, so that the pointer can reach them. SLOP: how far the pointer has to move to start dragging (logical pixels).
 local COME_MS, GO_MS, SLOP = 180, 500, 4
 
 --: Box = { x = Number, y = Number, w = Number, h = Number }
@@ -84,7 +84,7 @@ local function pointer_of(self, key)
 				pressed.is_dragged = true
 				self.o.told("drag", pressed.key, pressed.x, pressed.y)
 			end
-			-- Whoever was told may have given it to the system.
+			-- The callback may have called let_go.
 			if self.pressed then self.o.told("move", pressed.key, x, y) end
 			return true
 		elseif what == "release" and pressed then
@@ -97,7 +97,7 @@ local function pointer_of(self, key)
 end
 --: is_function(pointer_of, { Beside, String }, { nears.Pointer })
 
--- The system has the pointer from here on.
+-- Has to be called when the system takes over the drag.
 function Beside:let_go() self.pressed, self.on = nil, nil end
 
 function Beside:event(e)

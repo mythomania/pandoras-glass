@@ -1,20 +1,20 @@
--- Whatever holds things that can be found by what is said about them (finding.property), and one search across many of these.
+-- The interface for anything that can be searched by properties (finding.property), and searching several of these at once.
 --
---   Findable(T): find(conditions, told): all of which all conditions hold (property.Condition), in parts, in an order that each has for itself. The losses of a part are what couldn't be looked at, so nobody knows whether
---     it fits
+--   Findable(T): find(conditions, told): everything that matches all conditions (property.Condition), in parts. Each Findable has its own order. The losses of a part are things that couldn't be examined, so it's unknown whether
+--     they match
 --
---   finding.by_looking(list, properties_of) -> a Findable: for what can only list: looks at each. list(told): tells parts
---   finding.by_asking(list, ask) -> the same where what is known of a thing has to be asked for, or some of it is an UnreadText:
+--   finding.by_looking(list, properties_of) -> a Findable for something that can only be listed: checks each thing. list(told): returns parts
+--   finding.by_asking(list, ask) -> the same if the properties have to be requested, or if there are UnreadTexts:
 --     ask(steps, thing, fail, next_): next_(properties, unread or nil)
---     fail(result): "failed": nobody knows whether this one fits, which is a loss. Anything else ends the search
---     It reads an unread text only if whether it fits depends on that alone. If that fails, it's among the losses
---   finding.at_hand(properties_of) -> an `ask` for by_asking, where nothing has to be asked for
---   finding.look(steps, properties, unread, conditions, fail, next_): whether one fits. next_(fits, loss or nil: what couldn't be read)
---   finding.changed(findable, change) -> a Findable of what change(thing) makes of each: so that things of different types become one type, for all
+--     fail(result): "failed" is recorded as a loss for this thing. Anything else ends the search
+--     Unread texts are only read if the result depends on them. If reading fails, that is a loss
+--   finding.at_hand(properties_of) -> an `ask` for by_asking, for properties that are available immediately
+--   finding.look(steps, properties, unread, conditions, fail, next_): checks one thing. next_(whether it matches, loss for a text that couldn't be read, or nil)
+--   finding.changed(findable, change) -> a Findable with change(thing) applied to each result, for example to convert different types to a common one for `all`
 --   finding.all(tools, sources) -> a Findable of Arrivals. sources: { name, findable } each. Arrival.is:
 --       "found": thing, source_name
---       "trouble": result: of this source comes nothing more, and why. The others go on
---     What a source lost has its name before it. A part is told as soon as any source has something. list_more waits for the next, and asks a source for more only once all that it had is told
+--       "trouble": result: this source failed and won't return more. The others continue
+--     Losses are prefixed with the name of the source. A part is returned as soon as any source has results. list_more waits for the next results, and only requests more from a source once all of its previous results have been returned
 local property = require("finding.property")
 local results = require("results")
 
@@ -66,13 +66,13 @@ function M.by_asking(list, ask_for)
 				local some, losses, more, at = {}, {}, part.value.list_more, 0
 				--: is(some, List(T)); is(losses, List(results.Loss))
 				for i, one in ipairs(part.value.losses) do losses[i] = one end
-				-- Each goes on by a tail call, as a part can have any number of things.
+				-- Uses tail calls, because a part can have any number of things.
 				local function next_one()
 					if steps.is_stopped() then return tell({ is = "stopped" }) end
 					at = at + 1
 					local thing = part.value.items[at]
 					if thing == nil then
-						-- A part without anything tells nobody anything.
+						-- Skips empty parts.
 						if #some + #losses == 0 and more then return go_on(steps, more, tell) end
 						return tell(results.part(some, more and function(told_more)
 							local later = results.steps()

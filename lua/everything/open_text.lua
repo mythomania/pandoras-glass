@@ -17,6 +17,7 @@ local json = require("web.json")
 local languages = require("writing.languages")
 local looks = require("ui.looks")
 local results = require("results")
+local pieces = require("text.pieces")
 local text_files = require("everything.text_files")
 local things = require("ui.things")
 local typing = require("ui.typing")
@@ -58,12 +59,17 @@ local function open(around, coloring, join, told)
 		--: is_function(typed, {}, { String })
 		-- given in pieces, which it shares with what is typed as far as possible, so that comparing the two is cheap.
 		local in_file, is_comparing = fields.version(given), false --: is(is_comparing, Boolean)
-		local function now_given(text, content)
-			--: is(text, String); is(content, Optional(fields.Version))
-			given, in_file = text, content or fields.version(text)
-			if is_comparing and field then field:compare(in_file) end
+		-- The colors of an earlier version of the text; nil: it has none.
+		local colors_of = nil --: is(colors_of, Optional(Function({ String }, { Optional(colorers.Colored) })))
+		local function show_difference()
+			if field then field:compare(in_file, nil, colors_of and colors_of(given) or nil) end
 		end
-		--: is_function(now_given, { String, Optional(fields.Version) }, {})
+		local function now_given(text, content)
+			--: is(text, String); is(content, Optional(pieces.Pieces))
+			given, in_file = text, content or fields.version(text)
+			if is_comparing then show_difference() end
+		end
+		--: is_function(now_given, { String, Optional(pieces.Pieces) }, {})
 		local function is_changed() return field ~= nil and not field:is_at(in_file) end
 		--: is_function(is_changed, {}, { Boolean })
 		local function wrong(why)
@@ -194,7 +200,14 @@ local function open(around, coloring, join, told)
 			if was(own.given, on:text()) then on:replace_with(given) else conflict(given, nil) end
 		end
 		local language, outer = languages.of(coloring.languages, around.thing.name, on:text())
-		if language then on:color(coloring.colorer.open(language.name, function() return on:text() end, outer and outer.name)) end
+		if language then
+			local name, around_it = language.name, outer and outer.name
+			on:color(coloring.colorer.open(name, function() return on:text() end, around_it))
+			colors_of = function(text)
+				--: is(text, String)
+				return coloring.colorer.open(name, function() return text end, around_it)
+			end
+		end
 		local is_code = language ~= nil and not PROSE[language.name]
 		if language and is_code then
 			local code = { line = language.line, around = language.around, indent = nil } --: is(code, fields.Code)
@@ -206,7 +219,7 @@ local function open(around, coloring, join, told)
 		local function compare(so)
 			--: is(so, Boolean)
 			is_comparing = so
-			on:compare(so and in_file or nil)
+			if so then show_difference() else on:compare(nil) end
 			-- What has the caret is never folded.
 			if so then on:go_to_change() end
 			noted:wrote("unsaved")
@@ -214,7 +227,7 @@ local function open(around, coloring, join, told)
 		--: is_function(compare, { Boolean }, {})
 		if own.compares == true and is_changed() then
 			is_comparing = true
-			on:compare(in_file)
+			show_difference()
 		end
 		local applied = around.applied
 		if applied then

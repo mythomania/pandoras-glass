@@ -11,6 +11,7 @@ import { sheets } from "../sheets.js";
 /** @import { Item as MarkingItem } from "../ui/marking.js" */
 /** @import { Item, Page, Thing } from "../ui/things.js" */
 /** @import { Sheet } from "../ui/looks.js" */
+/** @import { Seen } from "./seen.js" */
 /** @import { Options, Presentation, Window } from "./presentation.js" */
 
 /** Logical pixels: how far outside a window it's still resized; how far a pointer moves before it is a drag (as in planes.js); the size of new windows. */
@@ -21,6 +22,11 @@ OWN.replaceSync(`
 body { min-height: 100dvh; }
 article[hidden] { display: none !important; }
 article:focus { outline: none; }
+.bar > nav { flex: 1 1 auto; }
+.bar_above { text-decoration: underline color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: .2em; }
+@media (pointer: coarse) {
+	.bar_above, .bar_press { min-height: 44px; min-width: 44px; align-content: center; }
+}
 .desk > article { min-height: 100dvh; align-content: start; }
 .desk.overlaps {
 	position: fixed;
@@ -31,6 +37,7 @@ article:focus { outline: none; }
 		position: absolute;
 		min-height: 0;
 		overflow: auto;
+		backdrop-filter: blur(16px);
 		border: 1px solid var(--edge);
 		border-radius: var(--round);
 		box-shadow: 0 2px 8px rgb(0 0 0 / .25);
@@ -55,8 +62,9 @@ const sheets_with_bar = new WeakMap();
 /**
  * The look of a view, with rules for the bar above it.
  * @param {Sheet} sheet
+ * @param {Seen} seen
  */
-function with_bar(sheet) {
+function with_bar(sheet, seen) {
 	const known = sheets_with_bar.get(sheet);
 	if (known) return known;
 	const press = { across: 0.625, down: 0.375, round: 0.375, when: [{ hovered: true, fill: looks.color("bar_pointed", 0x20808080) }] };
@@ -68,6 +76,10 @@ function with_bar(sheet) {
 		["bar_name", { weight: 600, down: 0.25 }],
 		["bar_line", { size: 0.875, solid: 0.75, down: 0.25 }],
 		["bar_press", press],
+		["bar_field", { across: 0.375, down: 0.25, round: 0.375, line: looks.color("bar_line", seen.colors.line) }],
+		// Over whatever is in the window.
+		["menu", sheet.get("menu") ?? { fill: looks.color("bar_menu", 0xff000000 + seen.colors.fill % 2 ** 24), line: looks.color("bar_line", seen.colors.line), round: 0.375, down: 0.25 }],
+		["item", sheet.get("item") ?? { across: 0.75, down: 0.375, when: [{ active: true, fill: looks.color("bar_active", seen.colors.active) }] }],
 	]));
 	sheets_with_bar.set(sheet, out);
 	return out;
@@ -85,8 +97,8 @@ export function presentation(shared) {
 	const desk = document.createElement("main");
 	desk.className = "desk";
 	document.body.replaceChildren(desk);
-	const stack = stacks.new(innerWidth, innerHeight);
-	/** @type {Map<string, { root: HTMLElement, keep: () => void, was: { y: number, is_shown: boolean } }>} */
+	const stack = new stacks.Stack(innerWidth, innerHeight);
+	/** @type {Map<string, { root: HTMLElement, keep: () => void, moved: () => void, was: { y: number, is_shown: boolean } }>} */
 	const all = new Map();
 	/** What the next window is called, as the interface for all presentations has no word for it. @type {Named | undefined} */
 	let next;
@@ -145,7 +157,7 @@ export function presentation(shared) {
 		}
 		return found;
 	}
-	/** @type {{ pointer: number, x: number, y: number, by: (dx: number, dy: number) => void } | undefined} */
+	/** @type {{ pointer: number, x: number, y: number, by: (dx: number, dy: number) => void, done: () => void } | undefined} */
 	let held;
 	desk.addEventListener("pointerdown", (e) => {
 		const edge = e.button === 0 ? edge_at(e) : undefined;
@@ -153,7 +165,7 @@ export function presentation(shared) {
 		const { id, at, across, down } = edge;
 		activate(id);
 		desk.setPointerCapture(e.pointerId);
-		held = { pointer: e.pointerId, x: e.clientX, y: e.clientY, by: (dx, dy) => stack.resize(id, across < 0 ? at.x + dx : at.x, down < 0 ? at.y + dy : at.y, at.w + across * dx, at.h + down * dy) };
+		held = { pointer: e.pointerId, x: e.clientX, y: e.clientY, by: (dx, dy) => stack.resize(id, across < 0 ? at.x + dx : at.x, down < 0 ? at.y + dy : at.y, at.w + across * dx, at.h + down * dy), done: () => all.get(id)?.moved() };
 	});
 	desk.addEventListener("pointermove", (e) => {
 		if (held?.pointer === e.pointerId) {
@@ -163,7 +175,14 @@ export function presentation(shared) {
 		const edge = edge_at(e), across = edge?.across ?? 0, down = edge?.down ?? 0;
 		desk.style.cursor = !edge ? "" : across && down ? across === down ? "nwse-resize" : "nesw-resize" : across ? "ew-resize" : "ns-resize";
 	});
-	for (const type of /** @type {const} */ (["pointerup", "pointercancel"])) desk.addEventListener(type, () => held = undefined);
+	for (const type of /** @type {const} */ (["pointerup", "pointercancel"])) desk.addEventListener(type, (e) => {
+		if (held && type === "pointerup") {
+			held.by(e.clientX - held.x, e.clientY - held.y);
+			place();
+		}
+		held?.done();
+		held = undefined;
+	});
 
 	/**
 	 * @param {Options} options
@@ -191,7 +210,7 @@ export function presentation(shared) {
 
 		/** @returns {Page} */
 		function page() {
-			const own = options.page(), sheet = with_bar(own.look), rule = (/** @type {string} */ name) => sheet.get(name);
+			const own = options.page(), sheet = with_bar(own.look, options.seen()), rule = (/** @type {string} */ name) => sheet.get(name);
 			/** @type {Thing[]} */
 			const path = [], bar = [];
 			for (const { name, to } of above()) path.push({ kind: "link", key: to, look: rule("bar_above"), text: name, to }, { kind: "text", key: `${to} /`, look: rule("bar_between"), text: "/" });
@@ -201,7 +220,7 @@ export function presentation(shared) {
 					path.push({ kind: "heading", key: "name", look: rule("bar_name"), text: one.label });
 					if (one.lines.length > 0) bar.push({ kind: "text", key: "lines", look: rule("bar_line"), text: one.lines.join("\n") });
 				} else if (one.id === "said") bar.push({ kind: "text", key: "said", look: rule("bar_line"), text: one.label, live: "status" });
-				else if (one.id === "typed" && field) bar.push({ kind: "field", key: "typed", label: one.label, field, done: (how) => done?.(how === "enter" ? field.text() : undefined) });
+				else if (one.id === "typed" && field) bar.push({ kind: "field", key: "typed", look: rule("bar_field"), label: one.label, field, done: (how) => done?.(how === "enter" ? field.text() : undefined) });
 				else if (one.id === "apply") bar.push({ kind: "button", key: "apply", look: rule("bar_press"), text: one.label, press: () => void press("apply:click", false, { on: "apply" }) });
 			}
 			bar.push({
@@ -245,8 +264,19 @@ export function presentation(shared) {
 		for (const one of all.values()) one.keep();
 		const { w, h } = options.first ?? { w: FIRST_W, h: FIRST_H };
 		stack.add(id, w, h);
+		const { place: known } = Object.fromEntries(options.remembered);
+		if (typeof known === "object" && known.is === "object") {
+			const { x, y, is_filling } = Object.fromEntries(known.fields);
+			if (typeof x === "number" && typeof y === "number") stack.move(id, x, y);
+			stack.fill(id, is_filling === true);
+		}
+		/** The person has put it elsewhere. */
+		function moved() {
+			const [one] = stack.find(id);
+			if (one) options.remember("place", { is: "object", fields: new Map(Object.entries({ x: one.x, y: one.y, is_filling: one.is_filling })) });
+		}
 		desk.append(root);
-		const entry = { root, keep: () => {}, was: { y: 0, is_shown: false } };
+		const entry = { root, keep: () => {}, moved, was: { y: 0, is_shown: false } };
 		all.set(id, entry);
 		place();
 		const shown = show({
@@ -277,16 +307,21 @@ export function presentation(shared) {
 			if (e.button !== 0 || stack.is_single() || !(target instanceof Element) || target.closest("a, button, input, menu") || !target.closest("article > header")) return;
 			on_bar = { e, moves: false };
 		}, { signal });
-		root.addEventListener("pointermove", (e) => {
+		// A fast pointer has left the window by the first time that it says so.
+		document.addEventListener("pointermove", (e) => {
 			if (on_bar?.e.pointerId !== e.pointerId || on_bar.moves) return;
 			if (Math.hypot(e.clientX - on_bar.e.clientX, e.clientY - on_bar.e.clientY) < SLOP) return;
 			on_bar.moves = press("handle:drag", false, { ...inside(on_bar.e), on: "handle" });
+			if (!on_bar.moves || !held) return;
+			held.by(e.clientX - held.x, e.clientY - held.y);
+			place();
 		}, { signal });
-		for (const type of /** @type {const} */ (["pointerup", "pointercancel"])) root.addEventListener(type, () => on_bar = undefined, { signal });
+		for (const type of /** @type {const} */ (["pointerup", "pointercancel"])) document.addEventListener(type, () => on_bar = undefined, { capture: true, signal });
 		root.addEventListener("dblclick", ({ target }) => {
 			if (!(target instanceof Element) || target.closest("a, button, input, menu") || !target.closest("article > header")) return;
 			stack.fill(id, !stack.placed(id)?.is_filling);
 			place();
+			moved();
 		}, { signal });
 		// After what has the focus had its turn, as show.js listens first.
 		root.addEventListener("keydown", (e) => {
@@ -303,14 +338,17 @@ export function presentation(shared) {
 			close: () => close(false), forget() {},
 			go_to: () => activate(id), come_forward: () => activate(id),
 			set_title: (title) => root.setAttribute("aria-label", title),
-			size: () => [root.clientWidth, root.clientHeight],
+			size() {
+				const [one] = stack.find(id);
+				return [one?.w ?? 0, one?.h ?? 0];
+			},
 			// The person says how large windows are here, and not what is in them.
 			reshape: (_, cannot) => cannot(),
 			copy(offered) {
 				const type = selections.text_type(new Map(offered.types.map((one) => [one, true])));
 				if (type !== undefined) offered.write(type, (text) => { if (text !== undefined && !copy(text)) shared.log("The browser didn't allow copying."); });
 			},
-			clipboard: () => undefined,
+			clipboard: () => undefined, copied: (hear) => hear(undefined),
 			at(x, y) {
 				const { left, top } = root.getBoundingClientRect(), out = [];
 				for (let node = document.elementFromPoint(left + x, top + y); node && root.contains(node); node = node.parentElement) if (node.id.startsWith(prefix)) out.push(path_of(node.id.slice(prefix.length)));
@@ -337,7 +375,7 @@ export function presentation(shared) {
 				const at = stack.placed(id), from = on_bar?.e;
 				if (!at || !from || at.is_filling) return false;
 				desk.setPointerCapture(from.pointerId);
-				held = { pointer: from.pointerId, x: from.clientX, y: from.clientY, by: (dx, dy) => stack.move(id, at.x + dx, at.y + dy) };
+				held = { pointer: from.pointerId, x: from.clientX, y: from.clientY, by: (dx, dy) => stack.move(id, at.x + dx, at.y + dy), done: moved };
 				return true;
 			},
 			drag: () => false,
@@ -347,7 +385,7 @@ export function presentation(shared) {
 	}
 
 	/** @type {Presentation} */
-	const own = { REMEMBERED: [], open };
+	const own = { REMEMBERED: ["place"], open };
 	return {
 		own, activate, active: () => stack.active(), is_single: () => stack.is_single(),
 		/** Has the next window called that. @param {Named} named */

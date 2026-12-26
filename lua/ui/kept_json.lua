@@ -1,6 +1,6 @@
--- What ui.kept has, as JSON, for a program that keeps it until its next start.
+-- Converts the state in ui.kept to JSON, for programs that save it until the next start.
 --
---   kept_json.write(saved) -> Json. kept_json.read(json) -> what can be read of it, as ui.kept takes it; anything else in it is left out
+--   kept_json.write(saved) -> Json. kept_json.read(json) -> the valid parts of it, for ui.kept; anything else is left out
 local choices = require("ui.choice")
 local edits = require("text.edit")
 local fields = require("ui.field")
@@ -61,7 +61,7 @@ local function write_selections(all)
 	return list(out)
 end
 --: is_function(write_selections, { List(edits.Selection) }, { Json })
--- An edit: [kind, at, [pos, removed, inserted, of the next place, …], [anchor, caret, …] before, the same after]
+-- An edit: [kind, at, [pos, removed, inserted, of the next change, …], [anchor, caret, …] before, the same after]
 local function write_edits(all)
 	--: is(all, List(edits.Edit))
 	local out = {} --: is(out, List(Json))
@@ -92,7 +92,7 @@ local function read_edits(value)
 	for _, one in ipairs(values.items(value)) do
 		local v = values.items(one)
 		if type(v[3]) == "string" then
-			-- As it was written until December 2026, when an edit had one place.
+			-- The format until December 2026, when an edit had a single change.
 			out[#out + 1] = { kind = values.text(v[1]), parts = { { pos = values.number(v[2]), removed = values.text(v[3]), inserted = values.text(v[4]) } },
 				before = { { anchor = values.number(v[5]), caret = values.number(v[6]) } }, after = { { anchor = values.number(v[7]), caret = values.number(v[8]) } }, at = values.number(v[9]) }
 		else
@@ -138,7 +138,7 @@ function M.write(saved)
 end
 --: is_function(M.write, { keeping.Saved }, { Json })
 
--- Each that can be read.
+-- Reads the entries that are valid.
 local function each(value, name, read)
 	--: is(value, Json)
 	--: is(name, String)

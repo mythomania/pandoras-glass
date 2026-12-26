@@ -1,13 +1,13 @@
--- What is so in one window at the moment and can change what a look says: where the pointer is, where the keys go, how wide it
--- is. ui.tree says it, and whoever describes the UI asks, and is then described again when the answer is another. Get it from
--- ui.kept. Nothing of it is kept for the next start.
+-- The current state of a window that can affect its look: pointer position, focus and
+-- width. ui.tree updates it. Parts that read it are described again when it changes. Get it from
+-- ui.kept. It isn't saved for the next start.
 --
---   state:hovered(name), state:pressed(name): the pointer is over the element of that name, or something in it
---   state:active(name) -> whether the keys go there, and whether they came there by Tab; also for the active item of a view
---   state:holds(name): the keys go there or to something in it
---   state:ask(name): the keys are to go there; state.wanted: until they do
---   state:below(w): whether the window is narrower than that, logical pixels
---   A name is that of ui.tree's nodes: the keys from the outermost element on, with "/" before each.
+--   state:hovered(name), state:pressed(name): whether the pointer is over, or pressing, the element with that name or something in it
+--   state:active(name) -> whether it has the focus, and whether it got it by Tab; also for the active item of a view
+--   state:holds(name): whether it or something in it has the focus
+--   state:ask(name): requests the focus for it; state.wanted: the name until it gets the focus
+--   state:below(w): whether the window is narrower than w logical pixels
+--   Names are those of ui.tree's nodes: the keys from the outermost element on, each with "/" before it.
 local changes = require("things.changes")
 local texts = require("unicode.texts")
 
@@ -33,7 +33,7 @@ function M.new()
 	return setmetatable({ over = over, down = down, asked = asked, w = 0, at = nil, by_key = false, wanted = nil, changes = changes.new() }, State)
 end
 
--- Has the keys go there, if it is there once all is described again.
+-- Requests the focus for an element, which gets it if it exists after the next update.
 function State:ask(name)
 	--: is(name, String)
 	self.wanted = name
@@ -95,7 +95,7 @@ function State:point(over, down)
 	other(self, "down ", was_down, down)
 end
 
--- Tells those around a that aren't around b.
+-- Notifies the ancestors of a that aren't ancestors of b.
 local function moved(self, a, b)
 	--: is(self, State)
 	--: is(a, Optional(String))

@@ -247,7 +247,7 @@ return function(o)
 			end)
 		end
 		look_again()
-		around.follow(folder_at, function() if look_again then look_again() end end)
+		around.follow(folder_at, nil, function() if look_again then look_again() end end)
 	end
 	local own = { id = "folder", shows = "folders.folder.Folder", open = open } --: is(own, way.Way)
 	return own

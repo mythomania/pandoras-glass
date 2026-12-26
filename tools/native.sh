@@ -11,12 +11,14 @@
 #     Built on the other architecture, they are cross-compiled with clang
 #     against an Alpine sysroot that apk installs into the work directory.
 #     Needs: build-base, curl; for a cross build also clang, lld,
-#     llvm. ffmpeg also needs meson, nasm, patch and pkgconf.
+#     llvm. ffmpeg and ffmpeg_small also need meson, nasm, patch and pkgconf.
 #   windows-x86_64: with a cross compiler of MinGW-w64 on any system, whose name
 #     begins with what CROSS says. Only the libraries that Lua uses there: win,
-#     shut, harfbuzz, ffmpeg, rows and tls. They need nothing but what Windows has. ffmpeg needs the same as above.
+#     shut, harfbuzz, ffmpeg, rows and tls. They need nothing but what Windows has.
+#     ffmpeg needs the same as above. ffmpeg_small can be built, too, but isn't used
+#     there yet.
 #
-# JOBS: how many programs make starts at once, for ffmpeg.
+# JOBS: how many programs make starts at once, for ffmpeg and ffmpeg_small.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -33,7 +35,7 @@ target=${1:-$host}
 [ $# -gt 0 ] && shift
 case "$target" in
 	windows-*) all="win shut harfbuzz ffmpeg rows tls" ;;
-	*) all="zlib harfbuzz box2d box3d ffmpeg rows tls colors languages" ;;
+	*) all="zlib harfbuzz box2d box3d ffmpeg ffmpeg_small rows tls colors languages" ;;
 esac
 libs=${*:-$all}
 
@@ -138,69 +140,122 @@ build_box3d() {
 	build_box box3d 3
 }
 
-# FFmpeg with dav1d and zlib in it, as one library: its own ones need each other, and only the public functions of all of
-# them are exported. What reads and decodes is all there, but no devices, network, or anything that writes, and it can open
-# nothing by a name: descriptor 0 is the only file for it (fd_open in libavformat/file.c). Of the filters, only the
-# calculation of bwdif is there, for comb.c. ffmpeg.patch says itself what it changes. Without --enable-gpl and
-# --enable-nonfree, so the LGPL applies.
-build_ffmpeg() {
-	arch=${target#*-} system=${target%%-*}
+# FFmpeg with dav1d and zlib in it, as one library: its own ones need each other, and only public functions of all of them
+# are exported. It has no devices, no network and nothing that writes, and it can open nothing by a name: descriptor 0 is the
+# only file for it (fd_open in libavformat/file.c). Of the filters, only the calculation of bwdif is there, for comb.c. ffmpeg.patch says itself what it changes. Without --enable-gpl and --enable-nonfree, so the LGPL applies.
+#
+# There are two. ffmpeg has everything that reads and decodes, for films. ffmpeg_small has what pictures and songs need and is a
+# quarter as large. docs/media.md says which one is used for what.
+#
+# make_ffmpeg <name> <exported> <flags for the compiler> <options for dav1d> <options for FFmpeg...>
+make_ffmpeg() {
+	library=$1 exported=$2 flags=$3 dav1d_options=$4
+	shift 4
+	arch=${target#*-}
 	for name in zlib dav1d ffmpeg; do eval "$name=\$(fetch $name \"\$work\")"; done
 	prefix=$work/prefix
+	rm -rf "$prefix"
 	mkdir -p "$prefix/include" "$prefix/lib"
 	cd "$zlib"
 	$cc -c -fPIC -O2 adler32.c crc32.c inffast.c inflate.c inftrees.c compress.c deflate.c trees.c uncompr.c zutil.c
-	ar=ar cross= ld= libs=
-	if [ "$system" = windows ]; then
-		ar=${CROSS:-x86_64-w64-mingw32-}ar
-		cross="--enable-cross-compile --target-os=mingw32 --cross-prefix=${CROSS:-x86_64-w64-mingw32-} --enable-w32threads"
-		# As shared does it. A compiler's own choice can need a library for threads that Windows doesn't have.
-		ld=-nodefaultlibs libs="-Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -ladvapi32 -luser32 -lkernel32 -lbcrypt -Wl,--end-group"
-		{
-			printf "[binaries]\nc = '%s'\nar = '%s'\nstrip = '%s'\n" "$cc" "$ar" "$strip"
-			printf "[host_machine]\nsystem = 'windows'\ncpu_family = '%s'\ncpu = '%s'\nendian = 'little'\n" "$arch" "$arch"
-		} >"$work/cross"
-	elif [ "$target" != "$host" ]; then
-		ar=llvm-ar
-		cross="--enable-cross-compile --target-os=linux --nm=llvm-nm --ranlib=llvm-ranlib"
-		{
-			# meson tries what the compiler can do with warnings as errors, and then unused flags for the linker are one.
-			printf "[binaries]\nc = ['%s']\nar = 'llvm-ar'\nstrip = 'llvm-strip'\n" \
-				"$(echo "$cc" | sed "s/ -fuse-ld.*//; s/ /', '/g")"
-			printf "[built-in options]\nc_link_args = ['-fuse-ld=lld', '-static-libgcc']\n"
-			printf "[host_machine]\nsystem = 'linux'\ncpu_family = '%s'\ncpu = '%s'\nendian = 'little'\n" "$arch" "$arch"
-		} >"$work/cross"
-	fi
+	ar=ar cross_options=
+	case "$target" in
+		"$host") ;;
+		windows-*)
+			ar=${cross}ar
+			cross_options="--enable-cross-compile --target-os=mingw32 --cross-prefix=$cross --enable-w32threads"
+			# As shared does it. A compiler's own choice can need a library for threads that Windows doesn't have.
+			set -- "$@" --extra-ldflags=-nodefaultlibs \
+				--extra-libs="-Wl,--start-group -lmingw32 -lgcc -lmingwex -lmsvcrt -ladvapi32 -luser32 -lkernel32 -lbcrypt -Wl,--end-group"
+			{
+				printf "[binaries]\nc = '%s'\nar = '%s'\nstrip = '%s'\n" "$cc" "$ar" "$strip"
+				printf "[host_machine]\nsystem = 'windows'\ncpu_family = '%s'\ncpu = '%s'\nendian = 'little'\n" "$arch" "$arch"
+			} >"$work/cross"
+			;;
+		*)
+			ar=llvm-ar
+			cross_options="--enable-cross-compile --target-os=linux --nm=llvm-nm --ranlib=llvm-ranlib"
+			{
+				# meson tries what the compiler can do with warnings as errors, and then unused flags for the linker are one.
+				printf "[binaries]\nc = ['%s']\nar = 'llvm-ar'\nstrip = 'llvm-strip'\n" \
+					"$(echo "$cc" | sed "s/ -fuse-ld.*//; s/ /', '/g")"
+				printf "[built-in options]\nc_link_args = ['-fuse-ld=lld', '-static-libgcc']\n"
+				printf "[host_machine]\nsystem = 'linux'\ncpu_family = '%s'\ncpu = '%s'\nendian = 'little'\n" "$arch" "$arch"
+			} >"$work/cross"
+			;;
+	esac
 	$ar rcs "$prefix/lib/libz.a" ./*.o
 	cp zlib.h zconf.h "$prefix/include"
 	cd "$dav1d"
+	rm -rf build
 	meson setup build --prefix="$prefix" --libdir=lib --buildtype=release --default-library=static \
-		-Denable_tools=false -Denable_tests=false ${cross:+--cross-file="$work/cross"} >&2
+		-Denable_tools=false -Denable_tests=false $dav1d_options ${cross_options:+--cross-file="$work/cross"} >&2
 	ninja -j "$jobs" -C build install >&2
 	cd "$ffmpeg"
 	patch -p1 <"$here/ffmpeg.patch" >&2
-	PKG_CONFIG_LIBDIR=$prefix/lib/pkgconfig ./configure --cc="$cc" --ar=$ar --arch="$arch" $cross \
-		--pkg-config=pkg-config --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib $ld" --extra-libs="$libs" \
-		--disable-autodetect --disable-programs --disable-doc --disable-debug --enable-pic \
-		--disable-avdevice --disable-filters --enable-filter=bwdif --disable-network --disable-encoders --disable-muxers --disable-hwaccels \
-		--disable-protocols --enable-protocol=fd --enable-libdav1d --enable-zlib >&2
+	PKG_CONFIG_LIBDIR=$prefix/lib/pkgconfig ./configure --cc="$cc" --ar=$ar --arch="$arch" $cross_options \
+		--pkg-config=pkg-config --extra-cflags="-I$prefix/include$flags" --extra-ldflags="-L$prefix/lib" \
+		--disable-autodetect --disable-programs --disable-doc --disable-debug --enable-pic --disable-avdevice "$@" >&2
+	# FFmpeg keeps its options in the library, and with them the name of this temporary directory. Without it, the same compiler
+	# makes the same bytes each time.
+	sed -i "s,$work,.,g" config.h
 	make -j "$jobs" >&2
-	echo "{ global: av_*; avcodec_*; avformat_*; avio_*; avsubtitle_*; avutil_*; sws_*; swscale_*; swr_*; swresample_*;
-		comb_*;
-		local: *; };" >"$work/public"
-	exported="-Wl,-Bsymbolic -Wl,-z,defs -Wl,--version-script=$work/public"
-	if [ "$system" = windows ]; then
-		$cc -c -O2 -I. -I"$here/../data/c/ffmpeg" -o "$work/comb.o" "$here/comb.c"
-		{ echo EXPORTS; ${CROSS:-x86_64-w64-mingw32-}nm -g --defined-only "$work/comb.o" lib*/lib*.a 2>/dev/null | sed -nE 's/^[0-9a-f]+ ([TDRB]) ((av|avcodec|avformat|avio|avsubtitle|avutil|sws|swscale|swr|swresample|comb)_[a-zA-Z0-9_]*)$/\2 \1/p' \
-			| sed 's/ T$//; s/ [DRB]$/ DATA/' | sort -u; } >"$work/public.def"
-		exported=$work/public.def
-	fi
+	exported="$exported comb_*;"
+	echo "{ global: $exported local: *; };" >"$work/public"
+	case "$target" in
+		windows-*)
+			# The linker takes no such list for Windows, but one of all names, with those that aren't functions marked.
+			names=$(echo "$exported" | tr -d ' \t\n' | sed 's/;$//; s/;/|/g; s/\*/[a-zA-Z0-9_]*/g')
+			$cc -c -O2 -I. -I"$here/../data/c/ffmpeg" -o "$work/comb.o" "$here/comb.c"
+			{
+				echo EXPORTS
+				${cross}nm -g --defined-only "$work/comb.o" lib*/lib*.a 2>/dev/null | sed -nE "s/^[0-9a-f]+ ([TDRB]) ($names)\$/\2 \1/p" |
+					sed 's/ T$//; s/ [DRB]$/ DATA/' | sort -u
+			} >"$work/public.def"
+			set -- "$work/public.def"
+			;;
+		*) set -- -Wl,-Bsymbolic -Wl,-z,defs -Wl,--version-script="$work/public" ;;
+	esac
 	# -s: the names of what isn't exported are 2 MB.
-	shared libffmpeg.so -Wl,-s $exported -Wl,--gc-sections \
+	shared "lib$library.so" -Wl,-s "$@" -Wl,--gc-sections \
 		-I. -I"$here/../data/c/ffmpeg" "$here/comb.c" \
 		-Wl,--whole-archive libavformat/libavformat.a libavcodec/libavcodec.a libswscale/libswscale.a \
 		libswresample/libswresample.a libavutil/libavutil.a -Wl,--no-whole-archive libavfilter/libavfilter.a \
 		"$prefix/lib/libdav1d.a" "$prefix/lib/libz.a" -lm
+	rm -r "$ffmpeg" "$dav1d" "$zlib"
+}
+
+build_ffmpeg() {
+	make_ffmpeg ffmpeg "av_*; avcodec_*; avformat_*; avio_*; avsubtitle_*; avutil_*; sws_*; swscale_*; swr_*; swresample_*;" "" "" \
+		--disable-filters --enable-filter=bwdif --disable-network --disable-encoders --disable-muxers --disable-hwaccels \
+		--disable-protocols --enable-protocol=fd --enable-libdav1d --enable-zlib
+}
+
+# The linker leaves out what nothing leads to, so it exports only what lua/c/ffmpeg.lua calls. That binding is for both libraries:
+# whatever is added to it has to be in this list, too.
+SMALL_EXPORTS="av_free; av_freep; av_channel_layout_default; av_dict_*; av_find_best_stream; av_frame_*; av_get_pix_fmt_name;
+	av_image_copy_to_buffer; av_image_fill_color; av_image_get_buffer_size; av_log_set_level; av_max_alloc; av_packet_*;
+	av_pix_fmt_desc_get; av_read_frame; av_strerror; av_version_info; avcodec_*; avformat_close_input; avformat_find_stream_info;
+	avformat_open_input; avformat_seek_file; avsubtitle_free; swr_*; sws_alloc_context; sws_free_context; sws_scale_frame;"
+# HEIC and AVIF are HEVC and AV1 in MP4. mov, matroska and asf are here for songs, too.
+SMALL_PICTURES="mjpeg png apng gif webp webp_anim tiff bmp hevc libdav1d fits jpeg2000 jpegls targa psd qoi dds exr hdr pcx pam pbm pgm
+	pgmyuv ppm pfm phm sgi sunrast xbm xpm xwd dpx pictor photocd wbmp"
+SMALL_SONGS="mp3float mp2float aac aac_latm flac opus vorbis alac wavpack ape ac3 eac3 wmav1 wmav2 pcm_s16le pcm_s16be pcm_s24le pcm_s24be
+	pcm_s32le pcm_s32be pcm_f32le pcm_f64le pcm_u8 pcm_s8 pcm_alaw pcm_mulaw adpcm_ms adpcm_ima_wav"
+SMALL_PICTURE_FILES="jpeg_mpf image_jpeg_pipe image_png_pipe apng gif image_gif_pipe image_webp_pipe webp_anim image_tiff_pipe image_bmp_pipe
+	ico mov fits image2 image_j2k_pipe image_jpegls_pipe image_psd_pipe image_qoi_pipe image_dds_pipe image_exr_pipe image_hdr_pipe
+	image_pcx_pipe image_pam_pipe image_pbm_pipe image_pgm_pipe image_pgmyuv_pipe image_ppm_pipe image_pfm_pipe image_phm_pipe
+	image_sgi_pipe image_sunrast_pipe image_xbm_pipe image_xpm_pipe image_xwd_pipe image_dpx_pipe image_pictor_pipe image_photocd_pipe"
+SMALL_SONG_FILES="mp3 flac ogg wav w64 aiff aac matroska asf ape wv ac3 eac3 caf"
+SMALL_PARSERS="mjpeg png gif webp bmp hevc av1 jpeg2000 qoi pnm xbm xwd hdr dpx aac aac_latm mpegaudio flac opus vorbis ac3"
+build_ffmpeg_small() {
+	set --
+	for each in $SMALL_PICTURES $SMALL_SONGS; do set -- "$@" --enable-decoder="$each"; done
+	for each in $SMALL_PICTURE_FILES $SMALL_SONG_FILES; do set -- "$@" --enable-demuxer="$each"; done
+	for each in $SMALL_PARSERS; do set -- "$@" --enable-parser="$each"; done
+	make_ffmpeg ffmpeg_small "$SMALL_EXPORTS" " -fno-asynchronous-unwind-tables -fno-unwind-tables -ffunction-sections -fdata-sections" \
+		-Dlogging=false --disable-everything --disable-network --disable-unstable --enable-small --enable-swresample --enable-avfilter \
+		--enable-filter=bwdif --enable-protocol=fd --enable-libdav1d --enable-zlib "$@"
 }
 
 # Mbed TLS behind tls.c, whose functions are all that is exported. Without MBEDTLS_NO_UDBL_DIVISION it needs a function of the

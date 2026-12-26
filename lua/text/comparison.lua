@@ -1,15 +1,21 @@
 -- A text that is being edited (text.edit), compared with another version of it. It follows the edits.
 --
 --   comparison.new(on, base, how, told) -> own. base: the other version (text.pieces). how: text.difference's. told(): something is shown otherwise now, without an edit
+--   own.coloring: what is known of the colors of the base (writing.coloring), or nil; set by whoever has them, and closed with it
 --   own.base; own.regions: what differs, as Regions of text.difference: `before` is the base, `after` the text. own.stamp: another number after each change of anything in here
 --   own:first(at) -> the index of the first region that ends behind `at`, or that is an empty place there; one more than there are if none does
 --   own:next(at, dir) -> the region behind (1) or before (-1) `at`, or nil
 --   own:words(region) -> removed, added: ranges of bytes within its two sides, or nil if they have too little in common
 --   own:base_text(region) -> what the base has there, without the line break at the end
 --   own:revert(region): puts there what the base has, as one edit
+--   own:set_how(how): compares anew
+--   own:base_replaced(from, to, text): the bytes from `from` to before `to` of the base have just become this text (as text.edit's follow tells it)
+--   own:in_base(at): the place in the base that corresponds to the one at the byte `at`
+--   own.swap(): goes on with the base being edited instead, or nil if that can't be; set by whoever has both (ui.compared)
 --   own:folds() -> the unchanged Runs that needn't be shown: { from, to, lines }, whole lines. Some lines stay beside each change, and so does the line of each caret
 --   own:unfold(from): shows the run that begins there, for good
 --   own:close()
+local colorings = require("writing.coloring")
 local difference = require("text.difference")
 local edits = require("text.edit")
 local pieces = require("text.pieces")
@@ -31,9 +37,11 @@ function M.new(on, base, how, told)
 	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {}))
 	local work = difference.new(base, on.content, how)
 	while not work:step(1e9) do end
+	local coloring = nil --: is(coloring, Optional(colorings.Coloring))
+	local swap = nil --: is(swap, Optional(Function({}, {})))
 	local known, unfolded, unfollow = weak_map(), {}, nil
 	--: is(known, Map(difference.Region, Words)); is(unfolded, List(Number)); is(unfollow, Optional(Function({}, {})))
-	local self = setmetatable({ on = on, base = base, after = on.content, how = how, told = told, regions = work.regions, known = known, unfolded = unfolded, stamp = 0, unfollow = unfollow }, Comparison)
+	local self = setmetatable({ on = on, coloring = coloring, swap = swap, base = base, after = on.content, how = how, told = told, regions = work.regions, known = known, unfolded = unfolded, stamp = 0, unfollow = unfollow }, Comparison)
 	self.unfollow = on:follow(function(from, to, text) self:replaced(from, to, text) end)
 	return self
 end
@@ -98,6 +106,33 @@ function Comparison:revert(region)
 	self.on:replace(region.from_after, region.to_after, text, "revert", region.from_after, region.from_after)
 end
 
+function Comparison:base_replaced(from, to, text)
+	--: is(from, Number); is(to, Number); is(text, String)
+	self.base = pieces.replaced(self.base, from, to, text)
+	local coloring = self.coloring
+	if coloring then coloring:replaced(from, to, text) end
+	self:set_how(self.how)
+end
+
+function Comparison:in_base(at)
+	--: is(at, Number)
+	local index = self:first(at)
+	local one = self.regions[index]
+	if one and one.from_after <= at and at < one.to_after then return min(one.to_before, one.from_before + at - one.from_after) end
+	if one and one.to_after <= at then index = index + 1 end
+	local last = self.regions[index - 1]
+	return min(self.base.bytes, at + (last and last.to_before - last.to_after or 0))
+end
+--: is_function(Comparison.in_base, { Comparison, Number }, { Number })
+
+function Comparison:set_how(how)
+	--: is(how, difference.How)
+	local work = difference.new(self.base, self.after, how)
+	while not work:step(1e9) do end
+	self.how, self.regions, self.stamp = how, work.regions, self.stamp + 1
+	self.told()
+end
+
 function Comparison:folds()
 	local out, content, at = {}, self.after, 0
 	--: is(out, List(Run))
@@ -137,7 +172,9 @@ end
 function Comparison:close()
 	local unfollow = self.unfollow
 	if unfollow then unfollow() end
-	self.unfollow = nil
+	local coloring = self.coloring
+	if coloring then coloring:close() end
+	self.unfollow, self.coloring = nil, nil
 end
 
 M.Comparison = Comparison

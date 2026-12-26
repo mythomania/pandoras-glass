@@ -1,20 +1,20 @@
--- Who gets a press, a scroll and a key.
+-- Dispatches pointer, wheel and key events to elements.
 --
--- A gesture begins when a button or finger goes down, with all that lies under it, from the inside out. The first that
--- claims it has it until it ends, and nobody else hears of it. Selecting text and scrolling by finger claim once the
--- pointer has moved far enough, an element with `drag` at once, or if it can be pressed, too, once the pointer has moved so far; a press only when it is let go.
--- So whoever is scrolled was not pressed. What the gesture
--- belongs to is a path and not a node: the UI can be made again in between. If that element is gone, the gesture is over.
+-- A gesture starts when a button or finger goes down. Candidates are all elements at that point, from the inside out. The first one that
+-- claims the gesture gets it until it ends, and no others are notified. Text selection and scrolling by finger claim it once the
+-- pointer has moved far enough. An element with `drag` claims it immediately, or once the pointer has moved that far if it can also be pressed. A press only happens on release,
+-- so scrolling never presses anything. Gestures
+-- refer to elements by path and not by node, because the UI can be updated in the meantime. If the element disappears, the gesture ends.
 --
 --   input.new(ui, now_ms, clipboard, dragged) -> input; coordinates are logical pixels in the UI
---     dragged(what): the pointer that is down has moved, and nobody here has a use for that; or it was put down on a selected text. what: { text } of
---     that, or { paths } of what it was put down on. True if the system has the pointer from here on. nil: nobody asks
---   input:down(x, y, button, how) -> whether somebody opened a menu for the right button; input:move(x, y), input:up(x, y, button), input:cancel(), input:leave()
---   input:keeps(e) -> whether what has the focus wants this key before anybody makes something of it (controls.Is)
---   input:uses(e) -> whether it has a use of its own for it, so that it is for nobody around the content of the window
---   input:wheel(x, y, dy, dx, ctrl) -> whether something scrolled; input:key(e) -> whether somebody took it
---   input:hover(): after drawing, as another element may lie under the pointer now; -> whether one does
---   input:field() -> the field that has the focus, and where its text starts on the screen; or nil
+--     dragged(what): called when the pointer was moved while pressed and no element here uses that; or when it was pressed on selected text and moved. what: { text } with
+--     that text, or { paths } of the elements where it was pressed. Returns true if the system handles the drag from now on. nil: not needed
+--   input:down(x, y, button, how) -> whether a menu was opened for the right button; input:move(x, y), input:up(x, y, button), input:cancel(), input:leave()
+--   input:keeps(e) -> whether the focused element wants this key before key bindings are checked (controls.Is)
+--   input:uses(e) -> whether the focused element has its own function for this key, so that it shouldn't be used outside of the window's content
+--   input:wheel(x, y, dy, dx, ctrl) -> whether something scrolled; input:key(e) -> whether the key was handled
+--   input:hover(): has to be called after drawing, because a different element may be under the pointer; -> whether that's the case
+--   input:field() -> the focused field and the position of its text on the screen; or nil
 local controls = require("ui.control")
 local fields = require("ui.field")
 local tree = require("ui.tree")
@@ -25,7 +25,7 @@ local abs, floor, max, huge = math.abs, math.floor, math.max, math.huge
 
 local M = {}
 
--- How far a pointer moves before it is a drag, and a finger before it scrolls, in logical pixels.
+-- How far a pointer has to move to start a drag, and a finger to start scrolling, in logical pixels.
 local SLOP = { mouse = 4, pen = 6, touch = 10 }
 --: is(SLOP, Map(String, Number))
 local AGAIN_MS, HOLD_SCROLL_MS = 400, 150
@@ -37,16 +37,16 @@ local AGAIN_MS, HOLD_SCROLL_MS = 400, 150
 -- paths: from the inside out.
 --: Dragged = { text = Optional(String), paths = List(String) }
 
--- Who has the pointer as it is, until that button is let go.
+-- The element that gets raw pointer events until the button is released.
 --: Held = { path = String, button = String, how = How }
 
 local Input = {}
 Input.__index = Input
 
--- paths: what lay under the pointer, from the inside out. selecting: the field; scrolling: the view; dragging: who has drag.
--- was: where what was pressed was then, nil if it wasn't there. is_loose: it can go elsewhere among others like it, as an item can;
--- it is held only as long as it is at `at`, where the press itself has moved it.
--- lifting: the field whose selected text was pressed, which only a press that doesn't move does something to.
+-- paths: the elements under the pointer, from the inside out. selecting: the field; scrolling: the view; dragging: the element with `drag`.
+-- was: the initial position of the pressed element, nil if it wasn't there. is_loose: it can move among its siblings, like an item;
+-- the press then only counts while the element is at `at`, the position after the press took effect.
+-- lifting: the field whose selected text was pressed. The selection is only changed on release if the pointer hasn't moved.
 --: Gesture = { lifting = Optional(String), how = How, x = Number, y = Number, last_y = Number, paths = List(String), selecting = Optional(String), scrolling = Optional(String), dragging = Optional(String), over = Boolean, count = Number, was = Optional(controls.Box), at = Optional(controls.Box), is_loose = Boolean }
 
 function M.new(ui, now_ms, clipboard, dragged)
@@ -63,11 +63,11 @@ local function lies_in(node, x, y)
 	--: is(node, tree.Node)
 	--: is(x, Number)
 	--: is(y, Number)
-	-- By where it was drawn last: one hits what one sees.
+	-- Uses the last drawn position, because users react to what they see.
 	return x >= node.sx and y >= node.sy and x < node.sx + node.w and y < node.sy + node.h
 end
 
--- node itself, after what was found in it.
+-- Adds node, after the elements found inside of it.
 local function add(node, found)
 	--: is(node, tree.Node)
 	--: is(found, List(tree.Node))
@@ -78,7 +78,7 @@ end
 
 local hits_whole
 
--- What is drawn as one picture is left out.
+-- Leaves out elements that are composited as a whole.
 local function hits_beside(node, x, y, found)
 	--: is(node, tree.Node)
 	--: is(x, Number)
@@ -90,15 +90,15 @@ local function hits_beside(node, x, y, found)
 	for i = #node.nodes, 1, -1 do
 		local before, child = #found, node.nodes[i]
 		if child and not tree.above_of(child.el) and not tree.as_of(child.el) then hits_beside(child, x, y, found) end
-		-- What lies behind a sibling that takes something is covered by it.
+		-- A sibling that takes input covers those behind it.
 		if #found > before then break end
 	end
 	if inside then add(node, found) end
 end
 --: is_function(hits_beside, { tree.Node, Number, Number, List(tree.Node) }, {})
 
--- What is drawn as one picture in node, which lies over all that is beside it in there, the last over the others. True if there is
--- one at x, y: it covers what is behind it, also if nothing in it takes anything, as in browsers.
+-- Elements in node that are composited as a whole. They are above all others in node, the last one on top. Returns true if there is
+-- one at x, y: it covers everything behind it even if nothing in it takes input, as in browsers.
 local function hits_over(node, x, y, found)
 	--: is(node, tree.Node)
 	--: is(x, Number)
@@ -154,7 +154,7 @@ function hits_whole(node, x, y, found)
 end
 --: is_function(hits_whole, { tree.Node, Number, Number, List(tree.Node) }, { Boolean })
 
--- x, y: in the UI.
+-- x, y: in coordinates of the UI.
 local function is_at(node, x, y)
 	--: is(node, tree.Node)
 	--: is(x, Number)
@@ -163,7 +163,7 @@ local function is_at(node, x, y)
 	return lies_in(node, x, y)
 end
 
--- What lies at x, y and takes input or says something, from the inside out.
+-- The elements at x, y that take input or have an `is`, from the inside out.
 function Input:at(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -193,9 +193,9 @@ local function is_of(node)
 end
 --: is_function(is_of, { Optional(tree.Node) }, { Optional(controls.Is) })
 
--- Whether the pointer is on what was pressed, or on where that was as it went down: the press itself can have moved it, as going
--- elsewhere can change what is beside it, or something that somebody else did. But a press belongs to an item and not to its place, so
--- on one that has gone elsewhere since it does nothing.
+-- Whether the pointer is on the pressed element, or on its initial position. The press itself can have moved the element, for example because
+-- a focus change affected its surroundings, or because of an unrelated change. But a press on an item belongs to the item and not to the position,
+-- so it's ignored if the item has moved since.
 local function holds(node, gesture, x, y)
 	--: is(node, tree.Node)
 	--: is(gesture, Gesture)
@@ -207,7 +207,7 @@ local function holds(node, gesture, x, y)
 	return is_at(node, x + now.x - was.x, y + now.y - was.y)
 end
 
--- The first of paths that says what happens to a press there.
+-- The first of paths that handles presses.
 local function pressable(self, paths)
 	--: is(self, Input)
 	--: is(paths, List(String))
@@ -219,7 +219,7 @@ local function pressable(self, paths)
 end
 --: is_function(pressable, { Input, List(String) }, { Optional(String), Optional(controls.Is) })
 
--- p.x, p.y: in the UI. Whether node took it.
+-- p.x, p.y: in coordinates of the UI. Returns whether node handled it.
 local function point_at(node, p)
 	--: is(node, Optional(tree.Node))
 	--: is(p, controls.Pointing)
@@ -238,7 +238,7 @@ local function pointing_of(what, x, y, button, how, count, dx, dy)
 end
 --: is_function(pointing_of, { controls.PointingKind, Number, Number, Optional(String), Optional(How), Number, Number, Number }, { controls.Pointing })
 
--- The innermost that takes the pointer as it is, if nobody in it has a use for a press.
+-- The innermost element that takes raw pointer events, unless an element inside of it handles presses.
 local function pointed(self, nodes)
 	--: is(self, Input)
 	--: is(nodes, List(tree.Node))
@@ -261,7 +261,7 @@ function Input:hover()
 		local node = node_of(self, path)
 		if node and (gesture.dragging or holds(node, gesture, self.x, self.y)) then hovered, pressed = path, path end
 		if gesture.dragging then held = pressed else
-			-- The innermost that the pointer is still on, or on what sticks out of it.
+			-- The innermost element that the pointer is still over, including parts that extend beyond its bounds.
 			local here = {}
 			--: is(here, Map(String, Boolean))
 			for _, node in ipairs(self:at(self.x, self.y)) do here[node.path] = true end
@@ -302,7 +302,7 @@ local function drag(node, x, y, start, device, ends)
 	to({ x = x - node.sx, y = y - node.sy, w = node.w, h = node.h, start = start, ends = ends or false, device = device })
 end
 
--- Several events can come between two frames. Each meets the UI as the one before has left it.
+-- Several events can arrive between two frames. Each has to see the UI as updated by the previous one.
 local function catch_up(self)
 	--: is(self, Input)
 	self.ui:update()
@@ -320,7 +320,7 @@ local function press_field(node, field, x, y, count, extend, adds)
 	field:touched()
 end
 
--- Whether a selected text lies there.
+-- Whether there is selected text at this position.
 local function is_on_selected(node, field, x, y)
 	--: is(node, tree.Node)
 	--: is(field, fields.Field)
@@ -329,11 +329,13 @@ local function is_on_selected(node, field, x, y)
 	local from, to = field.on:selection()
 	if from == to or field.on.password then return false end
 	x, y = tree.place_in(node, x, y)
-	local at = typing.of(field):position_at(x - node.sx + tree.slide_of(node), y - node.sy)
+	local own = x - node.sx + tree.slide_of(node)
+	if typing.of(field):is_in_base(own) then return false end
+	local at = typing.of(field):position_at(own, y - node.sy)
 	return at >= from and at < to
 end
 
--- Tells those above the others that something outside of them was pressed, from the newest on. Whether the press goes on.
+-- Notifies the groups above the others that something outside of them was pressed, newest first. Returns whether the press should be processed further.
 local function leave_tops(self, x, y)
 	--: is(self, Input)
 	--: is(x, Number)
@@ -361,7 +363,7 @@ local function leave_tops(self, x, y)
 end
 --: is_function(leave_tops, { Input, Number, Number }, { Boolean })
 
--- The first of nodes that have a menu gets it asked for at x, y in the UI.
+-- Requests a menu at x, y in the UI from the innermost element that has one.
 local function ask_menu(node, x, y, device)
 	--: is(node, Optional(tree.Node))
 	--: is(x, Number)
@@ -524,7 +526,7 @@ function Input:move(x, y)
 	if not gesture.selecting and not gesture.scrolling and not gesture.dragging
 		and max(abs(x - gesture.x), abs(y - gesture.y)) >= (SLOP[gesture.how.device] or 4) then
 		claim(self, gesture, x, y)
-		-- What is dragged elsewhere is no business of this UI any more.
+		-- Once the system handles the drag, this UI ignores it.
 		if not self.gesture then return self:leave() end
 	end
 	if gesture.dragging then
@@ -548,7 +550,7 @@ function Input:move(x, y)
 	self:hover()
 end
 
--- button: nil for the left one, or a finger.
+-- button: nil for the left one or a finger.
 function Input:up(x, y, button)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -576,7 +578,7 @@ function Input:up(x, y, button)
 		local text = copy and copy(false)
 		if text then self.clipboard.set("primary", text) end
 	elseif node and is and press and not is.disabled and holds(node, gesture, x, y) then
-		-- Let go elsewhere, nobody was pressed.
+		-- If released elsewhere, nothing is pressed.
 		local at_x, at_y = tree.place_in(node, x, y)
 		press({ x = at_x - node.sx, y = at_y - node.sy, w = node.w, h = node.h, count = gesture.count, shift = gesture.how.shift,
 			ctrl = gesture.how.ctrl, device = gesture.how.device })
@@ -585,11 +587,11 @@ function Input:up(x, y, button)
 	self:hover()
 end
 
--- The system took the gesture away.
+-- The system canceled the gesture.
 function Input:cancel()
 	local pointing = self.pointing
 	self.gesture, self.pointing = nil, nil
-	-- Whoever was told of the press would wait for the end of it.
+	-- An element that got the press would otherwise wait for its release.
 	if pointing then point_at(node_of(self, pointing.path), pointing_of("release", self.x, self.y, pointing.button, pointing.how, 0, 0, 0)) end
 	self:hover()
 end
@@ -599,7 +601,7 @@ function Input:leave()
 	self:hover()
 end
 
--- Whether what is there is zoomed by the wheel with Ctrl by itself.
+-- Whether the view there handles zooming with Ctrl+wheel itself.
 function Input:zooms(x, y)
 	--: is(x, Number); is(y, Number)
 	catch_up(self)
@@ -611,8 +613,6 @@ function Input:zooms(x, y)
 end
 --: is_function(Input.zooms, { Input, Number, Number }, { Boolean })
 
--- A wheel or two fingers. The innermost view that can still go there gets it, and keeps it until there was a pause: at
--- its end, what surrounds it doesn't take off. dx: to the right. ctrl: what can be shown larger is.
 function Input:wheel(x, y, dy, dx, ctrl)
 	--: is(x, Number)
 	--: is(y, Number)
@@ -656,11 +656,11 @@ end
 
 -- Keys and focus --------------------------------------------------------------------------
 
--- To the next element that takes the focus, in the order of the description, or the one before. What has it may be disabled
--- since; it goes on from there.
+-- Moves the focus to the next or previous focusable element, in the order of the description. Also works if the current one has been
+-- disabled in the meantime.
 function Input:tab(back)
 	--: is(back, Boolean)
-	-- The key may have closed something on its way here.
+	-- The key may already have closed something.
 	catch_up(self)
 	local found, focus = {}, self.ui.hub.focus
 	--: is(found, List(String))
@@ -674,7 +674,7 @@ function Input:tab(back)
 	self.ui:set_focus(found[(at - 1) % #found + 1], true)
 end
 
--- Ctrl with C, X or V, and the older keys for the same: whether it cuts, copies, pastes.
+-- Whether the key is for cut, copy or paste: Ctrl with X, C or V, or the older equivalents.
 local function common_of(e)
 	--: is(e, controls.Key)
 	local ctrl, shift, key = e.ctrl and not e.alt and not e.super, e.shift, e.key
@@ -718,8 +718,8 @@ local function common_key(self, e)
 end
 --: is_function(common_key, { Input, controls.Key }, { Boolean })
 
--- How many items further key goes, if node is a view and its arrangement knows that key.
--- active: nil for the one that was active when it was drawn.
+-- How many items key moves by, if node is a view whose arrangement supports that key.
+-- active: nil for the item that was active when it was last drawn.
 local function steps(node, key, rtl, active)
 	--: is(node, tree.Node)
 	--: is(key, Optional(String))
@@ -739,7 +739,7 @@ local function steps(node, key, rtl, active)
 		active and el.source.index_of(active) or 0, el.source.count())
 end
 
--- The first from the outside in that has an `is`.
+-- The outermost element that has an `is`.
 local function outermost(node)
 	--: is(node, tree.Node)
 	if node.el.is then return node end
@@ -751,14 +751,14 @@ local function outermost(node)
 end
 --: is_function(outermost, { tree.Node }, { Optional(tree.Node) })
 
--- Logical pixels, or 1 for most of the view.
+-- In logical pixels, or 1 for almost a full view.
 local SCROLLS = { up = -40, down = 40, page_up = -1, page_down = 1 }
 --: is(SCROLLS, Map(String, Number))
 local ACROSS = { left = -40, right = 40 }
 --: is(ACROSS, Map(String, Number))
 
--- From who has the focus outwards, until somebody takes it; without a focus, only the outermost is asked, as the body of a
--- page is.
+-- Passes the key from the focused element outward until it's handled. Without a focus, only the outermost element gets it, like the body of a
+-- web page.
 local function hand_on(self, e)
 	--: is(self, Input)
 	--: is(e, controls.Key)
@@ -768,12 +768,12 @@ local function hand_on(self, e)
 	local top, node = self.ui:blocking(), node_of(self, self.ui.hub.focus)
 	if not node or top and not tree.lies_inside(node, top) then
 		node = outermost(top or self.ui.root)
-		-- Tab gives a text the focus before it does anything in it.
+		-- Tab only moves the focus into a text at first.
 		local is = is_of(node)
 		if is and is.edit and e.key == "tab" then node = nil end
 	end
 	if node and not is_kept and (e.key == "menu" or e.key == "f10" and e.shift) and not e.again then
-		-- Under the active item, or whoever has the focus.
+		-- Opens the menu below the active item or the focused element.
 		local is, items = node.el.is, node.seen and node.seen.items
 		local item = is and is.active and items and items[is.active] or node
 		while not item.el.is and #item.nodes == 1 do item = item.nodes[1] or item end
@@ -792,7 +792,7 @@ local function hand_on(self, e)
 		if key and is and not is.disabled and key(e) then return true end
 		local view = node.el.kind == "view" and node or node_of(self, is and is.scrolls and is.scrolls.view)
 		if view and not e.ctrl and not e.alt and not e.super then
-			-- As in browsers: what nobody inside has a use for scrolls.
+			-- As in browsers, keys that no element handles scroll the view.
 			local by = SCROLLS[e.key or ""]
 			if by and self.ui:scroll(view.path, by * (abs(by) == 1 and view.h * 0.9 or 1)) then return true end
 			local across = ACROSS[e.key or ""]
@@ -817,7 +817,7 @@ function Input:keeps(e)
 end
 --: is_function(Input.keeps, { Input, controls.Key }, { Boolean })
 
--- Whether what has the focus has a use of its own for this key, so that it isn't for whoever is around the window's content: it keeps it, or can copy or paste itself.
+-- Whether the focused element has its own function for this key, so that it shouldn't be used outside of the window's content: it keeps it, or can copy or paste.
 function Input:uses(e)
 	--: is(e, controls.Key)
 	if self:keeps(e) then return true end
@@ -829,7 +829,7 @@ end
 function Input:key(e)
 	--: is(e, controls.Key)
 	local taken = hand_on(self, e)
-	-- As browsers have :focus-visible: who goes on with the keys sees where they go, and who only presses doesn't.
+	-- Like :focus-visible in browsers: the focus indicator is only shown when the keyboard is used.
 	local hub = self.ui.hub
 	local focus = hub.focus
 	local is = is_of(node_of(self, focus))
@@ -838,7 +838,7 @@ function Input:key(e)
 	return taken
 end
 
--- A button goes down, whoever that is for: what has the keys isn't shown until they are used again.
+-- Has to be called for each button press, wherever it is: hides the focus indicator until the keyboard is used again.
 function Input:by_pointer()
 	local hub = self.ui.hub
 	if hub.focus and hub.by_key then self.ui:set_focus(hub.focus, false) end

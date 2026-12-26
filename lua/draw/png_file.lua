@@ -1,9 +1,9 @@
--- Pictures as PNG files, for other programs (PNG, third edition; RFC 1950). draw.png reads them.
+-- Encodes pictures as PNG files, for other programs (PNG, third edition; RFC 1950). draw.png decodes them.
 --
 --   png_file(memory) -> write; memory: bind.memory
---   write(image, pause, texts) -> the bytes of the file. image: { px, w, h } with the premultiplied 0xAARRGGBB of draw.raster, in sRGB. Without
---     transparent pixels it has none of that in it, either. pause (optional): called every few ms, as sandbox.lua's in_pieces has it. texts
---     (optional): what it says about itself (11.3.3.2, tEXt), each as "Name\0text", in ASCII
+--   write(image, pause, texts) -> the bytes of the file. image: { px, w, h } with premultiplied 0xAARRGGBB as in draw.raster, in sRGB. The file
+--     only has an alpha channel if the image has transparent pixels. pause (optional): called every few ms, as for in_pieces in sandbox.lua. texts
+--     (optional): metadata (11.3.3.2, tEXt), each as "Name\0text", in ASCII
 local bit = require("bit")
 local deflates = require("deflate")
 local inflates = require("inflate")
@@ -13,9 +13,9 @@ local raster = require("draw.raster")
 local band, rshift = bit.band, bit.rshift
 local floor, min = math.floor, math.min
 
--- RFC 1950, section 8.2: the largest prime below 65536, and after how many bytes a sum has to be taken modulo it.
+-- RFC 1950, section 8.2: the largest prime below 65536, and the number of bytes after which the sums have to be reduced modulo it.
 local PRIME, AT_ONCE = 65521, 5552
--- How much is compressed at once (bytes).
+-- Bytes that are compressed at a time.
 local PART = 16384
 
 return function(memory)
@@ -62,7 +62,7 @@ return function(memory)
 		local size = is_opaque and 3 or 4
 		local row = 1 + w * size
 		local bytes = memory.Bytes(row * h)
-		-- Each row as the differences to the pixel before, which photographs and flat pictures both compress better with.
+		-- Stores each row as differences to the previous pixel, which makes both photographs and flat graphics compress better.
 		for y = 0, h - 1 do
 			local at, before_r, before_g, before_b, before_a = y * row, 0, 0, 0, 0
 			bytes:set(at, 1)

@@ -1,12 +1,12 @@
--- A marking menu (Kurtenbach and Buxton): commands evenly around a point, each in a slot that it keeps. Opened while the button is down, a stroke in a direction runs the command there when
--- the button is let go, without waiting for anything to be seen; whoever hesitates sees the menu; let go near the point, it stays open like any menu. As in ~/git/interact, packages/menus
--- (radialMenu), but for the hesitating, which isn't built there.
+-- A marking menu (Kurtenbach and Buxton): commands arranged in a circle around a point, each in a fixed slot. If it's opened while the button is held down, a stroke toward a command runs it when
+-- the button is released, even before the menu is visible. After a short delay, the menu is shown. Releasing the button near the center keeps it open like a normal menu. As in ~/git/interact, packages/menus
+-- (radialMenu), except for the delay, which isn't implemented there.
 --
---   marking.new({ person, colors, open }) -> menu; colors(): marked: of what is selected of a text. halo: what is around letters, or nil. round: how round what stands beside a thing is, logical pixels; the entries of the menu are three times as round. open(root, x, y, pointer) -> a ui.near with its middle at that point of the window, or nil
---   menu:open(x, y, is_held, slots, chosen): slots: by number, 1 at the top and on clockwise, each an Item or nil. chosen(what, id, slot): what: "run", or "place": it was dragged to that slot
---   menu:is_open(); menu:close(); menu:move(x, y); menu:press(x, y); menu:release(x, y): of the pointer that is over the window or the menu, in the window's logical pixels
---   menu:commands() -> what its keys can do, for ui.bindings: "menu 1" to "menu 8" go toward a slot, "menu next", "menu before", "menu run", "menu close". It reads no key itself
---   menu.near: what shows it, or nil; menu:next_ms(); menu:wait(): shows it once somebody has hesitated
+--   marking.new({ person, colors, open }) -> menu; colors(): marked: the background of selected text. halo: the outline of letters, or nil. round: the corner radius of controls beside the content, in logical pixels; the entries of the menu use three times as much. open(root, x, y, pointer) -> a ui.near centered on this point of the window, or nil
+--   menu:open(x, y, is_held, slots, chosen): slots: by number, clockwise from 1 at the top, each an Item or nil. chosen(what, id, slot): what: "run", or "place" if it was dragged to that slot
+--   menu:is_open(); menu:close(); menu:move(x, y); menu:press(x, y); menu:release(x, y): for the pointer over the window or the menu, in logical pixels of the window
+--   menu:commands() -> commands for ui.bindings: "menu 1" to "menu 8" select a slot, "menu next", "menu before", "menu run", "menu close". The menu doesn't read keys itself
+--   menu.near: its ui.near, or nil; menu:next_ms(); menu:wait(): shows the menu once the delay has passed
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local display = require("draw.list")
@@ -19,10 +19,10 @@ local abs, atan2, cos, floor, max, min, pi, sin, sqrt = math.abs, math.atan2, ma
 
 local SLOTS = 8
 M.SLOTS = SLOTS
--- How far a stroke goes until its direction counts; how far the entries are from the point; logical pixels. How long somebody hesitates: a third of a second, as Kurtenbach has it.
+-- DEAD: the minimum length of a stroke; FAR: the distance of the entries from the center; in logical pixels. WAIT_MS: the delay before the menu is shown, a third of a second as in Kurtenbach's work.
 local DEAD, FAR, WAIT_MS = 16, 104, 333
 
--- hint: how else it's called, such as a key.
+-- hint: such as its key.
 --: Item = { id = String, label = String, hint = Optional(String) }
 --: Colors = { fill = Number, line = Number, ink = Number, pale = Number, active = Number, marked = Number, round = Number, halo = Optional(display.Halo) }
 --: Open = Function({ Function({ String }, { elements.Element }), Number, Number, nears.Pointer }, { Optional(nears.Near) })
@@ -119,7 +119,7 @@ local function element(self)
 			local w, h = child:measure(wide, nil)
 			local a = angle_of(slot)
 			local x, y = sin(a) * FAR * 0.75, -cos(a) * FAR - h / 2
-			-- Beside the middle they begin where they are, and above and below it they stand over it.
+			-- Entries to the side are aligned to the circle; entries above and below are centered.
 			x = abs(x) < 1 and -w / 2 or x > 0 and x or x - w
 			sizes[i] = { x = x, y = y, w = w, h = h }
 			half, high = max(half, abs(x), abs(x + w)), max(high, abs(y), abs(y + h))
@@ -188,7 +188,7 @@ function Menu:close()
 	if near then near:close() end
 end
 
--- The entry that lies there. At the edge of a screen the menu isn't around the point where it was asked for.
+-- The slot of the entry at this position. At the edge of a screen, the menu may not be centered on the point where it was requested.
 local function under(self, x, y)
 	--: is(self, Menu)
 	--: is(x, Number)
@@ -211,7 +211,7 @@ function Menu:move(x, y)
 	if not shown then return end
 	local slot, dx, dy = under(self, x, y), x - shown.x, y - shown.y
 	if shown.is_held and not slot and sqrt(dx * dx + dy * dy) >= DEAD then slot = slot_toward(dx, dy) end
-	-- A key has made one active, and nobody is over another.
+	-- Otherwise keeps the entry that was activated by key.
 	if slot or shown.is_held then activate(self, slot) end
 end
 
@@ -220,7 +220,7 @@ local function run(self, slot)
 	--: is(slot, Optional(Number))
 	local shown = self.shown
 	local item = shown and slot and shown.slots[slot]
-	-- First it's gone, so that what is done finds everything as it was.
+	-- Closes the menu before running the command, so that the command finds the previous state.
 	self:close()
 	if shown and item and slot then shown.chosen("run", item.id, slot) end
 end
@@ -248,7 +248,8 @@ function Menu:release(x, y)
 		self:move(x, y)
 		local dx, dy = x - shown.x, y - shown.y
 		if slot or sqrt(dx * dx + dy * dy) >= DEAD then return run(self, slot or slot_toward(dx, dy)) end
-		return show(self)
+		show(self)
+		return
 	end
 	if not from then return end
 	shown.from = nil

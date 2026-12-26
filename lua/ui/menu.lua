@@ -1,15 +1,15 @@
--- A menu and its submenus: ARIA's menu and menu button, with the keys of its Authoring Practices. What it looks like and
--- where it is put isn't its business.
+-- A menu with submenus: ARIA's menu and menu button, with the keyboard behavior of its Authoring Practices. It doesn't define its
+-- appearance or position.
 --
---   menu.new(options) -> menu; make one for each UI, outside its parts
+--   menu.new(options) -> menu; create one for each UI, outside of its parts
 --   menu:button(): for the button that opens it, around the menu's element
---   menu:opened() -> whether it is open, and where in the button if it was opened at a place; to be read in the part that
---     describes the menu if it is open
+--   menu:opened() -> whether it is open, and the position in the button if it was opened at a point; call it in the part that
+--     describes the open menu
 --   menu:show(), menu:show_at(x, y), menu:hide()
 --   menu:is(): for the menu; menu:items(); menu:item(item): for the element of an item, which has its key
---   menu:sub(item) -> the menu of an item that has one, to be described inside the item in the same way
---   The active item is the one that has the focus. Pointing at an item makes it active; resting on it opens its submenu, or
---   closes that of another one. A submenu that the pointer opened has no active item until one is pointed at.
+--   menu:sub(item) -> the submenu of an item, to be described inside of the item in the same way
+--   The active item is the one that has the focus. Hovering over an item makes it active. After a delay, its submenu opens, or
+--   that of another item closes. A submenu opened by the pointer has no active item until one is hovered over.
 local asking = require("ui.asking")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -18,14 +18,14 @@ local type_ahead = require("ui.type_ahead")
 
 local M = {}
 
--- How long the pointer rests before a submenu opens or closes. GTK opens at once, web libraries after 100 to 200, Qt after
--- 256, Chromium and WinUI after 400.
+-- The delay before hovering opens or closes a submenu. GTK has none, web libraries use 100 to 200, Qt
+-- 256, Chromium and WinUI 400.
 local REST_MS = 250
 
--- run(): it was chosen. items: it opens a submenu of these. checked: "true" or "false", for one that is on or off. line: a
--- line above it, which belongs to nobody.
+-- run(): called when it's chosen. items: opens a submenu with these. checked: "true" or "false" for a toggle. line: shows a separator
+-- above it, which isn't part of any item.
 --: Item = { key = String, name = String, run = Optional(Function({}, {})), items = Optional(Function({}, { List(Item) })), checked = Optional(String), disabled = Optional(Boolean), line = Optional(Boolean) }
--- asking, timers: those of the UI.
+-- asking, timers: the ones of the UI.
 --: Options = { name = String, items = Function({}, { List(Item) }), asking = asking.Asking, timers = timers.Timers, rtl = Boolean }
 
 local Menu = {}
@@ -51,7 +51,7 @@ local function stop(self)
 	self.timer = nil
 end
 
--- What is active is the only one whose submenu can be open.
+-- Only the submenu of the active item can be open.
 local function go(self, key)
 	--: is(self, Menu)
 	--: is(key, Optional(String))
@@ -73,7 +73,7 @@ function Menu:hide()
 	self.changes:wrote("open")
 end
 
--- last: with the last item active, not the first.
+-- last: whether the last item becomes active instead of the first.
 function Menu:show(last)
 	--: is(last, Optional(Boolean))
 	local items = self.items()
@@ -109,7 +109,7 @@ local function hide_all(self)
 	top:hide()
 end
 
--- With no item active: where the pointer is says what is.
+-- Opens it without an active item, because the pointer determines that.
 local function show_quietly(self)
 	--: is(self, Menu)
 	if self.open then return end
@@ -123,8 +123,8 @@ local function sub_pressed(self, item, device)
 	--: is(device, String)
 	local sub, by_pointer = self:sub(item), device == "mouse" or device == "pen"
 	stop(self)
-	-- Resting has often opened it just before the click, which was meant to open it too. Who can't point elsewhere has no other
-	-- way to close it.
+	-- With a pointer, a click never closes the submenu, because hovering has often opened it just before the click. Touch users have no
+	-- other way to close it.
 	if sub.open and not by_pointer and device ~= "keyboard" then
 		sub:hide()
 		go(self, item.key)
@@ -132,7 +132,7 @@ local function sub_pressed(self, item, device)
 	else sub:show() end
 end
 
--- stays: a choice of on or off can be made without closing the menu.
+-- stays: whether the menu stays open, for toggles.
 local function choose(self, item, stays, device)
 	--: is(self, Menu)
 	--: is(item, Item)
@@ -144,8 +144,8 @@ local function choose(self, item, stays, device)
 	if item.run then item.run() end
 end
 
--- Whether whoever goes from one place to the other is on the way to a box beside it: in the triangle between the first place
--- and the near edge.
+-- Whether the pointer moves toward a box beside it, that is, within the triangle between the first point
+-- and the near edge of the box.
 local function goes_to(from, to, box)
 	--: is(from, controls.Pointer)
 	--: is(to, controls.Pointer)
@@ -160,7 +160,7 @@ local function goes_to(from, to, box)
 end
 --: is_function(goes_to, { controls.Pointer, controls.Pointer, controls.Box }, { Boolean })
 
--- After it has rested on an item: that one is active, and its submenu open.
+-- After the delay, makes the item active and opens its submenu.
 local function rest(self, item)
 	--: is(self, Menu)
 	--: is(item, Item)
@@ -173,7 +173,7 @@ local function rest(self, item)
 	end)
 end
 
--- Whoever does something in a submenu has arrived there.
+-- Called for activity in a submenu: the pointer has arrived there, so the timers of its parents are stopped.
 local function stop_above(self)
 	--: is(self, Menu)
 	local above = self.above
@@ -192,14 +192,14 @@ local function pointed(self, item, at)
 	--: is(opened, Optional(String))
 	stop_above(self)
 	self.from = at
-	-- Closed by a key while the pointer lay there, or came to lie there by that, it stays closed until the pointer has been away.
+	-- If the submenu was closed by key and the pointer was already over the item, it stays closed until the pointer has left the item.
 	if self.closed == key and at.there then self.rested = key end
 	self.closed = nil
 	for of, sub in pairs(self.subs) do
 		if sub.open then opened = of end
 	end
 	if opened == key then
-		-- The item that has it is active again, and nothing in it.
+		-- Makes the item with the open submenu active again, and nothing in the submenu.
 		stop(self)
 		local sub = self:sub(item)
 		if sub.active then

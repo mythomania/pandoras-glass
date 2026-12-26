@@ -4,8 +4,10 @@
 -- Everything here is as it's stored: not turned, with the colors of the file, and transparent pixels with their own colors. The other side
 -- does the rest, because Lua is slow in here (docs/media.md, "Pictures").
 --
---   "about" wide, high -> size, size of the profile. Written: what is in it (picture.picture reads it), each text followed by a zero byte,
---     and an ICC profile. wide, high: how large the picture is wanted at most, or 0. Then it may be decoded smaller
+--   "about" wide, high, is_small -> size, size of the profile, lacks. Written: what is in it (picture.picture reads it), each text followed by a zero byte,
+--     and an ICC profile. wide, high: how large the picture is wanted at most, or 0. Then it may be decoded smaller.
+--     is_small: 1 if this process has the small FFmpeg. If the full one may do better, lacks isn't 0, and nothing is written: 1: this can't
+--     read such a file, 2: it can't decode what is in it
 --   "piece" number, x, y, w, h, to_w, to_h, how. This part of the picture (the first is 0) will be asked for in this size.
 --     x, y, w and h are for the whole size, whatever it was decoded in. how: 1 if no colors are to be converted, and 2
 --     more if each pixel is to be the mean of those that it covers, and not made from its neighbors, too
@@ -85,18 +87,18 @@ return function(sys)
 			if not stream or not about then error("the file has changed", 0) end
 			local id = f.AVCodecParameters_codec_id(about)
 			local codec = f.avcodec_find_decoder(id)
-			if not codec then error("nothing here can decode " .. f.avcodec_get_name(id), 0) end
+			if not codec then error("the format " .. f.avcodec_get_name(id) .. " isn't supported", 0) end
 			local context = f.avcodec_alloc_context3(codec)
 			if not context then error("there isn't enough memory", 0) end
 			local ok, reason = f.avcodec_parameters_to_context(context, about)
-			check(ok, "nothing can be decoded", reason)
+			check(ok, "it can't be decoded", reason)
 			f.AVCodecContext_set_thread_count(context, threads)
 			f.AVCodecContext_set_max_pixels(context, MOST_PIXELS)
 			f.AVCodecContext_set_lowres(context, lowres)
 			if is_strict then f.AVCodecContext_set_err_recognition(context, f.AV_EF_CRCCHECK + f.AV_EF_EXPLODE) end
 			local is_open
 			is_open, reason = f.avcodec_open2(context, codec)
-			check(is_open, "nothing can be decoded", reason)
+			check(is_open, "it can't be decoded", reason)
 			return context
 		end
 		--: is_function(context_of, { ffmpeg.AVFormatContext, Number, Number, Boolean, Number }, { ffmpeg.AVCodecContext })
@@ -123,7 +125,7 @@ return function(sys)
 			f.AVFrame_set_crop_right(frame, own.right)
 			f.AVFrame_set_crop_bottom(frame, own.bottom)
 			local ok, reason = f.av_frame_apply_cropping(frame, f.AV_FRAME_CROP_UNALIGNED)
-			check(ok, "less than nothing of it is to be shown", reason)
+			check(ok, "its crop area is invalid", reason)
 		end
 
 		local function begin(source, lowres, is_strict)
@@ -174,7 +176,7 @@ return function(sys)
 				local is_there
 				is_there, reason = f.av_read_frame(film, packet)
 				if not is_there then
-					if reason ~= f.AVERROR_EOF then why = opener.words("the file can't be read any further", reason) end
+					if reason ~= f.AVERROR_EOF then why = opener.words("the rest of the file can't be read", reason) end
 					decoder.is_over = true
 					f.avcodec_send_packet(context, nil)
 				elseif f.AVPacket_stream_index(packet) == decoder.track then
@@ -214,12 +216,12 @@ return function(sys)
 			local tiles = { streams = {}, x = {}, y = {}, w = f.AVStreamGroup_params_tile_grid_width(group) or 0,
 				h = f.AVStreamGroup_params_tile_grid_height(group) or 0, background = {}, colors = {}, problem = nil, profile = nil, matrix = nil }
 			--: is(tiles, Tiles)
-			if tiles.w < 1 or tiles.h < 1 or tiles.w * tiles.h > MOST_PIXELS then error("nothing here can show a picture of this size", 0) end
+			if tiles.w < 1 or tiles.h < 1 or tiles.w * tiles.h > MOST_PIXELS then error("pictures of this size aren't supported", 0) end
 			local left, top = f.AVStreamGroup_params_tile_grid_horizontal_offset(group) or 0, f.AVStreamGroup_params_tile_grid_vertical_offset(group) or 0
 			for i = 0, math.min(f.AVStreamGroup_params_tile_grid_nb_tiles(group) or 0, MOST_TILES) - 1 do
 				local which = f.AVStreamGroup_params_tile_grid_offsets_idx(group, i) or 0
-				if which >= f.AVStreamGroup_nb_entries(group) then error("a tile of it isn't there", 0) end
-				if f.AVStreamGroup_entries_type(group, which) ~= f.AV_STREAM_GROUP_ENTRY_STREAM then error("it's made of tiles that are made of tiles", 0) end
+				if which >= f.AVStreamGroup_nb_entries(group) then error("a tile is missing", 0) end
+				if f.AVStreamGroup_entries_type(group, which) ~= f.AV_STREAM_GROUP_ENTRY_STREAM then error("nested tiles aren't supported", 0) end
 				local stream = f.AVStreamGroup_entries_stream(group, which)
 				local index = stream and f.AVStream_index(stream) or -1
 				tiles.streams[i + 1] = index
@@ -246,7 +248,7 @@ return function(sys)
 			--: is(film, ffmpeg.AVFormatContext)
 			local format, count = f.AVFormatContext_iformat_name(film) or "", f.AVFormatContext_nb_streams(film)
 			local track = f.av_find_best_stream(film, f.AVMEDIA_TYPE_VIDEO, -1, -1, 0)
-			if not track then error("there is no picture in it", 0) end
+			if not track then error("it contains no picture", 0) end
 			-- An icon has the same picture in several sizes.
 			if format == "ico" then
 				for i = 0, count - 1 do
@@ -292,7 +294,7 @@ return function(sys)
 				local id = group and f.AVStreamGroup_id(group) or stream and f.AVStream_id(stream)
 				local properties = properties_of and id and properties_of(id) or nil
 				if not group then return { track = own_track or -1, tiles = nil, properties = properties } end
-				if f.AVStreamGroup_type(group) ~= f.AV_STREAM_GROUP_PARAMS_TILE_GRID then error("nothing here can put this picture together", 0) end
+				if f.AVStreamGroup_type(group) ~= f.AV_STREAM_GROUP_PARAMS_TILE_GRID then error("this way of combining pictures isn't supported", 0) end
 				return { track = -1, tiles = tiles_of(group, properties_of), properties = properties }
 			end
 			--: is_function(source_of, { Optional(Number), Optional(Number) }, { Source })
@@ -312,7 +314,7 @@ return function(sys)
 				if tiles and group and f.AVStreamGroup_type(group) == f.AV_STREAM_GROUP_PARAMS_ALPHA then
 					local of_tile = entry(group, 0)
 					for _, stream in ipairs(tiles.streams) do
-						if stream == of_tile then tiles.problem = "some of the pictures that it's made of are transparent, and are shown as if they weren't" end
+						if stream == of_tile then tiles.problem = "some of its parts are transparent, but are shown as opaque" end
 					end
 				end
 			end
@@ -447,7 +449,7 @@ return function(sys)
 			--: is(format, Number)
 			local target = frame_of()
 			local ok, reason = f.av_frame_copy_props(target, frame)
-			check(ok, "the tiles can't be put together", reason)
+			check(ok, "the tiles can't be combined", reason)
 			f.AVFrame_set_width(target, w)
 			f.AVFrame_set_height(target, h)
 			f.AVFrame_set_format(target, format)
@@ -464,13 +466,13 @@ return function(sys)
 			local format = f.AVFrame_format(frame)
 			local small, whole = frame_like(frame, 16, 16, f.AV_PIX_FMT_RGBA), frame_like(frame, tiles.w, tiles.h, OF_TILES[format] and format or f.AV_PIX_FMT_RGBA64LE)
 			local ok, reason = f.av_frame_get_buffer(small, 0)
-			check(ok, "the tiles can't be put together", reason)
+			check(ok, "the tiles can't be combined", reason)
 			local color = memory.UInt32s(4)
 			for i = 0, 3 do color:set(i, tiles.background[i + 1] or 0) end
 			ok, reason = f.av_image_fill_color(small, color, 0)
-			check(ok, "the tiles can't be put together", reason)
+			check(ok, "the tiles can't be combined", reason)
 			ok, reason = f.sws_scale_frame(scaler, whole, small)
-			check(ok, "the tiles can't be put together", reason)
+			check(ok, "the tiles can't be combined", reason)
 			f.av_frame_free(small)
 			return whole
 		end
@@ -491,12 +493,12 @@ return function(sys)
 				other = frame_like(whole, f.AVFrame_width(frame), f.AVFrame_height(frame), f.AVFrame_format(whole))
 				if f.AVFrame_color_primaries(frame) > f.AVCOL_PRI_SMPTE432 then f.AVFrame_set_color_primaries(frame, f.AVCOL_PRI_UNSPECIFIED) end
 				local ok, reason = f.sws_scale_frame(scaler, other, frame)
-				check(ok, "the tiles can't be put together", reason)
+				check(ok, "the tiles can't be combined", reason)
 				source = other
 			end
 			local from, to = part_of(source, from_x, from_y, w, h), part_of(whole, math.max(0, x), math.max(0, y), w, h)
 			local ok, reason = f.av_frame_copy(to, from)
-			check(ok, "the tiles can't be put together", reason)
+			check(ok, "the tiles can't be combined", reason)
 			f.av_frame_free(from)
 			f.av_frame_free(to)
 			if other then f.av_frame_free(other) end
@@ -559,7 +561,7 @@ return function(sys)
 			while next_one <= #tiles.streams do
 				local is_there, reason = f.av_read_frame(film, packet)
 				if not is_there then
-					if reason ~= f.AVERROR_EOF then why = opener.words("the file can't be read any further", reason) end
+					if reason ~= f.AVERROR_EOF then why = opener.words("the rest of the file can't be read", reason) end
 					break
 				end
 				local stream = f.AVPacket_stream_index(packet)
@@ -630,13 +632,16 @@ return function(sys)
 		local function about(numbers)
 			--: is(numbers, List(Number))
 			local wide, high = numbers[1] or 0, numbers[2] or 0
-			local film = opener.open(true)
+			local is_small = numbers[3] == 1
+			local film = is_small and attempt(function() return opener.open(true) end) or not is_small and opener.open(true) or nil
+			if not film then return { 0, 0, 1 } end
 			local source, alpha_source, format = choose(film)
 			local track, tiles = source.track, source.tiles
 			local stream = f.AVFormatContext_streams(film, tiles and tiles.streams[1] or track)
 			local params = stream and f.AVStream_codecpar(stream)
 			local id = params and f.AVCodecParameters_codec_id(params) or 0
 			f.avformat_close_input(film)
+			if is_small and not f.avcodec_find_decoder(id) then return { 0, 0, 2 } end
 			local list = { "0" }
 			--: is(list, List(String))
 			if not tiles and (MOVING[format] or format:find("mov", 1, true)) then list = times(track) end
@@ -651,9 +656,9 @@ return function(sys)
 				finish(decoder)
 				why = nil
 				decoder, is_there = first_of(source, lowres, false)
-				if not is_there then error(why or "there is no picture in it", 0) end
+				if not is_there then error(why or "it contains no picture", 0) end
 				-- FFmpeg only promises that it "may misdetect some more or less valid parts as errors" (err_recognition in avcodec.h).
-				why = "a part of it may be broken"
+				why = "a part of it may be damaged"
 			end
 			local frame = decoder.frame
 			if not frame then return nil end
@@ -688,7 +693,7 @@ return function(sys)
 					why = nil
 					decoder = first_of(source, 0, false)
 				end
-				if not decoder.frame or number > 0 then error(why or "there is no such picture in it", 0) end
+				if not decoder.frame or number > 0 then error(why or "it has no picture with this number", 0) end
 				return decoder
 			end
 			if not decoder or decoder.lowres > lowres or decoder.number > number then
@@ -697,7 +702,7 @@ return function(sys)
 				decoder = begin(source, lowres)
 			end
 			while decoder.number < number do
-				if not step(decoder) then error(why or "there is no such picture in it", 0) end
+				if not step(decoder) then error(why or "it has no picture with this number", 0) end
 			end
 			return decoder
 		end

@@ -71,7 +71,7 @@ Built: the interface and what is behind it; the control in a window for viewing,
 ### Asking for the rows that are in sight
 
 - **A place is a row, not a number:** the first or last ones, those before, after or from a row, or about a part of the whole, for the scroll bar. SQLite: "OFFSET requires time proportional to the offset value" ([R](https://sqlite.org/rowvalue.html)); it
-  advises to remember the last row that was seen. The views here hold on to an item anyway. How many rows there are is a question of its own, and nothing waits for it.
+  advises to remember the last row that was seen. The views here hold on to an item anyway. How many rows there are is a question of its own, and nothing waits for it. Sorting and filtering say how far they are after 0.4 s, and can be canceled with Escape or a button; the rows from before stay in sight until then. [T] A million rows of CSV (43 MB) take 6 to 9 s, in slices of 6 ms, and the longest anybody else waited was 0.1 s. A million rows of SQLite take 2 s, in a process of its own, which can't say how far it is.
 - **An order that the source can't walk,** as there's no index for it, and conditions are answered once, and the keys of the rows are kept as long as the Table is. Then each part is as quick as the first. For a million rows in SQLite: 260 ms once, instead of
   56 ms for each part. [T]
 - **A column has an `id`:** its name, or with its letter if the name is empty or there twice. That is the property's name in a condition.
@@ -92,7 +92,7 @@ SQLite is C, and the file can come from anybody. So it's opened by the `librows.
 - **Looking can't write.** The kernel doesn't let that process, and it's opened only for reading. A change has a process of its own, which gets the directory, as SQLite makes a journal there, and ends with it.
 - **What the file brings** can't do anything outside of it: no function that does is there, SQLite is built with `trusted_schema` off, and extensions can't be loaded. A trigger that wants more makes the change fail, and nothing of it is written. A view that asks for a function that isn't there can't be opened, and says so; the other tables can. [T]
 - **Two lanes:** what somebody who moves through a table waits for, and what can go through all rows, such as counting and sorting. Each has a process, which ends 5 s after its last question. SQLite can't be told anything while it works, so stopping ends the process. [T]
-- **A write-ahead log** needs files beside the database even for reading. If another program has it open, they are there. If nobody has, it's read without them; if there's a log that a stopped program has left, with it. Nothing is written in either case. [T] If a program begins meanwhile, a new process is started, once, and then it's "not now".
+- **A write-ahead log** needs files beside the database even for reading. If another program has it open, they are there. If nobody has, it's read without them; if there's a log that a stopped program has left, with it. Nothing is written in either case. [T] If a program begins meanwhile, a new process is started, once, and then it's "not now". What another program has saved only in the log is seen as well: the log is followed, and the database is read again, at most once a second.
 - **Not there:** tables of the modules FTS3, FTS4 and R*Tree, which our SQLite is built without; they say so when they are opened. The content of more than 16 KB of bytes: only their size is read, and such a cell can be replaced, but not copied. After a program was stopped in the middle of a change without a write-ahead log, only one that may write can take that back, so it's said, and not done by looking. Encrypted databases. On Windows nothing can lock a process in yet, so databases don't open there.
 - Foreign keys are kept while something is changed, as the database says so: a row that others belong to can't be removed, or they go with it.
 
@@ -166,7 +166,7 @@ Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done ed
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
 **A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `views` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`everything/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. *Not built:* files that aren't UTF-8, in either view, and as text those above 4 MB.
 
-What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. *Not built:* pasting HTML, so from other programs what looks like a number is one.
+What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. From other programs, a table in HTML is pasted as cells (`tables/copied_page.lua`), if there is nothing but that table; else the text is. LibreOffice and Excel say there which cells are texts, and LibreOffice the numbers as they are and not as they are shown. The page is read only as text: nothing runs, nothing is loaded, and what begins with "=" stays a text, since a formula could send cells to somebody.
 
 **Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
 
@@ -591,7 +591,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 ### Comparing, and previewing edits
 
-**Built:** the diff, the inline view of one text (`field:compare(base)`) with folding, `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** side by side, the list over many files, comparing things of other kinds, syntax colors in removed lines. Screen readers don't get removed lines or folds yet.
+**Built:** the diff, the view of one text (`field:compare(base)`), inline and side by side, with folding, two texts whose sides can be swapped (`ui.compared`), `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** the list over many files, comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
 
 **One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
 
@@ -608,11 +608,18 @@ A part names its text, and not the other way around, so that one entry can move 
 
 **View.** The current text stays the usual field: editable, colored, with undo.
 
-- **Inline:** removed lines are shown between the lines, read-only. **Side by side:** two fields that scroll together, with gaps so that equal lines are level.
+- **Inline:** removed lines are shown between the lines, read-only. **Side by side:** one field, with the base drawn beside it. Unchanged lines are the same layout drawn twice, removed lines stand beside the added ones, and a gap below the shorter side keeps the rest level. So there is one layout and one scroll position, and equal lines can't get out of step. Text can be selected and copied on both sides, but typed only on the right.
+- **Whitespace hidden:** a line that differs only in whitespace counts as unchanged, and both sides then show it as it is in the edited text.
 - Changed lines have a background, changed words a stronger one, and the gutter shows + and −, so nothing depends on color alone.
 - Unchanged parts are folded to one row, such as "124 unchanged lines", which expands when clicked. Three lines around each change stay.
 
 All of this needs one addition to `text.long`: a row of a given height that stands for the paragraphs from a to b. With an empty range it is a removed block or a gap; otherwise it is a fold. Folding (step 7) uses the same.
+
+**Editing both texts.** `ui.compared` holds two fields and shows one as the base of the other. The action "Swap sides" goes on with the other one, at the corresponding line; both keep their unsaved changes, history and undo. The base may change while it isn't shown (`comparison:base_replaced`).
+
+To type on both sides without swapping, the left column would need: carets and an input method position in the column of the base (`Editor:is_in_base` and the selection there exist already); every command sent to the text of the side with the caret, instead of always `field.on`; after an edit there, `base_replaced`, which exists but compares everything again, so it should use `difference.replaced` with the sides exchanged; two texts for screen readers instead of one with children. The rows, the layout and the comparison stay as they are, so nothing built so far rules it out.
+
+**Folds and edits.** What an edit does never depends on what is folded. A step or a deletion by a character or a word goes into a fold, which opens it, and so does a caret or a selection that reaches into it; nothing that an edit changed is hidden afterwards. Up and Down skip a fold. `tests/ui_test.lua` runs every editing command beside folds, with one and several cursors, and compares with the same edit in an unfolded text. Folding of code has to keep to this.
 
 **Applying.** Each entry has Apply (a proposal) or Revert (a difference to an earlier version), and there is Apply All. Each is one edit in the history of the text. The other direction is offered if the other text can be changed too.
 

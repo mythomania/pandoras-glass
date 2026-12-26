@@ -1,8 +1,8 @@
--- Ranges of numbers, and which of them a number is in, without looking at the others: a treap by where they begin, in which each knows how far those below it go (Cormen et al., Introduction to Algorithms,
--- "Interval trees"). How long it takes grows with the logarithm of how many there are, and with what is found.
+-- Finds which of many ranges contain a number, without checking all of them. An interval tree (Cormen et al., Introduction to Algorithms, "Interval trees"), implemented as a treap sorted by start, in which each node
+-- stores the largest end in its subtree. Lookups take logarithmic time, plus time for each result.
 --
 --   ranges.new(make) -> { get(from, to), remove(from, to), around(number, f) }
---     get: what make() gave for this range, made now if there is none yet. around: f(what) for each with from <= number <= to
+--     get: the value for this range, created with make() if it doesn't exist. around: calls f(value) for each range with from <= number <= to
 local M = {}
 
 --: function Node(T) return { from = Number, to = Number, what = T, weight = Number, furthest = Number, left = Optional(Node(T)), right = Optional(Node(T)) } end
@@ -16,7 +16,7 @@ local function measure(node)
 end
 --: is_function(measure, { Node(T) }, { Node(T) })
 
--- Both below one, all of `left` before all of `right`. The heavier one is on top.
+-- Merges two trees, where all of `left` sorts before all of `right`. The node with the higher priority becomes the root.
 local function joined(left, right)
 	--: is(left, Optional(Node(T))); is(right, Optional(Node(T)))
 	if not left then return right end
@@ -36,7 +36,7 @@ local function comes_before(from, to, node)
 end
 --: is_function(comes_before, { Number, Number, Node(T) }, { Boolean })
 
--- What comes before this range, and what comes after it.
+-- Splits the tree into what sorts before this range, and what sorts after it.
 local function cut(node, from, to)
 	--: is(node, Optional(Node(T))); is(from, Number); is(to, Number)
 	if not node then return nil, nil end
@@ -80,7 +80,7 @@ function M.new(make)
 			if node.from == from and node.to == to then return node.what end
 			if comes_before(from, to, node) then node = node.left else node = node.right end
 		end
-		-- Park and Miller's generator: any that isn't in the order in which they come keeps it flat.
+		-- Park and Miller's generator. Any priorities that are unrelated to the insertion order keep the tree balanced.
 		seed = seed * 16807 % 2147483647
 		local own = { from = from, to = to, what = make(), weight = seed, furthest = to, left = nil, right = nil } --: is(own, Node(T))
 		local before, after = cut(top, from, to)

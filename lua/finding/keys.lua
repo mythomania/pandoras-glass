@@ -1,7 +1,7 @@
--- Keys (results.Key) for things whose source has none, or has the same one twice.
+-- Creates keys (results.Key) for things whose source has none, or has duplicates.
 --
---   keys.new() -> distinct(key) -> the same, but for the second time "KEY 2" and so on. For one listing, in the order of the source: what is added after others doesn't change theirs
---   keys.of_content(texts) -> a short key of what it says, for what has nothing else: it's another one once anything of it is
+--   keys.new() -> distinct(key) -> the same key, or "KEY 2" for its second occurrence, and so on. Use it for one listing, in the order of the source, so that adding things at the end doesn't change existing keys
+--   keys.of_content(texts) -> a short key derived from the content, for things without any other identifier. It changes whenever the content does
 local hash = require("web.hash")
 
 local M = {}
@@ -21,7 +21,7 @@ function M.new()
 end
 --: is_function(M.new, {}, { Function({ String }, { String }) })
 
--- 128 bits: two of the same don't come up by chance.
+-- 128 bits, so accidental collisions are practically impossible.
 local DIGITS = 32
 
 function M.of_content(texts)

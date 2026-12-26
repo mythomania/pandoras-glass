@@ -6,6 +6,7 @@ box3d      0.1.0    df232c7618c0d0d3927b798044559ee56eabadeb9d8ff9dc526d4b384d7b
 ffmpeg     9.1      1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
 dav1d      1.5.5    ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e  https://downloads.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz
 sqlite     3.55.0   1d9c4569215c99f8e8e1c4a8aa405a89105de45bb1ce010a6bfba9dfa74049e8  https://sqlite.org/2026/sqlite-autoconf-3550000.tar.gz
+alpine     3.25.1   b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53  https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/alpine-minirootfs-3.25.1-x86_64.tar.gz
 mbedtls    3.6.8    bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b  https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2
 tree-sitter  0.27.3  4aa0c32f52ea3088a26e96caded6c663ff8f10069a0e11011f15f320c0e0e0d7  https://github.com/tree-sitter/tree-sitter/archive/refs/tags/v0.27.3.tar.gz
 tree-sitter-rust  0.24.2  061e90a539a55a6aa65dceb0ad6425c50ab1a6e3e6d4ba430e2795ed4550f10e  https://github.com/tree-sitter/tree-sitter-rust/archive/refs/tags/v0.24.2.tar.gz

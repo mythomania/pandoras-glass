@@ -63,7 +63,7 @@ end
 --: is_function(to_status, { Optional(Value) }, { Optional(Status) })
 local function status_of(value)
 	--: is(value, Optional(Value))
-	return to_status(value) or error("it wasn't said what it was", 0)
+	return to_status(value) or error("its previous status is missing", 0)
 end
 --: is_function(status_of, { Optional(Value) }, { Status })
 
@@ -108,9 +108,9 @@ local function work(disk, memory, random)
 		--: is(path, String)
 		return path:match("[^/]*$") or path
 	end
-	local function changed(name) return nil, name .. " was changed since" end
+	local function changed(name) return nil, name .. " has changed since it was loaded" end
 	--: is_function(changed, { String }, { Answer, Optional(String) })
-	local function taken(name) return nil, "there is something called " .. name .. " already" end
+	local function taken(name) return nil, name .. " already exists" end
 	--: is_function(taken, { String }, { Answer, Optional(String) })
 	local function part_of(name)
 		--: is(name, String)
@@ -142,12 +142,12 @@ local function work(disk, memory, random)
 		local before = nil --: is(before, Optional(Status))
 		if was ~= OUTERMOST then before = status_of(was) end
 		local held, why = disk.hold(path, before == nil)
-		if not held then return nil, before and name_of(path) .. " was changed since" or why end
+		if not held then return nil, before and name_of(path) .. " has changed since it was loaded" or why end
 		local now, trouble = held.status()
 		if now and now.kind == "dir" and (not before or is_same(now, before)) then return held, nil end
 		held.close()
 		if not now then return nil, trouble end
-		return nil, before and name_of(path) .. " was changed since" or path .. " isn't a folder"
+		return nil, before and name_of(path) .. " has changed since it was loaded" or path .. " isn't a folder"
 	end
 	--: is_function(hold_folder, { String, Optional(Value) }, { Optional(Held), Optional(String) })
 	local function in_folder(path, was, go_on)
@@ -198,7 +198,7 @@ local function work(disk, memory, random)
 	local function give_back(held, from, to_held, to)
 		--: is(held, Held); is(from, String); is(to_held, Held); is(to, String)
 		if disk.rename_to_free(at(held, from), at(to_held, to)) then return changed(to) end
-		return nil, to .. " was changed since. What had that name is called " .. from .. " now"
+		return nil, to .. " has changed since it was loaded. The changed version couldn't be renamed back, and is now called " .. from
 	end
 	--: is_function(give_back, { Held, String, Held, String }, { Answer, Optional(String) })
 
@@ -276,13 +276,13 @@ local function work(disk, memory, random)
 		local now, trouble = disk.status(path)
 		if not now then return nil, trouble end
 		-- Reading a pipe could block forever.
-		if now.kind ~= "file" then return nil, name_of(path) .. " isn't a file any more" end
+		if now.kind ~= "file" then return nil, name_of(path) .. " is no longer a file" end
 		return with_file(path, now, function(held) return read(held, now, from, count) end)
 	end
 	-- Replacing a read-only file only needs write access to its folder, so this must be checked.
 	local function is_closed(path) return disk.status(path) ~= nil and not disk.can_write(path) end
 	--: is_function(is_closed, { String }, { Boolean })
-	local function only_read(name) return nil, name .. " is only for reading" end
+	local function only_read(name) return nil, name .. " is read-only" end
 	--: is_function(only_read, { String }, { Answer, Optional(String) })
 	local function begin(held, folder_path, name, before)
 		--: is(held, Held); is(folder_path, String); is(name, String); is(before, Optional(Status))
@@ -325,7 +325,7 @@ local function work(disk, memory, random)
 	end
 	function does.write(given)
 		local own = writing[text(given[1])]
-		if not own then return nil, "it isn't being written" end
+		if not own then return nil, "this file is no longer being written" end
 		local ok, why = own.file:write(memory.view(text(given[2])))
 		if not ok then return nil, said(why, own.folder, own.folder_path) end
 		return {}, nil
@@ -389,7 +389,7 @@ local function work(disk, memory, random)
 	--: is_function(replace, { Writing, Status }, { Answer, Optional(String) })
 	function does.finish(given)
 		local own = writing[text(given[1])]
-		if not own then return nil, "it isn't being written" end
+		if not own then return nil, "this file is no longer being written" end
 		local held, before, name = own.folder, own.before, own.name
 		local function fail(why)
 			--: is(why, Optional(String))
@@ -403,7 +403,7 @@ local function work(disk, memory, random)
 		local now, folder_now = held.status(), hold_folder(own.folder_path, OUTERMOST)
 		local there = folder_now and folder_now.status()
 		if folder_now then folder_now.close() end
-		if not now or not there or not is_same(now, there) then return fail(name_of(own.folder_path) .. " was changed since") end
+		if not now or not there or not is_same(now, there) then return fail(name_of(own.folder_path) .. " was replaced while the file was being written") end
 		if before then
 			local done, trouble = take_after(own, before)
 			if done then done, trouble = replace(own, before) end
@@ -413,7 +413,7 @@ local function work(disk, memory, random)
 			if not ok then return fail(why) end
 			ok, why = disk.rename_to_free(at(held, own.part), at(held, name))
 			if not ok then
-				return fail(disk.status(at(held, name)) and "there is something called " .. name .. " already" or why)
+				return fail(disk.status(at(held, name)) and name .. " already exists" or why)
 			end
 		end
 		local answer, trouble = kept(held, name)
@@ -430,7 +430,7 @@ local function work(disk, memory, random)
 		return beside(path, function(held, name)
 			return take_out(held, name, before, function(aside)
 				local now = disk.status(aside)
-				if now and now.places > 1 then return nil, path .. " is in several places, and only this one is known" end
+				if now and now.places > 1 then return nil, path .. " has hard links elsewhere that can't be found, so it can't be deleted completely" end
 				return disk.remove(aside)
 			end)
 		end)
@@ -549,7 +549,7 @@ local function work(disk, memory, random)
 		--: is(name, String)
 		--: is(given, List(Value))
 		local own = does[name]
-		if not own then return nil, "there is no " .. name end
+		if not own then return nil, "unknown operation: " .. name end
 		return own(given)
 	end
 end

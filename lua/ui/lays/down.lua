@@ -1,4 +1,4 @@
--- One below the other, each as wide as there is room. None is wider: a word that is too long is broken.
+-- Below each other, each with the full available width. Words that are too long for it are broken.
 local types = require("ui.lays.types")
 
 local max = math.max

@@ -1,10 +1,10 @@
--- In which colors programs and other texts with a structure are written, as data, until a person or a look has others: by the names of marks (writing.colorer). What isn't here is in the color of the text, and a
--- name like "function.call" is as "function" if it isn't here itself. All have a contrast of at least 4.5 to white or to 0x1e2126 (WCAG 2.2, 1.4.3).
+-- The default colors for code and other structured text, as data, keyed by the names of marks (writing.colorer). Names that aren't listed use the text's color, except that
+-- a name like "function.call" falls back to "function". All have a contrast of at least 4.5 to white or to 0x1e2126 (WCAG 2.2, 1.4.3).
 --
---   code_colors.light, code_colors.dark: on light and on dark ground
---   code_colors.on(ink) -> the one that fits where a text is in this color
+--   code_colors.light, code_colors.dark: for light and dark backgrounds
+--   code_colors.on(ink) -> the set that fits text of this color
 --   code_colors.changed(ink) -> the colors behind added and removed text
---   code_colors.emphasis: what is "bold" or "italic", by the same names; only in texts that mean it so, such as Markdown
+--   code_colors.emphasis: which names are "bold" or "italic"; only for texts where these are markup, such as Markdown
 local M = {}
 
 --: Group = { color = Number, names = String }

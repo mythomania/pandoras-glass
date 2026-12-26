@@ -27,7 +27,7 @@ return function(sys)
 				return true
 			end)
 			if not ok then list, why = nil, trouble end
-			local answer = { word = list and "done" or "failed", id = message.id, name = "", values = list or { why or "it can't be done" } }
+			local answer = { word = list and "done" or "failed", id = message.id, name = "", values = list or { why or "unknown error" } }
 			--: is(answer, apart_values.Message)
 			own:send(apart_values.write(answer))
 		end

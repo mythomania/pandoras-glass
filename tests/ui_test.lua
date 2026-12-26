@@ -12,7 +12,13 @@ local keeping = require("ui.kept")
 local layouts = require("text.layout")
 local lists = require("ui.list")
 local looks = require("ui.looks")
+local compared = require("ui.compared")
+local text_commands = require("ui.text_commands")
+local meanings = require("ui.meaning")
+local editors = require("text.editor")
 local memory = require("bind.memory")
+local pieces = require("text.pieces")
+local texts = require("text.edit")
 local tree = require("ui.tree")
 local typing = require("ui.typing")
 local trials = require("ui.trial")
@@ -350,6 +356,140 @@ function T.a_text_of_code()
 	typing.bind({ toggle_comment = { "ctrl+shift+/" } })
 	eq(typing.key_of("toggle_comment"), "Ctrl+Shift+/")
 	typing.bind({})
+end
+
+-- What a screen reader gets of a comparison, which is only drawn.
+function T.a_comparison_is_said()
+	local kept, lines = keeping.new(nil), {} --: is(lines, List(String))
+	for i = 1, 30 do lines[i] = ("line %d\n"):format(i) end
+	local before = table.concat(lines)
+	lines[2] = "new\nnewer\n"
+	table.remove(lines, 29)
+	local field = kept:field("f", { text = table.concat(lines), multiline = true, now_ms = zero })
+	field.on:select(0, 0)
+	field:compare(pieces.of(before), nil, nil)
+	local t = start(function() return column({ field_element("f", field) }) end, kept, 300, 2000)
+	local said = meanings.new(t.ui)
+	local id = t:need("textbox", "f").path
+	local function all()
+		local about, out = said:about(id), {} --: is(out, List(String))
+		for i = 1, about and about.count or 0 do
+			local child = said:child(id, i)
+			local one = child and said:about(child)
+			local parent, index = said:parent(child or "")
+			eq(parent, id) eq(index, i)
+			out[i] = one and one.is.role .. " " .. (one.is.name or "") or "none"
+		end
+		return table.concat(out, "|")
+	end
+	eq(all(), "deletion Removed before line 2: line 2|insertion Added lines 2 to 3|button 20 unchanged lines, lines 7 to 26|deletion Removed before line 30: line 29")
+	local fold = said:child(id, 3) or ""
+	local about = said:about(fold)
+	local box = about and about.box
+	assert(box and said:at(box.x + 20, box.y + 5) == fold, "it is where it is drawn")
+	assert(said:press(fold)) t:settle()
+	eq(all(), "deletion Removed before line 2: line 2|insertion Added lines 2 to 3|deletion Removed before line 30: line 29")
+	field:compare(nil, nil, nil) t:settle()
+	eq(all(), "")
+end
+
+-- Two texts, of which one is edited at a time.
+function T.swapping_the_sides()
+	local kept, told = keeping.new(nil), 0
+	local one = kept:field("one", { text = "a\nb\nc\n", multiline = true, now_ms = zero })
+	local other = kept:field("other", { text = "a\nx\ny\nc\n", multiline = true, now_ms = zero })
+	local own = compared.new(one, other, { ignores_space = false }, function() return nil end, function() told = told + 1 end)
+	local function run(id)
+		for _, action in ipairs(typing.actions(own.field)) do if action.id == id then action.run() return end end
+		error("no action " .. id)
+	end
+	typing.wear(one, body) typing.wear(other, body)
+	one.on:select(4, 4) one.on:type("1")
+	-- The base can change while it isn't shown.
+	other.on:replace(0, 1, "A", "type", 1, 1)
+	local regions = one.comparison and one.comparison.regions or {}
+	local region = regions[1]
+	eq(#regions, 1) eq(region and region.to_before, 8)
+	run("swap_sides")
+	eq(own.field, other) eq(told, 1) eq(one.comparison, nil) eq(other.asks, true)
+	eq(other.on.caret, 6 - 1) eq(one.on:text(), "a\nb\n1c\n") eq(other.on:text(), "A\nx\ny\nc\n")
+	other.on:undo() eq(other.on:text(), "a\nx\ny\nc\n")
+	other.on:select(3, 3) run("revert_change") eq(other.on:text(), "a\nb\n1c\n")
+	run("swap_sides") one.on:undo() eq(one.on:text(), "a\nb\nc\n")
+	own:close() eq(one.comparison, nil)
+end
+
+-- What an edit does never depends on what is folded, and nothing that it changed is hidden afterwards.
+function T.folds_change_no_edit()
+	local kept, lines, edits_of = keeping.new(nil), {}, 0 --: is(lines, List(String))
+	for i = 1, 60 do lines[i] = ("\tline %d (a) b\n"):format(i) end
+	local before = table.concat(lines)
+	lines[30] = "other\n"
+	local text = table.concat(lines)
+	local places = {} --: is(places, List(List(Number)))
+	local field = kept:field("f", { text = text, multiline = true, now_ms = zero })
+	field.on:select(#text, #text)
+	field:compare(pieces.of(before), nil, nil)
+	local comparison = field.comparison or error("compared")
+	local region = comparison.regions[1] or error("a change")
+	comparison.on:select(region.from_after, region.from_after)
+	local first, second = comparison:folds()[1] or error("a fold"), comparison:folds()[2] or error("another")
+	places = { { first.to }, { second.from - 1 }, { second.from - 5 }, { first.to, second.from - 1 }, { first.to + 3, first.to + 20, second.from - 3 } }
+	local function run(command, at, is_wide, is_compared)
+		--: is(command, text_commands.Command); is(at, List(Number)); is(is_wide, Boolean); is(is_compared, Boolean)
+		local one = kept:field("g" .. edits_of, { text = text, multiline = true, now_ms = zero })
+		edits_of = edits_of + 1
+		one:write_as({ line = "--", around = nil, indent = nil })
+		if is_compared then one:compare(pieces.of(before), nil, nil) end
+		local all = {} --: is(all, List(texts.Selection))
+		for i, caret in ipairs(at) do all[i] = { anchor = is_wide and caret - 3 or caret, caret = caret, affinity = "down", goal = nil } end
+		one.on:select_several(all)
+		local ed = typing.wear(one, body)
+		ed:set_width(400) ed:show(0, 3000)
+		if is_compared then assert(ed.parts and #ed.parts.rows > 1, "something is folded") end
+		command.run(ed, one, nil)
+		ed:show(0, 3000)
+		return one, ed
+	end
+	--: is_function(run, { text_commands.Command, List(Number), Boolean, Boolean }, { fields.Field, editors.Editor })
+	local commands = {} --: is(commands, List(text_commands.Command))
+	for _, one in ipairs(text_commands.list) do if one.changes and not one.compares then commands[#commands + 1] = one end end
+	local function by_hand(id, go)
+		--: is(id, String); is(go, Function({ fields.Field }, {}))
+		commands[#commands + 1] = { id = id, keys = {}, changes = true, lines = true, code = false, compares = false, swaps = false, label = nil, run = function(_, one) go(one) return true end }
+	end
+	by_hand("typing", function(one) one.on:type("x") end) by_hand("pasting", function(one) one.on:paste("some\nlines\n") end)
+	local changed = 0
+	for _, command in ipairs(commands) do
+		for _, at in ipairs(places) do
+			for _, is_wide in ipairs({ false, true }) do
+				local what = command.id .. " at " .. table.concat(at, ",") .. (is_wide and " with a selection" or "")
+				local plain = run(command, at, is_wide, false)
+				local folded, shown = run(command, at, is_wide, true)
+				eq(folded.on:text(), plain.on:text(), what)
+				eq(folded.on.caret, plain.on.caret, what)
+				if folded.on:text() ~= text then changed = changed + 1 end
+				local parts, regions = shown.parts, folded.comparison and folded.comparison.regions or {}
+				for _, one in ipairs(regions) do assert(parts and not parts:is_hidden(one.from_after), "hidden: " .. what) end
+			end
+		end
+	end
+	assert(changed > 100, "edits: " .. changed)
+end
+
+-- The base is beside the text where there is room, and can be selected and copied.
+function T.copying_from_the_base()
+	local kept = keeping.new(nil)
+	local field = kept:field("f", { text = "one\nnew\nthree\n", multiline = true, now_ms = zero })
+	field:compare(pieces.of("one\nold\nthree\n"), nil, nil)
+	local t = start(function() return column({ field_element("f", field) }) end, kept, 1800, 200)
+	local node = t:need("textbox", "f")
+	local parts = typing.of(field).parts
+	local high = parts and parts.line_height or 0
+	t:drag(node.sx + 15, node.sy + high * 1.5, node.sx + 400, node.sy + high * 1.5)
+	local is = node.el.is
+	eq(is and is.copy and is.copy(false), "old")
+	eq(is and is.copy and is.copy(true), "old") eq(field.on:text(), "one\nnew\nthree\n")
 end
 
 -- A text of several lines in a view: the caret stays in sight, keys move by lines, and what isn't seen isn't drawn.

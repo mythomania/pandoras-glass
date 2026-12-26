@@ -1,19 +1,19 @@
--- What belongs only to the UI, by name: which items are chosen, where views stand, half-typed texts, the focus. It isn't in
--- the elements, so it doesn't matter whether these are there.
+-- State that only belongs to the UI, by name: selections, scroll positions, unfinished input, focus. It's stored separately from
+-- the elements, so it's independent of whether they currently exist.
 --
---   kept.new(saved) -> kept; saved: what out() gave some time, or nil
---   kept:out() -> all of it as plain data: tables, strings, numbers and booleans. Whether that is written somewhere is up
---     to whoever asks. Texts of passwords aren't in it.
---   kept:choice(name), kept:place(name), kept:plane(name), kept:field(name, options): always the same one for a name; made when first asked for
---   kept:hear(heard): heard(name, how, edit, field): what was done in that field, as text.edit tells it, for whoever writes that down. Never of a password
---   kept:state() -> what is so at the moment (ui.state), which isn't kept for the next start
---   kept:asking() -> what lists, selects and menus ask with (ui.asking); one for all names
---   kept:timers() -> what happens after some time (ui.timer); one for all names
---   kept:under(name) -> kept: the same store, where every name means another one
---   kept:forget(name): what was kept under this name, or under names inside it, begins anew
+--   kept.new(saved) -> kept; saved: a previous result of out(), or nil
+--   kept:out() -> everything as plain data: tables, strings, numbers and booleans, so that the caller can
+--     save it. Doesn't include passwords.
+--   kept:choice(name), kept:place(name), kept:plane(name), kept:field(name, options): always the same object for a name; created on first use
+--   kept:hear(heard): heard(name, how, edit, field): called for each edit in a field, as in text.edit, for recording it. Not called for passwords
+--   kept:state() -> the current state (ui.state), which isn't saved
+--   kept:asking() -> for lists, selects and menus (ui.asking); shared by all names
+--   kept:timers() -> the timers (ui.timer); shared by all names
+--   kept:under(name) -> kept: the same store, with this prefix for every name
+--   kept:forget(name): resets what was stored under this name, or under names inside it
 --
--- Showing the same in another form: give the other UI the same names. It has what is chosen and where one was.
--- A second view of the same: kept:under("second"), which starts fresh. Which one is meant, only the program knows.
+-- To show the same state in another UI, use the same names. It then shares the selection and position.
+-- For a second, independent view, use kept:under("second"). Only the program can know which one is wanted.
 local asking = require("ui.asking")
 local choices = require("ui.choice")
 
@@ -27,12 +27,12 @@ local timers = require("ui.timer")
 
 local M = {}
 
--- The element that has the focus, by its path; by_key: it came there by Tab, so that is shown.
+-- The path of the focused element; by_key: it got the focus by Tab, so a focus indicator is shown.
 --: Focus = { path = String, by_key = Boolean }
 --: Saved = { choices = Map(String, choices.Saved), places = Map(String, spots.At), fields = Map(String, fields.Saved), focus = Map(String, Focus), planes = Optional(Map(String, planes.Saved)) }
 
--- saved: what nobody has asked for yet since the start.
--- waiting: the same of planes.
+-- saved: loaded state that hasn't been used yet.
+-- waiting: the same for planes.
 --: Store = { planes = Map(String, planes.Plane), waiting = Map(String, planes.Saved), asking = asking.Asking, timers = timers.Timers, saved = Saved, choices = Map(String, choices.Choice), places = Map(String, spots.Place), fields = Map(String, fields.Field), focus = Map(String, Focus), states = Map(String, states.State), heard = Optional(Heard) }
 --: Heard = Function({ String, String, edits.Edit, fields.Field }, {})
 
@@ -101,7 +101,7 @@ function Kept:place(name)
 	return place
 end
 
--- The view is gone; where it stood is only worth keeping if that isn't the start.
+-- Has to be called when a view is removed. Its position is only kept if it isn't at the start.
 function Kept:let_go(name)
 	--: is(name, String)
 	name = self.inside .. name
@@ -121,8 +121,8 @@ function Kept:plane(name)
 	return plane
 end
 
--- options.text counts only if there is none kept. Whoever asks last says who hears of changes, so a field
--- goes on in another form of the same UI.
+-- options.text is only used if there's no stored text. The callbacks of the last caller are used, so that a field
+-- can be continued in another UI.
 function Kept:field(name, options)
 	--: is(name, String)
 	--: is(options, fields.Options)
@@ -161,7 +161,7 @@ function Kept:asking() return self.store.asking end
 
 function Kept:timers() return self.store.timers end
 
--- Who has the focus, or nil.
+-- The focus, or nil.
 function Kept:focus() return self.store.focus[self.inside] end
 
 function Kept:set_focus(path, by_key)

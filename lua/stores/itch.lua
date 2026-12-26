@@ -1,8 +1,8 @@
--- itch.io's store, through the service that its own app uses. That needs a key of an account.
+-- itch.io's store, through the API of its own app. It requires the API key of an account.
 --
---   itch({ tools, connection }) -> a store.Store. connection: services.itch's, with the key as "Authorization"
--- Its prices are the least that somebody has to pay; many games cost nothing, and more can be given. That there's a sale it says, but not whether the price is with it, so
--- that isn't told.
+--   itch({ tools, connection }) -> a store.Store. connection: from services.itch, with the key as "Authorization"
+-- Prices are minimum prices; many games are free, and buyers can pay more. The API says whether there is a sale, but not whether the price already includes it, so
+-- sales aren't reported.
 local amounts = require("money.amount")
 local itch_service = require("services.itch")
 local outcomes = require("services.outcomes")
@@ -30,7 +30,7 @@ return function(options)
 				--: is(price, Optional(stores.Price))
 				if one.min_price or one.can_be_bought == false then price = { amount = amounts.of("USD", one.min_price or 0, 2), usual = nil } end
 				all[i] = { title = one.title, text = text, makers = maker and { maker } or {}, price = price, page_address = one.url, look = function(told_more)
-					-- There's no more to be had than what the search told.
+					-- The API has no details beyond the search result.
 					return results.later(options.tools, told_more, results.done(stores.details(text, kind and { kind } or {}, released:match("^%d+%-%d+%-%d+") or "")))
 				end }
 			end

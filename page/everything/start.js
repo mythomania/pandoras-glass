@@ -82,6 +82,8 @@ if (first.look) try {
 } catch (error) {
 	console.warn("Can't read look.json, so the usual appearance is shown.", error);
 }
+// Browsers can blur what is behind a window.
+look.blurs(true);
 const is_dark = matchMedia("(prefers-color-scheme: dark)");
 look.by_desktop(is_dark.matches);
 is_dark.addEventListener("change", () => look.by_desktop(is_dark.matches));
@@ -258,7 +260,8 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 	/** @param {number} i */
 	const next = (i) => {
 		const at = all[i];
-		if (at === undefined) follow_history();
+		// Opening the others has changed the address.
+		if (at === undefined) open(active);
 		else open(at, () => next(i + 1));
 	};
 	next(0);

@@ -1,40 +1,40 @@
--- What a description (ui.things) is in HTML: its elements, with their attributes, children and texts, as data. ui.page writes them
--- as a file. In a page, the same code says what has to be there, so that only what brings the elements there up to date and
--- passes on events is written by hand; so it is compiled, too, and has to stay within what page/build takes.
+-- Converts a description (ui.things) to HTML: elements with attributes, children and texts, as data. ui.page writes them
+-- to a file. In a page, the same code determines the needed elements, so only the code that updates the DOM and
+-- passes on events is written by hand. Because this file is also compiled to JavaScript, it can only use what page/build supports.
 --
---   markup.page(page, options) -> all that is in the body
---   markup.thing(page, thing, options, before), markup.row(page, table, id, index, options, before): the same for one of them;
---     index: the number of the row; before: as the element of the thing, or of the table, says it in `from`
---   An element says what it was made `from`, for who passes on events.
---   An id is the way to a thing, as in a window: the keys of what it is in, and its own, with "/" between them; in a row also the
---   name of the cell. So it's another one for each thing, as long as no two beside each other have the same key, and it stays while
---   others come and go. Before that, "main:", "side:" and "dialog:" say that it is in those, and "menu:" that it is the menu of
---   what follows; after "//" comes what in the menu has one of its own. No key has a ":" in there, and none is empty.
---   Links, menus of buttons, dialogs, what unfolds, and fields and checks work by themselves. Menus that belong to a place
---   are there, but nothing opens them without a script; nor is a check seen to be partly on by those who can't see.
+--   markup.page(page, options) -> the content of the body
+--   markup.thing(page, thing, options, before), markup.row(page, table, id, index, options, before): the same for one thing or row;
+--     index: the number of the row; before: as given in `from` of the thing's or table's element
+--   An element's `from` is what it was made from, for passing on events.
+--   An id is the path of a thing, as in a window: the keys of its ancestors, and its own, separated by "/"; in a row also the
+--   name of the cell. So ids are unique if no two siblings have the same key, and don't change when
+--   other things are added or removed. The prefixes "main:", "side:" and "dialog:" stand for these parts of the page, and "menu:" for the menu of
+--   the thing that follows; after "//" come the parts of that menu. Keys in ids never contain ":" and are never empty.
+--   Links, menus of buttons, dialogs, unfolding, fields and checkboxes work without scripts. Context menus
+--   exist, but need a script to open; screen readers also need one to know that a checkbox is partly checked.
 local looks = require("ui.looks")
 local planes = require("ui.plane")
 local things = require("ui.things")
 
 local M = {}
 
--- address: where a browser gets it; w, h: how large it is by itself, CSS pixels.
+-- address: the URL for the browser; w, h: the original size in CSS pixels.
 --: Picture = { address = String, w = Number, h = Number }
 
--- An attribute that only has to be there has "".
+-- Attributes without a value have "".
 --: Attribute = { String, String }
 --: From = OneOf({ is = "thing", thing = things.Thing, before = String }, { is = "item", item = things.Item }, { is = "row", table = things.Table, id = String, before = String }, { is = "one", of = things.Choose, key = String }, { is = "dialog", dialog = things.Dialog })
 --: Element = { kind = "element", tag = String, attributes = List(Attribute), children = List(Piece), from = Optional(From) }
 --: Words = { kind = "words", text = String }
 --: Piece = OneOf(Element, Words)
 
--- pictures(name): what the program has under that name. is_stepped(name): that of a plane is there in tiles, which are put into a <picture> by whoever scrolls it. documents(name): the address of a frame with it, on the same server (pages.framed). rows(table) -> the first and the last line of it to be there; it says
--- itself how many there are.
+-- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). rows(table) -> the first and the last row to include; the markup
+-- states the total.
 -- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
 --: Options = { prefix = Optional(String), pictures = Optional(Function({ String }, { Optional(Picture) })), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), rows = Function({ things.Table }, { Number, Number }) }
 
--- A key as a part of an id: another one for each key, and without spaces, which an id can't have. Most are as they are.
--- A "\0" stays as it is; HTML has none.
+-- Encodes a key as a part of an id: unique for each key, and without spaces, which ids can't contain. Most keys don't change.
+-- "\0" is kept, because HTML can't contain it.
 local function id_of(key)
 	--: is(key, String)
 	if key == "" then return "%" end
@@ -57,7 +57,7 @@ local KEYS = { ctrl = "Control", alt = "Alt", shift = "Shift", super = "Meta", d
 for small, large in ("aA bB cC dD eE fF gG hH iI jJ kK lL mM nN oO pP qQ rR sS tT uU vV wW xX yY zZ"):gmatch("(%l)(%u)") do KEYS[small] = large end
 for i = 1, 12 do KEYS[("f%d"):format(i)] = ("F%d"):format(i) end
 
--- As aria-keyshortcuts wants them: by the names of KeyboardEvent.key, letters as they are written on keys.
+-- In the format of aria-keyshortcuts: the names of KeyboardEvent.key, with letters as printed on keys.
 local function shortcuts(keys)
 	--: is(keys, Optional(List(String)))
 	local out = {}
@@ -94,7 +94,7 @@ local function attributes()
 	--: is(list, List(Attribute))
 	return setmetatable({ list = list }, Attributes)
 end
--- One whose value is nil is left out.
+-- Attributes whose value is nil are left out.
 function Attributes:add(name, value)
 	--: is(name, String)
 	--: is(value, Optional(String))
@@ -114,7 +114,7 @@ function Attributes:on(name, so)
 end
 --: is_function(Attributes.on, { Attributes, String, Optional(Boolean) }, { Attributes })
 
--- The names of its rule and of its states.
+-- The class attribute: the names of the rule and the states.
 local function class(look, states)
 	--: is(look, Optional(looks.Rule))
 	--: is(states, Optional(List(String)))
@@ -126,8 +126,8 @@ local function class(look, states)
 	return #names > 0 and table.concat(names, " ") or nil
 end
 
--- look: all rules. asks: the attributes of the last field that wants the focus. before: what the ids of what is written now
--- begin with. thing: makes the elements of a thing, which may be in any other.
+-- look: all rules. asks: the attributes of the last field that requests the focus. before: the prefix of the ids that are being
+-- written. thing: creates the elements of a thing; here because things can be nested in each other.
 --: Writing = { look = looks.Sheet, options = Options, asks = Optional(Attributes), before = String, is_in_list = Boolean, thing = Function({ Writing, things.Thing }, { List(Piece) }) }
 
 local function field_of(on, el, id)
@@ -156,7 +156,7 @@ local function picture_of(on, name, all, label, from)
 end
 --: is_function(picture_of, { Writing, String, Attributes, String, Optional(From) }, { Piece })
 
--- What is written on something that can be pressed. Its text gets an element of its own if there is anything beside it.
+-- The content of something that can be pressed. The text only gets its own element if there's something beside it.
 local function written_on(on, text, picture, mark)
 	--: is(on, Writing)
 	--: is(text, String)
@@ -168,8 +168,8 @@ local function written_on(on, text, picture, mark)
 end
 --: is_function(written_on, { Writing, String, Optional(String), Boolean }, { List(Piece) })
 
--- id: of the menu; top: of the one that all others belong to. Without a script, what can be chosen closes them all, unless
--- it is off.
+-- id: of the menu; top: of the outermost menu. Without a script, choosing an item closes all of them, unless
+-- it's disabled.
 local function menu_of(on, items, name, id, top)
 	--: is(on, Writing)
 	--: is(items, List(things.Item))
@@ -186,7 +186,7 @@ local function menu_of(on, items, name, id, top)
 		elseif more then all:add("aria-haspopup", "menu"):add("popovertarget", inner)
 		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(on.options, opens))
 		else all:add("popovertarget", top):add("popovertargetaction", "hide") end
-		-- As in a window, the first one has the keys when it opens.
+		-- The first item gets the focus when the menu opens, as in a window.
 		all:on("autofocus", first)
 		first = false
 		local children = { element("button", all.list, written_on(on, one.text, nil, (more or one.checked) ~= nil), { is = "item", item = one }) }
@@ -198,7 +198,7 @@ local function menu_of(on, items, name, id, top)
 end
 --: is_function(menu_of, { Writing, List(things.Item), String, String, String }, { Piece })
 
--- What stands beside what it belongs to.
+-- The elements of a menu, next to the one it belongs to.
 local function with_menu(on, piece, items, name, id)
 	--: is(on, Writing)
 	--: is(piece, Piece)
@@ -211,23 +211,23 @@ end
 --: is_function(with_menu, { Writing, Piece, Optional(Function({}, { List(things.Item) })), String, String }, { List(Piece) })
 
 
--- What only the element itself can say of a plane, which base.css reads: its size, and how wide it is shown.
+-- The style of a plane's element, which base.css uses: its size, and the width at which it's shown.
 function M.plane_style(el)
 	--: is(el, things.Plane)
 	local plane, wide = el.plane, ""
 	if plane.fits == "wide" then wide = "; --wide: 100%"
 	elseif not plane.fits then wide = ("; --wide: calc(%dpx * %d / 1000000)"):format(el.w, math.floor(plane.scale * 1000000 + 0.5)) end
-	-- A finger draws then, and doesn't scroll.
+	-- While an area is being drawn, touches draw instead of scrolling.
 	return ("--w: %d; --h: %d"):format(el.w, el.h) .. wide .. (plane:gives() and "; touch-action: none" or "")
 end
 --: is_function(M.plane_style, { things.Plane }, { String })
 
--- What says where something is on a plane.
+-- The style that positions something on a plane.
 local function place_on(el, at)
 	--: is(el, things.Plane)
 	--: is(at, planes.Area)
 	return ("margin-left: calc(100%% * %d / %d); margin-top: calc(100%% * %d / %d); width: calc(100%% * %d / %d); height: calc(100%% * %d / %d)")
-		-- Margins are always parts of the width.
+		-- Percentages in margins always refer to the width.
 		:format(at.x, el.w, at.y, el.w, at.w, el.w, at.h, el.h)
 end
 
@@ -238,7 +238,7 @@ local function mark_of(el, mark, before)
 	local states, list = {}, el.list
 	--: is(states, List(String))
 	for i, state in ipairs(mark.states or {}) do states[i] = state end
-	-- There is no word of ARIA's for something that nobody is told of.
+	-- This has no ARIA equivalent, because it's hidden from screen readers.
 	if list and list.o.choice:has(mark.key) then states[#states + 1] = "is-chosen" end
 	return element("span", attributes():add("id", before .. id_of(mark.key)):add("class", class(mark.look, states)):add("style", place_on(el, { x = mark.x, y = mark.y, w = mark.w, h = mark.h })).list, {})
 end
@@ -310,14 +310,14 @@ local function table_of(on, el)
 	local all = attributes():add("id", own):add("class", class(el.look, el.states)):add("role", list and (list.o.level and "treegrid" or "grid") or nil):add("aria-label", el.name)
 		:add("aria-multiselectable", list and "true" or nil):add("aria-rowcount", ("%d"):format(count + 1))
 	local keys = shortcuts(el.keys)
-	-- Tab gets to the active row, or to all of it if that isn't there.
+	-- Tab moves to the active row, or to the whole table if that row isn't in the page.
 	all:add("aria-keyshortcuts", keys ~= "" and keys or nil):add("tabindex", list and (reached and "-1" or "0") or nil)
 	return with_menu(on, element("table", all.list, { element("thead", {}, { element("tr", {}, heads) }), element("tbody", {}, rows) }, { is = "thing", thing = el, before = on.before }),
 		el.menu, el.name, own)
 end
 --: is_function(table_of, { Writing, things.Table }, { List(Piece) })
 
--- before: what their ids begin with.
+-- before: the prefix of their ids.
 local function all_of(on, children, before)
 	--: is(on, Writing)
 	--: is(children, List(things.Thing))
@@ -333,7 +333,7 @@ local function all_of(on, children, before)
 end
 --: is_function(all_of, { Writing, List(things.Thing), String }, { List(Piece) })
 
--- A box that can be ticked, and its text beside it. name: of a radio button's group; value: what it stands for there.
+-- A checkbox or radio button with its text. name: of the radio group; value: of the radio button in it.
 local function check_of(all, states, text, checked, off, name, value, from)
 	--: is(all, Attributes)
 	--: is(states, Optional(List(String)))
@@ -361,7 +361,7 @@ local function choose_of(on, el, id)
 		end
 		return element("fieldset", all:add("role", "radiogroup"):add("aria-label", el.label):on("disabled", el.off).list, children, { is = "thing", thing = el, before = on.before })
 	end
-	-- A browser would choose the first one by itself.
+	-- Otherwise, the browser would select the first option.
 	if not el.value then children[1] = element("option", { { "value", "" }, { "hidden", "" }, { "selected", "" } }, {}) end
 	for i = 1, source.count() do
 		local key = source.key_at(i)
@@ -429,9 +429,9 @@ local function thing(on, el)
 		if not documents then error("nobody has said where the document " .. el.document .. " is", 0) end
 		if el.look then error("the document " .. el.document .. " looks as it says itself, not as a look does", 0) end
 		local address = documents(el.document)
-		-- Another server could put anything there.
+		-- A different server could return anything.
 		if address:find("^[/\\][/\\]") or address:find("^[%w+.-]*:") or address:find("[%z\1-\32]") then error("a document has to be on the same server, not at " .. address, 0) end
-		-- No script runs in it, whatever it says.
+		-- The sandbox prevents any scripts in it from running.
 		return { element("iframe", all:add("src", address):add("title", el.label):add("sandbox", "allow-same-origin"):add("referrerpolicy", "no-referrer").list, {}, from) }
 	else return table_of(on, el) end
 end

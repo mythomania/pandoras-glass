@@ -1,16 +1,16 @@
--- The files in which what is known about things is filed (finding.filed), with one process that does the work for all of them (finding.filing).
+-- Manages the index files (finding.filed), with one process that does the work for all of them (finding.filing).
 --
---   indexes({ start, wake, now_ms, log }) -> { open, close }; start: companions.lua's
---   open(path) -> a finding.filing Filed. The file is made once something is filed, its directory isn't. Whoever has the file can read what is in it: so the directory has to be its user's alone, and no
---     backup needs it
---   close(): the process ends. If it ends by itself, it's started again for the next question
+--   indexes({ start, wake, now_ms, log }) -> { open, close }; start: from companions.lua
+--   open(path) -> a finding.filing Filed. The file is created when something is indexed, but its directory has to exist. Anyone who can read the file can read its content, so the directory should only be accessible to the user. It doesn't
+--     need backups
+--   close(): ends the process. If it ends by itself, it's restarted for the next question
 local companions = require("companions")
 local filing = require("finding.filing")
 local results = require("results")
 local streams = require("net.streams")
 local telling = require("finding.telling")
 
--- After it has ended without having been told to, the next one isn't started before that.
+-- The minimum delay before restarting the process after it ended unexpectedly.
 local AGAIN_MS = 5000
 
 --: Options = { start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
@@ -59,7 +59,7 @@ return function(opts)
 	end
 	--: is_function(start, {}, { Optional(String) })
 
-	-- One question at a time: so it reads all of it before it answers, and neither side waits for the other with a full socket. Those for which somebody waits come first.
+	-- Sends one question at a time, so that the process reads all of it before it answers, and the two sides can't block each other with full sockets. Urgent questions come first.
 	next_one = function()
 		while not asked do
 			local one = table.remove(urgent, 1) or table.remove(waiting, 1)

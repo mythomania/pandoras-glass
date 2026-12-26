@@ -48,7 +48,7 @@ M.PIECE = 8 * 2 ^ 20
 
 function M.problem_of_size(bytes)
 	--: is(bytes, Number)
-	if bytes > M.MOST_AT_ONCE then return ("it has %.0f bytes, which is too much to have at once"):format(bytes) end
+	if bytes > M.MOST_AT_ONCE then return ("it has %.0f bytes, which is too much to load at once"):format(bytes) end
 	return nil
 end
 --: is_function(M.problem_of_size, { Number }, { Optional(String) })
@@ -103,7 +103,7 @@ function M.read_in_pieces(file, piece_bytes, take, told)
 			if part.is ~= "done" then return told(part) end
 			local piece = part.value
 			if piece == "" then
-				if size and at < size then return told(results.failed("the file ended too early")) end
+				if size and at < size then return told(results.failed("the file is shorter than expected")) end
 				return told(results.nothing)
 			end
 			steps.now(take(piece, function(taken)

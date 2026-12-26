@@ -70,6 +70,11 @@ local LEAST_WIDTH, MOST_WIDTH, MOST_SMALL, NARROWEST = 4, 40, 14, 1
 local MOST_TEXT = 2 ^ 26
 -- Cells that are changed at once.
 local MOST_CELLS = 100000
+-- After so long somebody who waits is told what for.
+local PATIENCE_MS = 400
+-- Rows of a question that weren't there yet: since when, and how many percent are done.
+--: Answered = { order = List(tables.Order), conditions = List(property.Condition) }
+--: Waits = { from_ms = Number, part = Optional(Number) }
 local NONE = {} --: is(NONE, List(property.Condition))
 local NO_SHAPE = { widths = {}, rows_in_sight = 0, columns_in_sight = 0, hidden = {} } --: is(NO_SHAPE, tables.Shape)
 local NO_EXTRAS = { merged = {}, left_out = {} } --: is(NO_EXTRAS, tables.Extras)
@@ -163,9 +168,9 @@ end
 function M.new(o)
 	--: is(o, Options)
 	local self = setmetatable({ o = o, table = o.table, changes = changes.new(), order = {}, conditions = NONE, lines = {}, fixed = {}, top = 0, left = 0, is_first = false, is_last = false, from = 0, to = 1, rows = 20, letters = 80, shape = NO_SHAPE, extras = NO_EXTRAS, by_hand = {}, fitting = {}, offsets = { 0 },
-		first_column = 1, last_column = 0, active = nil, areas = {}, queue = {}, is_busy = false, is_begun = false, turn = 0, running = nil, trouble = nil, count = nil, high = nil, tops = { 0 }, by_number = {}, is_dragged = false, can_change = false, typed = nil, copied_last = nil, hint = nil, asks = false, changing = 0, sought = "", hits = nil, hit = nil, searched = nil, said = "", hint_told = nil, from_saved = nil }, Grid)
+		first_column = 1, last_column = 0, active = nil, areas = {}, queue = {}, is_busy = false, is_begun = false, turn = 0, running = nil, waits = nil, answered = nil, trouble = nil, count = nil, high = nil, tops = { 0 }, by_number = {}, is_dragged = false, can_change = false, typed = nil, copied_last = nil, hint = nil, asks = false, changing = 0, sought = "", hits = nil, hit = nil, searched = nil, said = "", hint_told = nil, from_saved = nil }, Grid)
 	--: is(self.table, tables.Table); is(self.order, List(tables.Order)); is(self.conditions, List(property.Condition)); is(self.lines, List(Line)); is(self.fixed, List(Line)); is(self.shape, tables.Shape); is(self.extras, tables.Extras); is(self.by_hand, Map(Number, Number)); is(self.fitting, Map(Number, Number)); is(self.offsets, List(Number))
-	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command)); is(self.running, Optional(results.Running)); is(self.trouble, Optional(String)); is(self.count, Optional(Number)); is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched)); is(self.typed, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number)); is(self.by_number, Map(Number, Number))
+	--: is(self.active, Optional(Place)); is(self.areas, List(Area)); is(self.queue, List(Command)); is(self.running, Optional(results.Running)); is(self.trouble, Optional(String)); is(self.count, Optional(Number)); is(self.hits, Optional(Number)); is(self.hit, Optional(Number)); is(self.searched, Optional(searching.Searched)); is(self.typed, Optional(Typed)); is(self.copied_last, Optional(Copied)); is(self.hint, Optional(String)); is(self.high, Optional(Function({ Line }, { Number }))); is(self.tops, List(Number)); is(self.by_number, Map(Number, Number)); is(self.waits, Optional(Waits)); is(self.answered, Optional(Answered))
 	--: is(self.from_saved, Optional(Saved)); is(self.hint_told, Optional(String))
 	local saved = o.saved
 	if saved then take_back(self, saved) end
@@ -608,19 +613,36 @@ end
 -- Another question: what was asked before doesn't matter any more.
 local function begin(self, place, next_)
 	--: is(self, Grid); is(place, tables.Place); is(next_, Optional(Function({}, {})))
-	local running = self.running
+	local running, order, conditions, now_ms = self.running, self.order, self.conditions, self.o.tools.now_ms
 	self.turn, self.running, self.queue, self.is_busy = self.turn + 1, nil, {}, false
 	if running then running.stop() end
 	self.first_column, self.last_column = span(self)
+	local turn, waits = self.turn, { from_ms = now_ms(), part = nil } --: is(waits, Waits)
+	self.waits = (#order > 0 or #conditions > 0) and not self.o.is_small and waits or nil
+	if self.waits then self.o.tools.wake(function() if self.waits == waits then tell(self) end end, now_ms() + PATIENCE_MS) end
 	later(self, function(done)
 		ask(self, place, how_many(self), function(rows, lines)
+			local answered = { order = order, conditions = conditions } --: is(answered, Answered)
+			self.waits, self.answered = nil, answered
 			replace(self, rows, lines)
 			self.top = 0
 			clamp(self)
 			if next_ then next_() end
 			tell(self)
 			done()
-		end, done)
+		end, function()
+			self.waits = nil
+			tell(self)
+			done()
+		end)
+		local own = self.running
+		if own and own.follow_progress and turn == self.turn then own.follow_progress(function(progress)
+			local total = progress.total
+			local part = total and total > 0 and floor(progress.done / total * 100) or nil
+			if self.waits ~= waits or part == waits.part then return end
+			waits.part = part
+			if self:waiting() then tell(self) end
+		end) end
 	end)
 end
 --: is_function(begin, { Grid, tables.Place, Optional(Function({}, {})) }, {})
@@ -723,11 +745,13 @@ local function begin_all(self)
 	--: is(self, Grid)
 	self.is_begun = true
 	local active = self.active
-	if not self.o.is_small then count_rows(self) end
+	if not self.o.is_small and #self.conditions == 0 then count_rows(self) end
 	local saved = self.from_saved
 	local top, held = saved and saved.top, saved and saved.active_key
 	begin_with_shape(self, function()
-		begin(self, active and { is = "from", key = active.key } or top and { is = "from", key = top } or { is = "first" }, function() if saved and top and not active then self.top = saved.below end end)
+		begin(self, active and { is = "from", key = active.key } or top and { is = "from", key = top } or { is = "first" }, function() if saved and top and not active then self.top = saved.below end
+			if #self.conditions > 0 and not self.o.is_small then count_rows(self) end
+		end)
 		if saved and held then put_active(self, held, min(saved.active_column, #self.table.columns)) end
 	end)
 end
@@ -1237,6 +1261,7 @@ function Grid:takes(e)
 	if e.alt or e.super then return false end
 	local key, is_plain = e.key or "", not e.ctrl and not e.shift
 	if key == "up" or key == "down" or key == "left" or key == "right" or key == "home" or key == "end" then return true end
+	if key == "escape" and self:waiting() then return true end
 	if key == "page_up" or key == "page_down" then return not e.ctrl end
 	if key == "space" or e.text == " " then return e.shift ~= e.ctrl or not e.ctrl end
 	if key == "enter" then return is_plain and (self.can_change or self.o.open ~= nil and self.active ~= nil) end
@@ -1264,6 +1289,7 @@ function Grid:key(e)
 		if not self.active then step(self, 0, 0, how) end
 		self:press(0, 0, { is_more = false, is_further = false })
 	elseif (key == "space" or e.text == " ") and e.shift ~= e.ctrl then whole(self, e.shift, e.ctrl)
+	elseif key == "escape" and self:waiting() then self:cancel()
 	elseif key == "escape" and #self.areas > 0 then
 		local active = self.active
 		self.areas = active and { area_of(active, active, false, false) } or {}
@@ -1289,16 +1315,16 @@ end
 
 -- Order and conditions --------------------------------------------------------------------------------------------------------------
 
-local function ask_anew(self)
-	--: is(self, Grid)
+local function ask_anew(self, next_)
+	--: is(self, Grid); is(next_, Optional(Function({}, {})))
 	local active = self.active
 	-- An area would have other rows in it now.
 	self.areas = {}
-	begin(self, { is = "first" }, nil)
+	begin(self, { is = "first" }, next_)
 	-- Which place it has among the others now.
 	if active then put_active(self, active.key, active.column) end
 end
---: is_function(ask_anew, { Grid }, {})
+--: is_function(ask_anew, { Grid, Optional(Function({}, {})) }, {})
 
 function Grid:sort(column, how)
 	--: is(column, Number); is(how, Optional(OneOf("up", "down")))
@@ -1309,19 +1335,38 @@ function Grid:sort(column, how)
 	if how then order[1] = { column = own.id, is_descending = how == "down" } end
 	for _, one in ipairs(self.order) do if one.column ~= own.id then order[#order + 1] = one end end
 	self.order = order
-	ask_anew(self)
+	ask_anew(self, nil)
 	tell(self)
 end
 --: is_function(Grid.sort, { Grid, Number, Optional(OneOf("up", "down")) }, {})
 
 function Grid:only(conditions)
 	--: is(conditions, List(property.Condition))
-	self.conditions = conditions
-	count_rows(self)
-	ask_anew(self)
+	self.conditions, self.count = conditions, nil
+	-- Afterwards, as that goes through all rows, too.
+	ask_anew(self, function() count_rows(self) end)
 	tell(self)
 end
 --: is_function(Grid.only, { Grid, List(property.Condition) }, {})
+
+-- What takes long now, and how many percent of it are done, if somebody knows; nil: nothing does.
+function Grid:waiting()
+	local waits, answered = self.waits, self.answered
+	if not waits or self.o.tools.now_ms() - waits.from_ms < PATIENCE_MS then return nil, nil end
+	local is_other = answered == nil or answered.conditions ~= self.conditions
+	return #self.conditions > 0 and is_other and "Filtering…" or "Sorting…", waits.part
+end
+--: is_function(Grid.waiting, { Grid }, { Optional(String), Optional(Number) })
+
+-- Back to the order and the conditions of the rows that are still seen.
+function Grid:cancel()
+	if not self.waits then return end
+	local answered, line = self.answered, self.lines[index_at(self, self.top)]
+	self.order, self.conditions = answered and answered.order or {}, answered and answered.conditions or {}
+	begin(self, line and { is = "from", key = line.row.key } or { is = "first" }, function() count_rows(self) end)
+	tell(self)
+end
+--: is_function(Grid.cancel, { Grid }, {})
 
 -- What rows have to meet to have the value of the active cell in that column, or nil: nothing is active, or nobody can look for such a value.
 function Grid:same()
@@ -1698,9 +1743,9 @@ function Grid:empty(what)
 end
 --: is_function(Grid.empty, { Grid, String }, {})
 
--- values: the same with their types, if they are known.
-local function paste(self, given, values)
-	--: is(self, Grid); is(given, List(List(String))); is(values, Optional(List(List(tables.Value))))
+-- values: the same with their types, if they are known. as_typed: those of them that are as if somebody had typed them, by row and column.
+local function paste(self, given, values, as_typed)
+	--: is(self, Grid); is(given, List(List(String))); is(values, Optional(List(List(tables.Value)))); is(as_typed, List(Map(Number, Boolean)))
 	local writes = writer(self)
 	if not writes then return end
 	local area, columns, kinds = self.areas[#self.areas], self.table.columns, self.table.kinds
@@ -1726,6 +1771,8 @@ local function paste(self, given, values)
 			local own = values[i]
 			local value = tables.given(own and own[k])
 			if column.is_fixed then return nil, column.name .. " is calculated and can't be changed" end
+			local by_hand = as_typed[i]
+			if by_hand and by_hand[k] then return tables.typed(tables.text(value), column, kinds, before) end
 			-- A formula would be about other cells there, so its result comes.
 			if type(value) == "table" then if value.is == "formula" then value = tables.given(value.result) else value = tables.given(value) end end
 			if tables.kind(before) == "nested" then return tables.typed("", column, kinds, before) end
@@ -1781,18 +1828,18 @@ local function paste(self, given, values)
 		put(chosen, #chosen)
 	end)
 end
---: is_function(paste, { Grid, List(List(String)), Optional(List(List(tables.Value))) }, {})
+--: is_function(paste, { Grid, List(List(String)), Optional(List(List(tables.Value))), List(Map(Number, Boolean)) }, {})
 function Grid:paste(text)
 	--: is(text, String)
 	local known = self.copied_last
-	paste(self, pasted.read(text), known and known.text == text and known.values or nil)
+	paste(self, pasted.read(text), known and known.text == text and known.values or nil, {})
 end
 --: is_function(Grid.paste, { Grid, String }, {})
-function Grid:paste_values(rows)
-	--: is(rows, List(List(tables.Value)))
-	paste(self, {}, rows)
+function Grid:paste_values(rows, as_typed)
+	--: is(rows, List(List(tables.Value))); is(as_typed, Optional(List(Map(Number, Boolean))))
+	paste(self, {}, rows, as_typed or {})
 end
---: is_function(Grid.paste_values, { Grid, List(List(tables.Value)) }, {})
+--: is_function(Grid.paste_values, { Grid, List(List(tables.Value)), Optional(List(Map(Number, Boolean))) }, {})
 
 function Grid:go_to(key, column)
 	--: is(key, String); is(column, Number)

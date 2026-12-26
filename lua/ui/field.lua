@@ -6,7 +6,7 @@
 --     through it, and keys that would change it are left to whoever is around it
 --   field:color(colored): from a writing.colorer, which was opened with the text that is in it now; it ends the one before. nil: none any more. field.coloring: what is known by now (writing.coloring), or nil
 --   field:colored() -> a number that is another after each change of its colors alone
---   field:compare(base, how): shows what differs from another Version of its text, and goes on doing so while it is edited. how: text.difference's, exact if nothing is said. nil: ends that.
+--   field:compare(base, how, colored): shows what differs from another Version of its text, and goes on doing so while it is edited. how: text.difference's, exact if nothing is said. colored: the colors of the base, from a writing.colorer. nil: ends that.
 --     field.comparison: the text.comparison, or nil
 --   field:write_as(code): it is code, with what that brings: Tab indents, a new line is indented like the one before, brackets that belong together are shown, and lines can be made comments. nil: it isn't.
 --     field.code: what was said last
@@ -27,8 +27,8 @@ local pieces = require("text.pieces")
 
 local M = {}
 
--- In pieces, which are shared with the text itself as far as possible, so that comparing the two is cheap.
---: Version = { content = pieces.Pieces }
+-- What a text was at some time, in pieces that it shares with the text itself as far as possible, so that comparing the two is cheap. To whoever uses fields it is nothing else.
+--: local Version = pieces.Pieces
 
 -- What is kept of it for the next start. As text.edit has it.
 --: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
@@ -142,24 +142,31 @@ function Field:let_change(so)
 	self:touched()
 end
 
-function Field:compare(base, how)
-	--: is(base, Optional(Version)); is(how, Optional(difference.How))
+function Field:compare(base, how, colored)
+	--: is(base, Optional(Version)); is(how, Optional(difference.How)); is(colored, Optional(colorers.Colored))
 	local before = self.comparison
 	if before then before:close() end
-	self.comparison = base and comparisons.new(self.on, base.content, how or { ignores_space = false }, function() self:touched() end) or nil
+	local new = base and comparisons.new(self.on, base, how or { ignores_space = false }, function() self:touched() end) or nil
+	self.comparison = new
+	if new and colored then
+		new.coloring = colorings.new(colored, function()
+			self.color_stamp = self.color_stamp + 1
+			self.changes:wrote("")
+		end)
+	end
 	self:touched()
 end
 
 function M.version(text)
 	--: is(text, String)
-	return { content = pieces.of(text) }
+	return pieces.of(text)
 end
 --: is_function(M.version, { String }, { Version })
-function Field:version() return { content = self.on.content } end
+function Field:version() return self.on.content end
 --: is_function(Field.version, { Field }, { Version })
 function Field:is_at(version)
 	--: is(version, Version)
-	return pieces.is_equal(self.on.content, version.content)
+	return pieces.is_equal(self.on.content, version)
 end
 --: is_function(Field.is_at, { Field, Version }, { Boolean })
 

@@ -1,30 +1,29 @@
--- What draws a list (draw.list): the processor (draw.on_processor) or the
--- graphics card (draw.on_card). Both get the same calls in the same device
--- pixels, so where something lies is decided once, in draw.list and
--- draw.shape. Here are only the types.
+-- The interface for drawing a list (draw.list), implemented for the processor
+-- (draw.on_processor) and the graphics card (draw.on_card). Both get the same
+-- calls in device pixels, so positions are only calculated in draw.list and
+-- draw.shape. This file only has the types.
 --
---   on.x0, y0, x1, y1: the clip, in whole pixels; on.w: how many the target
---     has across
---   on:clip(x0, y0, x1, y1): sets it, within the target
---   on:fill, on:round_rect, on:stroke: as draw.raster has them
+--   on.x0, y0, x1, y1: the clip, in whole pixels; on.w: the width of the target
+--   on:clip(x0, y0, x1, y1): sets the clip, within the target
+--   on:fill, on:round_rect, on:stroke: as in draw.raster
 --   on:mask(image, x, y, color), on:image(px, w, h, x, y): images of glyphs or
---     pictures with their top left at a whole pixel
---   on:color(source, color), on:paint(source, paint, by): what a source of
+--     pictures whose top left corner is at a whole pixel
+--   on:color(source, color), on:paint(source, paint, by): fills what a source of
 --     draw.cover covers. by: from device pixels to the paint's coordinates
---   on:whole(as, contents): calls contents with a painter for what is seen as
---     a whole: only as far as as.source covers it, `solid` of it, or
---     blended, within the clip. alone: it blends within itself. open: what
---     is in it blends with what is behind it, though it's cut. depth: in how
---     many groups it is, and itself
+--   on:whole(as, contents): composites a group. Calls contents with a painter, and
+--     shows the result where as.source covers it, with opacity `solid`, or
+--     blended, within the clip. alone: the group is isolated. open: its content
+--     blends with the backdrop although it's clipped. depth: the nesting depth of
+--     the group, counting itself
 --   on:moving(movable, what, now, rest, x0, y0, x1, y1, contents): draws a movable
---     group. contents(painter, place) draws all that is seen of it if it lies at
---     place. A painter can have it drawn at another one, keep that, and show it
---     moved. what: says which group it is; the same contents have the same.
+--     group. contents(painter, place) draws the visible part of the group as if it
+--     were at place. A painter can draw it at a different place, keep the result, and
+--     show that transformed. what: identifies the group; equal for equal contents.
 --     now: from the group's coordinates to device pixels; rest: its place, or
---     nil while it's moving; x0 to y1: it's all in there, in its coordinates
---   on.is_going_on, on.is_bending: whether what is drawn now lies in a movable of
---     which this is so (draw.movable)
---   on.cover: makes sources (draw.cover)
+--     nil while it's moving; x0 to y1: its bounds, in its own coordinates
+--   on.is_going_on, on.is_bending: whether the current content is inside a movable
+--     for which this is true (draw.movable)
+--   on.cover: creates sources (draw.cover)
 local covers = require("draw.cover")
 local memory = require("bind.memory")
 local harfbuzz = require("text.harfbuzz")
@@ -33,11 +32,11 @@ local outlines = require("text.outline")
 local paints = require("draw.paint")
 
 --: local Affine = harfbuzz.Affine
--- by: from its own coordinates to device pixels. snap: how it lies there, if boxes in it are to be
--- fitted to whole pixels: its origin in logical pixels, and how many device pixels one is
+-- by: from the group's coordinates to device pixels. snap: set if boxes are to be aligned to whole pixels:
+-- the origin in logical pixels, and the number of device pixels per logical pixel
 --: Snap = { ox = Number, oy = Number, scale = Number }
 --: Place = { by = Affine, snap = Optional(Snap) }
--- One that stays as long as the contents do.
+-- An object that stays the same as long as the contents do.
 --: What = { is = "what" }
 --: Contents = Function({ Painter, Place }, {})
 --: As = { source = Optional(covers.Source), solid = Number, blend = String, alone = Boolean, open = Boolean, depth = Number }

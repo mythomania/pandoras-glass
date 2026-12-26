@@ -1,25 +1,24 @@
--- How the pixels of a picture become those of the screen where it's shown
--- larger, smaller or turned. Both painters (draw.painter) take what a pixel
--- is made of from here, as a table of weights.
+-- How a picture is resampled when it's shown larger, smaller or turned. Both
+-- painters (draw.painter) get the weights of the source pixels from here, as a
+-- table.
 --
---   scaling.nearest, linear, bicubic, lanczos: Scalings. linear, as it is without one: between
---     two pixels, and shrunk the mean of the area
---   scaling.taps(memory, scaling, ratio) -> Taps; ratio: how many of the picture's pixels go
---     into one of the screen's
---   scaling.HALF: how many pixels on each side go into one at most
+--   scaling.nearest, linear, bicubic, lanczos: Scalings. linear, the default, interpolates
+--     when enlarging and averages the covered area when shrinking
+--   scaling.taps(memory, scaling, ratio) -> Taps; ratio: source pixels per screen pixel
+--   scaling.HALF: the maximum number of source pixels used on each side
 --
--- One of your own is a table like these.
+-- A custom Scaling is a table like these.
 local memories = require("bind.memory")
 
 local abs, ceil, floor, max, min, pi, sin = math.abs, math.ceil, math.floor, math.max, math.min, math.pi, math.sin
 
--- weight: of a pixel, by how far it is from the place that is asked for, which is from -reach to
--- reach, and by the ratio, at least 1. Shrunk, it's stretched by that ratio. They needn't add up to 1.
+-- weight(distance, ratio): the weight of a source pixel. distance: from the sampled point, between -reach and reach. When shrinking,
+-- the kernel is stretched by ratio, which is at least 1. The weights are normalized, so they needn't add up to 1.
 --: Kernel = { reach = Number, weight = Function({ Number, Number }, { Number }) }
--- moving: what stands in while the size or the angle changes; nil: it stays. That one is also seen on the processor until this
--- one is done, so whoever takes long has one. finer: by how many halvings larger than needed what it's shrunk from is
+-- moving: a faster replacement while the size or angle changes; nil: none. The processor also shows it until the actual one is
+-- finished, so slow Scalings should have one. finer: how many halvings above the needed size the source for shrinking is
 --: Scaling = { larger = Kernel, smaller = Kernel, moving = Optional(Scaling), finer = Number }
--- For a place that is `phase` / PHASES pixels beyond the middle of pixel i, the weight of i + first + k is weights[phase * count + k], for k from 0 up to count.
+-- For a point `phase` / PHASES pixels after the center of pixel i, the weight of pixel i + first + k is weights[phase * count + k], for 0 <= k < count.
 --: Taps = { weights = memories.Floats, count = Number, first = Number }
 
 local M = {}
@@ -31,12 +30,12 @@ M.HALF = 12
 local function sinc(x) return x == 0 and 1 or sin(pi * x) / (pi * x) end
 --: is_function(sinc, { Number }, { Number })
 
--- Of two that are equally far, the one after it. Shrunk, too, it's a single pixel.
+-- If two pixels are equally far away, the later one. Also takes a single pixel when shrinking.
 local nearest = { reach = 0.5, weight = function(x, ratio) return x * ratio > -0.5 and x * ratio <= 0.5 and 1 or 0 end }
 --: is(nearest, Kernel)
 local linear = { reach = 1, weight = function(x) return max(0, 1 - abs(x)) end }
 --: is(linear, Kernel)
--- How much of the pixel lies in the area that one of the screen covers.
+-- The fraction of the source pixel that lies within the area of the screen pixel.
 local mean = { reach = 1, weight = function(x, ratio) return max(0, min(1, (0.5 - abs(x)) * ratio + 0.5)) end }
 --: is(mean, Kernel)
 -- Keys, "Cubic convolution interpolation for digital image processing" (1981), a = -1/2, also known as Catmull-Rom.
@@ -59,7 +58,7 @@ local by_sincs = { larger = sincs, smaller = sincs, moving = by_linear, finer = 
 --: is(by_sincs, Scaling)
 M.nearest, M.linear, M.bicubic, M.lanczos = by_nearest, by_linear, by_cubic, by_sincs
 
--- How many of a kernel are kept.
+-- How many tables are cached per kernel.
 local KEPT = 8
 --: Known = { ratio = Number, memory = memories.Memory, taps = Taps }
 local known = weak_map() --: is(known, Map(Kernel, List(Known)))
