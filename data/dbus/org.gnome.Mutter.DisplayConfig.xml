@@ -1,0 +1,69 @@
+<node>
+ <!-- mutter 51.1 -->
+ <interface name="org.gnome.Mutter.DisplayConfig">
+  <method name="GetResources">
+   <arg name="serial" type="u" direction="out"/>
+   <arg name="crtcs" type="a(uxiiiiiuaua{sv})" direction="out"/>
+   <arg name="outputs" type="a(uxiausauaua{sv})" direction="out"/>
+   <arg name="modes" type="a(uxuudu)" direction="out"/>
+   <arg name="max_screen_width" type="i" direction="out"/>
+   <arg name="max_screen_height" type="i" direction="out"/>
+  </method>
+  <method name="ApplyConfiguration">
+   <arg name="serial" type="u" direction="in"/>
+   <arg name="persistent" type="b" direction="in"/>
+   <arg name="crtcs" type="a(uiiiuaua{sv})" direction="in"/>
+   <arg name="outputs" type="a(ua{sv})" direction="in"/>
+  </method>
+  <method name="ChangeBacklight">
+   <arg name="serial" type="u" direction="in"/>
+   <arg name="output" type="u" direction="in"/>
+   <arg name="value" type="i" direction="in"/>
+   <arg name="new_value" type="i" direction="out"/>
+   <annotation name="org.freedesktop.DBus.Deprecated" value="true"/>
+  </method>
+  <method name="SetBacklight">
+   <arg name="serial" type="u" direction="in"/>
+   <arg name="connector" type="s" direction="in"/>
+   <arg name="value" type="i" direction="in"/>
+  </method>
+  <method name="GetCrtcGamma">
+   <arg name="serial" type="u" direction="in"/>
+   <arg name="crtc" type="u" direction="in"/>
+   <arg name="red" type="aq" direction="out"/>
+   <arg name="green" type="aq" direction="out"/>
+   <arg name="blue" type="aq" direction="out"/>
+  </method>
+  <method name="SetCrtcGamma">
+   <arg name="serial" type="u" direction="in"/>
+   <arg name="crtc" type="u" direction="in"/>
+   <arg name="red" type="aq" direction="in"/>
+   <arg name="green" type="aq" direction="in"/>
+   <arg name="blue" type="aq" direction="in"/>
+  </method>
+  <method name="GetCurrentState">
+   <arg name="serial" type="u" direction="out"/>
+   <arg name="monitors" type="a((ssss)a(siiddada{sv})a{sv})" direction="out"/>
+   <arg name="logical_monitors" type="a(iiduba(ssss)a{sv})" direction="out"/>
+   <arg name="properties" type="a{sv}" direction="out"/>
+  </method>
+  <method name="ApplyMonitorsConfig">
+   <arg name="serial" type="u" direction="in"/>
+   <arg name="method" type="u" direction="in"/>
+   <arg name="logical_monitors" type="a(iiduba(ssa{sv}))" direction="in"/>
+   <arg name="properties" type="a{sv}" direction="in"/>
+  </method>
+  <method name="SetOutputCTM">
+   <arg name="serial" type="u" direction="in"/>
+   <arg name="output" type="u" direction="in"/>
+   <arg name="ctm" type="(ttttttttt)" direction="in"/>
+  </method>
+  <signal name="MonitorsChanged"/>
+  <property name="Backlight" type="(uaa{sv})" access="read"/>
+  <property name="PowerSaveMode" type="i" access="readwrite"/>
+  <property name="PanelOrientationManaged" type="b" access="read"/>
+  <property name="ApplyMonitorsConfigAllowed" type="b" access="read"/>
+  <property name="NightLightSupported" type="b" access="read"/>
+  <property name="HasExternalMonitor" type="b" access="read"/>
+ </interface>
+</node>

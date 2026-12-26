@@ -74,8 +74,8 @@ function M.desktop(world, support, count)
 		for _, entry in ipairs(support.files.list(own.path) or {}) do if entry.name:find("^wayland%-%d+$") then found = entry.name end end
 		return found
 	end
-	M.start(world, world.need("sway", "SWAY"), { "-c", own.path .. "/config" }, environment, there)
-	return { runtime = own.path, socket = own.path .. "/" .. found, environment = { "XDG_RUNTIME_DIR=" .. own.path, "WAYLAND_DISPLAY=" .. found } }
+	local program = M.start(world, world.need("sway", "SWAY"), { "-c", own.path .. "/config" }, environment, there)
+	return { runtime = own.path, socket = own.path .. "/" .. found, environment = { "XDG_RUNTIME_DIR=" .. own.path, "WAYLAND_DISPLAY=" .. found }, stop = program.stop }
 end
 
 function M.wait(world, look)

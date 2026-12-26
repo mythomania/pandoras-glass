@@ -1,0 +1,347 @@
+-- wlr_screens(tools, reach) -> the screens.screens.Screens of a Wayland compositor with zwlr_output_manager_v1, as Sway, Hyprland, river, niri and labwc have it. reach: to its socket
+-- (linux.socket_files)
+--
+-- Each call has a connection of its own. The numbers by which the compositor knows whether somebody else has changed the screens since hold for all connections.
+-- It is told that something about the arrangement can't be shown, but not what.
+local results = require("results")
+local screens = require("screens.screens")
+local streams = require("net.streams")
+local turns = require("screens.turns")
+local wire = require("window.wire")
+
+-- wlr-output-management-unstable-v1.xml, version 4: what is said to an object, and what it says, by their numbers.
+local INTERFACE, VERSION = "zwlr_output_manager_v1", 4
+-- New ones have to be made in this order.
+local DISPLAY, REGISTRY, ALL_TOLD, MANAGER = 1, 2, 3, 4
+local SAY = { create = 0, enable = 0, disable = 1, apply = 2, test = 3, set_mode = 0, set_size = 1, set_position = 2, set_turn = 3, set_scale = 4 }
+local HEARD_OF_CONFIGURATION = { [0] = "succeeded", "failed", "cancelled" }
+--: is(HEARD_OF_CONFIGURATION, Map(Number, String))
+local PATIENCE_MS, AGAIN_MS = 10000, 2000
+local MM_UNKNOWN = 0
+
+--: Fail = Function({ results.Trouble }, {})
+--: Mode = { id = Number, width = Number, height = Number, refresh = Number }
+--: Head = { id = Number, name = String, make = String, model = String, width_mm = Number, height_mm = Number, modes = List(Mode), is_on = Boolean, mode_id = Optional(Number), x = Number, y = Number, turn = Number, scale = Number }
+-- close(): nothing is heard after it. new(heard) -> the number of a new object. say(object, number, content)
+--: Connection = { close = Function({}, {}), new = Function({ Function({ Number, String }, {}) }, { Number }), say = Function({ Number, Number, String }, {}), heads = List(Head) }
+--: Hearing = { arranged = Function({ Connection, Number }, {}), ended = Function({ String, Boolean }, {}) }
+
+-- hearing: arranged(connection, serial): all is known, now and after each change. ended(why, is_refused): is_refused: it can't do this or didn't like what it was told
+local function connect(tools, reach, hearing)
+	--: is(tools, results.Tools)
+	--: is(reach, streams.Reach)
+	--: is(hearing, Hearing)
+	local input, link, is_closed, last = "", nil, false, MANAGER
+	--: is(link, Optional(streams.Link))
+	local handlers = {} --: is(handlers, Map(Number, Function({ Number, String }, {})))
+	local heads = {} --: is(heads, List(Head))
+	local cancel = function() end
+	--: is(cancel, Function({}, {}))
+	local function close()
+		is_closed = true
+		cancel()
+		local own = link
+		if own then own:close() end
+	end
+	local function finish(why, is_refused)
+		--: is(why, String)
+		--: is(is_refused, Boolean)
+		if is_closed then return end
+		close()
+		hearing.ended(why, is_refused)
+	end
+	--: is_function(finish, { String, Boolean }, {})
+	local function say(object, number, content)
+		--: is(object, Number)
+		--: is(number, Number)
+		--: is(content, String)
+		local own = link
+		if own then own:send(wire.u32(object) .. wire.u32((8 + #content) * 65536 + number) .. content) end
+	end
+	--: is_function(say, { Number, Number, String }, {})
+	local function new(heard)
+		--: is(heard, Function({ Number, String }, {}))
+		last = last + 1
+		handlers[last] = heard
+		return last
+	end
+	--: is_function(new, { Function({ Number, String }, {}) }, { Number })
+	local connection = { close = close, new = new, say = say, heads = heads } --: is(connection, Connection)
+
+	local function drop(id)
+		--: is(id, Number)
+		handlers[id] = nil
+		for i, head in ipairs(heads) do
+			if head.id == id then
+				table.remove(heads, i)
+				return
+			end
+		end
+	end
+	local function hear_mode(head, id)
+		--: is(head, Head)
+		--: is(id, Number)
+		local mode = { id = id, width = 0, height = 0, refresh = 0 } --: is(mode, Mode)
+		head.modes[#head.modes + 1] = mode
+		handlers[id] = function(number, content)
+			if number == 0 then mode.width, mode.height = wire.read_i32(content, 0), wire.read_i32(content, 4)
+			elseif number == 1 then mode.refresh = wire.read_i32(content, 0)
+			elseif number == 3 then
+				handlers[id] = nil
+				for i, one in ipairs(head.modes) do if one == mode then table.remove(head.modes, i) break end end
+			end
+		end
+	end
+	local function hear_head(id)
+		--: is(id, Number)
+		local head = { id = id, name = "", make = "", model = "", width_mm = MM_UNKNOWN, height_mm = MM_UNKNOWN, modes = {}, is_on = false, mode_id = nil, x = 0, y = 0, turn = 0, scale = 1 }
+		--: is(head, Head)
+		heads[#heads + 1] = head
+		handlers[id] = function(number, content)
+			if number == 0 then head.name = wire.read_string(content, 0)
+			elseif number == 2 then head.width_mm, head.height_mm = wire.read_i32(content, 0), wire.read_i32(content, 4)
+			elseif number == 3 then hear_mode(head, wire.read_u32(content, 0))
+			elseif number == 4 then head.is_on = wire.read_i32(content, 0) ~= 0
+			elseif number == 5 then head.mode_id = wire.read_u32(content, 0)
+			elseif number == 6 then head.x, head.y = wire.read_i32(content, 0), wire.read_i32(content, 4)
+			elseif number == 7 then head.turn = wire.read_i32(content, 0)
+			elseif number == 8 then head.scale = wire.read_fixed(content, 0)
+			elseif number == 9 then drop(id)
+			elseif number == 10 then head.make = wire.read_string(content, 0)
+			elseif number == 11 then head.model = wire.read_string(content, 0) end
+		end
+	end
+	local has_it = false
+	handlers[DISPLAY] = function(number, content)
+		if number == 0 then finish((wire.read_string(content, 8)), true) end
+	end
+	handlers[REGISTRY] = function(number, content)
+		if number ~= 0 or has_it then return end
+		local interface, at = wire.read_string(content, 4)
+		if interface ~= INTERFACE then return end
+		has_it = true
+		say(REGISTRY, 0, wire.u32(wire.read_u32(content, 0)) .. wire.string(INTERFACE) .. wire.u32(math.min(VERSION, wire.read_u32(content, at))) .. wire.u32(MANAGER))
+	end
+	handlers[MANAGER] = function(number, content)
+		if number == 0 then hear_head(wire.read_u32(content, 0))
+		elseif number == 1 then hearing.arranged(connection, wire.read_u32(content, 0))
+		elseif number == 2 then finish("the desktop doesn't tell any more", false) end
+	end
+
+	local function got(data)
+		--: is(data, String)
+		input = input .. data
+		while #input >= 8 and not is_closed do
+			local object, both = wire.read_u32(input, 0), wire.read_u32(input, 4)
+			local size = math.floor(both / 65536)
+			if size < 8 then return finish("the desktop sends nonsense", true) end
+			if #input < size then return end
+			local content = input:sub(9, size)
+			input = input:sub(size + 1)
+			local handler = handlers[object]
+			if handler then
+				local ok = attempt(function()
+					handler(both % 65536, content)
+					return true
+				end)
+				if not ok then return finish("the desktop sends nonsense", true) end
+			end
+		end
+	end
+	cancel = reach.open(function(stream, why)
+		if not stream then return finish(why or "it can't be reached", false) end
+		link = streams.link(stream, { got = got, ended = function(reason) finish(reason == "closed" and "the desktop has ended" or reason, false) end, sent = nil })
+		say(DISPLAY, 1, wire.u32(REGISTRY))
+		-- What there is has all come once this is answered.
+		handlers[ALL_TOLD] = function()
+			handlers[ALL_TOLD] = nil
+			if not has_it then finish("the desktop doesn't let programs arrange its screens", true) end
+		end
+		say(DISPLAY, 0, wire.u32(ALL_TOLD))
+	end)
+	return connection
+end
+--: is_function(connect, { results.Tools, streams.Reach, Hearing }, { Connection })
+
+local function mode_of(mode)
+	--: is(mode, Mode)
+	return { width_pixels = mode.width, height_pixels = mode.height, refreshes_per_second = mode.refresh / 1000 }
+end
+--: is_function(mode_of, { Mode }, { screens.Mode })
+
+local function model_of(head)
+	--: is(head, Head)
+	local both = (head.make .. " " .. head.model):gsub("^%s+", ""):gsub("%s+$", "")
+	return both ~= "" and both or nil
+end
+
+return function(tools, reach)
+	--: is(tools, results.Tools)
+	--: is(reach, streams.Reach)
+	-- As of which arrangement each was told.
+	local serials = weak_map() --: is(serials, Map(screens.Screen, Number))
+	local function told_of(connection, serial)
+		--: is(connection, Connection)
+		--: is(serial, Number)
+		local all = {} --: is(all, List(screens.Screen))
+		for _, head in ipairs(connection.heads) do
+			local modes, shown = {}, nil
+			--: is(modes, List(screens.Mode))
+			--: is(shown, Optional(screens.Shown))
+			for _, mode in ipairs(head.modes) do
+				modes[#modes + 1] = mode_of(mode)
+				if head.is_on and mode.id == head.mode_id then
+					local turned, is_mirrored = turns.read(head.turn)
+					shown = { mode = mode_of(mode), x = head.x, y = head.y, scale = head.scale, turned = turned, is_mirrored = is_mirrored }
+				end
+			end
+			local screen = { name = head.name, model = model_of(head), width_mm = head.width_mm > MM_UNKNOWN and head.width_mm or nil, height_mm = head.height_mm > MM_UNKNOWN and head.height_mm or nil, modes = modes, shown = shown }
+			--: is(screen, screens.Screen)
+			serials[screen] = serial
+			all[#all + 1] = screen
+		end
+		return all
+	end
+	--: is_function(told_of, { Connection, Number }, { List(screens.Screen) })
+
+	-- One connection for one thing. use(connection, serial): once all is known. commits: whether it is to change something from then on, which can't be stopped
+	local function once(told, use)
+		--: is(told, Fail)
+		--: is(use, Function({ Connection, Number, Function({}, {}), Function({}, {}) }, {}))
+		local is_over, is_committed, is_used = false, false, false
+		local connection = nil
+		--: is(connection, Optional(Connection))
+		local late = function() end
+		local function over()
+			is_over = true
+			tools.wake(late, nil)
+			local own = connection
+			if own then own.close() end
+		end
+		local function lost(why)
+			--: is(why, String)
+			if is_over then return end
+			over()
+			if is_committed then return told({ is = "unclear", why = why }) end
+			told({ is = "not now", why = why, again_in_ms = nil })
+		end
+		--: is_function(lost, { String }, {})
+		late = function() lost("the desktop doesn't answer") end
+		tools.wake(late, tools.now_ms() + PATIENCE_MS)
+		connection = connect(tools, reach, { arranged = function(own, serial)
+			if is_used or is_over then return end
+			is_used = true
+			use(own, serial, over, function() is_committed = true end)
+		end, ended = function(why, is_refused)
+			if is_over then return end
+			if not is_refused then return lost(why) end
+			over()
+			told(results.failed(why))
+		end })
+		return { stop = function()
+			if is_over then return end
+			over()
+			if is_committed then return told({ is = "unclear", why = "it was stopped on the way" }) end
+			told({ is = "stopped" })
+		end }
+	end
+	--: is_function(once, { Fail, Function({ Connection, Number, Function({}, {}), Function({}, {}) }, {}) }, { results.Running })
+
+	local function configure(placements, is_change, told)
+		--: is(placements, List(screens.Placement))
+		--: is(is_change, Boolean)
+		--: is(told, results.Told(results.Nothing))
+		return once(told, function(connection, serial, over, commit)
+			local by_name = {} --: is(by_name, Map(String, screens.Placement))
+			local function refuse(why)
+				--: is(why, String)
+				over()
+				told(results.failed(why))
+			end
+			for _, one in ipairs(placements) do
+				local own = serials[one.screen]
+				if not own then return refuse(one.screen.name .. " isn't a screen of this desktop") end
+				if by_name[one.screen.name] then return refuse(one.screen.name .. " is there twice") end
+				if own ~= serial then
+					over()
+					return told({ is = "not now", why = "the screens have changed since they were listed", again_in_ms = nil })
+				end
+				by_name[one.screen.name] = one
+			end
+			local own = connection.new(function(number)
+				local said = HEARD_OF_CONFIGURATION[number]
+				over()
+				if said == "succeeded" then return told(results.nothing) end
+				if said == "cancelled" then return told({ is = "not now", why = "the screens have changed meanwhile", again_in_ms = nil }) end
+				told(results.failed("the desktop can't show that"))
+			end)
+			connection.say(MANAGER, SAY.create, wire.u32(own) .. wire.u32(serial))
+			-- All have to be in it.
+			for _, head in ipairs(connection.heads) do
+				local placement = by_name[head.name]
+				local shown = placement and placement.shown
+				if placement and not shown or not placement and not head.is_on then connection.say(own, SAY.disable, wire.u32(head.id))
+				else
+					local one = connection.new(function() end)
+					connection.say(own, SAY.enable, wire.u32(one) .. wire.u32(head.id))
+					if shown then
+						local refresh, mode_id = math.floor(shown.mode.refreshes_per_second * 1000 + 0.5), nil
+						--: is(mode_id, Optional(Number))
+						for _, mode in ipairs(head.modes) do
+							if mode.width == shown.mode.width_pixels and mode.height == shown.mode.height_pixels and mode.refresh == refresh then mode_id = mode.id end
+						end
+						if mode_id then connection.say(one, SAY.set_mode, wire.u32(mode_id))
+						else connection.say(one, SAY.set_size, wire.u32(shown.mode.width_pixels) .. wire.u32(shown.mode.height_pixels) .. wire.u32(refresh)) end
+						connection.say(one, SAY.set_position, wire.u32(shown.x) .. wire.u32(shown.y))
+						connection.say(one, SAY.set_turn, wire.u32(turns.number(shown)))
+						connection.say(one, SAY.set_scale, wire.u32(math.floor(shown.scale * 256 + 0.5)))
+					end
+				end
+			end
+			if is_change then commit() end
+			connection.say(own, is_change and SAY.apply or SAY.test, "")
+		end)
+	end
+	--: is_function(configure, { List(screens.Placement), Boolean, results.Told(results.Nothing) }, { results.Running })
+
+	return { list = function(told)
+		--: is(told, results.Told(List(screens.Screen)))
+		return once(told, function(connection, serial, over)
+			local all = told_of(connection, serial)
+			over()
+			told(results.done(all))
+		end)
+	end, arrange = function(placements, told)
+		--: is(placements, List(screens.Placement))
+		--: is(told, results.Told(results.Nothing))
+		return configure(placements, true, told)
+	end, check = function(placements, told)
+		--: is(placements, List(screens.Placement))
+		--: is(told, results.Told(results.Nothing))
+		return configure(placements, false, told)
+	end, follow = function(follower)
+		--: is(follower, results.Follower(List(screens.Screen)))
+		local steady, is_stopped, connection = results.steady(follower), false, nil
+		--: is(connection, Optional(Connection))
+		local again = function() end
+		again = function()
+			if is_stopped then return end
+			local is_first = true
+			connection = connect(tools, reach, { arranged = function(own, serial)
+				if is_first then steady.started({ can_have_missed_some = false }) end
+				is_first = false
+				steady.heard(told_of(own, serial))
+			end, ended = function(why)
+				steady.interrupted(why)
+				tools.wake(again, tools.now_ms() + AGAIN_MS)
+			end })
+		end
+		tools.wake(again, tools.now_ms())
+		return { stop = function()
+			is_stopped = true
+			tools.wake(again, nil)
+			local own = connection
+			if own then own.close() end
+		end }
+	end }
+end

@@ -3,12 +3,13 @@
 --   Screens:
 --     list(told): all that are connected, also those that show nothing
 --     arrange(placements, told): all at once, or nothing: moving one after the other would have times at which they overlap or leave a gap. Screens that aren't in it stay as they
---       are. Fails if that can't be shown, and is "not now" if somebody else has changed the screens since they were listed
+--       are. Fails if that can't be shown, and is "not now" if somebody else has changed the screens since they were listed. It lasts
+--       until the desktop ends or somebody else arranges them; what holds longer is in the desktop's own settings
 --     check(placements, told): whether arrange would do it, without doing it. nil where only doing it tells
 --     follow(follower): all screens, whenever something about them changed. nil if they can only be looked at again
 --   Screen: as it was when it was told.
 --     name: what it's called here, such as the plug it's on. model: for people, such as its maker and type, nil if nobody knows. width_mm, height_mm: nil if nobody knows
---     modes: what it can show; a virtual one has none and shows anything. shown: nil if it's off
+--     modes: what it can show; some show other sizes, too. shown: nil if it's off
 --   Placement: shown: nil turns it off
 --   Shown: mode; x, y: its upper left corner among all of them, in the units of what is on it. scale: how many of its pixels one of these is. turned: clockwise, how the picture is turned
 --     against the screen. is_mirrored: left and right are swapped, before it's turned
