@@ -39,10 +39,12 @@
 -- What is made of these:
 --   session.only_reading(session) -> the same without `talk` and answers
 --   session.describe(doing) -> a text for people, with all of what it does
+--   session.source(tools, saved) -> a finding.sources Source of the same, for finding.indexed
 --   session.properties_of(session), session.findable(saved) -> for finding (docs/finding.md). It finds by title and directory, not by what was said
 local finding = require("finding.finding")
 local property = require("finding.property")
 local results = require("results")
+local sources = require("finding.sources")
 
 local M = {}
 
@@ -169,5 +171,11 @@ function M.findable(saved)
 	return finding.by_looking(saved.list_sessions, M.properties_of)
 end
 --: is_function(M.findable, { SavedSessions }, { finding.Findable(Session) })
+
+function M.source(tools, saved)
+	--: is(tools, results.Tools); is(saved, SavedSessions)
+	return sources.listed({ tools = tools, list = saved.list_sessions, key_of = function(session) return session.key end, find_one = saved.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
+end
+--: is_function(M.source, { results.Tools, SavedSessions }, { sources.Source(Session) })
 
 return M

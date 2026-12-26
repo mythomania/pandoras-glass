@@ -8,6 +8,7 @@
 --     on: the day that counts. amount: negative: it went out. with: who got it or whom it's from, or "". text: what it says besides
 --     is_pending: the bank can still take it back. categories: what somebody said it's for, such as "expenses:tea"
 --
+--   accounts.source(tools, account) -> a finding.sources Source of the same, for finding.indexed
 --   accounts.properties_of(booking), accounts.findable(account) -> for finding: "amount EUR" is a number, "booked_at" a time
 local amounts = require("money.amount")
 local days = require("times.days")
@@ -15,6 +16,7 @@ local finding = require("finding.finding")
 local property = require("finding.property")
 local keys = require("finding.keys")
 local results = require("results")
+local sources = require("finding.sources")
 
 local M = {}
 
@@ -44,6 +46,12 @@ function M.findable(account)
 	return finding.by_looking(account.list_bookings, M.properties_of)
 end
 --: is_function(M.findable, { Account }, { finding.Findable(Booking) })
+
+function M.source(tools, account)
+	--: is(tools, results.Tools); is(account, Account)
+	return sources.listed({ tools = tools, list = account.list_bookings, key_of = function(booking) return booking.key end, find_one = account.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
+end
+--: is_function(M.source, { results.Tools, Account }, { sources.Source(Booking) })
 
 -- For impls: what is the same for the same booking, wherever it's read from.
 function M.key_of(said)

@@ -15,11 +15,13 @@
 --   PersonChanges: nil: stays as it is. A text is taken away with "", and a list is all that there is then. is_without_birthday, is_without_picture: takes that away
 --   A book that can't keep something of a NewPerson fails, and adds nothing.
 --
+--   people.source(tools, book) -> a finding.sources Source of the same, for finding.indexed
 --   people.properties_of(person), people.findable(book) -> for finding: "title": the name. "nickname", "organization", "position", "mail_address", "phone_number": also with
 --     nothing but its digits, "postal_address", "link", "note". "tag": the labels
 local finding = require("finding.finding")
 local property = require("finding.property")
 local results = require("results")
+local sources = require("finding.sources")
 
 local M
  = {}
@@ -78,5 +80,17 @@ function M.findable(book)
 	return finding.by_looking(book.list_people, M.properties_of)
 end
 --: is_function(M.findable, { AddressBook }, { finding.Findable(Person) })
+
+-- For impls that can tell what has changed without listing all: their Source goes in here.
+M.sources = weak_map() --: is(M.sources, Map(AddressBook, sources.Source(Person)))
+
+function M.source(tools, book)
+	--: is(tools, results.Tools); is(book, AddressBook)
+	local known, follow = M.sources[book], book.follow_changes
+	if known then return known end
+	return sources.listed({ tools = tools, list = book.list_people, key_of = function(person) return person.key end, find_one = book.find_one, properties_of = M.properties_of,
+		follow = follow and sources.following(follow, function(happening) return happening.person.key end), again_ms = sources.AGAIN_MS })
+end
+--: is_function(M.source, { results.Tools, AddressBook }, { sources.Source(Person) })
 
 return M

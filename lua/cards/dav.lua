@@ -114,7 +114,7 @@ function M.cards(options)
 		return hearing_tags(told, function(tagged)
 			local all = {}
 			--: is(all, List(Card))
-			for i, one in ipairs(tagged) do all[i] = one.thing end
+			for _, one in ipairs(tagged) do all[#all + 1] = one.thing end
 			told(results.done(all))
 		end)
 	end
@@ -152,8 +152,8 @@ function M.cards(options)
 	local can_sync = true
 	local function list_changes(known, told)
 		--: is(known, changes.Known); is(told, results.Told(changes.Changes(Card)))
-		local steps, new, paths = results.steps(), { token = "", is_all = true, same = {}, changed = {}, gone = {}, losses = {} }, {}
-		--: is(new, changes.Changes(Card)); is(paths, List(String))
+		local steps, new, listed = results.steps(), changes.none(true), {}
+		--: is(new, changes.Changes(Card)); is(listed, List(changes.Listed))
 		-- Whether that was only a part of it (RFC 6578, section 3.6).
 		local function take(answer)
 			--: is(answer, dav.DAV_multistatus)
@@ -167,7 +167,8 @@ function M.cards(options)
 					for _, some in ipairs(response.propstat or {}) do
 						local tag = some.prop.getetag
 						if tag and some.status:find(" 2%d%d") then
-							if known.stamp_of(path) == tag then new.same[#new.same + 1] = path else paths[#paths + 1] = path end
+							local one = { key = path, stamp = tag } --: is(one, changes.Listed)
+							listed[#listed + 1] = one
 						end
 					end
 				end
@@ -176,10 +177,16 @@ function M.cards(options)
 		end
 		--: is_function(take, { dav.DAV_multistatus }, { Boolean })
 		local function read()
-			read_all(steps, paths, told, function(all)
-				new.changed = all
-				told(results.done(new))
-			end)
+			steps.now(changes.compare(known, listed, told, function(same, others)
+				local paths = {}
+				--: is(paths, List(String))
+				for i, one in ipairs(others) do paths[i] = one.key end
+				new.same = same
+				read_all(steps, paths, told, function(all)
+					new.changed = all
+					told(results.done(new))
+				end)
+			end))
 		end
 		local function compare()
 			steps.now(dav.propfind(connection, { href = href(options.path), depth = "1", propfind = { prop = { "getetag" } } }, outcomes.expect(false, told, function(answer)
@@ -195,8 +202,7 @@ function M.cards(options)
 				if outcome.is == "refused" then
 					-- A server may forget what it said long ago.
 					if token ~= "" then
-						new = { token = "", is_all = true, same = {}, changed = {}, gone = {}, losses = {} }
-						paths = {}
+						new, listed = changes.none(true), {}
 						return ask("", false)
 					end
 					can_sync = false

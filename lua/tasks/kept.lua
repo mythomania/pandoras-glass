@@ -317,7 +317,7 @@ function M.task_list(options)
 		return steps.running
 	end
 	--: is_function(find_one, { String, results.Told(Optional(Task)) }, { Running })
-	return { name = options.name, find_one = find_one, list_tasks = function(told)
+	local list = { name = options.name, find_one = find_one, list_tasks = function(told)
 		return look(function(listed)
 			if listed.is ~= "done" then return told(listed) end
 			local there, parts, outer = {}, {}, {}
@@ -335,7 +335,13 @@ function M.task_list(options)
 			if not task then return end
 			if changed.is == "added" then follower.heard({ is = "added", task = task }) elseif changed.is == "changed" then follower.heard({ is = "changed", task = task }) else follower.heard({ is = "removed", task = task }) end
 		end })
-	end, remove_with_all_tasks = cards.remove_all }
+	end, remove_with_all_tasks = cards.remove_all } --: is(list, tasks.TaskList)
+	-- What it's a part of or what its parts are makes no difference to whether it's found.
+	tasks.sources[list] = card.source({ tools = tools, poll_ms = options.poll_ms, cards = cards, make = function(own)
+		local found = read(own)
+		return found and make(found, {}, 0)
+	end, find_one = find_one, properties_of = function(task) return tasks.properties_of(task, function(clock) return zones.unix_seconds(options.here, clock) end) end })
+	return list
 end
 --: is_function(M.task_list, { Options }, { tasks.TaskList })
 

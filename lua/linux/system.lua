@@ -28,6 +28,8 @@
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (linux.stores)
+--     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
+--       to be the user's alone, and belongs into their cache. For what is on an encrypted or removable disk, or needs a password, there is none unless the user wants it (linux.indexes)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
@@ -93,6 +95,7 @@ local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
+local indexes = require("linux.indexes")
 local stores = require("linux.stores")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
@@ -325,6 +328,7 @@ return function(opts)
 	local open_store = rows and stores({ c = opts.c, memory = memory, library = rows, architecture = opts.architecture, root = opts.root, socket = socket, files = file,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
+	local index = indexes({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log })
 
 	return {
 		now_ms = process.now_ms,
@@ -336,6 +340,7 @@ return function(opts)
 		problem_with_window = problem_with_window,
 		replace_file = file.replace_file,
 		open_store = open_store,
+		open_index = index.open,
 		sound = output,
 		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,

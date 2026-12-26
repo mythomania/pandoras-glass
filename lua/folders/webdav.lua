@@ -192,7 +192,7 @@ return function(options)
 		--: is(latest, Latest)
 		local path = found.path
 		return places.file(path, {
-			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, loses_if_changed = {},
+			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, version = found.tag, loses_if_changed = {},
 			read = function(told)
 				local problem = files.problem_of_size(found.size)
 				if problem then return results.later(tools, told, results.failed(problem)) end

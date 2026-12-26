@@ -757,6 +757,18 @@ function M.of(options)
 			if changed.is == "added" then follower.heard({ is = "added", event = event }) elseif changed.is == "changed" then follower.heard({ is = "changed", event = event }) else follower.heard({ is = "removed", event = event }) end
 		end })
 	end, remove_with_all_events = cards.remove_all } --: is(calendar, calendars.Calendar)
+	local function first_of(own)
+		--: is(own, card.Card)
+		local found = read(own)
+		return found and make(found, nil)
+	end
+	--: is_function(first_of, { card.Card }, { Optional(Event) })
+	calendars.sources[calendar] = card.source({ tools = tools, poll_ms = options.poll_ms, cards = cards, make = first_of, find_one = function(key, told)
+		return cards.find_one(key, function(got)
+			if got.is ~= "done" then return told(got) end
+			told(results.done(got.value and first_of(got.value)))
+		end)
+	end, properties_of = function(event) return calendars.properties_of(event, function(clock) return zones.unix_seconds(options.here, clock) end) end })
 	return { calendar = calendar, event_of
  = function(own, clock)
 		local found = read(own)

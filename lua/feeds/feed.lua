@@ -9,11 +9,13 @@
 --     list_media(told): what there is to hear or see with it, such as the sound of a podcast; the same thing several times if there's a choice, the best first
 --   Medium.save(place, told): into a new file there. size_bytes, seconds, height_pixels: nil: it isn't said
 --
+--   feed.source(tools, feed) -> a finding.sources Source of the same, for finding.indexed
 --   feed.properties_of(entry), feed.findable(tools, feed) -> for finding (docs/finding.md)
 local finding = require("finding.finding")
 local folders = require("folders.folder")
 local property = require("finding.property")
 local results = require("results")
+local sources = require("finding.sources")
 
 local M = {}
 
@@ -41,6 +43,13 @@ function M.findable(feed)
 	return finding.by_looking(feed.list_entries, M.properties_of)
 end
 --: is_function(M.findable, { Feed }, { finding.Findable(Entry) })
+
+-- What is new is heard, what is gone isn't.
+function M.source(tools, feed)
+	--: is(tools, results.Tools); is(feed, Feed)
+	return sources.listed({ tools = tools, list = feed.list_entries, key_of = function(entry) return entry.key end, find_one = nil, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
+end
+--: is_function(M.source, { results.Tools, Feed }, { sources.Source(Entry) })
 
 -- For impls whose source can only be asked for all.
 function M.find_one(list, key, told)

@@ -45,11 +45,11 @@ What a folder adds to that is names and places: it isn't needed to find anything
 
 ## Not going through everything
 
-**Designed, and nothing here is measured. Built is only what says so.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
+**Built: the index, `lua/finding/indexed.lua`. Only designed: which conditions fit a thing, and our own store on the same files.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
 
 ### Which things fit: one index for whatever can't search by itself
 
-`indexed(source, …)` is a Findable of the same things. Whoever calls `find` sees no difference. There is one piece of code and one format, whatever the things are, and a file for each source: a notebook, a folder, a calendar. So giving up a source is
+`indexed.new({ filed, source, … }).findable` is a Findable of the same things. Whoever calls `find` sees no difference. There is one piece of code and one format, whatever the things are, and a file for each source: a notebook, a folder, a calendar. So giving up a source is
 deleting its file, what is private stays with its source, and the time that a search takes says nothing about another one. `finding.all` asks each, which grows with the sources. What can search by itself, such as mail servers and our store, gets none.
 
 **Filing.** Everything has a number in the file, and these are sorted, so that any of them is found without going through the others:
@@ -59,17 +59,20 @@ deleting its file, what is private stays with its source, and the time that a se
 | value, name, thing | "text is", with a name or without |
 | name, number, thing; the same for times and yes or no | "from to", "from before", "is so" |
 | name, thing | "has" |
-| each different word, folded, and each of its endings | "text has": "voice" is how the ending "voice" of "invoice" begins. Words are what is between spaces |
+| each different word, folded, and each of its endings | "text has": "voice" is how the ending "voice" of "invoice" begins. Words end at spaces and marks, and marks are filed, too |
 | word, name, thing | where the words that were found are |
-| thing: its properties, and its texts as numbers of words, in their order | the other conditions, also with several words after each other; and taking it out again |
+| thing: its properties, with its texts folded | the other conditions, also with several words after each other; and taking it out again |
 
-Scripts without spaces have pairs of characters instead of words, as our store does for all of them now. In those scripts a pair is about as rare as a word. In others "st" is in nearly every text, so a search for "store" goes through long lists.
+Scripts without spaces have pairs of characters instead of words, as our store does for all of them now. So have words of more than 24 bytes, such as pictures written as text, as each would have all its endings. In those scripts a pair is about as rare as a word. In others "st" is in nearly every text, so a search for "store" goes through long lists.
 
 **Finding.** The conditions that can lead are looked up a step at a time, all in turn. The first one whose list ends is the rarest, and leads. The others are checked with what is filed of each thing in that list, so nothing is read again. "any of" leads if each of
-them can. "not" never leads. Each thing that fits is then fetched, and if it has changed since, it's filed again and looked at again. So nothing is told that doesn't fit.
+them can. "not" never leads. If the lists of the words together are longer than that of all things, as with a single letter, all things are gone through instead. Each thing that fits is then fetched, and if it has changed since, it's filed again and looked at again. So nothing is told that doesn't fit.
 
 **Back to the thing.** What is filed is the way to it: the `results.Key` of each step, as in the addresses of `lua/web/carried.lua`. It's a way inside of the source, so it gives no right that the source doesn't.
-- Each step is a `find_one`, above. That is built.
+- Each step is a `find_one`, above.
+
+**A source** (`lua/finding/sources.lua`) is what the index gets things from: what has changed, those with these keys, what is known of one, and to hear of changes. It isn't in the interfaces. `folders.finding.source`, `notebook.source`, `calendar.source`, `task.source`, `people.source` and those of games,
+feeds, accounts and sessions give one. Whoever has a thing gets no more by it than the thing gives. `sys.open_index(path)` gives the file.
 
 **Following.** A source says for each thing what tells whether it's another one now, without reading it: size and time of a file, `ETag`, the version of a note, the key of a mail. How the text was read counts, too, so a better reader reads again.
 - While it's followed, only what changed is filed. `follow_changes` of a folder is about that folder alone, so it takes one for each folder.
@@ -112,17 +115,20 @@ It's in memory. Whoever keeps the conditions, such as our store, hands them over
 
 **What does grow with everything, and why:**
 - **The first filling** reads everything once, and texts are most of that. Nothing else can know what is in them.
-- **A disk after a new start:** each file has to be asked for its size and time, as Linux doesn't say what was changed while nobody listened. No content is read. CalDAV and CardDAV tell only what changed (sync tokens, else the ETags of all); IMAP can too (`MODSEQ`), but ours doesn't ask for that yet.
+- **A disk after a new start:** each file has to be asked for its size and times (`version` of a File: also when a tag was changed), as Linux doesn't say what was changed while nobody listened. No content is read. CalDAV and CardDAV tell only what changed (sync tokens, else the ETags of all); IMAP can too (`MODSEQ`), but ours doesn't ask for that yet.
 - **Listening to a disk** takes one watch for each folder, and the system has a limit for these. Folders beyond that are listed again now and then.
 - **Two common conditions that hardly anything fits together:** the rarer of the two is gone through. To avoid that, each pair of conditions would need a list of its own.
 - **Only "not", or nothing at all** goes through everything, and mostly finds nearly everything. Sets of conditions like that are checked for each thing.
 - **Conditions at a start:** all are filed once, as they have to be read then anyway.
 - **One letter** is in most words, and finds most things. The first of them come at once.
+- **A notebook** still reads all its notes when it's opened, as links are only known once all are. While somebody follows it, which the index does, it isn't listed again for each thing that is asked for.
+- **A feed** can only be asked for all, so finding in it asks once for each part of what is found.
 
-**On disk,** estimated: for texts in words between half of the texts and as much as they are; in Chinese or Japanese more; for everything else some 100 bytes for each value. So beside photos and films it's nothing, beside a notebook about another notebook. It can always be made again, so
+**On disk:** 1.7 times the texts, with 742 files of our own code and docs. The folded texts are most of it, as they are kept whole to check what stands next to each other. As numbers of words, which was the first plan, it would be about as large as the texts, estimated, but slower to check. In Chinese or Japanese it's
+more, not measured. So beside photos and films it's nothing, beside a notebook about another notebook. It can always be made again, so
 it's in the cache directory and in no backup.
 
 **Private:** whoever has the file can read nearly all of the texts, as the words are in it in their order. So only its user may read it, it's as private as the things themselves, and a log says nothing of what is in it. What is deleted is overwritten in it (`secure_delete` of SQLite, and that of its index of words),
 but only once the index hears of it. What is on an encrypted or removable disk, or needs a password, isn't filed elsewhere unless the user wants it. Passwords are never filed.
 
-**Up to the user:** which places are filed with the texts of their files. Until they say, only those that they have opened as a source.
+**Up to the user:** which places are filed with the texts of their files. Until they say, only those that they have opened as a source (`read_text_if` in `lua/folders/finding.lua`).

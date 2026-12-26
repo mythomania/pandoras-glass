@@ -131,15 +131,17 @@ local function reading(read, kind, make)
 			told(results.done(all))
 		end)
 	end, list_changes = function(known, told)
-		return look(told, function(texts, order)
+		local steps = results.steps()
+		steps.now(look(told, function(texts, order)
 			local all = {}
 			--: is(all, List(changes.Changed(Card)))
 			for i, uid in ipairs(order) do
 				local text = texts[uid] or ""
 				all[i] = { key = uid, stamp = keys.of_content({ text }), thing = make(uid, text) }
 			end
-			told(results.done(changes.of_all(all, known)))
-		end)
+			steps.now(changes.of_all(all, known, told))
+		end))
+		return steps.running
 	end, find_one = function(key, told)
 		return look(told, function(texts)
 			local text = texts[key]
@@ -203,7 +205,8 @@ function M.of(options)
 			local placed = found.value
 			local token = placed and placed.is == "file" and changes.stamp(placed.file, options.unix_time()) or ""
 			if token ~= "" and token == known.token then
-				local none = { token = token, is_all = false, same = {}, changed = {}, gone = {}, losses = {} } --: is(none, changes.Changes(Card))
+				local none = changes.none(false) --: is(none, changes.Changes(Card))
+				none.token = token
 				return told(results.done(none))
 			end
 			steps.now(compare(known, function(new)

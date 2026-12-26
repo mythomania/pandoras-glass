@@ -5,18 +5,21 @@
 --     unfinished: an Unfinished, or nil: then a change of several notes can stay half done if the program ends in the middle of it. For a Keeping with write_all it's never needed
 --   Unfinished: a text that outlives the program, in a place of its own for each notebook: read(told): "" if there is none. write(text, told)
 --
--- Notes are read once, and again if whoever keeps them says that there is another version. So everything is asked for by listing all of them.
+-- Notes are read once, and again if whoever keeps them says that there is another version. So everything is asked for by listing all of them, but while somebody follows the notebook: then it's as it was
+-- until something else is heard.
 local days = require("times.days")
 local html = require("documents.html")
 local documents = require("documents.document")
 local joining = require("documents.joining")
 local keepings = require("notes.keeping")
+local changes = require("finding.changes")
 local distinct_keys = require("finding.keys")
 local notebooks = require("notes.notebook")
 local plain = require("things.plain")
 local property = require("finding.property")
 local results = require("results")
 local source = require("documents.source")
+local sources = require("finding.sources")
 local tasks = require("tasks.task")
 
 --: local Running = results.Running
@@ -175,6 +178,10 @@ return function(options)
 	local notes_told, files_told = weak_map(), weak_map()
 	--: is(notes_told, Map(Note, Told)); is(files_told, Map(notebooks.AttachedFile, String))
 	local is_whole = unfinished == nil
+	-- How many follow, how often something was heard or written, and what there is, if it was looked at since then and somebody hears what changes.
+	local count_following, count_heard, current = 0, 0, nil
+	--: is(current, Optional(Index))
+	local function heard_something() count_heard, current = count_heard + 1, nil end
 	local readers = {}
 	--: is(readers, Map(String, Function({ results.Told(String) }, { Running })))
 	local names_of_files = {}
@@ -200,9 +207,21 @@ return function(options)
 	--: is_function(later, { results.Told(T), results.Result(T) }, { Running })
 
 	-- One after the other, or in one step where that's possible. What was done is taken back if one fails: fail, then. next_(wrote)
-	local function write_all(steps, writes, fail, next_)
-		--: is(steps, results.Steps); is(writes, List(Write)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(keepings.Wrote) }, {}))
+	local function write_all(steps, writes, fail_with, go_on_with)
+		--: is(steps, results.Steps); is(writes, List(Write)); is(fail_with, Function({ results.Trouble }, {})); is(go_on_with, Function({ List(keepings.Wrote) }, {}))
 		local at_once = keeping.write_all
+		heard_something()
+		local function next_(done)
+			--: is(done, List(keepings.Wrote))
+			heard_something()
+			go_on_with(done)
+		end
+		local function fail(trouble)
+			--: is(trouble, results.Trouble)
+			heard_something()
+			fail_with(trouble)
+		end
+		--: is_function(fail, { results.Trouble }, {})
 		if at_once and #writes > 0 then
 			return steps.now(at_once(writes, function(done) if done.is == "done" then next_(done.value) else fail(done) end end))
 		end
@@ -301,6 +320,8 @@ return function(options)
 	-- All that is there now.
 	local function load(steps, fail, next_)
 		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Index }, {}))
+		local known_index, before = current, count_heard
+		if known_index then return steps.now(later(function() next_(known_index) end, results.nothing)) end
 		make_whole(steps, fail, function()
 			steps.now(keeping.list(function(listed)
 				if listed.is ~= "done" then return fail(listed) end
@@ -344,7 +365,9 @@ return function(options)
 						end
 					end
 					seen = now
-					next_(keepings.index(notation, heads, files))
+					local index = keepings.index(notation, heads, files)
+					if count_following > 0 and before == count_heard then current = index end
+					next_(index)
 				end
 				--: is_function(go_on, {}, {})
 				go_on()
@@ -1008,6 +1031,11 @@ return function(options)
 	end
 	--: is_function(place, { Function({ Index }, { Optional(keepings.Placed), Optional(String) }), results.Told(Note) }, { Running })
 
+	local function text_of(head)
+		--: is(head, Head)
+		return { is = "text", name = "text", text = documents.plain(head.read.document.blocks) }
+	end
+	--: is_function(text_of, { Head }, { property.Property })
 	local own = { name = options.name, change = change, foresee = foresee, find = function(wanted, told)
 		--: is(wanted, List(property.Condition)); is(told, results.Told(results.Part(Note)))
 		local steps = results.steps()
@@ -1017,7 +1045,7 @@ return function(options)
 			for _, head in ipairs(index.heads) do
 				local note = make_note(head)
 				local known = notebooks.properties_of(note)
-				known[#known + 1] = { is = "text", name = "text", text = documents.plain(head.read.document.blocks) }
+				known[#known + 1] = text_of(head)
 				if property.fits(known, wanted) then all[#all + 1] = note end
 			end
 			told(results.part(all, nil))
@@ -1098,16 +1126,72 @@ return function(options)
 				end)
 			end
 			--: is_function(look, {}, {})
-			following = follow(look, function(trouble)
+			count_following = count_following + 1
+			following = follow(function()
+				heard_something()
+				look()
+			end, function(trouble)
+				-- Nobody hears anything from here on, so nothing is known without looking.
+				heard_something()
+				count_following = count_following - 1
 				if is_over then return end
 				steady.interrupted(results.why(trouble))
 			end)
 			look()
 			return { stop = function()
+				if is_over then return end
 				is_over = true
+				heard_something()
+				count_following = count_following - 1
 				if following then following.stop() end
 			end }
 		end
 	end
+
+	local heads_of, follow_changes = weak_map(), own.follow_changes
+	--: is(heads_of, Map(Note, Head))
+	local function whole(head)
+		--: is(head, Head)
+		local note, known = make_note(head), seen[head.key]
+		heads_of[note] = head
+		return { key = head.key, stamp = known and known.version or "", thing = note }
+	end
+	--: is_function(whole, { Head }, { changes.Changed(Note) })
+	notebooks.sources[own] = { list_changes = function(known, told)
+		local steps = results.steps()
+		load(steps, told, function(index)
+			local listed = {}
+			--: is(listed, List(changes.Listed))
+			for i, head in ipairs(index.heads) do
+				local last = seen[head.key]
+				listed[i] = { key = head.key, stamp = last and last.version or "" }
+			end
+			steps.now(changes.compare(known, listed, told, function(same, others)
+				local new = changes.none(true) --: is(new, changes.Changes(Note))
+				new.same = same
+				for _, one in ipairs(others) do
+					local head = index.by_key[one.key]
+					if head then new.changed[#new.changed + 1] = whole(head) end
+				end
+				told(results.done(new))
+			end))
+		end)
+		return steps.running
+	end, find_several = function(wanted, told)
+		local steps = results.steps()
+		load(steps, told, function(index)
+			local found = { there = {}, losses = {} } --: is(found, sources.Found(Note))
+			for _, key in ipairs(wanted) do
+				local head = index.by_key[key]
+				if head then found.there[key] = whole(head) end
+			end
+			told(results.done(found))
+		end)
+		return steps.running
+	end, ask_for = function(_, note, _, next_)
+		local known, head = notebooks.properties_of(note), heads_of[note]
+		if head then known[#known + 1] = text_of(head) end
+		return next_(known, nil)
+	end, follow = follow_changes and sources.following(follow_changes, function(happening) return happening.note.key end), again_ms = sources.AGAIN_MS, is_tree = false, version = "1" }
 	return own
 end

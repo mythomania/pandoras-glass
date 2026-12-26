@@ -41,40 +41,44 @@ local function in_folder(options)
 	end
 	local function list_changes(known, told)
 		--: is(known, changes.Known); is(told, results.Told(changes.Changes(card.Card)))
-		local steps, new = results.steps(), { token = "", is_all = true, same = {}, changed = {}, gone = {}, losses = {} }
+		local steps, new = results.steps(), changes.none(true)
 		--: is(new, changes.Changes(card.Card))
 		steps.now(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
 			if listed.is ~= "done" then return told(listed) end
-			local left, stamps, at = {}, {}, 0
-			--: is(left, List(folders.PlacedFile)); is(stamps, List(String))
+			local all, there, left, at = {}, {}, {}, 0
+			--: is(all, Map(String, folders.PlacedFile)); is(there, List(changes.Listed)); is(left, List(changes.Listed))
 			for _, one in ipairs(listed.value) do if one.is == "file" then if is_card(one.name) then
-				local stamp = changes.stamp(one.file, tools.unix_time())
-				if stamp ~= "" and stamp == known.stamp_of(one.name) then new.same[#new.same + 1] = one.name else left[#left + 1], stamps[#stamps + 1] = one, stamp end
+				all[one.name] = one
+				there[#there + 1] = { key = one.name, stamp = changes.stamp(one.file, tools.unix_time()) }
 			end else continue end end
 			local function go_on()
 				at = at + 1
-				local placed, stamp = left[at], stamps[at] or ""
-				if not placed then return told(results.done(new)) end
+				local one = left[at]
+				local placed = one and all[one.key]
+				if not placed or not one then return told(results.done(new)) end
 				if steps.is_stopped() then return told({ is = "stopped" }) end
 				steps.now(placed.file.read(function(read)
 					if read.is ~= "done" then return told(read) end
-					new.changed[#new.changed + 1] = { key = placed.name, stamp = stamp, thing = make(tools, placed, placed.file, read.value) }
+					new.changed[#new.changed + 1] = { key = placed.name, stamp = one.stamp, thing = make(tools, placed, placed.file, read.value) }
 					go_on()
 				end))
 			end
 			--: is_function(go_on, {}, {})
-			go_on()
+			steps.now(changes.compare(known, there, told, function(same, others)
+				new.same, left = same, others
+				go_on()
+			end))
 		end))
 		return steps.running
 	end
 	--: is_function(list_changes, { changes.Known, results.Told(changes.Changes(card.Card)) }, { results.Running })
 	return { list_changes = list_changes, list = function(_, told)
-		return list_changes(changes.NOTHING, function(new)
+		return list_changes(changes.nothing(tools), function(new)
 			if new.is ~= "done" then return told(new) end
 			local all = {}
 			--: is(all, List(card.Card))
-			for i, one in ipairs(new.value.changed) do all[i] = one.thing end
+			for _, one in ipairs(new.value.changed) do all[#all + 1] = one.thing end
 			told(results.done(all))
 		end)
 	end, find_one = function(key, told)

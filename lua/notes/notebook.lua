@@ -45,6 +45,7 @@
 --   notebook.task_list(notebook): the same as a tasks.task TaskList, to be seen with all others. A task is added by writing it in a note
 --   notebook.write_down(notebooks, text, told): in the first of these that can now, such as one on this computer after one that is only there with a network. Only "not now" lets it go on to the next: what
 --     is unclear could be written twice. If none can, it's told as the last one did
+--   notebook.source(notebook) -> a finding.sources Source of its notes, for finding.indexed, or nil if it finds by itself
 --   notebook.properties_of(note): with the title, as finding has it
 local boards = require("boards.board")
 local days = require("times.days")
@@ -52,6 +53,7 @@ local documents = require("documents.document")
 local finding = require("finding.finding")
 local property = require("finding.property")
 local results = require("results")
+local sources = require("finding.sources")
 local tasks = require("tasks.task")
 
 local M = {}
@@ -108,6 +110,15 @@ function M.properties_of(note)
 	return all
 end
 --: is_function(M.properties_of, { Note }, { List(property.Property) })
+
+-- For impls: a Source of the notes with their texts. A notebook without one finds by itself.
+M.sources = weak_map() --: is(M.sources, Map(Notebook, sources.Source(Note)))
+
+function M.source(notebook)
+	--: is(notebook, Notebook)
+	return M.sources[notebook]
+end
+--: is_function(M.source, { Notebook }, { Optional(sources.Source(Note)) })
 
 function M.add(notebook, note, told)
 	--: is(notebook, Notebook); is(note, NewNote); is(told, results.Told(Changed))

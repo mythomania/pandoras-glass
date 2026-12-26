@@ -4,21 +4,33 @@
 --     Found: entry: a folders.Entry. folder_names: the folders in which it is, from the outside in
 --     Properties: "title": its name. "is_folder". Of files "size_bytes", "changed_at", "is_program", what is said about them, and "text"
 --   finding.list_below(tools, folder) -> a function that tells parts of all that is in it: of each folder what is directly in it, by name, before what is in the folders there
+--   finding.source({ tools, folder, read_text }) -> a finding.sources Source(Found) of the same, for the index. A key is the path from the folder on. Each folder in it is followed by itself, as far as that goes
+--   finding.read_text_if(is_opened, read_text) -> read_text, or nil: whether what is written in the files of a place is filed
 --
 -- Links are found, but not followed. A folder in it that can't be listed is a loss.
+local changes = require("finding.changes")
 local file_finding = require("files.finding")
 local finding = require("finding.finding")
 local folders = require("folders.folder")
 local property = require("finding.property")
 local results = require("results")
+local sources = require("finding.sources")
 
 local M = {}
 
 --: local Running = results.Running
 --: Found = { entry = folders.Entry, folder_names = List(String) }
+--: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(Tools, results.Tools)
+--: ToFind = { tools = Tools, folder = folders.Folder, read_text = Optional(file_finding.ReadText) }
+-- How long a name isn't told again after it was told, and whether it was heard again since
+--: Recent = { ms = Number, is_again = Boolean }
 --: List_ = Function({ results.Told(results.Part(folders.Entry)) }, { Running })
 -- What is left: a folder to be listed, or things of one that are known already, from `at` on. Nothing in it is changed, so that a Part can be asked for its next more than once.
 --: Left = { folder_names = List(String), list = Optional(List_), known = List(Found), at = Number, below = Optional(Left) }
+
+-- The loss for a folder that can't be listed. content: its path.
+M.LOST_FOLDER = "what is in a folder"
 
 -- Files are read one after the other, so with few in a part, what is found is told soon.
 local PIECE = 8
@@ -49,7 +61,7 @@ function M.list_below(tools, folder)
 			if listed.is == "stopped" then return told(listed) end
 			if listed.is ~= "done" then
 				if #names == 0 then return told(listed) end
-				return told(part_of(left.below, { { what = "what is in a folder", content = table.concat(names, "/"), why = results.why(listed) } }))
+				return told(part_of(left.below, { { what = M.LOST_FOLDER, content = table.concat(names, "/"), why = results.why(listed) } }))
 			end
 			local listing = listed.value
 			--: is(listing, results.Part(folders.Entry))
@@ -79,9 +91,9 @@ function M.list_below(tools, folder)
 end
 --: is_function(M.list_below, { results.Tools, folders.Folder }, { Function({ results.Told(results.Part(Found)) }, { Running }) })
 
-function M.findable(tools, folder, read_text)
-	--: is(tools, results.Tools); is(folder, folders.Folder); is(read_text, Optional(file_finding.ReadText))
-	return finding.by_asking(M.list_below(tools, folder), function(steps, one, fail, next_)
+local function asking(read_text)
+	--: is(read_text, Optional(file_finding.ReadText))
+	return function(steps, one, fail, next_)
 		--: is(steps, results.Steps); is(one, Found); is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}))
 		local entry = one.entry
@@ -97,8 +109,227 @@ function M.findable(tools, folder, read_text)
 			for _, more in ipairs(said) do own[#own + 1] = more end
 			return next_(own, unread)
 		end)
-	end)
+	end
+end
+--: is_function(asking, { Optional(file_finding.ReadText) }, { sources.AskFor(Found) })
+
+function M.findable(tools, folder, read_text)
+	--: is(tools, results.Tools); is(folder, folders.Folder); is(read_text, Optional(file_finding.ReadText))
+	return finding.by_asking(M.list_below(tools, folder), asking(read_text))
 end
 --: is_function(M.findable, { results.Tools, folders.Folder, Optional(file_finding.ReadText) }, { finding.Findable(Found) })
+
+-- Until the user says otherwise, only of those places that somebody has opened as a source (docs/finding.md). This is the only place that decides it.
+function M.read_text_if(is_opened, read_text)
+	--: is(is_opened, Boolean); is(read_text, file_finding.ReadText)
+	return is_opened and read_text or nil
+end
+--: is_function(M.read_text_if, { Boolean, file_finding.ReadText }, { Optional(file_finding.ReadText) })
+
+-- A file that is being written is told at once, and then again after this long, twice as long each time. The first is long enough for its time to say whether it's another one (finding.changes).
+local SOON_MS, LATE_MS = 3000, 5 * 60 * 1000
+-- A system lets a program follow only so many. The others are listed again now and then.
+local MOST_FOLLOWED = 20000
+
+local function in_it(path, name)
+	--: is(path, String); is(name, String)
+	return path == "" and name or path .. "/" .. name
+end
+
+function M.source(options)
+	--: is(options, ToFind)
+	local tools, outer = options.tools, options.folder
+	local can_follow = outer.follow_changes ~= nil
+	local tell, followed, count_followed, are_some_left, is_waiting, recent = nil, {}, 0, false, false, {}
+	--: is(tell, Optional(sources.Tell)); is(followed, Map(String, Running)); is(are_some_left, Boolean); is(is_waiting, Boolean); is(recent, Map(String, Recent))
+
+	local function stamp_of(entry)
+		--: is(entry, folders.Entry)
+		if entry.is == "file" then return changes.stamp(entry.file, tools.unix_time()) end
+		return entry.is
+	end
+	--: is_function(stamp_of, { folders.Entry }, { String })
+	local function path_of(found)
+		--: is(found, Found)
+		return in_it(table.concat(found.folder_names, "/"), found.entry.name)
+	end
+
+	local function unfollow(path)
+		--: is(path, String)
+		for own, running in pairs(followed) do
+			if own == path or own:sub(1, #path + 1) == path .. "/" then
+				followed[own], count_followed = nil, count_followed - 1
+				running.stop()
+			end
+		end
+	end
+	--: is_function(unfollow, { String }, {})
+	local follow_one
+	-- What is in a folder that has just come.
+	local function follow_below(path, folder)
+		--: is(path, String); is(folder, folders.Folder)
+		follow_one(path, folder)
+		local function hear(part)
+			--: is(part, results.Result(results.Part(Found)))
+			local hear_keys = tell
+			if part.is ~= "done" or not hear_keys then return end
+			local keys, more = {}, part.value.list_more
+			--: is(keys, List(String))
+			for i, one in ipairs(part.value.items) do
+				local entry = one.entry
+				keys[i] = in_it(path, path_of(one))
+				if entry.is == "folder" then follow_one(keys[i] or "", entry) else continue end
+			end
+			if #keys > 0 then hear_keys(keys, false) end
+			if more then more(hear) end
+		end
+		--: is(hear, results.Told(results.Part(Found)))
+		M.list_below(tools, folder)(hear)
+	end
+	--: is_function(follow_below, { String, folders.Folder }, {})
+	local function wait(path, own)
+		--: is(path, String); is(own, Recent)
+		tools.wake(function()
+			local hear = tell
+			if not hear then return end
+			hear({ path }, false)
+			if not own.is_again then
+				recent[path] = nil
+				return
+			end
+			own.is_again, own.ms = false, math.min(own.ms * 2, LATE_MS)
+			wait(path, own)
+		end, tools.now_ms() + own.ms)
+	end
+	--: is_function(wait, { String, Recent }, {})
+	local function heard(path, folder, name)
+		--: is(path, String); is(folder, folders.Folder); is(name, String)
+		local own, hear = in_it(path, name), tell
+		if not hear then return end
+		local known = recent[own]
+		if known then known.is_again = true
+		else
+			local new = { ms = SOON_MS, is_again = false } --: is(new, Recent)
+			recent[own] = new
+			hear({ own }, false)
+			wait(own, new)
+		end
+		folder.find_one(name, function(found)
+			if found.is ~= "done" or not tell then return end
+			local entry = found.value
+			if not entry then return unfollow(own) end
+			if entry.is ~= "folder" then return unfollow(own) end
+			if not followed[own] then follow_below(own, entry) end
+		end)
+	end
+	--: is_function(heard, { String, folders.Folder, String }, {})
+	follow_one = function(path, folder)
+		--: is(path, String); is(folder, folders.Folder)
+		local follow = folder.follow_changes
+		if not tell or followed[path] then return end
+		if not follow or count_followed >= MOST_FOLLOWED then
+			are_some_left = true
+			return
+		end
+		local is_first = true
+		count_followed = count_followed + 1
+		followed[path] = follow({ started = function(gap)
+			local hear = tell
+			if hear and gap.can_have_missed_some and not is_first then hear(nil, true) end
+			is_first = false
+		end, heard = function(name) heard(path, folder, name) end, interrupted = function()
+			-- It's gone, or there are too many already.
+			if path ~= "" then unfollow(path) end
+			are_some_left = true
+		end })
+	end
+	--: is_function(follow_one, { String, folders.Folder }, {})
+
+	return { list_changes = function(known, told)
+		local steps, there = results.steps(), { [""] = true }
+		--: is(there, Set(String))
+		are_some_left = false
+		follow_one("", outer)
+		local function hear(tell_part)
+			--: is(tell_part, results.Told(changes.Changes(Found)))
+			return function(part)
+				--: is(part, results.Result(results.Part(Found)))
+				if part.is ~= "done" then return tell_part(part) end
+				local listed, by_key, new, more = {}, {}, changes.none(true), part.value.list_more
+				--: is(listed, List(changes.Listed)); is(by_key, Map(String, Found)); is(new, changes.Changes(Found))
+				new.losses = part.value.losses
+				for _, one in ipairs(part.value.losses) do
+					if one.what == M.LOST_FOLDER and one.content then new.unknown_below[#new.unknown_below + 1] = one.content .. "/" else new.is_all = false end
+				end
+				for i, one in ipairs(part.value.items) do
+					local path, entry = path_of(one), one.entry
+					listed[i], by_key[path] = { key = path, stamp = stamp_of(one.entry) }, one
+					if entry.is == "folder" then
+						there[path] = true
+						follow_one(path, entry)
+					else continue end
+				end
+				if more then new.list_more = function(told_more)
+					steps.now(more(hear(told_more)))
+					return steps.running
+				end
+				else
+					for path in pairs(followed) do if not there[path] and followed[path] then unfollow(path) end end
+					if tell and are_some_left and not is_waiting then
+						is_waiting = true
+						tools.wake(function()
+							is_waiting = false
+							local own = tell
+							if own then own(nil, false) end
+						end, tools.now_ms() + sources.AGAIN_MS)
+					end
+				end
+				steps.now(changes.compare(known, listed, tell_part, function(same, others)
+					new.same = same
+					for i, one in ipairs(others) do new.changed[i] = { key = one.key, stamp = one.stamp, thing = by_key[one.key] } end
+					tell_part(results.done(new))
+				end))
+			end
+		end
+		--: is_function(hear, { results.Told(changes.Changes(Found)) }, { results.Told(results.Part(Found)) })
+		steps.now(M.list_below(tools, outer)(hear(told)))
+		return steps.running
+	end, find_several = sources.one_by_one(function(key, told)
+		local steps, names = results.steps(), {}
+		--: is(names, List(String))
+		for name in key:gmatch("[^/]+") do names[#names + 1] = tostring(name) end
+		local function go(folder, at)
+			--: is(folder, folders.Folder); is(at, Number)
+			steps.now(folder.find_one(names[at] or "", function(found)
+				if found.is ~= "done" then return told(found) end
+				local entry = found.value
+				if not entry then return told(results.done(nil)) end
+				if at == #names then
+					local folder_names = {}
+					--: is(folder_names, List(String))
+					for i = 1, at - 1 do folder_names[i] = names[i] end
+					local own = { key = key, stamp = stamp_of(entry), thing = { entry = entry, folder_names = folder_names } } --: is(own, changes.Changed(Found))
+					return told(results.done(own))
+				end
+				if entry.is == "folder" then return go(entry, at + 1) end
+				told(results.done(nil))
+			end))
+		end
+		--: is_function(go, { folders.Folder, Number }, {})
+		go(outer, 1)
+		return steps.running
+	end), ask_for = asking(options.read_text), follow = can_follow and function(hear)
+		tell = hear
+		return { stop = function()
+			tell = nil
+			for path, running in pairs(followed) do
+				followed[path] = nil
+				running.stop()
+			end
+			count_followed = 0
+		end }
+	end or nil, again_ms = sources.AGAIN_MS, is_tree = true, version = options.read_text and "texts 1" or "1" }
+end
+--: is_function(M.source, { ToFind }, { sources.Source(Found) })
 
 return M

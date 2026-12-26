@@ -300,7 +300,8 @@ function M.address_book(options)
 	end
 	--: is_function(list, { results.Told(results.Part(Person)) }, { Running })
 	local add = cards.add
-	return { name = options.name, list_people = list, find_one = function(key, told)
+	local function find_one(key, told)
+		--: is(key, String); is(told, results.Told(Optional(Person)))
 		return cards.find_one(key, function(found)
 			if found.is ~= "done" then return told(found) end
 			local own = found.value
@@ -308,7 +309,9 @@ function M.address_book(options)
 			if own and not person then return told(results.failed("it isn't a contact")) end
 			told(results.done(person))
 		end)
-	end, add_person = add and function(person, told)
+	end
+	--: is_function(find_one, { String, results.Told(Optional(Person)) }, { Running })
+	local book = { name = options.name, list_people = list, find_one = find_one, add_person = add and function(person, told)
 		local uid, own = hash.hex(tools.random(16)), {}
 		--: is(own, Component)
 		fields.put(own, "VERSION", fields.property("3.0", nil))
@@ -323,7 +326,9 @@ function M.address_book(options)
 			if not person then return end
 			if changed.is == "added" then follower.heard({ is = "added", person = person }) elseif changed.is == "changed" then follower.heard({ is = "changed", person = person }) else follower.heard({ is = "removed", person = person }) end
 		end })
-	end, remove_with_all_people = cards.remove_all }
+	end, remove_with_all_people = cards.remove_all } --: is(book, people.AddressBook)
+	people.sources[book] = card.source({ tools = tools, poll_ms = options.poll_ms, cards = cards, make = make, find_one = find_one, properties_of = people.properties_of })
+	return book
 end
 --: is_function(M.address_book, { Options }, { people.AddressBook })
 

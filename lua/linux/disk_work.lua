@@ -41,14 +41,14 @@ local KINDS = { file = "file", dir = "dir", link = "link", other = "other" }
 
 local function to_value(status)
 	--: is(status, Status)
-	return { kind = "fields", fields = { kind = status.kind, rights = status.rights, number = status.number, device = status.device, places = status.places, size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns } }
+	return { kind = "fields", fields = { kind = status.kind, rights = status.rights, number = status.number, device = status.device, places = status.places, size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns, ctime = status.ctime, ctime_ns = status.ctime_ns } }
 end
 --: is_function(to_value, { Status }, { apart_values.Fields })
 local function to_status(value)
 	--: is(value, Optional(Value))
 	if type(value) ~= "table" or value.kind ~= "fields" then return nil end
 	local own = value.fields
-	return { kind = KINDS[text(own.kind)] or "other", rights = number(own.rights), number = number(own.number), device = number(own.device), places = number(own.places), size = number(own.size), mtime = number(own.mtime), mtime_ns = number(own.mtime_ns) }
+	return { kind = KINDS[text(own.kind)] or "other", rights = number(own.rights), number = number(own.number), device = number(own.device), places = number(own.places), size = number(own.size), mtime = number(own.mtime), mtime_ns = number(own.mtime_ns), ctime = number(own.ctime), ctime_ns = number(own.ctime_ns) }
 end
 --: is_function(to_status, { Optional(Value) }, { Optional(Status) })
 

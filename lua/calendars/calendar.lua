@@ -36,6 +36,7 @@
 --   EventChanges: nil: stays as it is. A text is taken away with ""
 --   A calendar that can't keep something of a NewEvent fails, and adds nothing.
 --
+--   calendar.source(calendar) -> a finding.sources Source of all events, for finding.indexed, or nil if it can only be asked for a period
 --   calendar.properties_of(event, unix_of), calendar.findable(calendar, period, unix_of) -> for finding what is in a period: "starts_at" and "ends_at" are times. "title",
 --     "place", "note", "link". "person": whoever is invited or invites, by name and address. "tag": the labels. "is_busy", "is_canceled"
 --   calendar.free_times(calendars, period, at_least_seconds, unix_of, told): when nothing is in any of them that makes busy, for at least so long. unix_of(clock): for
@@ -45,6 +46,7 @@ local repeats = require("times.repeats")
 local finding = require("finding.finding")
 local property = require("finding.property")
 local results = require("results")
+local sources = require("finding.sources")
 
 local M = {}
 
@@ -131,6 +133,15 @@ function M.findable(calendar, period, unix_of)
 	end)
 end
 --: is_function(M.findable, { Calendar, Period, Function({ Number }, { Number }) }, { finding.Findable(Event) })
+
+-- For impls: a Source of all events, whenever they are. What repeats is there once, as its first time. A calendar without one can only be asked for a period.
+M.sources = weak_map() --: is(M.sources, Map(Calendar, sources.Source(Event)))
+
+function M.source(calendar)
+	--: is(calendar, Calendar)
+	return M.sources[calendar]
+end
+--: is_function(M.source, { Calendar }, { Optional(sources.Source(Event)) })
 
 -- unix_of: for whole days, and for what is by the clock on the wall.
 function M.free_times(calendars, period, at_least_seconds, unix_of, told)
