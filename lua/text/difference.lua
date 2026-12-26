@@ -21,7 +21,8 @@ local MOST = 1024
 -- How often lines are matched that only occur once within what is between two others.
 local DEEPEST = 8
 -- What words are compared in, at most, in bytes; and which part of the longer one has to be the same.
-local MOST_WORDS, LEAST_SAME = 65536, 0.3
+M.MOST_WORDS = 65536
+local LEAST_SAME = 0.3
 -- What is read of a text at once.
 local WINDOW = 65536
 
@@ -306,7 +307,7 @@ end
 
 function M.words(before, after)
 	--: is(before, String); is(after, String)
-	if before == "" or after == "" or #before + #after > MOST_WORDS then return nil, nil end
+	if before == "" or after == "" or #before + #after > M.MOST_WORDS then return nil, nil end
 	local known = { count = 0, ids = {} } --: is(known, Known)
 	local a, starts_a = words_of(before, known)
 	local b, starts_b = words_of(after, known)
