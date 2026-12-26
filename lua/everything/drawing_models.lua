@@ -25,7 +25,8 @@ local LARGEST, MOST_PIXELS, MOST_SIDE = 8192, 2 ^ 24, 1024
 -- next: what waits for the picture that is being drawn. hears: those who wait for the textures.
 --: Kept = { id = String, opened = model_opening.Opened, shown = Optional(model_drawing.Shown), used_ms = Number, is_drawing = Boolean, next = Optional({ run = Function({}, {}), stop = Function({}, {}) }), hears = List(Function({}, {})) }
 --: All = { count = Number, list = List(Kept), is_waiting = Boolean }
---: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All }
+--: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
+--:     set_of = Function({ String }, { Map(String, Number) }), opens = Function({ Map(String, Number) }, { cameras.How }) }
 
 function M.kept() return { count = 0, list = {}, is_waiting = false } end
 --: is_function(M.kept, {}, { All })
@@ -114,7 +115,7 @@ function M.new(o)
 			kept.list[#kept.list + 1] = one
 			watch()
 			local all = {} --: is(all, List(views.Camera))
-			for i, camera in ipairs(opened.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose } end
+			for i, camera in ipairs(opened.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose, half = camera.half } end
 			local read = { id = id, cameras = all, lacks = lacks_of(opened.lacks) } --: is(read, views.Read)
 			told(results.done(read))
 		end)
@@ -147,10 +148,10 @@ function M.new(o)
 		local now = one and one.shown
 		if not one or not now then return results.later(tools, told, GONE) end
 		-- It comes from another device.
-		local w, h, screen, eye = wanted.width, wanted.height, wanted.to_screen, wanted.eye
-		local is_good = w >= 1 and h >= 1 and w <= LARGEST and h <= LARGEST and w % 1 == 0 and h % 1 == 0 and w * h <= MOST_PIXELS and #screen == 16 and #eye == 3 and scenes.is_finite(screen, 16) and scenes.is_finite(eye, 3)
+		local w, h, screen, eye, light = wanted.width, wanted.height, wanted.to_screen, wanted.eye, wanted.light
+		local is_good = w >= 1 and h >= 1 and w <= LARGEST and h <= LARGEST and w % 1 == 0 and h % 1 == 0 and w * h <= MOST_PIXELS and #screen == 16 and #eye == 3 and scenes.is_finite(screen, 16) and scenes.is_finite(eye, 3) and (#light == 0 or scenes.is_finite(light, 6))
 		if not is_good then return results.later(tools, told, results.failed("This view can't be drawn.")) end
-		local projection = { to_screen = screen, eye = eye } --: is(projection, cameras.Projection)
+		local projection = { to_screen = screen, eye = eye, light = #light == 6 and light or nil } --: is(projection, cameras.Projection)
 		local steps = results.steps()
 		local function run()
 			one.is_drawing = true
@@ -180,7 +181,8 @@ function M.new(o)
 	end, small = function(wanted, told)
 		local path, side, steps = o.path_of(wanted.file), wanted.side, results.steps()
 		if not path or not (side >= 1 and side <= MOST_SIDE) then return results.later(tools, told, results.failed("There is no preview.")) end
-		o.opening.small(path, side, o.is_alone, function(image)
+		-- With this computer's settings: what a browser changed for itself isn't known here.
+		o.opening.small(path, side, o.is_alone, o.opens(o.set_of(path)), function(image)
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			if not image then return told(results.failed("There is no preview.")) end
 			steps.now(o.written.write(image, told, true))

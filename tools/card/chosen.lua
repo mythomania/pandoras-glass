@@ -79,6 +79,8 @@ M.commands = {
 	vkCmdSetViewport = { given = "commandBuffer pViewports", zero = "firstViewport" },
 	vkCmdSetScissor = { given = "commandBuffer pScissors", zero = "firstScissor" },
 	vkCmdDraw = { given = "commandBuffer vertexCount>0 instanceCount>0 firstInstance", zero = "firstVertex" },
+	vkCmdBindIndexBuffer = { given = "commandBuffer buffer offset indexType" },
+	vkCmdDrawIndexed = { given = "commandBuffer indexCount>0 instanceCount>0 firstIndex", zero = "vertexOffset firstInstance" },
 	vkCmdCopyBufferToImage = { given = "commandBuffer srcBuffer dstImage pRegions",
 		fixed = { dstImageLayout = "VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL" } },
 	vkCmdCopyImageToBuffer = { given = "commandBuffer srcImage dstBuffer pRegions",
@@ -204,7 +206,8 @@ M.values = {
 	VkExternalMemoryFeatureFlagBits = "VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT",
 	VkExternalSemaphoreFeatureFlagBits = "VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT",
 	VkFormat = "VK_FORMAT_R8_UNORM VK_FORMAT_B8G8R8A8_UNORM VK_FORMAT_D32_SFLOAT",
-	VkBufferUsageFlagBits = "VK_BUFFER_USAGE_TRANSFER_SRC_BIT VK_BUFFER_USAGE_TRANSFER_DST_BIT VK_BUFFER_USAGE_STORAGE_BUFFER_BIT",
+	VkBufferUsageFlagBits = "VK_BUFFER_USAGE_TRANSFER_SRC_BIT VK_BUFFER_USAGE_TRANSFER_DST_BIT VK_BUFFER_USAGE_STORAGE_BUFFER_BIT VK_BUFFER_USAGE_INDEX_BUFFER_BIT",
+	VkIndexType = "VK_INDEX_TYPE_UINT16 VK_INDEX_TYPE_UINT32",
 	VkImageUsageFlagBits = [[VK_IMAGE_USAGE_TRANSFER_SRC_BIT VK_IMAGE_USAGE_TRANSFER_DST_BIT VK_IMAGE_USAGE_SAMPLED_BIT
 		VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT]],
 	VkAttachmentLoadOp = "VK_ATTACHMENT_LOAD_OP_LOAD VK_ATTACHMENT_LOAD_OP_DONT_CARE",

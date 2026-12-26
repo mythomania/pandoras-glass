@@ -93,6 +93,7 @@
 --   { type = "drag", what, given, x, y }: something is dragged over the window or a popup, by any program. what: "enter", "move", "leave" or "drop". given: as in window.selections: call take() after "enter" or "move", and done() once after "drop"
 --   { type = "popup_done", popup }: the system closed the popup. Popups that belong to it are reported first
 --   { type = "pointer_move", x, y, time (nil when the pointer only entered) }, { type = "pointer_leave" }
+--   { type = "move_answered", is_moving }: after begin_move() with a button pressed on a popup. is_moving: the system has the pointer now, and the release of the button isn't reported; if not, it refuses to move the window
 --   { type = "pointer_button", button (1 left, 2 middle, 3 right), down, x, y, time, shift, ctrl, alt, super (modifiers) }
 --   { type = "scroll", x, y (the pointer), dx, dy (the distance, positive to the right and down), steps_x, steps_y (wheel steps, fractions for high-resolution wheels; nil if the device has none), source ("wheel", "finger", "continuous", "wheel_tilt" or nil),
 --     stop_x, stop_y (true when touchpad scrolling in this direction ended), time }
@@ -145,10 +146,11 @@ local text_input = require("window.text_input")
 --: Origin = { left = Number, top = Number }
 --: PointerMove = { type = "pointer_move", origin = Optional(Origin), x = Number, y = Number, time = Optional(Number), popup = Optional(Popup) }
 --: PointerLeave = { type = "pointer_leave", popup = Optional(Popup) }
+--: MoveAnswered = { type = "move_answered", is_moving = Boolean, popup = Optional(Popup) }
 --: PointerButton = { type = "pointer_button", button = Number, down = Boolean, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
 --: Scroll = { type = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number), popup = Optional(Popup) }
 --: Key = { type = "key", key = Optional(String), text = Optional(String), time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, ["repeat"] = Optional(Boolean) }
---: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
+--: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, MoveAnswered, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
 
 
 --: PopupShown = { grab = Boolean, list = lists.DisplayList, x = Number, y = Number, box = Rect }

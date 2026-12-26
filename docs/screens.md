@@ -873,19 +873,19 @@ What is typed lives in our process, with its undo and its saving. No key waits f
 an object are written down already, for all of Vulkan in one form. For other libraries, that's what the claims are for, and they're written by hand. `tools/card/chosen.lua` names the few calls, members and values that can be used
 at all.
 
-**Vulkan checks nothing itself.** For the calls used here there are 2,936 rules, each with an id. `data/vulkan/held` says for each what holds it, and `tools/card/rules.lua` stops if one is missing there, as after an update:
+**Vulkan checks nothing itself.** For the calls used here there are 3,325 rules, each with an id. `data/vulkan/held` says for each what holds it, and `tools/card/rules.lua` stops if one is missing there, as after an update:
 
 | Rules | What holds them |
 |---|---|
-| 1,773 | they're about what can't be said here, such as extensions, or about what is always the same |
-| 618 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
-| 309 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
-| 151 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
-| 72 | numbers that `card.lua` compares before the call |
-| 12 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
-| 1 | read off the compiled shader: every run of it has to end. `lua/gpu/loops.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
+| 2,117 | they're about what can't be said here, such as extensions, or about what is always the same |
+| 626 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
+| 310 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
+| 171 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
+| 82 | numbers that `card.lua` compares before the call |
+| 17 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
+| 2 | read off the compiled shader: every run of it has to end. `lua/gpu/loops.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
 
-`lua/gpu/card.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 12 can't be broken from there. They could be by a mistake in `card.lua` itself: that waiting is complete has no
+`lua/gpu/card.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 17 can't be broken from there. They could be by a mistake in `card.lua` itself: that waiting is complete has no
 single id, and only the layers see it. They run along during development, with synchronization, and once with the checks that run on the card. On the first try they found one such mistake.
 
 What no rule is about: how long drawing takes, and mistakes in the driver.

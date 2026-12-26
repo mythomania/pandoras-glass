@@ -23,7 +23,8 @@ local M = {}
 
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
 --: Item = { is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
---: Ask = Function({ String, Function({ List(Item) }, {}) }, { Optional(results.Running) })
+-- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
+--: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
 --: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
 --: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}) }
 
@@ -79,11 +80,16 @@ function M.new(o)
 	end
 	-- is_current: whether the shown items match the current text. is_run: whether the first item is to be run as soon as they do.
 	local is_current, is_run = true, false --: is(is_current, Boolean); is(is_run, Boolean)
-	local function ask(words)
-		--: is(words, String)
+	local timer, waiting = nil, {} --: is(timer, Optional(timers.Timer)); is(waiting, List(Function({}, {})))
+	-- is_typed: the text is another one, so items for the one before it go at once, as somebody could pick them. Otherwise they stay until the first new ones arrive, to avoid flickering.
+	local function ask(words, is_typed)
+		--: is(words, String); is(is_typed, Boolean)
 		stop()
 		local mine, is_first = token, true
-		-- The previous items stay until the first new ones arrive, to avoid flickering.
+		if is_typed then
+			order, by_key, has_moved = {}, {}, false
+			noted:wrote("all")
+		end
 		local new = o.ask(words, function(items)
 			if mine ~= token then return end
 			if is_first then order, by_key, is_first, has_moved = {}, {}, false, false end
@@ -104,23 +110,29 @@ function M.new(o)
 				-- Nobody has seen yet that nothing else was found.
 				if not first.is_offer then pick(first) end
 			end
+		end, function(run)
+			if not is_typed then return run() end
+			local others = waiting
+			others[#others + 1] = run
+			if timer then return end
+			timer = kept:timers():after(PAUSE, function()
+				timer, waiting = nil, {}
+				for _, one in ipairs(others) do if mine == token then one() end end
+			end)
 		end)
 		if mine == token then running = new end
 	end
-	local timer = nil --: is(timer, Optional(timers.Timer))
 	local own = nil --: is(own, Optional(fields.Field))
 	local field = kept:field("words", { now_ms = o.now_ms, changed = function(text)
 		local before = timer
 		if before then kept:timers():stop(before) end
+		timer, waiting = nil, {}
 		is_current, is_run = false, false
-		timer = kept:timers():after(PAUSE, function()
-			timer = nil
-			ask(text())
-		end)
+		ask(text(), true)
 	end })
 	own = field
 	field:ask()
-	ask(field:text())
+	ask(field:text(), false)
 	local function go(by)
 		--: is(by, Number)
 		if #order == 0 then return end
@@ -149,7 +161,7 @@ function M.new(o)
 	return { active = active, stop = stop, text = function() return field:text() end, set_text = function(text)
 		field.on:set_text(text)
 		field:touched()
-	end, again = function() ask(field:text()) end, changed = function() noted:wrote("all") end, page = function()
+	end, again = function() ask(field:text(), false) end, changed = function() noted:wrote("all") end, page = function()
 		noted:read("all")
 		local look = o.look()
 		local main = { kind = "table", key = "all", look = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.Thing)

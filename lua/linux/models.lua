@@ -2,7 +2,8 @@
 -- are drawn on a graphics card (linux.card), apart from the one that draws windows: a model that takes too long for a
 -- frame ends its process, and the windows stay. It starts with the first model.
 --
---   models.new({ card, share, which, preferred, files, reading }) -> { read, drawing, choose }
+--   models.new({ card, share, which, preferred, files, reading }) -> { read, drawing, choose, limit }
+--     limit(most_memory, most_ms): for the models that are read from now on, as model.reading's options have them
 --     files: files.on_disk's. reading: model.reading's options. read(from, done) -> { cancel }: model.reading's read
 --       for { path } or { bytes }, as film.source has them. Whoever gets a model closes it
 --     card: linux.card's options, without new_writer. share(size): linux.descriptors' shared_memory
@@ -25,7 +26,8 @@ local M = {}
 --: extends(card_writers.Writer, cards.Writer)
 --: Options = { card = cards.Options, share = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), which = String, preferred = Function({}, { Optional(Number), Optional(Number) }),
 --:     files = on_disk.Files, reading = readings.Options }
---: Own = { read = Function({ sources.From, readings.Done }, { readings.Request }), drawing = card_drawers.Card, choose = Function({ String }, {}) }
+--: Own = { read = Function({ sources.From, readings.Done }, { readings.Request }), drawing = card_drawers.Card, choose = Function({ String }, {}),
+--:     limit = Function({ Number, Number }, {}) }
 
 function M.new(o)
 	--: is(o, Options)
@@ -92,7 +94,10 @@ function M.new(o)
 		return request
 	end
 	--: is_function(read, { sources.From, readings.Done }, { readings.Request })
-	return { read = read, drawing = drawing, choose = function(new)
+	return { read = read, drawing = drawing, limit = function(most_memory, most_ms)
+		--: is(most_memory, Number); is(most_ms, Number)
+		o.reading.most_memory, o.reading.most_ms = most_memory, most_ms
+	end, choose = function(new)
 		which = new
 		local own = card
 		if own then own:choose(on(new)) end

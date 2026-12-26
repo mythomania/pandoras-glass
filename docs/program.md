@@ -43,6 +43,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Rename, Move to trash | F2, Delete | |
+| Delete permanently | Shift+Delete | Always asks first. A held key asks once, and Cancel has the focus. Not in the marking menu or the buttons; last in the search. |
 | Magnifier | | a lens over the program's windows (`lua/lens/`). On desktops that don't report window positions, it stays within one window |
 
 ### Picking colors
@@ -90,11 +91,14 @@ If another program has changed the file, it isn't overwritten: the window offers
 - `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; how often actions were used; and the user's own `keys` and `pointer` bindings, by action, which replace the defaults (an empty list removes them): `"pointer": { "forward": ["timeline:wheel:down"] }`. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
 - Typed text has one file per text (`journal.lua`, `written.lua`): the original content, then one line per step. A long content comes as it is, after a line that says how many bytes it has, and so does a long text that a step removed or put in: the program reads it from there when it's undone, instead of keeping it in memory. Each new start of the file copies them over before the old file is deleted. A step is written when the next one begins or after a one-second pause. If the program is killed, the last word can be missing; after a power failure, also what the disk hadn't stored yet, because the program doesn't wait for the disk.
 
+**Updating while it runs.** `bin/everything` runs from a copy of its files in `$XDG_CACHE_HOME/everything/program`, so that modules, libraries and helpers loaded later are of the same version. The copy is named by the names, sizes and times of the files; it's made when there is none (about 95 MB, shared with the original on Btrfs and XFS), and the ones that nothing runs from are deleted then. When a window gets the focus, at most once a minute, the program looks whether the original has changed (`everything/versions.lua`). Then "Restart to update" is the first button of each window and is in the search: it quits and starts the new version, with all windows as they were. A program in the Nix store runs from there, as it never changes. On Windows there's no copy yet.
+
 **Moving and copying** uses the clipboard or dragging (`everything/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/everything/things` and opened in a window. Files from other programs are always copied.
 
 - Nothing is overwritten. If a name is taken, a number is added. The system call guarantees this, even if another program creates the file at the same moment.
 - Read-only files aren't replaced.
 - Deleted files go to the system's trash (`files/trash.lua`).
+- "Delete permanently" (`deleting.lua`) counts what goes before it can be confirmed, and also removes unsaved changes, undo steps and index entries of it. Links are deleted themselves, except in a window that was opened through one: there the original is deleted, and the question says so. Folders that contain another file system are refused.
 - **Copied content stays available after its window closes,** because the window's Wayland connection stays open until something else is copied. It's lost when the program ends. clipboard.md is the design for keeping it.
 
 **Dropping from other programs** (`loose/taking.lua`, `everything/pasting.lua`). Of several types, the file's own bytes come before converted ones, and a picture before its address. The page and the address are kept as properties (`xdg.origin.url`, `everything/origins.lua`).

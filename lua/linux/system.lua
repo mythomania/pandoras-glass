@@ -43,6 +43,7 @@
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
 --     model_card: where 3D models are drawn, for model.card_drawer: a process with a graphics card that is only for them
+--     limit_models(most_memory, most_ms): the memory (bytes) and the time that reading a 3D model may take from now on
 --     read_model(from, done) -> { cancel }: the 3D model of a file, read in a locked process (model.reading's read). from: { path } or
 --       { bytes }. done(model, why) is called while the program waits for something. Whoever gets a model closes it
 --     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
@@ -500,6 +501,7 @@ return function(opts)
 		open_picture = media.open_picture,
 		read_picture = media.read_picture,
 		read_model = of_models.read,
+		limit_models = of_models.limit,
 		model_card = of_models.drawing,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
 		colorer = function(list)

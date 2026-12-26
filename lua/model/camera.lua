@@ -21,14 +21,21 @@ local M = {}
 local sin, cos, tan, sqrt, max, min, pi = math.sin, math.cos, math.tan, math.sqrt, math.max, math.min, math.pi
 
 -- A camera of the file: where one can stand.
---: Standing = { name = String, field = Number, pose = List(Number) }
+-- half: of an orthographic camera, half of the height that it shows; 0 for one with perspective.
+--: Standing = { name = String, field = Number, pose = List(Number), half = Number }
 --: View = { target = List(Number), yaw = Number, pitch = Number, distance = Number, field = Number, pose = Optional(List(Number)), half = Optional(Number) }
 -- to_screen: from the scene to Vulkan's clip space (y down, depth 0 to 1). eye: where the viewer is.
---: Projection = { to_screen = List(Number), eye = List(Number) }
+-- light: where the light comes from in the scene (x, y, z, of length 1), how strong it is, and how strong the light
+-- from around is from above and from below; without it, the drawer's own.
+--: Projection = { to_screen = List(Number), eye = List(Number), light = Optional(List(Number)) }
+-- How a model is seen when it opens: the light as a Projection has it, the free camera's angle of view (nil: the usual
+-- one), and whether it's seen from the first camera of its file if it has one.
+--: How = { light = List(Number), field = Optional(Number), file_camera = Boolean }
 
 -- The steepest that the viewer looks down or up: at the poles left and right have no meaning.
 local STEEPEST = pi / 2 - 0.01
 local FIELD = 0.6
+M.FIELD = FIELD
 -- How much of the picture's height the box's sphere takes at opening.
 local FILLS = 0.9
 -- The nearest that is drawn, as a part of the farthest: a depth of 32-bit floats tells more apart than this.
@@ -82,12 +89,13 @@ function M.measure(least, most)
 end
 --: is_function(M.measure, { List(Number), List(Number) }, { Number })
 
-function M.frame(least, most)
-	--: is(least, List(Number)); is(most, List(Number))
+function M.frame(least, most, field)
+	--: is(least, List(Number)); is(most, List(Number)); is(field, Optional(Number))
 	local middle, radius = sphere(least, most)
-	return { target = { middle.x, middle.y, middle.z }, yaw = 0.5, pitch = 0.35, distance = radius / sin(FIELD / 2) / FILLS, field = FIELD, pose = nil, half = nil }
+	local angle = field and max(0.01, min(pi - 0.01, field)) or FIELD
+	return { target = { middle.x, middle.y, middle.z }, yaw = 0.5, pitch = 0.35, distance = radius / sin(angle / 2) / FILLS, field = angle, pose = nil, half = nil }
 end
---: is_function(M.frame, { List(Number), List(Number) }, { View })
+--: is_function(M.frame, { List(Number), List(Number), Optional(Number) }, { View })
 
 -- pose: the matrix of the camera's node, to the scene. Its axes are brought to length 1; a node that is scaled to
 -- nothing gives the opening view.

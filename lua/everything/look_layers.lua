@@ -7,7 +7,7 @@
 --     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
 --
 -- The file is JSON, and all fields are optional. Later ones override earlier ones:
---   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
+--   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "model_limits": { "memory_mb", "read_seconds": of the process that reads a 3D model; "geometry_mb": the most of a model's geometry that is drawn; "draw_seconds": the longest that one picture of a model may take }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
 -- Schemas: { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }
 -- Partial:
 --   "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }
@@ -21,6 +21,9 @@
 --   "sort", "filter", "layout": how folders are sorted, what they show at first, and whether as tiles or as a list (everything.arranging)
 --   "help": { "problems", "completion", "explanations" }: true or false: what is shown by itself while typing (ui.field_help)
 --   "controls": { "actions", "more", "tools", … }: false: this isn't shown beside windows. CONTROLS has all names
+--   "model": how 3D models are shown, each a number: "light", "around": how strong the light and the light from around are, 1 as usual.
+--     "light_side", "light_height": where the light comes from, in degrees: to the right of the front of the scene (its +z axis), seen from above, and above the ground.
+--     "field": the angle of view of the free camera, in degrees. "file_camera": true (usual): a model opens at the first camera of its file, false: at the free one
 --   "crop": { "outside": how much what is left out is covered with the color "mask", 0 to 1; "outline": the width of the line around what is kept, relative to a normal one }
 --   "editor": { "line_numbers", "wrap", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
 --   "behind": "nothing", "color" or "checkerboard"
@@ -40,11 +43,14 @@ local M = {}
 
 -- The most that preview_drops_mb can be: this much is held in memory while something is dragged.
 local MOST_PREVIEW_MB = 512
+-- The least and the most that each of model_limits can be.
+local MODEL_LIMITS = { memory_mb = { 16, 16384 }, read_seconds = { 1, 3600 }, geometry_mb = { 1, 16384 }, draw_seconds = { 1, 600 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
 
 --: local Json = json.Json
+-- model: file_camera is 1 or 0 here.
 -- backdrop: by surface; "": for all that aren't there
---: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number) }
---: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), color_notation = Optional(String), preview_drops_mb = Optional(Number), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
+--: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number), model = Map(String, Number) }
+--: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), color_notation = Optional(String), preview_drops_mb = Optional(Number), model_limits = Optional(Map(String, Number)), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), can_blur = Function({}, { Boolean }), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
 local COLORS = { mask = true, paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
@@ -62,11 +68,12 @@ local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHI
 M.CONTROLS = { "name", "handle", "copy_path", "info", "actions", "more", "tools", "changes", "player", "speed", "sound_track", "subtitles", "filter", "filter_rows", "sort", "layout" } --: is(M.CONTROLS, List(String))
 local CONTROLS = {} --: is(CONTROLS, Set(String))
 for _, one in ipairs(M.CONTROLS) do CONTROLS[one] = true end
+local MODEL = { light = { 0, 10 }, around = { 0, 10 }, light_side = { -180, 180 }, light_height = { -90, 90 }, field = { 1, 170 }, file_camera = { 0, 1 } } --: is(MODEL, Map(String, List(Number)))
 local CROP = { outside = { 0, 1 }, outline = { 0, 4 } } --: is(CROP, Map(String, List(Number)))
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES
 
-local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, backdrop = {}, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil, editor = {}, controls = {}, crop = {} } end
+local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, backdrop = {}, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil, editor = {}, controls = {}, crop = {}, model = {} } end
 --: is_function(none, {}, { Partial })
 M.none = none
 
@@ -196,6 +203,15 @@ local function read_partial(value, where, faults)
 			end
 		end
 	end
+	local model = fields.model
+	if model ~= nil then
+		for key, one in pairs(fields_of(model, where .. ": model", faults)) do
+			local size = MODEL[key]
+			if key == "file_camera" then
+				if type(one) == "boolean" then out.model[key] = one and 1 or 0 else wrong(where .. ": file_camera of model must be true or false") end
+			elseif size then out.model[key] = number(one, key .. " of model", size[1] or 0, size[2] or 0) else wrong(("%s: unknown name in model: “%s”"):format(where, key)) end
+		end
+	end
 	local crop = fields.crop
 	if crop ~= nil then
 		for key, one in pairs(fields_of(crop, where .. ": crop", faults)) do
@@ -208,7 +224,7 @@ local function read_partial(value, where, faults)
 	for name, one in pairs(fields) do
 		local size = SIZES[name]
 		if size then out.sizes[name] = number(one, name, size[1] or 0, size[2] or 0)
-		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "backdrop" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" and name ~= "font" and name ~= "code_font" and name ~= "editor" and name ~= "controls" and name ~= "crop" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
+		elseif name ~= "colors" and name ~= "opacity" and name ~= "contrast" and name ~= "behind" and name ~= "blur" and name ~= "backdrop" and name ~= "through" and name ~= "sort" and name ~= "filter" and name ~= "layout" and name ~= "help" and name ~= "font" and name ~= "code_font" and name ~= "editor" and name ~= "controls" and name ~= "crop" and name ~= "model" then wrong(("%s: unknown setting “%s”"):format(where, name)) end
 	end
 	return out
 end
@@ -255,12 +271,24 @@ local function read_layers(text, faults)
 		for i, one in ipairs(notations.all) do ids[i] = one.id end
 		faults[#faults + 1] = "color_notation must be one of: " .. table.concat(ids, ", ")
 	end
+	local limits = fields.model_limits
+	if limits ~= nil then
+		local all = {} --: is(all, Map(String, Number))
+		for key, one in pairs(fields_of(limits, "model_limits", faults)) do
+			local size = MODEL_LIMITS[key]
+			local least, largest = size and size[1] or 0, size and size[2] or 0
+			if not size then faults[#faults + 1] = ("unknown name in model_limits: “%s”"):format(key)
+			elseif type(one) == "number" and one >= least and one <= largest then all[key] = one
+			else faults[#faults + 1] = ("%s of model_limits must be a number from %d to %d"):format(key, least, largest) end
+		end
+		out.model_limits = all
+	end
 	local most = fields.preview_drops_mb
 	if type(most) == "number" and most >= 0 and most <= MOST_PREVIEW_MB then out.preview_drops_mb = most elseif most ~= nil then faults[#faults + 1] = "preview_drops_mb must be between 0 and " .. MOST_PREVIEW_MB end
 	if types ~= nil then for name, one in pairs(fields_of(types, "types", faults)) do out.types[name] = read_partial(one, name, faults) end end
 	if things ~= nil then for name, one in pairs(fields_of(things, "things", faults)) do out.things[name] = read_partial(one, name, faults) end end
 	for name in pairs(fields) do
-		if name ~= "views" and name ~= "schemas" and name ~= "graphics_card" and name ~= "color_notation" and name ~= "preview_drops_mb" and name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
+		if name ~= "views" and name ~= "schemas" and name ~= "graphics_card" and name ~= "color_notation" and name ~= "preview_drops_mb" and name ~= "model_limits" and name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
 	end
 	table.sort(faults)
 	return out
@@ -279,6 +307,7 @@ local function lay(under, over)
 	for name, one in pairs(over.editor) do under.editor[name] = one end
 	for name, one in pairs(over.controls) do under.controls[name] = one end
 	for name, one in pairs(over.crop) do under.crop[name] = one end
+	for name, one in pairs(over.model) do under.model[name] = one end
 	under.behind = over.behind or under.behind
 	-- Afterwards `backdrop` has what `blur` says as well.
 	local whole = over.backdrop[""] --: is(whole, Optional(List(kinds.Effect)))
@@ -327,7 +356,7 @@ function M.new(first)
 			lay(all, layers.things[key or ""])
 		end
 		if least and (all.opacity.window or 1) < least then all.opacity.window = least end
-		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font, editor = all.editor, controls = all.controls, crop = all.crop }, is_blurred)
+		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font, editor = all.editor, controls = all.controls, crop = all.crop, model = all.model }, is_blurred)
 		known[at] = new
 		return new
 	end

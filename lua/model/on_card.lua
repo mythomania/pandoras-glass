@@ -21,7 +21,10 @@ local floor, huge = math.floor, math.huge
 --: Layout = { places = List(Number), tables = Number, matrices = Number, words = Number, draws = Number, nodes = Number }
 -- at: the word of its table. count: vertices. image: whose picture is its color, if it has one. blends: it's translucent,
 -- and drawn after all others. matrix: from the mesh's coordinates to the scene's. least, most, boxes, sizes: the primitive's.
+-- index_size: 2 or 4 if the card can read its indices itself, which are then that many bytes each from byte index_at
+-- of the records; otherwise 0.
 --: Draw = { at = Number, count = Number, image = Optional(Number), blends = Boolean, matrix = List(Number), least = Optional(List(Number)),
+--:     index_at = Number, index_size = Number,
 --:     most = Optional(List(Number)), boxes = Optional(List(Number)), sizes = Optional(List(Number)) }
 --: Has = Function({ Number, Number }, { Boolean })
 --: Pictured = { id = Number, w = Number, h = Number }
@@ -168,8 +171,17 @@ function M.write(scene, layout, words, has)
 						local uv = { c * sx, s * sx, -s * sy, c * sy, texture.offset[1] or 0, texture.offset[2] or 0 }
 						for i = 1, 6 do floats:set(at + named("uv_a") + i - 1, uv[i] or 0) end
 					end
+					-- A card reads the indices of a triangle list itself if they lie one after the other at a multiple of their size.
+					-- Vulkan only promises indices below 2^24 (maxDrawIndexedIndexValue without fullDrawIndexUint32).
+					local index_at, index_size = 0, 0
+					if indices and primitive.mode == "triangles" then
+						local size = indices.kind == "uint16" and 2 or indices.kind == "uint32" and 4 or 0
+						local first = (places[indices.buffer] or 0) + indices.at
+						local position = attributes.position
+						if size > 0 and indices.stride == size and first % size == 0 and position and position.count <= 2 ^ 24 then index_at, index_size = first, size end
+					end
 					local draw = { at = at, count = count, image = image, blends = alpha == solid.alphas.blend, matrix = matrix, least = primitive.least,
-						most = primitive.most, boxes = primitive.boxes, sizes = primitive.sizes }
+						most = primitive.most, boxes = primitive.boxes, sizes = primitive.sizes, index_at = index_at, index_size = index_size }
 					--: is(draw, Draw)
 					if draw.blends then blended[#blended + 1] = draw else opaque[#opaque + 1] = draw end
 				end

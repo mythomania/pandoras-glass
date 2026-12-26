@@ -1,12 +1,12 @@
 -- A Drawer (model.drawing) that draws on a graphics card, with the shaders for triangles (gpu.solid): the scene's
 -- buffers go to the card once, as records (model.on_card), and each picture is one order whose pixels are read back.
 --
---   card_drawer({ memory, card, wake, now_ms, most_bytes }) -> a Drawer
+--   card_drawer({ memory, card, wake, now_ms, most_bytes, longest_ms }) -> a Drawer
 --     card: writer() -> where the next order for the card's process is written (model.card_writer), or nil while there
 --       is no such process. A new process has a new one, and knows nothing of what the old one was sent.
 --       send(pixels, done): sends what was written. pixels: how many pixels the order reads back, or nil.
 --       done(is_done, those pixels)
---     wake(f, at): calls f at this time (ms, as now_ms), after what else is waiting. most_bytes: of geometry on the card
+--     wake(f, at): calls f at this time (ms, as now_ms), after what else is waiting. most_bytes(): of geometry on the card. longest_ms(): one picture that isn't done after this is given up
 --
 -- The bytes that go to the card are a copy that nobody else can change, and only what scene.check_primitive found
 -- sound in that copy is drawn: the shaders read wherever indices and Views lead.
@@ -23,7 +23,8 @@ local writers = require("model.card_writer")
 
 --: extends(on_card.Draw, pieces.Drawn)
 --: Card = { writer = Function({}, { Optional(writers.Writer) }), send = Function({ Optional(Number), Function({ Boolean, Optional(memories.UInt32s) }, {}) }, {}) }
---: Options = { memory = memories.Memory, card = Card, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Number }
+--: Options = { memory = memories.Memory, card = Card, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }),
+--:     longest_ms = Function({}, { Number }) }
 
 -- How long checking goes on before others get their turn (ms), and how many indices and vertices are checked between
 -- two looks at the clock.
@@ -31,8 +32,7 @@ local SLICE_MS, ELEMENTS = 4, 20000
 -- How long a picture waits for the card's process to start (ms), and how often it looks.
 local STARTS_MS, LOOKS_MS = 15000, 30
 -- A picture is drawn in several orders, each of which has as many triangles as can cost as much as
--- the costs' `longest` on this card at worst. One that isn't done after LONGEST_MS is given up.
-local LONGEST_MS = 10000
+-- the costs' `longest` on this card at worst.
 -- The most pixels of a picture that is drawn, and of a texture. Emptying, reading back and filling one aren't counted
 -- into what an order may cost (gpu.solid), so their size has a limit here: 8192 x 8192.
 local MOST_PIXELS = 2 ^ 26
@@ -60,8 +60,9 @@ return function(o)
 		--: is(told, Function({ Optional(drawing.Shown), Optional(String) }, {}))
 		local layout, why = on_card.lay(scene)
 		if not layout then return told(nil, why) end
-		if layout.words * 4 > o.most_bytes then
-			return told(nil, "its geometry has " .. megabytes(layout.words * 4) .. ", and up to " .. megabytes(o.most_bytes) .. " are shown")
+		local most_bytes = o.most_bytes()
+		if layout.words * 4 > most_bytes then
+			return told(nil, "its geometry has " .. megabytes(layout.words * 4) .. ", and up to " .. megabytes(most_bytes) .. " are shown")
 		end
 		local words = o.memory.UInt32s(layout.words)
 		local bytes, views = words:bytes(), {}
@@ -147,13 +148,9 @@ return function(o)
 			local reals = constants:floats()
 			local start = #solid.constants - 1
 			for i = 1, 16 do reals:set(start + i, projection.to_screen[i] or 0) end
-			for i = 1, 3 do
-				reals:set(start + 16 + i, projection.eye[i] or 0)
-				reals:set(start + 19 + i, LIGHT[i] or 0)
-			end
-			reals:set(start + 23, LIGHT_MUCH)
-			reals:set(start + 24, ABOVE)
-			reals:set(start + 25, BELOW)
+			local light = projection.light or { LIGHT[1] or 0, LIGHT[2] or 0, LIGHT[3] or 0, LIGHT_MUCH, ABOVE, BELOW }
+			for i = 1, 3 do reals:set(start + 16 + i, projection.eye[i] or 0) end
+			for i = 1, 6 do reals:set(start + 19 + i, light[i] or 0) end
 			local walk, is_first, began = pieces.new(function(index) return draws[index] end, projection.to_screen, w, h), true, o.now_ms()
 			local function cost(count, pixels) return solid.cost(own.costs, count, pixels) end
 			--: is(cost, pieces.Cost)
@@ -169,16 +166,17 @@ return function(o)
 				list[at + 5], list[at + 6], list[at + 7], list[at + 8] = x, y, wide, high
 				-- 32 bits. So many never fit into an order with a limit.
 				list[at + 9] = min(2 ^ 32 - 1, ceil(pixels))
-				list[at + 10], list[at + 11], list[at + 12], list[at + 13] = one.at, 0, first, 0
-				for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 10 + i] = constants:get(i) end
-				at = at + 9 + solid.CONSTANTS
+				list[at + 10], list[at + 11] = one.index_at, one.index_size
+				list[at + 12], list[at + 13], list[at + 14], list[at + 15], list[at + 16] = one.at, 0, first, 0, 0
+				for i = #solid.constants, solid.CONSTANTS - 1 do list[at + 12 + i] = constants:get(i) end
+				at = at + 11 + solid.CONSTANTS
 			end
 			--: is(add, pieces.Add)
 			local function piece()
 				local now = o.card.writer()
 				if is_closed then return done(nil, nil) end
 				if not now or now ~= process then return done(nil, "the graphics card gave no picture") end
-				if o.now_ms() - began > LONGEST_MS then return done(nil, "it takes too long to draw") end
+				if o.now_ms() - began > o.longest_ms() then return done(nil, "it takes too long to draw") end
 				local longest = own.costs.longest
 				local most = longest > solid.ON_CARD and min(longest, following) or longest
 				local how = walk.fill(cost, most, BOXES, add)
@@ -210,6 +208,7 @@ return function(o)
 			local how = pieces.check(function(index) return draws[index] end, projection.to_screen)
 			if how == "large" then return done(nil, "it's too large for a graphics card to draw") end
 			if how == "small" then return done(nil, "it's too small for a graphics card to draw") end
+			if how == "far" then return done(nil, "this view is too far away to draw") end
 			draw_since(projection, w, h, done, o.now_ms())
 		end
 

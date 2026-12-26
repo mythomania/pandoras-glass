@@ -1,4 +1,51 @@
 #!/bin/sh
 # Everything: each thing in a window of its own. When it runs already, this calls up finding.
+#
+# It runs from a copy of its files, so that an update while it runs doesn't mix two versions: modules, libraries and
+# helpers are loaded when they're needed. The copy is in ~/.cache/everything/program, named by what the files are
+# (names, sizes, times), with the path of the original in `source`. On Btrfs and XFS it shares the storage of the original.
+# Without GNU find, or when the copy fails, it runs from where it is.
+#
+#   everything --files-id=FILE   only writes that name into FILE
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-exec "$DIR/luajit" "$DIR/../lua/everything/start.lua" "$@"
+ROOT=${DIR%/bin}
+PARTS="bin check data lua page native/linux-$(uname -m)"
+files_id() {
+	(cd "$ROOT" && find $PARTS -type f -printf '%p %s %T@\n' 2>/dev/null | sort | sha256sum | cut -c1-16) 2>/dev/null
+}
+# That of no files.
+NONE=e3b0c44298fc1c14
+case "$1" in --files-id=*)
+	new=$(files_id)
+	to=${1#--files-id=}
+	[ -n "$new" ] && [ "$new" != $NONE ] && printf %s "$new" > "$to.part" && mv -f "$to.part" "$to"
+	exit ;;
+esac
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/everything/program
+# Prints the path of the copy, which is made if there is none; nothing if it can't be used.
+copied() {
+	# Nothing in the Nix store changes.
+	case "$ROOT" in /nix/store/*) return ;; esac
+	[ -n "$HOME$XDG_CACHE_HOME" ] && [ ! -f "$ROOT/source" ] || return
+	id=$(files_id)
+	[ -n "$id" ] && [ "$id" != $NONE ] || return
+	own=$CACHE/$id
+	if [ ! -f "$own/source" ]; then
+		part=$CACHE/part-$$
+		mkdir -p "$part/native" || return
+		for one in $PARTS; do
+			cp -R --reflink=auto "$ROOT/$one" "$part/$one" || { rm -rf "$part"; return; }
+		done
+		printf %s "$ROOT" > "$part/source"
+		# It was updated meanwhile, or another start was faster.
+		if [ "$(files_id)" != "$id" ] || ! mv -T "$part" "$own"; then rm -rf "$part"; fi
+		[ -f "$own/source" ] || return
+		# Other versions, unless something runs from them.
+		for old in "$CACHE"/????????????????; do
+			[ "$old" = "$own" ] || [ ! -f "$old/source" ] || grep -qsF "$old/" /proc/[0-9]*/cmdline || rm -rf "$old"
+		done
+	fi
+	printf %s "$own"
+}
+own=$(copied 2>/dev/null)
+exec "${own:-$ROOT}/bin/luajit" "${own:-$ROOT}/lua/everything/start.lua" "$@"

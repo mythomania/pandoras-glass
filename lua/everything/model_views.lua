@@ -13,11 +13,12 @@ local files = require("files.file")
 local results = require("results")
 
 --: local Running = results.Running
---: Camera = { name = String, field = Number, pose = List(Number) }
+--: Camera = { name = String, field = Number, pose = List(Number), half = Number }
 --: Lack = { text = String, is_minor = Boolean }
 --: Read = { id = String, cameras = List(Camera), lacks = List(Lack) }
 --: Shown = { least = List(Number), most = List(Number), lacks = List(Lack) }
---: ToDraw = { id = String, to_screen = List(Number), eye = List(Number), width = Number, height = Number, is_exact = Boolean }
+-- light: as model.camera's Projection has it, or empty for the usual one.
+--: ToDraw = { id = String, to_screen = List(Number), eye = List(Number), light = List(Number), width = Number, height = Number, is_exact = Boolean }
 --: ToPreview = { file = files.File, side = Number }
 -- That they are kept open doesn't change anything for anybody, so a device that may only read can do all of this.
 --: ModelViews = { open = results.ReadOnly(Function({ files.File, results.Told(Read) }, { Running })), show = results.ReadOnly(Function({ String, results.Told(Shown) }, { Running })), await_textures = results.ReadOnly(Function({ String, results.Told(results.Nothing) }, { Running })),

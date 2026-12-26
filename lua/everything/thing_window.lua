@@ -33,6 +33,7 @@ local json = require("web.json")
 local keeping = require("ui.kept")
 local kept_json = require("ui.kept_json")
 local everything_looks = require("everything.look")
+local look_layers = require("everything.look_layers")
 local markings = require("ui.marking")
 local planes = require("ui.plane")
 local palettes = require("ui.palette")
@@ -62,7 +63,8 @@ local M = {}
 -- way(): the id of the Way that shows it.
 -- text(), is_unsaved(), save(): as everything.texts_at has them for what is open
 -- reshape(within, cannot), size(): as of ui.window's Opened. is_over(): it had to be placed over another window of ours.
---: Own = { find_in_files = Function({ Optional(String) }, {}), reshape = Function({ planes.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), is_over = Function({}, {}), text = Function({}, { Optional(fields.Field) }), is_unsaved = Function({}, { Boolean }), save = Function({}, {}), way = Function({}, { Optional(String) }), id = Number, as = Optional(String), thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
+-- through: the path of the link that it was opened by, if this isn't the thing's own path.
+--: Own = { through = Optional(String), find_in_files = Function({ Optional(String) }, {}), reshape = Function({ planes.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), is_over = Function({}, {}), text = Function({}, { Optional(fields.Field) }), is_unsaved = Function({}, { Boolean }), save = Function({}, {}), way = Function({}, { Optional(String) }), id = Number, as = Optional(String), thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
 -- Whether the system offers this program to open files with. set(is_on) -> whether that worked, and why not
 --: OpenWith = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, { Boolean, Optional(String) }) }
 -- link_to: the address of a thing, where things are links.
@@ -73,8 +75,11 @@ local M = {}
 -- find_around(path, text, own): opens the search in files for the folder around this file, for this text if it isn't nil; nil: not supported here
 -- Where a file is from on the web. is_link: the file holds nothing but the address (.url). is_converted: a browser converted the picture that is at the address
 --: Origin = { address = String, is_link = Boolean, is_converted = Boolean }
--- held: shared by all windows
---: Program = { held = Optional(helds.Held), origin_of = Optional(Function({ String }, { Optional(Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download_from = Optional(Function({ String, String, Own, Boolean }, {})), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), confirm = Function({ confirms.Asked }, {}), download = Optional(Function({ List(Thing), Own }, {})), find_around = Optional(Function({ String, Optional(String), Own }, {})), indexing_of = Function({ String, Function({ String }, {}) }, { Optional(way.Indexing) }), files_at = Function({ String, Function({ String }, {}) }, { Optional(way.Files) }), cut = Cutting, stop_copying = Function({ Own }, { Boolean }), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), share = Optional(Function({ String, Own }, {})), link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(String) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), buttons = { signs = Map(String, List(List(Number))), most = Number, changes = List(String), offers = List(String), groups = List(offered.Group), keeps_more = Optional(Boolean) }, first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
+-- held: shared by all windows. restart() -> what starts the program again in its newer version, or nil if there is none
+-- What a window needs of everything.look's Looks. The page has its own (page/everything/look_here.js).
+--: Look = { seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), by = Function({ Optional(String) }, { Optional(everything_looks.Step), String }), again_from = Function({ Json }, { Optional(everything_looks.Step) }), clearer = Function({ String, String, Number }, { Optional(everything_looks.Step), String }), set_editor = Optional(Function({ String, String, String, Boolean }, { Optional(everything_looks.Step), String })), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ look_layers.Partial }, {}) }, { Optional(everything_looks.Step), String }), change_all = Function({ Function({ look_layers.Partial }, {}) }, { Optional(everything_looks.Step), String }), for_type = Function({ String, String }, { Optional(everything_looks.Step), String }), for_all = Function({ String }, { Optional(everything_looks.Step), String }), usual = Function({ String }, { Optional(everything_looks.Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(everything_looks.Step), String }) }
+--: extends(everything_looks.Looks, Look)
+--: Program = { delete = Optional(Function({ List(Thing), Own }, {})), held = Optional(helds.Held), restart = Optional(Function({}, { Optional(Function({}, {})) })), origin_of = Optional(Function({ String }, { Optional(Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download_from = Optional(Function({ String, String, Own, Boolean }, {})), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), confirm = Function({ confirms.Asked }, {}), download = Optional(Function({ List(Thing), Own }, {})), find_around = Optional(Function({ String, Optional(String), Own }, {})), indexing_of = Function({ String, Function({ String }, {}) }, { Optional(way.Indexing) }), files_at = Function({ String, Function({ String }, {}) }, { Optional(way.Files) }), cut = Cutting, stop_copying = Function({ Own }, { Boolean }), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), share = Optional(Function({ String, Own }, {})), link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(String) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), buttons = { signs = Map(String, List(List(Number))), most = Number, changes = List(String), offers = List(String), groups = List(offered.Group), keeps_more = Optional(Boolean) }, first_slots = Map(String, List(String)), layout = arounds.Layout, look = Look, open_look = Function({ Own }, {}),
 --:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), small_again = Function({ List(Thing) }, {}), usage = usages.Usage, slots = slots.Slots, windows = presentations.Presentation, person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
 --:   open_with = Optional(OpenWith), open = Function({ Thing }, {}), open_as = Function({ Thing, String, Optional(Own) }, {}), find = Function({ Optional(Own) }, {}), go_to_symbol = Optional(Function({ Own }, { Optional(Function({}, {})) })), switch = Optional(Function({ Own, Boolean }, { Optional(Function({}, {})) })), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})), Optional(presentations.Spot) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}), restored = Function({ Own, String }, {}), came_forward = Function({ Own }, {}) }
 
@@ -618,6 +623,13 @@ function M.open(program, first, saved, told, as, spot)
 			add("take", now(function() offer("take") end))
 			add("remove", function(context) program.doing.remove(what, after(context)) end)
 		end
+		local delete, can_delete = program.delete, #what > 0 and #paths == #what
+		-- Links can't be moved yet, but they can be deleted.
+		for _, one in ipairs(what) do can_delete = can_delete and (one.can.move_to == true or one.type == thing.LINK) and thing.place_of(one.at) ~= nil end
+		if delete and own and can_delete then
+			local by = own
+			add("delete_permanently", now(function() delete(what, by) end))
+		end
 		local given, here = clipboard(), place_among(what)
 		if given and own and (is_self or here) then
 			local to, window = own, opened
@@ -685,6 +697,8 @@ function M.open(program, first, saved, told, as, spot)
 			if to_same then add("switch_same", now(to_same)) end
 
 		end
+		local restart = program.restart and program.restart()
+		if restart then add("restart", now(restart)) end
 		add("quit", now(program.quit))
 		add("close", now(function()
 			local now_open = opened
@@ -743,7 +757,7 @@ function M.open(program, first, saved, told, as, spot)
 		--: is(more, Optional(invoking.Args))
 		local action = actions_for(what)[id]
 		if not action then return false end
-		program.usage.use((contexts_of(what)), id, nil)
+		if not (people[id] and people[id].is_apart) then program.usage.use((contexts_of(what)), id, nil) end
 		local all, given = {}, {}
 		--: is(all, List(Json)); is(given, invoking.Args)
 		for i, one in ipairs(what) do all[i] = one.at end
@@ -1181,6 +1195,7 @@ function M.open(program, first, saved, told, as, spot)
 			local fields_out = { at = mine.at, kept = kept_json.write(spots) } --: is(fields_out, Map(String, Json))
 			if out ~= nil then fields_out.view = out end
 			if as then fields_out.as = as end
+			if own and own.through then fields_out.through = own.through end
 			fields_out.done, fields_out.undone = told_of(done), told_of(undone)
 			for name, one in pairs(remembered) do fields_out[name] = one end
 			local now_open = opened
@@ -1234,7 +1249,8 @@ function M.open(program, first, saved, told, as, spot)
 			remembered = remembered, remember = function(name, one)
 				remembered[name] = one
 				program.save()
-			end, restored = function(workspace) program.restored(now_own, workspace) end, came_forward = function() program.came_forward(now_own) end, used = program.save,
+			end, restored = function(workspace) program.restored(now_own, workspace) end, came_forward = function() program.came_forward(now_own) end,
+			move_refused = function() say("This desktop doesn't move windows by their controls. Hold Super and drag the window instead.") end, used = program.save,
 			picks = function(paths)
 				local asked = program.asked
 				if not asked then return false end
@@ -1464,6 +1480,12 @@ function M.open(program, first, saved, told, as, spot)
 			if why ~= "" then say(why) end
 		end
 		--: is_function(change_look, { Function({ arranging.Arranged }, {}) }, {})
+		local function set_model(name, value)
+			--: is(name, String); is(value, Number)
+			local _, why = program.look.change(look_key(mine.at), function(partial) partial.model[name] = value end)
+			if why ~= "" then say(why) end
+		end
+		--: is_function(set_model, { String, Number }, {})
 		-- A click waits to see whether it becomes a double click, but only if that does something else.
 		local click_timer = nil --: is(click_timer, Optional(timers.Timer))
 		local function click(p)
@@ -1492,7 +1514,7 @@ function M.open(program, first, saved, told, as, spot)
 			local bound = program.bindings.by_press["thing " .. input]
 			local first = bound and bound[1]
 			return first and first.id or nil
-		end, files = program.files_at(mine.at, say), change_look = change_look, look_for_folders = function(what)
+		end, files = program.files_at(mine.at, say), change_look = change_look, set_model = set_model, look_for_folders = function(what)
 			local step, why = program.look.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
 		end, confirm = program.confirm, clock = program.clock, written = program.written, is_cut = function(one) return program.cut.has(one.at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,

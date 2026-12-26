@@ -10,7 +10,8 @@
 --     picture(from, done): done(what is in this picture file, colors multiplied with alpha), or done(nil). from: path,
 --       or bytes
 --   Opening: open(path, is_alone, done): done(opened), or done(nil, why). is_alone: files that the model names aren't read
---     small(path, side, is_alone, done): done(a preview of `side` pixels), or done(nil)
+--     small(path, side, is_alone, how, done): done(a preview of `side` pixels), or done(nil). how: the light as a Projection has it, the free camera's
+--       angle of view (nil: the usual one), and whether it's seen from the file's first camera if it has one
 --   Opened: cameras: those of the file that one can stand at. pose: the matrix of the camera's node. lacks: what isn't shown of it
 --     show(done): done(a drawer's Shown), or done(nil, why); not after close(). close(): also closes what was shown
 local cameras = require("model.camera")
@@ -34,7 +35,8 @@ local PIECE = 4 * 1024 * 1024
 --:     path_beside = Function({ String, List(String) }, { Optional(String) }),
 --:     picture = Function({ From, Function({ Optional(raster.Image) }, {}) }, {}), drawer = drawing.Drawer }
 --: Opened = { cameras = List(cameras.Standing), lacks = List(scenes.Lack), show = Function({ Function({ Optional(drawing.Shown), Optional(String) }, {}) }, {}), close = Function({}, {}) }
---: Opening = { open = Function({ String, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {}), small = Function({ String, Number, Boolean, Function({ Optional(raster.Image) }, {}) }, {}) }
+
+--: Opening = { open = Function({ String, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {}), small = Function({ String, Number, Boolean, cameras.How, Function({ Optional(raster.Image) }, {}) }, {}) }
 
 -- A picture's colors as they were before they were multiplied with alpha, in a memory of its own.
 local function plain(memory, image)
@@ -53,12 +55,17 @@ local function plain(memory, image)
 end
 --: is_function(plain, { memories.Memory, raster.Image }, { raster.Image })
 
--- The angle from the bottom to the top of what a camera of the file sees, or nil for one that can't be stood at.
+-- The angle from the bottom to the top of what a camera of the file sees, and half of the height that an orthographic
+-- one shows (0 for one with perspective, which gets the free camera's angle for when it's let go of). nil for one that
+-- can't be stood at.
 local function field_of(camera)
 	--: is(camera, scenes.Camera)
-	if camera.kind == "perspective" then return camera.vertical_field_of_view else return nil end
+	if camera.kind == "perspective" then return camera.vertical_field_of_view, 0 end
+	local half = camera.half_height
+	if half > 0 and half < math.huge then return cameras.FIELD, half end
+	return nil, 0
 end
---: is_function(field_of, { scenes.Camera }, { Optional(Number) })
+--: is_function(field_of, { scenes.Camera }, { Optional(Number), Number })
 
 local function cameras_of(scene)
 	--: is(scene, scenes.Scene)
@@ -66,10 +73,10 @@ local function cameras_of(scene)
 	if #scene.cameras == 0 then return out end
 	local matrices = scenes.calculate_world_matrices(scene)
 	for index, camera in ipairs(scene.cameras) do
-		local field = field_of(camera)
+		local field, half = field_of(camera)
 		for at, node in ipairs(scene.nodes) do
 			if field and node.camera == index then
-				out[#out + 1] = { name = camera.name ~= "" and camera.name or "Camera " .. index, field = field, pose = matrices[at] or node.matrix }
+				out[#out + 1] = { name = camera.name ~= "" and camera.name or "Camera " .. index, field = field, pose = matrices[at] or node.matrix, half = half }
 				break
 			end
 		end
@@ -180,8 +187,8 @@ return function(o)
 		end)
 	end
 	--: is_function(open, { String, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {})
-	local function small(path, side, is_alone, done)
-		--: is(path, String); is(side, Number); is(is_alone, Boolean); is(done, Function({ Optional(raster.Image) }, {}))
+	local function small(path, side, is_alone, how, done)
+		--: is(path, String); is(side, Number); is(is_alone, Boolean); is(how, cameras.How); is(done, Function({ Optional(raster.Image) }, {}))
 		o.read(path, function(model)
 			if not model then return done(nil) end
 			local bytes, is_done = 0, false
@@ -199,8 +206,11 @@ return function(o)
 				local function draw()
 					if is_done or not now.is_whole() then return end
 					is_done = true
-					local view = cameras.frame(now.least, now.most)
-					now.draw(cameras.project(view, across, across, now.least, now.most), across, across, function(image)
+					local view, camera = cameras.frame(now.least, now.most, how.field), cameras_of(model.scene)[1]
+					if camera and how.file_camera then view = cameras.stand(camera.pose, camera.field, now.least, now.most, camera.half > 0 and camera.half or nil) end
+					local projection = cameras.project(view, across, across, now.least, now.most)
+					projection.light = how.light
+					now.draw(projection, across, across, function(image)
 						now.close()
 						model.close()
 						done(image)
@@ -211,7 +221,7 @@ return function(o)
 			end)
 		end)
 	end
-	--: is_function(small, { String, Number, Boolean, Function({ Optional(raster.Image) }, {}) }, {})
+	--: is_function(small, { String, Number, Boolean, cameras.How, Function({ Optional(raster.Image) }, {}) }, {})
 	local own = { open = open, small = small } --: is(own, Opening)
 	return own
 end

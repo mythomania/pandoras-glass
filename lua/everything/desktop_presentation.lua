@@ -640,6 +640,9 @@ local function open_window(o, options)
 					shown_now:over(false)
 				end
 				return false
+			elseif e.type == "move_answered" then
+				if e.is_moving then shown_now:let_go() else options.move_refused() end
+				return true
 			elseif e.type == "pointer_move" and not e.popup then
 				local x, y = e.x / win.scale, e.y / win.scale
 				if marks:is_open() then

@@ -141,6 +141,14 @@ return function(ids, cards)
 			field("outside", part, "How much what is cropped off is covered with the color “mask”. 0: not at all."),
 			field("outline", size, "Width of the line around what is kept, relative to normal. 0: none."),
 		}), "Cropping pictures."),
+		field("model", record({
+			field("light", { is = "number", is_whole = false, least = 0, most = 10 }, "How strong the light is. 1: as usual, 0: none."),
+			field("around", { is = "number", is_whole = false, least = 0, most = 10 }, "How strong the light from all around is. 1: as usual."),
+			field("light_side", { is = "number", is_whole = false, least = -180, most = 180 }, "Where the light comes from, in degrees to the right of the front of the scene (its +z axis), seen from above. Negative: from the left."),
+			field("light_height", { is = "number", is_whole = false, least = -90, most = 90 }, "How high the light stands, in degrees above the ground."),
+			field("field", { is = "number", is_whole = false, least = 1, most = 170 }, "Angle of view of the free camera, in degrees."),
+			field("file_camera", { is = "boolean" }, "Open a model at the first camera of its file."),
+		}), "3D models."),
 		field("layout", record({
 			field("as", { is = "text", choices = { "tiles", "list" } }, "Whether folders are shown as tiles or as a list."),
 			field("tiles", { is = "text" }, "What is below the names of the tiles, separated by spaces: " .. table.concat(parts, ", ") .. "."),
@@ -176,6 +184,12 @@ return function(ids, cards)
 	return record({
 		field("graphics_card", { is = "text", choices = graphics }, "Graphics card that draws windows. none: the processor draws them. auto: the card that the desktop uses. Or the PCI ID of a card."),
 		field("color_notation", { is = "text", choices = written }, "How picked colors are written: " .. table.concat(shown, ", ") .. "."),
+		field("model_limits", record({
+			field("memory_mb", { is = "number", is_whole = false, least = 16, most = 16384 }, "Memory, in MB, that the process may take that reads a 3D model. Usually 512."),
+			field("read_seconds", { is = "number", is_whole = false, least = 1, most = 3600 }, "How long reading a 3D model may take. Usually 20."),
+			field("geometry_mb", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most geometry of a 3D model, in MB, that is drawn. Usually 256."),
+			field("draw_seconds", { is = "number", is_whole = false, least = 1, most = 600 }, "How long one picture of a 3D model may take before it's given up. Usually 10."),
+		}), "Limits for 3D models."),
 		field("preview_drops_mb", { is = "number", is_whole = false, least = 0, most = 512 }, "Largest picture, in MB, that is previewed in a folder while it's dragged from another application. 0: never."),
 		field("as", { is = "text", choices = { "dark", "light" } }, "Theme. Not set: as the system."),
 		field("all", partial, "Everywhere."),

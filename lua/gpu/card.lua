@@ -46,7 +46,10 @@
 --       x, y, w, h, pixels, constants }, ... }: only within x, y, w, h; pixels: whoever gives the triangles knows that no more fragments are calculated for them
 --       (gpu.solid.pixels_of), which counts if it's less than the rectangle allows; count: how many vertices, three for each triangle, which the shader finds in the records
 --       as gpu.solid says; picture: what it reads as the draw's texture; blends: it's put over what is there
---       and covers nothing that is drawn later; constants: as gpu.solid has them
+--       and covers nothing that is drawn later; constants: as gpu.solid has them. index_size: 0, or 2 or 4 if the card itself reads the
+--       index of each vertex, so that it can use the result for a vertex again: whole numbers of so many bytes, one after the other
+--       from byte index_at of the records, a multiple of index_size, and each below 2^24 (Vulkan's least maxDrawIndexedIndexValue),
+--       which whoever draws has to see to
 --   card.no_solid: why it draws no "solid" steps, or nil
 --   card.costs: what draws of "solid" steps cost here (gpu.solid's Costs). An order that could take longer than their `longest` is an error. nil until
 --     gpu.solid_costs measures them; without them, "solid" steps are an error
@@ -95,7 +98,7 @@ local floor, min, max = math.floor, math.min, math.max
 --: Drawing = { kind = "draw", into = Picture, x = Number, y = Number, w = Number, h = Number, clear = Boolean, left = Number, top = Number, draws = List(Draw) }
 --: Reading = { kind = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
 -- constants: gpu.solid.CONSTANTS numbers, the whole ones first; each is 32 bits as the shader reads them, so a float is given by its bits
---: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, x = Number, y = Number, w = Number, h = Number, pixels = Number, constants = List(Number) }
+--: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, x = Number, y = Number, w = Number, h = Number, pixels = Number, index_at = Number, index_size = Number, constants = List(Number) }
 --: Solid = { kind = "solid", into = Picture, clear = Boolean, draws = List(SolidDraw) }
 --: Step = OneOf(Upload, Copy, Drawing, Reading, Solid)
 -- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
@@ -339,7 +342,7 @@ return function(vk, memory, shaders)
 
 	function Card:filled(size, fill)
 		--: is(size, Number); is(fill, Function({ Bytes }, {}))
-		local one, why = self:shared(size, bor(vk.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vk.VK_BUFFER_USAGE_TRANSFER_SRC_BIT),
+		local one, why = self:shared(size, bor(vk.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vk.VK_BUFFER_USAGE_TRANSFER_SRC_BIT, vk.VK_BUFFER_USAGE_INDEX_BUFFER_BIT),
 			{ vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT })
 		if not one then return nil, why end
 		-- Written before any order that reads it, and not again before it's given back: nobody else sees `mapped`.
@@ -816,6 +819,12 @@ return function(vk, memory, shaders)
 			if #one.constants ~= solid.CONSTANTS then error("these aren't the constants of a draw", 3) end
 			-- The third constant is `first`.
 			if (one.constants[3] or 0) % 3 ~= 0 then error("a draw begins at a triangle", 3) end
+			local size, at = one.index_size, one.index_at
+			if size ~= 0 then
+				if size ~= 2 and size ~= 4 then error("indices have 2 or 4 bytes", 3) end
+				if at < 0 or at % size ~= 0 then error("indices lie at a multiple of their size", 3) end
+				if at + ((one.constants[3] or 0) + one.count) * size > one.records.size then error("there are fewer indices", 3) end
+			end
 			-- Most draws are parts of the same triangles.
 			local before, set = step.draws[index - 1], sets[index - 1]
 			if not before or not set or before.records ~= one.records or before.picture ~= one.picture then
@@ -841,30 +850,39 @@ return function(vk, memory, shaders)
 		vk.vkCmdSetScissor(commands, { all })
 		local constants = memory.UInt32s(solid.CONSTANTS)
 		local bound, bound_set = nil, nil --: is(bound, Optional(vulkan.VkPipeline)); is(bound_set, Optional(vulkan.VkDescriptorSet))
-		local function draw(pipeline, set, count)
-			--: is(pipeline, Optional(vulkan.VkPipeline)); is(set, vulkan.VkDescriptorSet); is(count, Number)
+		local indices, indices_at, indices_size = nil, 0, 0 --: is(indices, Optional(Buffer))
+		-- one: what is drawn; nil: a triangle over all of the picture
+		local function draw(pipeline, set, one)
+			--: is(pipeline, Optional(vulkan.VkPipeline)); is(set, vulkan.VkDescriptorSet); is(one, Optional(SolidDraw))
 			if not pipeline then return end
 			if bound ~= pipeline then vk.vkCmdBindPipeline(commands, pipeline) end
 			if bound_set ~= set then vk.vkCmdBindDescriptorSets(commands, layout, 0, { set }) end
 			bound, bound_set = pipeline, set
 			vk.vkCmdPushConstants(commands, layout, constants:bytes():view(0, 4 * solid.CONSTANTS))
-			vk.vkCmdDraw(commands, count, 1, 0)
+			if not one or one.index_size == 0 then return vk.vkCmdDraw(commands, one and one.count or 3, 1, 0) end
+			if indices ~= one.records or indices_at ~= one.index_at or indices_size ~= one.index_size then
+				indices, indices_at, indices_size = one.records, one.index_at, one.index_size
+				vk.vkCmdBindIndexBuffer(commands, one.records.buffer, one.index_at, one.index_size == 2 and vk.VK_INDEX_TYPE_UINT16 or vk.VK_INDEX_TYPE_UINT32)
+			end
+			vk.vkCmdDrawIndexed(commands, one.count, 1, one.constants[3] or 0)
 		end
 		if empty then
-			-- at, clears, first, textured.
+			-- at, clears, first, textured, indexed.
 			constants:set(1, 1)
 			constants:set(2, 0)
 			constants:set(3, 0)
-			draw(card.solid_clears, empty, 3)
+			constants:set(4, 0)
+			draw(card.solid_clears, empty, nil)
 		end
 		for index, one in ipairs(step.draws) do
 			for place, value in ipairs(one.constants) do constants:set(place - 1, value % 2 ^ 32) end
-			-- Whoever gives the constants can't make a draw empty the picture, or read a picture that it hasn't.
+			-- Whoever gives the constants can't make a draw empty the picture, or read a picture or indices that it hasn't.
 			constants:set(1, 0)
 			constants:set(3, one.picture and 1 or 0)
+			constants:set(4, one.index_size ~= 0 and 1 or 0)
 			local set = sets[index]
 			vk.vkCmdSetScissor(commands, { { offset = { x = one.x, y = one.y }, extent = { width = one.w, height = one.h } } })
-			if set then draw(one.blends and card.solid_blends or card.solid_covers, set, one.count) end
+			if set then draw(one.blends and card.solid_blends or card.solid_covers, set, one) end
 		end
 		vk.vkCmdEndRenderPass(commands)
 		return nil

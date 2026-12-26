@@ -3,6 +3,7 @@
 --   Source: id: never changes; settings and what was chosen are kept by it. label: what people call it, such as "Games"
 --     scope: words that address a text to it: "game portal", or "in:game portal" anywhere in the text. Several sources can have the same word
 --     asked: "always"; "when named": only for a text that is addressed to it
+--     is_at_once: it answers within the call, from what is in memory, so it's asked at each key. Others are asked after a pause in typing
 --     open(tools) -> an Asked, or nil and why it can't be had on this computer. Called once, when it's first asked: until then a source costs nothing
 --       tools: copy(text): to the clipboard
 --   Asked: ask(words, add, ended, again) -> a Running, or nil if it's done at once
@@ -32,7 +33,7 @@ local M = {}
 --: Ask = Function({ String, Function({ List(Entry) }, {}), Function({ Optional(String) }, {}), Function({}, {}) }, { Optional(results.Running) })
 --: Asked = { ask = Ask }
 --: Tools = { copy = Function({ String }, {}) }
---: Source = { id = String, label = String, scope = List(String), asked = OneOf("always", "when named"), open = Function({ Tools }, { Optional(Asked), Optional(String) }) }
+--: Source = { is_at_once = Optional(Boolean), id = String, label = String, scope = List(String), asked = OneOf("always", "when named"), open = Function({ Tools }, { Optional(Asked), Optional(String) }) }
 --: Use = { weight = Number, at = Number }
 --: Uses = { clock = Number, uses = Map(String, Use) }
 --: State = { typed = Map(String, Uses), order = List(String), all = Uses }
@@ -74,7 +75,7 @@ end
 
 function M.of_reading(id, label, scope, load)
 	--: is(id, String); is(label, String); is(scope, List(String)); is(load, Function({}, { readings.Reading }))
-	return { id = id, label = label, scope = scope, asked = "always", open = function(tools)
+	return { id = id, label = label, scope = scope, asked = "always", is_at_once = true, open = function(tools)
 		local reading = load()
 		return { ask = function(words, add, ended)
 			local out = {} --: is(out, List(Entry))
