@@ -1,7 +1,9 @@
 -- Opens pictures for everything.ways.picture by decoding the file. Web pages have their own implementation, which loads tiles.
 --
 --   opening_pictures({ open, read, png, reading, cropping }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: picture.metadata.reading's
---     cropping: picture.crop_file's
+--     cropping: picture.crop_file's. pixels(shapes, area): drawings.drawn's, with everything else given
+local drawings = require("drawings.drawing")
+local memories = require("bind.memory")
 local crop_files = require("picture.crop_file")
 local croppeds = require("picture.cropped")
 local finishing = require("picture.finish")
@@ -21,7 +23,7 @@ local sources = require("film.source")
 local views = require("everything.ways.picture")
 local way = require("everything.way")
 
---: Options = { open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping }
+--: Options = { open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping, pixels = Function({ List(drawings.Shape), pictures.Part }, { memories.UInt32s }) }
 --: extends(finishing.Step, planes.Step)
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.Large, shown.Large)
@@ -51,6 +53,12 @@ end
 return function(o)
 	--: is(o, Options)
 	local without = removing({ reading = o.reading, open = o.open, png = o.png, cropping = o.cropping })
+	local function over_of(shapes)
+		--: is(shapes, List(drawings.Shape))
+		if #shapes == 0 then return nil end
+		return function(area) return o.pixels(shapes, area) end
+	end
+	--: is_function(over_of, { List(drawings.Shape) }, { Optional(crop_files.Over) })
 	-- open: as of_content.
 	local function opened_of(picture, bytes, open)
 		--: is(picture, pictures.Picture); is(bytes, String); is(open, Function({ String, Function({ Optional(views.Opened) }, {}) }, {}))
@@ -106,9 +114,9 @@ return function(o)
 		end
 		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, can_save = function(part)
 			return is_png or jpeg ~= nil and o.cropping.is_whole(picture, jpeg, part)
-		end, show = show, again = again, crop = function(part, is_png_wanted, give)
-			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = not is_png_wanted and jpeg or nil, part = part, is_bare = false }, function(made) give(made) end)
-		end, without = function(part, give) without(bytes, part, function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
+		end, show = show, again = again, crop = function(part, is_png_wanted, shapes, give)
+			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = not is_png_wanted and jpeg or nil, part = part, is_bare = false, over = over_of(shapes) }, function(made) give(made) end)
+		end, without = function(part, shapes, give) without(bytes, part, over_of(shapes), function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
 		--: is(new, views.Opened)
 		return new
 	end

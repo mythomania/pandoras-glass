@@ -21,6 +21,9 @@
 --   plane:keep(), plane:leave(): the same as Enter and Escape
 -- For the code that displays it:
 --   plane:is(on) -> controls.Is
+--   plane:use(hand): gives what the left button, a finger or a pen does on the plane to a tool; nil: back to the plane
+--     Hand: begin(at), move(at), done(at): one press until it's released. cancel(): it was taken away, or canceled -> whether there was one. cursor(at): the shape of the pointer there; nil: the usual one
+--     At: x, y: in units of the plane, not rounded, and maybe outside it. unit: how many of them a logical pixel is. count: 2 for the second press of a double click
 --   plane:follow(on): call it before put(). Scrolls the active mark into view if it has changed
 --   plane:stands(left, top): the current position, if put() didn't set it, because browsers scroll by themselves
 --   plane:let_go(): the pointer was taken away during a drag
@@ -31,6 +34,8 @@
 local changes = require("things.changes")
 local choices = require("ui.choice")
 local controls = require("ui.control")
+local display = require("draw.list")
+local elements = require("ui.elements")
 local lists = require("ui.list")
 local looks = require("ui.looks")
 local popups = require("window.popup")
@@ -68,6 +73,11 @@ local PATIENCE_MS = 200
 -- press: where there is no mark that does something.
 --: On = { label = String, marks = Optional(List(Mark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.Press }, {})) }
 
+--: At = { x = Number, y = Number, unit = Number, count = Number, shift = Boolean, ctrl = Boolean }
+--: Hand = { begin = Function({ At }, {}), move = Function({ At }, {}), done = Function({ At }, {}), cancel = Function({}, { Boolean }), cursor = Function({ Optional(At) }, { Optional(String) }) }
+-- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
+--: Over = { draw = elements.Draw, version = Number }
+
 --: Within = Function({ popups.Rect }, { Optional(popups.Rect) })
 --: Frame = { reshape = Function({ Within, Function({}, {}) }, {}), after = Function({ Number, Function({}, {}) }, {}) }
 -- The view after the window has the size w, h: all of it, or this scale and position.
@@ -90,7 +100,7 @@ Plane.__index = Plane
 function M.new(saved)
 	--: is(saved, Optional(Saved))
 	local plane = setmetatable({ fits = saved and saved.fits, scale = saved and saved.scale or 1, shown = nil, at = nil, moved = nil, held = nil, left = 0, top = 0, sight = nil, choice = nil, followed = 0, pressed = nil, asks = false,
-		giving = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false,
+		giving = nil, hand = nil, is_held = false, pointer = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false,
 		changes = changes.new() }, Plane)
 	--: is(plane.shown, Optional(Number))
 	--: is(plane.at, Optional(Point))
@@ -99,7 +109,7 @@ function M.new(saved)
 	--: is(plane.sight, Optional(Area))
 	--: is(plane.choice, Optional(choices.Choice))
 	--: is(plane.pressed, Optional(String))
-	--: is(plane.giving, Optional(Giving))
+	--: is(plane.giving, Optional(Giving)); is(plane.hand, Optional(Hand)); is(plane.pointer, Optional(String))
 	--: is(plane.room, Room)
 	--: is(plane.frame, Optional(Frame)); is(plane.next, Optional(Next)); is(plane.zooming, Optional(Zooming))
 	if not saved then plane.fits = "whole" end
@@ -335,8 +345,19 @@ function Plane:leave()
 	if self.giving then finish(self, nil) end
 end
 
+function Plane:use(hand)
+	--: is(hand, Optional(Hand))
+	self.hand, self.is_held, self.pointer = hand, false, nil
+	if hand then self:ask() else self.changes:wrote("asks") end
+end
+
 -- The pointer was taken away during a drag.
 function Plane:let_go()
+	local hand = self.hand
+	if hand and self.is_held then
+		self.is_held = false
+		hand.cancel()
+	end
 	local giving = self.giving
 	if not giving or not giving.from then return end
 	giving.area, giving.from = giving.was, nil
@@ -536,6 +557,32 @@ local function key_area(self, giving, e)
 end
 --: is_function(key_area, { Plane, Giving, controls.Key }, { Boolean })
 
+-- What the tool gets of raw pointer input; whether it used it.
+local function hand_points(self, hand, p)
+	--: is(self, Plane); is(hand, Hand); is(p, controls.Pointing)
+	local scale = self.shown or 1
+	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.count, shift = p.shift, ctrl = p.ctrl } --: is(at, At)
+	local was_held, is_used = self.is_held, false
+	if p.is == "press" and p.button == "left" then
+		self.is_held, is_used = true, true
+		self:ask()
+		hand.begin(at)
+	elseif was_held and p.is == "release" then
+		self.is_held, is_used = false, true
+		hand.done(at)
+	elseif was_held and p.is == "move" then
+		is_used = true
+		hand.move(at)
+	end
+	local pointer = hand.cursor(at)
+	if pointer ~= self.pointer then
+		self.pointer = pointer
+		self.changes:wrote("asks")
+	end
+	return is_used
+end
+--: is_function(hand_points, { Plane, Hand, controls.Pointing }, { Boolean })
+
 -- Display ----------------------------------------------------------------------------------------------
 
 local function scale_in(self, w, h, room)
@@ -687,7 +734,8 @@ function Plane:is(on)
 			if on.press then on.press(p) end
 		end,
 		point = function(p)
-			local giving = self.giving
+			local giving, hand = self.giving, self.hand
+			if hand then return hand_points(self, hand, p) end
 			if p.is ~= "move" or p.button then return false end
 			local grip = giving and giving.each and edge_at(self, giving, place_on(self, p.x, p.y), NEAR) or nil
 			local edge = grip and (grip.top and "top" or grip.bottom and "bottom" or "") .. ((grip.top or grip.bottom) and (grip.left or grip.right) and "_" or "") .. (grip.left and "left" or grip.right and "right" or "") .. "_resize" or nil
@@ -697,7 +745,7 @@ function Plane:is(on)
 			end
 			return false
 		end,
-		cursor = self.giving and self.edge or self.giving and "crosshair" or self.pans and "grab" or nil,
+		cursor = self.hand and (self.pointer or self.hand.cursor(nil)) or self.giving and self.edge or self.giving and "crosshair" or self.pans and "grab" or nil,
 		can_drag = function()
 			local scale, room = self.shown or 1, self.room
 			-- Everything is visible, so there's nothing to scroll.

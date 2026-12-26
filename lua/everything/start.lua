@@ -15,16 +15,6 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
--- A start without anything to open and without the right to come to the front only calls up finding. If the program runs already, that's done with
--- the C library alone (linux.calling), about 10 ms instead of 70. The name is the one that only_one gets below, for the folder that the system has for the state.
-if #arg == 0 and jit.os == "Linux" and (os.getenv("XDG_ACTIVATION_TOKEN") or "") == "" then
-	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
-	local state_home = os.getenv("XDG_STATE_HOME") or ""
-	if state_home == "" then state_home = require("path").join(os.getenv("HOME") or "/", ".local/state") end
-	if require("linux.calling")(few.c, few.memory, "everything " .. require("path").join(state_home, "everything")) then os.exit(0) end
-end
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
-local home = sys.home
 local state, on_web, on_web_changes
 local named, is_path = {}, false
 for _, one in ipairs(arg) do
@@ -39,6 +29,31 @@ for _, one in ipairs(arg) do
 		os.exit(1)
 	else named[#named + 1] = one end
 end
+-- If the program runs already, a start only passes on what to open, or calls up finding. That is done with the C library alone: loading all that a program with windows needs
+-- takes about six times as long. In the same order as below: what to open is written before the other is told. The folder is the one that the system has for the state.
+local is_passed = false
+if jit.os == "Linux" and not state and not on_web then
+	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
+	local files = require("linux.files")(few.c, few.memory)
+	local on_disk, join = files.on_disk(), require("path").join
+	local state_home, token = os.getenv("XDG_STATE_HOME") or "", os.getenv("XDG_ACTIVATION_TOKEN")
+	if state_home == "" then state_home = join(os.getenv("HOME") or "/", ".local/state") end
+	if token == "" then token = nil end
+	local directory = join(state_home, "everything")
+	local asks = require("everything.asked")
+	local wanted, not_there = asks.files_in(named, on_disk)
+	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
+		if #wanted > 0 or token then
+			is_passed = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random }).put(wanted, token) == true
+		end
+		if (is_passed or #wanted == 0 and not token) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+			for _, one in ipairs(not_there) do log(one) end
+			os.exit(#not_there == 0 and 0 or 1)
+		end
+	end
+end
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
+local home = sys.home
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")
 	assert(sys.files.make_private(state))
@@ -51,7 +66,7 @@ for _, one in ipairs(not_there) do log(one) end
 if #named > 0 and #wanted == 0 then os.exit(1) end
 -- Before it's known which instance opens them, so that none is lost when several are started at once.
 local token = sys.launch_token()
-if #wanted > 0 or token then
+if (#wanted > 0 or token) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
@@ -485,6 +500,9 @@ local function subtitles_beside(path)
 end
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
 local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake })
+-- Without the size of the interface: a picture has its own.
+local function letters(size) return { fonts = person.style(16).fonts, size = size } end
+local function pixels_of(shapes, area) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, shapes, { x = area.x, y = area.y, w = area.width, h = area.height }, letters) end
 local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, font_families)
 -- A file that a model names: only below the folder of the model's file, also where links lead.
 local function model_path_beside(path, names)
@@ -524,7 +542,9 @@ local ways = {
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
-	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping }) }),
+	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of }), draw = function(wanted)
+		return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, saved = wanted.saved, style = letters, palette = shipped.palette })
+	end }),
 	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
 		sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 	end }),
@@ -592,7 +612,9 @@ local function serve(now, bases, devices, keep)
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return read_settings(look_path) end })
 end
--- The folders that the person named as notebooks: { "folders": [ { "path": "/home/me/Notes" } ] }. Nothing looks for notebooks by itself.
+-- The folders that the person named as notebooks: { "folders": [ { "path": "/home/me/Notes", "kind": "obsidian" } ] }. Nothing looks for notebooks by itself.
+-- kind: "obsidian" for Markdown files, which is what one without a kind is, "logseq" or "org". It's found out when the folder is named, and the person can correct it there.
+local NOTEBOOK_KINDS = { obsidian = true, logseq = true, org = true }
 local notebooks_path = settings .. "/notebooks.json"
 local function notebook_folders()
 	local json = require("web.json")
@@ -601,17 +623,28 @@ local function notebook_folders()
 	local out = {}
 	for _, one in ipairs(type(list) == "table" and list.is == "list" and list.items or {}) do
 		local path = type(one) == "table" and one.is == "object" and one.fields.path
-		if type(path) == "string" then out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path } end
+		local kind = type(one) == "table" and one.is == "object" and one.fields.kind
+		if type(path) == "string" then out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path, kind = NOTEBOOK_KINDS[kind] and kind or "obsidian" } end
 	end
 	return out
+end
+-- A graph of Logseq has its settings in "logseq"; files of Org are told by their names, if no Markdown is beside them.
+local function notebook_kind(path)
+	if sys.files.kind(path .. "/logseq/config.edn") or sys.files.kind(path .. "/logseq/pages-metadata.edn") then return "logseq" end
+	local has_org, has_markdown = false, false
+	for _, one in ipairs(sys.files.list(path) or {}) do
+		local name = one.name
+		if name:lower():match("%.org$") then has_org = true elseif name:lower():match("%.md$") then has_markdown = true end
+	end
+	return has_org and not has_markdown and "org" or "obsidian"
 end
 local notebooks = { has = function(path)
 	for _, one in ipairs(notebook_folders()) do if one.path == path then return true end end
 	return false
 end, set = function(path, is_one)
 	local folders = {}
-	for _, one in ipairs(notebook_folders()) do if one.path ~= path then folders[#folders + 1] = { is = "object", fields = { path = one.path } } end end
-	if is_one then folders[#folders + 1] = { is = "object", fields = { path = path } } end
+	for _, one in ipairs(notebook_folders()) do if one.path ~= path then folders[#folders + 1] = { is = "object", fields = { path = one.path, kind = one.kind } } end end
+	if is_one then folders[#folders + 1] = { is = "object", fields = { path = path, kind = notebook_kind(path) } } end
 	local there, why = sys.files.make_private(settings)
 	if not there then return "Can't create " .. settings .. ": " .. tostring(why) end
 	local ok, trouble = sys.replace_file(sys.files.realpath(notebooks_path) or notebooks_path, require("web.json").write_any({ is = "object", fields = { folders = { is = "list", items = folders } } }) .. "\n")
@@ -742,11 +775,19 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end
 		local notes = shipped.sources.notes
 		if notes then
-			out[#out + 1] = require("everything.notes_source")({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, open = function(path, title) program.open(on_disk.at_of(reach, path), title) end, at_of = function(path) return on_disk.at_of(reach, path) end,
-				open_notebook = function(path, name, told)
-					local tools = { now_ms = sys.now_ms, wake = sys.wake }
-					return require("notes.obsidian").open({ tools = tools, clock = require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), name = name, folder = disk.at(path), boards = require("boards.canvas").reader(tools), unfinished = nil }, told)
-				end })
+			local kept = require("everything.kept_notebooks")(function(path, name, told)
+				local tools = { now_ms = sys.now_ms, wake = sys.wake }
+				local clock, kind = require("notes.day_names").clock(sys.unix_time, zone.offset_seconds), "obsidian"
+				for _, one in ipairs(notebook_folders()) do if one.path == path then kind = one.kind end end
+				if kind == "logseq" then return require("notes.logseq").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), unfinished = nil }, told) end
+				if kind == "org" then return require("notes.org").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), unfinished = nil, habits = nil }, told) end
+				return require("notes.obsidian").open({ tools = tools, clock = clock, name = name, folder = disk.at(path), boards = require("boards.canvas").reader(tools), unfinished = nil }, told)
+			end)
+			local function open(path, title) program.open(on_disk.at_of(reach, path), title) end
+			local function at_of(path) return on_disk.at_of(reach, path) end
+			out[#out + 1] = require("everything.notes_source")({ id = "notes", label = notes.label, scope = notes.scope, folders = notebook_folders, notebooks = kept, open = open, at_of = at_of })
+			local tasks = shipped.sources.tasks
+			if tasks then out[#out + 1] = require("everything.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = notebook_folders, notebooks = kept, open = open, at_of = at_of }) end
 		end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications
@@ -756,7 +797,7 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 		end
 		return out
 	end)(),
-	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, most_buttons = shipped.most_buttons, changes = shipped.changes, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
+	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end }) end })
 

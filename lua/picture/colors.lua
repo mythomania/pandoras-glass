@@ -192,4 +192,37 @@ local function colors(profile, memory)
 end
 --: is_function(colors, { String, memories.Memory }, { Optional(Change), Optional(String) })
 
-return { colors = colors, apply = apply, of = of }
+-- Where in one of the profile's curves this light is, from 0 to 1. Curves never fall.
+local function place(own, light)
+	--: is(own, memories.Doubles); is(light, Number)
+	local low, high = 0, 255
+	while high - low > 1 do
+		local middle = floor((low + high) / 2)
+		if own:get(middle) <= light then low = middle else high = middle end
+	end
+	local a, b = own:get(low), own:get(high)
+	return (low + (b > a and max(0, min(1, (light - a) / (b - a))) or 0)) / 255
+end
+--: is_function(place, { memories.Doubles, Number }, { Number })
+local function light_of(value) return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4 end
+
+-- The other way: the values in the colors of the profile, from 0 to 1, for 0xRRGGBB of sRGB. Colors that it doesn't have become the nearest value of each channel.
+local function into(map, color)
+	--: is(map, Change); is(color, Number)
+	local r, g, b = rshift(color, 16) % 256 / 255, band(rshift(color, 8), 255) / 255, band(color, 255) / 255
+	local curves, m = map.curves, map.matrix
+	local red, green, blue = curves[1], curves[2], curves[3]
+	if map.is_gray or not red or not green or not blue then return r, g, b end
+	r, g, b = light_of(r), light_of(g), light_of(b)
+	local m1, m2, m3, m4, m5, m6, m7, m8, m9 = m[1] or 0, m[2] or 0, m[3] or 0, m[4] or 0, m[5] or 0, m[6] or 0, m[7] or 0, m[8] or 0, m[9] or 0
+	-- Cramer's rule.
+	local c1, c2, c3 = m5 * m9 - m6 * m8, m6 * m7 - m4 * m9, m4 * m8 - m5 * m7
+	local all = m1 * c1 + m2 * c2 + m3 * c3
+	if all == 0 then return r, g, b end
+	return place(red, (r * c1 + g * (m3 * m8 - m2 * m9) + b * (m2 * m6 - m3 * m5)) / all),
+		place(green, (r * c2 + g * (m1 * m9 - m3 * m7) + b * (m3 * m4 - m1 * m6)) / all),
+		place(blue, (r * c3 + g * (m2 * m7 - m1 * m8) + b * (m1 * m5 - m2 * m4)) / all)
+end
+--: is_function(into, { Change, Number }, { Number, Number, Number })
+
+return { colors = colors, apply = apply, of = of, into = into }
