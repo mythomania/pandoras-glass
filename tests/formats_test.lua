@@ -113,9 +113,9 @@ M.what_gzip_says_of_its_content = on_folder(function(world)
 	world.shell('touch -d @1000000000 "a name"; gzip "a name"')
 	local file = world.inside("gzip", world.find("a name.gz")).file
 	eq(file.changed_at_unix_seconds, 1000000000)
-	eq(property.texts(world.value(file.list_details), "name")[1], "a name")
+	eq(property.texts(world.value(file.list_properties), "name")[1], "a name")
 	file = world.value(function(told) return file.replace("2", told) end)
-	eq(property.texts(world.value(file.list_details), "name")[1], "a name")
+	eq(property.texts(world.value(file.list_properties), "name")[1], "a name")
 	assert(math.abs(file.changed_at_unix_seconds - world.tools.unix_time()) < 60)
 end)
 
@@ -318,6 +318,23 @@ M.in_each_other = on_folder(function(world)
 	eq(read(world, list(world, outer)["all.tar.zst"]), "something else")
 end)
 
+-- Whoever changes something in it has changed the file, and knows its place still.
+M.changed_inside_and_then_renamed = on_folder(function(world)
+	world.own.write("a", "one")
+	world.shell([["$1" -q all.zip a]], world.need("zip", "ZIP_PROGRAM"))
+	local folder = world.folder(world.own.path)
+	local placed = list(world, folder)["all.zip"]
+	local first = list(world, world.inside("ZIP", placed.file).folder).a
+	local second = world.value(function(told) return first.file.replace("and two", told) end)
+	world.value(function(told) return second.replace("three", told) end)
+	local renamed = world.value(function(told) return first.rename("b", told) end)
+	eq(read(world, renamed), "three")
+	local other = world.value(function(told) return placed.rename("other.zip", told) end)
+	eq(names(world, world.inside("ZIP", other.file).folder), "file b")
+	world.value(other.remove)
+	eq(names(world, folder), "file a")
+end)
+
 -- What can't be written can still hold what could be: then that can't be changed either.
 M.what_cannot_be_written_around_it = on_folder(function(world)
 	world.own.write("a", "1")
@@ -500,8 +517,8 @@ M.a_program_with_a_zip_behind_it = on_folder(function(world)
 	local icon = find(world, program, "type", "icon")
 	eq(#icon, 1)
 	eq(read(world, icon[1]), "icon")
-	local details = world.value(icon[1].list_details)
-	eq(property.texts(details, "name")[1], "é1")
+	local properties = world.value(icon[1].list_properties)
+	eq(property.texts(properties, "name")[1], "é1")
 	eq(#find(world, program, "name", ".rsrc"), 1)
 	-- A change in the ZIP leaves the program before it as it was.
 	add(world, world.inside("ZIP", world.find("setup.exe")).folder, "b", "2")

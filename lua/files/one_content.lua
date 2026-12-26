@@ -12,7 +12,7 @@ local unpacked = require("files.unpacked")
 
 --: local Running = results.Running
 --: Packer = { piece = Function({ String, results.Told(String) }, { Running }), finish = Function({ results.Told(String) }, { Running }), close = Function({}, {}) }
---: Seen = { size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), details = List(property.Property), start = Function({}, { unpacked.Stream }), pack = Optional(Function({}, { Packer })) }
+--: Seen = { size_bytes = Optional(Number), changed_at_unix_seconds = Optional(Number), properties = List(property.Property), start = Function({}, { unpacked.Stream }), pack = Optional(Function({}, { Packer })) }
 --: Look = Function({ results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Seen }, {}) }, {})
 --: Options = { tools = results.Tools, name = String, recognize = Function({ files.File, results.Told(Boolean) }, { Running }), look = Function({ results.Steps, files.File, Function({ results.Trouble }, {}), Function({ Seen }, {}) }, {}) }
 
@@ -35,7 +35,7 @@ return function(options)
 			read_part = read_part, read = function() error("it's set below") end } --: is(content, files.File)
 		outer_of[content] = outer
 		content.read = function(told) return files.read_whole(content, told) end
-		if #seen.details > 0 then content.list_details = function(told) return results.later(tools, told, results.done(seen.details)) end end
+		if #seen.properties > 0 then content.list_properties = function(told) return results.later(tools, told, results.done(seen.properties)) end end
 		local function replaced(steps, told)
 			--: is(steps, results.Steps)
 			--: is(told, results.Told(files.File))

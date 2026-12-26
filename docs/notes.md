@@ -12,7 +12,7 @@ Something written that others point at. Nearly all of it is there already, and i
 | tags, when it was made, any other thing said about it | `finding.property` |
 | finding it | `finding.findable`: so it's in the one search with files, mails and bookmarks |
 | something to do in it | a `tasks.task` |
-| a note on something that isn't a note | a mark on a shelf (`marks.mark`, branch `daily`) |
+| a note on something that isn't a note | a mark on a shelf (`marks.mark`) |
 
 What is left, and what no document or file can do alone, is **what lies between them**. "[[Pears]]" means something only among other notes: which one that is, whether there is
 one yet, and what has to change in all others if it's called "Apples" tomorrow. So the interface is about that: a **Notebook**, which is whatever knows what a link in
@@ -81,10 +81,10 @@ the rule of the plugin Spaced Repetition of Obsidian, whose comments are read an
 
 ## Not built
 
-- A screen, and a key that asks for something to write down from anywhere. `write_down` is what they would call.
+- What shows a note or a card, and where one types what is to be written down. Notes get no window and no program of their own: these are parts of the one program, which call `write_down` and the rest.
 - Wrappers for logs (`tools/watched`): it can't make them yet for functions that take two values or tell their result at once, as `board.Reader` and `card.change` do. Texts are marked as contents already.
 - An index. Whoever opens a notebook reads all of its notes, and each search looks at all of them.
-- Tags and notes on other things than notes (branch `daily`), and notes as things on its shelves.
+- Notes and cards as things on a shelf (`marks.kinds`). Notes have tags of their own; what is said about other things is on a shelf already.
 - Apple Notes, Evernote (its ENEX files), OneNote, Google Keep, Bear, Standard Notes, Roam, SiYuan, Trilium, and Logseq's graphs in a database. Zettlr, Foam and others that keep Markdown with
   wikilinks can be opened as Obsidian's, but nobody has tried it.
 - Obsidian: what plugins keep in notes stays as it is, but means nothing here, but for cards. Drawings that its plugin Excalidraw puts into Markdown. Links in a folder that is a symlink.

@@ -1,0 +1,135 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "MET Norway, Locationforecast",
+  "version": "by hand, from https://api.met.no/weatherapi/locationforecast/2.0/documentation, only what is used"
+ },
+ "paths": {
+  "/weatherapi/locationforecast/2.0/compact": {
+   "get": {
+    "operationId": "compact",
+    "parameters": [
+     {
+      "name": "lat",
+      "in": "query",
+      "schema": {
+       "type": "number"
+      },
+      "required": true
+     },
+     {
+      "name": "lon",
+      "in": "query",
+      "schema": {
+       "type": "number"
+      },
+      "required": true
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "properties"
+         ],
+         "properties": {
+          "properties": {
+           "type": "object",
+           "required": [
+            "timeseries"
+           ],
+           "properties": {
+            "timeseries": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "required": [
+               "time",
+               "data"
+              ],
+              "properties": {
+               "time": {
+                "type": "string"
+               },
+               "data": {
+                "type": "object",
+                "properties": {
+                 "instant": {
+                  "type": "object",
+                  "properties": {
+                   "details": {
+                    "type": "object",
+                    "properties": {
+                     "air_temperature": {
+                      "type": "number"
+                     },
+                     "wind_speed": {
+                      "type": "number"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "next_1_hours": {
+                  "type": "object",
+                  "properties": {
+                   "summary": {
+                    "type": "object",
+                    "properties": {
+                     "symbol_code": {
+                      "type": "string"
+                     }
+                    }
+                   },
+                   "details": {
+                    "type": "object",
+                    "properties": {
+                     "precipitation_amount": {
+                      "type": "number"
+                     }
+                    }
+                   }
+                  }
+                 },
+                 "next_6_hours": {
+                  "type": "object",
+                  "properties": {
+                   "summary": {
+                    "type": "object",
+                    "properties": {
+                     "symbol_code": {
+                      "type": "string"
+                     }
+                    }
+                   },
+                   "details": {
+                    "type": "object",
+                    "properties": {
+                     "precipitation_amount": {
+                      "type": "number"
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

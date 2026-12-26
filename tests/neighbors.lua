@@ -35,7 +35,7 @@ function M.new(support)
 	end
 	local tools = { now_ms = processes.now_ms, unix_time = processes.unix_time, wake = sockets.wake, decoder = support.zlib.decoder, random = random }
 	local dial = require("linux.dialing")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random = random })
-	local world = { tools = tools, program = require("linux.speaking")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
+	local world = { tools = tools, c = c, memory = memory, program = require("linux.speaking")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
 
 	-- What a log has of all that is wrapped with this watcher: the entries of watching.entries, but no content.
 	world.log = {}
@@ -224,11 +224,24 @@ function M.new(support)
 		if result.is ~= "done" then error(result.is .. ": " .. (result.why or ""), 2) end
 		return result.value
 	end
+	-- What has to be done at the end besides, the last first.
+	function world.at_close(finish) closing[#closing + 1] = finish end
 	function world.close()
 		for i = #closing, 1, -1 do closing[i]() end
 		closing = {}
 	end
 	return world
+end
+
+-- One more of `impls`, as "name_watched": the same, but own[field] is wrapped with wrap(thing, watcher) (lua/watching.lua). So a wrapper is seen to be what
+-- it wraps.
+function M.add_watched(impls, name, wrap, field)
+	local make = impls[name]
+	impls[name .. "_watched"] = function(world)
+		local own = make(world)
+		own[field] = wrap(own[field], world.watcher)
+		return own
+	end
 end
 
 -- The tests of a file: each of `checks` for each of `impls`, as "check_name_of_impl". make(world) gives what the checks get after the world.

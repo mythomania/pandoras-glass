@@ -2,7 +2,7 @@
 --
 --   gzip(tools) -> the Format. tools: { now_ms, wake, unix_time(), memory: bind.memory }
 --
--- How much comes out isn't known, as the size at the end is only of the last part, and only up to 4 GB. The name and the time in it are details of the content:
+-- How much comes out isn't known, as the size at the end is only of the last part, and only up to 4 GB. The name and the time in it are properties of the content:
 -- "name", "comment", and changed_at_unix_seconds. They stay when the content is replaced, with the new time.
 local deflates = require("deflate")
 local files = require("files.file")
@@ -62,12 +62,12 @@ return function(tools)
 			if got.is ~= "done" then return fail(got) end
 			local head = read_head(got.value)
 			if not head then return fail(results.failed("it isn't gzip data")) end
-			local details = {}
-			--: is(details, List(property.Property))
+			local properties = {}
+			--: is(properties, List(property.Property))
 			local name, comment = head.name, head.comment
-			if name then details[#details + 1] = { is = "text", name = "name", text = name } end
-			if comment then details[#details + 1] = { is = "text", name = "comment", text = comment } end
-			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, details = details, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function()
+			if name then properties[#properties + 1] = { is = "text", name = "name", text = name } end
+			if comment then properties[#properties + 1] = { is = "text", name = "comment", text = comment } end
+			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function()
 				local flags = (name and HAS_NAME or 0) + (comment and HAS_COMMENT or 0)
 				local crc, size, before = 0, 0, "\31\139\8" .. string.char(flags) .. four(math.floor(tools.unix_time())) .. "\0\255" .. (name and name .. "\0" or "") .. (comment and comment .. "\0" or "")
 				return { close = function() end, piece = function(text, told)

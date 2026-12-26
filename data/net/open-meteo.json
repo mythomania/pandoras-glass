@@ -1,0 +1,109 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Open-Meteo",
+  "version": "by hand, from https://open-meteo.com/en/docs, only what is used"
+ },
+ "paths": {
+  "/v1/forecast": {
+   "get": {
+    "operationId": "forecast",
+    "parameters": [
+     {
+      "name": "latitude",
+      "in": "query",
+      "schema": {
+       "type": "number"
+      },
+      "required": true
+     },
+     {
+      "name": "longitude",
+      "in": "query",
+      "schema": {
+       "type": "number"
+      },
+      "required": true
+     },
+     {
+      "name": "hourly",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      },
+      "required": true
+     },
+     {
+      "name": "timeformat",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "wind_speed_unit",
+      "in": "query",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "forecast_days",
+      "in": "query",
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "hourly"
+         ],
+         "properties": {
+          "hourly": {
+           "type": "object",
+           "required": [
+            "time",
+            "temperature_2m"
+           ],
+           "properties": {
+            "time": {
+             "type": "array",
+             "items": {
+              "type": "integer"
+             }
+            },
+            "temperature_2m": {
+             "type": "array",
+             "items": {}
+            },
+            "precipitation": {
+             "type": "array",
+             "items": {}
+            },
+            "wind_speed_10m": {
+             "type": "array",
+             "items": {}
+            },
+            "weather_code": {
+             "type": "array",
+             "items": {}
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

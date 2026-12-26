@@ -40,7 +40,7 @@
 --
 -- For any notebook:
 --   notebook.add(notebook, note, told), rename(notebook, note, title, told), remove(notebook, note, told), set(notebook, note, property, told): as the only one with that name
---   notebook.list_all_tasks(notebook, told)
+--   notebook.list_all_tasks(notebook, told): TaskThere of each. Lost are those in notes that couldn't be read
 --   notebook.task_list(notebook): the same as a tasks.task TaskList, to be seen with all others. A task is added by writing it in a note
 --   notebook.write_down(notebooks, text, told): in the first of these that can now, such as one on this computer after one that is only there with a network. Only "not now" lets it go on to the next: what
 --     is unclear could be written twice. If none can, it's told as the last one did
@@ -135,21 +135,23 @@ end
 --: is_function(M.set, { Notebook, Note, property.Property, results.Told(Changed) }, { Running })
 
 function M.list_all_tasks(notebook, told)
-	--: is(notebook, Notebook); is(told, results.Told(List(TaskThere)))
+	--: is(notebook, Notebook); is(told, results.Told(results.WithLosses(List(TaskThere))))
 	local steps = results.steps()
 	steps.now(results.list_all(function(hear) return notebook.find(property.anything, hear) end, function(listed)
 		--: is(listed, results.Result(List(Note)))
 		if listed.is ~= "done" then return told(listed) end
-		local all, at = {}, 0
-		--: is(all, List(TaskThere))
+		local all, losses, at = {}, {}, 0
+		--: is(all, List(TaskThere)); is(losses, List(results.Loss))
 		local function go_on()
 			at = at + 1
 			local note = listed.value[at]
-			if not note then return told(results.done(all)) end
+			if not note then return told(results.with_losses(all, losses)) end
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			steps.now(note.read(function(page)
-				-- One that was removed meanwhile has no tasks.
-				if page.is == "failed" then return go_on() end
+				if page.is == "failed" then
+					losses[#losses + 1] = { what = "the tasks of a note", content = note.title, why = page.why }
+					return go_on()
+				end
 				if page.is ~= "done" then return told(page) end
 				for _, one in ipairs(page.value.tasks) do all[#all + 1] = one end
 				go_on()
@@ -160,18 +162,18 @@ function M.list_all_tasks(notebook, told)
 	end))
 	return steps.running
 end
---: is_function(M.list_all_tasks, { Notebook, results.Told(List(TaskThere)) }, { Running })
+--: is_function(M.list_all_tasks, { Notebook, results.Told(results.WithLosses(List(TaskThere))) }, { Running })
 
 function M.task_list(notebook)
 	--: is(notebook, Notebook)
 	return { name = notebook.name, list_tasks = function(told)
 		return M.list_all_tasks(notebook, function(listed)
-			--: is(listed, results.Result(List(TaskThere)))
+			--: is(listed, results.Result(results.WithLosses(List(TaskThere))))
 			if listed.is ~= "done" then return told(listed) end
 			local all = {}
 			--: is(all, List(tasks.Task))
-			for i, one in ipairs(listed.value) do all[i] = one.task end
-			told(results.done(all))
+			for i, one in ipairs(listed.value.value) do all[i] = one.task end
+			told(results.with_losses(all, listed.value.losses))
 		end)
 	end, add_task = nil, follow_changes = nil, remove_with_all_tasks = nil }
 end
