@@ -1,11 +1,11 @@
 -- Folders on the disks of this computer.
 --
---   folders({ start, wake, now_ms, watch, is_low }) -> { at(path) -> a folder.Folder, copy, close() }. copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own, with all
+--   folders({ start, wake, now_ms, watch, is_low }) -> { at(path) -> a folder.Folder, copy, close() }. copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own meanwhile, with all
 --     metadata and links. Until it's finished, it's called NAME.part, which remains if a folder is stopped or fails. nil: it isn't from here. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
 --     heard: files.on_disk's Heard; or nil: then changes can't be followed. is_low: with low priority, for work that nobody waits for
 --
 -- `at` gives access to every file, so only pass it to the part of a program that grants access; pass Folders to all others.
--- Each `at` has its own process that waits for the disk (files.disks). Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the program is killed. Operations
+-- The disk is waited for by other processes, one at a time for each `at` (files.disks). Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the program is killed. Operations
 -- apply to exactly the listed item; files.disk_work lists the remaining race conditions. A change that was sent to the process can't be stopped, so on an unreachable disk its result
 -- comes once the disk is back. Only starting to follow changes blocks the program itself.
 -- Replaced files keep their permissions, new ones get 0644, and links are never followed.
@@ -41,9 +41,7 @@ local NONE = apart_values.NONE
 
 return function(options)
 	--: is(options, Options)
-	local start = disks({ start = options.start, wake = options.wake, now_ms = options.now_ms, is_low = options.is_low })
-	local open = {}
-	--: is(open, List(disks.Disk))
+	local start, close = disks({ start = options.start, wake = options.wake, now_ms = options.now_ms, is_low = options.is_low })
 	local tools = { now_ms = options.now_ms, wake = options.wake } --: is(tools, results.Tools)
 	-- The locations of all returned folders, for moving items into them.
 	local places = weak_map() --: is(places, Map(folders.Folder, Where))
@@ -570,13 +568,10 @@ return function(options)
 		if not from or not before or not where then return nil end
 		local path, status = from, before
 		local disk, steps, is_stopped = start(), results.steps_with_progress(), false
-		open[#open + 1] = disk
 		disk.hold()
 		local function finish(result)
 			--: is(result, results.Result(results.WithLosses(results.Nothing)))
 			disk.let_go()
-			disk.close()
-			for i, one in ipairs(open) do if one == disk then table.remove(open, i) break end end
 			told(result)
 		end
 		local function fail(why)
@@ -621,8 +616,6 @@ return function(options)
 
 	return { copy = copy, at = function(path)
 		--: is(path, String)
-		local disk = start()
-		open[#open + 1] = disk
-		return on(disk, path)
-	end, close = function() for _, one in ipairs(open) do one.close() end end }
+		return on(start(), path)
+	end, close = close }
 end
