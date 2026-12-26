@@ -11,11 +11,16 @@ local passings = require("windows.passing")
 local places = require("window.places")
 local popups = require("window.popup")
 local popups_of = require("windows.popup")
-local raster = require("draw.raster")
+local lists = require("draw.list")
 local region = require("draw.region")
 local selections = require("window.selections")
 local win = require("c.win")
 local windows = require("window.window")
+
+-- The part of a screen that a window has at most, where the program chooses.
+local MOST = 0.9
+-- What lets a window come to the front: Windows asks for none, only that this program is the one that was just used, or was let by it (AllowSetForegroundWindow).
+local TOKEN = "windows"
 
 --: local Pane = panes.Pane
 --: local System = panes.System
@@ -104,7 +109,7 @@ function M.open(sys, opts, where)
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
 	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), where = there, title = opts.title, pane = nil, popups = above,
 		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, own_edges = false, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.id, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
-		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, is_closed = false }, Window)
+		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, is_sized = false, is_closed = false }, Window)
 	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.dead, Optional(String))
 	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(String))
 	local function tell(what, popup)
@@ -150,6 +155,9 @@ function Window:take_place()
 	sys.desk.own(pane.number, function(event) self:happened(event, pane, nil) end)
 	c.win_window_pointer(pane.window, self.shape)
 	if where.is == "ordinary" then
+		local size = opts.size
+		if size and not self.is_sized then self.logical_w, self.logical_h = size(self:room()) end
+		self.is_sized = true
 		self:be_where_it_was()
 		self:be_so_large(self.logical_w, self.logical_h)
 		self:tell_least()
@@ -186,32 +194,6 @@ function Window:tell_place()
 	session.began(place)
 end
 
-function Window:room()
-	local pane, desk = self.pane, self.sys.desk
-	local screen = pane and desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2) or desk.screens()[1]
-	if not screen then return nil, nil end
-	return math.floor(screen.free.w / screen.scale * MOST), math.floor(screen.free.h / screen.scale * MOST)
-end
---: is_function(Window.room, { Window }, { Optional(Number), Optional(Number) })
-
-function Window:own_size() return self.logical_w, self.logical_h end
---: is_function(Window.own_size, { Window }, { Number, Number })
-
--- Nobody but the program keeps where it was.
-function Window:forget() end
-
-function Window:blur(_, _, _) return false end
---: is_function(Window.blur, { Window, Optional(Number), Number, Number }, { Boolean })
-
-function Window:ask_to_show() return TOKEN end
---: is_function(Window.ask_to_show, { Window }, { Optional(String) })
-
-function Window:come_forward(token)
-	--: is(token, String)
-	local pane = self.pane
-	if pane and token == TOKEN and self.where.is == "ordinary" then self.sys.c.win_window_take_keyboard(pane.window) end
-end
-
 function Window:tell_least()
 	local pane, opts = self.pane, self.opts
 	if pane and self.where.is == "ordinary" then
@@ -228,6 +210,29 @@ function Window:be_so_large(w, h)
 	local screen = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2)
 	if screen then wide, high = math.min(wide, screen.free.w - (pane.outer_w - pane.w)), math.min(high, screen.free.h - (pane.outer_h - pane.h)) end
 	pane:put(pane.x, pane.y, wide, high)
+end
+
+function Window:room()
+	local pane = self.pane
+	local screen = pane and self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2) or self.sys.desk.screens()[1]
+	if not screen then return nil, nil end
+	return math.floor(screen.free.w / screen.scale * MOST), math.floor(screen.free.h / screen.scale * MOST)
+end
+--: is_function(Window.room, { Window }, { Optional(Number), Optional(Number) })
+
+function Window:own_size() return self.logical_w, self.logical_h end
+--: is_function(Window.own_size, { Window }, { Number, Number })
+
+-- Nobody but the program keeps where it was.
+function Window:forget() end
+
+function Window:ask_to_show() return TOKEN end
+--: is_function(Window.ask_to_show, { Window }, { Optional(String) })
+
+function Window:come_forward(token)
+	--: is(token, String)
+	local pane = self.pane
+	if pane and token == TOKEN and self.where.is == "ordinary" then self.sys.c.win_window_take_keyboard(pane.window) end
 end
 
 function Window:screen_for(where)
@@ -552,6 +557,10 @@ end
 function Window:deadline() return nil end
 --: is_function(Window.deadline, { Window }, { Optional(Number) })
 
+-- What lies behind it is blurred by nobody here, and can_blur says so.
+function Window:blur() return false end
+--: is_function(Window.blur, { Window, Optional(Number), Number, Number }, { Boolean })
+
 local function show_pointer(self, shape)
 	--: is(self, Window); is(shape, Number)
 	if shape == self.shape then return end
@@ -621,35 +630,19 @@ function Window:drag(offered, icon, popup)
 		return false
 	end
 	self.icon = along
-	local picture = along and along:buffer()
-	if along and icon and picture then
-		icon.draw(picture)
-		along:present({ { 0, 0, picture.w, picture.h } })
-	end
+	if along and icon then along:show(icon.list, {}) end
 	return true
 end
-
-function Window:picture()
-	local pane = self.pane
-	return pane and pane:picture() or nil
-end
---: is_function(Window.picture, { Window }, { Optional(raster.Surface) })
 
 function Window:ready()
 	local pane = self.pane
 	return pane ~= nil and pane:ready()
 end
 
-function Window:buffer()
+function Window:show(list, changed)
+	--: is(list, lists.DisplayList); is(changed, List(region.Rect))
 	local pane = self.pane
-	return pane and pane:buffer() or nil
-end
---: is_function(Window.buffer, { Window }, { Optional(raster.Surface) })
-
-function Window:present(rects)
-	--: is(rects, List(region.Rect))
-	local pane = self.pane
-	if pane then pane:present(rects) end
+	if pane then pane:show(list, changed) end
 end
 
 function Window:poll(timeout_ms)

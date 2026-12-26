@@ -1,7 +1,7 @@
 -- What a look (everything.look) means for each thing that is drawn: its sheets and colors.
 --
 --   seen.new(look, is_blurred) -> Seen. is_blurred: the desktop blurs what is behind the program's own windows, so less is needed to read what is on them
---     Seen: folder(size), text(size): sheets for things, or letters, of that size. unknown, palette: sheets. picture(behind): "nothing", "color" or "checkerboard"; behind: which of them the look says
+--     Seen: folder(size), text(size), data(size): sheets for things, or letters, of that size. unknown, palette: sheets. picture(behind): "nothing", "color" or "checkerboard"; behind: which of them the look says
 --       colors: of what is drawn without a sheet: the marking menu and the controls. line: of the edge of a window. round: how round, in logical pixels: window, control. window: how opaque it is. blurs: whether what is behind a window, or the finder, is to be blurred
 --       seen_in(size): the rule for a small picture without a shape of its own, in a folder with things of that size. checkers: the colors of M.CHECKERS
 --
@@ -18,7 +18,7 @@ local HALO = 0.14
 local floor, max, min = math.floor, math.max, math.min
 
 --: Look = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = String, blur = Optional(Boolean) }
---: Seen = { folder = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), unknown = looks.Sheet, palette = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, colors = markings.Colors, line = Number, round = { window = Number, control = Number }, window = Number, blurs = { window = Boolean, finder = Boolean }, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
+--: Seen = { folder = Function({ Number }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), unknown = looks.Sheet, palette = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, colors = markings.Colors, line = Number, round = { window = Number, control = Number }, window = Number, blurs = { window = Boolean, finder = Boolean }, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
 
 -- How large a thing in a folder is, in heights of the text.
 M.SIDE = 8
@@ -132,8 +132,8 @@ function M.new(look, is_blurred)
 	local pressed = { fill = window > 0 and over or looks.NONE, line = lined } --: is(pressed, { fill = looks.Color, line = looks.Color })
 
 	-- Sheets are kept, as a rule that is another table is another rule.
-	local texts, folders, pictures = {}, {}, {}
-	--: is(texts, Map(Number, looks.Sheet)); is(folders, Map(Number, looks.Sheet)); is(pictures, Map(String, looks.Sheet))
+	local texts, datas, folders, pictures = {}, {}, {}, {}
+	--: is(datas, Map(Number, looks.Sheet)); is(texts, Map(Number, looks.Sheet)); is(folders, Map(Number, looks.Sheet)); is(pictures, Map(String, looks.Sheet))
 	local function text(size)
 		--: is(size, Number)
 		local known = texts[size] or looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1.25 * space, down = space }, trouble = { size = 0.875 },
@@ -142,6 +142,27 @@ function M.new(look, is_blurred)
 		return known
 	end
 	--: is_function(text, { Number }, { looks.Sheet })
+	-- What is in a file with data: a line for each entry, whose name is further in for each level.
+	local function data(size)
+		--: is(size, Number)
+		local known = datas[size] or looks.sheet({
+			page = { fill = ground, color = inked, halo = window_edge, size = letters * size, across = 0.5 * space, down = 0.5 * space },
+			top = { across = 0.5, bottom = 0.375 },
+			path = { size = 0.875, color = palest }, trouble = { size = 0.875 }, field = { across = 0.25 },
+			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } },
+			table = { when = { { active = true, ring = looks.NONE } } },
+			row = { lay = { kind = "places", columns = { { kind = "share", of = 2 }, { kind = "share", of = 3 } }, lines = { { "name", "value" }, { "comment", "comment" }, { ".", "note" } } }, across = 0.5, down = 0.1875, round = 0.375 * round,
+				when = { { hovered = true, fill = over }, { chosen = true, fill = soft, shadows = around }, { active = true, ring = accented } } },
+			["in"] = { lay = { kind = "places", gap = 0.375, columns = { { kind = "fixed", size = 0.625 }, { kind = "share", of = 1 } }, lines = { { "mark", "said" } } } },
+			-- Triangles, as only what the row says of itself is read to those who can't see it.
+			closed = { least_h = 0.625, most_h = 0.625, fill = palest, cut = { kind = "points", points = { { 0.2, 0 }, { 0.9, 0.5 }, { 0.2, 1 } } } },
+			open = { least_h = 0.625, most_h = 0.625, fill = palest, cut = { kind = "points", points = { { 0, 0.2 }, { 1, 0.2 }, { 0.5, 0.9 } } } },
+			said = {}, number = { color = palest }, value = { before = 0.75 }, comment = { color = palest }, note = { before = 0.75, color = palest, size = 0.875 }, much = { before = 0.75, color = palest }, wrong = { before = 0.75, size = 0.875 },
+		})
+		datas[size] = known
+		return known
+	end
+	--: is_function(data, { Number }, { looks.Sheet })
 	local function folder(size)
 		--: is(size, Number)
 		local side = M.SIDE * size
@@ -186,7 +207,7 @@ function M.new(look, is_blurred)
 	end
 	--: is_function(picture, { String }, { looks.Sheet })
 	return {
-		folder = folder, seen_in = seen_in, text = text, picture = picture, behind = look.behind,
+		folder = folder, data = data, seen_in = seen_in, text = text, picture = picture, behind = look.behind,
 		unknown = looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1, down = 1 }, text = {} }),
 		palette = looks.sheet({
 			page = { fill = color("ground", thin(paper, finder)), color = inked, halo = finder_edge, size = letters },

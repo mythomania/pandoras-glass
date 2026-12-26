@@ -37,12 +37,7 @@ end
 -- next_(entry): nil if there is nothing.
 local function entry_in(steps, folder, name, fail, next_)
 	--: is(steps, results.Steps); is(folder, folders.Folder); is(name, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Optional(folders.Entry) }, {}))
-	steps.now(results.list_all(folder.list, function(listed)
-		--: is(listed, results.Result(List(folders.Entry)))
-		if listed.is ~= "done" then return fail(listed) end
-		for _, entry in ipairs(listed.value) do if entry.name == name then return next_(entry) end end
-		next_(nil)
-	end))
+	steps.now(folder.find_one(name, function(found) if found.is == "done" then next_(found.value) else fail(found) end end))
 end
 --: is_function(entry_in, { results.Steps, folders.Folder, String, Function({ results.Trouble }, {}), Function({ Optional(folders.Entry) }, {}) }, {})
 
@@ -248,18 +243,28 @@ function M.keeping(options)
 	end
 	--: is_function(write, { keepings.Write, results.Told(keepings.Wrote) }, { Running })
 
+	local function listed_as(path, placed, now)
+		--: is(path, String); is(placed, folders.PlacedFile); is(now, Number)
+		local at, size, version = placed.file.changed_at_unix_seconds, placed.file.size_bytes, ""
+		if at and size and now - at > TOO_NEW_SECONDS then version = ("%.9f %.0f"):format(at, size) end
+		return { key = path, is_note = options.is_note(path), version = version, read = placed.file.read }
+	end
+	--: is_function(listed_as, { String, folders.PlacedFile, Number }, { keepings.Listed })
+
 	local can_follow = outer.follow_changes ~= nil
-	return { list = function(told)
+	return { find_one = function(path, told)
+		--: is(path, String); is(told, results.Told(Optional(keepings.Listed)))
+		local steps = results.steps()
+		if options.is_hidden(path) then return results.later(options.tools, told, results.done(nil)) end
+		file_at(steps, outer, path, told, function(placed) told(results.done(placed and listed_as(path, placed, options.unix_time()))) end)
+		return steps.running
+	end, list = function(told)
 		--: is(told, results.Told(List(keepings.Listed)))
 		local steps = results.steps()
 		look(steps, told, function(_, files)
 			local all, now = {}, options.unix_time()
 			--: is(all, List(keepings.Listed))
-			for path, placed in pairs(files) do
-				local at, size, version = placed.file.changed_at_unix_seconds, placed.file.size_bytes, ""
-				if at and size and now - at > TOO_NEW_SECONDS then version = ("%.9f %.0f"):format(at, size) end
-				all[#all + 1] = { key = path, is_note = options.is_note(path), version = version, read = placed.file.read }
-			end
+			for path, placed in pairs(files) do all[#all + 1] = listed_as(path, placed, now) end
 			told(results.done(all))
 		end)
 		return steps.running
@@ -272,7 +277,7 @@ function M.keeping(options)
 		end)
 		return steps.running
 	end or nil, follow = can_follow and function(tell, told)
-		--: is(tell, Function({}, {})); is(told, Function({ results.Trouble }, {}))
+		--: is(tell, Function({ Optional(String) }, {})); is(told, Function({ results.Trouble }, {}))
 		local followed, is_over, is_looking, is_again, steps = {}, false, false, false, results.steps()
 		--: is(followed, Map(String, Followed))
 		local function follow_all()
@@ -305,12 +310,22 @@ function M.keeping(options)
 					if follow and not followed[path] then
 						local is_first = true
 						local follower = { started = function()
-							if not is_first then tell() end
+							if not is_first then tell(nil) end
 							is_first = false
 						end, heard = function(name)
-							if options.is_hidden(paths.join(path, name)) then return end
-							tell()
-							follow_all()
+							local own, inner = paths.join(path, name), path == "" and outer or folder
+							if options.is_hidden(own) then return end
+							local function hear(entry, is_known)
+								--: is(entry, Optional(folders.Entry)); is(is_known, Boolean)
+								if is_over then return end
+								if is_known and not followed[own] and not (entry and entry.is == "folder") then return tell(own) end
+								-- With a folder, all that is in it comes or goes.
+								tell(nil)
+								follow_all()
+							end
+							--: is_function(hear, { Optional(folders.Entry), Boolean }, {})
+							if not inner or followed[own] then return hear(nil, false) end
+							steps.now(inner.find_one(name, function(found) if found.is == "done" then hear(found.value, true) else hear(nil, false) end end))
 						end, interrupted = function(why)
 							-- Another that can't be followed any more is one that is gone.
 							if path == "" then told(results.failed(why)) else follow_all() end

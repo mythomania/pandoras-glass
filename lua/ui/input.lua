@@ -11,6 +11,7 @@
 --     that, or { paths } of what it was put down on. True if the system has the pointer from here on. nil: nobody asks
 --   input:down(x, y, button, how) -> whether somebody opened a menu for the right button; input:move(x, y), input:up(x, y, button), input:cancel(), input:leave()
 --   input:keeps(e) -> whether what has the focus wants this key before anybody makes something of it (controls.Is)
+--   input:uses(e) -> whether it has a use of its own for it, so that it is for nobody around the content of the window
 --   input:wheel(x, y, dy, dx, ctrl) -> whether something scrolled; input:key(e) -> whether somebody took it
 --   input:hover(): after drawing, as another element may lie under the pointer now; -> whether one does
 --   input:field() -> the field that has the focus, and where its text starts on the screen; or nil
@@ -660,14 +661,18 @@ function Input:tab(back)
 	self.ui:set_focus(found[(at - 1) % #found + 1], true)
 end
 
--- Ctrl with C, X or V, and the older keys for the same.
+-- Ctrl with C, X or V, and the older keys for the same: whether it cuts, copies, pastes.
+local function common_of(e)
+	--: is(e, controls.Key)
+	local ctrl, shift, key = e.ctrl and not e.alt and not e.super, e.shift, e.key
+	return ctrl and key == "x" or shift and key == "delete", ctrl and (key == "c" or key == "insert"), ctrl and key == "v" or shift and key == "insert"
+end
+--: is_function(common_of, { controls.Key }, { Boolean, Boolean, Boolean })
+
 local function common_key(self, e)
 	--: is(self, Input)
 	--: is(e, controls.Key)
-	local ctrl, shift, key = e.ctrl and not e.alt and not e.super, e.shift, e.key
-	local cut = ctrl and key == "x" or shift and key == "delete"
-	local copy = ctrl and (key == "c" or key == "insert")
-	local paste = ctrl and key == "v" or shift and key == "insert"
+	local cut, copy, paste = common_of(e)
 	if not cut and not copy and not paste then return false end
 	local node = node_of(self, self.ui.hub.focus)
 	while node do
@@ -783,6 +788,15 @@ function Input:keeps(e)
 	return keeps ~= nil and keeps(e)
 end
 --: is_function(Input.keeps, { Input, controls.Key }, { Boolean })
+
+-- Whether what has the focus has a use of its own for this key, so that it isn't for whoever is around the window's content: it keeps it, or can copy or paste itself.
+function Input:uses(e)
+	--: is(e, controls.Key)
+	if self:keeps(e) then return true end
+	local is, cut, copy, paste = is_of(node_of(self, self.ui.hub.focus)), common_of(e)
+	return is ~= nil and ((cut or copy) and is.copy ~= nil or paste and is.paste ~= nil)
+end
+--: is_function(Input.uses, { Input, controls.Key }, { Boolean })
 
 function Input:key(e)
 	--: is(e, controls.Key)

@@ -1,18 +1,27 @@
--- The window's frames: one picture, which is drawn into, and a few
--- shared-memory buffers that the compositor reads. Each keeps
--- what changed in the picture since it was last written; when it is
--- presented, only those rows are.
+-- Pictures of a surface in shared memory (wayland.pictures), drawn by the
+-- graphics card if there is one now, and by the processor otherwise: one that is
+-- drawn into, and a few buffers that the compositor reads. Each buffer
+-- keeps what changed in the picture since it was last written; when it is
+-- shown, only those rows are.
 --
---   buffers(conn, shm, new, shared_memory, translucent, on_release) -> pool
+--   buffers(conn, shm, new, shared_memory, glyphs, card, translucent, on_release) -> a Pictures
 --     conn: wayland.connection; shm: its wl_shm; new: bind.memory
 --     shared_memory(size) -> as linux.descriptors' function of that name
+--     glyphs: text.glyphs. card: linux.card, or nil if only the processor draws
 --     translucent: whether what is behind shows where the picture isn't opaque
 --     on_release(): called when the compositor lets go of a buffer
 local libc = require("c.libc")
+local cards = require("linux.card")
 local descriptors = require("linux.descriptors")
+local frame = require("draw.frame")
+local images = require("text.glyphs")
+local lists = require("draw.list")
 local memory = require("bind.memory")
+local on_card = require("draw.on_card")
+local pictures = require("wayland.pictures")
 local raster = require("draw.raster")
 local region = require("draw.region")
+local scaled = require("draw.scaled")
 local wire = require("wayland.wire")
 
 local u32 = wire.u32
@@ -20,6 +29,8 @@ local u32 = wire.u32
 --: local Descriptor = libc.Descriptor
 --: local SharedMemory = descriptors.SharedMemory
 --: Connection = { new_id = Method({ Optional(Function({ Number, String }, {})), Optional(Map(Number, Boolean)) }, { Number }), adopt = Method({ Number, Function({ Number }, {}) }, {}), send = Method({ Number, Number, String, Optional(List(Descriptor)) }, {}), destroy = Method({ Number, Number }, {}) }
+-- The picture on the card. writer: of the process that has it
+--: OnCard = { card = cards.Card, writer = on_card.Cards, id = Number, w = Number, h = Number }
 -- stale: what changed in the picture since it was last written.
 --: Buffer = { id = Number, w = Number, h = Number, memory = SharedMemory, busy = Boolean, stale = List(region.Rect) }
 
@@ -28,8 +39,8 @@ Pool.__index = Pool
 
 -- One shown, one the compositor may still read, one to write.
 local MAX_BUFFERS = 3
+local SLICE = 4
 
--- Whether take would give a buffer.
 function Pool:available(w, h)
 	if #self.list < MAX_BUFFERS then return true end
 	for _, b in ipairs(self.list) do
@@ -66,9 +77,7 @@ function Pool:add(w, h)
 	return b
 end
 
--- A buffer of w x h pixels for the next frame, and the picture to draw it
--- into, a surface that holds the one last presented if that had the same
--- size; nil while the compositor has all buffers.
+-- A buffer of w x h pixels for the next frame, or nil while the compositor has all.
 function Pool:take(w, h)
 	local fitting = {}
 	for _, b in ipairs(self.list) do
@@ -85,42 +94,147 @@ function Pool:take(w, h)
 	end
 	if not pick and #self.list < MAX_BUFFERS then pick = self:add(w, h) end
 	if not pick then return nil end
-	local picture = self.picture
+	return pick
+end
+
+-- With the processor. Returns what of the picture is another one now.
+function Pool:draw_here(b, list, changed, scale)
+	--: is(b, Buffer)
+	--: is(list, lists.DisplayList)
+	--: is(changed, List(region.Rect))
+	local picture, w, h, rects = self.picture, b.w, b.h, changed
 	if not picture or picture.w ~= w or picture.h ~= h then
 		picture = raster.new(self.new, w, h)
 		self.picture = picture
+		rects = region.within({ { 0, 0, w, h } }, w, h)
 	end
-	return pick, picture
-end
-
--- Buffer b gets the picture, which changed in rects since the last, and is
--- the compositor's from now on.
-function Pool:present(b, rects)
-	--: is(b, Buffer)
-	--: is(rects, List(region.Rect))
+	if self.takes_time then self:forget_later(rects, w, h) end
+	picture.later = self.takes_time and self.later or nil
+	frame(picture, list, rects, scale, self.glyphs, self.translucent)
 	for _, other in ipairs(self.list) do region.add_all(other.stale, rects) end
-	local picture = self.picture
-	if not picture then return end
-	local bytes, row = picture.px:bytes(), b.w * 4
+	local bytes, row = picture.px:bytes(), w * 4
 	-- Whole rows: what is beside a rectangle is the same in both, and one write
 	-- of all rows takes less than one for each part of a row.
 	for _, r in ipairs(b.stale) do
 		if not b.memory:write(r[2] * row, bytes, r[2] * row, (r[4] - r[2]) * row) then error("cannot write shared memory", 0) end
 	end
-	b.stale, b.busy = {}, true
+	b.stale = {}
+	return rects
+end
+
+function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
+	--: is(card, cards.Card)
+	--: is(writer, on_card.Cards)
+	--: is(b, Buffer)
+	--: is(list, lists.DisplayList)
+	--: is(changed, List(region.Rect))
+	--: is(done, pictures.Done)
+	local w, h, rects, on = b.w, b.h, changed, self.on
+	if not on or on.writer ~= writer or on.w ~= w or on.h ~= h then
+		self:leave_card()
+		on = { card = card, writer = writer, id = card:new_id(), w = w, h = h }
+		--: is(on, OnCard)
+		self.on, self.picture, self.later, self.fresh = on, nil, {}, {}
+		writer:picture(on.id, w, h)
+		rects = region.within({ { 0, 0, w, h } }, w, h)
+	end
+	for _, r in ipairs(rects) do list:draw(writer:start(on.id, w, r[1], r[2], r[3], r[4]), 0, 0, scale, self.glyphs) end
+	for _, other in ipairs(self.list) do region.add_all(other.stale, rects) end
+	for _, r in ipairs(b.stale) do writer:read(on.id, 0, r[2], w, r[4] - r[2], r[2] * w * 4) end
+	b.stale = {}
+	card:send(b.memory.fd, function(is_done)
+		if self.is_closed then return end
+		if not is_done then
+			self:leave_card()
+			local all = region.within({ { 0, 0, w, h } }, w, h)
+			region.add_all(b.stale, all)
+			rects = self:draw_here(b, list, all, scale)
+		end
+		done(b.id, rects)
+	end)
+end
+
+-- What lies in what is drawn anew is asked for again if it's still needed.
+function Pool:forget_later(rects, w, h)
+	--: is(rects, List(region.Rect))
+	--: is(w, Number); is(h, Number)
+	local left = {}
+	--: is(left, List(scaled.Later))
+	for _, one in ipairs(self.later) do
+		local is_in = false
+		for _, r in ipairs(rects) do
+			is_in = is_in or math.max(0, one.x0) >= r[1] and math.max(0, one.y0) >= r[2] and math.min(w, one.x1) <= r[3] and math.min(h, one.y1) <= r[4]
+		end
+		if not is_in then left[#left + 1] = one end
+	end
+	self.later = left
+end
+
+function Pool:begin_later() self.takes_time = true end
+function Pool:has_later() return #self.later > 0 end
+
+function Pool:go_on(now_ms)
+	--: is(now_ms, Function({}, { Number }))
+	local stop = now_ms() + SLICE
+	while now_ms() < stop do
+		local one = table.remove(self.later, 1)
+		if not one then return end
+		one.make()
+		self.fresh[#self.fresh + 1] = { one.x0, one.y0, one.x1, one.y1 }
+	end
+end
+
+function Pool:is_made() return #self.later == 0 and #self.fresh > 0 end
+
+function Pool:leave_card()
+	local on = self.on
+	if not on then return end
+	self.on = nil
+	on.writer:let_go(on.id)
+	on.card:give_id(on.id)
+end
+
+function Pool:draw(list, changed, w, h, scale, done)
+	--: is(list, lists.DisplayList)
+	--: is(changed, List(region.Rect))
+	--: is(done, pictures.Done)
+	local b, card = self:take(w, h), self.card
+	if not b then error("the compositor has all buffers", 0) end
+	b.busy = true
+	local all = {}
+	--: is(all, List(region.Rect))
+	for _, r in ipairs(changed) do all[#all + 1] = r end
+	if #self.later == 0 then
+		for _, r in ipairs(self.fresh) do all[#all + 1] = r end
+		self.fresh = {}
+	end
+	local rects, writer = region.within(all, w, h), card and card:writer()
+	if card and writer then return self:draw_on_card(card, writer, b, list, rects, scale, done) end
+	self:leave_card()
+	done(b.id, self:draw_here(b, list, rects, scale))
 end
 
 function Pool:close()
 	for _, b in ipairs(self.list) do self:drop(b) end
-	self.list = {}
+	self.list, self.is_closed = {}, true
+	local on = self.on
+	self:leave_card()
+	-- So that it doesn't stay there until something else is drawn.
+	if on and on.card:writer() == on.writer then on.card:send(nil, function() end) end
 end
+--: extends(Pool, pictures.Pictures)
 
-return function(conn, shm, new, shared_memory, translucent, on_release)
+return function(conn, shm, new, shared_memory, glyphs, card, translucent, on_release)
+	--: is(card, Optional(cards.Card))
 	--: is(conn, Connection)
 	--: is(on_release, Function({}, {}))
 	--: is(new, memory.Memory)
+	--: is(glyphs, images.M)
 	--: is(translucent, Boolean)
 	--: is(shared_memory, Function({ Number }, { Optional(SharedMemory), Optional(String) }))
-	return setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, translucent = translucent, on_release = on_release,
-		list = {}, picture = nil }, Pool)
+	local pool = setmetatable({ conn = conn, shm = shm, new = new, shared_memory = shared_memory, glyphs = glyphs, card = card, translucent = translucent, on_release = on_release,
+		list = {}, picture = nil, on = nil, is_closed = false, takes_time = false, later = {}, fresh = {} }, Pool)
+	--: is(pool.later, List(scaled.Later))
+	--: is(pool.fresh, List(region.Rect))
+	return pool
 end

@@ -45,7 +45,7 @@ What a folder adds to that is names and places: it isn't needed to find anything
 
 ## Not going through everything
 
-**Built: the index, `lua/finding/indexed.lua`, and which conditions fit a thing, `lua/finding/conditions_by.lua`. Only designed: our own store on the same files.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
+**Built: the index, `lua/finding/indexed.lua`, which conditions fit a thing, `lua/finding/conditions_by.lua`, and our own store, which files what its things say in the same way, `lua/finding/by_value.lua`.** "asymptotics. 'just' go through a list": what is asked often may only get slower with what it finds. There are two questions with the same conditions: which things fit these, and which conditions fit this thing.
 
 ### Which things fit: one index for whatever can't search by itself
 
@@ -63,7 +63,7 @@ deleting its file, what is private stays with its source, and the time that a se
 | word, name, thing | where the words that were found are |
 | thing: its properties, with its texts folded | the other conditions, also with several words after each other; and taking it out again |
 
-Scripts without spaces have pairs of characters instead of words, as our store does for all of them now. So have words of more than 24 bytes, such as pictures written as text, as each would have all its endings. In those scripts a pair is about as rare as a word. In others "st" is in nearly every text, so a search for "store" goes through long lists.
+Scripts without spaces have pairs of characters instead of words. So have words of more than 24 bytes, such as pictures written as text, as each would have all its endings. In those scripts a pair is about as rare as a word. In others "st" is in nearly every text, so a search for "store" goes through long lists.
 
 **Finding.** The conditions that can lead are looked up a step at a time, all in turn. The first one whose list ends is the rarest, and leads. The others are checked with what is filed of each thing in that list, so nothing is read again. "any of" leads if each of
 them can. "not" never leads. If the lists of the words together are longer than that of all things, as with a single letter, all things are gone through instead. Each thing that fits is then fetched, and if it has changed since, it's filed again and looked at again. So nothing is told that doesn't fit.
@@ -85,12 +85,7 @@ texts. It goes on after a new start where it was. It works in pieces and in anot
 **What may be missing** has a time. Where nothing says what changes, such as a feed, an account or a folder on a server, the source is only asked every 15 minutes, a calendar more often. So each search there has a loss with `since_unix_seconds`: what is new or was changed since then may not be found. It's the same
 after a start until everything was compared, and while a server is away. `look_again` is what "Reload" does: it asks at once.
 
-**Is it the one of our store?** Parts of it: `c.rows`, the folding, the pairs, the helper, and a list of what isn't filed yet. Not the rest:
-- `lua/things/kept.lua` keeps who said what and how it was before. For things of others that would be a second past.
-- It has no values by name, only the order of a kind by a field that a list was sorted by.
-- `lua/things/found.lua` goes through all things of a kind for each new question. It marks them in as many bytes as there are things, and then walks the list. That is fast, but it grows with everything: 91 ms for 3,849 of a million (docs/store.md).
-
-So our store has the same mistake. It should find through the same files as this index once that is there, and keep its lists that stay right after a change.
+**Is it the one of our store?** The filing is (`lua/finding/by_value.lua`), in the store's own file. The rest isn't: `lua/things/kept.lua` keeps who said what and how it was before, which for things of others would be a second past, and `lua/things/found.lua` has sorted lists that stay right after a change.
 
 ### Which conditions fit: the other direction
 
@@ -125,7 +120,10 @@ It's in memory. Whoever keeps the conditions, such as our store, hands them over
 - **Only "not", or nothing at all** goes through everything, and mostly finds nearly everything. Sets of conditions like that are checked for each thing.
 - **Conditions at a start:** all are filed once, as they have to be read then anyway.
 - **One letter** is in most words, and finds most things. The first of them come at once.
-- **A notebook** still reads all its notes when it's opened, as links are only known once all are. While somebody follows it, which the index does, it isn't listed again for each thing that is asked for.
+- **A notebook** still reads all its notes when it's opened, as links are only known once all are. While somebody follows it, which the index does, only the notes that were changed are read again, in files and in our own store. Then the table of what there is gets copied, which grows with the number of notes, but reads none of them. If a name or a day is another one, all links are looked at again, as they can lead elsewhere. Notion and Joplin don't say here which note was changed, so theirs are listed again, and those with a new version read.
+- **A log in files** is read backwards from its end, page after page, so a search for something rare or long ago reads all that is newer. Lines are mostly in the order of time, so a time could be found by halving; that isn't built.
+- **TMSU** is asked by the first condition that names a tag or a property. If only words are given, the tags of all files that have some are read.
+- **A file of marks** is read again only if it's another one. Finding in it goes through all marks in memory.
 - **A feed** can only be asked for all, so finding in it asks once for each part of what is found.
 
 **On disk:** 1.7 times the texts, with 742 files of our own code and docs. The folded texts are most of it, as they are kept whole to check what stands next to each other. As numbers of words, which was the first plan, it would be about as large as the texts, estimated, but slower to check. In Chinese or Japanese it's
@@ -135,5 +133,7 @@ it's in the cache directory and in no backup.
 **Private:** whoever has the file can read nearly all of the texts, as the words are in it in their order. So only its user may read it, it's as private as the things themselves, and a log says nothing of what is in it. What is deleted is overwritten in it (`secure_delete` of SQLite, and that of its index of words),
 at once when the program itself deletes something (`take_out`), else once the index hears of it. What is on an encrypted or removable disk, or needs a password, isn't filed elsewhere unless the user wants it: without having been told that they do,
 `indexed.new` gives no index for such a place, nor for one of which nobody knows. `sys.place_of` says what a folder is on, for the kept looks of `media.md` as well, and a person can say that a disk stays (`sys.staying`). If a whole disk is encrypted and the index is on it as well, nothing leaves it. Passwords are never filed.
+If the person takes back that a disk stays here or that they want an index, whoever opened it calls `give_up`, which deletes the file. So that has to be kept with the index: which disk it's for.
+Where the program has a list of the disks that stay here, whoever opens an index gives it to `place_of` as well, and listens to it: a disk that is taken back is when `give_up` is due.
 
 **Up to the user:** which places are filed with the texts of their files. Until they say, only those that they have opened as a source (`read_text_if` in `lua/folders/finding.lua`).

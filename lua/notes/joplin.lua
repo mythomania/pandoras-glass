@@ -366,7 +366,7 @@ function M.open(options, told)
 		local props = { is = "object", fields = { title = file.name, filename = file.name } } --: is(props, json.Table)
 		return service.add_resource(connection, { body = { data = file.content, props = json.write(props) } }, outcomes.expect(true, heard, function(resource) heard(results.done(resource.id or "")) end))
 	end, is_heard_late = true, follow = function(tell, fail)
-		--: is(tell, Function({}, {})); is(fail, Function({ results.Trouble }, {}))
+		--: is(tell, Function({ Optional(String) }, {})); is(fail, Function({ results.Trouble }, {}))
 		local steps, last = results.steps(), nil
 		--: is(last, Optional(String))
 		local function look()

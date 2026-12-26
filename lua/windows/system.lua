@@ -2,7 +2,7 @@
 -- nothing else here gives any.
 --
 --   system(opts) -> sys, as linux.system describes both; opts: { c, hb, rows, tls, memory, root, app_id, name, log }; c: c.win; root: as lua/path.lua has paths
--- What isn't there yet: sound; pictures and films, which are only read by a process that is shut in (locked.process); a bus of programs (bus is nil) and screen
+-- What isn't there yet: sound; pictures, films and the colors of code, which are only read by a process that is shut in (locked.process); a bus of programs (bus is nil) and screen
 -- readers. What would do it says docs/windows.md.
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
@@ -22,6 +22,7 @@ local harfbuzz = require("text.harfbuzz")
 local indexes = require("finding.indexes")
 local inflate = require("inflate")
 local keepers = require("things.keepers")
+local languages = require("writing.languages")
 local memories = require("bind.memory")
 local net_http = require("net.http")
 local networks = require("windows.network")
@@ -84,6 +85,7 @@ return function(opts)
 	local start = companions.new({ c = c, memory = memory, turns = turns, root = opts.root, now_ms = now_ms, log = log })
 	local hb, unpacker = harfbuzz(opts.hb, memory), inflate(memory)
 	local images, outlines = png(memory, unpacker), outline(memory)
+	local images_of_glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES, memory)
 
 	-- https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid. Only settings go along to other computers.
 	local function own_path(which)
@@ -158,7 +160,7 @@ return function(opts)
 	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
 	local all = {}
 	--: is(all, Map(windows.Window, Function({}, {})))
-	local shown = { c = c, memory = memory, turns = turns, desk = desk, passing = passing_of, windows = all, now_ms = now_ms, log = log }
+	local shown = { c = c, memory = memory, turns = turns, desk = desk, passing = passing_of, glyphs = images_of_glyphs, windows = all, now_ms = now_ms, log = log }
 	--: is(shown, panes.System)
 	local function open_window(o, where)
 		--: is(o, windows.Options)
@@ -197,7 +199,7 @@ return function(opts)
 		unix_time = unix_time,
 		memory = memory,
 		fonts = fonts({ hb = hb, files = { open = open_font }, locale = files.about(c.WIN_LANGUAGE) or "C", system = fonts_of_system }),
-		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES, memory),
+		glyphs = images_of_glyphs,
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,
@@ -214,6 +216,8 @@ return function(opts)
 		end,
 		sound = output,
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = function() return nil, NOT_YET end, now_ms = now_ms }),
+		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/windows-x86_64/languages"),
+		colorer = function(_) return { open = function(_, _, _) return nil end } end,
 		open_picture = picture.open,
 		read_picture = picture.read,
 		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),

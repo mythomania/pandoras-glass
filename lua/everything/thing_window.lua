@@ -31,11 +31,13 @@ local json = require("web.json")
 local keeping = require("ui.kept")
 local kept_json = require("ui.kept_json")
 local everything_looks = require("everything.look")
+local lists = require("draw.list")
 local markings = require("ui.marking")
 local nears = require("ui.near")
 local palettes = require("ui.palette")
 local pendings = require("actions.pending")
 local popups = require("window.popup")
+local raster = require("draw.raster")
 local reaching = require("everything.reach")
 local results = require("results")
 local selections = require("window.selections")
@@ -60,7 +62,7 @@ local M = {}
 --: Asked = { from = Own, got = Function({ Optional(Json) }, {}) }
 --: Own = { id = Number, thing = Thing, moved = Function({ String, String }, {}), renamed = Function({ String, String }, {}), looked = Function({}, {}), come_forward = Function({}, {}), out = Function({}, { Json }), view = Function({}, { Optional(Json) }), close = Function({}, {}), say = Function({ String }, {}), did = doing.Done, actions = Function({}, { List(palettes.Item) }), folder = Function({}, { Optional(Thing) }) }
 --: Program = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, hands = Map(String, String), follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
---:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), small_again = Function({ List(Thing) }, {}), usage = usages.Usage, slots = slots.Slots, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
+--:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), small_again = Function({ List(Thing) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), usage = usages.Usage, slots = slots.Slots, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
 --:   open = Function({ Thing }, {}), find = Function({ Optional(Own) }, {}), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}), came_forward = Function({ Own }, {}) }
 
 -- Something that somebody is asked to type.
@@ -503,8 +505,9 @@ function M.open(program, first, saved, told)
 		-- What is just being done with a tool isn't a step yet.
 		local function put_away()
 			if not editing then return end
-			editing.give_up()
-			edit(false)
+			local tool = editing
+			tool.give_up()
+			if not tool.stays then edit(false) end
 		end
 		if step_of(false) then add("undo", now(function()
 			put_away()
@@ -568,7 +571,8 @@ function M.open(program, first, saved, told)
 	local function label_of(id)
 		--: is(id, String)
 		local person = people[id]
-		local label = person and person.label or id
+		local own_label = view and view.label
+		local label = own_label and own_label(id) or person and person.label or id
 		-- What is taken back has to be seen before it is.
 		local what = id == "undo" and step_of(false) or id == "redo" and step_of(true) or id == "give_up_step" and failed and "“" .. failed.text .. "”" or nil
 		return what and label .. " " .. what or label
@@ -827,7 +831,7 @@ function M.open(program, first, saved, told)
 			--: is(root, Function({ String }, { elements.Element }))
 			--: is(place, nears.Place)
 			--: is(pointer, Optional(nears.Pointer))
-			local near, why = nears.open({ win = win, person = person, glyphs = given.glyphs, now_ms = given.now_ms, kept = beside_kept:under("near " .. tostring(root)), root = root, place = place, cursor = given.cursor, pointer = pointer })
+			local near, why = nears.open({ win = win, person = person, now_ms = given.now_ms, kept = beside_kept:under("near " .. tostring(root)), root = root, place = place, cursor = given.cursor, pointer = pointer })
 			if why and why ~= "what it belongs to isn't shown yet" then program.log(why) end
 			return near
 		end
@@ -868,8 +872,12 @@ function M.open(program, first, saved, told)
 			had_edges = has_edges
 			if is_new then
 				taken = wants_taken
-				local picture = win:picture()
-				if not where then places = nil elseif where.rects then places = where.rects() else places = picture and filled(picture, picture.w / math.max(1, w), MOST_PLACES) end
+				if not where then places = nil
+				elseif where.rects then places = where.rects()
+				else
+					local list = given.list()
+					places = list and filled(program.picture_of(list, win.w, win.h, win.scale), win.scale, MOST_PLACES)
+				end
 			end
 			local rects = nil --: is(rects, Optional(List(popups.Rect)))
 			if places then
@@ -908,6 +916,7 @@ function M.open(program, first, saved, told)
 				if not near:key(key) and name then press("thing", name, true, event) end
 				return true
 			end
+			if not given.input:field() and given.input:uses(key) then return false end
 			-- Who types wants to see what is typed.
 			if key.text and not key.ctrl then stands:hide() end
 			return name ~= nil and press("thing", name, given.input:field() ~= nil, event)
@@ -1214,7 +1223,7 @@ function M.open(program, first, saved, told)
 			end)
 		end
 		--: is_function(read_again, { results.Told(String) }, {})
-		by.open({ thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save,
+		by.open({ thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = program.person, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = edit, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, replace = function(bytes, hear)
 				local at = exact_at
 				if not at then return hear(results.failed("It wasn't read.")) end

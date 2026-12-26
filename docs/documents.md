@@ -11,7 +11,7 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 | `tables.table`: Table, Tables | rows and columns | CSV, SQLite, xlsx |
 
 Ordinary functions that work with any of them: `documents.comparing` (two versions), `documents.joining` (two texts that came from the same one), `documents.searching` (what is written in any file, for finding it: docs/finding.md), `writing.in_documents` (mistakes in a document),
-`tables.find_rows`, `tables.group` and `tables.sort`.
+`tables.list_rows`, `tables.group` and `tables.sort`.
 
 ## Documents
 
@@ -53,17 +53,140 @@ or a quote, rare names of signs in HTML, titles of links over several lines, HTM
 
 ## Tables
 
-A database isn't a value: it's too large, and others write to it. So a Row has `change` and `remove` itself, like a File. Rows come in parts. A row that somebody else has
-changed since isn't changed. Only the fields that are others are written: a CSV file keeps how it's quoted, a spreadsheet its looks.
+A database isn't a value: it's too large, and others write to it. So a Table is only asked for the rows that somebody wants to see, and `Tables.change` writes all changes at once, with what each cell was before. A row that somebody else has
+changed since isn't changed, and then nothing is. Only the fields that are others are written: a CSV file keeps how it's quoted, a spreadsheet its looks.
 
-`table.find_rows` is there where the program behind it can look for rows itself. `tables.find_rows` works for every table, uses that, and otherwise looks at all rows. That both mean the
-same is why the interface says how values are ordered: nothing, false, true, numbers, moments, texts by their bytes, bytes.
+Conditions are those of finding (`finding.property`), and each column is a property. That a source and all others mean the same by them is why the interface says how values are ordered: nothing, false, true, numbers, moments, texts by their bytes, bytes.
 
 What a table can hold is told in `kinds`: CSV has only texts, SQLite has numbers of 64 bits that a Number can't hold, a spreadsheet has moments and formulas. A value that a table can't
 hold fails, also where a column of SQLite would silently make another one of it. Nothing here calculates: when a cell of a spreadsheet changes, the results of
 all formulas are gone until a program has calculated them again.
 
 A row of a spreadsheet can't be removed: whatever speaks of the rows below it would have to change with it.
+
+## Seeing, moving through and changing tables
+
+Built: the interface and what is behind it; the control in a window for looking, moving, choosing, sorting, filtering, finding and copying text; the looks of sheets; the small look. Not yet: `tables/changed.lua`, typing, pasting and saving; the cells for screen readers, who only get the active one; HTML when copying; the page. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
+
+### Asking for the rows that are in sight
+
+- **A place is a row, not a number:** the first or last ones, those before, after or from a row, or about a part of the whole, for the scroll bar. SQLite: "OFFSET requires time proportional to the offset value" ([R](https://sqlite.org/rowvalue.html)); it
+  advises to remember the last row that was seen. The views here hold on to an item anyway. How many rows there are is a question of its own, and nothing waits for it.
+- **An order that the source can't walk,** as there's no index for it, and conditions are answered once, and the keys of the rows are kept as long as the Table is. Then each part is as quick as the first. For a million rows in SQLite: 260 ms once, instead of
+  56 ms for each part. [T]
+- **A column has an `id`:** its name, or with its letter if the name is empty or there twice. That is the property's name in a condition.
+- **Nothing in it needs the same computer:** one question for what is in sight and a screen on each side, and one answer. While it's under way, cells are empty and one can go on moving; answers for what is out of sight again are dropped.
+
+| | the end | sorting and filtering |
+|---|---|---|
+| **SQLite** | without reading what is between: the last 200 by key take 2 ms, most of which is starting the program, and by `OFFSET` 11 [T] | in SQL. A text that isn't ASCII is folded otherwise here than there, so SQL gives such rows as candidates, and `property.fits` decides. The answer is the same as everywhere |
+| **CSV** | needs one pass over the file: whether a line end is one depends on all quotation marks before it. The first rows are there at once, the pass goes on beside it (58 MB: 0.5 s in plain Lua [T]), and leaves where each 64th row begins. The file needn't fit into memory | by going through it once, in slices (`tables/walked.lua`) |
+| **xlsx** | needs one unpacking of that sheet, as deflate only goes forward; not of the others | the same |
+
+A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't read further, and says so. A Table shows the file as it was when it was opened.
+
+### Changing: beside the table, until Ctrl+S
+
+**What was changed lies over the table** (`tables/changed.lua`, for every Table): which cells, new rows, removed rows. It's what "Edit" writes to, each action is one step of undo, also a pasted area, and it's kept over a new start as texts are. No impl knows
+of it. On Ctrl+S all of it goes in one call:
+
+```lua
+-- For each table by its name: changed rows with what they were and are, new rows with the row that they come before, removed rows.
+Tables.what_is_lost(changes, told)   -- a list of losses, without writing anything
+Tables.change(changes, told)         -- all or nothing; tells how rows are called now, if they are called otherwise
+```
+
+- **If somebody else has changed the file or the database,** the rows that are still as they were seen don't mind. For those that aren't, nothing at all is written, both values are shown, and one chooses.
+- **A database: the same.** All changes of all its tables are one transaction on Ctrl+S. Until then nothing is locked and nobody else sees anything of it. DB Browser for SQLite works that way for the person, too, but inside an open transaction
+  ([R](https://github.com/sqlitebrowser/sqlitebrowser/wiki/Transactions)), which keeps other programs from writing [M]. Undo after Ctrl+S makes the opposite change, which again waits for Ctrl+S.
+- **What a cell can't hold is refused while typing,** with the reason beside it: a formula that other cells share, a calculated column, a value of another kind. What a database refuses by itself, such as a number that is there already, is only known on Ctrl+S.
+- **Rows of a sheet can't be removed or put in between,** as formulas would have to change with them; they can be emptied, and new ones go to the end. CSV and SQLite can.
+
+**Formulas.** The last result is shown, and its source in the cell while that is edited. After a change, all results of the workbook are marked as perhaps old: which ones depend on it isn't known without calculating.
+In the file they have to go. If they stay beside the request to calculate all again (`fullCalcOnLoad`), LibreOffice 26.8 shows the old ones as if they were right; without them it calculates. [T] So `xlsx` stays as it is there, and from the first change on
+it's said under the name: "Saving removes 214 results until Excel or LibreOffice has opened the file". A formula without a result is shown as its source, pale.
+
+### What a value is
+
+- **Nothing is made into something else silently.** Excel turned names of genes into dates, and got settings against it in 2023 ([R](https://www.theregister.com/2023/10/23/excel_date_format_feature/)).
+- **In a CSV all is text and stays so.** For sorting, filtering and which edge it stands at, a column *reads as* numbers or dates if all of its first 1,000 values do. The name of the column shows it, one can change it, and the file never knows. "007" makes a
+  column of texts, and so does "1/2/2024", as nobody can tell whether that's January. What doesn't read as a number then comes after all that do. VisiData has the person say it for each column ([R](https://www.visidata.org/man/)); here that is only for when the guess is wrong.
+- **What is typed** is what the cell was before, if it can be read as that. In an empty one it's a number only if the number would be written just like that, a date only as 2024-01-31, a formula after "=", and a text after "'" in any case.
+- **Nothing and an empty text** look different in a database. Delete makes nothing.
+
+### The control
+
+`lua/ui/grid.lua` has what is active and chosen, the keys, widths and what stays in sight, and asks for rows. It knows neither files nor fonts, so a page runs the same code. `lua/ui/grid_shown.lua` draws it in a window and has the pointer. `ui.things` gets it as the way a `table` is described; what now
+chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one table, also for a folder, tasks and songs. A cell can have a thing in it, such as a picture.
+
+- **Drawing.** In a window, the cells in sight are one drawing, and only what is typed into or has a thing in it is an element. Glide had an element for each: "Once you need to load/unload hundreds of DOM elements per frame nothing can save you"
+  ([R](https://github.com/glideapps/glide-data-grid)). In a page it's a `table` with the rows and columns around what is in sight.
+- **Scrolling** holds on to a row and a column. All rows have one height, a line of text. The thumb goes by the part of the whole that the source says. A browser can't show an element higher than about 33 million pixels, and those who recalculated the scroll
+  position beyond that write "it will never feel natural" ([R](https://deephaven.io/blog/2022/01/24/displaying-a-quadrillion-rows/)). So a page of more than 500,000 rows has a bar of ours. *Not tried.*
+- **Too long for its cell:** it goes on over empty cells beside it, as titles in sheets rely on that; else it's cut, and the active cell shows all of it.
+- **Widths** are those that the file says, or by the names and the first rows read, up to 40 letters. A column gets wider if what comes needs it, as a number that is cut is another number, and never narrower by itself. By hand at the edge of a column's name; a double click fits it to what is in sight. They belong to the window, not to the file.
+- **Staying in sight:** the names of the columns, and what the sheet says. "Keep in sight" does it for all above and before the active cell. If that takes more than half of the window, it scrolls along.
+- **Chosen** are areas, each from one row and column to another, so a million rows are as quick as one. Sorting or filtering leaves only the active cell chosen, as the same area would have other rows in it.
+- **A changed cell stays where it is,** also if it would now be elsewhere in the order or not fit the filter, until one asks again.
+- **Sorting and filtering** are actions on a column: up, down, "only rows with this value", "only rows where…", which asks for a text, numbers or dates from and to. The conditions stand above the names, each can be taken out. Ctrl+F goes from one find to the
+  next and leaves nothing out; it asks the source the same way.
+
+**Keys.** Where ARIA's [grid](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) and spreadsheets agree, that; where they don't, ARIA:
+
+| key | |
+|---|---|
+| arrows, Page Up and Down, Ctrl+Home, Ctrl+End; Shift with them; Shift+Space, Ctrl+Space, Ctrl+A | both the same: moving, choosing on, the row, the column, all |
+| Home, End | the ends of the row (ARIA). In Excel, End waits for an arrow |
+| Ctrl+arrows | to the last cell before an empty one (spreadsheets; ARIA has nothing) |
+| Enter, F2, or just typing, while edited | types into the cell |
+| while typing: Enter, Tab, with Shift back; Escape; Alt+Enter | done and one further down or on; as it was; a new line |
+| Tab otherwise | leaves the table (ARIA). In spreadsheets it goes one cell on |
+| Delete | empties, while edited |
+| Ctrl+Page Up, Page Down | the table before, the next one (spreadsheets) |
+
+Ctrl+Space and Enter are taken in `everything.shipped`, for finding and "Done editing". A table needs them first.
+
+**Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
+chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells.
+
+**Screen readers** get it as the table that lists are for Orca already, with each cell's column, row, value, whether it's a formula, chosen, or can't be changed. Cells aren't made for that. If nobody knows yet how many rows there are, it says that (`aria-rowcount="-1"`).
+
+### Between the tables of a file
+
+**A workbook or a database is a thing that has tables in it, as a folder has files.** So each table is a thing: it has a name and a window, can be found, copied and opened beside another, and there's nothing new to learn and no room taken by tabs.
+
+- **The list** is a table itself (`tables/listed.lua`), whose rows are the names; Enter opens one.
+- **Opening the file** shows the sheet that was open when it was saved, as the file says so. A database doesn't, so it shows its tables, each by its small look; with only one, that one. VisiData begins with the list, too ([R](https://www.visidata.org/man/)).
+- **From one to the next:** Ctrl+Page Down; or the finder, where the tables of the file one is in come first; or up to the list. The name of the window says both: "Budget › Costs".
+
+### What a sheet says of its look
+
+Shown: formats of numbers (digits, thousands, percent, currencies, dates, negative ones), colors of the ground and the letters, bold, slanted, the edge it stands at, merged cells, widths, hidden rows and columns (as a line where they are; they can be shown), what stays in sight.
+A dark look keeps a cell's own color and picks letters that can be read on it.
+
+**Left out,** and said by the window if the file has it: colors by conditions, as these are often formulas; charts, pictures, notes and links; lists to choose from; borders, fonts, sizes, heights of rows; groups that fold; fractions as such. They stay in the
+file untouched. Also not there: adding, removing and moving columns, joining tables, sums by group in the window.
+
+### Small, in a folder
+
+The first rows and columns in letters that can be read, about 6 by 3, and not a picture of the whole made small. CSV: the first MB, by which it is also guessed what the columns read as. SQLite: the first rows of its first table. xlsx: the list of the archive at its end, the workbook, the looks, and of the sheet and the texts only as
+much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_shown`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. For that `Way.small` needs to read a part of the file; now it only has the beginning or all of it.
+
+### In which order
+
+1. The interface, the three impls, `tables/changed.lua`, conditions and order. 2. The control in a window: looking, moving, choosing, copying, widths; the small look. 3. Editing, pasting, saving, undo. 4. Looks of sheets. 5. Screen readers. 6. The page.
+
+### What depends on the user
+
+It would do what stands first.
+
+1. **Changes in a database** wait for Ctrl+S like those in a file. Or is each one written as soon as one leaves the row, and undo takes it back there?
+2. **A workbook opens** at its sheet, and a database with its list of tables. Or both with the list?
+3. **Enter on a cell** begins typing once one edits, and does nothing while one only looks. Or does it go one down, as in Excel?
+4. **After saving, results of formulas are missing** until Excel or LibreOffice has opened the file. Or should LibreOffice, if it's there, calculate a copy by itself, whose results are then shown and written? That starts another program with the file at each save.
+5. **A CSV column that looks like numbers** is sorted as numbers, and a first row that looks like names becomes the names of the columns. Or is all text until they say otherwise?
+
+How it looks is best settled on the first version.
 
 ## Help while writing
 
@@ -76,9 +199,160 @@ A Helper is told the text, as it need not be in a file yet. What it finds in oth
 which version it means once it has seen two. For each changed text whose problems are asked for, another harper-ls is started then, which only ever sees that version: a process each time, but no guess. An answer to a question is
 only told if no text that it is about has changed since. That of Lua says nothing if nothing is wrong. Nobody knows then, so `list_problems` tells "not now".
 
+## Data files, and settings
+
+**JSON is built** (also with comments, and with one value on each line), up to 4 MB; YAML, TOML and all else here is designed. What differs from the design is said at the first step below. CSV is a table, and any of them as text is the text control. **[T]** tried here, on a Ryzen 9 9900X while other work ran; **[R]** read in the
+source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
+
+That settings are data with a description of what is allowed, and so need no editor of their own, is an LLM's conclusion. The user hasn't confirmed it.
+
+### What one sees and does
+
+**A data file opens as what is in it:** a line for each entry, its name on the left and its value on the right, further in for each level. Lists and records open and close; a closed one shows how it begins and how many are in it. Comments stand
+where they are in the file, pale. A list of records is a table (`ui/grid.lua`). "Show as text" and "Show as structure" (Ctrl+T) change to the other in the same window, at the same entry. Both can also be open side by side.
+
+**While it's edited** ("Edit", as everywhere), each value is changed in its place, by what it is: yes or no by a press, one of several by picking, a number, a text or a color by typing. What is typed stays the kind that it was, if it can be read
+as that; "Make the value a text" and "a number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as JSON, YAML or TOML and written as this file writes it.
+
+| key | |
+|---|---|
+| Up, Down, Home, End, Right, Left | as in ARIA's [treegrid](https://www.w3.org/WAI/ARIA/apg/patterns/treegrid/): to the next, the ends, open, close or to the one that it's in |
+| F2, Enter; Escape | type into the value, done; as it was |
+| Alt+Up, Alt+Down | moves the entry |
+| Insert | adds one: its name, Enter, its value. Into what is open or empty, else behind where one is |
+| F8 | the next mistake |
+| Ctrl+E, Escape | done editing |
+| Delete; Ctrl+C, X, V; Ctrl+F; Ctrl+Z; Ctrl+S | as everywhere |
+
+F2, Enter, Delete and copying are the tree's as long as it has the keys, and not the window's: Delete would otherwise put the file in the trash (`Input:uses`). While it's only looked at, they say so. Where one is, `services.web.ports[0]`, stands above and can be copied. A screen reader hears name, value, kind, level, which of how many, what is
+wrong and the explanation.
+
+**With a description,** what isn't set is there as well, pale, with what holds then; typing into it sets it. An explanation shows at the entry one is on. What is wrong or missing is marked at its place, and "Next problem" goes there.
+
+**Changing many:** "All like this one" at a value makes a path with a star, `services.*.image`. Conditions narrow it, such as `replicas` from 3 on. Then what to do: set, add beside, rename, replace a part of the text, remove. A list shows each place
+with what is there and what will be there; each can be left out. It's the same form and the same view as for all edits that aren't made yet, such as renaming in many files; who works on the text control designs it. Doing it is one step of undo. Conditions are those of finding (`finding.property`), each entry being a property by its path from the item, so there's no second way to look for
+things. Typed, it's written as JSONPath (RFC 9535), as far as that says the same.
+
+### What is kept, and how
+
+**The text is the only truth.** The structure is read from it, and what is done in the structure becomes an edit of the text, with several parts if need be (`text.edit`). So one undo, one Ctrl+S, what is kept over a new start, and what happens if
+somebody else has changed the file come from the text, and nothing here writes a file. It's also why all that isn't changed stays byte by byte: nothing ever writes the whole file from values.
+
+**A language** (`lua/data/json.lua`, `yaml.lua`, `toml.lua`) knows how it's written, and nothing else does:
+
+```lua
+-- Entry: name, kind, where it, its name and its value are, its comments, how many are in it. A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 are compared by their digits.
+list(at, from, count)        -- some of the entries in the one at this place
+around(byte)                 -- the path to what is there
+problems(from, to)           -- what can't be read, at its place
+write(changes)               -- the parts of an edit, and what is lost by it; or nil and why
+```
+
+- **A new or changed value is written as its neighbors are:** quotes, spaces, one line or several, a comma after the last. If there are none, as the rest of the file.
+- **The result is read again before it counts,** and has to say what was meant and leave all else as it was (as `documents.source` does). If it doesn't, nothing is done, and the reason is said.
+- **What can't be kept is said by the action, before:** "Remove `port` and the comment behind it". A value that stands for another (`*name`) asks: change it for all three that use it, or only here, which writes it out. TOML has no null: it's refused where
+  it's typed or pasted.
+- **YAML is read as 1.2,** so `no` is a text. Readers of 1.1 take it for false and `22:22` for 1342 ([R](https://ruuda.nl/2023/the-yaml-document-from-hell)), and a file doesn't say who will read it. So a new text that either would take for something else
+  gets quotes, and one that is there already is marked as a doubt.
+- **A mistake** takes only the entry that it's in, which shows its source and can be typed right there. All else can be used. A bracket or a quote that is missing can reach to the end of the file; then it's shown at the one that was never closed.
+
+**One reader of YAML instead of three.** `net/yaml.lua` gives values without places, and makes 1 of `1.0` and 1.2345678901234567e+19 of `12345678901234567890` [T]. `kernel/yaml.lua` joins the lines of a text after `|` into one, and of a key that is
+there twice it takes the second [T]. `notes/front.lua` looks for lines by itself. The new one knows places and sources; it gives the first two their values and the third its places. `web/json.lua` stays: it's for what comes from strangers, and refuses on
+purpose.
+
+### Large files
+
+What is in sight is read, and what was changed. For that, the tree of pieces that the text is going to have also keeps what each piece means for the structure, for each state that it can begin in, such as within a text: how it changes the depth, the
+lowest depth in it, and how many commas are there. The branches add that up, so "item 40,000", "what is around this place" and "where does this end" go down the tree. In YAML the depth is how far in a line begins.
+
+| JSON in pieces of 1 KB, plain Lua [T] | 2.2 MB | 57 MB, 500,000 records |
+|---|---|---|
+| read for the first time | 31 ms | 0.75 s, to be done in slices |
+| put right after a change in one piece | 14 µs | 14 µs |
+| memory besides the text | 0.4 MB | 6 MB |
+
+Only adding up and counting were tried, and only for JSON. What does grow with the file: the first reading; a quote or `|` that is opened and not closed, as it changes what all that follows means; problems and conditions in all of it, which are looked
+for in slices, beginning with what is in sight. TOML's `[a.b]` can come in any order, so its headers are kept by their path; YAML's names for values, too. Until the text has its tree, all of it is read again after each change, up to the 4 MB that are
+the limit for texts now.
+
+### What is allowed
+
+One form for all, `net.types`, which `net/schema.lua` already makes of JSON Schema, with explanations and defaults. Our own types come from the annotations (`web/described.lua`). These have neither limits nor explanations nor defaults: the first two are said
+beside the type, and the default is what ships.
+
+- **Where a description is from,** the first that there is: what the person said for this file; what the file names itself (`$schema`; `# yaml-language-server: $schema=`, [R](https://github.com/redhat-developer/yaml-language-server); `#:schema` in TOML [M]).
+  Without one, the fields and values that the other items of a list have are offered, and nothing is called wrong.
+- **From the network only when the person says so:** "This file is described at example.org. Get it?" It's kept then, and not asked for again by itself.
+- **What isn't understood of a description is said.** Now `net/schema.lua` passes over `if`, `not`, `multipleOf`, `uniqueItems` and others without a word, and sorts the fields by name. It has to know them or tell them, and keep the order.
+- **It's a Helper** (`writing.helper`: problems, completing, explaining), so the text control has all of it, too, with the same words.
+
+### Settings
+
+**The program's own** are `look.json` with a description. "Change the look" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
+
+- **Tried at once, and not written:** as long as something is in the text that isn't in the file, the program goes by the text. A value that isn't allowed is marked, and what held before stays for that one; the rest holds. Today one unknown name makes the
+  whole file count for nothing.
+- **Written once,** on Ctrl+S. Actions such as "More see-through" change the same text by path. Today each writes the file, anew from its values, so a person's own order and lines are gone.
+- **What somebody else writes meanwhile isn't lost:** both sets of changes are joined by path. Only where both changed the same setting, both values are shown and one is chosen. It's the same for any data file; for other texts, `documents.joining` can do it by words and lines.
+- **If the file can't be written,** it says so before one begins, and where the file comes from. What is tried holds anyway, and "Copy what is changed" gives the lines to put in. A link that leads to a file that can be written is written there; today every link is
+  refused.
+
+**Of other programs** (`settings.setting`: git, GSettings, sysctl) it's the same structure over another source: names and values, what is allowed, and for each where it comes from, what counts more, and when it takes effect. They can't be tried without
+writing them, as only their program can apply them. So changes wait for Ctrl+S, which shows what will be set where. Many settings of programs are just data files, and need nothing but a description. What NixOS, Ansible and OpenTofu make real
+(`declared`) stays a plan to look at first; a file in Nix is a program, and is seen as text.
+
+### What others do, and what is said of them
+
+| | what is good, and what is said | ours |
+|---|---|---|
+| jless | moves through JSON and YAML; a "command-line JSON viewer" ([R](https://github.com/PaulJuliusMartinez/jless)) | also changes it. *Not better:* theirs runs in any terminal |
+| fx | JavaScript over the data. Editing in place was asked for ([R](https://github.com/antonmedv/fx/issues/329)). YAML goes through values, so very large numbers became texts ([R](https://github.com/antonmedv/fx/issues/469)) | changes the file, and never a number that wasn't touched. *Not better:* theirs can calculate anything |
+| Dadroit | "2GB per second file read", and as much memory as the file is large ([R](https://dadroit.com/)); the page speaks of no editing | the index is a tenth of the file, and it edits. *Not better:* the first reading is about 25 times slower than what they say |
+| VS Code, settings | search, explanations, "modified", applied at once. Some can "only be edited in `settings.json`" ([R](https://code.visualstudio.com/docs/configure/settings)); names within such values aren't searched ([R](https://github.com/microsoft/vscode/issues/45363)) | nothing has to be done in the text, however deep. *Not better:* its extensions describe their settings there |
+| VS Code, JSON | completes from descriptions, fetched by itself from trusted sites; outline and folds end at 5,000 ([R](https://github.com/microsoft/vscode/blob/main/extensions/json-language-features/package.json)); "limited support" for the two newest drafts ([R](https://code.visualstudio.com/docs/languages/json)) | no such end, and asks before fetching. *Not better:* it knows many files by their names; see the questions |
+| Taplo | completes and formats TOML. Its author left it, and calls finding what a description says of a place "quite buggy" ([R](https://github.com/tamasfe/taplo/issues/715)). Tombi's author says that it deletes parts of an unfinished file when formatting ([R](https://tombi-toml.github.io/tombi/main/docs/reference/difference-taplo/)) | an unfinished file loses nothing. *Not better:* ours doesn't format a file |
+| yq | one language for many formats. Keeps comments and spaces "as much as possible, but it does not handle all scenarios" ([R](https://github.com/mikefarah/yq)) | keeps all bytes that weren't meant. *Not better:* in scripts |
+| ruamel.yaml | keeps comments and order; "individual indentation of lines is not preserved", and removing keys can lose comments ([R](https://yaml.dev/doc/ruamel.yaml/overview/)) | both are kept, and what is lost is said before |
+| CUE, Dhall | in CUE a type is a value, so limits, defaults and data come together in any order ([R](https://cuelang.org/docs/concept/the-logic-of-cue/)); what Dhall accepts never fails and always ends ([R](https://docs.dhall-lang.org/discussions/Safety-guarantees.html)) | *not better:* they can say more than JSON Schema. Taken from CUE: of two defaults that differ, none is picked. Their files are programs, and are seen as text |
+| tables for JSON, such as svelte-jsoneditor | a column for each field, also of inner records; as text, more than 10 MB is only shown after asking ([R](https://github.com/josdejong/svelte-jsoneditor)) | the text stays as it was written; there it's written anew [M]. *Not better:* inner fields don't get columns at first |
+| structure editors | never became usual. Users "tend to expect or benefit from a text-like editing experience" ([Beckmann et al. 2023](https://doi.org/10.1145/3544548.3580785), only a summary was read) | the text is always there, a file may be broken, and nothing can be done only in the structure |
+
+### In a page on a phone
+
+The page gets the entries in sight and a screen more, and sends changes by path; the text, the description and the undo are on the computer. A change shows at once, and is taken back with the reason if it's refused. Where it's narrow, the value stands below
+its name. *Not tried.*
+
+### In which order
+
+1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `everything/ways/data.lua`, and `everything/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
+   3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Where it's more than half a megabyte, mistakes are only looked for when asked (0.5 s for 2.6 MB), else after each change. Comments
+   are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. *Missing:* which view comes first is the structure, and what was chosen is kept with the window; the setting for all, a type or a function of the file's size isn't there yet.
+2. **The look as settings:** its description, trying, writing once, joining, the file that can't be written.
+3. **YAML and TOML,** and the three readers become one.
+4. **Descriptions** for any file, in structure and text. **Lists as tables,** once the grid edits.
+5. **Changing many.** Then **large files,** with the tree of the text. Then **settings of other programs.** Then **the page.**
+
+**Agreed with those who work beside this.** *Tables:* the grid is handed what it writes to, so that a list in JSON, and a CSV that is open as text, become edits of that text; `tables.table` gets values for "not there" and for a list or record in a cell.
+*The text control:* several can follow a text (`on:follow`, on the branch `code`), its pieces take measures from others, the Helper's `change` takes edits, and the colors of YAML and TOML come from these readers. *The program:* it gets showing a thing by another Way,
+and one open text for each file; the part for step 1 is taken out of `ways/text.lua` here.
+
+### What depends on the user
+
+It would do what stands first. Only 1 to 3 matter before the second step is done.
+
+1. **When is `look.json` written?** Only on Ctrl+S, as every other file; until then what was changed holds, also after a new start, and it's said that it isn't in the file. Or by itself once the settings are closed, and for an action like "More see-through"
+   when the program ends?
+2. **From what size on does a data file open as text?** It opens as structure, which they agreed to, "or depends on size". Now it never opens as text by itself.
+3. **Is their `look.json` made by Home Manager?** Then the lines to put in could be Nix as well. JSON until they say.
+4. **May SchemaStore's list ship with the program?** It says which description belongs to which name of a file, so `package.json` has one without being told. The descriptions themselves would still only be fetched after a yes. It doesn't ship until they say so.
+5. **What else is "etc"?** After these three: `.env`, INI and `.desktop`. Or XML or others first?
+6. **Whose settings first** after the program's own: git, the desktop's, or a program that they name?
+
+How it looks is best settled on the first version.
+
 ## Writing in a text, code included
 
-**Designed, not built.** It's about the one text control (`text.edit`, `text.editor`, `ui.field`, `ui.typing`), so notes and mails get all of it. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran; **[R]** read
+**Colors, tabs, fixed-width letters and texts that are only for reading are built; the rest is designed.** It's about the one text control (`text.edit`, `text.editor`, `ui.field`, `ui.typing`), so notes and mails get all of it. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran; **[R]** read
 in the source named, **[M]** from memory; the rest is concluded.
 
 ### What is so today
@@ -91,7 +365,10 @@ Not every line is broken again at each letter, only the paragraph with the lette
 | 3.9 MB, 50,000 lines | 2.2 s | 17.5 ms | 1,270 MB |
 | one line of 100,000 letters | 26 ms | 37 ms | 26 MB |
 
-So a line of a million letters would take about a third of a second for each, by that. Also: a tab is as wide as whatever the font has for it, there are no fixed-width letters to ask for, and a line of a display list has one color.
+So a line of a million letters would take about a third of a second for each, by that. 
+
+**What letters look like is a choice, and nothing relies on them being of one width:** code begins with the system's fixed-width font (`letters = "fixed"`), and even there Japanese, emoji and letters from another font are wider. So places are
+measured, never counted. A tab goes to the next stop from the beginning of its line, also after wrapping; stops are 8 or `tab` spaces apart, as measured in the font, and one that is nearer than half a digit is skipped, as in CSS Text 3.
 
 ### How a text is kept
 
@@ -118,17 +395,17 @@ In return all of it is seen: VS Code stops drawing a line after 10,000 letters (
 
 ### Where the colors come from
 
-**An interface, `writing.colorer`:** `open(text, told)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
+**An interface, `writing.colorer`:** `open(language, read, around)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
 impl; a language server's semantic tokens can be a second, laid over the first. The same reader tells what is around a place: for folding, for selecting more, for the other bracket.
 
 **Tree-sitter as a library, in a locked process** (`lua/locked`), one for each open text that is seen. The process has the text, the tree and the grammar, and neither files nor network. A broken text can at worst color itself wrongly.
 
 - `native/libcolors.so`: tree-sitter and a small file of ours in C, as `librows.so` is for SQLite. It keeps the text in pieces, so nothing calls back into Lua. Grammars are libraries beside it, built by `tools/native.sh`.
-- **A grammar's library runs code as soon as it's loaded,** which is before the process locks itself, as nothing can be loaded afterwards. For grammars that we build from their source that's fine. One that a person adds is loaded behind a first
-  wall, which already refuses files, network and programs, and then comes the second. This first wall is new in `lua/locked`.
+- **A grammar's library runs code as soon as it's loaded,** which is before the process locks itself, as nothing can be loaded afterwards. For grammars that we build from their source that's fine. Before one that a person adds is loaded, a first
+  wall goes up (`colors_shut`), which already refuses network, programs and all files but these libraries; then comes the second. Where the kernel can't do that, only those that ship are loaded.
 - **One question at a time:** what was typed since the last one, through memory that both have, and which lines are in sight. The answer has the marks for these. While it calculates, edits are collected, so it's never behind by more than one.
   A first reading is never begun again because somebody types: on a long text it would never end.
-- **If it takes too long or too much memory, it's ended,** and the text stays plain. That's the limit, and not a size that we pick.
+- **If it takes too long or too much memory, it's ended,** and the text is plain. Once it has changed it's tried again, after 2 seconds, and after twice as long each time that fails, up to a minute. That's the limit, besides 32 MB: 5 seconds for what was typed, 2 and a bit more for each MB for a whole text.
 
 | tried with grammar and queries for C, shut in [T] | 0.2 MB | 3.7 MB | one list of 250,000 numbers, 1.2 MB |
 |---|---|---|---|
@@ -143,21 +420,61 @@ So it does **not** read only what changed: what a letter costs still grows with 
 **Which pattern counts:** of several for the same node the last, as tree-sitter's own highlighter has it ([R](https://github.com/tree-sitter/tree-sitter/blob/master/crates/highlight/src/highlight.rs)). Conditions such as `#match?` aren't
 done by the library ([R](https://github.com/tree-sitter/tree-sitter/blob/master/docs/src/using-parsers/queries/3-predicates-and-directives.md)); ours come as far as the grammars that ship use them.
 
+**What a language costs** is its library, one to four files with queries, and a line in `writing/shipped_languages.lua`. Nothing of one is opened before a text needs it; knowing all 103 takes the start of the program half a millisecond [T].
+A text whose language has no library here is plain, and nothing else happens. So it is with seven large grammars that aren't in the repository (agda, d, fsharp, hlsl, lean, tlaplus, verilog), and with all of them on aarch64, where
+none has been run yet: `tools/native.sh DIR linux-x86_64 languages` builds them from their pinned sources, to be copied into `native/linux-x86_64/languages`.
+
+**Where they come from:** [arborium](https://github.com/bearcove/arborium), which looks after about a hundred grammars and their queries, from version 2.17.0 of its packages; only the C sources and the queries are taken. Three don't: Rust, as
+its grammar there is twice as large and comes from a source that says nothing about its license; Markdown, as there is none there for what is within a line; and Jinja2, whose grammar is from normalize, with queries written here.
+Each license is beside the queries, as `LICENSE`: nearly all MIT, some Apache-2.0, BSD, ISC, CC0 or public domain; that of Uiua is MPL-2.0, which asks for the source of its own files alone.
+
+**Not all that is there is good.** Each was looked at in the colors of the program, on a real piece of code. Left out: SCSS, KDL and batch files, which their grammars often misread; COBOL, whose scanner never ends on a text such as `x`; zsh, which
+lacks its scanner; nginx (GPL), Prolog (AGPL at its source, whatever its package says), Visual Basic and Styx (no license found). Go, GraphQL, HCL, HLSL, GLSL, Dot, D, MATLAB, Typst, Verilog, Starlark and
+device trees want the first pattern to count, and say so nowhere.
+
+**On disk each is compressed** (`NAME.so.gz`), and decompressed into a memfd by the process that needs it: 12.6 MB instead of 152 for all of them on one architecture, 8.7 for those that are committed. That takes 1 ms, and 20 for the largest.
+`gzip -n` keeps the file the same when the library is; another version of the compiler gives another library, so rebuild only what changed.
+
+| | library, for x86-64 | packed | by hand (`ours.scm`) | first colors of a page of it, with starting the process [T] | a letter in 1 MB [T] |
+|---|---|---|---|---|---|
+| Lua | 70 KB | 16 KB | 2 lines | 11 ms | 6 ms |
+| C | 640 KB | 80 KB | 13: many keywords, operators, brackets | 15 ms | 20 ms |
+| JavaScript | 435 KB | 55 KB | 5 | 19 ms | 14 ms |
+| TypeScript, and with elements | 1,471 and 1,529 KB | 143 and 150 KB | 3, on top of JavaScript's | 32 ms | 4 ms |
+| Python | 488 KB | 70 KB | 13: brackets, parameters, methods | 17 ms | 10 ms |
+| Rust | 1,136 KB | 121 KB | 7: a stray `'` in the pattern for constants | 28 ms | 10 ms |
+| Nix | 99 KB | 19 KB | 2; its queries want the first pattern to count | 19 ms | 21 ms |
+| shell | 1,393 KB | 195 KB | 9: many keywords, operators | 18 ms | 53 ms |
+| HTML | 37 KB | 12 KB | 2 | 21 ms | 4 ms |
+| CSS | 132 KB | 27 KB | 7: the general name came last | 12 ms | 7 ms |
+| JSON | 20 KB | 4 KB | 3: likewise | 10 ms | 3 ms |
+| Markdown | 380 and 359 KB | 66 and 66 KB | 9 | 16 ms, and 50 for what is in other languages | 53 ms |
+| the slowest to start: Haskell, Swift, SQL | 3.9, 3.3 and 9.7 MB | 300, 326 and 749 KB | | 126, 75 and 56 ms, mostly for their queries | |
+
+1 MB is a text of about 25 lines, written again and again, measured with the grammars as their authors publish them; those of arborium are the same but for the version they were generated with.
+
+**With a bad text** nothing waits, but its colors come late or not at all. 0.25 MB of brackets, quotes and words by chance: 2 to 300 ms after each letter, and for Lua none, as it took too long. 0.2 MB of `({[` that never close: 90 to 380 ms, and
+none for Lua, JavaScript, TypeScript, Python, Rust and shell. In Nix, 1 MB that isn't one expression takes 5 seconds for each letter.
+
+**Languages within others** (`injections.scm`): the same process reads each part with its own grammar, up to four deep, so JavaScript and CSS in HTML, shell in Nix and all in Markdown have their colors. A grammar has to be there before the process locks itself, so what nearly
+every text has is part of the line of its language, such as JavaScript for HTML. What a text only names, such as Go after `` ``` `` in Markdown, the process asks for, and another one begins with it, while the colors that are there stay.
+
+**Templates:** a file like `page.html.j2` is in Jinja2, and its name tells what is around that. What lies between the statements is read as one text in that language, as if the statements weren't there.
+
 ### How colors move along
 
-Marks are kept by their distance from the one before, in a tree. A letter changes one distance, and all marks behind it are right. A mark that is typed in grows, and what is new beside it is plain. The same tree is used for problems,
-folds and what was found.
+Marks are a list for what is in sight and 8 KB around it (`writing.coloring`), so that moving them all is nothing. One that is typed in grows, and what is new beside it is plain. If more comes in sight, more is asked for.
 
-An answer is about the text as it was asked. The edits since then are applied to it, and marks that one of them touched are left out until the next answer. Nothing waits for an answer: drawing takes the marks that are there.
+An answer is about the text as it was asked. The edits since then are applied to it. Nothing waits for an answer: drawing takes the marks that are there.
 
 **A color never changes how wide something is.** So marks can give a color, a ground and a line below, but no weight and no size: else lines would jump when the answer comes.
 
-The display list says it: a line of text gets a list of `{ from, to, color }`, for both painters.
+The display list says it: a line of text gets a list of `{ from, to, color }`. The painter for graphics cards doesn't read it yet, and pages don't have colors yet.
 
 ### What a person or a type of text has
 
 A **language** is a record: its name, how it's recognized (endings of names, how the first line begins), grammar and queries, what it writes before a comment, how it indents, which server. A **habit** is one thing to have or not: numbers of
-lines, wrapping, fixed-width letters, the width of a tab, colors, folding, closing brackets by themselves, completing while typing. What ships says which habits a type of text has; what the person says lies over that, for all texts or for one
+lines, wrapping, which letters, the width of a tab, colors, folding, completing while typing. No bracket closes by itself. What ships says which habits a type of text has; what the person says lies over that, for all texts or for one
 type. Which color a word such as `comment` has is part of the look of the program; one that isn't there takes what stands before its last dot.
 
 Both are data beside `lua/everything/shipped.lua`. The control only gets the habits, and knows no language.
@@ -170,11 +487,11 @@ The Helpers that exist (`writing.helper`) stay the interface. It's changed in tw
 | | how it's seen |
 |---|---|
 | problems | a wavy line below, in the color of its kind. The message stands at the place when the pointer rests there, or after "next problem". They move along, and are pale while the text is newer than they are |
-| completing | a list at the caret. Up, Down and Tab are its keys; Enter only once something in it was chosen with them. What is typed narrows the list here, without asking, unless the server says it isn't complete |
+| completing | a list at the caret, which comes by itself while code is typed. Up, Down and Tab are its keys; Enter only once something in it was chosen with them. What is typed narrows the list here, without asking, unless the server says it isn't complete |
 | what something is | at the pointer or the caret, by an action |
 | definition | its window opens there, or the text goes there if it's the same one |
 | uses | the palette, with the line of each |
-| renaming | the name is typed in its place. All places are shown before anything happens |
+| renaming | the name is typed in its place. All places are shown before anything happens. The new names are in the texts, but in no file until all are saved, by one action; until then the files that aren't open count as unsaved too, and one sees which they are |
 
 Each is an action like all others, with an id, and says what it needs: a text, a place, a new name. So is "comment out", "move the line", "another cursor at the next same word", "select more". `ui.typing` gives them out, and their keys move
 from its code into the bindings; it keeps only letters, and what an input method says.
@@ -213,23 +530,25 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 ### In which order
 
-1. **Colors,** on the text as it is now: the locked process, languages as data, marks that move along, colors in the display list, fixed-width letters, tabs. Up to 4 MB, as today.
+1. **Colors,** on the text as it is now, up to 4 MB, and with them languages within others. Built.
 2. **The tree of pieces, and lines only where they are seen.** Then the 4 MB go.
 3. **Several selections, and what is done to lines:** commenting, moving, indenting, brackets, numbers of lines. All as actions.
-4. **The server:** problems, completing, definitions; then uses and renaming over many files.
-5. **The page.**
-6. **Folding, and languages within others,** such as Lua in Markdown. Each piece is a text for the process of its own language, so no grammar has to know another.
+4. **Comparing, and seeing edits before they're made.** To be designed before it's built. What the user was told of it:
+   - Comparing is one action on two things, or on a thing and an earlier one of itself: from a repository, from the program's history, or the file while something isn't saved. For texts: in one text or beside each other, by words within
+     changed lines, with what is the same folded, and what differs taken over one by one in either direction, as ordinary edits that can be undone. It must not take the square of the text's length. What belongs to texts stays apart from the
+     action, as pictures, tables and folders get their own way of being compared by it.
+   - Edits that aren't made yet are the same view, of now and what would be: for replacing in many files, renaming everywhere, a patch, and what another program or a person suggests. All places are in one list, each to be taken or left,
+     and what is taken is one step to undo. A single small edit that can be undone isn't asked about.
+   - What such a set of edits is has one form, also for JSON, YAML and settings: by file, with the text it was made for. What is taken or left is an entry with a label from whoever proposes it, such as `services.web.image`, and it
+     can have several parts, such as a value and a comma elsewhere.
+5. **The server:** problems, completing, definitions; then uses and renaming over many files.
+6. **The page.**
+7. **Folding.** What comparing needs of it comes with that.
 
-### What depends on the user
+### What is decided
 
-It would do what stands first. Only 3 has to be known before step 1.
-
-1. **Renaming over many files:** the new names are in the texts, but in no file until Ctrl+S, which then writes all of them. Or are they written at once, as it's one action, and taken back as one?
-2. **When does a server start?** It reads the whole project, and some take a lot of memory [M]. On "Edit", or when something is asked of it. Or as soon as a file is opened? Or only when they say so for a project?
-3. **Which languages first?** Lua, C, JavaScript and TypeScript, Python, Rust, Nix, shell, HTML, CSS, JSON, Markdown. Each is a library that ships with the program: those of Lua, C and Python have 0.1 to 0.6 MB.
-4. **Does the list to complete come by itself** while typing code? Yes. Or only by a key?
-5. **What does code have from the start?** Fixed-width letters, colors, numbers of lines, wrapped lines. Brackets don't close by themselves.
-6. **How the colors look:** best settled on the first version.
+By the coordinator, for as long as the user says nothing else: renaming is in the texts until all is saved; a server starts on "Edit", or when something is asked of it; the list to complete comes by itself; no bracket closes by itself; code begins with
+the system's fixed-width letters. These are settings by type, thing and spot, as all others.
 
 ## What programs can do besides
 
