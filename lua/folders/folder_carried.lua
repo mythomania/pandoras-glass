@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "0ecf0296"
+local VERSION = "9ed3eb37"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local NewFileWriting_of = weak.create() --: is(NewFileWriting_of, weak.Weak(carried.Entry, folder.NewFileWriting))

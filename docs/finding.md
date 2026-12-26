@@ -13,6 +13,12 @@ ask for things by it, whether the thing is a file, a mail, a game or a person, a
   Mail servers and stores are the exception, as nobody can fetch everything for each search: how they look for a text is theirs, and the interface says so.
 - **A text that is large or far away** is a property, too, but an `UnreadText`: its name and a function that reads it. So listing the properties of a mail loads nothing, and a `Property` always has its value. It's read only
   if whether the thing fits depends on it, after everything at hand has been looked at. If it can't be read, that is a loss.
+- **What is written in a file** is such a text, too. No collection knows how to read it, so whoever makes the Findable hands in who does, a `ReadText`: `documents.searching` makes one of readers of documents and of tables, and goes by
+  the name, if the file has one there, or by how it begins. What nobody can read as a text, such as a picture, has no "text", and that is no loss; a broken document is one. `with_texts(findable, read_text)` of `lua/files/finding.lua` adds
+  it to any collection of files, which still looks up the rest itself.
+- **A folder** is searched by `finding.findable(tools, folder, read_text)` of `lua/folders/finding.lua`, with all folders in it. It tells entries and where they are. Their names are the property "title".
+  Where in a file something is, `document.find` tells afterwards, in what `read_document` reads. That reads the file once more. Looking for a text with its capital letters goes only there.
+- **Our own store** takes conditions in its queries (docs/store.md).
 - **Findable(T)** (`lua/finding/finding.lua`): `find(conditions, told)` tells parts of `T`. Whatever holds things can have this function: a store of files that
   has no folders, a mailbox, a library of games. It doesn't say where the things are, as they may be in many such places or nowhere in particular.
   What couldn't be looked at, such as an event that can't be read, is in the `losses` of the part, whether or not it would have fit: nobody knows.

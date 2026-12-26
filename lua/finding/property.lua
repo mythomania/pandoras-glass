@@ -2,8 +2,8 @@
 --
 --   Property.is: "text", "number", "time", "yes or no". The name is free, and small and capital letters in it are different. A unit is part of a number's name, as
 --     in "size_bytes". A thing can have several with one name
---   UnreadText: a text that isn't at hand, as it's large or somewhere else, and stands beside the properties that are. read(told): what it is. Nobody reads it unless a
---     condition depends on it
+--   UnreadText: a text that isn't at hand, as it's large or somewhere else, and stands beside the properties that are. read(told): what it is, or nil if it turns out
+--     that there is none. Nobody reads it unless a condition depends on it
 --   Condition: which property, how it has to fit, and the value. name: of the property, or nil for any. It holds if one with this name fits
 --     is: "has": there is one. "text has": the value is somewhere in the text. "text is": the text is the value. Both as whoever looks for it means it (unicode.folding), and for
 --       every text, whatever its name is
@@ -21,7 +21,7 @@ local results = require("results")
 local M = {}
 
 --: Text = { is = "text", name = String, text = results.Content(String) }
---: UnreadText = { name = String, read = Function({ results.Told(results.Content(String)) }, { results.Running }) }
+--: UnreadText = { name = String, read = Function({ results.Told(Optional(results.Content(String))) }, { results.Running }) }
 --: OwnNumber = { is = "number", name = String, number = Number }
 --: Time = { is = "time", name = String, unix_seconds = Number }
 --: YesOrNo = { is = "yes or no", name = String, is_so = Boolean }
@@ -94,7 +94,7 @@ local function holds(properties, wanted, unread)
 	end
 	for _, one in ipairs(unread) do
 		if name and one.name ~= name then continue end
-		if wanted.is == "has" then return true, nil
+		if wanted.is == "has" then return nil, one
 		elseif wanted.is == "text has" then return nil, one
 		elseif wanted.is == "text is" then return nil, one
 		else continue end

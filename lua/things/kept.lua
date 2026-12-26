@@ -979,14 +979,13 @@ end
 
 -- Words -------------------------------------------------------------------------------------------------------------------
 
--- All that can be found in a thing, folded, with a line break after each value.
-function Kept:words(thing, at)
+-- What a thing says and somebody could look for: the number of each field, and its value.
+--: Saying = { field = Number, value = packed.Plain }
+function Kept:said(thing, at)
 	--: is(thing, Number)
 	--: is(at, Optional(Number))
-	local known = self.folded
-	if known and known.thing == thing and not at then return known.text end
-	local parts, seen, kind, where = {}, {}, self:name("kind"), self:name("where")
-	--: is(parts, List(String))
+	local all, seen, kind, where = {}, {}, self:name("kind"), self:name("where")
+	--: is(all, List(Saying))
 	--: is(seen, Map(Number, Boolean))
 	local function add(field)
 		--: is(field, Number)
@@ -995,12 +994,28 @@ function Kept:words(thing, at)
 		seen[field] = true
 		local value = self:heard(thing, field, 0, at)
 		local plain = value and packed.plain(value)
-		if type(plain) == "string" and plain ~= "" then parts[#parts + 1] = fold(plain) .. "\n" end
+		if plain ~= nil then all[#all + 1] = { field = field, value = plain } end
 	end
 	if at then
 		for _, one in ipairs(self:addresses(thing, nil)) do if one.item == 0 then add(one.field) end end
 	else
 		for _, one in ipairs(self:statements(thing)) do add(one.field) end
+	end
+	return all
+end
+--: is_function(Kept.said, { Kept, Number, Optional(Number) }, { List(Saying) })
+
+-- All texts that can be found in a thing, folded, with a line break after each value.
+function Kept:words(thing, at)
+	--: is(thing, Number)
+	--: is(at, Optional(Number))
+	local known = self.folded
+	if known and known.thing == thing and not at then return known.text end
+	local parts = {}
+	--: is(parts, List(String))
+	for _, one in ipairs(self:said(thing, at)) do
+		local value = one.value
+		if type(value) == "string" and value ~= "" then parts[#parts + 1] = fold(value) .. "\n" end
 	end
 	local text = table.concat(parts)
 	local folded = { thing = thing, text = text }

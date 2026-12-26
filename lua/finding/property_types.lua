@@ -15,7 +15,7 @@ local own = {
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 		},
 		functions = {
-			{ name = "read", does = "changes", destroys = false, way = "called", takes = nil, gives = { is = "text", holds = "content" }, is_optional = false },
+			{ name = "read", does = "changes", destroys = false, way = "called", takes = nil, gives = { is = "optional", of = { is = "text", holds = "content" } }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 	["finding.property.OwnNumber"] = { is = "record",

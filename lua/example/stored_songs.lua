@@ -13,6 +13,7 @@ local found = require("things.found")
 local handed_out = require("example.song_handed")
 local handings = require("example.song_handing")
 local owns = require("example.own")
+local property = require("finding.property")
 local texts = require("unicode.texts")
 local things = require("things.store")
 
@@ -102,10 +103,10 @@ local function place_in(person, list, text, id)
 	--: is(id, String)
 	local index, there = list.index_of(id)
 	if there or text == "" then return index, there end
-	local thing, wanted = person.thing(id), fold(text)
+	local thing, wanted = person.thing(id), property.typed(text)
 	for _, was in ipairs(thing and thing.was("title") or {}) do
 		local title = was.value()
-		if type(title) == "string" and fold(title):find(wanted, 1, true) then return first_from(list, fold(title)), false end
+		if type(title) == "string" and property.fits({ property.title(title) }, wanted) then return first_from(list, fold(title)), false end
 	end
 	return index, false
 end
@@ -114,7 +115,7 @@ end
 local function list_of(person, text)
 	--: is(person, things.Store)
 	--: is(text, String)
-	local list = person.find({ kind = "song", words = text })
+	local list = person.find({ kind = "song", conditions = property.typed(text) })
 	local function index_of(id)
 		--: is(id, String)
 		return place_in(person, list, text, id)
@@ -178,13 +179,13 @@ local function was_in(person, change, text)
 	--: is(person, things.Store)
 	--: is(change, Number)
 	--: is(text, String)
-	local wanted, was = fold(text), person.at(change)
+	local wanted, was = property.typed(text), person.at(change)
 	return function(id)
 		--: is(id, String)
 		local look = was.thing(id)
 		local title = look and look.text("title")
 		if not look or not title or look.is_gone() or look.text("kind") ~= "song" then return false end
-		return wanted == "" or fold(title):find(wanted, 1, true) ~= nil
+		return property.fits({ property.title(title) }, wanted) == true
 	end
 end
 --: is_function(was_in, { things.Store, Number, String }, { Function({ String }, { Boolean }) })
@@ -263,7 +264,7 @@ local function chosen_in(person, text, some)
 	--: is(there, List(String))
 	for _, id in ipairs(some.but or {}) do but[id] = true end
 	for _, id in ipairs(some.keys) do beside[id] = true end
-	local query = { kind = "song", words = text }
+	local query = { kind = "song", conditions = property.typed(text) }
 	--: is(query, things.Query)
 	for _, id in ipairs(person.find(query).ids()) do
 		if beside[id] or not but[id] and is_in(id) then there[#there + 1] = id end
@@ -381,7 +382,7 @@ function Songs:source()
 		rename = function(place, id, title, ended) rename(own, place, id, title, ended) end,
 		delete = function(place, text, some, ended) delete(own, place, text, some, ended) end,
 		all = function(text)
-			local query = { kind = "song", words = text }
+			local query = { kind = "song", conditions = property.typed(text) }
 			--: is(query, things.Query)
 			local ids = own.person.find(query).ids()
 			if #ids <= handed_out.AMOUNTS.many then return { keys = ids, many = nil, but = nil } end

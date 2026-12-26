@@ -38,7 +38,8 @@ is noted again if somebody says it who has an undo of their own; a program that 
 
 **The words of a change** quote a value with at most 60 characters, on one line. That is done when they're read, so nothing is copied.
 
-**Searching** finds what contains the words, anywhere in its texts and also in the middle of a word: no language needs spaces for it. `lua/unicode/folding.lua` says what counts as the same: upper and lower case in all scripts, letters with and without accents (é and e, ø and o, ё and е, ß and ss),
+**Searching** takes conditions, as finding does everywhere (docs/finding.md): `store.find({ kind = "song", conditions = property.typed("blue gar") })`. A kind and links stand beside them, as what a thing is and what it's linked to are no properties. A text
+is looked for in the index, whatever property it's asked of; anything else is found by looking at each thing of that kind, which takes longer. It finds what contains the text, anywhere in its texts and also in the middle of a word: no language needs spaces for it. `lua/unicode/folding.lua` says what counts as the same: upper and lower case in all scripts, letters with and without accents (é and e, ø and o, ё and е, ß and ss),
 wide, narrow and styled forms, Hiragana and Katakana, one space and several. Not the same are か and が, つ and っ, й and и, as those are other letters to who reads them. Lists are sorted by the same. A smaller store looks only through what is in it and never asks the index, so neither the answer nor
 the time it takes says anything about the rest. [T]
 
@@ -71,7 +72,7 @@ A part of a text is found again after the text has changed: by its words, and by
 
 **A manga page** is made of just this: a page with an `image`; marks on it, whose field `shows` links to one or more wiki entries; and lines of dialogue on it, with `text`. None of these kinds or fields is known to the store.
 
-**Finding by what is on it:** a query `with_parts` counts what's on a thing as its own. So `{ kind = "page", links = { shows = { id, other } }, words = "剣" }` finds pages that show both and have the word, each on some part or on the page itself. Without `with_parts`, the same query finds the marks and lines.
+**Finding by what is on it:** a query `with_parts` counts what's on a thing as its own. So `{ kind = "page", links = { shows = { id, other } }, conditions = property.typed("剣") }` finds pages that show both and have the word, each on some part or on the page itself. Without `with_parts`, the same query finds the marks and lines.
 
 **Read by a program, corrected by a person** (`lua/things/reading.lua`): the program says what it read, the person's correction stands beside it and is the one that's heard and found. `said("text")` shows both. When the program reads again, it finds its own lines again by where they are, as a new thing each time would lose what the person said about the old one. So
 
