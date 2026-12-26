@@ -37,6 +37,31 @@ function T.another_width_gives_what_a_new_layout_has()
 	end
 end
 
+-- A tab goes to the next stop from the beginning of its line, whatever is before it, also where a line was broken, and none is narrower than half a digit.
+function T.tabs_go_to_stops()
+	local tabbed = { fonts = style.fonts, size = 16, align = "left", tab = 4 }
+	local function x_of(text, pos, width)
+		local x, y = layouts.new(text, tabbed):set_width(width):caret_rect(pos, "down")
+		return x, y
+	end
+	local step = x_of("\ta", 1)
+	assert(math.abs(step - 4 * x_of(" a", 1)) < 1e-6, "four spaces")
+	eq(x_of("\ta", 0), 0)
+	for _, text in ipairs({ "i\ta", " \ta" }) do eq(x_of(text, 2), step, text) end
+	eq(x_of("\t\ta", 2), 2 * step)
+	local long = "WWWWWWWWWW"
+	local after = x_of(long .. "\ta", #long + 1)
+	assert(after % step < 1e-6 or step - after % step < 1e-6, "at a stop")
+	assert(after >= x_of(long .. "a", #long) + x_of("0a", 1) / 2 - 1e-6)
+	-- After the break, the line begins anew.
+	local broken, y = x_of("word word\ta", 10, x_of("word wor", 8))
+	assert(y > 0, "broken") eq(broken, x_of("word\ta", 5))
+	-- Typed, it's the same as if it had been there.
+	local typed = layouts.new("\tab\tc", tabbed)
+	typed:replace(1, 1, "WW")
+	eq(shown(typed), shown(layouts.new("\tWWab\tc", tabbed)))
+end
+
 -- What Chromium 158 gives for `unicode-bidi: plaintext` in 120 pixels, with this font at 16: where lines begin. There,
 -- too, "start" is that of the text, so what is around it has to say "left" or "right".
 function T.lines_at_an_edge()
