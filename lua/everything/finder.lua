@@ -46,11 +46,14 @@ local function matches(text, words)
 	return true
 end
 --: is_function(matches, { String, String }, { Boolean })
+M.matches = matches
 
 function M.open(o)
 	--: is(o, Options)
 	local kept, opened, is_over, wants_folder, is_searching = keeping.new(nil), nil, false, o.wants == "folder", false --: is(is_searching, Boolean)
 	--: is(opened, Optional(presentations.PaletteWindow))
+	-- Once the user has asked for contents, all searches until the palette closes include them.
+	local reads_all, again = false, nil --: is(reads_all, Boolean); is(again, Optional(Function({}, {})))
 	local function finish(at)
 		--: is(at, Optional(String))
 		if is_over then return end
@@ -115,15 +118,22 @@ function M.open(o)
 				end
 			end
 			if #more > 0 or #found == 0 then add(more) end
-		end, function()
-			local new_text = o.new_text
+		end, function(is_left_out)
+			local new_text, name = o.new_text, words:match("^%s*(.-)%s*$") or words
 			is_searching = false
-			if wants_folder or not new_text then return add({}) end
-			local name = words:match("^%s*(.-)%s*$") or words
+			if wants_folder then return add({}) end
+			if is_left_out then
+				add({ { is_offer = true, stays = true, key = "contents", label = "Search file contents for “" .. name .. "”", note = "", hint = nil, small = nil, run = function()
+					reads_all = true
+					if again then again() end
+				end } })
+			end
+			if not new_text then return add({}) end
 			add({ { is_offer = true, key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() new_text(name) end } })
-		end, wants_folder)
+		end, wants_folder and "names" or reads_all and "all" or "indexed")
 		return running
 	end })
+	again = palette.again
 	if o.words ~= "" then palette.set_text(o.words) end
 	local commands = palette.commands()
 	local quit = o.quit

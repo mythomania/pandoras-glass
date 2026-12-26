@@ -47,7 +47,8 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: Picture = { kind = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, tiled = Optional(Boolean), cut = Optional(List(Number)), sides = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
 --: local Stepped = scaled.Stepped
 --: Paint = OneOf(Linear, Radial, Conic, Picture, Stepped)
---: Source = { row = Method({ Number, Pixels, Number, Number }, {}) }
+-- is_opaque: whether all pixels of the last row are opaque; nil: unknown.
+--: Source = { is_opaque = Optional(Boolean), row = Method({ Number, Pixels, Number, Number }, {}) }
 -- The parameters of rows. across, down: the pieces in both directions, see below. image: already reduced to the size at which
 -- it's drawn, if that is smaller
 --: IsLinear = { kind = "linear", t = Table, from = Number, dx = Number, dy = Number, repeats = Boolean }

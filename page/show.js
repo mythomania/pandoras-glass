@@ -5,6 +5,8 @@ import * as markup from "./ui/markup.js";
 import * as menus from "./ui/menu.js";
 import steps from "./ui/steps.js";
 import { ColoredTexts } from "./colored.js";
+import { EditedTexts } from "./edited.js";
+import { HelpedTexts } from "./helped.js";
 import { leave, match, match_all, origin } from "./match.js";
 import { Planes, has_way, key_on, listen_to_planes, plane_at, press_on } from "./planes.js";
 import { Rows } from "./rows.js";
@@ -100,8 +102,14 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 	const reader = changes.reader(soon);
 	const planes = new Planes(root, prefix, signal, kept, soon, { stepped, share });
 
+	/** What had the focus before a field asked for it. @type {Element | null} */
+	let before_field = null;
+
+	const edited = new EditedTexts();
+	signal?.addEventListener("abort", () => edited.close());
 	const colored = new ColoredTexts();
 	signal?.addEventListener("abort", () => colored.close());
+	const helped = new HelpedTexts(signal);
 
 	function update() {
 		is_due = false;
@@ -122,12 +130,25 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 			if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) field_of(node)?.select_again(node);
 			give_focus(node);
 		}
+		edited.update([...root.querySelectorAll("textarea")].flatMap((node) => {
+			const from = origin(node)?.from, thing = from?.is === "thing" ? from.thing : undefined;
+			return thing?.kind === "field" && thing.shows ? [{ node, shows: thing.shows, numbers: thing.numbers === true }] : [];
+		}));
 		colored.update([...root.querySelectorAll("textarea, :is(main, section) > :is(p, pre)")].flatMap((node) => {
 			const from = origin(node)?.from, thing = from?.is === "thing" ? from.thing : undefined;
 			const coloring = thing?.kind === "field" ? thing.field.coloring : thing?.kind === "text" ? thing.coloring : undefined;
 			return coloring ? [{ node, coloring }] : [];
 		}));
+		helped.update([...root.querySelectorAll("textarea")].flatMap((node) => {
+			const helping = field_of(node)?.helping;
+			return helping ? [{ node, helping }] : [];
+		}));
 		focus_again();
+		// A field that had the focus is gone. The body has it then, where no key reaches this window.
+		if (focused && focused !== document.body && !focused.isConnected && document.activeElement === document.body) {
+			const heir = before_field?.isConnected && root.contains(before_field) ? before_field : root;
+			if (heir instanceof HTMLElement) heir.focus({ preventScroll: true });
+		}
 		for (const node of root.querySelectorAll("iframe")) fit(node);
 		for (const node of root.querySelectorAll("dialog")) {
 			const from = origin(node)?.from;
@@ -136,6 +157,11 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 			else node.close();
 		}
 		is_updating = false;
+		// Drawing can set one, and so can an answer, without anything being pressed.
+		if (timers.new.length > 0) {
+			clearTimeout(timer);
+			timer = setTimeout(settle);
+		}
 		noted();
 	}
 
@@ -306,6 +332,7 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 		const field = field_of(node);
 		if (!field?.asks || !(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)) return;
 		field.asks = false;
+		if (document.activeElement !== node) before_field = document.activeElement;
 		node.focus();
 		if (field.on.is_selected) node.select();
 		field.on.is_selected = false;

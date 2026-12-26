@@ -1,0 +1,7 @@
+(contract_declaration name: (identifier) @class)
+(interface_declaration name: (identifier) @interface)
+(library_declaration name: (identifier) @module)
+(function_definition name: (identifier) @function)
+(modifier_definition name: (identifier) @function)
+(struct_declaration name: (identifier) @struct)
+(enum_declaration name: (identifier) @enum)

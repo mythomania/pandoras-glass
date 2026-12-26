@@ -18,7 +18,11 @@ local looks = require("ui.looks")
 local grid_shown = require("ui.grid_shown")
 local markings = require("ui.marking")
 
+-- The least opacity of the marking menu and similar panels, unless it's set for them.
+local READABLE = 0.9
+
 local M = {}
+M.READABLE = READABLE
 
 local color = looks.color
 -- How far what is around letters goes, in parts of their size; times the look's own.
@@ -29,8 +33,8 @@ local floor, max, min = math.floor, math.max, math.min
 --: Help = { problems = Boolean, completion = Boolean, explanations = Boolean }
 -- What is done to what lies behind each surface; empty where nothing of it is seen.
 --: Backdrop = { window = List(kinds.Effect), finder = List(kinds.Effect), menu = List(kinds.Effect), marking = List(kinds.Effect), panel = List(kinds.Effect) }
---: Look = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = String, backdrop = Map(String, List(kinds.Effect)), through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice) }
---: Seen = { search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Help, font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.Colors, marking = markings.Colors, panel = markings.Colors, backdrop = Backdrop, marking_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
+--: Look = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = String, backdrop = Map(String, List(kinds.Effect)), through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean) }
+--: Seen = { search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Help, editor = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.Colors, marking = markings.Colors, panel = markings.Colors, backdrop = Backdrop, marking_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
 
 -- How large a thing in a folder is, in heights of the text.
 M.SIDE = 8
@@ -97,7 +101,8 @@ function M.new(look, is_blurred)
 	local paper, ink, pale, line, accent = c.paper or 0xffffffff, c.ink or 0xff000000, c.pale or 0xff000000, c.line or 0xff000000, c.accent or 0xff000000
 	local letters, round, space = look.sizes.letters or 1, look.sizes.round or 1, look.sizes.space or 1
 	local window, finder, menu = look.opacity.window or 1, look.opacity.finder or 1, look.opacity.menu or 1
-	local marking = look.opacity.marking or menu
+	-- It's over the text of the window, so with less it couldn't be read.
+	local marking = look.opacity.marking or math.max(menu, READABLE)
 	local panel = look.opacity.panel or marking
 	local small, edge = look.opacity.small or window, look.opacity.line or 1
 	-- What is done to what lies behind each surface. Nothing is seen of it through an opaque one. If the settings don't say, windows are blurred, unless nothing at all is behind the letters.
@@ -175,6 +180,7 @@ function M.new(look, is_blurred)
 		rules.search_button = { of = "button", fill = pressed.fill, line = pressed.line, across = 0.5, down = 0.125, round = 0.375 * round, when = { { hovered = true, fill = soft }, { off = true, color = palest } } }
 		rules.search_check = { of = "check", size = 0.875, down = 0.125 }
 		rules.search_note = { of = "text", size = 0.875, down = 0.1875 }
+		rules.both = rules.both or { lay = { kind = "across", gap = 0.375 } }
 		rules.box = rules.box or { line = lined, round = 0.1875 * round }
 		return rules
 	end
@@ -356,7 +362,7 @@ function M.new(look, is_blurred)
 	--: is_function(picture, { String }, { looks.Sheet })
 	local own_button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, { active = true, ring = accented } } } --: is(own_button, looks.Rule)
 	return {
-		search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.behind, through = look.through, sort = look.sort, filter = look.filter, font = look.font, code_font = look.code_font, layout = look.layout, help = { problems = look.help.problems ~= false, completion = look.help.completion ~= false, explanations = look.help.explanations ~= false },
+		search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.behind, through = look.through, sort = look.sort, filter = look.filter, font = look.font, code_font = look.code_font, layout = look.layout, editor = look.editor, help = { problems = look.help.problems ~= false, completion = look.help.completion ~= false, explanations = look.help.explanations ~= false },
 		unknown = looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1, down = 1 }, text = {} }),
 		sharing = looks.sheet({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1.25 * space, down = 1.25 * space },

@@ -300,7 +300,8 @@ M.whole = { fill = function(items, room, _, offset)
 	if items.count == 0 then return 1, 0 end
 	local child, height = items.at(1), room.h or 0
 	local _, h = child:measure(room.w, room.h)
-	offset = max(min(offset, 0), min(0, height - h))
+	-- Never beyond its beginning, as a text with a gap above it looks wrong.
+	offset = max(min(offset, 0), min(0, height - h) - (room.under or 0))
 	child:put(0, offset)
 	return 1, offset
 end, by = function() return nil end }

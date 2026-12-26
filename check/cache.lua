@@ -1,0 +1,208 @@
+-- Keeps results between runs, each in a file named after a hash of everything that it depends on. So nothing in it is ever
+-- out of date, any number of runs and checkouts can use it at once, and all of it can be deleted at any time.
+--
+-- cache(version) -> store, or nil if there is no place for it. version: a text that stands for the program and what runs it
+--   store.key(text...) -> the key for what follows from these texts and the version. Texts that differ in where one ends
+--     and the next begins have another key
+--   store.encode(list) -> a text, the same for equal lists of numbers, strings and booleans. store.decode(text) -> the list
+--   store.get(key) -> the value, or nil. store.has(key): whether it is there, without reading it
+--   store.put(key, value): value: of numbers, strings, booleans and tables. store.finish(): keeps the size within limits
+--
+-- It is in $XDG_CACHE_HOME/everything-check, or in ~/.cache. What is written or used goes to `new`. Once that has grown to
+-- LIMIT, it becomes `old`, and the `old` before it is deleted. So what is used stays, and there are never more than two
+-- limits and what the runs of the moment write. Whatever fails here, such as a full disk, only costs time.
+local ffi = require("ffi")
+local buffer = require("string.buffer")
+
+-- In KB. The results for the whole repository take about 40 MB, and for a changed file only its own.
+local LIMIT = 256 * 1024
+
+ffi.cdef([[
+	int mkdir(const char *path, unsigned int mode);
+	int getpid(void);
+]])
+
+-- A list as bytes. string.buffer takes 9 for each number, and here most are small.
+-- A byte below SMALL is that number, and otherwise what follows: FALSE and TRUE nothing; NEW a string, its length first; SAME the number of a
+-- string that was there; NEGATIVE and POSITIVE an integer; OTHER a number as it is in memory. An integer has seven bits in each
+-- byte, the lowest first, and 128 more in all but the last.
+local SMALL, FALSE, TRUE, NEW, SAME, NEGATIVE, POSITIVE, OTHER = 248, 248, 249, 250, 251, 252, 253, 254
+local number_box = ffi.new("double[1]")
+
+local function encode(list)
+	local out, numbers, count = buffer.new(8 * #list), {}, 0
+	local bytes, at = nil, 0
+	local function put_integer(value)
+		while value >= 128 do
+			bytes[at], at = value % 128 + 128, at + 1
+			value = math.floor(value / 128)
+		end
+		bytes[at], at = value, at + 1
+	end
+	for index = 1, #list do
+		local value = list[index]
+		bytes, at = out:reserve(16), 0
+		if type(value) == "number" then
+			if value % 1 ~= 0 or math.abs(value) > 2 ^ 53 or value == 0 and 1 / value < 0 then
+				number_box[0], bytes[0] = value, OTHER
+				ffi.copy(bytes + 1, number_box, 8)
+				at = 9
+			elseif value >= 0 and value < SMALL then
+				bytes[0], at = value, 1
+			else
+				bytes[0], at = value < 0 and NEGATIVE or POSITIVE, 1
+				put_integer(math.abs(value))
+			end
+		elseif type(value) == "boolean" then
+			bytes[0], at = value and TRUE or FALSE, 1
+		elseif numbers[value] then
+			bytes[0], at = SAME, 1
+			put_integer(numbers[value])
+		else
+			count = count + 1
+			numbers[value], bytes[0], at = count, NEW, 1
+			put_integer(#value)
+		end
+		out:commit(at)
+		if type(value) == "string" and bytes[0] == NEW then
+			out:put(value)
+		end
+	end
+	return out:tostring()
+end
+
+local function decode(text)
+	local bytes, at = ffi.cast("const uint8_t *", text), 0
+	local list, size, strings, count = {}, 0, {}, 0
+	local function get_integer()
+		local value, unit = 0, 1
+		while bytes[at] >= 128 do
+			value, unit, at = value + (bytes[at] - 128) * unit, unit * 128, at + 1
+		end
+		at = at + 1
+		return value + bytes[at - 1] * unit
+	end
+	while at < #text do
+		local kind, value = bytes[at], nil
+		at = at + 1
+		if kind < SMALL then
+			value = kind
+		elseif kind == FALSE or kind == TRUE then
+			value = kind == TRUE
+		elseif kind == NEW then
+			local length = get_integer()
+			value, at, count = text:sub(at + 1, at + length), at + length, count + 1
+			strings[count] = value
+		elseif kind == SAME then
+			value = strings[get_integer()]
+		elseif kind == OTHER then
+			ffi.copy(number_box, bytes + at, 8)
+			value, at = number_box[0], at + 8
+		else
+			value = get_integer()
+			value = kind == NEGATIVE and -value or value
+		end
+		size = size + 1
+		list[size] = value
+	end
+	return list
+end
+
+return function(version, sha256)
+	local base = os.getenv("XDG_CACHE_HOME")
+	if not base or base:sub(1, 1) ~= "/" then
+		local home = os.getenv("HOME")
+		base = home and home:sub(1, 1) == "/" and home .. "/.cache"
+	end
+	if not base or jit.os == "Windows" then
+		return nil
+	end
+	local root = base .. "/everything-check/"
+	ffi.C.mkdir(base, 448)
+	ffi.C.mkdir(root, 448)
+	local new, old = root .. "new/", root .. "old/"
+	ffi.C.mkdir(new, 448)
+
+	local store = { encode = encode, decode = decode }
+	local written = 0
+
+	function store.key(...)
+		local parts = { version, ... }
+		for index, part in ipairs(parts) do
+			parts[index] = #part .. " " .. part
+		end
+		return (sha256(table.concat(parts)):gsub(".", function(byte)
+			return ("%02x"):format(byte:byte())
+		end))
+	end
+
+	-- Opens it in `new`, where it is moved to if it isn't there.
+	local function open(key)
+		return io.open(new .. key, "rb") or os.rename(old .. key, new .. key) and io.open(new .. key, "rb")
+	end
+	function store.has(key)
+		local file = open(key)
+		if file then
+			file:close()
+		end
+		return file and true or false
+	end
+	function store.get(key)
+		local file = open(key)
+		local bytes = file and file:read("*a")
+		if file then
+			file:close()
+		end
+		if not bytes then
+			return nil
+		elseif #bytes < 32 or sha256(bytes:sub(33)) ~= bytes:sub(1, 32) then
+			-- The computer stopped while it was written. Without it, it is found and written anew.
+			os.remove(new .. key)
+			return nil
+		end
+		return buffer.decode(bytes:sub(33))
+	end
+
+	function store.put(key, value)
+		local bytes = buffer.encode(value)
+		written = written + 1
+		local part = ("%spart-%d-%d"):format(new, ffi.C.getpid(), written)
+		local file = io.open(part, "wb")
+		if not file then
+			-- Another run has just made it `old`.
+			ffi.C.mkdir(new, 448)
+			file = io.open(part, "wb")
+		end
+		if not file then
+			return
+		end
+		local good = file:write(sha256(bytes), bytes)
+		if file:close() and good then
+			os.rename(part, new .. key)
+		else
+			os.remove(part)
+		end
+	end
+
+	function store.finish()
+		if written == 0 then
+			return
+		end
+		local function quoted(path)
+			return "'" .. path:gsub("'", "'\\''") .. "'"
+		end
+		local process = io.popen("du -sk " .. quoted(new) .. " 2>/dev/null")
+		local size = process and tonumber(process:read("*a"):match("^%d+"))
+		if process then
+			process:close()
+		end
+		if size and size > LIMIT then
+			local gone = root .. "gone-" .. ffi.C.getpid()
+			os.rename(old:sub(1, -2), gone)
+			os.rename(new:sub(1, -2), old:sub(1, -2))
+			os.execute("rm -rf " .. quoted(gone))
+		end
+	end
+
+	return store
+end

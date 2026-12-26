@@ -7,11 +7,12 @@
 --     problem() -> why the file can't be written, or nil. told(why): the file can't be read, so the previous look stays, or it contains invalid values, which are ignored
 --   Looks:
 --     own(): the user's settings
---     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
+--     seen(type, key, least) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. least: how opaque the window is at least; nil: as set. Whoever calls it while drawing is notified when it changes
 --     again(): the file may have changed. blurs(whether), by_desktop(is_dark): the desktop's capabilities and theme. redress(): something else that the looks depend on has changed, such as the setting `still`
 --     is_dark() -> whether the dark colors are used. by(which): "dark", "light", or nil for the desktop's theme. said(): the current setting
 --     change(key, f) -> a Step, or nil and why. f changes the Partial of that thing
 --     clearer(type, key, by): changes the transparency of windows for that type of thing, for everything without its own opacity
+--     set_editor(type, key, name, so): changes one of the settings of "editor", where it's set already, or for everything
 --     for_type(type, key), for_all(key): applies the settings of this thing to its type, or to everything
 --     change_all(f): as change, for everything. for_folders(key, what): what "sort", "filter" or "layout" says for this folder applies to all folders, replacing their own settings
 --     usual(key): removes the thing's own settings. has_own(key). moved(f): f(address) -> its new address, or nil
@@ -104,9 +105,11 @@ local function partial_json(one)
 		for key, word in pairs(words) do all[key] = word end
 		fields[name] = object(all)
 	end
-	local help = {} --: is(help, Map(String, Json))
-	for name, so in pairs(one.help) do help[name] = so end
-	if next(help) then fields.help = object(help) end
+	for name, all in pairs({ help = one.help, editor = one.editor }) do
+		local out = {} --: is(out, Map(String, Json))
+		for key, so in pairs(all) do out[key] = so end
+		if next(out) then fields[name] = object(out) end
+	end
 	return fields
 end
 --: is_function(partial_json, { Partial }, { Map(String, Json) })
@@ -210,7 +213,7 @@ end
 
 -- Looks ------------------------------------------------------------------------------------------------------
 
---: Looks = { own = Function({}, { Layers }), schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), change_all = Function({ Function({ Partial }, {}) }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Looks = { own = Function({}, { Layers }), schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), set_editor = Optional(Function({ String, String, String, Boolean }, { Optional(Step), String })), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), change_all = Function({ Function({ Partial }, {}) }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 --: Place = { which = String, name = String }
 
 function M.new(o)
@@ -395,6 +398,19 @@ function M.new(o)
 		return step({ place }, function(all) for _, one in ipairs(all) do for _, name in ipairs(ALL) do one.opacity[name] = next_ end end end)
 	end
 	--: is_function(clearer, { String, String, Number }, { Optional(Step), String })
+	-- Where it's set already, the most specific place first, or else everywhere.
+	local function set_editor(type_name, key, name, so)
+		--: is(type_name, String); is(key, String); is(name, String); is(so, Boolean)
+		again()
+		local place = { which = "all", name = "" } --: is(place, Place)
+		local own = { { which = "types", name = type_name }, { which = "things", name = key } } --: is(own, List(Place))
+		for _, one in ipairs(own) do
+			local there = at(one)
+			if there and there.editor[name] ~= nil then place = one end
+		end
+		return step({ place }, function(all) for _, one in ipairs(all) do one.editor[name] = so end end)
+	end
+	--: is_function(set_editor, { String, String, String, Boolean }, { Optional(Step), String })
 	-- The values for a thing without its own settings.
 	local function holds(names)
 		--: is(names, List(String))
@@ -434,6 +450,10 @@ function M.new(o)
 		elseif key == "sort" then return all.sort and all.sort[part or ""] or nil
 		elseif key == "filter" then return all.filter and all.filter[part or ""] or nil
 		elseif key == "help" then return part and tostring(all.help[part] ~= false) or nil
+		elseif key == "editor" then
+			local so = all.editor[part or ""]
+			if so == nil and (part == "wrap" or part == "same_word") then so = true elseif so == nil and (part == "whitespace" or part == "position_always") then so = false end
+			return so ~= nil and tostring(so) or nil
 		elseif key == "layout" then return all.layout and all.layout[part or ""] or nil
 		elseif key == "blur" then return all.blur ~= nil and tostring(all.blur) or nil end
 		local number = nil --: is(number, Optional(Number))
@@ -541,7 +561,7 @@ function M.new(o)
 		end)
 		again()
 		if held then o.wake(flush_later, o.now_ms() + SAVE_MS) end
-	end, clearer = clearer, again_from = function(kept)
+	end, clearer = clearer, set_editor = set_editor, again_from = function(kept)
 		return (attempt(function()
 			local f = values.fields(kept)
 			local kind = values.text(f.is)

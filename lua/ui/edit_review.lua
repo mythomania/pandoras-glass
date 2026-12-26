@@ -322,7 +322,7 @@ function Review:preview(key)
 		local to = edit_set.place(parts, part.from_byte)
 		field.on:select(to, to)
 	elseif part then field.on:select(part.from_byte, part.to_byte) end
-	field:touched()
+	if part then field:show_caret() else field:touched() end
 	self.noted:wrote("shown")
 end
 

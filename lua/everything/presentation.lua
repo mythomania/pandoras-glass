@@ -44,7 +44,7 @@ local M = {}
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: extends(Box, controls.Box)
 --: Size = { w = Number, h = Number }
---: Control = { toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
+--: Control = { toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
 -- at: where it was asked for; nil: where the pointer is
 --: Tool = { id = String, run = Function({ Optional(Point) }, {}) }
 --: Point = { x = Number, y = Number }

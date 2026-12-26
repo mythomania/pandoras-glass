@@ -94,8 +94,10 @@ local function decoder_of(own, whole)
 		local all = waits .. bytes
 		waits = ""
 		if not is_last then
-			local tail = all:match("[^%z\1-\47]*$") or ""
-			all, waits = all:sub(1, #all - #tail), tail
+			-- Not with a pattern, which would look at each byte of a long word as often as there are bytes before it.
+			local at = #all
+			while at > 0 and (byte(all, at) or 0) >= 0x30 do at = at - 1 end
+			all, waits = all:sub(1, at), all:sub(at + 1)
 		end
 		return whole(all)
 	end }

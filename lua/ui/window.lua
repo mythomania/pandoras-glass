@@ -42,7 +42,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean, Boolean }, { Boolean })) }
+--: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, {})) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
@@ -95,8 +95,6 @@ local EDGE = 6
 local DOUBLE_MS, DOUBLE_NEAR = 400, 8
 -- For how long a window waits for the keyboard, such as after a menu, to see the clipboard.
 local KEYBOARD_MS = 1000
--- Nothing happened for so long (ms), so a pause to collect garbage is not noticed.
-local QUIET = 300
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 
@@ -570,6 +568,10 @@ end
 
 -- For how long the desktop may take to give a new window the focus. If it never does, the keys go where they went before.
 local HEIR_MS = 1000
+-- Memory is given back after so long without events, or after LONGEST_MS if there is no such pause, for example while a film is playing.
+local PAUSE_MS, LONGEST_MS = 400, 10000
+-- How long after a window was closed its memory is given back once more.
+local CLOSED_MS = 2000
 
 local Windows = {}
 Windows.__index = Windows
@@ -684,9 +686,13 @@ end
 function Windows:is_open() return #self.all > 0 end
 --: is_function(Windows.is_open, { Windows }, { Boolean })
 
+-- Something large isn't needed any more, as after closing a window: its memory is given back before the next wait.
+function Windows:freed() self.has_freed = true end
+
 function Windows:run()
-	-- is_quiet: the last wait went on for QUIET without anything to do
-	local has_closed, is_quiet = false, false
+	-- used_ms: when something last happened. clean_ms: when memory was last given back. is_clean: whether memory was given back since.
+	-- again_ms: memory is given back a second time then, as what a closed window has begun only ends at its next turn, and keeps what it needs until then.
+	local has_closed, used_ms, clean_ms, is_clean, again_ms = false, self.system.now_ms(), self.system.now_ms(), true, nil --: is(again_ms, Optional(Number))
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
@@ -706,18 +712,30 @@ function Windows:run()
 			end
 		end
 		local before_waiting = self.system.before_waiting
-		local quiet_at = huge
-		if wait ~= 0 and before_waiting then
-			local is_again = before_waiting(has_closed, is_quiet)
-			has_closed = false
-			if is_again and (wait < 0 or wait >= QUIET) then wait, quiet_at = QUIET, now + QUIET end
+		if self.has_freed then self.has_freed, has_closed, is_clean = false, true, false end
+		-- That can take longer than a frame, so it's only done in a pause.
+		local clean_at = again_ms
+		if not is_clean then clean_at = min(used_ms + PAUSE_MS, clean_ms + LONGEST_MS) end
+		if wait ~= 0 and before_waiting and clean_at then
+			local rest = max(0, ceil(clean_at - now))
+			if rest == 0 then
+				local is_again = again_ms ~= nil and now >= again_ms
+				before_waiting(has_closed or is_again)
+				if has_closed then again_ms = now + CLOSED_MS elseif is_again then again_ms = nil end
+				has_closed, clean_ms, is_clean = false, now, true
+			else wait = wait < 0 and rest or min(wait, rest) end
 		end
 		-- ipairs also comes to those that are opened meanwhile.
 		local left = {}
 		--: is(left, List(Shown))
 		for i, shown in ipairs(self.all) do
 			self.used, self.passed = shown.win, nil
-			if shown.handle(shown.win:poll(i == 1 and wait or 0), function(e) return goes_on(self, shown, e) end) then
+			local events = shown.win:poll(i == 1 and wait or 0)
+			if #events > 0 then 
+				used_ms = self.system.now_ms()
+				if is_clean then clean_ms, is_clean = used_ms, false end
+			end
+			if shown.handle(events, function(e) return goes_on(self, shown, e) end) then
 				left[#left + 1] = shown
 			else
 				local heir = self.heir
@@ -726,11 +744,10 @@ function Windows:run()
 				shown.closed()
 				shown.win:close()
 				-- Whoever is remembered keeps its whole view.
-				self.used, has_closed = nil, true
+				self.used, has_closed, is_clean = nil, true, false
 			end
 		end
 		self.all = left
-		is_quiet = self.system.now_ms() >= quiet_at
 	end
 end
 

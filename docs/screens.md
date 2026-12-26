@@ -943,7 +943,7 @@ Measured on the built-in graphics, in a private sway on the same card, 1920×108
 | scrolling a long text, the same | 12 ms, 21 ms | 9 ms, 17 ms |
 | a film of 3840×2160 at 60 per second, shown at 1728×972: pictures per second, with those of the controls | 58 | 63 |
 
-For scrolling and films, the card adds a wait of 3 to 5 ms per picture until it's done. Longer pauses came from the program itself: collecting garbage took 0.1 s during scrolling and films, and now waits until nothing has happened for 0.3 s (`before_waiting` in `lua/computer.lua`).
+For scrolling and films, the card adds a wait of 3 to 5 ms per picture until it's done. Longer pauses came from the program itself: collecting garbage took 0.1 s during scrolling and films, and now waits for a pause of 0.4 s, or at most 10 s (`lua/ui/window.lua`).
 
 **Passing the picture to the compositor:** the finished picture stays on the card. The compositor's buffers are dma-bufs, and only the rectangles that changed are copied into them. If the compositor uses another card, or doesn't accept the buffer, the picture is read back and goes through shared memory. [T] with weston and a software driver.
 

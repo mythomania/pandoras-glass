@@ -61,22 +61,48 @@ local function write_selections(all)
 	return list(out)
 end
 --: is_function(write_selections, { List(edits.Selection) }, { Json })
+-- Whether what an edit needs can still be read.
+local function is_there(edit)
+	--: is(edit, edits.Edit)
+	local function can(own)
+		--: is(own, Optional(edits.Held))
+		return not own or own.between(own.bytes - 1, own.bytes) ~= nil
+	end
+	--: is_function(can, { Optional(edits.Held) }, { Boolean })
+	for _, part in ipairs(edit.parts) do if not can(part.removed_held) or not can(part.inserted_held) then return false end end
+	return true
+end
+--: is_function(is_there, { edits.Edit }, { Boolean })
 -- An edit: [kind, at, [pos, removed, inserted, of the next change, …], [anchor, caret, …] before, the same after]
-local function write_edits(all)
-	--: is(all, List(edits.Edit))
+-- held: gets the long texts that only undo needs, and there is the number of bytes in place of each. Without it, they are written like the others.
+local function write_edits(all, held)
+	--: is(all, List(edits.Edit)); is(held, Optional(List(edits.Held)))
 	local out = {} --: is(out, List(Json))
-	for i, one in ipairs(all) do
+	local function written(text, own)
+		--: is(text, String); is(own, Optional(edits.Held))
+		if not own then return text end
+		if not held then return own.between(0, own.bytes) or "" end
+		held[#held + 1] = own
+		return own.bytes
+	end
+	--: is_function(written, { String, Optional(edits.Held) }, { Json })
+	-- Those before one that can't be undone or redone any more can't be either.
+	local first = 1
+	for i, one in ipairs(all) do if not is_there(one) then first = i + 1 end end
+	for i = first, #all do
+		local one = all[i]
+		if not one then break end
 		local parts = {} --: is(parts, List(Json))
 		for _, part in ipairs(one.parts) do
 			parts[#parts + 1] = part.pos
-			parts[#parts + 1] = part.removed
-			parts[#parts + 1] = part.inserted
+			parts[#parts + 1] = written(part.removed, part.removed_held)
+			parts[#parts + 1] = written(part.inserted, part.inserted_held)
 		end
-		out[i] = list({ one.kind, one.at, list(parts), write_selections(one.before), write_selections(one.after) })
+		out[#out + 1] = list({ one.kind, one.at, list(parts), write_selections(one.before), write_selections(one.after) })
 	end
 	return list(out)
 end
---: is_function(write_edits, { List(edits.Edit) }, { Json })
+--: is_function(write_edits, { List(edits.Edit), Optional(List(edits.Held)) }, { Json })
 M.write_edits = write_edits
 local function read_selections(value)
 	--: is(value, Optional(Json))
@@ -86,9 +112,16 @@ local function read_selections(value)
 	return out
 end
 --: is_function(read_selections, { Optional(Json) }, { List(edits.Selection) })
-local function read_edits(value)
-	--: is(value, Optional(Json))
+-- take(bytes): the next of the texts that write_edits put in `held`.
+local function read_edits(value, take)
+	--: is(value, Optional(Json)); is(take, Optional(Function({ Number }, { edits.Held })))
 	local out = {} --: is(out, List(edits.Edit))
+	local function read(one)
+		--: is(one, Optional(Json))
+		if type(one) == "number" and take then return "", take(one) end
+		return values.text(one), nil
+	end
+	--: is_function(read, { Optional(Json) }, { String, Optional(edits.Held) })
 	for _, one in ipairs(values.items(value)) do
 		local v = values.items(one)
 		if type(v[3]) == "string" then
@@ -97,14 +130,18 @@ local function read_edits(value)
 				before = { { anchor = values.number(v[5]), caret = values.number(v[6]) } }, after = { { anchor = values.number(v[7]), caret = values.number(v[8]) } }, at = values.number(v[9]) }
 		else
 			local p, parts = values.items(v[3]), {} --: is(parts, List(edits.Part))
-			for j = 1, #p, 3 do parts[#parts + 1] = { pos = values.number(p[j]), removed = values.text(p[j + 1]), inserted = values.text(p[j + 2]) } end
+			for j = 1, #p, 3 do
+				local removed, removed_held = read(p[j + 1])
+				local inserted, inserted_held = read(p[j + 2])
+				parts[#parts + 1] = { pos = values.number(p[j]), removed = removed, inserted = inserted, removed_held = removed_held, inserted_held = inserted_held }
+			end
 			if #parts == 0 then error("an edit without a place", 0) end
 			out[#out + 1] = { kind = values.text(v[1]), parts = parts, before = read_selections(v[4]), after = read_selections(v[5]), at = values.number(v[2]) }
 		end
 	end
 	return out
 end
---: is_function(read_edits, { Optional(Json) }, { List(edits.Edit) })
+--: is_function(read_edits, { Optional(Json), Optional(Function({ Number }, { edits.Held })) }, { List(edits.Edit) })
 M.read_edits = read_edits
 
 function M.write(saved)

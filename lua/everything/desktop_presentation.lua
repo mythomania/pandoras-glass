@@ -47,6 +47,8 @@ local windows = require("window.window")
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
 -- compositors add them one at a time, at a cost that grows with the number already there.
 local SETTLED_MS, EDGES, MOST_PLACES = 150, 6, 1000
+-- In device pixels.
+local HALVED_FROM = 2 ^ 20
 -- What changes all the time, such as a film: it's recomputed this often, if that took no longer than CHEAP_MS the last time.
 local AGAIN_MS, CHEAP_MS = 300, 8
 -- Between two controls on the same side, and between a control and its panel (logical pixels).
@@ -124,6 +126,21 @@ local function copy_sign(list, w, h, args, status)
 end
 --: is(copy_sign, elements.Draw)
 
+-- In a square of 16: an i in a circle.
+local function info_sign(list, w, h, args, status)
+	list:round_rect(0, 0, w, h, args[3] or 0, status.hovered and args[4] or args[1], 1, args[2])
+	local x, y, color, outline = w / 2 - 8, h / 2 - 8, args[5] or 0, args[6] or 0
+	local stem, dot = { x + 8, y + 7.25, x + 8, y + 11.25 }, { x + 8, y + 4.75, x + 8, y + 5.25 }
+	if outline ~= 0 then
+		list:round_rect(x + 0.5, y + 0.5, 15, 15, 7.5, nil, 3.5, outline)
+		list:stroke(stem, 3.5, outline)
+	end
+	list:round_rect(x + 0.5, y + 0.5, 15, 15, 7.5, nil, 1.5, color)
+	list:stroke(stem, 1.6, color)
+	list:stroke(dot, 1.8, color)
+end
+--: is(info_sign, elements.Draw)
+
 -- As in ui.beside. raw: the bindings decide what a gesture on it does. at: it belongs to a box in the window.
 --: Stand = { raw = Boolean, make = Function({ String }, { elements.Element }) }
 local SIDES = { top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_left = { "top_left", "top_right" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, bottom_end = { "bottom_right", "bottom_left" } }
@@ -189,8 +206,9 @@ local function open_window(o, options)
 			lines[#lines + 1] = { kind = "group", arrange = WRAPPED, children = { { kind = "text", text = text, style = person.style(12), color = colors.pale, halo = colors.halo } } }
 		end
 		for _, text in ipairs(now.lines) do line(text) end
+		if now.about then line(now.about) end
 		if (on == "name" or on == "copy_path") and now.more then line(now.more) end
-		if on and (on == "name" or on == "copy_path") then line(hint_of(on)) end
+		if on and (on == "name" or on == "copy_path" or on == "info") then line(hint_of(on)) end
 		return { kind = "group", arrange = PADDED, is = { role = "button", name = now.label, cursor = "text" }, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = arranges.column(2), children = lines } } }
 	end
 	--: is_function(name_near, { String }, { elements.Element })
@@ -225,10 +243,16 @@ local function open_window(o, options)
 	local function copy_near()
 		local now, colors = control("copy_path"), colors_now()
 		if not now then return nothing() end
-		return { kind = "drawing", w = 26, h = 30, draw = copy_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0, now.is_done and 1 or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "pointer" } }
+		return { kind = "drawing", w = 26, h = 30, draw = copy_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0, now.is_done and 1 or 0 }, is = { role = "button", name = now.label, cursor = "pointer" } }
 	end
 	--: is_function(copy_near, { String }, { elements.Element })
-	local STANDS = { name = { raw = true, make = name_near }, said = { raw = false, make = said_near }, typed = { raw = false, make = typed_near },
+	local function info_near()
+		local now, colors = control("info"), colors_now()
+		if not now then return nothing() end
+		return { kind = "drawing", w = 26, h = 30, draw = info_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "pointer" } }
+	end
+	--: is_function(info_near, { String }, { elements.Element })
+	local STANDS = { info = { raw = true, make = info_near }, name = { raw = true, make = name_near }, said = { raw = false, make = said_near }, typed = { raw = false, make = typed_near },
 		handle = { raw = true, make = handle }, copy_path = { raw = true, make = copy_near }, apply = { raw = true, make = apply_near } } --: is(STANDS, Map(String, Stand))
 	-- Settings of the content (ui.chooser): the one whose panel is shown, or is to be.
 	local open_id = nil --: is(open_id, Optional(String))
@@ -350,7 +374,7 @@ local function open_window(o, options)
 			return open_near(root, { rect = { x = x * win.scale, y = y * win.scale, w = 1, h = 1 }, anchor = "center", gravity = "center", adjust = { "slide_x", "slide_y" } }, pointer, function(all) return all.marking end)
 		end })
 		menu = marks
-		local shown_now = besides.new({ controls = stand, now_ms = given.now_ms, place = function(control, before, above)
+		local shown_now = besides.new({ controls = stand, now_ms = given.now_ms, is_open = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, place = function(control, before, above, no_room)
 			local at, box, scale = SIDES[control.side] or {}, control.at, win.scale
 			local anchor, gravity, dx, dy = at[1] or "bottom", at[2] or "bottom", 0, 0
 			if before then
@@ -362,9 +386,9 @@ local function open_window(o, options)
 			if above and not before then
 				local gap = GAP * scale
 				-- At the edge of the screen, the one above it lies over the content, and then this one goes above that.
-				if above.y + above.h <= win.h + 1 then gravity, dy = gravity:gsub("^bottom", "top"), above.y - win.h - gap
+				if no_room or above.y + above.h <= win.h + 1 then gravity, dy = gravity:gsub("^bottom", "top"), above.y - win.h - gap
 				else
-					return { rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, dx = 0, dy = above.y + above.h - win.h + gap, adjust = { "flip_y", "slide_x", "slide_y" } }
+					return { rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, dx = 0, dy = above.y + above.h - win.h + gap, adjust = { "slide_x", "slide_y" } }
 				end
 			end
 			return { rect = box and { x = box.x * scale, y = box.y * scale, w = box.w * scale, h = box.h * scale } or { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, dx = dx, dy = dy, adjust = { "slide_x", "slide_y" } }
@@ -454,7 +478,9 @@ local function open_window(o, options)
 					places = all
 				else
 					local list, began = given.list(), o.now_ms()
-					places = list and filled(o.picture_of(list, win.w, win.h, win.scale), win.scale, MOST_PLACES)
+					-- In a large window, half the resolution is exact enough, and takes a quarter of the time.
+					local by = win.w * win.h > HALVED_FROM and 2 or 1
+					places = list and filled(o.picture_of(list, math.ceil(win.w / by), math.ceil(win.h / by), win.scale / by), win.scale / by, MOST_PLACES)
 					computed_at = o.now_ms()
 					took_ms = computed_at - began
 				end

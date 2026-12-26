@@ -69,7 +69,11 @@ function M.open(o)
 		root = function() return { kind = "group", arrange = arrange, children = { inner } } end })
 	ui:update()
 	local popup, why = win:open_popup(whole_place(o.place, wants.w * win.scale, wants.h * win.scale))
-	if not popup then return nil, why end
+	if not popup then
+		-- What it has read would go on telling it, and keep the whole window.
+		ui:close()
+		return nil, why
+	end
 	local input = inputs.new(ui, o.now_ms, { set = o.copy_text, get = function(which, fn) win:get_clipboard(which, fn) end })
 	ui:resize(max(1, ceil(wants.w)), max(1, ceil(wants.h)), win.scale)
 	return setmetatable({ ui = ui, input = input, popup = popup, win = win, o = o, wants = wants, w = wants.w, h = wants.h, place = o.place, gone = false, is_inside = false }, Near)

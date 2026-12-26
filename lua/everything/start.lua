@@ -48,7 +48,7 @@ if #wanted > 0 or token then
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
 
-local program, sharing, indexes
+local program, sharing, indexes, windows
 local function hear_asked(is_start)
 	local paths, by = {}, nil
 	for _, one in ipairs(asked.take()) do
@@ -86,6 +86,14 @@ local journal = require("everything.journal").new({
 		end, close = function() file:close() end }
 	end,
 	remove = function(name) sys.files.remove(state .. "/" .. name) end,
+	part = function(name, from, count)
+		local file = sys.files.open(state .. "/" .. name)
+		if not file then return nil end
+		local bytes = file:bytes(from, count)
+		file:close()
+		return bytes and bytes:text(0, bytes:size())
+	end,
+	freed = function() if windows then windows:freed() end end,
 	list = function()
 		local names = {}
 		for i, one in ipairs(sys.files.list(state) or {}) do names[i] = one.name end
@@ -215,7 +223,7 @@ local look
 local person = person_of(function() return look.seen(nil, nil) end)
 local bus = sys.accessibility_bus()
 local copies
-local windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"), function(offered) return copies and copies.heard(offered) or offered end)
+windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"), function(offered) return copies and copies.heard(offered) or offered end)
 local pixels = sys.memory.UInt32s(1)
 pixels:set(0, 0)
 local blank = { px = pixels, w = 1, h = 1 }
@@ -416,7 +424,12 @@ sys.hear_stillness(function(is_still)
 	for one in pairs(all_persons) do one.still = is_still end
 	look.redress()
 end)
-local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale }
+local outlined_languages
+local function outlined()
+	outlined_languages = outlined_languages or require("writing.outlines").languages(sys.languages, sys.files.kind)
+	return outlined_languages
+end
+local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale, outliner = sys.colorer(outlined), outlined = outlined }
 -- Which schemas data files have. Those that were downloaded are kept in the cache.
 local schema_files = require("data.schemas")
 local schema_list, schemas_kept = nil, (sys.own_path("cache") or state) .. "/schemas"
@@ -432,13 +445,15 @@ local function read_local_schema(path)
 end
 local fetch_schema = sys.network and require("data.schema_fetching")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = schema_files.MOST_BYTES })
 	or function(_, _, _, told) told(nil, "downloading isn't supported on this system") end
-local known_schemas = schema_files.new({ settings = look.schemas, home = home, read_local = read_local_schema, fetch = fetch_schema, list = function()
+local function listed_schemas()
 	if not schema_list then
 		local packed = sys.files.read_file(root .. "/data/schemas/schemastore.txt.gz")
 		schema_list = packed and require("inflate")(sys.memory).decompress(packed)
 	end
 	return schema_list
-end, kept = function(address) return (sys.files.read_file(kept_schema(address))) end, keep = function(address, text)
+end
+local function read_kept_schema(address) return (sys.files.read_file(kept_schema(address))) end
+local known_schemas = schema_files.new({ settings = look.schemas, home = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, kept = read_kept_schema, keep = function(address, text)
 	local ok, why = sys.files.make_private(schemas_kept)
 	if ok then ok, why = sys.replace_file(kept_schema(address), text) end
 	return not ok and "Can't keep the schema: " .. tostring(why) or nil
@@ -475,7 +490,7 @@ local ways = {
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
 	data_way,
 	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
-	require("everything.ways.text")(coloring),
+	require("everything.ways.text")(coloring, nil, require("everything.text_place")),
 	require("everything.ways.unknown")(),
 }
 
@@ -530,7 +545,8 @@ local function serve(now, bases, devices, keep)
 	if not script then return nil, "The web page couldn't be built." end
 	local tools = { now_ms = sys.now_ms, wake = sys.wake }
 	tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
-	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one) return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil })) end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, tools), script = script,
+	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one) return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil })) end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, tools),
+		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return (sys.files.read_file(look_path)) end })
 end
 local sharing_path, devices_path = settings .. "/sharing.json", state .. "/devices.json"

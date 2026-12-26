@@ -15,6 +15,7 @@
 --     words, or nil if there's nothing to remove
 --     describe(description): what can be in it is that from now on, or nil. show_unset(so): whether what isn't set is seen; what has_all always does
 --     doc() -> the text as it's read now (data.language). entry_of(key). put(parts, after, kind): changes the text, and nobody is taken there. go_to(key): opens what it's in
+--     close(): nobody looks at it any more, so what is still being looked for in the text ends
 --     mistakes() -> how many there are, or were before the last change until that is known, or nil if it was never known; wrong() -> what is wrong with the file as a whole, or nil
 local asking = require("ui.asking")
 local changes = require("things.changes")
@@ -848,6 +849,7 @@ function M.new(o)
 
 	-- checked: what was found, and in which text. checking: where somebody is on the way.
 	--: Checked = { doc = Doc, all = List(rules_of.Found) }
+	local is_closed = false
 	local checked, checking, wants_next = nil, nil, false --: is(checked, Optional(Checked)); is(checking, Optional(Checked))
 	local function next_mistake() end
 	-- What is known of the text as it is, or nil: then it's on the way, and whoever looks is told once it's there.
@@ -871,7 +873,7 @@ function M.new(o)
 		end)
 		local function go()
 			-- What is there now is begun with once somebody looks at it.
-			if checking ~= own then return end
+			if checking ~= own or is_closed then return end
 			if not is_first and field.on.content ~= own.doc.content then
 				checking = nil
 				return
@@ -1025,7 +1027,7 @@ function M.new(o)
 			if one.key == line.entry.key then break end
 		end
 		return out
-	end, to_text = to_text, from_text = function()
+	end, close = function() is_closed = true end, to_text = to_text, from_text = function()
 		reveal(field.on.caret)
 		ask_list()
 	end, change = change, make = make, add = add, remove = delete, move = move, removing = function()
