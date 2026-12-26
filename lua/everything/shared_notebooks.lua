@@ -17,7 +17,8 @@ local thing = require("everything.thing")
 
 local M = {}
 
---: Shared = { names = List(String), name = String, kind = note_files.Kind, path = Optional(String) }
+-- days: note_files.Folder's, with its folder as it is from what is shared
+--: Shared = { names = List(String), name = String, kind = note_files.Kind, path = Optional(String), days = Optional(note_files.Days) }
 --: Places = { folders = Function({}, { List(note_files.Folder) }), roots = Function({}, { List(looking.Root) }), path_of = Function({ String }, { Optional(String) }), read = notes_source.Read }
 
 local function is_below(path, outer) return outer == "/" or path:sub(1, #outer + 1) == outer .. "/" end
@@ -33,10 +34,19 @@ function M.of(all, path, name, is_single)
 		elseif not is_single and is_below(own, path) then
 			local names = {} --: is(names, List(String))
 			for part in own:sub(#path + 1):gmatch("[^/]+") do names[#names + 1] = part end
-			out[#out + 1] = { names = names, name = one.name, kind = one.kind, path = own }
+			out[#out + 1] = { names = names, name = one.name, kind = one.kind, path = own, days = one.days }
 		end
 	end
-	if around then out[#out + 1] = { names = {}, name = name, kind = around.kind, path = not is_single and path or nil } end
+	if around then
+		-- A part of a notebook: the pages of days are where they are from there, if they are in it at all. "": all of it is their folder.
+		local days, inside = around.days, path:sub(#(around.path:gsub("(.)/+$", "%1")) + 2)
+		if days and inside ~= "" then
+			local folder = days.folder
+			local there = { title = days.title, file = days.file, folder = folder:sub(#inside + 2) } --: is(there, note_files.Days)
+			if folder == inside or is_below(folder, inside) then days = there else days = nil end
+		end
+		out[#out + 1] = { names = {}, name = name, kind = around.kind, path = not is_single and path or nil, days = days }
+	end
 	return out
 end
 --: is_function(M.of, { List(note_files.Folder), String, String, Boolean }, { List(Shared) })
@@ -79,7 +89,7 @@ function M.new(tools, reach, root, list)
 	return { folders = function()
 		local out = {} --: is(out, List(note_files.Folder))
 		-- "" for the shared folder itself, as a path in it begins with "/".
-		for i, one in ipairs(list()) do out[i] = { path = #one.names > 0 and "/" .. table.concat(one.names, "/") or "", name = one.name, kind = one.kind } end
+		for i, one in ipairs(list()) do out[i] = { path = #one.names > 0 and "/" .. table.concat(one.names, "/") or "", name = one.name, kind = one.kind, days = one.days } end
 		return out
 	end, roots = function()
 		local out = {} --: is(out, List(looking.Root))

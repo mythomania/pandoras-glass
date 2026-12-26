@@ -330,7 +330,7 @@ const program = {
 		typed.set(own, fields);
 		wake(save, now_ms() + KEEP_MS);
 	},
-	texts: (at) => not_saved.find(at)?.texts ?? new Map(), adopt() {}, open_look() {}, open_as() {}, buttons: { signs: shipped.signs, most: shipped.most_buttons, changes: shipped.changes, groups: shipped.groups, keeps_more: true }, first_slots: shipped.slots, layout: arounds.nothing,
+	texts: (at) => not_saved.find(at)?.texts ?? new Map(), adopt() {}, open_look() {}, open_as() {}, buttons: { signs: shipped.signs, most: shipped.most_buttons, changes: shipped.changes, offers: shipped.offers, groups: shipped.groups, keeps_more: true }, first_slots: shipped.slots, layout: arounds.nothing,
 	doing,
 	small: smalls.small, small_again: smalls.again, usage, slots: slots.new({ count: 8, usage, state: new Map(), changed() {} }), windows: shown.own, person_of, now_ms, log: console.warn, save,
 	open: ({ at }) => go(at), find: (from) => find(from),
@@ -463,13 +463,14 @@ function looked_for(words, add, ended, reads) {
  * @param {Parameters<Ask>[2]} ended
  */
 function asked_of(source, words, copy, add, ended) {
+	// A note is the file it opens, so it and that file among the files are one row: here a file is known by its address.
 	if (!search || !/\S/.test(words)) return void ended();
 	let running = { stop() {} };
 	/** @param {Result<Part<Row>>} result */
 	function hear(result) {
 		if (result.is !== "done") return ended("why" in result ? result.why : undefined);
 		const { items, list_more } = result.value;
-		if (items.length > 0) add(items.map(({ key, label, note, is_first, fit, opens, copies }) => ({ fit, item: { key, label, note, is_first: is_first || undefined, small: opens === undefined ? undefined : () => small_of(opens), run() {
+		if (items.length > 0) add(items.map(({ key, label, note, is_first, fit, opens, copies }) => ({ fit, item: { key: source === "notes" && opens !== undefined ? opens : key, label, note, is_first: is_first || undefined, small: opens === undefined ? undefined : () => small_of(opens), run() {
 			if (opens !== undefined) go(opens);
 			else if (copies !== undefined) copy(copies);
 		} } })));
