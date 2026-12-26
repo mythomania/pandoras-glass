@@ -1,0 +1,929 @@
+-- A Notebook made of a Keeping, which is where the notes are, and a Notation, which is how they're written (notes.keeping). What all notebooks have in common is here:
+-- what links here, changes of several notes at once, links that stay whole, undoing, and hearing of what others change.
+--
+--   kept({ tools, name, keeping, notation, unfinished }) -> a notebook.Notebook
+--     unfinished: an Unfinished, or nil: then a change of several notes can stay half done if the program ends in the middle of it. For a Keeping with write_all it's never needed
+--   Unfinished: a text that outlives the program, in a place of its own for each notebook: read(told): "" if there is none. write(text, told)
+--
+-- Notes are read once, and again if whoever keeps them says that there is another version. So everything is asked for by listing all of them.
+local days = require("times.days")
+local html = require("documents.html")
+local documents = require("documents.document")
+local keepings = require("notes.keeping")
+local notebooks = require("notes.notebook")
+local plain = require("things.plain")
+local property = require("finding.property")
+local results = require("results")
+local source = require("documents.source")
+local tasks = require("tasks.task")
+
+--: local Running = results.Running
+--: local Nothing = results.Nothing
+--: local Head = keepings.Head
+--: local Index = keepings.Index
+--: local Write = keepings.Write
+--: local Note = notebooks.Note
+--: local Page = notebooks.Page
+--: Unfinished = { read = Function({ results.Told(String) }, { Running }), write = Function({ String, results.Told(Nothing) }, { Running }) }
+--: Options = { tools = results.Tools, name = String, keeping = keepings.Keeping, notation = keepings.Notation, unfinished = Optional(Unfinished) }
+-- Who a note is stays the same when it gets another key here.
+--: Told = { who = String, key = String, content = String }
+--: Seen = { version = String, head = Optional(Head) }
+-- was: nil for a new one. renamed: what links have to call a block now, by its number among those with a text. is_goal: an edit is about it
+--: Item = { was = Optional(Head), key = Optional(String), content = String, read = keepings.Read, is_gone = Boolean, is_goal = Boolean, renamed = Map(Number, String) }
+
+local CHANGED, GONE = "it was changed since", "it isn't there any more"
+-- So often something is written down again if somebody else has just written there.
+local TIMES = 4
+
+local function by_place(a, b)
+	--: is(a, source.Edit); is(b, source.Edit)
+	return a.from_source < b.from_source
+end
+--: is_function(by_place, { source.Edit, source.Edit }, { Boolean })
+-- edits: of one text, none in another.
+local function edited(text, edits)
+	--: is(text, String); is(edits, List(source.Edit))
+	table.sort(edits, by_place)
+	local out, at = {}, 0
+	--: is(out, List(String))
+	for _, one in ipairs(edits) do
+		out[#out + 1] = text:sub(at + 1, one.from_source)
+		out[#out + 1] = one.text
+		at = one.to_source
+	end
+	out[#out + 1] = text:sub(at + 1)
+	return table.concat(out)
+end
+--: is_function(edited, { String, List(source.Edit) }, { String })
+
+local function same_meaning(a, b)
+	--: is(a, keepings.Meaning); is(b, keepings.Meaning)
+	if a.is == "note" and b.is == "note" then return a.key == b.key and a.part == b.part end
+	if a.is == "file" and b.is == "file" then return a.key == b.key end
+	if a.is == "address" and b.is == "address" then return a.address == b.address end
+	return a.is == b.is
+end
+--: is_function(same_meaning, { keepings.Meaning, keepings.Meaning }, { Boolean })
+
+local function same_note(meaning, key)
+	--: is(meaning, keepings.Meaning); is(key, String)
+	if meaning.is == "note" then return meaning.key == key else return false end
+end
+--: is_function(same_note, { keepings.Meaning, String }, { Boolean })
+
+-- As a new change that takes these back.
+local function reversed(writes, keys)
+	--: is(writes, List(Write)); is(keys, List(String))
+	local all = {}
+	--: is(all, List(Write))
+	for i = #writes, 1, -1 do
+		local one, key = writes[i], keys[i]
+		if one and key then
+			local own = { key = key ~= "" and key or one.key, before = one.after, after = one.before, new_key = nil } --: is(own, Write)
+			if one.before and one.after and one.key ~= key then own.new_key = one.key end
+			all[#all + 1] = own
+		end
+	end
+	return all
+end
+--: is_function(reversed, { List(Write), List(String) }, { List(Write) })
+
+local function written(writes)
+	--: is(writes, List(Write))
+	local all = {}
+	--: is(all, Map(OneOf(String, Number), plain.Value))
+	for i, one in ipairs(writes) do
+		local own = {}
+		--: is(own, Map(OneOf(String, Number), plain.Value))
+		local key, before, after, new_key = one.key, one.before, one.after, one.new_key
+		if key then own.key = key end
+		if before then own.before = before end
+		if after then own.after = after end
+		if new_key then own.new_key = new_key end
+		all[i] = own
+	end
+	return plain.write(all)
+end
+--: is_function(written, { List(Write) }, { String })
+local function read_writes(text)
+	--: is(text, String)
+	local value, all = plain.read(text), {}
+	--: is(all, List(Write))
+	if type(value) ~= "table" then return nil end
+	local function text_of(own)
+		--: is(own, Optional(plain.Value))
+		return type(own) == "string" and own or nil
+	end
+	--: is_function(text_of, { Optional(plain.Value) }, { Optional(String) })
+	local at = 1
+	while true do
+		local own = value[at]
+		if type(own) ~= "table" then return all end
+		all[at] = { key = text_of(own.key), before = text_of(own.before), after = text_of(own.after), new_key = text_of(own.new_key) }
+		at = at + 1
+	end
+end
+--: is_function(read_writes, { String }, { Optional(List(Write)) })
+
+return function(options)
+	--: is(options, Options)
+	local tools, keeping, notation, unfinished = options.tools, options.keeping, options.notation, options.unfinished
+	local seen, whos, keys, count = {}, {}, {}, 0
+	--: is(seen, Map(String, Seen)); is(whos, Map(String, String)); is(keys, Map(String, String))
+	local notes_told, pages_told, files_told = weak_map(), weak_map(), weak_map()
+	--: is(notes_told, Map(Note, Told)); is(pages_told, Map(Page, Told)); is(files_told, Map(notebooks.AttachedFile, String))
+	local is_whole = unfinished == nil
+	local readers = {}
+	--: is(readers, Map(String, Function({ results.Told(String) }, { Running })))
+
+	local function who_of(key)
+		--: is(key, String)
+		local known = whos[key]
+		if known then return known end
+		count = count + 1
+		local who = tostring(count)
+		whos[key], keys[who] = who, key
+		return who
+	end
+	--: is_function(who_of, { String }, { String })
+	local function moved(key, new_key)
+		--: is(key, String); is(new_key, String)
+		if key == new_key then return end
+		local who = who_of(key)
+		whos[key], whos[new_key], keys[who] = nil, who, new_key
+	end
+	local function later(told, result) return results.later(tools, told, result) end
+	--: is_function(later, { results.Told(T), results.Result(T) }, { Running })
+
+	-- One after the other, or in one step where that's possible. What was done is taken back if one fails: fail, then. next_(keys)
+	local function write_all(steps, writes, fail, next_)
+		--: is(steps, results.Steps); is(writes, List(Write)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(String) }, {}))
+		local at_once = keeping.write_all
+		if at_once and #writes > 0 then
+			return steps.now(at_once(writes, function(done) if done.is == "done" then next_(done.value) else fail(done) end end))
+		end
+		local done, at = {}, 0
+		--: is(done, List(String))
+		local function clear(after)
+			--: is(after, Function({}, {}))
+			if not unfinished or #writes < 2 then return after() end
+			-- What is left there is about notes that aren't as it says any more, so it does no harm.
+			unfinished.write("", function() after() end)
+		end
+		--: is_function(clear, { Function({}, {}) }, {})
+		local function take_back(trouble)
+			--: is(trouble, results.Trouble)
+			local left, number = {}, 0
+			--: is(left, List(Write))
+			local first = {}
+			--: is(first, List(Write))
+			for i = 1, #done do first[i] = writes[i] end
+			left = reversed(first, done)
+			local stays = {}
+			--: is(stays, List(String))
+			local function go_on()
+				number = number + 1
+				local one = left[number]
+				if one then
+					keeping.write(one, function(result)
+						if result.is == "done" then return go_on() end
+						stays[#stays + 1] = (one.key or "") .. ": " .. results.why(result)
+						go_on()
+					end)
+				elseif #stays > 0 then fail({ is = "unclear", why = results.why(trouble) .. ". What was changed until then couldn't be taken back: " .. table.concat(stays, "; ") })
+				elseif trouble.is == "unclear" then fail(trouble)
+				else clear(function() fail(trouble) end) end
+			end
+			--: is_function(go_on, {}, {})
+			go_on()
+		end
+		--: is_function(take_back, { results.Trouble }, {})
+		local function go_on()
+			at = at + 1
+			local one = writes[at]
+			if not one then return clear(function() next_(done) end) end
+			if steps.is_stopped() then return take_back({ is = "stopped" }) end
+			steps.now(keeping.write(one, function(result)
+				if result.is ~= "done" then return take_back(result) end
+				done[at] = result.value
+				go_on()
+			end))
+		end
+		--: is_function(go_on, {}, {})
+		if not unfinished or #writes < 2 then return go_on() end
+		steps.now(unfinished.write(written(writes), function(result) if result.is == "done" then go_on() else fail(result) end end))
+	end
+	--: is_function(write_all, { results.Steps, List(Write), Function({ results.Trouble }, {}), Function({ List(String) }, {}) }, {})
+
+	-- What a program that ended in the middle has left is taken back, but for what somebody has changed since.
+	local function make_whole(steps, fail, next_)
+		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
+		if is_whole or not unfinished then return next_() end
+		local own = unfinished
+		steps.now(own.read(function(text)
+			if text.is ~= "done" then return fail(text) end
+			local writes = text.value ~= "" and read_writes(text.value) or nil
+			if not writes then
+				is_whole = true
+				return next_()
+			end
+			local after = {}
+			--: is(after, List(String))
+			for i, one in ipairs(writes) do after[i] = one.after and (one.new_key or one.key or "") or "" end
+			local left, at = reversed(writes, after), 0
+			local function go_on()
+				at = at + 1
+				local one = left[at]
+				if one then
+					-- It fails for all that wasn't changed yet, or is another by now.
+					steps.now(keeping.write(one, function(result)
+						if result.is == "not now" or result.is == "stopped" or result.is == "unclear" then return fail(result) end
+						go_on()
+					end))
+				else
+					steps.now(own.write("", function(cleared)
+						if cleared.is ~= "done" then return fail(cleared) end
+						is_whole = true
+						next_()
+					end))
+				end
+			end
+			--: is_function(go_on, {}, {})
+			go_on()
+		end))
+	end
+	--: is_function(make_whole, { results.Steps, Function({ results.Trouble }, {}), Function({}, {}) }, {})
+
+	-- All that is there now.
+	local function load(steps, fail, next_)
+		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Index }, {}))
+		make_whole(steps, fail, function()
+			steps.now(keeping.list(function(listed)
+				if listed.is ~= "done" then return fail(listed) end
+				local all, at, files, heads, now = listed.value, 0, {}, {}, {}
+				--: is(files, List(String)); is(heads, List(Head)); is(now, Map(String, Seen))
+				readers = {}
+				table.sort(all, function(a, b) return a.key < b.key end)
+				local function take(key, own)
+					--: is(key, String); is(own, Seen)
+					now[key] = own
+					local head = own.head
+					if head then heads[#heads + 1] = head else files[#files + 1] = key end
+				end
+				local function go_on()
+					while true do
+						at = at + 1
+						local one = all[at]
+						if not one then break end
+						local key, known = one.key, seen[one.key]
+						readers[key] = one.read
+						if not one.is_note then files[#files + 1] = key
+						elseif known and known.version == one.version and one.version ~= "" then take(key, known)
+						else
+							if steps.is_stopped() then return fail({ is = "stopped" }) end
+							return steps.now(one.read(function(content)
+								-- It's gone since it was listed.
+								if content.is == "failed" then return go_on() end
+								if content.is ~= "done" then return fail(content) end
+								local head = known and known.head
+								if not head or head.content ~= content.value then
+									local read = notation.read(key, content.value)
+									head = nil
+									if read then
+										local own = { key = key, content = content.value, read = read } --: is(own, Head)
+										head = own
+									end
+								end
+								take(key, { version = one.version, head = head })
+								go_on()
+							end))
+						end
+					end
+					seen = now
+					next_(keepings.index(notation, heads, files))
+				end
+				--: is_function(go_on, {}, {})
+				go_on()
+			end))
+		end)
+	end
+	--: is_function(load, { results.Steps, Function({ results.Trouble }, {}), Function({ Index }, {}) }, {})
+
+	local make_page
+
+	local function make_note(head)
+		--: is(head, Head)
+		local who, read = who_of(head.key), head.read
+		-- As it is now, wherever that is.
+		local function find(steps, told, next_)
+			--: is(steps, results.Steps); is(told, Function({ results.Trouble }, {})); is(next_, Function({ Index, Head }, {}))
+			load(steps, told, function(index)
+				local now = index.by_key[keys[who] or ""]
+				if not now then return told(results.failed(GONE)) end
+				next_(index, now)
+			end)
+		end
+		--: is_function(find, { results.Steps, Function({ results.Trouble }, {}), Function({ Index, Head }, {}) }, {})
+		local own = { title = read.title, properties = read.properties, day = read.day, is_same_as = function(other)
+			local known = notes_told[other]
+			return known ~= nil and known.who == who
+		end, read = function(told)
+			local steps = results.steps()
+			find(steps, told, function(index, now) told(results.done(make_page(index, now))) end)
+			return steps.running
+		end, list_links_here = function(told)
+			--: is(told, results.Told(List(notebooks.Reference)))
+			local steps = results.steps()
+			find(steps, told, function(index, now)
+				local all = {}
+				--: is(all, List(notebooks.Reference))
+				for _, one in ipairs(index.heads) do
+					local page = nil
+					--: is(page, Optional(Page))
+					for i, link in ipairs(one.read.links) do
+						local meaning = notation.meaning(index, one.key, link.address)
+						if same_note(meaning, now.key) then
+							page = page or make_page(index, one)
+							local there = page and page.links[i]
+							if page and there then all[#all + 1] = { page = page, link = there } end
+						end
+					end
+				end
+				told(results.done(all))
+			end)
+			return steps.running
+		end } --: is(own, Note)
+		notes_told[own] = { who = who, key = head.key, content = head.content }
+		return own
+	end
+	--: is_function(make_note, { Head }, { Note })
+
+	local function make_file(key)
+		--: is(key, String)
+		local own = { name = key:match("[^/]*$") or key, is_same_as = function(other) return files_told[other] == key end, read = function(told)
+			local steps = results.steps()
+			load(steps, told, function()
+				local read = readers[key]
+				if not read then return told(results.failed(GONE)) end
+				steps.now(read(told))
+			end)
+			return steps.running
+		end } --: is(own, notebooks.AttachedFile)
+		files_told[own] = key
+		return own
+	end
+	--: is_function(make_file, { String }, { notebooks.AttachedFile })
+
+	-- Writes these, and then looks again: next_(Index, keys). undo is what takes it back.
+	local function perform(steps, writes, fail, next_)
+		--: is(steps, results.Steps); is(writes, List(Write)); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Index, List(String) }, {}))
+		write_all(steps, writes, fail, function(done)
+			for i, one in ipairs(writes) do
+				local key, now = one.key, done[i]
+				if one.before and key and now and now ~= "" then moved(key, now) end
+			end
+			-- It's there, whatever becomes of looking at it.
+			load(steps, function(trouble) fail({ is = "unclear", why = "it was written, but then: " .. results.why(trouble) }) end, function(index) next_(index, done) end)
+		end)
+	end
+	--: is_function(perform, { results.Steps, List(Write), Function({ results.Trouble }, {}), Function({ Index, List(String) }, {}) }, {})
+
+	local function undoing(writes, done)
+		--: is(writes, List(Write)); is(done, List(String))
+		return function(told)
+			--: is(told, results.Told(Nothing))
+			local steps, back = results.steps(), reversed(writes, done)
+			load(steps, told, function(index)
+				for _, one in ipairs(back) do
+					local now = index.by_key[one.key or ""]
+					if (now and now.content or nil) ~= one.before then return told(results.failed((one.key or "a note") .. ": " .. CHANGED)) end
+				end
+				perform(steps, back, told, function() told(results.nothing) end)
+			end)
+			return steps.running
+		end
+	end
+	--: is_function(undoing, { List(Write), List(String) }, { Function({ results.Told(Nothing) }, { Running }) })
+
+	local function do_task(key_then, content_then, task, doing, told)
+		--: is(key_then, String); is(content_then, String); is(task, keepings.RawTask); is(doing, keepings.Doing); is(told, results.Told(tasks.Task))
+		local steps, who, line = results.steps(), who_of(key_then), content_then:sub(task.from_source + 1, task.to_source)
+		load(steps, told, function(index)
+			local head = index.by_key[keys[who] or ""]
+			if not head then return told(results.failed(GONE)) end
+			local found, number, times = nil, 0, 0
+			--: is(found, Optional(keepings.RawTask))
+			-- Something else in the note can have changed.
+			for i, one in ipairs(head.read.tasks) do
+				if head.content:sub(one.from_source + 1, one.to_source) == line then
+					times = times + 1
+					if times == 1 or head.content == content_then and one.from_source == task.from_source then found, number = one, i end
+				end
+			end
+			if not found or times > 1 and head.content ~= content_then then return told(results.failed(CHANGED)) end
+			local content, why = notation.do_task(head.content, found, doing)
+			local again = content and notation.read(head.key, content)
+			if not content or not again then return told(results.failed(why or "it can't be done here")) end
+			if doing.is == "remove" and #again.tasks >= #head.read.tasks or doing.is ~= "remove" and #again.tasks ~= #head.read.tasks then return told(results.failed("it wouldn't mean that here")) end
+			perform(steps, { { key = head.key, before = head.content, after = content } }, told, function(now)
+				local there = now.by_key[head.key]
+				local page = there and make_page(now, there)
+				local own = page and page.tasks[math.min(number, #page.tasks)]
+				local gone = { title = task.title, notes = "", labels = task.labels, is_done = task.is_done, comes_back = false, parts = {} } --: is(gone, tasks.Task)
+				if doing.is == "remove" then told(results.done(gone))
+				elseif own then told(results.done(own.task))
+				else told({ is = "unclear", why = CHANGED }) end
+			end)
+		end)
+		return steps.running
+	end
+	--: is_function(do_task, { String, String, keepings.RawTask, keepings.Doing, results.Told(tasks.Task) }, { Running })
+
+	local function make_task(head, raw)
+		--: is(head, Head); is(raw, keepings.RawTask)
+		local function doing(what)
+			--: is(what, keepings.Doing)
+			return function(told) return do_task(head.key, head.content, raw, what, told) end
+		end
+		--: is_function(doing, { keepings.Doing }, { Function({ results.Told(tasks.Task) }, { Running }) })
+		return { title = raw.title, notes = "", due = raw.due, priority = raw.priority, labels = raw.labels, is_done = raw.is_done, done_at_unix_seconds = raw.done_at_unix_seconds, comes_back = raw.comes_back, parts = {},
+			finish = raw.can_finish and doing({ is = "finish" }) or nil, reopen = doing({ is = "reopen" }), change = function(changes, told) return doing({ is = "change", changes = changes })(told) end, remove = function(told)
+				--: is(told, results.Told(Nothing))
+				return doing({ is = "remove" })(function(result) if result.is == "done" then told(results.nothing) else told(result) end end)
+			end }
+	end
+	--: is_function(make_task, { Head, keepings.RawTask }, { tasks.Task })
+
+	make_page = function(index, head)
+		--: is(index, Index); is(head, Head)
+		local note, read, links, all = make_note(head), head.read, {}, {}
+		--: is(links, List(notebooks.Link)); is(all, List(notebooks.TaskThere))
+		for i, link in ipairs(read.links) do
+			local meaning = notation.meaning(index, head.key, link.address)
+			local to = nil
+			--: is(to, Optional(notebooks.Target))
+			if meaning.is == "note" then
+				local who, part = who_of(meaning.key), meaning.part
+				to = { is = "note", part = part, open = function(told)
+					--: is(told, results.Told(notebooks.Spot))
+					local steps = results.steps()
+					load(steps, told, function(now)
+						local there = now.by_key[keys[who] or ""]
+						if not there then return told(results.failed(GONE)) end
+						local page = make_page(now, there)
+						local block = part and notation.find_part(there.read, part) or nil
+						local spot = { page = page, block = block, is_part_lost = part ~= nil and block == nil } --: is(spot, notebooks.Spot)
+						told(results.done(spot))
+					end)
+					return steps.running
+				end }
+			elseif meaning.is == "file" then to = { is = "file", file = make_file(meaning.key) }
+			elseif meaning.is == "address" then to = { is = "address", address = meaning.address }
+			elseif meaning.is == "nothing yet" then to = { is = "nothing yet", title = meaning.title }
+			else to = { is = "unknown", why = meaning.why } end
+			links[i] = { block = link.block, from_byte = link.from_byte, to_byte = link.to_byte, is_embedded = link.is_embedded, to = to }
+		end
+		for i, raw in ipairs(read.tasks) do all[i] = { block = raw.block, task = make_task(head, raw) } end
+		local own = { note = note, document = read.document, links = links, sayings = read.sayings, tasks = all } --: is(own, Page)
+		pages_told[own] = { who = who_of(head.key), key = head.key, content = head.content }
+		return own
+	end
+	--: is_function(make_page, { Index, Head }, { Page })
+
+	local function change(edits, told)
+		--: is(edits, List(notebooks.Edit)); is(told, results.Told(notebooks.Changed))
+		local steps = results.steps()
+		load(steps, told, function(before)
+			local items, by_key, losses = {}, {}, {}
+			--: is(items, List(Item)); is(by_key, Map(String, Item)); is(losses, List(results.Loss))
+			local function lose(what, why, content) losses[#losses + 1] = { what = what, content = content, why = why } end
+			--: is(lose, html.Lose)
+			local function item_of(head)
+				--: is(head, Head)
+				local known = by_key[head.key]
+				if known then return known end
+				local own = { was = head, key = head.key, content = head.content, read = head.read, is_gone = false, is_goal = false, renamed = {} } --: is(own, Item)
+				items[#items + 1], by_key[head.key] = own, own
+				return own
+			end
+			--: is_function(item_of, { Head }, { Item })
+			-- The one that this was told of, if it's still so.
+			local function find(known, is_as_told)
+				--: is(known, Optional(Told)); is(is_as_told, Boolean)
+				if not known then return nil, "this isn't a note of this notebook" end
+				local head = before.by_key[keys[known.who] or ""]
+				if not head then return nil, GONE end
+				if head.content ~= known.content then return nil, CHANGED end
+				local own = item_of(head)
+				if own.is_gone then return nil, "it's removed by another of these edits" end
+				if is_as_told and own.content ~= known.content then return nil, "another of these edits changes the same note first" end
+				own.is_goal = true
+				return own, nil
+			end
+			--: is_function(find, { Optional(Told), Boolean }, { Optional(Item), Optional(String) })
+			local function put(item, placed, why)
+				--: is(item, Item); is(placed, Optional(keepings.Placed)); is(why, Optional(String))
+				if not placed then return why or "it can't be done here" end
+				local read, trouble = notation.read(placed.key or item.key or "", placed.content)
+				if not read then return trouble or "it couldn't be read any more" end
+				item.key, item.content, item.read = placed.key or item.key, placed.content, read
+				return nil
+			end
+			--: is_function(put, { Item, Optional(keepings.Placed), Optional(String) }, { Optional(String) })
+			local function head_of(item)
+				--: is(item, Item)
+				return { key = item.key or "", content = item.content, read = item.read }
+			end
+			--: is_function(head_of, { Item }, { Head })
+			local function index_now()
+				local heads, files = {}, {}
+				--: is(heads, List(Head)); is(files, List(String))
+				for _, head in ipairs(before.heads) do if not by_key[head.key] then heads[#heads + 1] = head end end
+				for _, item in ipairs(items) do if not item.is_gone then heads[#heads + 1] = head_of(item) end end
+				for key in pairs(before.files) do files[#files + 1] = key end
+				table.sort(files)
+				return keepings.index(notation, heads, files)
+			end
+			--: is_function(index_now, {}, { Index })
+
+			local function new_link(edit)
+				--: is(edit, notebooks.NewLink)
+				local item, why = find(pages_told[edit.page], false)
+				if not item then return why end
+				local read = item.read
+				-- The block that the page was told with, in the content as it is.
+				local number, block = nil, nil
+				--: is(number, Optional(Number)); is(block, Optional(documents.TextBlock))
+				for i, one in ipairs(documents.texts(edit.page.document.blocks)) do if one == edit.block then number = i end end
+				if number then block = documents.texts(read.document.blocks)[number] end
+				local place = block and read.reading.texts[block]
+				if not block or not place or block.text ~= edit.block.text then return "another of these edits changes the same text first" end
+				local problem = documents.problem_of_span(block, edit.from_byte, edit.to_byte)
+				if problem then return problem end
+				local meaning, to = nil, edit.to
+				--: is(meaning, Optional(keepings.Meaning))
+				local named = ""
+				if to.is == "note" then
+					local goal, trouble = find(pages_told[to.page], false)
+					if not goal then return trouble end
+					if goal ~= item then goal.is_goal = false end
+					local wanted, part = to.block, nil
+					--: is(part, Optional(String))
+					if wanted then
+						-- The one that was told may have been read another time.
+						local other, at, wanted_text = nil, 0, documents.text_block(wanted)
+						--: is(other, Optional(documents.Block))
+						if goal.content == to.page.document.content then other = wanted end
+						for i, one in ipairs(documents.texts(to.page.document.blocks)) do if one == wanted_text then at = i end end
+						local there = documents.texts(goal.read.document.blocks)[at]
+						if there and wanted_text and there.text == wanted_text.text then other = there end
+						if not other then return "another of these edits changes the same note first" end
+						local content, name, no = nil, nil, nil
+						--: is(content, Optional(String)); is(name, Optional(String)); is(no, Optional(String))
+						name, content, no = notation.name_part(goal.content, goal.read, other)
+						if not name then return no or "nothing can lead there" end
+						part = name
+						if content and content ~= goal.content then
+							local bad = put(goal, { key = goal.key, content = content }, nil)
+							if bad then return bad end
+							if goal == item then
+								-- Its places are others now.
+								read, block = goal.read, documents.texts(goal.read.document.blocks)[number or 0]
+								place = block and read.reading.texts[block]
+								if not block or not place then return "it can't lead there" end
+							end
+						end
+					end
+					meaning, named = { is = "note", key = goal.key or "", part = part }, goal.read.title
+				elseif to.is == "file" then
+					local key = files_told[to.file]
+					if not key then return "this isn't a file of this notebook" end
+					meaning, named = { is = "file", key = key }, to.file.name
+				elseif to.is == "address" then meaning, named = { is = "address", address = to.address }, to.address
+				else meaning, named = { is = "nothing yet", title = to.title }, to.title end
+				local is_there = edit.from_byte < edit.to_byte
+				local text = is_there and block.text:sub(edit.from_byte + 1, edit.to_byte) or named
+				local index, key = index_now(), item.key or ""
+				local link, no = notation.link(index, key, meaning, text, edit.is_embedded)
+				if not link then return no or "such a link can't be written here" end
+				local from, till = nil, nil
+				--: is(from, Optional(Number)); is(till, Optional(Number))
+				if is_there then
+					local pieces = source.covered(place, edit.from_byte, edit.to_byte)
+					local first, last = pieces[1], pieces[#pieces]
+					if first and last then from, till = first.from_source, last.to_source end
+				else
+					from = source.where(place, edit.from_byte) or place.empty_at
+					till = from
+				end
+				if not from or not till then return "nothing can be put there" end
+				-- There "|" ends the cell.
+				if place.kind == "cell" then link = link:gsub("\\?|", "\\|") end
+				local count_before, text_before = #read.links, block.text
+				local bad = put(item, { key = item.key, content = item.content:sub(1, from) .. link .. item.content:sub(till + 1) }, nil)
+				if bad then return bad end
+				if #item.read.links ~= count_before + 1 then return "it wouldn't be read as a link there" end
+				for _, one in ipairs(item.read.links) do
+					if one.from_source == from then
+						if not same_meaning(notation.meaning(index, key, one.address), meaning) then return "it would lead somewhere else" end
+						if is_there and not edit.is_embedded and one.block.text ~= text_before then return "something else is marked there" end
+						return nil
+					end
+				end
+				return "it wouldn't be read as a link there"
+			end
+			--: is_function(new_link, { notebooks.NewLink }, { Optional(String) })
+
+			local function apply(edit, next_)
+				--: is(edit, notebooks.Edit); is(next_, Function({ Optional(String) }, {}))
+				if edit.is == "new note" then
+					local text = notation.write_blocks(edit.blocks, lose)
+					local placed, why = notation.add(index_now(), { title = edit.title, day = edit.day, text = text, properties = edit.properties })
+					local read = placed and notation.read(placed.key or "", placed.content)
+					if not placed or not read then return next_(why or "it can't be written here") end
+					items[#items + 1] = { was = nil, key = placed.key, content = placed.content, read = read, is_gone = false, is_goal = true, renamed = {} }
+					return next_(nil)
+				elseif edit.is == "new content" then
+					local item, why = find(pages_told[edit.page], true)
+					if not item then return next_(why) end
+					return next_(put(item, { key = item.key, content = edit.document.content }, nil))
+				elseif edit.is == "new title" then
+					local item, why = find(notes_told[edit.note], false)
+					if not item then return next_(why) end
+					return next_(put(item, notation.retitle(index_now(), head_of(item), edit.title)))
+				elseif edit.is == "new properties" then
+					local item, why = find(notes_told[edit.note], false)
+					if not item then return next_(why) end
+					return next_(put(item, notation.set(index_now(), head_of(item), edit.taken, edit.put)))
+				elseif edit.is == "removal" then
+					local item, why = find(notes_told[edit.note], false)
+					if item then item.is_gone = true end
+					return next_(why)
+				elseif edit.is == "new link" then return next_(new_link(edit))
+				elseif edit.is == "new sayings" then
+					local item, why = find(pages_told[edit.page], true)
+					if not item then return next_(why) end
+					local content, no = notation.say(item.content, item.read, edit.block, edit.taken, edit.put)
+					return next_(put(item, content and { key = item.key, content = content }, no))
+				else
+					local item, why = find(pages_told[edit.page], true)
+					local do_change = edit.page.document.change
+					if not item or not do_change then return next_(why or "it can't be changed") end
+					local block = edit.block
+					if block.is ~= "heading" then return next_("this isn't a heading") end
+					local number = 0
+					for i, one in ipairs(documents.texts(edit.page.document.blocks)) do if one == block then number = i end end
+					local all = { { is = "new text", block = block, from_byte = 0, to_byte = #block.text, text = edit.text } }
+					--: is(all, List(documents.Change))
+					steps.now(do_change(all, function(result)
+						if result.is ~= "done" then return next_(results.why(result)) end
+						for _, loss in ipairs(result.value.losses) do lose(loss.what, loss.why, loss.content) end
+						local bad = put(item, { key = item.key, content = result.value.value.content }, nil)
+						if bad then return next_(bad) end
+						local now = documents.texts(item.read.document.blocks)[number]
+						local part = now and notation.name_part(item.content, item.read, now)
+						if part then item.renamed[number] = part end
+						next_(nil)
+					end))
+				end
+			end
+			--: is_function(apply, { notebooks.Edit, Function({ Optional(String) }, {}) }, {})
+
+			-- What a link has to mean now that meant this before; nil if it's all the same.
+			local function still(meant)
+				--: is(meant, keepings.Meaning)
+				if meant.is == "file" then return meant end
+				if meant.is ~= "note" then return nil end
+				local goal, part = by_key[meant.key], meant.part
+				if not goal then return meant end
+				local key, was = goal.key, goal.was
+				if goal.is_gone or not key then return nil end
+				local block, now = part and was and notation.find_part(was.read, part), nil
+				--: is(now, Optional(String))
+				if block and was then for i, one in ipairs(documents.texts(was.read.document.blocks)) do if one == documents.text_block(block) then now = goal.renamed[i] end end end
+				return { is = "note", key = key, part = now or part }
+			end
+			--: is_function(still, { keepings.Meaning }, { Optional(keepings.Meaning) })
+
+			-- Links that would lead somewhere else than before lead there again.
+			local function mend()
+				local is_same = true
+				for _, item in ipairs(items) do
+					local was = item.was
+					if not was then is_same = false
+					elseif not item.is_gone then
+						if was.key ~= item.key or next(item.renamed) ~= nil or table.concat(notation.names_of(was.key, was.read), "\0") ~= table.concat(notation.names_of(item.key or "", item.read), "\0") then is_same = false end
+					end
+				end
+				if is_same then return nil end
+				local now = index_now()
+				for _, head in ipairs(before.heads) do
+					local item = by_key[head.key]
+					if not item or not item.is_gone then
+						local key, read, content, changes, had = item and item.key or head.key, item and item.read or head.read, item and item.content or head.content, {}, {}
+						--: is(changes, List(source.Edit)); is(had, Set(String))
+						local wanted = {}
+						--: is(wanted, Map(Number, keepings.Meaning))
+						for _, link in ipairs(head.read.links) do had[link.address] = true end
+						for i, link in ipairs(read.links) do
+							local meant = had[link.address] and still(notation.meaning(before, head.key, link.address)) or nil
+							if meant then
+								if not same_meaning(notation.meaning(now, key, link.address), meant) then
+									local link_text, why = notation.relink(now, key, content:sub(link.from_source + 1, link.to_source), meant)
+									if not link_text then return (why or "a link can't be changed") .. ", in " .. read.title end
+									changes[#changes + 1] = { part = 1, from_source = link.from_source, to_source = link.to_source, text = link_text }
+									wanted[i] = meant
+								end
+							end
+						end
+						if #changes > 0 then
+							local own = item or item_of(head)
+							local count_links = #read.links
+							local bad = put(own, { key = own.key, content = edited(content, changes) }, nil)
+							if bad then return bad end
+							if #own.read.links ~= count_links then return "a link couldn't be changed in " .. read.title end
+							for i, meant in pairs(wanted) do
+								local link = own.read.links[i]
+								if not link or not same_meaning(notation.meaning(now, key, link.address), meant) then return "a link would lead somewhere else, in " .. read.title end
+							end
+						end
+					end
+				end
+				return nil
+			end
+			--: is_function(mend, {}, { Optional(String) })
+
+			local function finish()
+				local why = mend()
+				if why then return told(results.failed(why)) end
+				local writes, of, count_others = {}, {}, 0
+				--: is(writes, List(Write)); is(of, Map(Item, Number))
+				for _, item in ipairs(items) do
+					local was, own = item.was, nil
+					--: is(own, Optional(Write))
+					if not was then own = { key = item.key, before = nil, after = item.content, new_key = nil }
+					elseif item.is_gone then own = { key = was.key, before = was.content, after = nil, new_key = nil }
+					elseif item.content ~= was.content or item.key ~= was.key then
+						own = { key = was.key, before = was.content, after = item.content, new_key = nil }
+						if item.key ~= was.key then own.new_key = item.key end
+						if not item.is_goal then count_others = count_others + 1 end
+					end
+					if own then
+						writes[#writes + 1] = own
+						of[item] = #writes
+					end
+				end
+				perform(steps, writes, told, function(index, done)
+					local all = {}
+					--: is(all, List(Note))
+					for _, item in ipairs(items) do
+						if item.is_goal and not item.is_gone then
+							local head = index.by_key[done[of[item] or 0] or item.key or ""]
+							if head then all[#all + 1] = make_note(head) end
+						end
+					end
+					local changed = { notes = all, count_others = count_others, losses = losses, undo = undoing(writes, done) } --: is(changed, notebooks.Changed)
+					told(results.done(changed))
+				end)
+			end
+			--: is_function(finish, {}, {})
+			local at = 0
+			local function go_on(why)
+				--: is(why, Optional(String))
+				if why then return told(results.failed(why)) end
+				at = at + 1
+				local edit = edits[at]
+				if edit then apply(edit, go_on) else finish() end
+			end
+			--: is_function(go_on, { Optional(String) }, {})
+			go_on(nil)
+		end)
+		return steps.running
+	end
+	--: is_function(change, { List(notebooks.Edit), results.Told(notebooks.Changed) }, { Running })
+
+	-- One note that is there, or a new one: make(Index) says what it's to be.
+	local function place(make, told)
+		--: is(make, Function({ Index }, { Optional(keepings.Placed), Optional(String) })); is(told, results.Told(Note))
+		local steps, times = results.steps(), 0
+		local function try()
+			times = times + 1
+			load(steps, told, function(index)
+				local placed, why = make(index)
+				if not placed then return told(results.failed(why or "it can't be written here")) end
+				local there = index.by_key[placed.key or ""]
+				local write = { key = placed.key, before = there and there.content, after = placed.content, new_key = nil } --: is(write, Write)
+				if there and there.content == placed.content then return told(results.done(make_note(there))) end
+				perform(steps, { write }, function(trouble)
+					-- Somebody else has just written there.
+					if trouble.is == "failed" and times < TIMES then return try() end
+					told(trouble)
+				end, function(now, done)
+					local head = now.by_key[done[1] or ""]
+					if head then told(results.done(make_note(head))) else told({ is = "unclear", why = "it was written, and then it was gone" }) end
+				end)
+			end)
+		end
+		--: is_function(try, {}, {})
+		try()
+		return steps.running
+	end
+	--: is_function(place, { Function({ Index }, { Optional(keepings.Placed), Optional(String) }), results.Told(Note) }, { Running })
+
+	local own = { name = options.name, change = change, find = function(wanted, told)
+		--: is(wanted, property.Wanted); is(told, results.Told(results.Part(Note)))
+		local steps = results.steps()
+		load(steps, told, function(index)
+			local all = {}
+			--: is(all, List(Note))
+			for _, head in ipairs(index.heads) do
+				local note = make_note(head)
+				local known = notebooks.properties_of(note)
+				if wanted.words ~= "" then known[#known + 1] = { is = "text", name = "text", text = documents.plain(head.read.document.blocks) } end
+				if property.fits(known, wanted) then all[#all + 1] = note end
+			end
+			told(results.part(all, nil))
+		end)
+		return steps.running
+	end, write_down = function(text, told)
+		return place(function(index) return notation.jot(index, text) end, told)
+	end } --: is(own, notebooks.Notebook)
+
+	if notation.has_days then
+		own.note_of_day = function(day, told)
+			--: is(day, days.Day); is(told, results.Told(Note))
+			if not days.is_real(day) then return later(told, results.failed("there is no such day")) end
+			return place(function(index)
+				for _, head in ipairs(index.heads) do
+					local its = head.read.day
+					if its and its.year == day.year and its.month == day.month and its.day == day.day then return { key = head.key, content = head.content }, nil end
+				end
+				return notation.add(index, { title = nil, day = day, text = "", properties = {} })
+			end, told)
+		end
+	end
+
+	local add_file = keeping.add_file
+	if add_file then
+		own.add_file = function(file, told)
+			--: is(told, results.Told(notebooks.AttachedFile))
+			return add_file(file, function(added) if added.is == "done" then told(results.done(make_file(added.value))) else told(added) end end)
+		end
+	end
+
+	local follow = keeping.follow
+	if follow then
+		own.follow_changes = function(follower)
+			--: is(follower, results.Follower(notebooks.Happening))
+			local is_over, is_looking, is_again, known, following = false, false, false, nil, nil
+			--: is(known, Optional(Map(String, Head))); is(following, Optional(Running))
+			local steady = results.steady(follower)
+			local function look()
+				if is_over then return end
+				if is_looking then
+					is_again = true
+					return
+				end
+				is_looking, is_again = true, false
+				local function ended()
+					is_looking = false
+					if is_again then look() end
+				end
+				load(results.steps(), function(trouble)
+					if is_over then return end
+					steady.interrupted(results.why(trouble))
+					ended()
+				end, function(index)
+					if is_over then return end
+					local last, now = known, {}
+					--: is(now, Map(String, Head))
+					for _, head in ipairs(index.heads) do now[head.key] = head end
+					known = now
+					steady.started({ can_have_missed_some = false })
+					if last then
+						for key, head in pairs(last) do if not now[key] then steady.heard({ is = "removed", note = make_note(head) }) end end
+						for _, head in ipairs(index.heads) do
+							local old = last[head.key]
+							if not old then steady.heard({ is = "added", note = make_note(head) })
+							elseif old.content ~= head.content then steady.heard({ is = "changed", note = make_note(head) }) end
+							if is_over then return end
+						end
+					end
+					ended()
+				end)
+			end
+			--: is_function(look, {}, {})
+			following = follow(look, function(trouble)
+				if is_over then return end
+				steady.interrupted(results.why(trouble))
+			end)
+			look()
+			return { stop = function()
+				is_over = true
+				if following then following.stop() end
+			end }
+		end
+	end
+	return own
+end
