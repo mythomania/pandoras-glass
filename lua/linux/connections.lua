@@ -26,6 +26,14 @@ return function(c, memory, socket)
 	--: is(socket, sockets.M)
 
 	-- Without `c` in it, as programs get it.
+	-- What is read goes through here, for all connections: a new one for each piece would be as much garbage as what is read.
+	local shared = memory.Bytes(0)
+	local function room_for(max)
+		--: is(max, Number)
+		if shared:size() < max then shared = memory.Bytes(max) end
+		return shared:part(0, max)
+	end
+
 	local Connection = {}
 	Connection.__index = Connection
 
@@ -33,7 +41,7 @@ return function(c, memory, socket)
 		--: is(max, Number)
 		local fd = self.fd
 		if not fd then return nil, "the connection is closed" end
-		local room = memory.Bytes(max)
+		local room = room_for(max)
 		local n, reason = c.read(fd, room)
 		if n == 0 and max > 0 then return nil, "closed" end
 		if n then return room:text(0, n) end

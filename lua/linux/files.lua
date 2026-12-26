@@ -133,14 +133,19 @@ return function(c, memory)
 	function M.read_file(p)
 		local f, err = M.open(p)
 		if not f then return nil, err end
+		-- What it says about its size is enough for a file on a disk; pipes and what /proc has say nothing or 0. Parts of a long one would be in memory twice.
+		local size = f:size() or 0
 		local parts = {}
-		local chunk, why = f:read(CHUNK)
-		while chunk and #chunk == CHUNK do
+		local most = math.max(CHUNK, size + 1)
+		local chunk, why = f:read(most)
+		while chunk and #chunk == most do
 			parts[#parts + 1] = chunk
-			chunk, why = f:read(CHUNK)
+			most = CHUNK
+			chunk, why = f:read(most)
 		end
 		f:close()
 		if not chunk then return nil, why end
+		if #parts == 0 then return chunk end
 		parts[#parts + 1] = chunk
 		return table.concat(parts)
 	end
