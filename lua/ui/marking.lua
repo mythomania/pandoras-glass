@@ -105,7 +105,7 @@ local function element(self)
 			if hint then texts[2] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.pale, halo = colors.halo, whole = true } end
 			numbers[#numbers + 1] = slot
 			children[#children + 1] = { kind = "group", key = tostring(slot), arrange = PADDED, is = { role = "menuitem", name = item.label, selected = is_active }, children = {
-				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, is_active and colors.active_line or colors.line, colors.round } },
+				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, is_active and colors.active_line or colors.line, colors.round }, ground = colors.round * 3 },
 				{ kind = "group", arrange = BESIDE, children = texts } } }
 		end
 	end

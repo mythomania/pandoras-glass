@@ -12,10 +12,10 @@
 --     app_id: the program's id, for the compositor, input methods and the sound server
 --     name: what this program's own directories are called, or nil for none. What is known of the system's fonts is kept there; without, each start
 --       reads them all when it first needs them
---     draws_on, or without it DRAWS_ON in the environment: "card": a graphics card draws windows as soon as it's ready (linux.card); "software": a driver of Vulkan that calculates on the
---       processor does, for trying that without a card; nil: draw.raster always does
+--     DRAWS_ON in the environment: which graphics card draws windows, as choose() of linux.card has it. It overrides graphics.choose()
 --     log(message): told of what goes wrong without stopping anything
 --   sys:
+--     graphics: list() -> the graphics cards (gpu.cards); choose(which, told): which of them draws windows, as in linux.card. At first, none does
 --     now_ms(): a monotonic clock, milliseconds
 --     memory: bind.memory
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
@@ -80,6 +80,7 @@
 local addresses = require("linux.addresses")
 local capacities = require("linux.capacities")
 local cards = require("linux.card")
+local gpu_cards = require("gpu.cards")
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
@@ -152,7 +153,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), draws_on = Optional(OneOf("card", "software")), log = Function({ String }, {}) }
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: Which = OneOf("state", "cache", "data", "settings")
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(WindowOptions, windows.Options)
@@ -350,21 +351,22 @@ return function(opts)
 
 	-- Its process starts with the first window.
 	local wanted = opts.getenv("DRAWS_ON")
-	local which, card = opts.draws_on, nil
-	if not which and wanted == "card" then which = "card" elseif not which and wanted == "software" then which = "software" end
-	--: is(card, Optional(cards.Card))
+	local card, said = nil, function() end
+	--: is(card, Optional(cards.Card)); is(said, Function({ String }, {}))
 	local function card_of_all()
-		if not which then return nil end
-		local own = card or cards.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log, files = file,
-			getenv = opts.getenv, is_software = which == "software", kept_in = function()
+		local before = card
+		if before then return before end
+		local own = cards.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log, files = file,
+			getenv = opts.getenv, told = function(why) said(why) end, kept_in = function()
 				local directory = own_directory("cache")
 				local inside = directory and path.join(directory, "shaders")
 				return inside and file.make_private(inside) and inside or nil
 			end })
 		card = own
+		if wanted then own:choose(wanted) end
 		return own
 	end
-	--: is_function(card_of_all, {}, { Optional(cards.Card) })
+	--: is_function(card_of_all, {}, { cards.Card })
 
 	local function start_connection()
 		local connection, err = connect_compositor()
@@ -452,6 +454,14 @@ return function(opts)
 		open_index = index.open,
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		place_of = place_of,
+		graphics = {
+			list = function() return gpu_cards.list({ list = file.list, read_file = file.read_file }) end,
+			choose = function(which, told)
+				--: is(which, String); is(told, Function({ String }, {}))
+				said = told
+				if not wanted then card_of_all():choose(which) end
+			end,
+		},
 		staying = function(path)
 			--: is(path, String)
 			return staying.new({ read = function() return (file.read_file(path)) end, replace = function(text)
