@@ -51,7 +51,7 @@ return function(runner)
 		--: is(next_, Function({ json.Json }, {}))
 		local arguments = { pactl.itself.format("json") } --: is(arguments, List(pactl.OfPactl))
 		for _, one in ipairs(what) do arguments[#arguments + 1] = pactl.itself.raw(one) end
-		running.look(runner, steps, pactl.itself.call(arguments), fail, function(output)
+		following.look(runner, steps, pactl.itself.call(arguments), fail, function(output)
 			local read, why = json.read(output)
 			if read == nil then return fail(results.failed("pactl told something else than what there is: " .. (why or ""))) end
 			next_(read)

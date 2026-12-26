@@ -131,7 +131,7 @@ function CHECKS.following(world, own, eq)
 	own.end_it()
 	world.run(function() return said[2] end)
 	eq(said[2], "interrupted")
-	assert(world.ask(own.devices.list_outputs).is ~= "done")
+	eq(world.ask(own.devices.list_outputs).is, "not now")
 	running_.stop()
 end
 

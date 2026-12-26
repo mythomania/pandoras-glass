@@ -4,6 +4,8 @@
 --   is_beginning(output): whether what it has written so far says that it hears from now on
 --   nudge: for a program that says nothing until something changes: another command, which counts as a change. It is run until the program has heard of it. nil if it says so itself
 --   Changes that come together are told once, after TOGETHER_MS
+--
+-- following.look(runner, steps, call, fail, next): running.look, for a program of a sound server: "not now" if there is no server, as it can be there again later
 local commands = require("linux.commands")
 local results = require("results")
 local running = require("repositories.running")
@@ -66,5 +68,22 @@ function M.changes(runner, call, is_beginning, nudge)
 	end
 end
 --: is_function(M.changes, { running.Runner, words.Call, Function({ String }, { Boolean }), Optional(words.Call) }, { Function({ results.Follower(sound_devices.SomethingChanged) }, { results.Running }) })
+
+-- What pw-dump, pw-link and pw-metadata say, pw-cli, wpctl, and pactl (seen with PipeWire 1.6.11, WirePlumber 0.5.19, PulseAudio 17.0)
+local ABSENT = { "can't connect: ", "failed to connect: ", "Could not connect to PipeWire", "Connection failure: " }
+
+function M.look(runner, steps, call, fail, next_)
+	--: is(runner, running.Runner)
+	--: is(steps, results.Steps)
+	--: is(call, words.Call)
+	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(next_, Function({ String }, {}))
+	running.look(runner, steps, call, function(trouble)
+		local why = trouble.is == "failed" and trouble.why or ""
+		for _, one in ipairs(ABSENT) do if why:find(one, 1, true) then return fail({ is = "not now", why = "there is no sound server: " .. why, again_in_ms = nil }) end end
+		fail(trouble)
+	end, next_)
+end
+--: is_function(M.look, { running.Runner, results.Steps, words.Call, Function({ results.Trouble }, {}), Function({ String }, {}) }, {})
 
 return M
