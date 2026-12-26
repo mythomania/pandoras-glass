@@ -3,6 +3,7 @@
 --   data(view_of) -> a Way. view_of(name, size_bytes): whether a file opens as the "tree" or as "text"; what was chosen for a file is remembered with its window
 local changes = require("things.changes")
 local controls = require("ui.control")
+local descriptions = require("data.description")
 local fields = require("ui.field")
 local invoking = require("actions.invoking")
 local json = require("web.json")
@@ -11,6 +12,7 @@ local languages = require("data.languages")
 local looks = require("ui.looks")
 local open_text = require("everything.open_text")
 local selections = require("window.selections")
+local settings = require("data.setting")
 local structures = require("data.structure")
 local things = require("ui.things")
 local values = require("web.values")
@@ -23,6 +25,20 @@ local WIDE, LEAST_HIGH, MOST_HIGH, AROUND = 640, 120, 640, 72
 -- Heights of the text: how much further in a level is, what is before the name of the first one, and how wide the mark before that is.
 local LEVEL, BEFORE, MARK = 1.125, 0.5, 1
 local NONE = {} --: is(NONE, looks.Rule)
+
+local SAID = { name = "said" } --: is(SAID, looks.Rule)
+local swatches = {} --: is(swatches, Map(looks.Rule, Map(Number, looks.Rule)))
+local function swatch_of(color, rule)
+	--: is(color, Number); is(rule, looks.Rule)
+	local all = swatches[rule] or {} --: is(all, Map(Number, looks.Rule))
+	swatches[rule] = all
+	local known = all[color]
+	if known then return known end
+	local new = { name = "mark", least_h = rule.least_h, most_h = rule.most_h, line = rule.line, round = rule.round, fill = looks.color(("swatch-%06x"):format(color % 2 ^ 24), color) } --: is(new, looks.Rule)
+	all[color] = new
+	return new
+end
+--: is_function(swatch_of, { Number, looks.Rule }, { looks.Rule })
 
 local MARKED = { name = "mark" } --: is(MARKED, looks.Rule)
 -- A rule in the place of another one. Each is made once, as another table is another rule.
@@ -57,9 +73,18 @@ return function(view_of)
 		--: is(told, Function({ Optional(way.View) }, {}))
 		local spoken = languages.of(around.thing.name)
 		if not spoken then return told(nil) end
-		open_text.open(around, function(text)
+		local function join(base, mine, theirs)
+			--: is(base, String); is(mine, String); is(theirs, String)
+			local both, twice = settings.join(spoken, base, mine, theirs)
+			local first = twice[1]
+			if not first then return both, nil end
+			local piece, name = first.piece, "“" .. table.concat(first.names, ".") .. "”"
+			return nil, "Another program also changed " .. name .. (piece and #piece < 80 and " (" .. piece:gsub("%s+$", "") .. ")" or "") .. ". Your changes aren't saved."
+		end
+		--: is(join, open_text.Join)
+		open_text.open(around, join, function(text)
 			if not text then return told(nil) end
-			local noted, saved, scale, is_text = changes.new(), text.saved, 1, (text.saved.as or view_of(around.thing.name, #text.field.on.text)) == "text"
+			local noted, saved, scale, is_text = changes.new(), text.saved, 1, (text.saved.as or view_of(around.thing.name, #text.field:text())) == "text"
 			if type(saved.scale) == "number" then scale = saved.scale end
 			local opened = nil --: is(opened, Optional(List(String)))
 			local kept_open = saved.open
@@ -69,7 +94,7 @@ return function(view_of)
 				opened = all
 			end
 			local function hint() around.say("View only. " .. (around.key("edit") or around.label("edit")) .. ": edit") end
-			local structure = structures.new({ field = text.field, language = spoken, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, say = around.say, key = around.key, opened = opened, only_looked = hint })
+			local structure = structures.new({ field = text.field, language = spoken, description = around.applied and around.applied.description, choice = around.kept:choice("all"), asking = around.kept:asking(), name = around.thing.name, now_ms = around.now_ms, say = around.say, key = around.key, opened = opened, only_looked = hint })
 			local list = structure.list
 			local searched = nil --: is(searched, Optional(fields.Field))
 
@@ -84,12 +109,39 @@ return function(view_of)
 			end
 			--: is_function(field_cell, { structures.Typing, looks.Rule }, { things.Cell })
 
+			local sources = {} --: is(sources, Map(String, controls.Source))
+			-- other: what holds now, if it's none of them.
+			local function options_of(all, other)
+				--: is(all, List(String)); is(other, Optional(String))
+				local texts = { unpack(all) } --: is(texts, List(String))
+				if other then table.insert(texts, 1, other) end
+				local name = table.concat(texts, "\0")
+				local known = sources[name]
+				if known then return known end
+				local new = { count = function() return #texts end, key_at = function(i) return texts[i] end, index_of = function(key)
+					for i, one in ipairs(texts) do if one == key then return i, true end end
+					return 1, false
+				end, name = function(key) return key end } --: is(new, controls.Source)
+				sources[name] = new
+				return new
+			end
+			--: is_function(options_of, { List(String), Optional(String) }, { controls.Source })
+			-- A color beside how it's written.
+			local function color_cell(said, look)
+				--: is(said, String); is(look, looks.Rule)
+				local digits = said:match("^#(%x%x%x%x%x%x)$")
+				local value = digits and tonumber(digits, 16)
+				if not value then return { look = look, text = said } end
+				return { look = look, thing = { kind = "group", key = "color", look = rule("in"), children = { { kind = "group", key = "mark", look = swatch_of(0xff000000 + value, rule("swatch")), children = {} }, { kind = "text", key = "said", look = SAID, text = said } } } }
+			end
+			--: is_function(color_cell, { String, looks.Rule }, { things.Cell })
+
 			local function row(key)
 				--: is(key, String)
 				local line, now, out = structure.line(key), structure.typing(), {}
 				--: is(out, List(things.Cell))
 				if not line then return { { look = rule("value"), text = "" } } end
-				local one, level = line.entry, line.level
+				local one, level, unset, options = line.entry, line.level, line.unset, structure.can_change() and descriptions.choices(line.type) or nil
 				if one.kind == "comment" then return { { look = at_level("comment", level + 1, rule("comment").color), text = structure.shown(one) } } end
 				local typed = now and now.key == key and now or nil
 				-- The name, or where it is in a list.
@@ -97,15 +149,25 @@ return function(view_of)
 				if typed and typed.what == "name" then out[1] = field_cell(typed, name_look)
 				else
 					local children = {} --: is(children, List(things.Thing))
-					if holds and one.count > 0 then children[1] = { kind = "group", key = "mark", look = MARKED, children = { { kind = "text", key = "sign", look = rule(line.is_open and "open" or "closed"), text = "" } } } end
+					if (holds or unset and line.is_open ~= nil) and one.count > 0 then children[1] = { kind = "group", key = "mark", look = MARKED, children = { { kind = "text", key = "sign", look = rule(line.is_open and "open" or "closed"), text = "" } } } end
 					local said = one.name
-					children[#children + 1] = { kind = "text", key = "said", look = said and rule("said") or seen_as("said", rule("number")), text = said or one.index > 0 and tostring(one.index - 1) or "" }
+					children[#children + 1] = { kind = "text", key = "said", look = said and not unset and rule("said") or seen_as("said", rule("number")), text = said or one.index > 0 and tostring(one.index - 1) or "" }
 					out[1] = { look = name_look, thing = { kind = "group", key = "in", look = rule("in"), children = children } }
 				end
 				-- The value.
 				local look = rule("value")
 				if typed and typed.what == "value" then out[2] = field_cell(typed, look)
 				elseif one.key == "new" then out[2] = { look = look, text = "" }
+				elseif options and options[1] ~= "true" then
+					local now = unset and unset.holds or not unset and structure.typed_of(one) or nil
+					local is_known = false
+					for _, each in ipairs(options) do is_known = is_known or each == now end
+					out[2] = { look = look, thing = { kind = "group", key = "of", children = { { kind = "one_of", key = "one", label = one.name or "", source = options_of(options, not is_known and now or nil), value = now, set = function(text) if text ~= now then structure.pick(key, text) end end } } } }
+				elseif unset then
+					local pale = seen_as("value", rule("much"))
+					local text_ = unset.holds or line.is_open == nil and "not set" or ""
+					local color = descriptions.is_color(line.type) and unset.holds
+					out[2] = color and color_cell(color, pale) or { look = pale, text = text_ }
 				elseif holds then
 					local much = one.count == 0 and (one.kind == "record" and "{ }" or "[ ]") or one.count == 1 and "1 entry" or one.count .. " entries"
 					if not line.is_open and one.count > 0 then much = structure.shown(one) .. "  " .. much end
@@ -114,8 +176,9 @@ return function(view_of)
 					local said = structure.shown(one)
 					out[2] = { look = look, thing = { kind = "check", key = "yes", text = said, checked = said:lower() == "true" and "true" or "false", set = function() structure.press(key) end } }
 				elseif one.kind == "nothing" or one.kind == "yes or no" or one.kind == "number" then out[2] = { look = look, text = structure.shown(one) }
+				elseif descriptions.is_color(line.type) then out[2] = color_cell(structure.shown(one), look)
 				else out[2] = { look = look, text = structure.shown(one) } end
-				local why, note = one.why, one.behind
+				local why, note = line.why or one.why, one.behind
 				if one.note then note = one.note .. (note and "  " .. note or "") end
 				if why or note then out[3] = { look = why and seen_as("note", rule("wrong")) or rule("note"), text = why or note or "" } end
 				return out
@@ -157,6 +220,8 @@ return function(view_of)
 					end }
 				end
 				top[#top + 1] = { kind = "text", key = "path", look = sheet.path, text = path == "" and "Whole file" or path }
+				local about = structure.about()
+				if about then top[#top + 1] = { kind = "text", key = "about", look = sheet.path, text = about } end
 				if wrong then top[#top + 1] = { kind = "text", key = "wrong", look = sheet.trouble, text = wrong } end
 				if many and many > 0 then top[#top + 1] = { kind = "button", key = "next_mistake", look = sheet.choice, text = (many == 1 and "1 error" or many .. " errors") .. ": go to next", press = structure.next_mistake } end
 				return { title = around.thing.name, look = sheet, top = top, main = { kind = "table", key = "all", look = sheet.table, row_look = sheet.row, name = around.thing.name, columns = { { name = "Name" }, { name = "Value" }, { name = "Note" } }, source = list.o.source, row = row, list = list } }
@@ -219,7 +284,7 @@ return function(view_of)
 				if structure.mistakes() ~= 0 then lines = lines + 2 end
 				local high = lines * around.person.style(16).size * 1.75 + AROUND
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
-			end, close = text.close, unsaved = text.unsaved, out = function()
+			end, close = text.close, closing = text.closing, unsaved = text.unsaved, out = function()
 				if not is_text then structure.to_text() end
 				local open_now = {} --: is(open_now, List(json.Json))
 				for i, key in ipairs(structure.out()) do open_now[i] = key end

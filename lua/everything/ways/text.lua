@@ -22,7 +22,7 @@ return function()
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
-		open_text.open(around, function(text)
+		open_text.open(around, nil, function(text)
 			if not text then return told(nil) end
 			local scale, noted, field = 1, changes.new(), text.field
 			local kept_scale = text.saved.scale
@@ -40,7 +40,7 @@ return function()
 			end, size = function()
 				local high = lines * around.person.style(16).size * 1.5 + AROUND + (text.is_troubled() and TROUBLE or 0)
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
-			end, close = text.close, unsaved = text.unsaved, out = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)
+			end, close = text.close, closing = text.closing, unsaved = text.unsaved, out = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)
 				scale = math.max(0.5, math.min(4, scale * by))
 				noted:wrote("scale")
 				around.keep()

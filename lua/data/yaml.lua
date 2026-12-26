@@ -366,7 +366,9 @@ end, pieces = function(given, needs_names)
 	local function put(node)
 		--: is(node, Node)
 		local entry = node.entry
-		local source = lifted(pasted, entry.value_from, entry.value_to)
+		local is_lines = node.style == "|" or node.style == ">"
+		-- Such a text has to be further in than its name, and not than where it begins.
+		local source = is_lines and shifted(sub(pasted, entry.value_from + 1, entry.value_to), -column(pasted, entry.from)) or lifted(pasted, entry.value_from, entry.value_to)
 		out[#out + 1] = { name = needs_names and entry.name or nil, source = source == "" and "null" or source }
 	end
 	for _, top in ipairs(read.root.items) do

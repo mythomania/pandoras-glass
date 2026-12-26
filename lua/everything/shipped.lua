@@ -33,6 +33,7 @@ M.people = {
 	crop = { label = "Crop", is_here = true },
 	discard = { label = "Discard changes", is_here = true },
 	save = { label = "Save", is_here = true },
+	copy_changes = { label = "Copy changes as JSON", is_here = true },
 	save_copy = { label = "Save a copy", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
@@ -62,7 +63,7 @@ M.people = {
 	look_for_type = { label = "Apply this appearance to all windows of this type", is_here = true },
 	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
 	look_usual = { label = "Reset appearance of this window", is_here = true },
-	edit_look = { label = "Edit appearance file", is_here = true },
+	edit_look = { label = "Appearance settings…", is_here = true },
 	larger = { label = "Zoom in", is_here = true },
 	smaller = { label = "Zoom out", is_here = true },
 }
