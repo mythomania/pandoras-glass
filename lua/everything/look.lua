@@ -1,20 +1,23 @@
--- How everything looks, as the person has it: what ships (shipped.look), and over it their file, which is read again whenever it changes. What is changed here holds at once, and is written after a pause (SAVE_MS), or once
--- the window with the settings is closed, or saves. It's an edit of the text of the file, so that what it doesn't mean stays.
+-- The appearance settings: the defaults (shipped.look), overridden by the user's file, which is read again whenever it changes. Changes made in the program apply immediately. They're written after a pause (SAVE_MS), or when
+-- the window with the settings is saved or closed. Only the affected parts of the file's text are edited. The format is described in everything.look_layers.
 --
---   look.new({ first, ids, read, write, problem, told, now_ms, wake }) -> Looks. first: a Layers that says everything. ids: those of the Ways. read() -> the bytes of the file, or nil. write(bytes) -> whether, and why not.
---     problem() -> why it can't be written, or nil. told(why): the file can't be read, and what held before still does, or there is something in it that doesn't count, while all the rest does
---     A Step was done already: back() and forth() take it back and do it again. kept(text): what says it, and that text with it; again_from(kept): that Step in a later run of the program; nil: it was none
---   In the file: everything.look_layers
---     Looks: seen(type, key) -> everything.seen's Seen of a thing of that type at that place, or with nil of what belongs to no thing; whoever asks while drawing is told when it's another one
---       again(): the file has perhaps changed. blurs(whether), by_desktop(is_dark): what the desktop does and has. redress(): something else that looks depend on has changed, such as the person's `still`
---       is_dark() -> whether the colors are the dark ones; by(which): "dark", "light", or nil: as the desktop; said(): which of them that is
---       change(key, f) -> a Step, or nil and why: f changes the Partial of that thing. clearer(type, key, by): how much of what is behind is seen through what a thing of that type shows, for
---       everything that has no opacity of its own. for_type(type, key), for_all(key): what was changed for that thing holds for its type, or for
---       everything; usual(key): it's as others are; has_own(key). moved(f): f(place) -> where that is now, or nil
---       view(format): how the person wants files of that format (data.languages) to open: "tree", "text", or nil: they didn't say
---       schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: none is set. allow_site(host): both return why they couldn't, or nil. follow(f) -> stop: f() after anything has changed
---       applied: for the window that shows the file (everything.way). flush(): writes what isn't written yet; whether nothing is left. out(), restore(kept), changed(f): what isn't written is kept with the program's state;
---       f() is called when it's another
+--   look.new({ first, ids, read, write, problem, told, now_ms, wake }) -> Looks
+--     first: a Layers with a value for everything. ids: the ids of the Ways. read() -> the file's bytes, or nil. write(bytes) -> whether it worked, and why not
+--     problem() -> why the file can't be written, or nil. told(why): the file can't be read, so the previous look stays, or it contains invalid values, which are ignored
+--   Looks:
+--     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
+--     again(): the file may have changed. blurs(whether), by_desktop(is_dark): the desktop's capabilities and theme. redress(): something else that the looks depend on has changed, such as the setting `still`
+--     is_dark() -> whether the dark colors are used. by(which): "dark", "light", or nil for the desktop's theme. said(): the current setting
+--     change(key, f) -> a Step, or nil and why. f changes the Partial of that thing
+--     clearer(type, key, by): changes the transparency of windows for that type of thing, for everything without its own opacity
+--     for_type(type, key), for_all(key): applies the settings of this thing to its type, or to everything
+--     usual(key): removes the thing's own settings. has_own(key). moved(f): f(address) -> its new address, or nil
+--     view(format): how files of that format (data.languages) should open: "tree", "text", or nil: not set
+--     schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: removes the setting. allow_site(host). Both return why it isn't possible, or nil. follow(f) -> stop: calls f() after any change
+--     applied: for the window that shows the file (everything.way)
+--     flush(): writes pending changes. -> whether everything is written
+--     out(), restore(kept), changed(f): keep pending changes in the program's state. f() is called when they change
+--   Step: a change that was made. back(), forth(): undo and redo. kept(text): serializes it, with a label. again_from(kept): restores it after a restart; nil: it isn't one
 local descriptions = require("data.description")
 local languages = require("data.languages")
 local layered = require("everything.look_layers")
@@ -35,10 +38,10 @@ local M = {}
 --: local Partial = layered.Partial
 --: local Layers = layered.Layers
 --: Options = { first = Layers, ids = List(String), read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
--- back, forth: why it couldn't be written, or nil.
+-- back, forth: return why it couldn't be written, or nil.
 --: Step = { back = Function({}, { Optional(String) }), forth = Function({}, { Optional(String) }), kept = Function({ String }, { Json }) }
 
--- So long after the last change (ms), since one is seldom the last.
+-- The pause after the last change (ms), because changes often come in groups.
 local SAVE_MS = 3000
 local ALL, SIZES, none, empty, lay, read_partial, read_layers = layered.TOGETHER, layered.SIZES, layered.none, layered.empty, layered.lay, layered.read_partial, layered.read
 M.none = none
@@ -110,7 +113,7 @@ local function layers_json(layers)
 end
 --: is_function(layers_json, { Layers }, { Map(String, Json) })
 
--- For people to read and change: a line for each field, but what has only numbers and words in it is one line.
+-- Formatted for people: one line per field, but objects that only contain numbers and strings stay on one line.
 local function lines(value, indent)
 	--: is(value, Json); is(indent, String)
 	if type(value) ~= "table" or value.is ~= "object" then return json.write(value) end
@@ -140,7 +143,7 @@ local function in_a_line(value)
 end
 --: is_function(in_a_line, { Json }, { String })
 
--- What to do so that one says what the other does. A record that isn't there any more is emptied, so that what isn't known in it stays.
+-- The edits that turn one into the other. Removed objects are emptied instead, so that unknown fields in them are preserved.
 --: Change = { names = List(String), value = Optional(Json) }
 local function changes_between(before, after, names, out)
 	--: is(before, Map(String, Json)); is(after, Map(String, Json)); is(names, List(String)); is(out, List(Change))
@@ -167,24 +170,23 @@ local function copy_of(one)
 end
 --: is_function(copy_of, { Optional(Partial) }, { Partial })
 
--- All of it --------------------------------------------------------------------------------------------------
+-- Looks ------------------------------------------------------------------------------------------------------
 
 --: Looks = { schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, { Boolean }), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
--- which: "things", "types" or "all"; name: which of them.
 --: Place = { which = String, name = String }
 
 function M.new(o)
 	--: is(o, Options)
 	local look = layered.new(o.first)
 	local is_dark, seen = look.is_dark, look.seen
-	-- given: what is in the file, "" if there is none. held: what holds instead and isn't in it yet. shown: the window that shows the file, whose text holds as long as it's there.
+	-- given: the file's content, "" if there is none. held: the newer content that isn't written yet. shown: the window that shows the file, whose text applies while it's open.
 	local given, held, shown, changed = nil, nil, nil, nil
 	--: is(given, Optional(String)); is(held, Optional(String)); is(shown, Optional(way.Shown)); is(changed, Optional(Function({}, {})))
 	local spoken = assert(languages.of("look.json")).language
 	local followers = {} --: is(followers, Set(Function({}, {})))
 	local function text_now() return shown and shown.text() or held or given or "" end
 	--: is_function(text_now, {}, { String })
-	-- is_told: that something is wrong with it is news to the person.
+	-- is_told: whether to tell the user about problems.
 	local function apply(is_told)
 		--: is(is_told, Boolean)
 		local text, new, faults = text_now(), empty(), {} --: is(new, Layers); is(faults, List(String))
@@ -204,13 +206,13 @@ function M.new(o)
 		return not text:find("%S") or settings.differences(spoken, text, text) ~= nil
 	end
 	local function tell() if changed then changed() end end
-	-- base: the last that could be read of what was in the file, so that a mistake there doesn't end what is held.
+	-- base: the last readable content of the file, so that pending changes survive a syntax error in it.
 	local base, is_said = "", false
 	local function again()
 		local text = o.read() or ""
 		if text == given then return end
 		given = text
-		-- A window that shows it says so there.
+		-- A window that shows the file reports the problem itself.
 		if not is_readable(text) then return apply(not shown) end
 		local before, mine = base, held
 		base = text
@@ -223,7 +225,7 @@ function M.new(o)
 		end
 		apply(not shown)
 	end
-	-- Whether nothing is left to be written.
+	-- Returns whether everything is written.
 	local function flush()
 		if not held or shown then return true end
 		again()
@@ -251,7 +253,7 @@ function M.new(o)
 		o.wake(flush_later, o.now_ms() + SAVE_MS)
 	end
 	--: is_function(hold, { String }, {})
-	-- Changes what holds. Returns why it couldn't, or nil.
+	-- Applies a change. Returns why it couldn't, or nil.
 	local function write(f)
 		--: is(f, Function({ Layers }, {}))
 		local text, new = text_now(), empty() --: is(new, Layers)
@@ -355,7 +357,7 @@ function M.new(o)
 		return step({ place }, function(all) for _, one in ipairs(all) do for _, name in ipairs(ALL) do one.opacity[name] = next_ end end end)
 	end
 	--: is_function(clearer, { String, String, Number }, { Optional(Step), String })
-	-- What holds at a place where nothing is said.
+	-- The values for a thing without its own settings.
 	local function holds(names)
 		--: is(names, List(String))
 		local first, name = names[1] or "", names[2] or ""

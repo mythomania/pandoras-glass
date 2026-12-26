@@ -182,7 +182,7 @@ local function put_plain(writer, type, target, value, full, least)
 		writer.add("core.flags" .. label .. value .. ", " .. masks .. ", 0, " .. writer.once("only_those", "{ [0] = true }") .. ")")
 		-- What a barrier waits for or lets through can be nothing; Vulkan has no such exception for the others.
 		if not full:find("AccessMask$") then
-			writer.add("core.right(" .. value .. " ~= 0, \"" .. full .. "\", \"it has none of its flags\")")
+			writer.add("core.right(" .. value .. " ~= 0, \"" .. full .. "\", \"it needs at least one flag\")")
 		end
 		writer.add(target .. " = " .. value)
 	elseif kind == "enum" then
@@ -267,7 +267,7 @@ function put_struct(writer, name)
 		elseif member.name == "pCode" then
 			-- Words, whose length is given in bytes.
 			inner.add("core.memory(\"" .. full .. "\", library.layouts.Bytes, " .. value .. ", 20)")
-			inner.add("core.right(" .. value .. ":size() % 4 == 0, \"" .. full .. "\", \"it isn't made of whole words\")")
+			inner.add("core.right(" .. value .. ":size() % 4 == 0, \"" .. full .. "\", \"its size has to be a multiple of 4 bytes\")")
 			inner.add("p.codeSize = " .. value .. ":size()")
 			inner.add(target .. " = core.scratch_bytes(" .. value .. ")")
 		elseif member.name == "ppEnabledExtensionNames" and given[member.name] then
@@ -377,7 +377,7 @@ end
 local BEFORE = {
 	-- Each card allows as many at least.
 	vkAllocateMemory = 'core.right(core.card.memories < 4096, "vkAllocateMemory", "there are too many already")',
-	vkMapMemory = 'core.right(size == core.card.sizes[memory.cell], "vkMapMemory.size", "it has to be all of the memory, and only once")',
+	vkMapMemory = 'core.right(size == core.card.sizes[memory.cell], "vkMapMemory.size", "all of the memory has to be mapped, and only once")',
 	vkQueueSubmit = 'core.right(not core.card.pending[fence.cell], "vkQueueSubmit.fence", "it was used before")',
 	vkUpdateDescriptorSets = [[for i = 2, #pDescriptorWrites do
 		core.right(pDescriptorWrites[i].dstSet == pDescriptorWrites[1].dstSet, "vkUpdateDescriptorSets", "one set at a time")

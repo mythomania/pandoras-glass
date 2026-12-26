@@ -97,7 +97,7 @@ return function(runner, end_recording)
 			--: is(next_, Function({ Fields }, {}))
 			list(steps, of, fail, function(all)
 				for _, one in ipairs(all) do if schema.number(one.index) == number then return next_(one) end end
-				fail(results.failed("it isn't there any more"))
+				fail(results.failed("it no longer exists"))
 			end)
 		end
 		--: is_function(look, { Steps, Function({ results.Trouble }, {}), Function({ Fields }, {}) }, {})

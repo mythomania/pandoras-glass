@@ -378,7 +378,7 @@ function M.write(blocks, title, lose)
 				lose("that " .. mark.name .. " is a tag", "pandoc has none")
 				return nil
 			elseif mark.is == "embedded" then
-				lose("what is seen from " .. mark.address, "nobody knows what that is without where it was")
+				lose("the embedded content of " .. mark.address, "it can't be found without the original location")
 				return nil
 			else
 				lose("something", "it wasn't understood when it was read", mark.what)

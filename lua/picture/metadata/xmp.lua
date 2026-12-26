@@ -3,7 +3,7 @@
 --   read(packet) -> Xmp. Raises an error if it isn't valid XML
 --   find(xmp, "dc:title") -> the text of a property by its usual prefix, or nil. Items of a list are joined by commas
 --   entries(xmp) -> all properties (metadata.entries)
---   cropped(packet, w, h, leave) -> a packet for an image that was cropped to w x h, with its orientation applied; nil: nothing would be in it. Without what isn't true any more, and without what can hold a picture of what was cropped off, or is large and unknown: leave(what) is told of that
+--   cropped(packet, w, h, leave) -> the packet for an image that was cropped to w x h, whose orientation is already applied, or nil if it would be empty. Outdated properties are removed, and those that may contain a picture or are large and unknown; leave(what) is called for the latter
 local bytes = require("picture.metadata.bytes")
 local entries = require("picture.metadata.entries")
 local exif_tags = require("picture.metadata.exif_tags")
@@ -106,19 +106,19 @@ function M.entries(xmp)
 end
 --: is_function(M.entries, { Xmp }, { List(entries.Entry) })
 
--- Properties that hold images, say where those are that were behind the image, or where faces are in it.
+-- Namespaces and properties that contain images, describe images appended to the file, or are outdated after cropping. Values: what to tell the user, "" for nothing.
 local PICTURES = { ["http://ns.adobe.com/xap/1.0/g/img/"] = "thumbnail", ["http://ns.google.com/photos/1.0/image/"] = "other images", ["http://ns.google.com/photos/1.0/depthmap/"] = "depth map", ["http://ns.google.com/photos/dd/1.0/device/"] = "depth map", ["http://ns.google.com/photos/1.0/camera/"] = "motion photo",
 	["http://ns.google.com/photos/1.0/container/"] = "other images", ["http://ns.google.com/photos/1.0/container/item/"] = "other images", ["http://ns.adobe.com/hdr-gain-map/1.0/"] = "gain map", ["http://ns.apple.com/HDRGainMap/1.0/"] = "gain map", ["http://ns.apple.com/depthData/1.0/"] = "depth map", ["http://ns.apple.com/pixeldatainfo/1.0/"] = "depth map",
 	["http://ns.adobe.com/xmp/note/"] = "" } --: is(PICTURES, Map(String, String))
 local STALE = { Thumbnails = "thumbnail", Regions = "", RegionInfo = "", SubjectArea = "", SubjectLocation = "", DocumentAncestors = "" } --: is(STALE, Map(String, String))
 local DIMENSIONS = { ImageWidth = "w", PixelXDimension = "w", ExifImageWidth = "w", ImageLength = "h", PixelYDimension = "h", ExifImageHeight = "h" } --: is(DIMENSIONS, Map(String, String))
--- A property of an unknown kind with more bytes is left out.
+-- Bytes. Larger properties in unknown namespaces are left out.
 local LARGE = 1000
 
 function M.cropped(packet, w, h, leave)
 	--: is(packet, String); is(w, Number); is(h, Number); is(leave, Function({ String }, {}))
 	local root = open(packet)
-	-- Why something in it can't stay: what it is, "" if nobody has to be told, or nil.
+	-- What to tell the user if the property has to be removed ("" for nothing), or nil if it can stay.
 	local function trouble_with(name, space, text)
 		--: is(name, String); is(space, String); is(text, String)
 		local why = PICTURES[space] or STALE[name]
@@ -137,7 +137,7 @@ function M.cropped(packet, w, h, leave)
 		local own = {} --: is(own, List(String))
 		for _, node in ipairs(element.nodes) do if node.is == "text" then own[#own + 1] = node.text else first = first or trouble_in(node.element) end end
 		local text = table.concat(own)
-		-- What is in a list has the namespace of RDF, whatever property it belongs to.
+		-- List items are in the RDF namespace, whatever property they belong to.
 		return first or (element.space == RDF and bytes.has_data(text) and "unknown data" or element.space ~= RDF and trouble_with(element.name, element.space, text)) or nil
 	end
 	--: is_function(trouble_in, { xml.Element }, { Optional(String) })

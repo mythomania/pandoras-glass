@@ -1,4 +1,4 @@
--- The metadata of an image, as a tree of names and values that can be read and copied. It's made into JSON, which the Way for data files shows (docs/metadata.md).
+-- Shows the metadata of an image as a tree. It's converted to JSON, which the Way for data files displays (docs/metadata.md).
 --
 --   metadata({ reading, data }) -> a Way. reading: picture.metadata.reading's. data: everything.ways.data's Way
 local interpreting = require("picture.metadata.interpreting")
@@ -11,7 +11,7 @@ local way = require("everything.way")
 
 --: Options = { reading = readings.Reading, data = way.Way }
 
--- Files in a folder whose content hasn't been looked at yet.
+-- For files in a folder, whose content hasn't been read yet.
 local ENDINGS = {} --: is(ENDINGS, Set(String))
 for one in ("png apng jpg jpeg jpe jfif webp gif tif tiff heic heif avif"):gmatch("%S+") do ENDINGS[one] = true end
 
@@ -32,7 +32,7 @@ return function(o)
 			read_with(around.read, function(first)
 				if first.is ~= "done" then return told(nil) end
 				local text = first.value
-				-- What people look for first is open, and what is in it.
+				-- The most common sections are expanded at first, including their children.
 				local opened, saved = {}, around.saved --: is(opened, List(json.Json)); is(saved, Optional(json.Json))
 				for _, name in ipairs(interpreting.MOST_COMMON) do
 					for _, one in ipairs({ "", "/Settings", "/Character 1", "/Character 2" }) do opened[#opened + 1] = "/0/" .. name .. one end

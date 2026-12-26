@@ -3,12 +3,12 @@
 --
 --   window.open(program, thing, saved, told, as): asks the Ways, the first that can show it does; told(own) once there is a window, or told(nil, why)
 --     saved: what out() gave some time, or nil
---     as: only the Way with that id is asked, one that shows something else about the thing (`asked` of everything.way); nil: those are left out
+--     as: tries only the Way with this id, which has `asked` (everything.way); nil: tries all Ways without `asked`
 --   Own: come_forward(): its window comes before the others. thing: as it is by now. moved(at, name): it's somewhere else. renamed(from, to): something in it is called otherwise. looked(): somebody has changed something about it. out() -> what is to be there again after a new start, as JSON; view(): the part of it that the Way has
 --     close(). say(text): beside it. actions() -> what can be done there now, for the palette. did(change, why): something was done from there, as of everything.doing
 --   Program: what all windows share. people, bindings, slots, layout: as everything.shipped has them, with what the person has changed
 --     path_of(at): where it is, as people write it, or nil. says_of(at): what somebody has to know about where it is, such as that it's in the trash, or nil
---     file_with(name, content) -> the address of a file with that for another program, or nil. add(name, content, folder_at, own, said): a new file. said: what the person is to read about it besides, or nil
+--     file_with(name, content) -> the address of a file with that for another program, or nil. add(name, content, folder_at, own, said): a new file. said: a message for the user about it, or nil
 --     kept_at_once(own), edited(own, field, from, to, text): what is written down before anything else happens
 --     gone(own, is_lost, out, is_unsaved, is_wanted), left(own): the window isn't there any more, which had `out`; and then, once, that all that was done in it is where it belongs, but for `unsaved`
 --     asked: a folder is to be pressed, in any window. offer(things, verb): as everything.handed. take(given, folder, own): something is put into that folder, or nowhere in particular, in that window
@@ -55,7 +55,8 @@ local M = {}
 -- Whether the system offers this program to open files with. set(is_on) -> whether that worked, and why not
 --: OpenWith = { is_on = Function({}, { Boolean }), set = Function({ Boolean }, { Boolean, Optional(String) }) }
 -- link_to: the address of a thing, where things are links.
---: Program = { link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own), Optional(String) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
+-- share: shows how others can see what is at that path; nil: that can't be done here.
+--: Program = { share = Optional(Function({ String, Own }, {})), link_to = Optional(Function({ Thing }, { String })), applied = Function({ String }, { Optional(way.Applied) }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), people = Map(String, shipped.Person), bindings = bindings.Bound, follow = following.Follow, path_of = Function({ String }, { Optional(String) }), says_of = Function({ String }, { Optional(String) }), file_with = Function({ String, String }, { Optional(String) }), add = Function({ String, String, Optional(String), Optional(Own), Optional(String) }, {}), kept_at_once = Function({ Own }, {}), edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}), texts = Function({ String }, { Map(String, fields.Saved) }), adopt = Function({ String, String, fields.Saved }, {}), first_slots = Map(String, List(String)), layout = arounds.Layout, look = everything_looks.Looks, open_look = Function({ Own }, {}),
 --:   doing = doing.Doing, small = Function({ Thing }, { Optional(way.Small) }), small_again = Function({ List(Thing) }, {}), usage = usages.Usage, slots = slots.Slots, windows = presentations.Presentation, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), save = Function({}, {}),
 --:   open_with = Optional(OpenWith), open = Function({ Thing }, {}), open_as = Function({ Thing, String }, {}), find = Function({ Optional(Own) }, {}), pick_folder = Function({ Own, Function({ Optional(Json) }, {}) }, {}), folders = Function({ Own }, { Number }), asked = Optional(Asked), offer = Function({ List(Thing), String }, { selections.Offered }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Optional(Thing), Optional(Own), Optional(Function({}, {})) }, {}), gone = Function({ Own, Boolean, Json, Boolean, Boolean }, { Boolean }), quit = Function({}, {}), left = Function({ Own }, {}), restored = Function({ Own, String }, {}), came_forward = Function({ Own }, {}) }
 
@@ -91,7 +92,7 @@ function M.open(program, first, saved, told, as)
 	local reach, types, people = program.reach, program.types, program.people
 	local mine, own_fields = first, type(saved) == "table" and saved.is == "object" and saved.fields or {}
 	--: is(mine, Thing); is(own_fields, Map(String, Json))
-	-- What is typed is kept for the thing itself.
+	-- Unsaved text is stored by address, so only the window of the thing itself restores it.
 	local typed_before, given = as and {} or program.texts(first.at), own_fields.kept --: is(typed_before, Map(String, fields.Saved))
 	local function title_of(name)
 		--: is(name, String)
@@ -456,6 +457,11 @@ function M.open(program, first, saved, told, as)
 				if now_open then now_open.copy(selections.text(table.concat(paths, "\n"))) end
 				say("Copied: " .. (#paths == 1 and end_of(first_path) or #paths .. " paths"))
 			end))
+			local share = program.share
+			if share and own and #paths == 1 then
+				local by = own
+				add("share", now(function() share(first_path, by) end))
+			end
 			if is_self then add("show_path", now(function() show_text(people.show_path and people.show_path.asks or "", first_path) end)) end
 		end
 		for _, by in ipairs(program.ways) do

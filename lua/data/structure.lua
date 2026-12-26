@@ -408,7 +408,7 @@ function M.new(o)
 		noted:wrote("lines")
 	end
 	field.on:follow(function(a, b, s)
-		-- It's made anew as a whole, so what is open can't go along by place. What was wanted open and isn't there yet can come.
+		-- Derived text is replaced as a whole, so offsets can't be mapped. Open entries are found again by key, including those that don't exist yet.
 		local seen_before = o.is_derived and now_seen
 		if seen_before and is_begun then
 			for _, key in ipairs(seen_before.open) do to_open[key] = true end

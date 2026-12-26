@@ -62,7 +62,7 @@ return function(tools, service)
 			local steps = results.steps()
 			units.look_service(steps, name, told, function(both)
 				local state, why = state_of(both)
-				if state then told(results.done(state)) else told(results.failed(why or "nobody knows its state")) end
+				if state then told(results.done(state)) else told(results.failed(why or "its state is unknown")) end
 			end)
 			return steps.running
 		end, start = doing("start"), stop = doing("stop"), restart = doing("restart"), at_start = chosen ~= nil and { find_whether = function(told)
@@ -84,12 +84,12 @@ return function(tools, service)
 			local stop = units.follow(name, function(both, why)
 				if not both then
 					last = nil
-					return steady.interrupted(why or "it's gone")
+					return steady.interrupted(why or "it no longer exists")
 				end
 				local state, unknown = state_of(both)
 				if not state then
 					last = nil
-					return steady.interrupted(unknown or "nobody knows its state")
+					return steady.interrupted(unknown or "its state is unknown")
 				end
 				steady.started({ can_have_missed_some = not is_first })
 				is_first = false

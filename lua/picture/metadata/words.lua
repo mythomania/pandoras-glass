@@ -1,7 +1,7 @@
 -- Names in formats, as people would write them.
 --
 --   split("DateCreated") -> "Date created", split("first_mes") -> "First mes". An abbreviation stays: "ICCProfile" -> "ICC profile"
---   lines(begins, list) -> the list behind that, separated by commas, in lines that are short enough for what is said beside a window, as that isn't wrapped
+--   lines(begins, list) -> `begins` and the list, separated by commas, with line breaks, because messages beside a window aren't wrapped
 local M = {}
 
 local WIDE = 60 -- letters

@@ -1,7 +1,7 @@
--- What can be done with a grid (ui.grid), wherever its table is from.
+-- The actions for a grid (ui.grid), whatever its table comes from.
 --
---   grid_actions.add(out, grid, shown, around): adds to a list of actions what can be done now: sorting, filtering, copying; and if it can be changed: pasting, typing, adding and removing rows
---   grid_actions.label(id, grid) -> what one of these is called now, or nil: as always
+--   grid_actions.add(out, grid, shown, around): adds the available actions to the list: sorting, filtering, copying, and for editable tables pasting, editing cells, adding and deleting rows
+--   grid_actions.label(id, grid) -> a more specific label for one of them, or nil for the usual one
 local grid_shown = require("ui.grid_shown")
 local grids = require("ui.grid")
 local invoking = require("actions.invoking")

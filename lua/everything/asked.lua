@@ -1,12 +1,11 @@
--- What a new start of the program wants opened, handed over to the instance that runs already, or to itself if there is none: as files in a folder that only this user can use. So neither
--- needs to know how the other is called up (only_one), and other users of the computer can't ask for anything.
+-- Passes the files and folders to open from a new start of the program to the running instance, or to itself if there is none. They're written to a directory that only this user can access. So the signal to the other
+-- instance (only_one) carries no data, and other users can't make the program open files.
 --
---   asked.files_in(args, tools) -> paths, problems: what the arguments of a program name. Each is a path, absolute or relative to the working directory, or a file:// address. problems: a
---     sentence for each that can't be opened
+--   asked.files_in(args, tools) -> paths, problems: reads command line arguments: absolute or relative paths, or file:// addresses. problems: a message for each invalid one
 --     tools: written, kind: files.on_disk's
 --   asked.new({ files, directory, unix_time, random }) -> { put, take }; files: files.on_disk's Files; random(n) -> n random bytes
---   put(paths, token) -> true, or nil and why. token: lets the new windows come to the front in the name of whoever started the program (window.window's ask_to_show), or nil
---   take() -> what was put there since the last call, the oldest first. It's removed
+--   put(paths, token) -> true, or nil and why. token: allows the new windows to come to the front (window.window's ask_to_show), or nil
+--   take() -> all requests since the last call, oldest first, and removes them
 local on_disk = require("files.on_disk")
 local taking = require("loose.taking")
 
@@ -17,7 +16,7 @@ local taking = require("loose.taking")
 
 local M = {}
 
--- What is still being written has another ending. Paths can hold any byte but NUL.
+-- Incomplete files have a different extension. Paths can contain any byte except NUL.
 local ENDING, UNFINISHED = ".asked", ".new"
 
 function M.files_in(args, tools)
@@ -42,7 +41,7 @@ function M.new(o)
 		local ok, why = files.make_private(directory)
 		if not ok then return nil, why end
 		count = count + 1
-		-- By name in the order of time.
+		-- The names sort by time.
 		local name = ("%s/%014d %03d %s"):format(directory, o.unix_time(), count, (o.random(8):gsub(".", function(c) return ("%02x"):format(c:byte() or 0) end)))
 		ok, why = files.replace_file(name .. UNFINISHED, (token or "") .. "\0" .. table.concat(paths, "\0"))
 		if ok then ok, why = files.rename(name .. UNFINISHED, name .. ENDING) end

@@ -1,7 +1,7 @@
 -- IPTC metadata as IIM (Information Interchange Model, 4.2) has it.
 --
 --   read(bytes) -> its fields: Map from the number of a field of the second record to its texts
---   without_pictures(bytes, leave) -> the same without previews, and without large fields that aren't known; leave(what) is told of these. Only the first two records stay, which describe the image
+--   without_pictures(bytes, leave) -> IIM without previews and large unknown fields; leave(what) is called for these. Only records 1 and 2 are kept, which describe the image
 --   entries(fields) -> all of them (metadata.entries)
 local bytes = require("picture.metadata.bytes")
 local entries = require("picture.metadata.entries")
@@ -15,10 +15,10 @@ local NAMES = { [3] = "Object type", [4] = "Object attribute", [5] = "Title", [7
 	[103] = "Reference", [105] = "Headline", [110] = "Credit", [115] = "Source", [116] = "Copyright", [118] = "Contact", [120] = "Description", [122] = "Description writer", [221] = "Prefs", [228] = "Document notes" } --: is(NAMES, Map(Number, String))
 local MOST = 5000
 
--- 2:200 to 2:202 are for a preview. Of other fields that aren't known, so many bytes can't hold one.
+-- 2:200 to 2:202 contain a preview. LARGE: bytes; larger unknown fields may contain one, too.
 local PREVIEWS, LARGE = { [200] = true, [201] = true, [202] = true }, 1000 --: is(PREVIEWS, Set(Number))
 
--- take(record, field, from, size, begins): each field in turn; its data, and where it begins with its head.
+-- take(record, field, from, size, begins): called for each field. from, size: its data. begins: where its header starts.
 local function each(s, take)
 	--: is(s, String); is(take, Function({ Number, Number, Number, Number, Number }, {}))
 	local at = 1

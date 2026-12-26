@@ -257,7 +257,7 @@ function M.notation(options)
 		if M.is_canvas(key) then return nil, "a link on a canvas is a card of the board, or in the text of one" end
 		if meant.is == "address" then return (is_embedded and "!" or "") .. "[" .. text:gsub("[%[%]\\*_`]", "\\%0") .. "](" .. noted.outside(meant.address) .. ")", nil end
 		local target, part = goal_of(index, key, meant, link_format == "relative")
-		if not target then return nil, "nothing can lead there" end
+		if not target then return nil, "links can't point there" end
 		if text:find("[%[%]\n]") then return nil, "this text can't be in a link in Obsidian" end
 		local problem = nil
 		--: is(problem, Optional(String))
@@ -272,9 +272,9 @@ function M.notation(options)
 	local function relink_text(index, key, written, meant)
 		--: is(index, Index); is(key, String); is(written, String); is(meant, keepings.Meaning)
 		local form = noted.parse(written)
-		if not form then return nil, "a link is written in a way that can't be changed here: " .. written:sub(1, 80) end
+		if not form then return nil, "a link has a form that can't be changed here: " .. written:sub(1, 80) end
 		local target, part = goal_of(index, key, meant, form.target:find("^%.%.?/") ~= nil)
-		if not target then return nil, "nothing can lead there" end
+		if not target then return nil, "links can't point there" end
 		if form.is_wiki then
 			form.target, form.part = target, part
 			if form.target == "" and not part then form.target = called(index, key, key, false) end
@@ -327,7 +327,7 @@ function M.notation(options)
 
 	local function name_part(content, read_, block)
 		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
-		if read_.board then return nil, nil, "no link leads to a part of a canvas" end
+		if read_.board then return nil, nil, "links can't point to a part of a canvas" end
 		if block.is == "heading" then
 			local name = heading_name(block.text) or ""
 			if name ~= "" and find_part(read_, name) == block then return name, content, nil end
@@ -345,7 +345,7 @@ function M.notation(options)
 					if find_part(read_, whole) == block then return whole, content, nil end
 				end
 			end
-			return nil, nil, "there is another heading called the same before it"
+			return nil, nil, "an earlier heading has the same name"
 		end
 		local name, said, why = noted.name_block(content, read_, block)
 		return name and "^" .. name, said, why
@@ -374,32 +374,32 @@ function M.notation(options)
 			if one.name == "folder" then
 				if one.is ~= "text" or one.text ~= folder then return nil, "it isn't in that folder" end
 				folder = ""
-			elseif one.name == property.names.tag and one.is == "text" and not in_front[one.text] then return nil, ("#%s is in the text, and only goes with it"):format(one.text)
+			elseif one.name == property.names.tag and one.is == "text" and not in_front[one.text] then return nil, ("#%s is in the text of the note, so it can only be removed there"):format(one.text)
 			else before[#before + 1] = one end
 		end
 		for _, one in ipairs(put) do
 			if one.name == "folder" then
-				if one.is ~= "text" then return nil, "a folder is a text" end
-				if folder ~= "" then return nil, "a note in Obsidian is in one folder" end
+				if one.is ~= "text" then return nil, "a folder has to be a text" end
+				if folder ~= "" then return nil, "a note in Obsidian can only be in one folder" end
 				for part in one.text:gmatch("[^/]+") do
 					local problem = paths.problem(part, "")
 					if problem then return nil, problem end
 				end
 				folder = one.text:gsub("^/+", ""):gsub("/+$", "")
 			elseif one.name == property.names.tag then
-				if one.is ~= "text" then return nil, "a tag is a text" end
+				if one.is ~= "text" then return nil, "a tag has to be a non-empty text" end
 				local name, ends = M.take_tag(one.text, 1)
 				if not name or ends ~= #one.text + 1 then return nil, ("%q can't be a tag in Obsidian"):format(one.text) end
 				after[#after + 1] = one
 			else after[#after + 1] = one end
 		end
-		if is_canvas and #before + #after > 0 then return nil, "a canvas has no properties" end
+		if is_canvas and #before + #after > 0 then return nil, "a canvas can't have properties" end
 		local content, why = head.content, nil
 		--: is(content, Optional(String)); is(why, Optional(String))
 		if not is_canvas then content, why = front.change(head.content, before, after, RULES) end
 		if not content then return nil, why end
 		local key = paths.join(folder, paths.name(head.key))
-		if key ~= head.key and is_taken(index, key, head.key) then return nil, "there is a note with this name in " .. folder end
+		if key ~= head.key and is_taken(index, key, head.key) then return nil, "there is already a note with this name in " .. folder end
 		return { key = key, content = content }, nil
 	end
 	--: is_function(set, { Index, Head, List(property.Property), List(property.Property) }, { Optional(Placed), Optional(String) })
@@ -430,12 +430,12 @@ function M.notation(options)
 		if problem then return nil, problem end
 		local key = paths.join(folder, base .. ending)
 		while is_taken(index, key, "") do
-			if title then return nil, "there is a note with this title" end
+			if title then return nil, "there is already a note with this title" end
 			number = number + 1
 			key = paths.join(folder, base .. " " .. number .. ending)
 		end
 		if new.board then
-			if #others > 0 then return nil, "a canvas has no properties" end
+			if #others > 0 then return nil, "a canvas can't have properties" end
 			return { key = key, content = new.board }, nil
 		end
 		if text ~= "" and not text:find("\n$") then text = text .. "\n" end
@@ -462,7 +462,7 @@ function M.notation(options)
 		local problem = paths.problem(title, "#^[]")
 		if problem then return nil, problem end
 		local key = paths.join(paths.folder(head.key), title .. (head.key:match("%.%w+$") or ".md"))
-		if is_taken(index, key, head.key) then return nil, "there is a note with this title" end
+		if is_taken(index, key, head.key) then return nil, "there is already a note with this title" end
 		return { key = key, content = head.content }, nil
 	end, set = set, add = add, write_blocks = function(blocks, lose) return markdown.written(blocks, lose, 1, OWN) end, jot = function(index, text)
 		local written = noted.typed(text, OWN)
@@ -475,7 +475,7 @@ function M.notation(options)
 		local placed, why = add(index, { title = nil, day = today, text = "", properties = {} })
 		if not placed then return nil, why end
 		return { key = placed.key, content = noted.appended(placed.content, written) }, nil
-	end, has_days = names ~= nil, say = function() return nil, "nothing can be said about a part of a note in Obsidian" end, do_task = function(content, task, doing) return boxes.changed(content, task, doing, OWN, M.take_tag, clock) end } --: is(own, keepings.Notation)
+	end, has_days = names ~= nil, say = function() return nil, "parts of notes can't have properties in Obsidian" end, do_task = function(content, task, doing) return boxes.changed(content, task, doing, OWN, M.take_tag, clock) end } --: is(own, keepings.Notation)
 	return own
 end
 --: is_function(M.notation, { Options }, { keepings.Notation })

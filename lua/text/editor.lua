@@ -715,6 +715,8 @@ end
 
 function Editor:set_width(width)
 	--: is(width, Optional(Number))
+	-- Removed lines wrap at it, too.
+	if width ~= self.width then self.compared = -1 end
 	self.width = width
 	self.tl:set_width(width)
 end

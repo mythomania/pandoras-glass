@@ -47,7 +47,7 @@ return function(workshop, memory)
 
 	local function problem_of(source)
 		--: is(source, sounds.SoundSource)
-		if not source.seconds then return "nobody says how long it is" end
+		if not source.seconds then return "its duration is unknown" end
 		if source.samples_per_second % 1 ~= 0 then return "FFmpeg only knows whole rates" end
 		return nil
 	end
@@ -108,7 +108,7 @@ return function(workshop, memory)
 		--: is(told, results.Told(List(finding.SceneChange)))
 		local source = wanted.source
 		local seconds = source.seconds
-		if not seconds then return results.later(tools, told, results.failed("nobody says how long it is")) end
+		if not seconds then return results.later(tools, told, results.failed("its duration is unknown")) end
 		local total, number, progress, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), 0, results.steps_with_progress(), source.width_px * source.height_px
 		if total < 2 then
 			local none = {} --: is(none, List(finding.SceneChange))

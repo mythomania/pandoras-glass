@@ -1,8 +1,8 @@
--- The metadata of an image for a PNG with a part of it: without what isn't true any more, such as its dimensions, and without anything that can still show what was cropped off (docs/metadata.md).
--- So only what is known to be harmless is taken over, rather than taking out what is known to hold pictures.
+-- The metadata for a cropped image: without outdated values such as dimensions, and without anything that may still show what was cropped off (docs/metadata.md).
+-- It works as an allowlist: only what is known to be harmless is copied.
 --
---   kept(bytes, read, w, h) -> chunks, said. bytes: the original file; read: what metadata.reading read of it; w, h: of the part, as it's seen. chunks: for draw.png_file
---     said: for the person: what was left out as it can hold a picture, or as it's damaged; or nil
+--   kept(bytes, read, w, h) -> chunks, said. bytes: the original file; read: what metadata.reading read of it; w, h: the size of the cropped image, after applying the orientation. chunks: for draw.png_file
+--     said: a message for the user about what was left out because it may contain a picture or is damaged, or nil
 local bytes_ = require("picture.metadata.bytes")
 local exif_edits = require("picture.metadata.exif_edits")
 local founds = require("picture.metadata.found")
@@ -19,10 +19,10 @@ local M = {}
 
 --: local Chunk = png_file.Chunk
 
--- ImageMagick writes EXIF as single texts, too.
+-- ImageMagick also writes EXIF values as separate texts.
 local STALE = { "^exif:Orientation$", "^exif:Pixel[XY]Dimension$", "^exif:Image[WL]%a+$", "^exif:SubjectArea$", "^date:", "^png:", "^tiff:Orientation$" }
 local PICTURES = { "^exif:Thumbnail", "^exif:MakerNote$", "^Thumb::" }
--- A part of a file that isn't read any further, with fewer bytes, can't hold a picture that anybody could recognize.
+-- Bytes. Smaller unknown parts are dropped without a message, because they're too small for a recognizable picture.
 local LARGE = 1000
 
 local function is_one_of(name, all)
@@ -50,7 +50,7 @@ local function text_chunk(name, text)
 end
 --: is_function(text_chunk, { String, String }, { Chunk })
 
--- Without pictures that are written in it as Base64, such as those that some ComfyUI nodes have as an input. What is around them stays valid JSON.
+-- Removes pictures in Base64, which some ComfyUI nodes have as an input. JSON stays valid.
 local function without_pictures(name, text)
 	--: is(name, String); is(text, String)
 	if name ~= "chara" and name ~= "ccv3" then return bytes_.without_data(text) end
@@ -104,9 +104,9 @@ function M.kept(bytes, read, w, h)
 		end
 		if made then out[#out + 1] = made elseif why then damaged[#damaged + 1] = one.name end
 	end
-	-- What couldn't be read could be anything.
+	-- Report unreadable parts, as they aren't copied.
 	for _, one in ipairs(read.found.problems) do if one.what ~= "Color profile" and one.what ~= "Metadata in the pixels" and #damaged == 0 then damaged[1] = "damaged metadata" end end
-	-- What was in the pixels of the whole image doesn't survive in a part of it.
+	-- Cropping destroys metadata hidden in the pixels, so it's written as text.
 	local hidden = read.hidden
 	if hidden then
 		for name, text in pairs(generators.fields_in(hidden.text) or { parameters = hidden.text }) do if not names[name] then add_text(name, text) end end

@@ -1,6 +1,6 @@
--- A folder is the things in it, each as it looks itself, and not a table of what they're called.
+-- Shows a folder as its items with previews, not as a table of names.
 --
---   folder({ blank, draw_table }) -> a Way. blank: a picture with nothing on it. draw_table(table, options): the first rows of one, drawn small; nil: tables aren't drawn here
+--   folder({ blank, draw_table }) -> a Way. blank: an empty picture. draw_table(table, options): a small drawing of a table's first rows; nil: not supported here
 local changes = require("things.changes")
 local controls = require("ui.control")
 local elements = require("ui.elements")
@@ -19,7 +19,7 @@ local things = require("ui.things")
 local way = require("everything.way")
 
 --: local Thing = thing.Thing
--- key: its name in kept. high: logical pixels, as is the size of the letters
+-- key: the name for its state in `kept`. size: of the letters. high: the height. Both in logical pixels
 --: Small = { person = elements.Person, kept = keeping.Kept, key = String, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
 --: Options = { blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
 
@@ -32,7 +32,7 @@ local function is_before(a, b)
 	--: is(a, String)
 	--: is(b, String)
 	local one, other = texts.fold(a), texts.fold(b)
-	-- A name comes before the same with more behind it, whatever their endings are.
+	-- Compares without the extension first, so that a name comes before longer names that begin with it.
 	local stem, other_stem = one:match("^(.+)%.[^.]*$") or one, other:match("^(.+)%.[^.]*$") or other
 	if stem ~= other_stem then return stem < other_stem end
 	if one == other then return a < b end
@@ -93,7 +93,7 @@ return function(o)
 			return around.seen("folder", around.thing).folder(scale)[name] or NONE
 		end
 		--: is_function(rule, { String }, { looks.Rule })
-		-- The grids of small tables, by name; one that shows another table by now is made anew.
+		-- The grids of table previews, by name. They're recreated when the table changes.
 		local drawn = {} --: is(drawn, Map(String, { small = way.Small, size = Number, shown = shown.Shown }))
 		local function cells_of(key, small)
 			--: is(key, String); is(small, way.Small)
@@ -125,7 +125,7 @@ return function(o)
 		end
 		--: is_function(row, { String }, { List(things.Cell) })
 
-		-- What the person has just brought here, until it's listed; and what was chosen by then, as they may choose something else meanwhile.
+		-- Items that the user has just added, until they appear in the listing, and the selection at that time, which may change before then.
 		local brought, chosen_then, waits = nil, "", 0 --: is(brought, Optional(List(String))); is(waits, Number)
 		local function choice_now()
 			local all = {} --: is(all, List(String))
@@ -159,7 +159,7 @@ return function(o)
 			for name, one in pairs(all) do
 				order[#order + 1] = name
 				local old = before[name]
-				-- Another one with the same name, or another content.
+				-- A different item with the same name, or changed content.
 				if old and old.seen ~= one.seen then noted:wrote("entry " .. name) end
 			end
 			table.sort(order, is_before)
@@ -202,17 +202,17 @@ return function(o)
 			end, is_paper = true, takes = function()
 				noted:read("page")
 				noted:read("all")
-				-- Without anything in it, there would be nothing left to take hold of.
+				-- An empty folder takes the pointer everywhere, otherwise the window could not be dragged.
 				if #order == 0 or around.seen("folder", around.thing).window > 0 then return nil end
 				return { is_part = function(path)
 					local outer, last = path:match("^(.*)/([^/]+)$")
 					if not outer or not last then return false end
-					-- Around each thing, with its name; and the scroll bar.
+					-- The box of each item including its name, and the scroll bar.
 					return last == "bar" or by_name[percent.decoded(last)] ~= nil and by_name[percent.decoded(outer:match("[^/]*$") or "")] == nil
 				end }
 			end,
 			things = { chosen = chosen, choose = function(one) choice:only({ one.name }) end, came = function(names)
-				-- It can take a second listing until all is there.
+				-- It can take two listings until all of them are included.
 				brought, chosen_then, waits = names, choice_now(), 2
 				choose_brought()
 			end, renamed = function(from, to) if choice:has(from) then choice:only({ to }) end end, over = function(paths)
@@ -246,7 +246,6 @@ return function(o)
 				if is_closed or mine ~= token then return end
 				local all = {} --: is(all, Map(String, Thing))
 				trouble = not listed and why or nil
-				-- As file managers have it.
 				for _, one in ipairs(listed or {}) do if not thing.is_hidden(one) then all[one.name] = one end end
 				came(all)
 				local heard = hearers

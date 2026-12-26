@@ -28,7 +28,7 @@ return function(options)
 				by_address[one.address] = one
 			end
 		end
-		if #addresses == 0 then return results.later(tools, told, results.failed("it isn't for anybody")) end
+		if #addresses == 0 then return results.later(tools, told, results.failed("it has no recipients")) end
 		local now, id = tools.unix_time(), message.new_id(from, hash.hex(tools.random(16)))
 		local bytes = message.write(mail, from, { unix_time = now, message_id = id })
 		return connection.call("send", { from = from.address, to = { is = "list", items = addresses }, message = bytes }, { part = nil, progress = nil, ended = function(outcome)

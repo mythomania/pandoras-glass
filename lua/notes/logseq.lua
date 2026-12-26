@@ -159,15 +159,15 @@ local function value_written(one)
 	--: is(one, property.Property)
 	if one.is == "number" then return ("%.14g"):format(one.number), nil
 	elseif one.is == "yes or no" then return one.is_so and "true" or "false", nil
-	elseif one.is == "time" then return nil, "it has days and times without a zone, as texts" end
+	elseif one.is == "time" then return nil, "dates and times there are texts without a time zone" end
 	local text, name = one.text, WRITTEN[one.name] or one.name
-	if text:find("[\r\n]") or text:find("^%s") or text:find("%s$") or text == "" then return nil, "a value in Logseq is a text in one line" end
+	if text:find("[\r\n]") or text:find("^%s") or text:find("%s$") or text == "" then return nil, "values in Logseq have to be a single line of text" end
 	if SEVERAL[name] then
 		if text:find("%]%]") or text:find("%[%[") then return nil, ("%q can't be a page in Logseq"):format(text) end
 		return text:find("[,#]") and "[[" .. text .. "]]" or text, nil
 	end
 	local again = property_of({ name = name, value = text, from_source = 0, to_source = 0, value_from = 0 })[1]
-	if not again or again.is ~= "text" then return nil, ("%q isn't a text in Logseq, but a number, or a yes or no"):format(text) end
+	if not again or again.is ~= "text" then return nil, ("Logseq would read %q as a number or a boolean, not as text"):format(text) end
 	return text, nil
 end
 --: is_function(value_written, { property.Property }, { Optional(String), Optional(String) })
@@ -213,9 +213,9 @@ local function changed_lines(content, lines, taken, put)
 	end
 	for _, one in ipairs(put) do
 		local name = WRITTEN[one.name] or one.name
-		if not name:find("^[%w_][%w_./%-]*$") or name ~= name:lower() then return nil, ("%q can't be the name of a property in Logseq: it's one word in small letters"):format(name) end
+		if not name:find("^[%w_][%w_./%-]*$") or name ~= name:lower() then return nil, ("%q can't be the name of a property in Logseq: names have to be a single lowercase word"):format(name) end
 		local values = values_at(name)
-		if #values > 0 and not SEVERAL[name] then return nil, "it can have only one " .. name end
+		if #values > 0 and not SEVERAL[name] then return nil, "it can only have one " .. name end
 		values[#values + 1] = one
 	end
 	local texts = {}
@@ -434,7 +434,7 @@ local function outlined(blocks, lose)
 					local go = items
 					go(block, depth + 1)
 				else
-					if not is_first then lose("that something belongs to the same item", "in Logseq it's a block of its own, below it") end
+					if not is_first then lose("that text belongs to the same item", "in Logseq it's a separate block below it") end
 					put(block, is_first and marker or "", is_first and depth or depth + 1, is_first and list.is_numbered and "logseq.order-list-type:: number" or "")
 				end
 				is_first = false
@@ -560,7 +560,7 @@ function M.notation(options)
 		local id = address:match("^%(%((.*)%)%)$")
 		if id then
 			local head = (index.called["((" .. id:lower() .. "))"] or {})[1]
-			if not head then return { is = "unknown", why = "no block has this id" } end
+			if not head then return { is = "unknown", why = "no block has this ID" } end
 			return { is = "note", key = head.key, part = id:lower() }
 		end
 		if address:find("^%a[%w+.%-]*:") or address:find("^//") then return { is = "address", address = address } end
@@ -583,10 +583,10 @@ function M.notation(options)
 	--: is_function(target_of, { Index, keepings.Meaning }, { Optional(String) })
 	local function problem_of_title(title)
 		--: is(title, String)
-		if not title:find("%S") or title:find("^%s") or title:find("%s$") then return "a page needs a name, without spaces around it" end
+		if not title:find("%S") or title:find("^%s") or title:find("%s$") then return "a page needs a name, without spaces at the start or end" end
 		if title:find("[%[%]\r\n]") then return "brackets can't be in the name of a page in Logseq" end
 		if title:find("^/") or title:find("/$") or title:find("___", 1, true) then return "this can't be the name of a page in Logseq" end
-		if #title > 180 then return "this is too long for a name of a file" end
+		if #title > 180 then return "this is too long for a file name" end
 		return nil
 	end
 	--: is_function(problem_of_title, { String }, { Optional(String) })
@@ -600,7 +600,7 @@ function M.notation(options)
 		--: is(problem, Optional(String))
 		if meant.is == "nothing yet" then problem = problem_of_title(meant.title) else problem = nil end
 		local target = target_of(index, meant)
-		if problem or not target then return nil, problem or "nothing can lead there" end
+		if problem or not target then return nil, problem or "links can't point there" end
 		if is_embedded then return "{{embed " .. target .. "}}", nil end
 		if text == target:sub(3, -3) then return target, nil end
 		return "[" .. text .. "](" .. target .. ")", nil
@@ -614,7 +614,7 @@ function M.notation(options)
 			return before and before .. noted.encoded(paths.relative(paths.folder(key), meant.key)) .. ")", "a link to a file can't be changed here"
 		end
 		local target = target_of(index, meant)
-		if not target then return nil, "nothing can lead there" end
+		if not target then return nil, "links can't point there" end
 		-- "%" means something in what is put in.
 		local own = target:gsub("%%", "%%%%")
 		if written:find("^#") then return "#" .. (take_tag(target:sub(3, -3), 1) == target:sub(3, -3) and target:sub(3, -3) or target), nil end
@@ -708,7 +708,7 @@ function M.notation(options)
 		end
 		local problem = problem_of_title(title)
 		if problem then return nil, problem end
-		if is_taken(index, title, "") then return nil, "there is a page with this title" end
+		if is_taken(index, title, "") then return nil, "there is already a page with this title" end
 		local content, why = set((new.text == "" and "-" or new.text) .. "\n", {}, new.properties)
 		if not content then return nil, why end
 		return { key = key or settings.pages .. "/" .. M.file_name(title, settings), content = content }, nil
@@ -729,7 +729,7 @@ function M.notation(options)
 		return nil
 	end, name_part = function(content, read_, block)
 		local own = around(content, read_, block)
-		if not own then return nil, nil, "links in Logseq lead to a block of the outline, and this is none" end
+		if not own then return nil, nil, "links in Logseq can only point to blocks of the outline, and this isn't one" end
 		for _, one in ipairs(read_.sayings) do
 			local id = one.block == own.block and id_of(one.properties)
 			if id then return id, content, nil end
@@ -742,8 +742,8 @@ function M.notation(options)
 	end, link = link, relink = relink, retitle = function(index, head, title)
 		local problem = problem_of_title(title)
 		if problem then return nil, problem end
-		if head.read.day then return nil, "the page of a day has the name of the day" end
-		if is_taken(index, title, head.key) then return nil, "there is a page with this title" end
+		if head.read.day then return nil, "daily pages are named after their day" end
+		if is_taken(index, title, head.key) then return nil, "there is already a page with this title" end
 		local content = head.content
 		for _, line in ipairs((page_lines(content))) do
 			if line.name == "title" then content = content:sub(1, line.value_from) .. title .. content:sub(line.value_from + #line.value + 1) end
@@ -791,12 +791,12 @@ function M.notation(options)
 		else
 			local changes = doing.changes
 			local title, notes, due, labels, priority = changes.title, changes.notes, changes.due, changes.labels, changes.priority
-			if notes and notes ~= "" then return nil, "a task in Logseq has no notes of its own" end
+			if notes and notes ~= "" then return nil, "tasks in Logseq can't have notes" end
 			local letter = rest:match("^(%[#[ABC]%])%s*")
 			if letter then rest = rest:sub(#letter + 1):gsub("^%s+", "") end
 			if priority then letter = priority == "high" and "[#A]" or priority == "normal" and "[#B]" or "[#C]" elseif changes.is_without_priority then letter = nil end
 			if title or labels then
-				if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task is one line with a text" end
+				if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task has to be a single line of text" end
 				rest = noted.typed(title or task.title, OWN)
 				for _, one in ipairs(labels or task.labels) do
 					if one:find("[%[%]\r\n]") or one == "" then return nil, ("%q can't be a tag in Logseq"):format(one) end

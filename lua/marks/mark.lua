@@ -28,7 +28,7 @@ local M = {}
 --: extends(Shelf(T), finding.Findable(Mark(T)))
 --: function Kind(T) return { name = String, note = Function({ T }, { Optional(String), Optional(String) }), find = Function({ String, results.Told(T) }, { Running }) } end
 
-local UNKNOWN = "nobody here knows such things"
+local UNKNOWN = "this kind of thing isn't supported here"
 
 function M.one_of(tools, kinds)
 	--: is(tools, results.Tools)

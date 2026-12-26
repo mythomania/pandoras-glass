@@ -1,33 +1,33 @@
--- Pointer images from the desktop's cursor theme, found and read as
--- libXcursor and libwayland-cursor do, for compositors without
+-- Pointer images from the desktop's cursor theme, found and read in the same way as in
+-- libXcursor and libwayland-cursor, for compositors without
 -- cursor-shape-v1.
 --
---   new(getenv, read_file) -> image(shape, scale) -> image or nil: shape in
+--   new(getenv, read_file) -> image(shape, scale) -> image or nil: the shape from
 --     the desktop's theme, or its default shape, at scale times the
 --     desktop's cursor size. read_file(path) -> bytes or nil
 --   settings(getenv) -> theme name, size (logical pixels): XCURSOR_THEME
---     and XCURSOR_SIZE, else "default" and 24.
---   search_path(getenv) -> directories that hold themes, in the order
---     they are searched: XCURSOR_PATH (colon-separated), else
+--     and XCURSOR_SIZE, otherwise "default" and 24.
+--   search_path(getenv) -> the directories to search for themes, in this
+--     order: XCURSOR_PATH (colon-separated), otherwise
 --     $XDG_DATA_HOME/icons, ~/.icons, each of $XDG_DATA_DIRS/icons and
 --     /usr/share/pixmaps.
---   load(read_file, shape, theme, size, dirs) -> image or nil: the image of the
---     nominal size nearest size for the first of shape's names (see NAMES)
---     a theme has, looking in theme, the themes it inherits from (Inherits
---     in its index.theme, depth first), then the default theme. image: {
+--   load(read_file, shape, theme, size, dirs) -> image or nil: the image whose
+--     nominal size is closest to size, for the first of the shape's names (see NAMES)
+--     that is found in the theme, the themes it inherits from (Inherits
+--     in its index.theme, depth first), or the default theme. image: {
 --     width, height, xhot, yhot, pixels (width × height 32-bit
---     premultiplied ARGB, little-endian, rows top to bottom) }. Animated
---     cursors give their first frame.
---   parse(bytes, size) -> image or nil: the image of an Xcursor file.
+--     premultiplied ARGB, little-endian, rows from top to bottom) }. For animated
+--     cursors, the first frame.
+--   parse(bytes, size) -> image or nil: the image from an Xcursor file.
 local path = require("path")
 
 --: Image = { width = Number, height = Number, xhot = Number, yhot = Number, pixels = String }
 
 local M = {}
 
--- The file names each shape goes by in themes, the CSS name first, then
--- the X11 core cursor names and other legacy ones themes still ship, as
--- GTK's backends fall back to them.
+-- The file names of each shape in themes: the CSS name first, then
+-- the X11 core cursor names and other legacy names that themes still use, as
+-- in the fallbacks of GTK's backends.
 M.NAMES = {
 	default = { "default", "left_ptr", "arrow", "top_left_arrow" },
 	context_menu = { "context-menu", "left_ptr" },
@@ -75,7 +75,7 @@ function M.settings(getenv)
 	return theme, size
 end
 
--- The parts of s between colons.
+-- Splits s at colons.
 local function split(s)
 	--: is(s, String)
 	local out = {}
@@ -100,7 +100,7 @@ function M.search_path(getenv)
 	return dirs
 end
 
--- The number at byte o, or nil when s ends before.
+-- The number at byte o, or nil if s ends before it.
 local function u32(s, o)
 	--: is(s, String)
 	local a, b, c, d = s:byte(o + 1, o + 4)
@@ -109,7 +109,7 @@ end
 
 local MAGIC, IMAGE = 0x72756358, 0xfffd0002
 
--- The image whose chunk is at byte `at`, or nil.
+-- The image whose chunk begins at byte `at`, or nil.
 local function image_at(bytes, at)
 	local header, type = u32(bytes, at), u32(bytes, at + 4)
 	local w, h = u32(bytes, at + 16), u32(bytes, at + 20)
@@ -126,7 +126,7 @@ function M.parse(bytes, size)
 	--: is(bytes, String)
 	local header, ntoc = u32(bytes, 4), u32(bytes, 12)
 	if not header or not ntoc or u32(bytes, 0) ~= MAGIC or #bytes < header + ntoc * 12 then return nil end
-	-- The first image of the nominal size nearest size, and where it is.
+	-- The first image with the closest nominal size, and its position.
 	local best, best_at = nil, nil
 	for i = 0, ntoc - 1 do
 		local o = header + i * 12
@@ -138,7 +138,7 @@ function M.parse(bytes, size)
 	return best_at and image_at(bytes, best_at)
 end
 
--- The themes theme inherits from, by its index.theme in the first
+-- The themes that a theme inherits from, by its index.theme in the first
 -- directory that has one.
 local function inherits(read_file, theme, dirs)
 	--: is(read_file, Function({ String }, { Optional(String) }))

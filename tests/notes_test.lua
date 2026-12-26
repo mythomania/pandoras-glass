@@ -227,7 +227,7 @@ function IMPLS.notion(world)
 	local function start()
 		return world.value(function(told) return module.open({ tools = world.tools, clock = clock(), name = "made up", connection = connection, data_source_id = there.source_id, poll_ms = 100, unfinished = require("notes.in_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 	end
-	local own = { again = start, moving_loses = ": a link Not yet\n: to which part a link leads the dried ones\nPlums: a file that it shows a pear.png\nPlums: the property folder in", there = there, connection = connection, has_tasks = true, has_same_titles = true, links_need_a_note = true, only_notes = true, first = "Kind", second = "Stage" }
+	local own = { again = start, moving_loses = ": a link Not yet\n: the part that a link points to the dried ones\nPlums: a file that it shows a pear.png\nPlums: the property folder in", there = there, connection = connection, has_tasks = true, has_same_titles = true, links_need_a_note = true, only_notes = true, first = "Kind", second = "Stage" }
 	own.notebook = start()
 	local function find(title) for _, page in pairs(there.pages) do if page.values.Name == title then return page end end error("no " .. title) end
 	own.find = find
@@ -448,7 +448,7 @@ function CHECKS.joining(world, own, eq)
 	local before = own.raw()
 	local result = world.ask(function(told) return book.change({ { is = "new content", page = page, document = mine, joins = true } }, told) end)
 	eq(result.is, "failed", "both changed that")
-	assert(result.why:find("same place", 1, true), result.why)
+	assert(result.why:find("also changed elsewhere", 1, true), result.why)
 	same_raw(eq, own.raw(), before, "theirs stays")
 end
 
@@ -921,7 +921,7 @@ function CHECKS_OF.joplin(world, own, eq)
 	eq(own.ask("list_notes", { fields = "title,todo_completed", order_by = "title" }).items[3].todo_completed, NOW * 1000, "and for Joplin")
 	eq(world.value(function(told) return done.change({ title = "Water them", labels = { "garden" } }, told) end).title, "Water them", "another title")
 	eq(values(called(world, book, "Water them"), "tag"), "garden", "and a tag")
-	eq(world.ask(function(told) return notebooks.add(book, { is = "new note", title = "x", blocks = {}, properties = { property.tag("Garden") } }, told) end).why, '"Garden" can\'t be a tag in Joplin: they\'re in small letters', "tags")
+	eq(world.ask(function(told) return notebooks.add(book, { is = "new note", title = "x", blocks = {}, properties = { property.tag("Garden") } }, told) end).why, '"Garden" can\'t be a tag in Joplin: tags have to be lowercase', "tags")
 	-- Somebody writes between looking and writing.
 	local page, first = page_of(world, book, "Water them"), own.connection.call
 	own.connection.call = function(name, arguments, hearing)

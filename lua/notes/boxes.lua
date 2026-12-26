@@ -101,8 +101,8 @@ function M.changed(content, task, doing, own, take_tag, clock)
 	else
 		local changes = doing.changes
 		local title, notes, due, priority, labels = changes.title, changes.notes, changes.due, changes.priority, changes.labels
-		if notes and notes ~= "" then return nil, "a task there has no notes of its own" end
-		if due and due.is == "time" then return nil, "a task there is due on a day, not at a time" end
+		if notes and notes ~= "" then return nil, "tasks there can't have notes" end
+		if due and due.is == "time" then return nil, "tasks there can only be due on a day, not at a time" end
 		-- What stands behind the text, in its order.
 		local signs = {}
 		--: is(signs, List(String))
@@ -118,7 +118,7 @@ function M.changed(content, task, doing, own, take_tag, clock)
 				if not tag or ends ~= #one + 1 then return nil, ("%q can't be a tag there"):format(one) end
 			end
 		end
-		if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task is one line with a text" end
+		if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task has to be a single line of text" end
 		if title or labels then
 			head = title and noted.typed(title, own) or noted.typed(task.title, own)
 			for _, one in ipairs(labels or task.labels) do head = head .. " #" .. one end

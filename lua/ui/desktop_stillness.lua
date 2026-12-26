@@ -1,6 +1,6 @@
--- Whether the desktop is set to show fewer animations, from the portal that GNOME, KDE and others provide (org.freedesktop.portal.Settings).
+-- Whether the user has set the desktop to show fewer animations, from the settings portal that GNOME, KDE and others provide (org.freedesktop.portal.Settings).
 --
---   desktop_stillness(service, told) -> stop. service: "org.freedesktop.portal.Desktop" on the session bus. told(is_still): called after each change; before the first call it's false
+--   desktop_stillness(service, told) -> stop. service: "org.freedesktop.portal.Desktop" on the session bus. told(is_still): called when the value changes; initially, assume false
 local bus_outcomes = require("services.bus_outcomes")
 local made = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
@@ -10,11 +10,11 @@ local PATH = "/org/freedesktop/portal/desktop"
 local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
 
 --: Source = { namespace = String, key = String, is_still = Function({ values.Value }, { Boolean }) }
--- The shared setting is newer than the others, which these desktops' portals pass on as they are. Any of them is enough.
+-- The cross-desktop setting is newer than the other ones, which are specific to a desktop and passed on unchanged. One of them is enough.
 local SOURCES = {
 	{ namespace = "org.freedesktop.appearance", key = "reduced-motion", is_still = function(value) return values.as_number(value) == 1 end },
 	{ namespace = "org.gnome.desktop.interface", key = "enable-animations", is_still = function(value) return values.as_flag(value) == false end },
-	-- How long animations take, as a text.
+	-- The duration of animations, as text.
 	{ namespace = "org.kde.kdeglobals.KDE", key = "AnimationDurationFactor", is_still = function(value) return tonumber(values.as_text(value) or "") == 0 end },
 }
 --: is(SOURCES, List(Source))

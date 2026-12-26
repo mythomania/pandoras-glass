@@ -3,7 +3,7 @@
 --   bin/everything           opens finding, if it runs already: something for a key of the desktop
 --   bin/everything PATH...   opens files and folders, in the instance that runs already if there is one. Also file:// addresses; what comes after "--" is always a path
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
---   bin/everything web=DIR   also shows that folder in browsers, only to be read, and prints a link that lets one in. Only this computer can connect. First: page/build built one=everything/start.js
+--   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 local library = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 library.install()
@@ -25,7 +25,7 @@ for _, one in ipairs(arg) do
 	elseif shares then on_web = shares
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [state=DIR] [web=DIR] [--] [PATH...]")
+		log("There is no option " .. one .. ". Usage: everything [state=DIR] [web=PATH] [--] [PATH...]")
 		os.exit(1)
 	else named[#named + 1] = one end
 end
@@ -46,7 +46,7 @@ if #wanted > 0 or token then
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
 
-local program
+local program, sharing
 local function hear_asked(is_start)
 	local paths, by = {}, nil
 	for _, one in ipairs(asked.take()) do
@@ -62,6 +62,7 @@ if not free then
 	os.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
 end
 
+local sharings = require("everything.sharing")
 local described, hash = require("web.described"), require("web.hash")
 local around, days, looking, on_disk, shipped, zones = require("everything.around"), require("times.days"), require("everything.looking"), require("everything.disk"), require("everything.shipped"), require("times.zones")
 -- How large pictures in lists are (device pixels: 8 lines of text on a screen of 200 %), and of how large files (bytes).
@@ -206,7 +207,10 @@ local function look_file()
 end
 -- The folder may not be there yet.
 local function follow_look()
-	if sys.files.kind(settings) == "dir" then return follow(on_disk.at_of(reach, settings), "look.json", look.again) end
+	if sys.files.kind(settings) == "dir" then
+		follow(on_disk.at_of(reach, settings), "sharing.json", function() if sharing then sharing.again() end end)
+		return follow(on_disk.at_of(reach, settings), "look.json", look.again)
+	end
 	local stop
 	stop = follow(on_disk.at_of(reach, (settings:match("^(.*)/"))), "everything", function()
 		if not stop or sys.files.kind(settings) ~= "dir" then return end
@@ -268,6 +272,60 @@ local ways = {
 	require("everything.ways.unknown")(),
 }
 
+-- Sharing with other devices ---------------------------------------------------------------------------
+--
+-- Off until the person turns it on.
+local tiles
+local function begin_shared(gives)
+	local path = sharings.path_of(gives)
+	local kind = path and sys.files.kind(path)
+	local place, name = (path or ""):match("^(.*)/([^/]+)$")
+	if kind == "dir" then return { folder = disk.at(path), name = name or "/" } end
+	if kind == "file" and name then
+		return { folder = require("folders.single")(disk.at(place == "" and "/" or place), name), name = "Shared", shows = require("everything.thing").in_folder(reach, "", name) }
+	end
+	return nil, (name or "What was shared") .. " isn't there anymore."
+end
+-- By where the sources are, as several versions can be installed.
+local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(root) or root)):sub(1, 16) .. ".js"
+local function prepare(told)
+	sys.network.program("/bin/sh", { root .. "/page/app", script_path }, { "PATH=" .. (os.getenv("PATH") or "/usr/bin:/bin"), "LC_ALL=C" }).open(function(stream, trouble)
+		if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
+		stream:watch(function()
+			local text, why = stream:read(65536)
+			if text then return end
+			stream:close()
+			-- After an error, an older page is still there, which might not fit.
+			told(why ~= "closed" and "The web page can't be built: " .. tostring(why) or nil)
+		end)
+	end)
+end
+local function serve(now, bases, devices, keep)
+	local script = sys.files.read_file(script_path)
+	if not script then return nil, "The web page couldn't be built." end
+	local tools = { now_ms = sys.now_ms, wake = sys.wake }
+	tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
+	return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = begin_shared, tiles = tiles, script = script,
+		look = function() return (sys.files.read_file(look_path)) end })
+end
+local sharing_path, devices_path = settings .. "/sharing.json", state .. "/devices.json"
+local function write_sharing(text)
+	local there, why = sys.files.make_private(settings)
+	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
+	-- A link stays one.
+	local ok, trouble = sys.replace_file(sys.files.realpath(sharing_path) or sharing_path, text)
+	return ok == true, trouble and "Can't save sharing.json: " .. trouble or ""
+end
+sharing = sharings.new({ read = function() return (sys.files.read_file(sharing_path)) end, write = write_sharing, read_devices = function() return (sys.files.read_file(devices_path)) end, write_devices = function(text)
+	local ok, trouble = sys.replace_file(devices_path, text)
+	if not ok then log("Can't save which devices are connected: " .. tostring(trouble)) end
+end, prepare = prepare, serve = function(now, bases, devices, keep) return serve(now, bases, devices, keep) end, addresses = sys.addresses, log = log })
+-- The file is there, so that it can be opened.
+local function keep_sharing()
+	if sys.files.kind(sharing_path) then return true, "" end
+	return write_sharing(sharings.written(sharing.settings()))
+end
+
 -- Another lens (lens.lens) is another line here.
 local lenses = { require("lens.kinds.magnifier"), require("lens.kinds.fisheye"), require("lens.kinds.glass"), require("lens.kinds.gravity") }
 local people, tools = {}, {}
@@ -293,6 +351,12 @@ program = require("everything.program").new({ open_with = sys.open_with and sys.
 			return surface
 		end })
 	end,
+	share = function(path, bound)
+		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, open_settings = function()
+			local ok, why = keep_sharing()
+			if ok then program.asked({ sys.files.realpath(sharing_path) or sharing_path }) else program.say(why) end
+		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
+	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = people, bindings = keys, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
@@ -301,14 +365,13 @@ program = require("everything.program").new({ open_with = sys.open_with and sys.
 local page
 if on_web then
 	local path = assert(sys.files.written(on_web), "no folder can be called that")
-	local script = assert(sys.files.read_file(root .. "/built/everything/start.js"), "the page isn't built. Run: page/build built one=everything/start.js")
-	assert(sys.files.kind(path) == "dir", path .. " isn't a folder")
-	local tools = { now_ms = sys.now_ms, wake = sys.wake }
-	page = assert(require("everything.web_page").serve({ web = sys.web, at = "shared", name = path:match("([^/]+)/*$") or path, begin = function(side) return require("folders.folder_carried").Folder(side).write(disk.at(path), "shared") end,
-		tiles = require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) }),
-		script = script, look = function() return (sys.files.read_file(look_path)) end }))
-	io.stdout:write(page:invite(), "\n")
-	io.stdout:flush()
+	assert(sys.files.kind(path), path .. " doesn't exist")
+	prepare(function(why)
+		if not why then page, why = serve({ is_on = true, listen = { sharings.HERE }, port = 0, addresses = {} }, {}, {}, function() end) end
+		if not page then return log(tostring(why)) end
+		io.stdout:write(page:invite(sharings.gives(path)), "\n")
+		io.stdout:flush()
+	end)
 end
 
 -- A mistake in one place isn't to close all windows: what is shown goes on from where it was. Only one that comes again and again ends the program, as it can't go on (so many in so many ms).
@@ -325,8 +388,10 @@ repeat
 		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 		repeat
 			windows:run()
-			if program.is_opening() then sys.wait(100) end
-		until not windows:is_open() and not program.is_opening()
+			if program.is_opening() then sys.wait(100)
+			-- Others can go on looking at what is shared.
+			elseif (sharing.handing() or sharing.is_preparing()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
+		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing()))
 		return true
 	end, function(e)
 		e = tostring(e)
@@ -340,6 +405,7 @@ repeat
 	end
 until is_over
 program.finish()
+sharing.stop()
 if page then page:stop() end
 disk.close()
 free()

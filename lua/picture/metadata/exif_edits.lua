@@ -1,8 +1,8 @@
--- EXIF for an image that was changed.
+-- EXIF for a cropped image.
 --
---   cropped(bytes, is_file, w, h, leave) -> EXIF for a part of the image of w x h that has its orientation applied, or nil if nothing would be in it. is_file: these bytes are a whole TIFF file. Raises an error if they can't be read
---     It's made anew from what is known not to hold a picture: the lists for the image, the camera, the location and interoperability. So nothing stays that no tag leads to, such as a preview that only a maker note knows of
---     leave(what): something isn't in it because it can show the image as it was
+--   cropped(bytes, is_file, w, h, leave) -> EXIF for the cropped image of w x h, whose orientation is already applied, or nil if it would be empty. is_file: `bytes` is a TIFF file. Raises an error if it can't be read
+--     It's written from scratch with only the lists Image, Exif, GPS and Interoperability. So data that no tag points to is lost, such as a preview that only the maker note refers to
+--     leave(what): called for everything that is left out because it may contain a picture
 local bytes = require("picture.metadata.bytes")
 local exif_tags = require("picture.metadata.exif_tags")
 local in_tiff = require("picture.metadata.in_tiff")
@@ -13,12 +13,12 @@ local M = {}
 --: Leave = Function({ String }, {})
 
 local WIDTHS, HEIGHTS = { [256] = true, [40962] = true }, { [257] = true, [40963] = true } --: is(WIDTHS, Set(Number)); is(HEIGHTS, Set(Number))
--- Which lists can lead to which, so that a damaged file can't lead in circles.
+-- Which lists can contain which. This also prevents cycles in damaged files.
 local INSIDE = { Image = { [34665] = "Exif", [34853] = "GPS" }, Exif = { [40965] = "Interoperability" } } --: is(INSIDE, Map(String, Map(Number, String)))
--- What isn't true any more: where the subject is. What is read as blocks of its own: XMP, IPTC and Photoshop data. What only says where data is: strips, tiles, JPEG.
+-- Outdated: the subject's position. Handled as separate blocks: XMP, IPTC and Photoshop data. Offsets of image data: strips, tiles, JPEG. Pointers to other lists are written again.
 local GONE = { [37396] = true, [41492] = true, [700] = true, [33723] = true, [34377] = true, [34675] = true, [273] = true, [279] = true, [324] = true, [325] = true, [513] = true, [514] = true, [34665] = true, [34853] = true, [40965] = true } --: is(GONE, Set(Number))
 local PICTURES = { [330] = "other images", [37724] = "Photoshop layers", [37500] = "maker note", [50740] = "maker note" } --: is(PICTURES, Map(Number, String))
--- A value of more bytes is only kept if it's a text.
+-- Bytes. Larger values are only kept if they're text.
 local LARGE = 1000
 
 local function is_harmless(tiff, name, tag)
@@ -30,7 +30,7 @@ local function is_harmless(tiff, name, tag)
 end
 --: is_function(is_harmless, { tiffs.Tiff, String, tiffs.Tag }, { Boolean })
 
--- A list as new EXIF, with those that it leads to behind it; "" if it's empty. at: where it begins, from 0.
+-- Writes a list, followed by the lists it points to; "" if it's empty. at: its offset in the new EXIF.
 local function copy(tiff, name, at, is_file, leave)
 	--: is(tiff, tiffs.Tiff); is(name, String); is(at, Number); is(is_file, Boolean); is(leave, Leave)
 	local own = nil --: is(own, Optional(tiffs.List_))
@@ -57,7 +57,7 @@ local function copy(tiff, name, at, is_file, leave)
 			head[#head + 1] = begins:sub(1, 2) .. bytes.write(4, 2, tiff.is_little) .. bytes.write(1, 4, tiff.is_little) .. bytes.write(next_at, 4, tiff.is_little)
 			data[#data + 1], next_at = made, next_at + #made
 		else
-			-- What comes after the end of a text isn't seen by anybody.
+			-- Drop anything hidden after the terminating zero.
 			if tag.kind == 2 then value = tiffs.text(tiff, tag) .. "\0" end
 			head[#head + 1] = begins .. bytes.write(tag.kind == 2 and #value or tag.count, 4, tiff.is_little)
 			if #value <= 4 then head[#head + 1] = value .. ("\0"):rep(4 - #value)

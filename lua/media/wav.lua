@@ -223,7 +223,7 @@ local function copy(form, ranges, to, told)
 		local count = min(PIECE, current.count - at)
 		steps.now(current.file.read_part({ from_byte = current.from + at, count_bytes = count }, function(part)
 			if part.is ~= "done" then return give(nil, part) end
-			if #part.value ~= count then return give(nil, results.failed("a file ended too early")) end
+			if #part.value ~= count then return give(nil, results.failed("a file is shorter than expected")) end
 			at, done = at + count, done + count
 			steps.tell_progress({ done = done, total = size, unit = "bytes" })
 			give(part.value, nil)
