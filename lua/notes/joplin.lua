@@ -35,11 +35,11 @@ local M = {}
 local MOST = 100
 local FIELDS = "id,parent_id,title,body,author,source_url,is_todo,todo_due,todo_completed,updated_time,deleted_time,is_conflict,markup_language,encryption_applied"
 local WITHOUT_BODY = FIELDS:gsub("body,", "")
-local CHANGED, GONE = "it was changed since", "it isn't there any more"
+local CHANGED, GONE = "it has changed since it was loaded", "it no longer exists"
 -- How often, and how long after each other, it's asked what was changed.
 local TIMES, AGAIN_MS = 100, 20
 -- One changed twice between looking before and after was changed by somebody else, too.
-local BOTH = "somebody else changed this note at the same moment, and one of both may be lost, or only in Joplin's history of the note"
+local BOTH = "this note was also changed elsewhere at the same time. One of the two versions may be lost, or only be in Joplin's note history"
 local TAG, FOLDER, CONFLICT = property.names.tag, notebooks.names.folder, "conflict"
 
 function M.sign(token)
@@ -258,7 +258,7 @@ function M.open(options, told)
 					is_alone = false
 				end
 			end
-			if times == 0 then return fail({ is = "unclear", why = "Joplin doesn't say that it changed" }) end
+			if times == 0 then return fail({ is = "unclear", why = "Joplin didn't confirm the change" }) end
 			tools.wake(function()
 				local go = settle
 				go(steps, key, since, written_at, times - 1, fail, next_)
@@ -288,7 +288,7 @@ function M.open(options, told)
 		for _, one in ipairs(property.texts((header.read(was or "")), TAG)) do had[one] = true end
 		local function unclear(trouble)
 			--: is(trouble, results.Trouble)
-			heard({ is = "unclear", why = "the note was written, but then: " .. results.why(trouble) })
+			heard({ is = "unclear", why = "the note was written, but then an error occurred: " .. results.why(trouble) })
 		end
 		local function put_tags(key, written_at)
 			--: is(key, String); is(written_at, Number)
@@ -327,7 +327,7 @@ function M.open(options, told)
 			end)
 		end
 		--: is_function(put_tags, { String, Number }, {})
-		if folder == "" then return heard(results.failed("a note in Joplin is always in a folder")) end
+		if folder == "" then return heard(results.failed("notes in Joplin have to be in a folder")) end
 		folder_at(steps, folders, folder, heard, function(parent)
 			fields.parent_id = parent
 			if id then steps.now(service.change_note(connection, { id = id, body = fields }, outcomes.expect(true, heard, function(note) put_tags(id, note.updated_time or 0) end)))
@@ -349,7 +349,7 @@ function M.open(options, told)
 				local is_gone = yes(note.deleted_time)
 				if before and is_gone then return heard(results.failed(GONE)) end
 				if before and content ~= before then return heard(results.failed(CHANGED)) end
-				if not before and not is_gone then return heard(results.failed("there is one already")) end
+				if not before and not is_gone then return heard(results.failed("it already exists")) end
 				if after then return put(steps, key, after, content, folders, since, heard) end
 				steps.now(service.remove_note(connection, { id = key }, function(_, outcome)
 					if outcome.is ~= "answer" then return heard(outcomes.trouble(outcome, true)) end
@@ -395,13 +395,13 @@ function M.open(options, told)
 	list_folders(steps, told, function(folders)
 		local folder = options.folder or folders.first or "Inbox"
 		told(results.done(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = slug, has_parts = true, can_have = function(one)
-			if one.name == CONFLICT then return "only Joplin says what a conflict is" end
+			if one.name == CONFLICT then return "only Joplin can mark a note as a conflict" end
 			local kind = KINDS[one.name]
-			if not kind then return "a note in Joplin has no " .. one.name end
+			if not kind then return "notes in Joplin can't have the property " .. one.name end
 			if one.is ~= kind or one.is == "yes or no" and not one.is_so then return ("%s is a %s in Joplin"):format(one.name, kind) end
-			if one.is == "text" and (one.text == "" or one.text:find("^%s") or one.text:find("%s$")) then return one.name .. " can't be empty there, or have spaces around it" end
-			if one.name == TAG and one.is == "text" and keepings.folded(one.text) ~= one.text then return ("%q can't be a tag in Joplin: they're in small letters"):format(one.text) end
-			if one.name == FOLDER and one.is == "text" and (one.text:find("^/") or one.text:find("/$") or one.text:find("//", 1, true)) then return "this isn't the path of a folder" end
+			if one.is == "text" and (one.text == "" or one.text:find("^%s") or one.text:find("%s$")) then return one.name .. " can't be empty there, or have spaces at the start or end" end
+			if one.name == TAG and one.is == "text" and keepings.folded(one.text) ~= one.text then return ("%q can't be a tag in Joplin: tags have to be lowercase"):format(one.text) end
+			if one.name == FOLDER and one.is == "text" and (one.text:find("^/") or one.text:find("/$") or one.text:find("//", 1, true)) then return "this isn't a valid folder path" end
 			return nil
 		end, only_one = { [FOLDER] = true, author = true, source_url = true, [by_id.names.is_to_do] = true, [by_id.names.due] = true, [by_id.names.done_at] = true }, always = { { is = "text", name = FOLDER, text = folder } }, shows_notes = false, has_days = false, to_dos = true }) })))
 	end)

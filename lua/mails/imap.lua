@@ -320,7 +320,7 @@ local function mailbox_of(options, surroundings)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		open(steps, fail, function(now)
-			if now ~= before then return tools.wake(function() fail(results.failed("the server has forgotten which mail this was")) end, tools.now_ms()) end
+			if now ~= before then return tools.wake(function() fail(results.failed("the server has assigned new IDs, so this mail can't be identified anymore")) end, tools.now_ms()) end
 			next_()
 		end)
 	end
@@ -448,10 +448,10 @@ local function mailbox_of(options, surroundings)
 		local function now(steps, told)
 			--: is(steps, results.Steps)
 			--: is(told, results.Told(Mail))
-			mails_of(steps, own, { number }, function() told({ is = "unclear", why = "the server doesn't say whether it was marked" }) end, function(all)
+			mails_of(steps, own, { number }, function() told({ is = "unclear", why = "the server didn't confirm whether it was marked" }) end, function(all)
 				--: is(all, List(Mail))
 				local mail = all[1]
-				if mail then told(results.done(mail)) else told(results.failed("the mail isn't there any more")) end
+				if mail then told(results.done(mail)) else told(results.failed("the mail no longer exists")) end
 			end)
 		end
 		local function marked(sign, flag)
@@ -473,7 +473,7 @@ local function mailbox_of(options, surroundings)
 			for _, one in ipairs(labels) do had[one:lower()] = true end
 			for _, one in ipairs(wanted) do
 				-- RFC 9051: atom
-				if one == "" or one:find("^%$") or one:find('[%c%s(){}%%*"\\%]\128-\255]') then return results.later(tools, told, results.failed(("the server can't have %q as a label"):format(one))) end
+				if one == "" or one:find("^%$") or one:find('[%c%s(){}%%*"\\%]\128-\255]') then return results.later(tools, told, results.failed(("the server doesn't support %q as a label"):format(one))) end
 				if not had[one:lower()] and not wants[one:lower()] then more[#more + 1] = one end
 				wants[one:lower()] = true
 			end
@@ -483,7 +483,7 @@ local function mailbox_of(options, surroundings)
 				if #less == 0 then return now(steps, told) end
 				mark(own, number, "-", less, steps, function(why)
 					--: is(why, results.Trouble)
-					told(#more > 0 and { is = "unclear", why = "it has the new labels, but perhaps still the old ones, too: " .. results.why(why) } or why)
+					told(#more > 0 and { is = "unclear", why = "it has the new labels, but may still have the old ones: " .. results.why(why) } or why)
 				end, function() now(steps, told) end)
 			end
 			if #more > 0 then mark(own, number, "+", more, steps, told, take_away) else take_away() end
@@ -503,7 +503,7 @@ local function mailbox_of(options, surroundings)
 					for _, one in ipairs(answer.data) do
 						is_moved = is_moved or field(one, "EXPUNGE") ~= nil or field(one, "word") == "EXPUNGE" or field(field(field(one, "resp-text"), "resp-text-code"), "COPYUID") ~= nil
 					end
-					if is_moved then told(results.nothing) else told(results.failed("the mail isn't there any more")) end
+					if is_moved then told(results.nothing) else told(results.failed("the mail no longer exists")) end
 				end))
 			end)
 			return steps.running
@@ -515,7 +515,7 @@ local function mailbox_of(options, surroundings)
 			move_to = function(to, told)
 				local where = around.name_of(to)
 				if not where then return results.later(tools, told, results.failed("this mailbox is on another account")) end
-				if where == name then return results.later(tools, told, results.failed("it's in this mailbox already")) end
+				if where == name then return results.later(tools, told, results.failed("it's already in this mailbox")) end
 				return move(where, told)
 			end
 			local trash = around.trash()
@@ -528,7 +528,7 @@ local function mailbox_of(options, surroundings)
 			open_again(steps, own, fail, function()
 				fetch(steps, { number }, { object({ ["BODY.PEEK"] = object({ section = object({}) }) }) }, fail, function(found)
 					local bytes = schema.text(field(found[number] and found[number].BODY, "nstring"))
-					if bytes then next_(bytes) else fail(results.failed("the mail isn't there any more")) end
+					if bytes then next_(bytes) else fail(results.failed("the mail no longer exists")) end
 				end, function(done, all) steps.tell_progress({ done = done, total = all, unit = "bytes" }) end)
 			end)
 		end
@@ -579,7 +579,7 @@ local function mailbox_of(options, surroundings)
 				local steps = results.steps()
 				open_again(steps, own, told, function()
 					mails_of(steps, own, { number }, told, function(all)
-						if #all == 0 then return told(results.failed("the draft isn't there any more")) end
+						if #all == 0 then return told(results.failed("the draft no longer exists")) end
 						if steps.is_stopped() then return told({ is = "stopped" }) end
 						add(steps, mail, nil, told, function(new)
 							-- Stopping it now would only leave both.
@@ -819,7 +819,7 @@ local function account(options)
 			one.close(why)
 		end
 	end
-	local GONE = "the mailbox isn't there any more"
+	local GONE = "the mailbox no longer exists"
 	local function add(from, given, fail, next_)
 		--: is(from, mails.Person)
 		--: is(given, ToAdd)
@@ -844,7 +844,7 @@ local function account(options)
 		return name_for_server(name)
 	end
 	--: is_function(new_name, { String }, { Optional(String) })
-	local NO_NAME = results.failed("no mailbox can be called that")
+	local NO_NAME = results.failed("a mailbox can't have this name")
 
 	-- The same as long as nothing is different, so that its connection stays.
 	function M.mailbox(name, is_for)
@@ -868,7 +868,7 @@ local function account(options)
 			if not encoded then return results.later(tools, told, NO_NAME) end
 			local steps = results.steps()
 			steps.now(imap.rename(own, { mailbox = { name, encoded } }, outcomes.expect(true, told, function()
-				forget(name, "the mailbox is called " .. to .. " now")
+				forget(name, "the mailbox is now called " .. to)
 				-- Those inside of it have other names now, too.
 				M.list(steps, function(why) told({ is = "unclear", why = "it was renamed, but can't be found: " .. results.why(why) }) end, function()
 					local new = known[encoded]

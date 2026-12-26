@@ -63,7 +63,7 @@ function M.task_list(options)
 		else
 			local name = due.zone_name
 			local zone = name and options.zones_of(name) or not name and zones.utc or nil
-			if not zone then return "there is no zone called " .. (name or "") end
+			if not zone then return "unknown time zone: " .. (name or "") end
 			moment = { clock = zones.clock(zone, math.floor(due.unix_seconds)), is_day = false, zone = zone }
 			local all, described = fields.inner(whole, "VTIMEZONE"), zone.name ~= "UTC" and fields.zone(zone) or nil
 			for _, one in ipairs(all) do if fields.text(one, "TZID") == zone.name then described = nil end end
@@ -91,7 +91,7 @@ function M.task_list(options)
 		-- RFC 5545, section 3.8.1.9: 1 to 4, 5, and 6 to 9.
 		if priority then fields.put(own, "PRIORITY", fields.property(priority == "high" and 1 or priority == "normal" and 5 or 9, nil)) end
 		if changes.is_without_due then
-			if fields.first(own, "RRULE") then return "it comes back, so it needs a time" end
+			if fields.first(own, "RRULE") then return "it repeats, so it needs a time" end
 			fields.put(own, "DUE", nil)
 		end
 		if due then return set_due(whole, own, due) end
@@ -164,7 +164,7 @@ function M.task_list(options)
 		local function edited(edit, told)
 			--: is(edit, Function({ Component, Component }, { Optional(String) }))
 			--: is(told, results.Told(Task))
-			if not replace then return no(told, "it can only be read") end
+			if not replace then return no(told, "it's read-only") end
 			local new_whole = fields.copy(whole)
 			local new = fields.inner(new_whole, "VTODO")[1] or {}
 			local why = edit(new_whole, new)
@@ -173,7 +173,7 @@ function M.task_list(options)
 			return replace(text_of(new_whole), function(result)
 				if result.is ~= "done" then return told(result) end
 				local now = read(result.value)
-				if now then told(results.done(make(now, parts, depth))) else told({ is = "unclear", why = "it was written, but can't be understood" }) end
+				if now then told(results.done(make(now, parts, depth))) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
 			end)
 		end
 		--: is_function(edited, { Function({ Component, Component }, { Optional(String) }), results.Told(Task) }, { Running })
@@ -222,7 +222,7 @@ function M.task_list(options)
 		--: is(task, tasks.NewTask)
 		--: is(part_of, String)
 		--: is(told, results.Told(Task))
-		if not cards_add then return no(told, "it can only be read") end
+		if not cards_add then return no(told, "it's read-only") end
 		local own, whole, uid, comes_back = {}, {}, hash.hex(tools.random(16)), task.comes_back_after
 		--: is(own, Component); is(whole, Component)
 		fields.put(whole, "VERSION", fields.property("2.0", nil))
@@ -235,8 +235,8 @@ function M.task_list(options)
 		if why then return no(told, why) end
 		if comes_back then
 			local due = fields.first(own, "DUE")
-			if not due then return no(told, "it comes back, so it needs a time") end
-			if comes_back.every < 1 or comes_back.every % 1 ~= 0 then return no(told, "it can't come back after " .. comes_back.every) end
+			if not due then return no(told, "it repeats, so it needs a time") end
+			if comes_back.every < 1 or comes_back.every % 1 ~= 0 then return no(told, "it can't repeat after " .. comes_back.every) end
 			fields.put(own, "RRULE", fields.rule(rules.write(repeats.simple(comes_back.unit, comes_back.every), function() return "" end)))
 			-- What repeats needs it (RFC 5545, section 3.8.2.4).
 			fields.put(own, "DTSTART", due)
@@ -247,7 +247,7 @@ function M.task_list(options)
 		return cards_add({ uid = uid, text = text_of(whole) }, function(result)
 			if result.is ~= "done" then return told(result) end
 			local found = read(result.value)
-			if found then told(results.done(make(found, {}, 0))) else told({ is = "unclear", why = "it was written, but can't be understood" }) end
+			if found then told(results.done(make(found, {}, 0))) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
 		end)
 	end
 	--: is_function(add, { tasks.NewTask, String, results.Told(Task) }, { Running })

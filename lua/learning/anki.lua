@@ -163,17 +163,17 @@ function M.open(options)
 			--: is(steps, results.Steps); is(told, results.Told(T)); is(next_, Function({}, {}))
 			look_at(steps, { id }, told, function(now)
 				local there = now[1]
-				if not there then return told(results.failed("it isn't there any more")) end
-				if state_of(there) ~= state then return told(results.failed("it was changed since")) end
+				if not there then return told(results.failed("it no longer exists")) end
+				if state_of(there) ~= state then return told(results.failed("it has changed since it was loaded")) end
 				next_()
 			end)
 		end
 		--: is_function(unless_changed, { results.Steps, results.Told(T), Function({}, {}) }, {})
 		local function tell_now(steps, told)
 			--: is(steps, results.Steps); is(told, results.Told(Card))
-			look_at(steps, { id }, function(trouble) told({ is = "unclear", why = "it was done, but then: " .. results.why(trouble) }) end, function(now)
+			look_at(steps, { id }, function(trouble) told({ is = "unclear", why = "it was done, but then an error occurred: " .. results.why(trouble) }) end, function(now)
 				local there = now[1]
-				if there then told(results.done(make(there))) else told({ is = "unclear", why = "it was done, and then it was gone" }) end
+				if there then told(results.done(make(there))) else told({ is = "unclear", why = "it was done, but it no longer exists" }) end
 			end)
 		end
 		--: is_function(tell_now, { results.Steps, results.Told(Card) }, {})
@@ -182,7 +182,7 @@ function M.open(options)
 			local steps = results.steps()
 			unless_changed(steps, told, function()
 				ask(steps, "answerCards", { answers = { is = "list", items = { object({ cardId = id, ease = GRADES[how] or 1 }) } } }, true, told, function(done)
-					if (schema.items(done) or {})[1] ~= true then return told(results.failed("it isn't there any more")) end
+					if (schema.items(done) or {})[1] ~= true then return told(results.failed("it no longer exists")) end
 					tell_now(steps, told)
 				end)
 			end)
@@ -257,7 +257,7 @@ function M.open(options)
 		local steps, tags = results.steps(), {}
 		--: is(tags, List(Json))
 		for _, one in ipairs(card.properties) do
-			if one.name ~= property.names.tag or one.is ~= "text" then return results.later(tools, told, results.failed("a card in Anki has only tags, and no " .. one.name)) end
+			if one.name ~= property.names.tag or one.is ~= "text" then return results.later(tools, told, results.failed("cards in Anki can only have tags, not the property " .. one.name)) end
 			if one.text:find("%s") or one.text == "" then return results.later(tools, told, results.failed(("%q can't be a tag in Anki: it has a space"):format(one.text))) end
 			tags[#tags + 1] = one.text
 		end
@@ -268,15 +268,15 @@ function M.open(options)
 		ask(steps, "createDeck", { deck = options.name }, true, told, function()
 			ask(steps, "addNote", { note = wanted }, true, told, function(added)
 				local note = schema.number(added)
-				if not note then return told({ is = "unclear", why = "Anki didn't say what became of it" }) end
+				if not note then return told({ is = "unclear", why = "Anki didn't confirm the change" }) end
 				local function lost(trouble)
 					--: is(trouble, results.Trouble)
-					told({ is = "unclear", why = "it was added, but then: " .. results.why(trouble) })
+					told({ is = "unclear", why = "it was added, but then an error occurred: " .. results.why(trouble) })
 				end
 				ask(steps, "findCards", { query = ("nid:%d"):format(note) }, false, lost, function(found)
 					look_at(steps, { numbers_in(found)[1] }, lost, function(entries)
 						local first = entries[1]
-						if first then told(results.done(make(first))) else told({ is = "unclear", why = "it was added, and then it was gone" }) end
+						if first then told(results.done(make(first))) else told({ is = "unclear", why = "it was added, but no longer exists" }) end
 					end)
 				end)
 			end)

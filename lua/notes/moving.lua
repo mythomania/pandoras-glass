@@ -135,19 +135,19 @@ function M.plan(from, to, told)
 			end
 			for _, one in ipairs(own.new.properties) do
 				local key = one.name .. "\0" .. said(one)
-				if not there[key] then lose(title, "the property " .. one.name, "it wouldn't be read as that", said(one)) end
+				if not there[key] then lose(title, "the property " .. one.name, "it would be read as something else", said(one)) end
 			end
 			-- What a part is called so that links find it is made anew.
 			for _, saying in ipairs(was.sayings) do for _, one in ipairs(saying.properties) do
-				if one.name:lower() ~= "id" and one.name ~= "CUSTOM_ID" then lose(title, "what is said about a part of it", "that isn't moved", one.name .. ": " .. said(one)) end
+				if one.name:lower() ~= "id" and one.name ~= "CUSTOM_ID" then lose(title, "a property of a part of it", "these properties aren't moved", one.name .. ": " .. said(one)) end
 			end end
 			for i, one in ipairs(was.tasks) do
 				local new = now.tasks[i]
-				if not new then lose(title, "that something is a task", "nothing that is written so counts as one there", one.task.title)
+				if not new then lose(title, "that something is a task", "text in this form isn't a task there", one.task.title)
 				else
-					if one.task.due and not new.task.due then lose(title, "when a task is due", "it's written another way there, and would only be a text", one.task.title) end
-					if one.task.priority and not new.task.priority then lose(title, "how much a task matters", "it's written another way there, and would only be a text", one.task.title) end
-					if one.task.comes_back and not new.task.comes_back then lose(title, "that a task comes back", "it's written another way there, and would only be a text", one.task.title) end
+					if one.task.due and not new.task.due then lose(title, "when a task is due", "it has a different format there, and would only be text", one.task.title) end
+					if one.task.priority and not new.task.priority then lose(title, "the priority of a task", "it has a different format there, and would only be text", one.task.title) end
+					if one.task.comes_back and not new.task.comes_back then lose(title, "the repetition of a task", "it has a different format there, and would only be text", one.task.title) end
 				end
 			end
 		end
@@ -226,10 +226,10 @@ function M.plan(from, to, told)
 					local spot, goal = one.spot, nil
 					--: is(goal, Optional(Moving))
 					if spot then goal = moving[spot.page.note.key] end
-					if not spot or not goal then lose(title, "a link", "what it leads to isn't moved", name)
+					if not spot or not goal then lose(title, "a link", "its target isn't moved", name)
 					else
 						local at = spot.block and number_of(spot.page.document.blocks, spot.block)
-						if (spot.block or spot.is_part_lost) and not at then lose(title, "to which part a link leads", "it can't be found", name) end
+						if (spot.block or spot.is_part_lost) and not at then lose(title, "the part that a link points to", "it can't be found", name) end
 						links[#links + 1] = { block = block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { is = "new note", note = goal.new, block = at and documents.texts(goal.new.blocks)[at] } }
 					end
 				elseif target.is == "unknown" then lose(title, "a link", target.why, name)
@@ -240,7 +240,7 @@ function M.plan(from, to, told)
 		if #notes == 0 then return finish({ pages = {}, count_others = 0, losses = {} }, notes) end
 		local function no(why)
 			--: is(why, String)
-			told(results.failed("they can't all be there: " .. why))
+			told(results.failed("they can't all be moved: " .. why))
 		end
 		ask(notes, no, function(foreseen) finish(foreseen, notes) end)
 	end
@@ -276,7 +276,7 @@ function M.plan(from, to, told)
 				if new.title == wanted and count == 1 then new.title = plain .. " 2" return try(3, why) end
 				try(count + 1, why)
 			end, function()
-				if new.title and new.title ~= title then lose(title, "its title", "it can't be called so there, but " .. new.title, nil) end
+				if new.title and new.title ~= title then lose(title, "its title", "it can't have that title there, and is now called " .. new.title, nil) end
 				if new.title then taken[new.title:lower()] = new end
 				next_()
 			end)
@@ -333,7 +333,7 @@ function M.plan(from, to, told)
 			if to_.is == "address" then continue end
 			local number = block and number_of(page.document.blocks, block)
 			if not block or not number then
-				if to_.is == "note" or to_.is == "file" then lose(note.title, "a link", "it's in the property " .. (link.property_name or "") .. ", where it would only be a text", nil) else continue end
+				if to_.is == "note" or to_.is == "file" then lose(note.title, "a link", "it's in the property " .. (link.property_name or "") .. ", where it would only be text", nil) else continue end
 				continue
 			end
 			for _, mark in ipairs(block.marks) do
