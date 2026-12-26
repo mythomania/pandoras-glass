@@ -242,8 +242,8 @@ return function(o)
 				if is_closed or mine ~= token then return end
 				local all = {} --: is(all, Map(String, Thing))
 				trouble = not listed and why or nil
-				-- As file managers have it: what begins with a dot is for programs.
-				for _, one in ipairs(listed or {}) do if one.name:sub(1, 1) ~= "." then all[one.name] = one end end
+				-- As file managers have it.
+				for _, one in ipairs(listed or {}) do if not thing.is_hidden(one) then all[one.name] = one end end
 				came(all)
 				local heard = hearers
 				hearers = {}

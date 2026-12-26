@@ -71,11 +71,11 @@ int win_seek(win_file *file, long long at);
 // Waits until the disk has it.
 int win_sync(win_file *file);
 // about: WIN_ABOUT numbers: kind (WIN_FILE and so on), whether it can be written, size, when it changed (seconds since 1970, and nanoseconds), the number of its disk, its own number
-// (the low 32 bits and the high ones), how many names it has, when anything about it changed (as before), when it was made (as before), whether Windows encrypts it by itself, with a key of its user's. follows: whether a link leads on
+// (the low 32 bits and the high ones), how many names it has, when anything about it changed (as before), when it was made (as before), whether Windows encrypts it by itself, with a key of its user's, whether it's marked as hidden. follows: whether a link leads on
 int win_look(const char *path, int follows, double *about);
 // The same of what is open.
 int win_look_open(win_file *file, double *about);
-#define WIN_ABOUT 14
+#define WIN_ABOUT 15
 #define WIN_FILE 0
 #define WIN_FOLDER 1
 #define WIN_LINK 2

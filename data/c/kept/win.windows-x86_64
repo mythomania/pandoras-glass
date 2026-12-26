@@ -1,10 +1,10 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version win 1
 entry win win 1 windows-x86_64 win.h ; data/c/win/ data/c/LIBC/ ; data/c/claims/win/looked-up.claims ; ;
-file 3e56891237d447d4
-input 94f85c98a00ab574 data/c/claims/win/looked-up.claims
+file c23dc5a4d515701b
+input d179fe7daf02a4a0 data/c/claims/win/looked-up.claims
 input - data/c/win/stddef.h
-input 8e35a5e646b5f8ca data/c/win/win.h
+input 068bbe84c2cdc25b data/c/win/win.h
 input 72faca084c790765 data/c/windows/stddef.h
 input 940f87f70b494e3d lua/bind/cells.lua
 input ee49edfed0e3e55c lua/bind/checks.lua
@@ -976,7 +976,7 @@ local C = library.find("win_look")
 return function(path, follows, about)
 	core.text("win_look, path", path)
 	core.whole("win_look, follows", follows, -2147483648, 2147483647)
-	core.memory("win_look, about", library.layouts.Doubles, about, 14)
+	core.memory("win_look, about", library.layouts.Doubles, about, 15)
 	core.writable(about)
 	local call = C
 	if library.callback_count > 0 or about.store.leads_back then call = core.calling(library, C, core.list(path, about)) end
@@ -996,7 +996,7 @@ local C = library.find("win_look_open")
 
 return function(file, about)
 	core.handle("win_look_open, file", library.kinds.win_file, file)
-	core.memory("win_look_open, about", library.layouts.Doubles, about, 14)
+	core.memory("win_look_open, about", library.layouts.Doubles, about, 15)
 	core.writable(about)
 	core.apart("win_look_open, file and about", file.cell, about.store, true, true)
 	local call = C
@@ -2597,7 +2597,7 @@ return function(text, room)
 end
 
 
-constant WIN_ABOUT	14
+constant WIN_ABOUT	15
 constant WIN_ADD_NAME	5
 constant WIN_ASKED	16
 constant WIN_BOTTOM	32

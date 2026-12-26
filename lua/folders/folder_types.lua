@@ -48,6 +48,7 @@ local own = {
 	["folders.folder.PlacedFile"] = { is = "record",
 		fields = {
 			{ name = "is", kind = { is = "just", text = "file" } },
+			{ name = "is_hidden", kind = { is = "optional", of = { is = "yes or no" } } },
 			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 			{ name = "file", kind = { is = "type", name = "files.file.File" } },
@@ -76,6 +77,7 @@ local own = {
 	["folders.folder.Subfolder"] = { is = "record",
 		fields = {
 			{ name = "is", kind = { is = "just", text = "folder" } },
+			{ name = "is_hidden", kind = { is = "optional", of = { is = "yes or no" } } },
 			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 		},
@@ -96,6 +98,7 @@ local own = {
 	["folders.folder.Link"] = { is = "record",
 		fields = {
 			{ name = "is", kind = { is = "just", text = "link" } },
+			{ name = "is_hidden", kind = { is = "optional", of = { is = "yes or no" } } },
 			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 			{ name = "leads_to", kind = { is = "text", holds = "nothing private" } },
@@ -107,6 +110,7 @@ local own = {
 	["folders.folder.Other"] = { is = "record",
 		fields = {
 			{ name = "is", kind = { is = "just", text = "other" } },
+			{ name = "is_hidden", kind = { is = "optional", of = { is = "yes or no" } } },
 			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 		},
@@ -117,6 +121,7 @@ local own = {
 	["folders.folder.Entry"] = { is = "cases", field = "is", of = { "folders.folder.PlacedFile", "folders.folder.Subfolder", "folders.folder.Link", "folders.folder.Other" } },
 	["folders.folder.InAnother"] = { is = "record",
 		fields = {
+			{ name = "is_hidden", kind = { is = "optional", of = { is = "yes or no" } } },
 			{ name = "told_by", kind = { is = "text", holds = "nothing private" } },
 		},
 		functions = {

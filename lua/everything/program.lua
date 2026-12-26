@@ -570,7 +570,7 @@ function M.new(o)
 		thing.list(reach, o.types, folder_at, function(parts)
 			table.sort(parts or {}, function(a, b) return a.name:lower() < b.name:lower() end)
 			for _, one in ipairs(parts or {}) do
-				if one.name:lower():sub(1, #begins) == begins:lower() and (begins:sub(1, 1) == "." or one.name:sub(1, 1) ~= ".") then
+				if one.name:lower():sub(1, #begins) == begins:lower() and (begins:sub(1, 1) == "." or one.name:sub(1, 1) ~= "." and (begins ~= "" or not thing.is_hidden(one))) then
 					out[#out + 1] = { at = one.at, name = one.name, is_folder = thing.part(o.types, one, KIND) ~= nil, note = short(place .. one.name) }
 				end
 			end

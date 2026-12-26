@@ -146,4 +146,11 @@ function M.list(reach, types, folder_at, told)
 end
 --: is_function(M.list, { reaching.Reach, described.Types, String, Function({ Optional(List(Thing)), String }, {}) }, {})
 
+-- What is for programs: it begins with a dot, or the system marks it so.
+function M.is_hidden(one)
+	--: is(one, Thing)
+	return one.name:sub(1, 1) == "." or one.value.is_hidden == true
+end
+--: is_function(M.is_hidden, { Thing }, { Boolean })
+
 return M

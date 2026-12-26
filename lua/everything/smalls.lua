@@ -50,7 +50,7 @@ local function new(o)
 			-- A folder looks like what is in it.
 			return thing.list(reach, o.types, folder.at, function(all)
 				local names = {} --: is(names, List(String))
-				for _, each in ipairs(all or {}) do if each.name:sub(1, 1) ~= "." then names[#names + 1] = each.name end end
+				for _, each in ipairs(all or {}) do if not thing.is_hidden(each) then names[#names + 1] = each.name end end
 				table.sort(names, function(a, b) return a:lower() < b:lower() end)
 				told({ picture = nil, text = table.concat(names, "\n", 1, math.min(#names, NAMES)), way = "folder" })
 				done()

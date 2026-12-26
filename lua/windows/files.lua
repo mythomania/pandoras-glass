@@ -232,7 +232,7 @@ return function(c, memory)
 			rights = 256 + (about:get(1) ~= 0 and 128 or 0) + (is_program and 64 or 0),
 			-- The upper 16 bits of NTFS' 64 count how often the lower ones were given to another file, and all of them don't fit into a Number: they are in `born`. When it was made can be set by programs, and a new file gets it from one of the same name that is just gone.
 			number = about:get(7) % 65536 * 2 ^ 32 + about:get(6), device = about:get(5), places = about:get(8), size = about:get(2), mtime = about:get(3), mtime_ns = about:get(4), ctime = about:get(9), ctime_ns = about:get(10),
-			born = ("%.0f %.0f.%09.0f"):format(math.floor(about:get(7) / 65536), about:get(11), about:get(12)) }
+			born = ("%.0f %.0f.%09.0f"):format(math.floor(about:get(7) / 65536), about:get(11), about:get(12)), is_hidden = about:get(14) ~= 0 or nil }
 	end
 	--: is_function(status_from, { String, memories.Doubles }, { Status })
 	function M.status(p)
