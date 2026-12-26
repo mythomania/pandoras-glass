@@ -1,18 +1,18 @@
--- What holds files that are found by what is known about them: our own store, a tag file system, a disk with extended attributes, S3 with its tags, the parts of a
--- program. A file has no name in it, and can be in any number of others. Whatever takes a finding.Findable of Files can take it (docs/finding.md).
+-- Collections: files that are found by their properties, such as our store, TMSU, a disk with extended attributes, S3 with tags, or the parts of a program. Files have no names here and
+-- can be in several collections. A Collection is a finding.Findable of Files (docs/finding.md).
 --
 --   Collection:
---     find(conditions, told): in no particular order, each once, even if there are several reasons for it. {} finds all
---     add_file(file, told): with these properties. If it can't have one of them, it fails, and nothing is added
---     add_file_in_pieces(properties, told): the same with a Writing, for what is too much to have at once
---     list_property_names(told): what files in it are said to have
+--     find(conditions, told): unordered, each file once. {} finds all
+--     add_file(file, told): with its properties. Fails without adding anything if one of them can't be stored
+--     add_file_in_pieces(properties, told): the same with a Writing, for large content
+--     list_property_names(told): the property names in use
 --
--- Some keep only texts, or only one of each name but for tags; then adding anything else fails, and so nothing else is found there. A File's own functions say how
--- properties are changed. To take a file out, take the property from it by which it's found (file.remove_property). file.delete_everywhere deletes it.
+-- Some collections only store strings, or each name only once except for tags. Adding anything else fails. Properties are changed through the File. To take a file out of a collection, remove
+-- the property that it's found by (file.remove_property); file.delete_everywhere deletes it.
 --
--- For impls that can't look something up:
---   collection.filter(list, conditions, told): lists all with list(told), a Part of Files at a time, and tells those that fit
---   collection.list_names(list, told): the names of all properties that these have
+-- For implementations without an index:
+--   collection.filter(list, conditions, told): goes through list(told), Parts of Files, and returns those that match
+--   collection.list_names(list, told): the names of all properties of these files
 local file_finding = require("files.finding")
 local files = require("files.file")
 local finding = require("finding.finding")
