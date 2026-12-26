@@ -49,7 +49,7 @@ the action needs (`everything/doing.lua`). What is still missing is asked for by
   `shipped.around`. Now it's nothing. A way back would also need the window to go to another thing; now a window has one
 
 **What ships is data, in `everything/shipped.lua`:** what actions are called, which keys and movements call them, where they are in the menu, what is around. What a person has changed is kept beside it and lies over it; there's no page to change keys
-with yet, only `keys` in the file with what is open. Colors and sizes are in `everything/seen.lua`.
+with yet, only `keys` in the file with what is open.
 
 Where it differs from ~/git/interact:
 
@@ -57,6 +57,25 @@ Where it differs from ~/git/interact:
 - The menu shows only to who hesitates (a third of a second), or who clicks. It and the controls are popups, as they can reach beyond the window.
 - Bindings have no releases, holds, sequences or gamepads yet, as nothing needs them.
 - What typing finds isn't ranked by use, only what can be done is.
+
+## How it looks
+
+**The look is data** (`everything/look.lua`): `shipped.look`, and over it the person's file, `$XDG_CONFIG_HOME/everything/look.json`. Nothing that draws has a color of its own; it asks the look while drawing, so all windows follow at once,
+also when another program writes the file. The file is made only when the person changes something. A mistake in it is said in a window, and what held before stays. A file that is a link, as Home Manager makes them, isn't written to.
+
+    {
+      "as": "dark",
+      "all": { "opacity": { "window": 0.6 }, "round": 0, "colors": { "accent": "#c04a00" } },
+      "types": { "picture": { "behind": "checkerboard" } }
+    }
+
+All fields are in the header of `look.lua`. Without `as` it's dark or light as the desktop is (org.freedesktop.portal.Settings). Actions change it, too, with undo: "More see-through", "Dark colors", "A checkerboard behind the picture", "Let all of this kind look like this one".
+
+- **See-through is what lies behind letters and pictures,** never they themselves. `everything/seen.lua` computes how much can be seen through before a letter could no longer be read over black or white (`contrast`, as WCAG 2 measures it),
+  and stops there. Where the desktop blurs what is behind (ext-background-effect-v1, KDE's blur), less contrast is enough. Hyprland says it can blur also when its settings have blur off, so over a window with much in it that can be too little there: raise `contrast.blurred`.
+- **How round** is one number, `round`, as a multiple of what ships; what lies inside is less round than what is around it. A picture with transparent pixels keeps its own shape.
+- **Corners of a window** are the program's own only if the desktop leaves the decoration to it (xdg-decoration), and the window touches nothing. Hyprland answers that it decorates, rounds by itself, and gets square windows. No edge is drawn there either.
+- **What is chosen and what has the keys** are told apart: the ring shows only once a key was used, as `:focus-visible` does. What an action has just brought about is chosen, and scrolled to.
 
 ## Putting something somewhere
 

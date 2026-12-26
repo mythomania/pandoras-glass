@@ -1,25 +1,26 @@
 -- A picture is only itself. What is changed of it is kept as steps over the original, so each can still be changed later; so far there is one kind, the crop. The file stays as it is until the person
 -- wants it written, and whoever is given the picture from here gets what is seen.
 --
---   picture({ look, open, read, png }) -> a Way. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write
+--   picture({ checkers, open, read, png }) -> a Way. checkers(one, other) -> a picture with two by two squares of these colors. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write
 local changes = require("things.changes")
 local croppeds = require("picture.cropped")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local larges = require("picture.large")
-local looks = require("ui.looks")
+local paints = require("draw.paint")
 local pictures = require("picture.picture")
 local planes = require("ui.plane")
 local raster = require("draw.raster")
 local recognizing = require("media.recognizing")
 local results = require("results")
+local seens = require("everything.seen")
 local shown = require("ui.shown")
 local sources = require("film.source")
 local values = require("web.values")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { look = looks.Sheet, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image }, { String }) }
+--: Options = { checkers = Function({ Number, Number }, { paints.Image }), open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image }, { String }) }
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.Large, shown.Large)
 --: extends(croppeds.Cropped, larges.Source)
@@ -50,6 +51,16 @@ local function part_json(part)
 end
 --: is_function(part_json, { pictures.Part }, { Json })
 
+-- What is less opaque than this (of 255) is seen through; softened edges alone are no shape.
+local CLEAR = 128
+local function is_shaped(image)
+	--: is(image, pictures.Image)
+	local px = image.px
+	for i = 0, image.w * image.h - 1 do if px:get(i) < CLEAR * 2 ^ 24 then return true end end
+	return false
+end
+--: is_function(is_shaped, { pictures.Image }, { Boolean })
+
 return function(o)
 	--: is(o, Options)
 	local function small(begins, read, side, told)
@@ -61,7 +72,7 @@ return function(o)
 		if not recognizing.picture(begins) and not recognizing.film(begins) then return told(nil) end
 		read(function(content)
 			if content.is ~= "done" or content.value == "" then return told(nil) end
-			o.read({ bytes = content.value }, { fit = { width = side, height = side } }, function(image) told(image and { picture = image } or nil) end)
+			o.read({ bytes = content.value }, { fit = { width = side, height = side } }, function(image) told(image and { picture = image, is_shaped = is_shaped(image) } or nil) end)
 		end)
 	end
 	local function open(around, told)
@@ -235,6 +246,12 @@ return function(o)
 					begun = area
 					plane:give(function() end, area)
 				end
+				local function behind()
+					local wanted = around.seen("picture", around.thing).behind
+					-- The edges of what is cropped have to be seen.
+					return is_cropping and picture.has_alpha and wanted == "nothing" and "checkerboard" or wanted
+				end
+				--: is_function(behind, {}, { String })
 				local crops = { id = "crop", says = "Pull the edges to what is to stay.", begin = function()
 					before_crop = part
 					ask_area()
@@ -257,7 +274,7 @@ return function(o)
 				look_at(part)
 				told({ page = function()
 						noted:read("")
-						return { title = around.thing.name, look = o.look, top = {}, main = { kind = "plane", key = "picture", label = around.thing.name, w = part.width, h = part.height, picture = "picture", plane = plane } }
+						return { title = around.thing.name, look = around.seen("picture", around.thing).picture(behind()), top = {}, main = { kind = "plane", key = "picture", label = around.thing.name, w = part.width, h = part.height, picture = "picture", plane = plane } }
 					end, size = function(w, h)
 						noted:read("")
 						-- A part is as large as it was in the whole.
@@ -287,7 +304,18 @@ return function(o)
 						--: is(steps, List(Json))
 						if kept_part.width ~= whole.width or kept_part.height ~= whole.height then steps[1] = part_json(kept_part) end
 						return { is = "object", fields = { steps = { is = "list", items = steps }, of_width = whole.width, of_height = whole.height } }
-					end, large = function() return large end,
+					end, large = function() return large end, pictures = function(name)
+						local colors = around.seen("picture", around.thing).checkers
+						return name == seens.CHECKERS and o.checkers(colors.one, colors.other) or nil
+					end, behind = behind, is_shaped = function()
+						noted:read("")
+						-- What is chosen from has to be there up to its corners.
+						if is_cropping then return true end
+						if not picture.has_alpha or behind() ~= "nothing" then return false end
+						-- Many have it said that they could, and are seen everywhere all the same.
+						local small = around.small(around.thing)
+						return not small or small.is_shaped ~= false
+					end,
 					actions = function()
 						if not is_cropped() then return {} end
 						local out = { { id = "discard", needs = {}, run = function(_, context)

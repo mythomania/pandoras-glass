@@ -14,7 +14,7 @@ local edged = require("ui.edged")
 local elements = require("ui.elements")
 local keeping = require("ui.kept")
 local looking = require("everything.looking")
-local looks = require("ui.looks")
+local seens = require("everything.seen")
 local paints = require("draw.paint")
 local palettes = require("ui.palette")
 local results = require("results")
@@ -26,7 +26,7 @@ local M = {}
 
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
 --: Options = { wants = String, words = String, quit = Function({}, {}), actions = Function({}, { List(palettes.Item) }), recent = Function({}, { List(Known) }), look = looking.Look, complete = Function({ String, Function({ List(Known) }, {}) }, {}), at_home = String, open = Function({ String, String }, {}), new_text = Function({ String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
---:   line = Number, sheet = looks.Sheet, blank = paints.Image, bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
+--:   seen = Function({}, { seens.Seen }), blurs = Function({ Boolean }, {}), blank = paints.Image, bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, now_ms = Function({}, { Number }), log = Function({ String }, {}), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
 --: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}) }
 
 local WIDE, HIGH = 620, 440
@@ -69,7 +69,7 @@ function M.open(o)
 		end }
 	end
 	--: is_function(item_of, { Known, Boolean }, { palettes.Item })
-	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Into which folder" or "Find or do", help = wants_folder and "A name, or a place such as ~/Documents" or "A name, words in a text, something to do, or a place such as ~/Documents", look = o.sheet, blank = o.blank, close = function()
+	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = wants_folder and "Into which folder" or "Find or do", help = wants_folder and "A name, or a place such as ~/Documents" or "A name, words in a text, something to do, or a place such as ~/Documents", look = function() return o.seen().palette end, blank = o.blank, close = function()
 		-- What was picked says so itself.
 		is_over = true
 		local window = opened
@@ -120,7 +120,13 @@ function M.open(o)
 	commands.quit = bindings.does(o.quit)
 	commands["palette close"] = bindings.does(function() finish(nil) end)
 	local window, why = o.windows:open({ title = wants_folder and "Into which folder" or "Find or do", person = o.person, kept = kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
-		line = edged(o.line), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = palette.page, pictures = palette.pictures }),
+		edge = edged(function()
+			local seen = o.seen()
+			return seen.line, seen.round.window
+		end), behind = function(can, is_free)
+			o.blurs(can)
+			return is_free and o.seen().round.window or 0
+		end, frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, kept = kept, page = palette.page, pictures = palette.pictures }),
 		passing = { lifted = function() return nil, nil end, copied = function() return nil end, takes = function(given) return o.takes(given) end, over = function() end, take = function(given)
 			o.take(given, function() finish(nil) end)
 		end },

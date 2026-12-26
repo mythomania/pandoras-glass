@@ -40,7 +40,8 @@ local M = {}
 --: System = { now_ms = Function({}, { Number }), glyphs = images.M, open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
--- line(program): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none.
+-- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
+-- nothing; has_none: the desktop draws no edge around it. behind(can_blur, is_free): how round the corners are of what is to be blurred behind it; nil: nothing is
 -- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(lost): the window is gone, by the person, or because the compositor is, for the reason `lost`. log: told what goes wrong.
 -- size(w, h) -> how large it would like to be (logical pixels), nil for the usual. w, h: how much room there is on its screen, nil: nobody knows; asked again after each time that something changed, and it gets that size when
 --   it's another one than before. Whoever resizes it in between isn't overruled. min_w, min_h: how small it can be.
@@ -66,7 +67,7 @@ local M = {}
 --: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, glyphs = images.M, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
 --: Size = { w = Number, h = Number }
---: Options = { with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), first = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), line = Optional(Function({ elements.Element }, { elements.Element })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
+--: Options = { with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), first = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), edge = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), behind = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
 
 -- How far a wheel step scrolls, logical pixels.
 local STEP = 108
@@ -185,14 +186,17 @@ local function open_one(system, o, where)
 	local win, open, frame, title = opened, true, changes.new(), o.title
 	--: is(win, windows.Window)
 	local function close() open = false end
+	-- Whether its corners are its own: not where it touches something, nor where the desktop draws what is around windows, and with that their corners.
+	local function is_free() return win.csd and not win.constrained end
+	--: is_function(is_free, {}, { Boolean })
 	local function root(given)
 		--: is(given, String)
 		frame:read("")
-		local line = o.bare and o.line
-		if line then
+		local edge = o.bare and o.edge
+		if edge then
 			local program = elements.part("program", o.root)
 			program.key = nil
-			return line(program)
+			return edge(program, is_free(), win.csd)
 		end
 		if win.csd and not o.bare then
 			local program = elements.part("program", o.root)
@@ -333,6 +337,11 @@ local function open_one(system, o, where)
 	end
 	local function handle(e)
 		--: is(e, windows.Event)
+		if e.type == "pointer_button" then
+			if e.down and not e.popup then input:by_pointer() end
+		else
+			-- Only a press says that somebody goes on with the pointer.
+		end
 		if with and with.event(e) then return end
 		if menu and menu:event(e) then
 			if menu and menu.gone then close_menu() end
@@ -385,6 +394,12 @@ local function open_one(system, o, where)
 		if with then with.show() end
 		resize()
 		ui:update()
+		local behind = o.behind
+		if behind then
+			local round = behind(win.can_blur, is_free())
+			-- It counts from the next drawing on.
+			if win:blur(round and ui.w or nil, ui.h, round or 0) then ui.hub.stale = true end
+		end
 		if ui.hub.stale and win:ready() then
 			local surface = win:buffer()
 			if surface then

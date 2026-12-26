@@ -3,13 +3,13 @@
 --
 --   program.new(options) -> Program_; options:
 --     reach; ways: the first that can show something does; windows: ui.window's; person; smalls: everything.smalls
---     shipped: what holds until the person has it otherwise: people, bindings, slots, layout, colors, sheet (of the palette)
+--     shipped: what holds until the person has it otherwise: people, bindings, slots, layout. look: everything.look's. look_file(): where its file is, which is there then, or nil and why
 --     bin, date_text: as everything.doing has them. is_in_bin(path). shown(path): how people of this system write it. file_with(name, content): the path of a file with it for another program, or nil home: the path of one's own folder. own(): the path of where that goes which is put nowhere in particular, or nil and why; it exists by then
 --     is_file(path), read_file(path): of the disk, for what other programs hand over by its path
 --     find: makes an everything.looking for some roots. folder(path): the folder there
 --     journal: what is to be there again. unix_time, now_ms, wake: as linux.system has them. log(message)
 --   Program_: start(): what was left comes back; the finder, if there is nothing. find(): the finder, as somebody has started the program again. is_opening(): a window is about to come, or something is still being written
---     quit(): ends it with all windows as they are. finish(): keeps what isn't kept yet
+--     say(text): beside the window in front. quit(): ends it with all windows as they are. finish(): keeps what isn't kept yet
 --
 -- What a person closes is put away. What was open when the program ended, by "Quit", by itself or with the computer, is there again at the next start.
 local arounds = require("everything.around")
@@ -27,7 +27,7 @@ local handing = require("loose.handing")
 local journals = require("everything.journal")
 local json = require("web.json")
 local looking = require("everything.looking")
-local looks = require("ui.looks")
+local looks = require("everything.look")
 local markings = require("ui.marking")
 local paints = require("draw.paint")
 local reaching = require("everything.reach")
@@ -50,10 +50,10 @@ local M = {}
 --: local Json = json.Json
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
---: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), hands = Map(String, String), slots = Map(String, List(String)), layout = arounds.Layout, colors = markings.Colors, sheet = looks.Sheet, blank = paints.Image }
---: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, windows = ui_windows.Windows, person = elements.Person, bin = Function({ String, Function({ Optional(String), Optional(String), String, String }, {}) }, {}), is_in_bin = Function({ String }, { Boolean }), shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), hands = Map(String, String), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
+--: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), windows = ui_windows.Windows, person = elements.Person, bin = Function({ String, Function({ Optional(String), Optional(String), String, String }, {}) }, {}), is_in_bin = Function({ String }, { Boolean }), shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
---: Program = { start = Function({}, {}), find = Function({}, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}) }
+--: Program = { start = Function({}, {}), say = Function({ String }, {}), find = Function({}, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), finish = Function({}, {}) }
 --: Recent = { path = String, is_folder = Boolean }
 
 local KIND = "folders.folder.Folder"
@@ -229,6 +229,7 @@ function M.new(o)
 		end
 		for _, one in ipairs(recent) do one.path = after(one.path, from, to) or one.path end
 		done_in.moved(function(key) return after(key, from, to) end)
+		o.look.moved(function(path) return after(path, from, to) end)
 		save()
 	end, changed = function(folder_at)
 		local path = disk.path_of(folder_at)
@@ -533,7 +534,7 @@ function M.new(o)
 			new_text = function(name) add((name:gsub("/", " ")) .. ".txt", "", nil, from, nil) end, small = function(at)
 				local small = small_at(at)
 				return small and { picture = small.picture, text = small.text } or nil
-			end, line = o.shipped.colors.line, sheet = o.shipped.sheet, blank = o.shipped.blank, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log,
+			end, seen = function() return o.look.seen(nil, nil) end, blurs = o.look.blurs, blank = o.shipped.blank, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then
@@ -553,7 +554,11 @@ function M.new(o)
 		open_finder(from, "all", "", function() end)
 	end
 
-	program = { reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, hands = o.shipped.hands, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, colors = o.shipped.colors, blank_look = o.shipped.sheet,
+	program = { reach = reach, types = o.types, ways = o.ways, people = o.shipped.people, bindings = bound, hands = o.shipped.hands, follow = o.follow, first_slots = o.shipped.slots, layout = o.shipped.layout, look = o.look, open_look = function(own)
+			local path, why = o.look_file()
+			if not path then return own.say(why) end
+			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
+		end,
 		doing = work, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = o.windows, person = o.person, now_ms = o.now_ms, log = o.log, save = save,
 		open = function(one) open_at(one.at, one.name, nil, function() end) end, find = find,
 		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end) end,
@@ -641,7 +646,10 @@ function M.new(o)
 		local words = finding
 		finding = nil
 		if words then open_finder(nil, "all", words, function() end) else look_for_one() end
-	end, quit = quit, find = function() find(nil) end, is_opening = function() return opening > 0 end, finish = function()
+	end, quit = quit, say = function(text)
+		local own = all[#all]
+		if own then own.say(text) end
+	end, find = function() find(nil) end, is_opening = function() return opening > 0 end, finish = function()
 		done_in.settle()
 		keep()
 	end }

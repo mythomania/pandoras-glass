@@ -84,7 +84,8 @@ them by an LLM, and can be wrong. If something contradicts a quote, the quote is
 - On texts that wrote themselves into their files: "preserved history doesnt mean write everything all the time no?". On texts that could be changed at once: "seems like text files are editable by default too which is maybe not ideal".
   On crop marks: "idk if that (edit mode) should be default behavior".
 - "what if i want to quit the app and have it bring back all the windows next time".
-- "why click away from selection (but still in window) no unselect?", "why right click cant close !!".
+- "why click away from selection (but still in window) no unselect?", "why right click cant close !!". After that: "clicking away unselects but still have blue border". "'new folder' didnt select the folder once it was done".
+- "also i prefer transparent background, i guess we should be able to do theming", "transparent bg for transparent images when", "also why previews not rounded corner".
 
 ## Where it runs
 

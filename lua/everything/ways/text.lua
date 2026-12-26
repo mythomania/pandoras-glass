@@ -1,13 +1,12 @@
 -- A text is what is written in it. What is typed is in the file once the person says so, and never over what somebody else has written there meanwhile. Until then it's kept with all that can be undone
 -- (everything.written).
 --
---   text(look) -> a Way. look(size) -> the look for that size of the letters
+--   text() -> a Way
 local changes = require("things.changes")
 local fields = require("ui.field")
 local hash = require("web.hash")
 local invoking = require("actions.invoking")
 local json = require("web.json")
-local looks = require("ui.looks")
 local results = require("results")
 local things = require("ui.things")
 local way = require("everything.way")
@@ -73,8 +72,7 @@ local function replace_with(field, text)
 end
 --: is_function(replace_with, { fields.Field, String }, {})
 
-return function(look)
-	--: is(look, Function({ Number }, { looks.Sheet }))
+return function()
 	local function small(begins, _, _, told)
 		--: is(begins, String)
 		--: is(told, Function({ Optional(way.Small) }, {}))
@@ -241,7 +239,7 @@ return function(look)
 			told({ page = function()
 				noted:read("scale")
 				noted:read("trouble")
-				local sheet, top, now = look(scale), {}, trouble
+				local sheet, top, now = around.seen("text", around.thing).text(scale), {}, trouble
 				--: is(top, List(things.Thing))
 				if now then top[1] = { kind = "text", key = "trouble", look = sheet.trouble, text = now, live = "alert" } end
 				if theirs then
