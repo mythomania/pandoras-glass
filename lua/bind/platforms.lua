@@ -12,10 +12,9 @@ local platforms = {}
 local COMMON = { __GNUC__ = "4", __GNUC_MINOR__ = "2", __STDC__ = "1", __STDC_VERSION__ = "201112L", __CHAR_BIT__ = "8", __BYTE_ORDER__ = "1234",
 	__ORDER_LITTLE_ENDIAN__ = "1234", __ORDER_BIG_ENDIAN__ = "4321", __STDC_HOSTED__ = "1" }
 local LINUX = { __LP64__ = "1", _LP64 = "1", __SIZEOF_LONG__ = "8", __linux__ = "1", __unix__ = "1" }
--- https://learn.microsoft.com/en-us/cpp/preprocessor/predefined-macros. _WIN32_WINNT: Windows 10, below which nothing here is tried.
--- The calling conventions are all the same with 64 bits. __declspec says where a function is, or how it's aligned, and headers of processors' own instructions aren't needed.
-local WINDOWS = { _WIN32 = "1", __SIZEOF_LONG__ = "4", _WIN32_WINNT = "0x0A00", WINVER = "0x0A00", NTDDI_VERSION = "0x0A000007", __MSVCRT__ = "1", _UCRT = "1", _WIN64 = "1",
-	__MINGW32__ = "1", __MINGW64__ = "1", WIN32_LEAN_AND_MEAN = "1", UNICODE = "1", _UNICODE = "1",
+-- https://learn.microsoft.com/en-us/cpp/preprocessor/predefined-macros. The calling conventions are all the same with 64 bits. __declspec says where a function is, or how it's aligned, and headers of processors' own instructions aren't needed.
+local WINDOWS = { _WIN32 = "1", __SIZEOF_LONG__ = "4", __MSVCRT__ = "1", _UCRT = "1", _WIN64 = "1",
+	__MINGW32__ = "1", __MINGW64__ = "1",
 	__cdecl = "", __stdcall = "", __fastcall = "", _cdecl = "", _stdcall = "", __int64 = "long long", __int32 = "int", __int16 = "short", __int8 = "char",
 	["__SIZE_TYPE__"] = "unsigned long long", ["__PTRDIFF_TYPE__"] = "long long", ["__WCHAR_TYPE__"] = "unsigned short", ["__WINT_TYPE__"] = "unsigned short" }
 

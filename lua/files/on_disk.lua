@@ -8,7 +8,7 @@
 --   open(path), create(path): a new one for this user alone; there must be none. in_memory(name, bytes): one without a place
 --   read_file(path) -> its bytes. replace_file(path, bytes): in one step, and makes its directory
 --   stat(path): of what a link leads to. status(path): of itself. kind(path) -> "dir", "file" for all else that is there, or nil, following links. is_link(path)
---   list(path) -> what is in a directory, by name, and how many are left out as no text can have their names
+--   list(path) -> what is in a directory, by name
 --   realpath(path), cwd()
 --   sync_dir(path): waits until the disk has the names in it. make_private(path): a directory for this user alone, and those above it, unless it's there
 --   rename(from, to): what has the new name is gone then. rename_to_free(from, to), add_name(from, to), make_link(leads_to, path), make_dir(path): fail if there is something. read_link(path)
@@ -17,9 +17,13 @@
 --   remove(path): a file or a link. remove_dir(path): an empty directory
 --   shown(path) -> how people and other programs of this system write it
 --   written(text) -> the path that somebody wrote that way, absolute or from the working directory, or nil
+--
+--   Heard(what, name): something happened to a folder that is watched, by linux.watching or windows.watching. name: in the folder, or "" for itself. what: "gone", or "went" for itself:
+--     it isn't there any more, and nothing follows; "lost": too much happened at once, so look yourself. For all else something changed, which systems tell apart in their own ways
 local memories = require("bind.memory")
 local path = require("path")
 
+--: Heard = Function({ String, String }, {})
 --: Attribute = { name = String, text = String }
 -- rights: of its user, its group and others to read (4), write (2) and run (1) it, as 3 digits in base 8. number: no two files on one `device` have the same at one time.
 -- places: how many names it has

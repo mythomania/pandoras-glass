@@ -1,10 +1,10 @@
 -- Folders on the disks of this computer.
 --
---   folders({ c, memory, architecture, root, socket, now_ms, watch }) -> { at(path) -> a folder.Folder, close() }. As linux.system has them; watch: file of
---     linux.watching, or nil: then nobody hears of changes
+--   folders({ start, wake, now_ms, watch }) -> { at(path) -> a folder.Folder, close() }. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
+--     heard: files.on_disk's Heard; or nil: then nobody hears of changes
 --
 -- Whoever has `at` can reach every file, so it's for the part of a program that decides who may reach what; the others get a Folder.
--- A process of its own waits for the disk (linux.disks), one for each `at`. What is written goes into ".NAME.part-..." beside it first. If the program ends just
+-- A process of its own waits for the disk (files.disks), one for each `at`. What is written goes into ".NAME.part-..." beside it first. If the program ends just
 -- then, that one stays. Another change in the moment between looking and renaming isn't noticed. What was sent to the disk can't be stopped any more, so a
 -- change that waits for a disk that is gone is told once that is back. Only following changes waits for the disk itself, once, at its start.
 -- A File that is renamed keeps its rights, a new one gets 0644, and links are never followed.
@@ -12,21 +12,17 @@
 -- some lose them.
 local on_disk = require("files.on_disk")
 local apart_values = require("apart.values")
-local disk_work = require("linux.disk_work")
-local disks = require("linux.disks")
+local companions = require("companions")
+local disk_work = require("files.disk_work")
+local disks = require("files.disks")
 local files = require("files.file")
 local folders = require("folders.folder")
 local identities_of = require("files.identities")
-local libc = require("c.libc")
-local linux_files = require("linux.files")
-local memories = require("bind.memory")
 local named_texts = require("files.named_texts")
 local property = require("finding.property")
 local results = require("results")
-local sockets = require("linux.sockets")
-local watching = require("linux.watching")
 
---: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }), watch = Optional(Function({ String, watching.Heard }, { Optional(Function({}, {})), Optional(String) })) }
+--: Options = { start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, on_disk.Heard }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Value = apart_values.Value
@@ -41,10 +37,10 @@ local NONE = apart_values.NONE
 
 return function(options)
 	--: is(options, Options)
-	local start = disks({ c = options.c, memory = options.memory, architecture = options.architecture, root = options.root, socket = options.socket, now_ms = options.now_ms })
+	local start = disks({ start = options.start, wake = options.wake, now_ms = options.now_ms })
 	local open = {}
 	--: is(open, List(disks.Disk))
-	local tools = { now_ms = options.now_ms, wake = options.socket.wake } --: is(tools, results.Tools)
+	local tools = { now_ms = options.now_ms, wake = options.wake } --: is(tools, results.Tools)
 	-- Where each folder is that was given out, for what is moved into one.
 	local places = weak_map() --: is(places, Map(folders.Folder, String))
 	local known_files = weak_map() --: is(known_files, Map(files.File, Known))

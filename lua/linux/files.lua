@@ -508,6 +508,18 @@ return function(c, memory)
 		return sync_dir(path.dirname(p))
 	end
 
+	-- Bytes that nobody can guess (random.4).
+	function M.random(count)
+		--: is(count, Number)
+		local source, why = M.open("/dev/urandom")
+		if not source then error(why or "no random bytes", 0) end
+		local bytes, reason = source:read(count)
+		source:close()
+		if not bytes or #bytes < count then error(reason or "too few random bytes", 0) end
+		return bytes
+	end
+	--: is_function(M.random, { Number }, { String })
+
 	function M.shown(p) return p end
 	--: is_function(M.shown, { String }, { String })
 

@@ -132,7 +132,7 @@ function IMPLS.our_store(world)
 		world.tools.wake(function() end, ends)
 		world.run(function() return world.tools.now_ms() >= ends end, function() return "a moment" end)
 	end)
-	local open = require("linux.stores")({ c = support.libc, memory = support.memory, library = support.rows, architecture = support.architecture, root = support.root, socket = world.sockets, files = support.files,
+	local open = require("things.keepers")({ start = support.companions(world.sockets), memory = support.memory, library = support.rows, wake = world.sockets.wake, files = support.files,
 		random = world.tools.random, unix_time = world.tools.unix_time, now_ms = world.tools.now_ms, log = function() end })
 	local function start()
 		local keeper = assert(open(path))

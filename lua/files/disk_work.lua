@@ -1,7 +1,7 @@
--- What a folder on a disk (linux.folders) asks of it. Everything here waits for the disk, so it's done by a process that has nothing else to do
--- (linux.disks). What belongs together, such as looking and then renaming, is one of these.
+-- What a folder on a disk (folders.on_disk) asks of it. Everything here waits for the disk, so it's done by a process that has nothing else to do
+-- (files.disks). What belongs together, such as looking and then renaming, is one of these.
 --
---   disk_work(files, memory, random) -> does(name, given) -> values, or nil and why not. files: linux.files
+--   disk_work(files, memory, random) -> does(name, given) -> values, or nil and why not. files: files.on_disk's Files
 --     status(path): a Status as Fields, or NONE
 --     list(path): Items of Fields: a Status with a name, and leads_to for a link
 --     read(path, status, from, count): fails if the file isn't as in status. status NONE: whatever it is now
@@ -15,7 +15,6 @@
 --       property with this name and text
 local on_disk = require("files.on_disk")
 local apart_values = require("apart.values")
-local files = require("linux.files")
 local hash = require("web.hash")
 local memories = require("bind.memory")
 local paths = require("path")
@@ -67,11 +66,11 @@ local function with_program(rights, is_program)
 end
 
 local function work(disk, memory, random)
-	--: is(disk, files.M)
+	--: is(disk, on_disk.Files)
 	--: is(memory, memories.Memory)
 	--: is(random, Function({ Number }, { String }))
 	local does, writing = {}, {}
-	--: is(does, Map(String, Function({ List(Value) }, { Optional(List(Value)), Optional(String) }))); is(writing, Map(String, files.File))
+	--: is(does, Map(String, Function({ List(Value) }, { Optional(List(Value)), Optional(String) }))); is(writing, Map(String, on_disk.File))
 	local function name_of(path)
 		--: is(path, String)
 		return path:match("[^/]*$") or path
@@ -293,6 +292,6 @@ local function work(disk, memory, random)
 		return own(given)
 	end
 end
---: is_function(work, { files.M, memories.Memory, Function({ Number }, { String }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }) })
+--: is_function(work, { on_disk.Files, memories.Memory, Function({ Number }, { String }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }) })
 
 return { work = work, to_value = to_value, to_status = to_status }

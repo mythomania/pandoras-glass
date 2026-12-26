@@ -1,0 +1,116 @@
+-- Made by tools/claims/keep.lua from the headers and claims of win 1: the types of all that can be
+-- called, and of its constants, for the type checker. Why another function can't be called says
+--   bin/luajit tools/claims/keep.lua why win <function>...
+--
+-- types(library) -> library, as a Library. library: what bind.all gives
+local memory = require("bind.memory")
+
+--: local View = memory.View
+--: local Bytes = memory.Bytes
+--: local Int16s = memory.Int16s
+--: local UInt16s = memory.UInt16s
+--: local Int32s = memory.Int32s
+--: local UInt32s = memory.UInt32s
+--: local Int64s = memory.Int64s
+--: local UInt64s = memory.UInt64s
+--: local Floats = memory.Floats
+--: local Doubles = memory.Doubles
+--: win_container = { is_open = Method({}, { Boolean }) }
+--: win_file = { is_open = Method({}, { Boolean }) }
+--: win_list = { is_open = Method({}, { Boolean }) }
+--: win_listener = { is_open = Method({}, { Boolean }) }
+--: win_program = { is_open = Method({}, { Boolean }) }
+--: win_stream = { is_open = Method({}, { Boolean }) }
+--: win_watch = { is_open = Method({}, { Boolean }) }
+--: New = {  }
+--: Library = { win_about = Function({ Number, Bytes }, { Optional(Number), Optional(Number) }),
+--: 	win_accept = Function({ win_listener }, { Optional(win_stream), Optional(Number) }),
+--: 	win_ask_to_end = Function({ win_program }, { Number }),
+--: 	win_close = Function({ win_file }, {}),
+--: 	win_connect = Function({ String, Number }, { Optional(win_stream), Optional(Number) }),
+--: 	win_do = Function({ Number, String, String }, { Optional(Number), Optional(Number) }),
+--: 	win_end = Function({ win_program }, {}),
+--: 	win_is_alive = Function({ Number }, { Number }),
+--: 	win_is_connected = Function({ win_stream }, { Optional(Number), Optional(Number) }),
+--: 	win_let_at = Function({ win_container, String, Number }, { Optional(Number), Optional(Number) }),
+--: 	win_list_close = Function({ win_list }, {}),
+--: 	win_list_next = Function({ win_list, Bytes }, { Optional(Number), Optional(Number) }),
+--: 	win_list_open = Function({ String }, { Optional(win_list), Optional(Number) }),
+--: 	win_listen = Function({ Number }, { Optional(win_listener), Optional(Number) }),
+--: 	win_listener_close = Function({ win_listener }, {}),
+--: 	win_listener_port = Function({ win_listener }, { Number }),
+--: 	win_look = Function({ String, Number, Doubles }, { Optional(Number), Optional(Number) }),
+--: 	win_message = Function({ Number, Bytes }, { Number }),
+--: 	win_now_ms = Function({}, { Number }),
+--: 	win_only_one = Function({ String }, { Optional(Number), Optional(Number) }),
+--: 	win_open = Function({ String, Number }, { Optional(win_file), Optional(Number) }),
+--: 	win_open_note = Function({ String, String, Number }, { Optional(win_file), Optional(Number) }),
+--: 	win_parent = Function({ Number }, { Optional(win_stream), Optional(Number) }),
+--: 	win_process_id = Function({}, { Number }),
+--: 	win_program_close = Function({ win_program }, {}),
+--: 	win_program_id = Function({ win_program }, { Number }),
+--: 	win_program_result = Function({ win_program }, { Number }),
+--: 	win_program_stream = Function({ win_program, Number }, { Optional(win_stream), Optional(Number) }),
+--: 	win_random = Function({ Bytes }, { Optional(Number), Optional(Number) }),
+--: 	win_read = Function({ win_file, Bytes }, { Optional(Number), Optional(Number) }),
+--: 	win_read_link = Function({ String, Bytes }, { Optional(Number), Optional(Number) }),
+--: 	win_real_path = Function({ String, Bytes }, { Optional(Number), Optional(Number) }),
+--: 	win_seek = Function({ win_file, Number }, { Optional(Number), Optional(Number) }),
+--: 	win_shown = Function({ String, Bytes }, { Optional(Number), Optional(Number) }),
+--: 	win_shut = Function({ String, Number }, { Optional(win_container), Optional(Number) }),
+--: 	win_size = Function({ win_file }, { Optional(Number), Optional(Number) }),
+--: 	win_start = Function({ String, String, String, View, Optional(win_container), Number, Number }, { Optional(win_program), Optional(Number) }),
+--: 	win_stream_close = Function({ win_stream }, {}),
+--: 	win_stream_finish = Function({ win_stream }, { Optional(Number), Optional(Number) }),
+--: 	win_stream_is_ready = Function({ win_stream }, { Number }),
+--: 	win_stream_read = Function({ win_stream, Bytes }, { Optional(Number), Optional(Number) }),
+--: 	win_stream_waiting = Function({ win_stream }, { Number }),
+--: 	win_stream_write = Function({ win_stream, View }, { Optional(Number), Optional(Number) }),
+--: 	win_sync = Function({ win_file }, { Optional(Number), Optional(Number) }),
+--: 	win_unix_time = Function({}, { Number }),
+--: 	win_unshut = Function({ win_container }, {}),
+--: 	win_version = Function({}, { Optional(String) }),
+--: 	win_wait = Function({ Number }, { Optional(Number), Optional(Number) }),
+--: 	win_was_called = Function({}, { Number }),
+--: 	win_watch_close = Function({ win_watch }, {}),
+--: 	win_watch_folder = Function({ String, Number }, { Optional(win_watch), Optional(Number) }),
+--: 	win_watch_next = Function({ win_watch, Bytes }, { Number }),
+--: 	win_write = Function({ win_file, View }, { Optional(Number), Optional(Number) }),
+--: 	win_written = Function({ String, Bytes }, { Optional(Number), Optional(Number) }),
+--: 	WIN_ABOUT = Number,
+--: 	WIN_ADD_NAME = Number,
+--: 	WIN_CERTIFICATES = Number,
+--: 	WIN_CREATE = Number,
+--: 	WIN_DIRECTORY = Number,
+--: 	WIN_FILE = Number,
+--: 	WIN_FOLDER = Number,
+--: 	WIN_FONTS = Number,
+--: 	WIN_FREEZE = Number,
+--: 	WIN_HOME = Number,
+--: 	WIN_LANGUAGE = Number,
+--: 	WIN_LINK = Number,
+--: 	WIN_LINK_TO = Number,
+--: 	WIN_LOCAL_DATA = Number,
+--: 	WIN_MAKE_FOLDER = Number,
+--: 	WIN_MAKE_OWN_FOLDER = Number,
+--: 	WIN_NOT_YET = Number,
+--: 	WIN_OTHER = Number,
+--: 	WIN_PIPES_3_AND_4 = Number,
+--: 	WIN_PIPES_FOR_US = Number,
+--: 	WIN_PROGRAM = Number,
+--: 	WIN_READ = Number,
+--: 	WIN_REMOVE = Number,
+--: 	WIN_REMOVE_FOLDER = Number,
+--: 	WIN_REMOVE_NOTE = Number,
+--: 	WIN_RENAME = Number,
+--: 	WIN_RENAME_TO_FREE = Number,
+--: 	WIN_TEMPORARY = Number,
+--: 	WIN_THAW = Number,
+--: 	WIN_USUAL_PIPES = Number,
+--: 	WIN_ZONE = Number,
+--: 	new = New }
+
+return function(library)
+	--: is(library, Library)
+	return library
+end

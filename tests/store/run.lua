@@ -328,8 +328,8 @@ local function measuring(directory)
 	local M = { picture = nil }
 	-- As a program has it: with a process that helps.
 	local socket = library.require("linux.sockets")(sys.c, sys.memory, function(message) io.stderr:write(message, "\n") end)
-	local open_helped = library.require("linux.stores")({ c = sys.c, memory = sys.memory, library = sys.libraries.rows, architecture = sys.architecture, root = root, files = files,
-		socket = socket, random = random, unix_time = os.time, now_ms = now, log = function(message) io.stderr:write(message, "\n") end })
+	local open_helped = library.require("things.keepers")({ start = library.require("linux.companions").new({ c = sys.c, memory = sys.memory, architecture = sys.architecture, root = root, socket = socket, now_ms = now }).start,
+		memory = sys.memory, library = sys.libraries.rows, wake = socket.wake, files = files, random = random, unix_time = os.time, now_ms = now, log = function(message) io.stderr:write(message, "\n") end })
 	function M.open()
 		M.keeper = assert(open_helped(directory .. "/things"))
 		return M.keeper

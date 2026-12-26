@@ -9,19 +9,23 @@ them. This says what stood in the way, how it's built, and for each thing whethe
 `/C:/Users/me` is `\\?\C:\Users\me`, `/UNC/server/share` is `\\?\UNC\server\share`, and "/" has the drives in it. Only the impl knows the other way of writing it;
 `shown(path)` gives it for people and for the arguments of programs. `\\?\` also lifts the limit of 260 characters, and takes names as they are. A name
 that Windows can't have (`< > : " \ | ? *`, a control character, a space or a dot at the end) is refused with that as the reason, and never changed silently. Names are
-UTF-16 there; one that isn't valid UTF-16 can't be written in UTF-8, so it's left out of lists, and the list says how many there were.
+16-bit units there, and half of a pair can stand alone in one. That is written as UTF-8 would write its number, so every file has a name here.
 
-**C.** As in c.md: headers (mingw-w64's, public domain, in `data/c/windows`) and claims, from Microsoft's documentation, in `data/c/claims/windows`. `lua/bind/platforms.lua` has
-what a compiler knows and no header says: `long` has 4 bytes, `wchar_t` 2, and a struct goes in a register only if it has 1, 2, 4 or 8 bytes. What is kept is named by
-platform (`windows-x86_64`), not by processor. A text for `const wchar_t *` is a String in UTF-8 as everywhere, and the wrapper makes UTF-16 of it. Functions that
-say why they failed do that with GetLastError instead of errno; the wrappers give it in the same place.
+**C.** What Lua needs of Windows comes through one library of ours, `tools/win` (built into `native/windows-x86_64/win.dll`), bound from its header and claims the generic, checked way as
+rows and tls are. The first plan was to bind Windows' own headers. Reading them works: `lua/bind` read all 5189 functions of mingw-w64's in 3 s. But what is needed most can't be said as claims (c.md):
+Windows goes on writing into memory after a call has returned (overlapped reads and writes), calls a program back at any time (a window's messages), and hands out objects
+with tables of functions (COM: dragging, composition). Each of these would have been trusted code in Lua instead, and C is the better place for it. The library decides
+nothing: it has no rule in it that an impl for another system would need as well. Texts are UTF-8 at its border.
+`lua/bind/platforms.lua` has what a compiler knows and no header says: `long` has 4 bytes, `wchar_t` 2, and a struct goes in a register only if it has 1, 2, 4 or 8 bytes. What is kept
+is named by platform (`windows-x86_64`), not by processor.
 
-**A little C of ours.** `tools/windows.c`, with a header and claims as rows and tls have. Only what can't be done from Lua: Windows calls back into a program at any
-time, and while a person drags or resizes a window it doesn't return to it at all. So each window lives on a thread of its own in C, which writes what happened
-into a queue; Lua reads that when it likes, and draws on while a window is dragged. The same for a drag between programs (OLE).
+**Building.** `tools/luajit.sh bin windows-x86_64` and `tools/native.sh native/windows-x86_64 windows-x86_64`, with a cross compiler of MinGW-w64 on any system. What comes out needs nothing but what Windows
+has. LuaJIT's manifest makes file names UTF-8, lifts the limit of 260 characters, and has the density of each screen told.
 
-**Waiting.** One event object for all: sockets (WSAEventSelect), pipes (overlapped) and windows set it, and then every source is looked at. So there's no limit of 64
-sources, and `watch`, `wake` and `wait` mean what they mean on Linux.
+**Waiting.** One completion port for all: connections, pipes, folders that change, the ends of programs and what happened to a window arrive there, and `wait` asks it. So there's no limit of 64 sources,
+and nothing is asked again and again.
+
+**Processes of our own** (`lua/companions.lua`): the ones that wait for a disk and that help a store are the same on both systems (`files/disk_*`, `things/companion.lua`). Only how they are started and spoken with differs.
 
 **Programs that are shut in.** An AppContainer has no files, network or windows of others but what it's given, and a job object ends all that a program started, and holds its
 limits. The program is started suspended, and asked whether it is in an AppContainer (TokenIsAppContainer); if not, it's ended before it ran, and the caller is
@@ -31,8 +35,23 @@ at the end. What has no such wall refuses: nothing runs with all rights because 
 **Drawing.** Pixels in memory go to the window with `SetDIBitsToDevice`, as they go to a `wl_shm` buffer on Linux. Nothing needs the GPU for that. `lua/gpu` needs only a
 loader for Vulkan, which is `vulkan-1.dll` there.
 
-**What is the same.** Interfaces are files of their own that need no impl; `lua/computer.lua` picks the impls. What only one system has is a field that's missing on the others
-(Optional), not one that does nothing.
+**What is the same.** Interfaces are files of their own that need no impl: `files/on_disk.lua`, `waiting.lua`, `commands/running.lua`, `companions.lua`, `terminals/starting.lua`, `window/*`. `lua/computer.lua`
+picks the impls. What only one system has is a field that's missing on the others (Optional), not one that does nothing.
+
+## What was seen, and what is only documented
+
+Wine 11.0, with everything built as above. "Seen" means that it ran there and did what it should, once.
+
+| | Seen in Wine | Only from Microsoft's documentation |
+|---|---|---|
+| Files | reading, writing, replacing in one step, status, lists, drives, links, second names, notes about a file (alternate data streams), read-only, names that can't be, a folder in a process of its own, hearing of changes | that links need "developer mode"; that a name is on the disk after a power cut (`MOVEFILE_WRITE_THROUGH`); a folder for one user alone; network shares; paths over 260 characters |
+| Programs | words with quotation marks, input and output, an environment, which files changed, ending after a time | the limit of memory; pipes 3 and 4; asking a window to close |
+| Shut in | that it is refused, as Wine has no AppContainer | that it works: all of it |
+| Network | names, connections, listening, TLS with Windows' own certificates | |
+| Others | the store, one instance, time and its zone, random bytes, fonts of the system | |
+
+What to look at first on real Windows: shutting in. It writes an entry into the access lists of what a program is given and takes it away afterward. If the computer goes off in between, an entry for a container that's
+gone stays, which allows nobody anything.
 
 ## What is taken for granted today
 

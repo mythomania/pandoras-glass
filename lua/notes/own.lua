@@ -1,6 +1,6 @@
 -- Notes in our own store (things.store, docs/store.md): each is a thing, and so is each property, tag and file, so that all else that is in the store can lead to them and say something about them.
 --
---   own.open({ tools, clock, name, store }) -> a notebook.Notebook. store: of one author, whom the changes are by. Its keeper has to be worked by somebody else (linux.stores)
+--   own.open({ tools, clock, name, store }) -> a notebook.Notebook. store: of one author, whom the changes are by. Its keeper has to be worked by somebody else (things.keepers)
 --   own.TEXTS: how a text there is written, for others who keep the same: parts and own signs of documents.markdown, and take_tag
 --
 -- A note: kind "note", title, text; day: "2026-12-26" for the note of a day, which has the same id wherever it's made. The text is Markdown, with these beside what documents.markdown knows:
