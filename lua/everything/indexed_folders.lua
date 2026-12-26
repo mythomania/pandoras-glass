@@ -3,6 +3,7 @@
 --   indexed_folders.new(options) -> IndexedFolders; options:
 --     read(), write(text) -> whether it could, and why not: indexing.json
 --     open(path, on_change) -> what it takes to open a folders.indexed Index there: path, filed and so on are filled in here
+--     keeps_apart: open_index gives files with `kept`, so the indexes are kept up to date in the process that writes them (finding.keeping), and here they're only searched
 --     folder_at(path): with low priority. open_index(path), place_of(path, directory): of the system. make_private(path)
 --     directory: for the indexes, which are only for this user to read. list_files(), remove_file(name), size_of(name): what is in it
 --     power: power.power_supply's, or nil. room() -> free bytes where the indexes are, or nil if unknown. most_followed: for all indexes together
@@ -40,7 +41,7 @@ local M = {}
 --: Open = { entry = Entry, index = folder_indexed.Index, name = String, counts = Optional(folder_indexed.Counts), bytes = Number, is_counting = Boolean, is_due = Boolean, stopped = Boolean }
 --: Offer = { why = Optional(String) }
 --: Info = { path = String, said = String, is_paused = Boolean, is_done = Boolean, bytes = Number, private = Number, replaced = List(String) }
---: Options = { tools = finding_indexed.Tools, read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), folder_at = left_out.FolderAt, is_folder = Function({ String }, { Boolean }),
+--: Options = { keeps_apart = Boolean, tools = finding_indexed.Tools, read = Function({}, { Optional(String) }), write = Function({ String }, { Boolean, String }), folder_at = left_out.FolderAt, is_folder = Function({ String }, { Boolean }),
 --:     open_index = Function({ String }, { filing.Filed }), place_of = Function({ String, String }, { finding_indexed.Place }), prepare = Function({}, { Optional(String) }), directory = String, list_files = Function({}, { List(String) }),
 --:     remove_file = Function({ String }, {}), size_of = Function({ String }, { Number }), power = Optional(supplies.PowerSupply), room = Function({}, { Optional(Number) }), most_followed = Number,
 --:     read_text = Function({ String }, { Optional(String), String }), most_searched = Number, read_properties = Optional(file_finding.ReadProperties), log = Function({ String }, {}) }
@@ -191,7 +192,7 @@ function M.new(o)
 		local trouble = why_not(place)
 		if trouble and not entry.is_allowed then return trouble end
 		local index, why = folder_indexed.open({ tools = tools, path = entry.path, folder_at = o.folder_at, private = ignoring.typed(settings.private), filed = o.open_index(o.directory .. "/" .. name), place = place, is_wanted = entry.is_allowed,
-			most_followed = share, read_text = o.read_text, most_bytes = MOST_INDEXED, most_searched = o.most_searched, read_properties = o.read_properties, log = function(text) o.log("Index: " .. text) end, changed = function() if one then count_soon(one) end end })
+			most_followed = share, read_text = o.read_text, most_bytes = MOST_INDEXED, most_searched = o.most_searched, read_properties = o.read_properties, kept_apart = o.keeps_apart and settings.private or nil, log = function(text) o.log("Index: " .. text) end, changed = function() if one then count_soon(one) end end })
 		if not index then return why end
 		local new = { entry = entry, index = index, name = name, counts = nil, bytes = 0, is_counting = false, is_due = false, stopped = false } --: is(new, Open)
 		one = new

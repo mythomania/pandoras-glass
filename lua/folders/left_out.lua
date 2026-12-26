@@ -10,7 +10,8 @@
 --     folder: the folder at `path`, in which folders that are left out are empty
 --     about(entry) -> "", or why it's left out: any of "hidden", "ignored", "private", after each other. Of an entry that came from `folder`
 --     forget(): a .gitignore may be another now
---   left_out.without(tools, folder_at, path) -> the folder at `path` without anything that is hidden or ignored, at any depth
+--     rules(from) -> the text of the rules that the folder at `from` has itself, once it was listed; for "" with those of the folders around it. nil: it has none, or wasn't listed
+--   left_out.without(tools, folder_at, path) -> the folder at `path` without anything that is hidden or ignored, at any depth; and its Noted's `rules`
 local folders = require("folders.folder")
 local ignoring = require("files.ignoring")
 local results = require("results")
@@ -18,24 +19,28 @@ local results = require("results")
 local M = {}
 
 -- The rules of one .gitignore. from: the folder that it's in, relative to the outermost: "" or "a/b/". above: what comes before the path of an entry there, if it's in a folder further out
---: Level = { rules = ignoring.Rules, from = String, above = String }
+--: Level = { rules = ignoring.Rules, from = String, above = String, text = String }
 --: FolderAt = Function({ String }, { folders.Folder })
 --: Levels = Function({ List(Level) }, {})
---: Noted = { folder = folders.Folder, about = Function({ folders.Entry }, { String }), forget = Function({}, {}) }
+--: Rules = Function({ String }, { Optional(String) })
+--: Noted = { rules = Rules, folder = folders.Folder, about = Function({ folders.Entry }, { String }), forget = Function({}, {}) }
 --: ToNote = { tools = results.Tools, folder_at = FolderAt, path = String, private = ignoring.Rules }
 
 -- A longer .gitignore isn't one.
 local MOST_RULES = 2 ^ 20
 
 local function rules_in(steps, folder, name, told)
-	--: is(steps, results.Steps); is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(ignoring.Rules) }, {}))
+	--: is(steps, results.Steps); is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(ignoring.Rules), String }, {}))
 	steps.now(folder.find_one(name, function(found)
 		local entry = found.is == "done" and found.value or nil
-		if not entry or entry.is ~= "file" or (entry.file.size_bytes or 0) > MOST_RULES then return told(nil) end
-		steps.now(entry.file.read(function(read) told(read.is == "done" and ignoring.parse(read.value) or nil) end))
+		if not entry or entry.is ~= "file" or (entry.file.size_bytes or 0) > MOST_RULES then return told(nil, "") end
+		steps.now(entry.file.read(function(read)
+			if read.is ~= "done" then return told(nil, "") end
+			told(ignoring.parse(read.value), read.value)
+		end))
 	end))
 end
---: is_function(rules_in, { results.Steps, folders.Folder, String, Function({ Optional(ignoring.Rules) }, {}) }, {})
+--: is_function(rules_in, { results.Steps, folders.Folder, String, Function({ Optional(ignoring.Rules), String }, {}) }, {})
 
 function M.above(folder_at, path, told)
 	--: is(folder_at, FolderAt); is(path, String); is(told, Levels)
@@ -47,8 +52,8 @@ function M.above(folder_at, path, told)
 			local is_top = found.is == "done" and found.value ~= nil
 			local function up()
 				if is_top then
-					return rules_in(steps, folder_at(at .. "/.git/info"), "exclude", function(rules)
-						if rules then table.insert(levels, 1, { rules = rules, from = "", above = above }) end
+					return rules_in(steps, folder_at(at .. "/.git/info"), "exclude", function(rules, text)
+						if rules then table.insert(levels, 1, { rules = rules, from = "", above = above, text = text }) end
 						told(levels)
 					end)
 				end
@@ -56,8 +61,8 @@ function M.above(folder_at, path, told)
 				look(at:match("^(.*)/[^/]*$") or "", (at:match("[^/]*$") or "") .. "/" .. above)
 			end
 			if above == "" then return up() end
-			rules_in(steps, folder, ".gitignore", function(rules)
-				if rules then table.insert(levels, 1, { rules = rules, from = "", above = above }) end
+			rules_in(steps, folder, ".gitignore", function(rules, text)
+				if rules then table.insert(levels, 1, { rules = rules, from = "", above = above, text = text }) end
 				up()
 			end)
 		end))
@@ -71,11 +76,11 @@ end
 function M.inside(folder, from, levels, told)
 	--: is(folder, folders.Folder); is(from, String); is(levels, List(Level)); is(told, Levels)
 	local steps = results.steps()
-	rules_in(steps, folder, ".gitignore", function(rules)
+	rules_in(steps, folder, ".gitignore", function(rules, text)
 		if not rules then return told(levels) end
 		local now = {} --: is(now, List(Level))
 		for i, one in ipairs(levels) do now[i] = one end
-		now[#now + 1] = { rules = rules, from = from, above = "" }
+		now[#now + 1] = { rules = rules, from = from, above = "", text = text }
 		told(now)
 	end)
 	return steps.running
@@ -168,7 +173,13 @@ function M.noted(o)
 			return steps.running
 		end }
 	end
-	return { folder = wrapped(o.folder_at(o.path), "", {}), about = function(entry) return reasons[entry] or "" end, forget = function() known = {} end }
+	return { folder = wrapped(o.folder_at(o.path), "", {}), about = function(entry) return reasons[entry] or "" end, forget = function() known = {} end, rules = function(from)
+		--: is(from, String)
+		local own = {} --: is(own, List(String))
+		for _, level in ipairs(known[from] or {}) do if from == "" or level.from == from and level.above == "" then own[#own + 1] = level.text end end
+		if not known[from] or from ~= "" and #own == 0 then return nil end
+		return table.concat(own, "\0")
+	end }
 end
 --: is_function(M.noted, { ToNote }, { Noted })
 
@@ -191,8 +202,8 @@ function M.without(tools, folder_at, path)
 	end
 	--: is_function(hear, { Told }, { Told })
 	wrapped = function(folder) return { list = function(told) return folder.list(hear(told)) end, find_one = folder.find_one } end
-	return wrapped(own.folder)
+	return wrapped(own.folder), own.rules
 end
---: is_function(M.without, { results.Tools, FolderAt, String }, { folders.Folder })
+--: is_function(M.without, { results.Tools, FolderAt, String }, { folders.Folder, Rules })
 
 return M

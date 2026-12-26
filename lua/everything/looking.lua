@@ -1,10 +1,11 @@
 -- Searches all folders that the user has opened, by name and text content (docs/finding.md). In a folder without an index, names are read again for each search, and contents only if the user asks for that. Results are reported as they're found.
 --
---   looking.new({ tools, reach, types, roots, read_properties, folder_at, index }) -> find(words, add, ended) -> a Running. words: as in everything.typed_search
+--   looking.new({ tools, reach, types, roots, read_properties, folder_at, index }) -> find(words, add, ended) -> a Running; and warm(): begins listing the names in the roots, for when somebody is about to search. words: as in everything.typed_search
 --     read_properties: a files.finding.ReadProperties, or nil
---     names(path, folder) (optional): everything.known_names' of, which knows the names in a folder that has no index. folder: it, without what is left out
+--     names (optional): an everything.known_names KnownNames, which knows the names in a folder that has no index
 --       Whoever gives it says that each root is all of the folder at its path. Only then an index answers for names as well; without it names are listed from the root's folder, which can be less than
 --       what is at the path, as with what is shared
+--     titled (optional): things are also found by what they're called, where `names` knows that (its Titled); such a root is asked of `names` although it has an index
 --     folder_at(path), index(path): as in everything.file_search. nil: roots have no path, and what a .gitignore leaves out is found as well
 --     roots(): the folders. at: the address. name: its display name. folder: the folder itself. path: on the disk, or nil
 --     find's fourth parameter, reads: "names": no file is read; "indexed" or nil: contents only from an index, but conditions such as camera: always read files; "all": all contents. add(things): more results; {}: none by name.
@@ -38,7 +39,7 @@ local M = {}
 --: Found = { thing = thing.Thing, places = List(String), line = Optional(String), rank = Number }
 -- place: the index that knows the root's names, if there is one. known: the names that are kept of it, if it has no index
 --: Walk = { root = Root, list = Function({ results.Told(results.Part(folder_finding.Found)) }, { results.Running }), place = Optional(file_search.Place), known = Optional(known_names.Known) }
---: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(Function({ String, folders.Folder }, { Optional(known_names.Known) })) }
+--: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })), names = Optional(known_names.KnownNames), titled = Optional(Boolean) }
 --: Look = Function({ String, Function({ List(Found) }, {}), Function({ Boolean }, {}), Optional(String) }, { results.Running })
 -- The part of MOST that names can take, so that some is left for contents.
 local MOST_NAMES = 200
@@ -120,6 +121,14 @@ end
 function M.new(o)
 	--: is(o, Options)
 	local reach = o.reach
+	local function warm()
+		local names, folder_at, index = o.names, o.folder_at, o.index
+		if not names or not folder_at then return end
+		for _, root in ipairs(o.roots()) do
+			local path = root.path
+			if path and (o.titled and names.is_titled(path) or not (index and index(path))) then names.of(path, left_out.without(o.tools, folder_at, path)) end
+		end
+	end
 	return function(words, add, told_end, reads_what)
 		--: is(told_end, Function({ Boolean }, {})); is(reads_what, Optional(String))
 		local lines = weak_map() --: is(lines, Map(files.File, String))
@@ -181,12 +190,13 @@ function M.new(o)
 		for i, root in ipairs(o.roots()) do
 			local name = tostring(i)
 			by_name[name] = root
-			local folder_at, path, index = o.folder_at, root.path, o.index
+			local folder_at, path, index, names = o.folder_at, root.path, o.index, o.names
 			-- Without a path it's a folder that somebody else shares, and what is around it isn't to be read.
-			local shown = folder_at and path and left_out.without(o.tools, folder_at, path) or visible(root.folder)
+			local shown, rules = visible(root.folder), nil --: is(rules, Optional(left_out.Rules))
+			if folder_at and path then shown, rules = left_out.without(o.tools, folder_at, path) end
 			local walk = folder_finding.findable(o.tools, shown, read_text, read_properties)
 			local place = index and path and index(path)
-			walks[i] = { root = root, list = folder_finding.list_below(o.tools, shown), place = place or nil, known = not place and o.names and path and o.names(path, shown) or nil }
+			walks[i] = { root = root, list = folder_finding.list_below(o.tools, shown), place = place or nil, known = names and path and (not place or o.titled and names.is_titled(path)) and names.of(path, shown, rules) or nil }
 			if not place then
 				all_indexed = false
 				if not reads_all then
@@ -236,7 +246,7 @@ function M.new(o)
 				if not walk or not by_words then return next_() end
 				-- An index that is whole knows the names, so the work is for those that fit, not for all that the folder has. What changed since and isn't in it yet is found by its text's search.
 				local place = walk.place
-				if place and o.names and place.index.state().is_whole then
+				if place and o.names and not walk.known and place.index.state().is_whole then
 					return steps.now(place.index.find_names(place.below, sought, MOST_KEYS, function(listed)
 						if listed.is == "stopped" then return end
 						if listed.is ~= "done" then return next_walk() end
@@ -267,10 +277,13 @@ function M.new(o)
 				end
 				-- Names that are kept answer at once.
 				local known = walk.known
-				if known and known.is_whole() then
+				local function from_known(own)
+					--: is(own, known_names.Known)
 					local out = {} --: is(out, List(Found))
-					for _, hit in ipairs(known.find(folded)) do
-						local rank = rank_of(hit.name, hit.folder_names, folded)
+					for _, hit in ipairs(own.find(folded, o.titled)) do
+						local rank, title = rank_of(hit.name, hit.folder_names, folded), hit.title
+						local by_title = title and rank_of(title, hit.folder_names, folded) or nil
+						if by_title and (not rank or by_title < rank) then rank = by_title end
 						local found = rank and (counts[rank] or 0) < MOST_NAMES and found_by_name(walk.root, hit, rank)
 						if found and rank then out[#out + 1], counts[rank] = found, (counts[rank] or 0) + 1 end
 					end
@@ -280,6 +293,8 @@ function M.new(o)
 					end
 					return next_walk()
 				end
+				--: is_function(from_known, { known_names.Known }, {})
+				if known and known.is_whole() then return from_known(known) end
 				local function heard_names(told)
 					--: is(told, results.Result(results.Part(folder_finding.Found)))
 					if told.is == "stopped" then return end
@@ -298,6 +313,8 @@ function M.new(o)
 					if more then steps.now(more(heard_names)) else next_walk() end
 				end
 				--: is(heard_names, results.Told(results.Part(folder_finding.Found)))
+				-- Walking while the names are listed for the first time would list the folder twice at once.
+				if known then return steps.now(known.whole(function(is_whole) if is_whole then from_known(known) else steps.now(walk.list(heard_names)) end end)) end
 				steps.now(walk.list(heard_names))
 			end
 			next_walk()
@@ -363,8 +380,8 @@ function M.new(o)
 			end)
 		end
 		return steps.running
-	end
+	end, warm
 end
---: is_function(M.new, { Options }, { Look })
+--: is_function(M.new, { Options }, { Look, Function({}, {}) })
 
 return M

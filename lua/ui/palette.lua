@@ -6,7 +6,7 @@
 --     close(): called before the selected item runs, or when the palette is dismissed. nothing(words): the message if there are no results. help: what can be typed, shown while the field is empty
 --   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette close". palette.active() -> the item, or nil
 --   palette.again(): repeats the current search
---   Item: key: unique. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing
+--   Item: key: of items with the same one, only the first is shown, or the one with `replaces`, whenever it's added; the better rank of both applies. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -22,7 +22,7 @@ local timers = require("ui.timer")
 local M = {}
 
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
---: Item = { is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
+--: Item = { replaces = Optional(Boolean), is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
 -- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
 --: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
 --: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
@@ -94,11 +94,20 @@ function M.new(o)
 			if mine ~= token then return end
 			if is_first then order, by_key, is_first, has_moved = {}, {}, false, false end
 			for _, item in ipairs(items) do
-				if by_key[item.key] then continue end
+				local rank, known_at = rank_of(item), by_key[item.key]
+				local before = known_at and order[known_at]
+				if known_at and before then
+					if not item.replaces or before.replaces then continue end
+					table.remove(order, known_at)
+					rank = math.min(rank, rank_of(before))
+					item.is_first, item.rank = before.is_first or item.is_first, rank < math.huge and rank or nil
+				end
 				local at = #order + 1
-				while at > 1 and rank_of(order[at - 1] or item) > rank_of(item) do at = at - 1 end
+				while at > 1 and rank_of(order[at - 1] or item) > rank do at = at - 1 end
+				-- Among equal ranks, it stays where the one before it was.
+				if known_at and at > known_at and rank_of(order[known_at] or item) >= rank then at = known_at end
 				table.insert(order, at, item)
-				for i = at, #order do by_key[(order[i] or item).key] = i end
+				for i = math.min(at, known_at or at), #order do by_key[(order[i] or item).key] = i end
 			end
 			local first = order[1]
 			if first and not has_moved then choice:only({ first.key }) end

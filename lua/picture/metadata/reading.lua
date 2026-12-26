@@ -1,6 +1,6 @@
 -- The metadata of an image file, whatever format it has. docs/metadata.md has the design.
 --
---   reading({ memory, open (linux.system's open_picture), chunk (draw.png_chunk's) }) -> Reading
+--   reading({ memory, open (linux.system's open_picture), chunk (draw.png_chunk's) }) -> Reading. open: nil where pictures can't be decoded: then `read` finds nothing in the pixels
 --   read(bytes, told): told(Read). The image is only decoded if it can have metadata in its pixels
 --   properties: a files.finding ReadProperties: what images can be found by. It never decodes an image, so metadata hidden in the pixels isn't included, and it only reads the parts of the file that contain metadata
 --   json(read) -> what is shown of it, for the view of data files. Names are in the order in which they're meant to be read
@@ -24,7 +24,7 @@ local stealth = require("picture.metadata.stealth")
 local M = {}
 
 --: Read = { container = Optional(containers.Container), found = founds.Found, hidden = Optional(stealth.Hidden), sections = List(entries.Entry), contents = List(String) }
---: Options = { memory = memories.Memory, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), chunk = Function({ String, String }, { String }) }
+--: Options = { memory = memories.Memory, open = Optional(Function({ sources.From, pictures.Opened }, { pictures.Request })), chunk = Function({ String, String }, { String }) }
 --: Reading = { properties = file_finding.ReadProperties, read = Function({ String, Function({ Read }, {}) }, {}) }
 
 -- Has to change when `properties` returns something else for the same file.
@@ -62,8 +62,9 @@ function M.new(o)
 		end
 		--: is_function(finish, { Optional(stealth.Hidden) }, {})
 		-- More bits are rounded when the image is decoded, and no known program writes metadata there.
-		if not found.is_lossless or (found.bits or 8) > 8 then return finish(nil) end
-		o.open({ bytes = s }, function(picture, why)
+		local open = o.open
+		if not open or not found.is_lossless or (found.bits or 8) > 8 then return finish(nil) end
+		open({ bytes = s }, function(picture, why)
 			if not picture then
 				founds.fail(found, "Metadata in the pixels", why or "the image can't be decoded")
 				return finish(nil)

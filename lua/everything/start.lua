@@ -75,7 +75,7 @@ do
 		file:close()
 	end
 end
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" } })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" }, index_keeping = "everything/index_start.lua" })
 local home = sys.home
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")
@@ -764,7 +764,7 @@ local slow_disk
 do
 	local text_files, open_text = require("everything.text_files"), require("everything.open_text")
 	local limit = sys.most_followed()
-	indexes = require("everything.indexed_folders").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, read = function() return read_settings(indexing_path) end, write = function(text) return write_settings(indexing_path, "indexing.json", text) end,
+	indexes = require("everything.indexed_folders").new({ keeps_apart = true, tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, read = function() return read_settings(indexing_path) end, write = function(text) return write_settings(indexing_path, "indexing.json", text) end,
 		folder_at = function(path)
 			slow_disk = slow_disk or sys.disk_folders(true)
 			return slow_disk.at(path)
@@ -790,7 +790,15 @@ do
 end
 
 -- The names in searched folders that have no index, kept in memory.
-local names = require("everything.known_names").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time } })
+local names = require("everything.known_names").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time },
+	-- LuaJIT's own pace is 200: the heap doubles before it's collected. A new pace counts from the end of a collection, so one is done first.
+	listing = function(so)
+		collectgarbage("setpause", so and 125 or 200)
+		if so then collectgarbage() end
+	end, titled = function(path)
+		for _, one in ipairs(notebook_folders()) do if one.path == path then return require("everything.note_files").titled(one) end end
+		return nil
+	end })
 
 -- Another lens (lens.lens) is another line here.
 local lenses = { require("lens.kinds.magnifier").kind, require("lens.kinds.fisheye").kind, require("lens.kinds.glass").kind, require("lens.kinds.gravity").kind }
@@ -892,7 +900,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 				local roots = {}
 				for i, one in ipairs(notebook_folders()) do roots[i] = { at = on_disk.at_of(reach, one.path), name = one.name, folder = disk.at(one.path), path = one.path } end
 				return roots
-			end, read_properties = nil, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names.of })
+			end, read_properties = nil, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names, titled = true })
 			local function read(folder, paths, told) return require("notes.in_folder").read(tools, disk.at(folder.path), paths, told) end
 			local function open(at, title) program.open(at, title) end
 			for _, one in ipairs(note_sources({ folders = notebook_folders, look = look, has_texts = function(path) return indexes.place(path) ~= nil end, path_of = on_disk.path_of, read = read, open = open })) do out[#out + 1] = one end
@@ -911,7 +919,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		return there and there.device
 	end,
 	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
-	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names.of }) end })
+	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names }) end })
 
 local page
 if on_web then
