@@ -109,6 +109,13 @@ function Connection:roundtrip()
 	while not done and not self.dead do self:dispatch(-1) end
 end
 
+-- Calls fn once the compositor has handled everything sent, without waiting for it.
+function Connection:after_all(fn)
+	--: is(fn, Function({}, {}))
+	local callback = self:new_id(function() fn() end)
+	self:send(DISPLAY, 0, u32(callback)) -- sync
+end
+
 -- Binds a global at version or what it has, whichever is lower; returns the
 -- object and its version.
 function Connection:bind(global, version, handler)

@@ -20,7 +20,8 @@
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
 --     glyphs: text.glyphs, for draw.list's replay
 --     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
---     open_window(opts) -> window.window, or nil and why; opts: { title,
+--     problem_with_window(where) -> why no window can be there, by window.places, or nil
+--     open_window(opts, where) -> window.window, or nil and why; where: as window.window takes it, nil: an ordinary one; opts: { title,
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
@@ -95,6 +96,7 @@ local sockets = require("linux.sockets")
 local stores = require("linux.stores")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
+local places = require("window.places")
 local window = require("window.window")
 
 -- Bytes of glyph images kept: several screens of text at high density.
@@ -254,8 +256,7 @@ return function(opts)
 	end
 	--: is_function(sound_key, {}, { Optional(String) })
 
-	local function open_window(o)
-		--: is(o, WindowOptions)
+	local function connect_compositor()
 		local name = env("WAYLAND_DISPLAY")
 		if not name then return nil, "no Wayland compositor: WAYLAND_DISPLAY isn't set" end
 		if not path.is_abs(name) then
@@ -263,7 +264,22 @@ return function(opts)
 			if not dir then return nil, "no Wayland compositor: XDG_RUNTIME_DIR isn't set" end
 			name = path.join(dir, name)
 		end
-		local connection, err = socket.connect(name)
+		return socket.connect(name)
+	end
+	--: is_function(connect_compositor, {}, { Optional(sockets.Socket), Optional(String) })
+
+	local function problem_with_window(where)
+		--: is(where, places.Where)
+		local connection, err = connect_compositor()
+		if not connection then return err or "no Wayland compositor" end
+		return window.problem_with(connection, descriptor.close, where)
+	end
+	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
+
+	local function open_window(o, where)
+		--: is(o, WindowOptions)
+		--: is(where, Optional(places.Where))
+		local connection, err = connect_compositor()
 		if not connection then return nil, err end
 		-- poll reads its own socket; this is for the polls of other windows.
 		if connection.fd then socket.watch(connection.fd, function() end) end
@@ -292,7 +308,7 @@ return function(opts)
 				}, callbacks)
 			end,
 		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height,
-			touch = o.touch, bare = o.bare, floats = o.floats, app_id = opts.app_id, shm_name = opts.shm_name })
+			touch = o.touch, bare = o.bare, floats = o.floats, app_id = opts.app_id, shm_name = opts.shm_name }, where)
 	end
 
 	local listen = listeners(opts.c, memory, socket, log)
@@ -317,6 +333,7 @@ return function(opts)
 		glyphs = glyphs(outlines, paint(memory, outlines, images), GLYPH_BYTES),
 		decode_png = images.decode,
 		open_window = open_window,
+		problem_with_window = problem_with_window,
 		replace_file = file.replace_file,
 		open_store = open_store,
 		sound = output,

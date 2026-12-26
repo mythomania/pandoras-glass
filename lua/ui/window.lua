@@ -1,7 +1,9 @@
 -- Shows UIs in windows: turns a window's events into those of ui.input, and draws when something is different.
 --
 --   window.new(system, reader) -> windows; system: what linux.system gives. reader: ui.atspi's, or nil
---   windows:open(options) -> opened, or nil and why there is none; also while they run. options: as below
+--   windows:open(options, where) -> opened, or nil and why there is none; also while they run. options: as below. where: window.places' Where; nil: an ordinary window
+--   windows:problem_with(where) -> why no window can be there on this desktop, or nil
+--   opened.put(where) -> whether it can, and why not: from now on it's there, with all it shows and what was done in it
 --   opened.set_title(title): what it's called from now on, also in the frame
 --   opened.close(): as if the person did; opened.copy(offered): to the clipboard, from there
 --   windows:copy(text): to the clipboard, from the window that is being used
@@ -16,6 +18,7 @@ local images = require("text.glyphs")
 local inputs = require("ui.input")
 local keeping = require("ui.kept")
 local looks = require("ui.looks")
+local places = require("window.places")
 local popped = require("ui.popped")
 local raster = require("draw.raster")
 local selections = require("window.selections")
@@ -32,7 +35,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), glyphs = images.M, open_window = Function({ Wanted }, { Optional(windows.Window), Optional(String) }) }
+--: System = { now_ms = Function({}, { Number }), glyphs = images.M, open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(lost): the window is gone, by the person, or because the compositor is, for the reason `lost`. log: told what goes wrong.
@@ -132,17 +135,18 @@ end
 -- show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
 --: Shown = { ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), set_title = Function({ String }, {}), next_ms = Function({}, { Optional(Number) }) }
 -- What whoever opened it has of it.
---: Opened = { close = Function({}, {}), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
+--: Opened = { close = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}) }
 
-local function open_one(system, o)
+local function open_one(system, o, where)
 	--: is(system, System)
 	--: is(o, Options)
+	--: is(where, Optional(places.Where))
 	local first_w, first_h = 720, 640
 	--: is(first_w, Number)
 	--: is(first_h, Number)
 	if o.size then first_w, first_h = o.size() end
 	local opened, why = system.open_window({ title = o.title, width = first_w, height = first_h, min_width = o.min_w or 320, min_height = o.min_h or 240,
-		bare = o.bare, floats = o.floats })
+		bare = o.bare, floats = o.floats }, where)
 	if not opened then return nil, why end
 	local win, open, frame, title = opened, true, changes.new(), o.title
 	--: is(win, windows.Window)
@@ -344,7 +348,7 @@ local function open_one(system, o)
 	--: is(shown, Shown)
 	return shown, nil
 end
---: is_function(open_one, { System, Options }, { Optional(Shown), Optional(String) })
+--: is_function(open_one, { System, Options, Optional(places.Where) }, { Optional(Shown), Optional(String) })
 
 local Windows = {}
 Windows.__index = Windows
@@ -357,18 +361,29 @@ function M.new(system, reader)
 	return setmetatable({ system = system, reader = reader, all = all, used = nil }, Windows)
 end
 
-function Windows:open(o)
+function Windows:problem_with(where)
+	--: is(where, places.Where)
+	local one = self.all[1]
+	if one then return one.win:problem_with(where) end
+	local problem = self.system.problem_with_window
+	if problem then return problem(where) end
+	return where.is == "pinned" and "here are only ordinary windows" or nil
+end
+--: is_function(Windows.problem_with, { Windows, places.Where }, { Optional(String) })
+
+function Windows:open(o, where)
 	--: is(o, Options)
-	local shown, why = open_one(self.system, o)
+	--: is(where, Optional(places.Where))
+	local shown, why = open_one(self.system, o, where)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
 	if self.reader then self.reader:add(shown.ui, o.title) end
-	return { close = shown.close, set_title = function(new)
+	return { close = shown.close, put = function(there) return shown.win:put(there) end, set_title = function(new)
 		shown.set_title(new)
 		if self.reader then self.reader:set_title(shown.ui, new) end
 	end, copy = function(offered) shown.win:offer("clipboard", offered) end }, nil
 end
---: is_function(Windows.open, { Windows, Options }, { Optional(Opened), Optional(String) })
+--: is_function(Windows.open, { Windows, Options, Optional(places.Where) }, { Optional(Opened), Optional(String) })
 
 function Windows:copy(text)
 	--: is(text, String)
