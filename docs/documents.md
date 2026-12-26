@@ -461,7 +461,20 @@ What had held the rest:
 - Garbage, because LuaJIT only collects while it allocates, so a program that waits for a person keeps it. Now it's collected before waiting if there are more than 32 MB.
 - Holes. LuaJIT gives strings of more than 128 KB back to the system, but not the pages of small ones as long as anything on them is alive. So a long text is read, compared, hashed and written down in larger parts, and the file of a typed text has it as it is and not as JSON, whose escapes made millions of small strings.
 
-*Not built:* reading and saving in parts. Both still put the text together as one string, which with its parts and LuaJIT's buffer is what the brackets show. The file is also not mapped: if another program shortens a mapped file, the next look at the missing part ends the program with SIGBUS, and if it writes into the file, the text changes under the edits that refer to places in it. A copy of our own can't be changed by anybody. What is deleted from a text, or replaced by another program's version, stays in memory for undoing until the window is closed. That a file was changed is noticed by its version; only then is it read again.
+**It's read and saved in parts** of 8 MB, through the check for control characters, the encodings and the line ends (`everything/text_files.lua`), so there is no second copy in another encoding either. The highest was mostly that: the text put together, beside its parts and LuaJIT's buffer. A guessed encoding that turns out wrong in a later part starts the reading again with the right one. A part never ends within a character or between CR and LF, as whoever reads one alone would see something else. The memory of the program with files of 97 MB, in brackets the highest [T]:
+
+| | opened | saved | closed |
+|---|---|---|---|
+| UTF-8, read as a whole | 165 (448) | 170 (654) | 64 |
+| UTF-8 | 164 (261) | 166 (267) | 61 |
+| UTF-8 with Windows line ends | 179 (257) | 242 (301) | 78 |
+| Latin-1 | 229 (277) | 287 (393) | 82 |
+
+**What only undo needs is on disk:** a removed or inserted text of 256 KB or more is in the file of unsaved texts anyway (program.md), so memory lets go of it once it's written. Undoing reads it from there. If it can't be read, the step isn't undone and nothing changes. Nothing is let go of in a page, or where that file can't be written.
+
+**The parts of a text belong to `text/pieces.lua`.** Others ask with its functions, and of the fields only `bytes`: a reader of the inner ones had cut off every JSON file of more than 64 KB when they changed.
+
+*Not built:* what still puts a long text together as one string for a moment: saving from a page, "Save a copy…", joining with another program's version, a screen reader, and the suggestions in data files and prose after an edit. The file is not mapped: if another program shortens a mapped file, the next look at the missing part ends the program with SIGBUS, and if it writes into the file, the text changes under the edits that refer to places in it. A copy of our own can't be changed by anybody. That a file was changed is noticed by its version; only then is it read again.
 
 **The font is a choice, and nothing relies on a fixed width:** code uses the system's monospace font by default (`letters = "fixed"`), and even there Japanese, emoji and glyphs from fallback fonts are wider. So positions are
 measured, never counted. A tab goes to the next stop from the beginning of its line, also after wrapping; stops are 8 or `tab` spaces apart, as measured in the font, and one that is nearer than half a digit is skipped, as in CSS Text 3.
