@@ -318,7 +318,7 @@ function M.address_book(options)
 		if why then return no(told, why) end
 		return add({ uid = uid, text = text_of(own) }, tell(told))
 	end or nil, follow_changes = function(follower)
-		return card.followed(tools, options.poll_ms, look, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
+		return card.followed(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
 			local person = make(changed.card)
 			if not person then return end
 			if changed.is == "added" then follower.heard({ is = "added", person = person }) elseif changed.is == "changed" then follower.heard({ is = "changed", person = person }) else follower.heard({ is = "removed", person = person }) end

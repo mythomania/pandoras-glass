@@ -74,7 +74,7 @@ them can. "not" never leads. Each thing that fits is then fetched, and if it has
 **Following.** A source says for each thing what tells whether it's another one now, without reading it: size and time of a file, `ETag`, the version of a note, the key of a mail. How the text was read counts, too, so a better reader reads again.
 - While it's followed, only what changed is filed. `follow_changes` of a folder is about that folder alone, so it takes one for each folder.
 - After a new start, or after a gap, all is listed once and compared, and only what is another one is read. What isn't there any more is only taken out after a complete list.
-- Calendars, people, tasks and notebooks tell what was changed. But the first three find that out by fetching everything each time (`lua/cards/card.lua`), which has to change first. Mailboxes and feeds only tell what is new, not what is gone. Games, bookings and sessions tell nothing, so they are listed again now and then.
+- Calendars, people, tasks and notebooks tell what was changed. The first three ask only for what is another one since the last time (`list_changes` of `lua/cards/card.lua`, `lua/finding/changes.lua`). Mailboxes and feeds only tell what is new, not what is gone. Games, bookings and sessions tell nothing, so they are listed again now and then.
 
 **Before it's filled,** `find` tells what is filed that fits, and in the losses one line for each source: how many things weren't looked at yet, or that nobody knows how many. The same goes for texts that aren't read yet, as names and other small things are filed first, then the
 texts. It goes on after a new start where it was. It works in pieces and in another process, as our store's helper does, so nothing waits for it.
@@ -112,7 +112,7 @@ It's in memory. Whoever keeps the conditions, such as our store, hands them over
 
 **What does grow with everything, and why:**
 - **The first filling** reads everything once, and texts are most of that. Nothing else can know what is in them.
-- **A disk after a new start:** each file has to be asked for its size and time, as Linux doesn't say what was changed while nobody listened. No content is read. Servers with sync tokens or `MODSEQ` tell only what changed, but our CalDAV, CardDAV and IMAP don't ask for that yet.
+- **A disk after a new start:** each file has to be asked for its size and time, as Linux doesn't say what was changed while nobody listened. No content is read. CalDAV and CardDAV tell only what changed (sync tokens, else the ETags of all); IMAP can too (`MODSEQ`), but ours doesn't ask for that yet.
 - **Listening to a disk** takes one watch for each folder, and the system has a limit for these. Folders beyond that are listed again now and then.
 - **Two common conditions that hardly anything fits together:** the rarer of the two is gone through. To avoid that, each pair of conditions would need a list of its own.
 - **Only "not", or nothing at all** goes through everything, and mostly finds nearly everything. Sets of conditions like that are checked for each thing.

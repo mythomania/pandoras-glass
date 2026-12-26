@@ -329,7 +329,7 @@ function M.task_list(options)
 			told(results.with_losses(outer, losses))
 		end)
 	end, add_task = cards_add and function(task, told) return add(task, "", told) end or nil, follow_changes = function(follower)
-		return card.followed(tools, options.poll_ms, look, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
+		return card.followed(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
 			local found = read(changed.card)
 			local task = found and make(found, {}, 0)
 			if not task then return end

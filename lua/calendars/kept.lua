@@ -750,7 +750,7 @@ function M.of(options)
 		add_zone(whole, start)
 		return add({ uid = uid, text = text_of(whole) }, tell(start.clock, told))
 	end or nil, follow_changes = function(follower)
-		return card.followed(tools, options.poll_ms, look, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
+		return card.followed(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, heard = function(changed)
 			local found = read(changed.card)
 			local event = found and make(found, nil)
 			if not event then return end

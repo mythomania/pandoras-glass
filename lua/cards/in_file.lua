@@ -1,11 +1,13 @@
 -- Cards in one file, all together, as programs export them and as calendars are published on the web.
 --
---   in_file.of({ folder, name, kind }) -> card.Cards. The file is made when the first card is added. kind: "calendar" or "contacts"
+--   in_file.of({ folder, name, kind, unix_time }) -> card.Cards. The file is made when the first card is added. kind: "calendar" or "contacts"
 --   in_file.only_read(read, kind) -> card.Cards that can't be changed. read(told): the text of all
 --
 -- What is changed is the lines of that card alone: all others stay byte for byte. If the file isn't such a one, or ends too early, nothing in it is told or changed.
 local card = require("cards.card")
+local changes = require("finding.changes")
 local folders = require("folders.folder")
+local keys = require("finding.keys")
 local results = require("results")
 local text_file = require("kept.text_file")
 
@@ -14,7 +16,7 @@ local M = {}
 --: local Card = card.Card
 --: local Running = results.Running
 --: Kind = OneOf("calendar", "contacts")
---: Options = { folder = folders.Folder, name = String, kind = Kind }
+--: Options = { folder = folders.Folder, name = String, kind = Kind, unix_time = Function({}, { Number }) }
 -- before: the lines that are in no block, such as "VERSION:2.0" of a calendar, with what begins and ends it.
 --: Block = { name = String, uid = String, text = String }
 --: Whole = { head = String, blocks = List(Block), foot = String }
@@ -128,6 +130,16 @@ local function reading(read, kind, make)
 			for i, uid in ipairs(order) do all[i] = make(uid, texts[uid] or "") end
 			told(results.done(all))
 		end)
+	end, list_changes = function(known, told)
+		return look(told, function(texts, order)
+			local all = {}
+			--: is(all, List(changes.Changed(Card)))
+			for i, uid in ipairs(order) do
+				local text = texts[uid] or ""
+				all[i] = { key = uid, stamp = keys.of_content({ text }), thing = make(uid, text) }
+			end
+			told(results.done(changes.of_all(all, known)))
+		end)
 	end, find_one = function(key, told)
 		return look(told, function(texts)
 			local text = texts[key]
@@ -183,6 +195,26 @@ function M.of(options)
 	--: is_function(make, { String, String }, { Card })
 
 	local own = reading(file.read, kind, make)
+	local compare = own.list_changes
+	own.list_changes = function(known, told)
+		local steps = results.steps()
+		steps.now(options.folder.find_one(options.name, function(found)
+			if found.is ~= "done" then return told(found) end
+			local placed = found.value
+			local token = placed and placed.is == "file" and changes.stamp(placed.file, options.unix_time()) or ""
+			if token ~= "" and token == known.token then
+				local none = { token = token, is_all = false, same = {}, changed = {}, gone = {}, losses = {} } --: is(none, changes.Changes(Card))
+				return told(results.done(none))
+			end
+			steps.now(compare(known, function(new)
+				-- What was written in between comes the next time.
+				if new.is ~= "done" then return told(new) end
+				new.value.token = token
+				told(new)
+			end))
+		end))
+		return steps.running
+	end
 	own.add, own.remove_all = function(new, told) return change(new.uid, nil, new.text, tell(new.uid, told)) end, file.remove
 	return own
 end

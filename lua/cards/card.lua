@@ -4,12 +4,14 @@
 --   Cards:
 --     list(wanted, told): at least those that have the component in it, and any part between the two times. It can be more
 --     find_one(key, told): nil if there is none with this key now
+--     list_changes(known, told): what is another one since then (finding.changes). Components of all kinds can be among them
 --     list_parts(uid, told): at least those whose RELATED-TO is this. nil where they'd only be found among all
 --     add(card, told): uid: the UID or, of a person, what is as good as one. nil where one can only read
 --     remove_all(told): with where they are
 --   Card: key: the same for the same thing, as long as it's there. replace, remove: fail if the text isn't what it was any more
 --
---   card.followed(tools, poll_ms, list, follower): tells { is, card } of what was added, changed or removed, by looking again and again
+--   card.followed(tools, poll_ms, cards, follower): tells { is, card } of what was added, changed or removed, by asking for that again and again
+local changes = require("finding.changes")
 local results = require("results")
 
 local M = {}
@@ -18,41 +20,53 @@ local M = {}
 --: Card = { key = String, text = String, replace = Optional(Function({ String, results.Told(Card) }, { Running })), remove = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
 --: NewCard = { uid = String, text = String }
 --: Wanted = { component = String, from_unix_seconds = Optional(Number), before_unix_seconds = Optional(Number) }
---: Cards = { list = Function({ Wanted, results.Told(List(Card)) }, { Running }), find_one = Function({ String, results.Told(Optional(Card)) }, { Running }), list_parts = Optional(Function({ String, results.Told(List(Card)) }, { Running })), add = Optional(Function({ NewCard, results.Told(Card) }, { Running })), remove_all = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
+--: Cards = { list = Function({ Wanted, results.Told(List(Card)) }, { Running }), find_one = Function({ String, results.Told(Optional(Card)) }, { Running }), list_changes = Function({ changes.Known, results.Told(changes.Changes(Card)) }, { Running }), list_parts = Optional(Function({ String, results.Told(List(Card)) }, { Running })), add = Optional(Function({ NewCard, results.Told(Card) }, { Running })), remove_all = Optional(Function({ results.Told(results.Nothing) }, { Running })) }
 --: Changed = { is = OneOf("added", "changed", "removed"), card = Card }
 
-function M.followed(tools, poll_ms, list, given)
+function M.followed(tools, poll_ms, cards, given)
 	--: is(tools, results.Tools)
 	--: is(poll_ms, Number)
-	--: is(list, Function({ results.Told(List(Card)) }, { Running }))
+	--: is(cards, Cards)
 	--: is(given, results.Follower(Changed))
-	local steps, follower, is_over, known = results.steps(), results.steady(given), false, nil
-	--: is(known, Optional(Map(String, Card)))
+	local steps, follower, is_over, known, stamps, token, is_first = results.steps(), results.steady(given), false, {}, {}, "", true
+	--: is(known, Map(String, Card)); is(stamps, Map(String, String)); is(token, String)
+	local since = { token = "", stamp_of = function(key) return stamps[key] end } --: is(since, changes.Known)
 	local look
 	local function again()
 		tools.wake(function() if not is_over then look() end end, tools.now_ms() + poll_ms)
 	end
 	look = function()
-		steps.now(list(function(listed)
-			--: is(listed, results.Result(List(Card)))
+		since.token = token
+		steps.now(cards.list_changes(since, function(listed)
 			if is_over then return end
 			if listed.is ~= "done" then
 				follower.interrupted(results.why(listed))
 				return again()
 			end
-			local before, now = known, {}
-			--: is(now, Map(String, Card))
-			for _, one in ipairs(listed.value) do now[one.key] = one end
-			known = now
+			local new, was_first = listed.value, is_first
+			token, is_first = new.token, false
 			-- Two changes of the same card since the last look are heard as one.
 			follower.started({ can_have_missed_some = false })
-			if before then
-				for _, one in ipairs(listed.value) do
-					local old = before[one.key]
-					if is_over then return end
-					if not old then follower.heard({ is = "added", card = one }) elseif old.text ~= one.text then follower.heard({ is = "changed", card = one }) end
-				end
-				for key, one in pairs(before) do if not now[key] and not is_over then follower.heard({ is = "removed", card = one }) end end
+			local gone = new.gone
+			if new.is_all then
+				local there = {}
+				--: is(there, Set(String))
+				for _, key in ipairs(new.same) do there[key] = true end
+				for _, one in ipairs(new.changed) do there[one.key] = true end
+				gone = {}
+				for key in pairs(known) do if not there[key] then gone[#gone + 1] = key end end
+			end
+			for _, one in ipairs(new.changed) do
+				local old = known[one.key]
+				known[one.key], stamps[one.key] = one.thing, one.stamp
+				if was_first then continue end
+				if is_over then return end
+				if not old then follower.heard({ is = "added", card = one.thing }) elseif old.text ~= one.thing.text then follower.heard({ is = "changed", card = one.thing }) end
+			end
+			for _, key in ipairs(gone) do
+				local old = known[key]
+				known[key], stamps[key] = nil, nil
+				if old and not is_over then follower.heard({ is = "removed", card = old }) end
 			end
 			again()
 		end))
@@ -64,6 +78,6 @@ function M.followed(tools, poll_ms, list, given)
 		steps.running.stop()
 	end }
 end
---: is_function(M.followed, { results.Tools, Number, Function({ results.Told(List(Card)) }, { Running }), results.Follower(Changed) }, { Running })
+--: is_function(M.followed, { results.Tools, Number, Cards, results.Follower(Changed) }, { Running })
 
 return M
