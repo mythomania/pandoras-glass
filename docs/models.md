@@ -405,7 +405,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    The card is measured once, and may be clocked down or hot later. Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
    (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
 
-   Small previews in folders are built too. Not there yet: settings of its own (light, limits); orthographic cameras; a message
+   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Not there yet: settings of its own (light, limits); a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;

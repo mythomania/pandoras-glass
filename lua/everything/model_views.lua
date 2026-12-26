@@ -13,7 +13,7 @@ local files = require("files.file")
 local results = require("results")
 
 --: local Running = results.Running
---: Camera = { name = String, field = Number, pose = List(Number) }
+--: Camera = { name = String, field = Number, pose = List(Number), half = Number }
 --: Lack = { text = String, is_minor = Boolean }
 --: Read = { id = String, cameras = List(Camera), lacks = List(Lack) }
 --: Shown = { least = List(Number), most = List(Number), lacks = List(Lack) }

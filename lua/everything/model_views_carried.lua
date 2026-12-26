@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "7ce7c61f"
+local VERSION = "f4765972"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local ModelViews_of = weak.create() --: is(ModelViews_of, weak.Weak(carried.Entry, model_views.ModelViews))
@@ -18,13 +18,13 @@ function M.Camera(side)
 	local function write(value, way)
 		--: is(value, model_views.Camera)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("field", carried.number.write(value.field, way .. "/field")), carried.field("pose", carried.list(carried.number, side).write(value.pose, way .. "/pose")) }) .. "}"
+		return "{" .. carried.join({ carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("field", carried.number.write(value.field, way .. "/field")), carried.field("pose", carried.list(carried.number, side).write(value.pose, way .. "/pose")), carried.field("half", carried.number.write(value.half, way .. "/half")) }) .. "}"
 	end
 	--: is_function(write, { model_views.Camera, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { name = carried.text.read(f.name), field = carried.number.read(f.field), pose = carried.list(carried.number, side).read(f.pose) }
+		return { name = carried.text.read(f.name), field = carried.number.read(f.field), pose = carried.list(carried.number, side).read(f.pose), half = carried.number.read(f.half) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { model_views.Camera })
 	local function key() return nil end
