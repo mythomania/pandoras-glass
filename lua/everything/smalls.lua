@@ -52,7 +52,7 @@ local function new(o)
 				local names = {} --: is(names, List(String))
 				for _, each in ipairs(all or {}) do if each.name:sub(1, 1) ~= "." then names[#names + 1] = each.name end end
 				table.sort(names, function(a, b) return a:lower() < b:lower() end)
-				told({ picture = nil, text = table.concat(names, "\n", 1, math.min(#names, NAMES)) })
+				told({ picture = nil, text = table.concat(names, "\n", 1, math.min(#names, NAMES)), way = "folder" })
 				done()
 			end)
 		end
@@ -82,6 +82,7 @@ local function new(o)
 				if not small or not thing.part(o.types, one, own.shows) then return ask(i + 1) end
 				small(begins, read, o.side(), function(found)
 					if not found then return ask(i + 1) end
+					found.way = own.id
 					told(found)
 					done()
 				end)

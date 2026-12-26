@@ -2,7 +2,7 @@
 -- the button is let go, without waiting for anything to be seen; whoever hesitates sees the menu; let go near the point, it stays open like any menu. As in ~/git/interact, packages/menus
 -- (radialMenu), but for the hesitating, which isn't built there.
 --
---   marking.new({ person, colors, open }) -> menu; open(root, x, y, pointer) -> a ui.near with its middle at that point of the window, or nil
+--   marking.new({ person, colors, open }) -> menu; colors(): marked: of what is selected of a text. round: how round what stands beside a thing is, logical pixels; the entries of the menu are three times as round. open(root, x, y, pointer) -> a ui.near with its middle at that point of the window, or nil
 --   menu:open(x, y, is_held, slots, chosen): slots: by number, 1 at the top and on clockwise, each an Item or nil. chosen(what, id, slot): what: "run", or "place": it was dragged to that slot
 --   menu:is_open(); menu:close(); menu:move(x, y); menu:press(x, y); menu:release(x, y): of the pointer that is over the window or the menu, in the window's logical pixels
 --   menu:commands() -> what its keys can do, for ui.bindings: "menu 1" to "menu 8" go toward a slot, "menu next", "menu before", "menu run", "menu close". It reads no key itself
@@ -14,7 +14,7 @@ local nears = require("ui.near")
 
 local M = {}
 
-local abs, atan2, cos, floor, max, pi, sin, sqrt = math.abs, math.atan2, math.cos, math.floor, math.max, math.pi, math.sin, math.sqrt
+local abs, atan2, cos, floor, max, min, pi, sin, sqrt = math.abs, math.atan2, math.cos, math.floor, math.max, math.min, math.pi, math.sin, math.sqrt
 
 local SLOTS = 8
 M.SLOTS = SLOTS
@@ -23,10 +23,10 @@ local DEAD, FAR, WAIT_MS = 16, 104, 333
 
 -- hint: how else it's called, such as a key.
 --: Item = { id = String, label = String, hint = Optional(String) }
---: Colors = { fill = Number, line = Number, ink = Number, pale = Number, active = Number }
+--: Colors = { fill = Number, line = Number, ink = Number, pale = Number, active = Number, marked = Number, round = Number }
 --: Open = Function({ Function({ String }, { elements.Element }), Number, Number, nears.Pointer }, { Optional(nears.Near) })
 --: Chosen = Function({ String, String, Number }, {})
---: Options = { person = elements.Person, colors = Colors, now_ms = Function({}, { Number }), open = Open }
+--: Options = { person = elements.Person, colors = Function({}, { Colors }), now_ms = Function({}, { Number }), open = Open }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Shown = { x = Number, y = Number, is_held = Boolean, slots = Map(Number, Item), chosen = Chosen, active = Optional(Number), since = Number, boxes = Map(Number, Box), w = Number, h = Number, from = Optional(Number) }
 
@@ -49,7 +49,7 @@ local function slot_toward(dx, dy)
 end
 
 local function back(list, w, h, args)
-	list:round_rect(0, 0, w, h, h / 2, args[1], 1, args[2])
+	list:round_rect(0, 0, w, h, min(h / 2, (args[3] or 0) * 3), args[1], 1, args[2])
 end
 --: is(back, elements.Draw)
 
@@ -92,7 +92,7 @@ end } --: is(BESIDE, elements.Arrange)
 local function element(self)
 	--: is(self, Menu)
 	self.changes:read("")
-	local shown, colors, person = self.shown, self.o.colors, self.o.person
+	local shown, colors, person = self.shown, self.o.colors(), self.o.person
 	if not shown then return { kind = "drawing", w = 1, h = 1, draw = dot, args = { colors.fill, colors.line } } end
 	local children, numbers = { { kind = "drawing", key = "middle", w = 0, h = 0, draw = dot, args = { colors.fill, colors.line } } }, {}
 	--: is(children, List(elements.Element)); is(numbers, List(Number))
@@ -104,7 +104,7 @@ local function element(self)
 			if hint then texts[2] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.pale, whole = true } end
 			numbers[#numbers + 1] = slot
 			children[#children + 1] = { kind = "group", key = tostring(slot), arrange = PADDED, is = { role = "menuitem", name = item.label, selected = is_active }, children = {
-				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, colors.line } },
+				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, colors.line, colors.round } },
 				{ kind = "group", arrange = BESIDE, children = texts } } }
 		end
 	end

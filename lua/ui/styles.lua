@@ -51,7 +51,7 @@ M.BASE = [[
 	::selection { background: color-mix(in srgb, currentcolor 25%, transparent); }
 
 	/* Who has the keys is always seen (WCAG 2.4.7). A look can show it in another way. */
-	:focus-visible, input:not([type="checkbox"], [type="radio"]):focus, textarea:focus, tr:focus, [role^="menuitem"]:focus {
+	:focus-visible, input:not([type="checkbox"], [type="radio"]):focus, textarea:focus, [role^="menuitem"]:focus {
 		outline: 2px solid currentcolor;
 		outline-offset: -2px;
 	}
@@ -256,7 +256,7 @@ local HOLDS = { top = true, group = true, table = true, row = true, menu = true,
 local SCROLLS = { plane = true, top = true, group = true, dialog = true, menu = true, table = true }
 --: is(SCROLLS, Map(String, Boolean))
 -- Those that show at all times that the keys go there, as in ui.dress.
-local ALWAYS = { field = true, row = true, item = true }
+local ALWAYS = { field = true, item = true }
 --: is(ALWAYS, Map(String, Boolean))
 -- Those that count as active if something in them is.
 local AROUND = { plane = true, group = true, table = true, cell = true, dialog = true, unfold = true, choices = true }

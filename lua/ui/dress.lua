@@ -644,9 +644,12 @@ end
 -- The kinds that say themselves how they are drawn while the pointer is over them, as nothing in them can be pressed.
 local ALONE = { link = true, button = true, field = true, item = true, check = true, box = true, one_of = true, summary = true }
 --: is(ALONE, Map(String, Boolean))
--- Those that always show that the keys go there. The others only do if they came by Tab.
-local ALWAYS = { field = true, row = true, item = true }
+-- Those that always show that the keys go there. The others only do while the keys are used, and not after a press of the pointer.
+local ALWAYS = { field = true, item = true }
 --: is(ALWAYS, Map(String, Boolean))
+-- Those that ask while they are drawn whether the keys go there, as that changes with each key.
+local QUICK = { field = true, row = true, item = true }
+--: is(QUICK, Map(String, Boolean))
 -- Those that can't have the focus themselves, but what is in them can.
 local HOLDS = { group = true, table = true, plane = true, cell = true, dialog = true, unfold = true, choices = true }
 --: is(HOLDS, Map(String, Boolean))
@@ -785,7 +788,7 @@ function M.new(o)
 		for i, w in ipairs(rule.when or {}) do
 			local pointer, alone = w.hovered or w.pressed, ALONE[kind] == true
 			-- A drawing isn't told of what is inside.
-			local fluid = not w.within and not (w.active and HOLDS[kind]) and (pointer and alone or w.active and not pointer) and (not w.active or ALWAYS[kind] or alone) and not moves(w, rule)
+			local fluid = not w.within and not (w.active and HOLDS[kind]) and (pointer and alone or w.active and not pointer) and (not w.active or QUICK[kind] or alone) and not moves(w, rule)
 			conditions[i] = { when = w, fluid = fluid or false }
 			plate, front, rings, boxed = plate or paints_on(w), front or w.front ~= nil, rings or w.ring ~= nil, boxed or boxes(w)
 			if pointer and not w.within then felt = true end

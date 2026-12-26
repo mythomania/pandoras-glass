@@ -26,7 +26,7 @@ if not free then
 end
 
 local described, hash = require("web.described"), require("web.hash")
-local around, days, looking, on_disk, seen, shipped, zones = require("everything.around"), require("times.days"), require("everything.looking"), require("everything.disk"), require("everything.seen"), require("everything.shipped"), require("times.zones")
+local around, days, looking, on_disk, shipped, zones = require("everything.around"), require("times.days"), require("everything.looking"), require("everything.disk"), require("everything.shipped"), require("times.zones")
 -- How large pictures in lists are (device pixels: 8 lines of text on a screen of 200 %), and of how large files (bytes).
 local SMALL, MOST_FOR_SMALL = 320, 64 * 2 ^ 20
 local journal = require("everything.journal").new({
@@ -139,18 +139,72 @@ local person = require("ui.person").new(fonts, 1, false)
 local bus = sys.accessibility_bus()
 local windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Everything"))
 local pixels = sys.memory.UInt32s(1)
-pixels[0] = 0
+pixels:set(0, 0)
 local blank = { px = pixels, w = 1, h = 1 }
+-- Two by two squares, and as large as they are at most seen, so that their edges stay sharp (pixels).
+local CHECKER, checkers = 32, {}
+local function checkers_of(one, other)
+	local key = one .. " " .. other
+	local known = checkers[key]
+	if known then return known end
+	local px = sys.memory.UInt32s(CHECKER * CHECKER * 4)
+	for y = 0, CHECKER * 2 - 1 do for x = 0, CHECKER * 2 - 1 do px:set(y * CHECKER * 2 + x, (x < CHECKER) == (y < CHECKER) and one or other) end end
+	checkers[key] = { px = px, w = CHECKER * 2, h = CHECKER * 2 }
+	return checkers[key]
+end
+
+-- How it looks -----------------------------------------------------------------------------------------
+--
+-- What the person has otherwise is a file for them to read and change. It's made when they first change something.
+local settings = (os.getenv("XDG_CONFIG_HOME") or home .. "/.config") .. "/everything"
+local look_path = settings .. "/look.json"
+local look
+local function write_look(bytes)
+	-- Such as one that Home Manager has put there: what is changed here would be gone with the next switch.
+	if sys.files.is_link(look_path) then return false, look_path .. " is a link to " .. tostring(sys.files.read_link(look_path)) .. ". Change it where that comes from." end
+	local there, why = sys.files.make_private(settings)
+	if not there then return false, settings .. " can't be made: " .. tostring(why) end
+	local ok, trouble = sys.replace_file(look_path, bytes)
+	return ok == true, trouble and "The look can't be written: " .. trouble or ""
+end
+look = require("everything.look").new({ first = shipped.look, read = function() return (sys.files.read_file(look_path)) end, write = write_look, told = function(why)
+	why = "The look stays as it was. " .. why
+	log(why)
+	if program then program.say(why) end
+end })
+local function look_file()
+	if not sys.files.kind(look_path) then
+		local ok, why = write_look(look.text())
+		if not ok then return nil, why end
+		look.again()
+	end
+	return look_path, ""
+end
+-- The folder may not be there yet.
+local function follow_look()
+	if sys.files.kind(settings) == "dir" then return follow(on_disk.at_of(reach, settings), "look.json", look.again) end
+	local stop
+	stop = follow(on_disk.at_of(reach, (settings:match("^(.*)/"))), "everything", function()
+		if not stop or sys.files.kind(settings) ~= "dir" then return end
+		stop()
+		stop = nil
+		look.again()
+		follow_look()
+	end)
+end
+follow_look()
+require("ui.desktop_shade")(sys.bus("session").service("org.freedesktop.portal.Desktop"), look.by_desktop)
 local ways = {
-	require("everything.ways.folder")({ look = seen.folder, blank = blank }),
-	require("everything.ways.picture")({ look = seen.picture, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
-	require("everything.ways.text")(seen.text),
-	require("everything.ways.unknown")(seen.unknown),
+	require("everything.ways.folder")({ blank = blank }),
+	require("everything.ways.picture")({ checkers = checkers_of, open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }),
+	require("everything.ways.data")(),
+	require("everything.ways.text")(),
+	require("everything.ways.unknown")(),
 }
 
 program = require("everything.program").new({ reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
-	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], colors = seen.colors, sheet = seen.palette, blank = blank },
+	shipped = { people = shipped.people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file,
 	bin = bin, is_in_bin = is_in_bin, shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 

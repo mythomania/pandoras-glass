@@ -1,6 +1,7 @@
 -- What the program begins with, as data, and the only place where any of it is said: what people can do and what that is called, by which keys and movements, where it is in the marking menu, and
 -- what is around a thing. All of it a person can have otherwise: what they have changed is kept beside it and lies over it.
 local bindings = require("ui.bindings")
+local looks = require("everything.look")
 
 local M = {}
 
@@ -12,7 +13,7 @@ M.people = {
 	open = { label = "Open", only_chosen = true },
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
 	move_to = { label = "Move to folder…", of_interface = true },
-	add_folder = { label = "New folder", asks = "Name of the new folder", of_interface = true },
+	add_folder = { label = "New folder", asks = "Name of the new folder", is_here = true, of_interface = true },
 	remove = { label = "Move to trash", only_chosen = true },
 	copy = { label = "Copy" },
 	take = { label = "Cut", only_chosen = true },
@@ -32,9 +33,34 @@ M.people = {
 	discard = { label = "Go back to what is in the file", is_here = true },
 	save = { label = "Save", is_here = true },
 	save_copy = { label = "Save as a new file", is_here = true },
+	as_text = { label = "Show as text", is_here = true },
+	as_structure = { label = "Show as structure", is_here = true },
+	change_value = { label = "Change the value", is_here = true },
+	change_name = { label = "Change the name", is_here = true },
+	add_entry = { label = "Add an entry", is_here = true },
+	remove_entry = { label = "Remove the entry", is_here = true },
+	entry_up = { label = "Move the entry up", is_here = true },
+	entry_down = { label = "Move the entry down", is_here = true },
+	make_text = { label = "Make the value a text", is_here = true },
+	make_number = { label = "Make the value a number", is_here = true },
+	copy_entry_path = { label = "Copy where the entry is", is_here = true },
+	find_entry = { label = "Find in this", is_here = true },
+	next_mistake = { label = "Next mistake", is_here = true },
 	keep_mine = { label = "Write mine into the file" },
 	take_theirs = { label = "Show what the file has" },
 	reload = { label = "Reload", is_here = true },
+	more_clear = { label = "More see-through", is_here = true },
+	less_clear = { label = "Less see-through", is_here = true },
+	look_dark = { label = "Dark colors", is_here = true },
+	look_light = { label = "Light colors", is_here = true },
+	look_desktop = { label = "Dark or light, as the desktop is", is_here = true },
+	behind_nothing = { label = "See what is behind the picture", is_here = true },
+	behind_color = { label = "A color behind the picture", is_here = true },
+	behind_checkerboard = { label = "A checkerboard behind the picture", is_here = true },
+	look_for_type = { label = "Let all of this kind look like this one", is_here = true },
+	look_for_all = { label = "Let everything look like this one", is_here = true },
+	look_usual = { label = "Let this one look like the others", is_here = true },
+	edit_look = { label = "Change the look as a text", is_here = true },
 	larger = { label = "Zoom in", is_here = true },
 	smaller = { label = "Zoom out", is_here = true },
 }
@@ -50,8 +76,13 @@ M.bindings = {
 	{ id = "quit", scope = "thing", keys = { "ctrl+q" }, in_text = true },
 	{ id = "quit", scope = "palette", keys = { "ctrl+q" }, in_text = true },
 	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true },
-	{ id = "apply", scope = "thing", keys = { "enter" }, pointer = { "apply:click" } },
+	-- The key that begins it is the first, as it also ends it where Enter has a use of its own.
+	{ id = "apply", scope = "thing", keys = { "ctrl+e", "enter" }, pointer = { "apply:click" } },
 	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, in_text = true },
+	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
+	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
 	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
 	-- While the window of a thing with a shape of its own is resized: it doesn't stay in shape.
@@ -96,9 +127,23 @@ M.slots = {
 	[""] = { "take", "rename", "redo", "close", "put", "remove", "undo", "find" },
 	thing = { "take", "rename", "close", "open", "put", "remove", "undo", "find" },
 	folder = { "add_folder", "rename", "redo", "close", "put", "remove", "undo", "find" },
+	data = { "add_entry", "change_name", "save", "as_text", "edit", "remove_entry", "undo", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
+
+-- How everything looks until the person has it otherwise (everything.look says what each word means).
+local none = looks.none
+local all, light, dark, picture = none(), none(), none(), none()
+all.opacity = { window = 0.75, finder = 0.8, menu = 0.9 }
+all.contrast = { plain = 4.5, blurred = 3 }
+all.sizes = { letters = 1, round = 1, space = 1 }
+all.behind = "color"
+light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff626a78, line = 0xffc3c9d4, accent = 0xff2f6fde }
+dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xff9aa3b2, line = 0xff3a404b, accent = 0xff5b93f5 }
+picture.behind = "nothing"
+M.look = { as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
+--: is(M.look, looks.Layers)
 
 -- What is around a thing, by the name of one of everything.around: nothing.
 M.around = "nothing"
