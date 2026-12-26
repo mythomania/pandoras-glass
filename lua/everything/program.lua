@@ -662,7 +662,11 @@ function M.new(o)
 		end
 		if not keys then return hint() end
 		local wish = { name = "find", what = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(wish, global_keys.Wish)
-		key_running = keys().follow({ wish }, { started = function() end, interrupted = function() hint() end, heard = function(heard)
+		key_running = keys().follow({ wish }, { started = function() end, interrupted = function(why)
+			--: is(why, String)
+			o.log("No key from anywhere: " .. why)
+			hint()
+		end, heard = function(heard)
 			if heard.is == "pressed" then
 				if find_anywhere then find_anywhere() end
 			elseif heard.how then
@@ -786,7 +790,7 @@ function M.new(o)
 			end, wants_folder and "names" or reads_all and "all" or "indexed")
 		end)
 		if not wants_folder then for _, one in ipairs(o.sources or {}) do searched[#searched + 1] = one end end
-		local new, why = finders.open({ list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, sources = searched, chosen = chosen, complete = complete, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
+		local new, why = finders.open({ list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, sources = searched, chosen = chosen, wake = o.wake, complete = complete, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then

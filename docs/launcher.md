@@ -297,7 +297,7 @@ Starting programs: [Desktop Entry Specification](http://specifications.freedeskt
 
 ## As built
 
-On branch `launcher`, December 27, 2026. Tried once each in a private headless sway 1.12 with software rendering, with made-up files; nothing was tried on a real desktop, in a browser, or on Windows.
+On branch `launcher`, December 27, 2026. Tried once each with made-up files: in a private headless sway 1.12 with software rendering, the page in headless Chromium 158 in a network of its own, and the portal key in a private Hyprland 0.57.2 on the built-in graphics. Nothing was tried on the user's desktop, on GNOME or KDE, or on Windows.
 
 **The list of sources** (`lua/everything/sources.lua`). The search window (`everything/finder.lua`) takes a list of `Source` and no longer names any itself. Actions, recently opened things, files, and the program's own two switches are four sources built in `everything/program.lua`, where the window is opened; calculator, units and applications come from `everything/start.lua`. Labels and scope words are data in `shipped.sources`. The page in a browser has the first three (`page/everything/start.js`).
 
@@ -310,7 +310,7 @@ On branch `launcher`, December 27, 2026. Tried once each in a private headless s
 | `is_on` | not built: every source is on | |
 | `default` action per type | not built: each source says what Enter does | so a result's other actions aren't offered either |
 | Order: fit, use for this text, source | yes (`sources.fit`, `sources.rank`, `sources.chosen`) | with nothing typed, actions and recent things keep their old order, as `a73b444c073794419` asked |
-| A status line for sources that look or failed | not built | "Searching…" as before; a failed source is silent outside its scope |
+| A status line for sources that look or failed | yes: a line under the field, "Still searching: Files" after 0.7 s, and "Applications: the desktop's menu can't be read: …" when a source says why it couldn't look (`ended(why)`) | tried with made-up sources only: no real one was slow or failed. The page has no timer for it, so it says failures but not "still searching". A source that can't be had on this computer is still only said inside its scope |
 | First part only, more on scroll | not built | the files source has its own limits; names are now limited per rank |
 
 **What was chosen** is kept in `open.json` under `chosen`: for at most 200 typed texts, and at most 1,000 things for any text. Lists that replace the sources (clipboard history, window switching) aren't counted.
@@ -320,17 +320,56 @@ On branch `launcher`, December 27, 2026. Tried once each in a private headless s
 **Sources with a `Findable`: none was connected.** "Only needs a place in the list" in section 2 was wrong. Games, mail, calendars, people and the rest have a Findable, but none has an address that the windows can reach (`begins` in `start.lua` has only the opener for folders), a Way to show it, or an account or folder that somebody set. Each needs those first. The app's own open windows needed nothing: a found file that is open goes to its window.
 
 **Summoning.**
-- A second start of `bin/everything` took 69 to 78 ms until it returned (five runs; LuaJIT alone starts in 4 to 6 ms). Nearly all of it is loading the system module before the running instance is looked for. Nothing was done about it.
+- A second start of `bin/everything` took 69 to 78 ms until it returned (LuaJIT alone starts in 4 to 6 ms), nearly all of it loading the system module. Now a start without arguments and without an activation token looks for the running instance with the C library alone (`linux/calling.lua`): 14 to 18 ms in six runs. A start with a path still takes the long way (94 ms), as it has to write what is to be opened.
 - It now closes the search window if that is open.
-- "Open search with a key from anywhere" in the search window turns on following `keys.keys` (`sys.keys`, the portal). The preferred key is Super+Space. If the desktop gives a key, a message says how it's pressed; otherwise it says which command to set a key for, and on Hyprland which line to write. Nothing is written into any desktop's settings. **The portal path wasn't tried:** the private sway has no portal, so only the message for "no key" was seen.
+- "Open search with a key from anywhere" in the search window turns on following `keys.keys` (`sys.keys`, the portal). The preferred key is Super+Space. If the desktop gives a key, a message says how it's pressed; otherwise it says which command to set a key for. Nothing is written into any desktop's settings.
+- **On Hyprland** the message has the line in both forms, as Hyprland reads `hyprland.lua` from 0.55 and no `hyprland.conf` from 0.57: `hl.bind("SUPER + space", hl.dsp.exec_cmd("…/bin/everything"))` and `bind = SUPER, space, exec, …/bin/everything`.
+- **The portal, tried in a private Hyprland 0.57.2** with xdg-desktop-portal 1.22.1 and xdg-desktop-portal-hyprland 1.5.0 on a bus of its own:
+  - Without an application entry `everything.desktop` the portal refuses: "An app id is required". Nothing installs that entry today (questions.md, "An application entry for the app"), so on a real desktop the app falls back to the message with the command. The reason is in the log.
+  - With a made-up `everything.desktop` in the private home, the shortcut is registered as `everything:find`. Hyprland's `hl.dsp.global("everything:find")` opened the search, and closed it the second time.
+  - Hyprland assigns no key itself, so the app still shows the line to write. The line with `exec_cmd` works whether or not the app runs; one with `hl.dsp.global` only while it does.
+  - The key itself wasn't pressed: the typing tool's Super didn't trigger Hyprland's bind, so the dispatcher was called with `hyprctl`.
 - The search window still opens as an ordinary window. Opening it pinned isn't built.
 
 **Staying without windows:** "Keep running when all windows are closed" in the search window, off by default, kept in `open.json`. With it, the main loop waits instead of ending, and "Quit" ends it. Tried: all windows closed, the process stayed, a second start brought up search, Quit ended it. Starting at login isn't built. clipboard.md's setting of the same name should become this one.
 
 **Applications** (`lua/applications/`): `Application` with `start`; `desktop_entries.lua` reads the menu's .desktop files (shared with the games' reader through `programs/desktop_entry.lua`); `starting.lua` runs one through `/bin/sh`, detached, in a systemd scope `app-everything-NAME-N.scope` where the user's systemd can be reached. The source (`everything/application_source.lua`) is the last one, gives nothing for an empty field, reads the list when first asked and keeps a trigram index of it (`finding.by_pieces`).
-- Tried with one made-up entry that creates a file in the trial's own folder: found by name and by keyword, started on Enter; an entry with `Terminal=true` wasn't listed.
+- Tried with one made-up entry that creates files in the trial's own folder: found by name and by keyword, started on Enter; an entry with `Terminal=true` wasn't listed. With `$HOME` and `;` in its quoted arguments, the files got exactly those names, and `%c` became the entry's name.
+- **Who holds what.** `linux/apart.lua` can start any program as the user. Only `linux/system.lua` makes one, and hands it to `applications/on_linux.lua` and nowhere else. `sys.applications(folder_at)` gives the app the list of the menu's entries, each with a `start` of its own: whoever holds an `Application` can start that entry and nothing else, and nobody can pass a command, a path or arguments. What runs is what a `.desktop` file in the menu's folders names (or `systemd-run` with it); `Exec` is split and its field codes are expanded by the specification's rules in `programs/desktop_entry.lua`, each word one argument, and no shell is involved. The search window gets the applications source, and through it only `start` of entries. A second start of `bin/everything` and the key's message start nothing.
+- A started program's standard outputs are `/dev/null` opened for reading, because the C binding opens nothing for writing for a new program (c.md); a program that insists on writing there gets an error.
 - Not tried: the systemd scope (the private session has no user systemd), real applications, many entries.
 - Not built: `DBusActivatable`, the activation token, the entry's `Actions`, entries in subfolders, Windows. "Open with" in the app registers the app with Windows' menus; it doesn't open a thing in another program, so an application isn't offered as another way to open a file yet.
-- `sys.commands(environment)` is new in `linux/system.lua`: until now the program's system module could run no other program. It isn't shut in.
 
-**Known rough edges:** the message window cuts a text of more than two lines, which the hint with the command's path is. An answer's row says "Press Enter to copy" in its note, as there is no place for what Enter does.
+**The message window** is now as high as its text (`everything/notice.lua`), by an estimate of the letters' width, so it can be a line too high.
+
+**The page** was opened once after the change to `start.js`: empty field, "note", "file c", "in:nothing x" and "quit" gave what the app gives, with no error in the console. The offer "New text file" isn't in the page, as before.
+
+**Staying, agreed with `a73b444c073794419`:** Quit always ends the process, and switching the setting off while no window is open ends it too, once the message about it is closed (tried).
+
+**Known rough edges:** an answer's row says "Press Enter to copy" in its note, as there is no place for what Enter does.
+
+### What each of our own sources needs before it can be found
+
+Each has a `finding.Findable`, so asking it is one function. What is missing is the same three things nearly everywhere, and none is built for any of them:
+
+1. **Something to ask**: an account, a folder or a file that the person has set, and code in `start.lua` that makes the library's object from it. Today `start.lua` makes none of these.
+2. **An address** that a window can reach (`begins` in `start.lua` has only the opener for files and folders), with carried types (`*_carried.lua`) so that a page in a browser can reach it too.
+3. **A Way** to show one result when it's picked (`everything/ways/` has data, film, folder, metadata, picture, table, text, unknown).
+
+| Source | Has | Needs |
+|---|---|---|
+| Games (`games/`) | Findable over a library; libraries for Steam, desktop entries and others; `launch` | 1 (which libraries), 2, and what Enter does: start it, which needs no Way |
+| Mail (`mails/`) | Findable per mailbox; carried types | 1 (accounts and their secrets), a Way for a message; asks a server, so `sends` and the person's yes first |
+| Chats (`chats/`) | carried types; no Findable | a Findable, then as mail |
+| Calendars (`calendars/`) | Findable over a period | 1, 2, 3; a period to search in when none is typed |
+| People (`people/`) | Findable per address book | 1, 2, 3 |
+| Tasks (`tasks/`) | Findable per list | 1, 2, 3 |
+| Notes (`notes/`) | a notebook is a Findable | 1 (which folder is a notebook), 2; the text Way can show a note |
+| Feeds (`feeds/`) | Findable per feed | 1, 2, 3; fetching asks a server |
+| Money (`money/`) | Findable per account | 1, 2, 3 |
+| Cards to learn (`learning/`) | a deck is a Findable | 1, 2, 3 |
+| Marks (`marks/`) | a shelf is a Findable | 1, 2; picking one opens the thing it's about |
+| Agent sessions (`agent_sessions/`) | Findable over saved sessions | 2, 3; where they are saved is known |
+| Boards (`boards/`) | no Findable | all of it |
+
+The shortest way to a first one is notes or agent sessions: both are files on this computer, and need no account and no server.
