@@ -62,6 +62,15 @@ function CHECKS.with_a_password(world, own, eq)
 	assert(not world.texts_in_log():find("made up password", 1, true))
 end
 
+-- Nothing here says whose network it is, so nobody is asked for a password that somebody else could get.
+function CHECKS.with_an_account(world, own, eq)
+	local work = reach(world, own, "With accounts")
+	eq(work.protection, "account")
+	local answer = world.ask(work.join)
+	eq(answer.is, "failed")
+	eq(find(world, own, "With accounts").is_known, false)
+end
+
 function CHECKS.without_one(world, own, eq)
 	local heard = {}
 	local running = own.networks.follow({ started = function() end, interrupted = function(why) error(why) end, heard = function(all) heard[#heard + 1] = all end })

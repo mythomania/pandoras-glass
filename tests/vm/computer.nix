@@ -16,7 +16,7 @@ in
   boot.kernelModules = [ "test_power" "mac80211_hwsim" "hci_vhci" "snd-dummy" "snd-aloop" ];
   # Cards that only one program at a time can have.
   boot.extraModprobeConfig = ''
-    options mac80211_hwsim radios=4
+    options mac80211_hwsim radios=5
     options snd-dummy pcm_substreams=1
     options snd-aloop pcm_substreams=1
   '';
@@ -42,7 +42,7 @@ in
   };
 
   networking.networkmanager.enable = true;
-  networking.networkmanager.unmanaged = [ "interface-name:wlan1" "interface-name:wlan2" "interface-name:wlan3" "interface-name:eth*" ];
+  networking.networkmanager.unmanaged = [ "interface-name:wlan1" "interface-name:wlan2" "interface-name:wlan3" "interface-name:wlan4" "interface-name:eth*" ];
   # The module for virtual computers turns it off.
   systemd.services.wpa_supplicant = {
     wantedBy = [ "multi-user.target" ];
@@ -55,7 +55,7 @@ in
     after = [ "systemd-modules-load.service" ];
     serviceConfig = { Type = "dbus"; BusName = "net.connman.iwd"; ExecStart = "${pkgs.iwd}/libexec/iwd --phys phy1"; StateDirectory = "iwd"; };
   };
-  # Two of them: one with a password and one without.
+  # Three of them: with a password, without one, and one for accounts, behind which nobody knows any.
   systemd.services.access-points = {
     after = [ "systemd-modules-load.service" ];
     serviceConfig.ExecStart = "${pkgs.hostapd}/bin/hostapd ${pkgs.writeText "access-points.conf" ''
@@ -74,6 +74,18 @@ in
       hw_mode=g
       channel=6
       ssid=Open to all
+    ''} ${pkgs.writeText "account-point.conf" ''
+      interface=wlan4
+      driver=nl80211
+      hw_mode=g
+      channel=11
+      ssid=With accounts
+      wpa=2
+      wpa_key_mgmt=WPA-EAP
+      rsn_pairwise=CCMP
+      ieee8021x=1
+      auth_server_addr=127.0.0.1
+      auth_server_shared_secret=made up
     ''}";
   };
   services.dnsmasq = {
