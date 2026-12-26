@@ -50,10 +50,12 @@ local function declared(parse, name, read, seen)
 			end
 		end
 	end
-	-- Only those with types in them that are used, and no others. What a type also counts as says nothing about what is in it.
-	local used = source:gsub("%-%-: extends%b()", "")
+	-- Only those whose types are in one that is declared here. What a type also counts as, and what a function of the module takes, says nothing about what is in it.
+	local used = {}
+	for line in source:gmatch("%-%-: ([^\n]*)") do if line:find("^[%w_]+ = ") or line:find("^local [%w_]+ = ") then used[#used + 1] = line end end
+	local all_used = table.concat(used, "\n")
 	for own, other in pairs(others) do
-		if used:find("%-%-:[^\n]*%f[%w_]" .. own .. "%.") then others[own] = declared(parse, other, read, seen) else others[own] = nil end
+		if all_used:find("%f[%w_]" .. own .. "%.") then others[own] = declared(parse, other, read, seen) else others[own] = nil end
 	end
 	return seen[name]
 end
