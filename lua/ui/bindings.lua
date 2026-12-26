@@ -11,6 +11,7 @@
 --   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command took it. press: a key as written, or a word for the pointer
 --   bindings.has(bound, id, scope, press): whether that press is one of that command's
 --   bindings.shown(bound, id) -> how to call the command by a key, for people, or nil
+local texts = require("unicode.texts")
 local controls = require("ui.control")
 
 local M = {}
@@ -96,7 +97,7 @@ function M.shown(bound, id)
 	local key, parts = bound.by_id[id], {}
 	--: is(parts, List(String))
 	if not key then return nil end
-	for part in key:gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or part:upper() end
+	for part in key:gmatch("[^+]+") do parts[#parts + 1] = NAMES[part] or texts.capital(part) end
 	return table.concat(parts, "+")
 end
 --: is_function(M.shown, { Bound, String }, { Optional(String) })

@@ -20,11 +20,9 @@ M.BASE, M.css = styles.BASE, styles.css
 -- first: JSON for them, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
 --: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(styles.Pictures), documents = Optional(Function({ String }, { String })) }
 
-local ESCAPED = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;", ['"'] = "&quot;" }
---: is(ESCAPED, Map(String, String))
-local function escape(text) return (text:gsub("[&<>]", ESCAPED)) end
+local function escape(text) return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
 --: is_function(escape, { String }, { String })
-local function quoted(text) return (text:gsub('[&"]', ESCAPED)) end
+local function quoted(text) return (text:gsub("&", "&amp;"):gsub('"', "&quot;")) end
 --: is_function(quoted, { String }, { String })
 
 local function element(tag, attributes, children)

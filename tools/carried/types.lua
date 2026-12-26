@@ -78,10 +78,14 @@ function M.write(watched, parse, name, read)
 			else put('\t["%s.%s"] = { is = "choice", of = { %s } },', name, own_name, table.concat(all, ", ")) end
 		end
 	end
-	local others = {}
-	for _, other in pairs(needed) do others[#others + 1] = ('require("%s_types")'):format(other) end
+	local others, requires = {}, {}
+	for _, other in pairs(needed) do others[#others + 1] = other end
 	table.sort(others)
-	return ("-- From lua/%s.lua. Made by tools/carried/write.lua: don't change it here.\n"):format((name:gsub("%.", "/"))) .. 'local described = require("web.described")\n\nlocal own = {\n' .. table.concat(out, "\n")
+	for i, other in ipairs(others) do
+		local short = other:match("[^.]*$") .. "_types"
+		others[i], requires[i] = short, ('local %s = require("%s_types")\n'):format(short, other)
+	end
+	return ("-- From lua/%s.lua. Made by tools/carried/write.lua: don't change it here.\n"):format((name:gsub("%.", "/"))) .. 'local described = require("web.described")\n' .. table.concat(requires) .. '\nlocal own = {\n' .. table.concat(out, "\n")
 		.. "\n} --: is(own, described.Types)\n\n" .. ("return described.with(own, { %s })\n"):format(table.concat(others, ", "))
 end
 

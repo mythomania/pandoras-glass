@@ -20,11 +20,24 @@ local M = {}
 -- place -> how high all of it is. css: declarations that mean the same in a page; tests/page_test.lua compares both.
 --: Arrangement = { widths = Function({ Kids, Limits }, { Number, Number }), place = Function({ Room, Kids }, { Number }), css = Function({}, { List(String) }) }
 
+-- A number in a style sheet, with at most four digits after the point.
+function M.number(x)
+	--: is(x, Number)
+	return tostring(math.floor(x * 10000 + 0.5) / 10000)
+end
+--: is_function(M.number, { Number }, { String })
+
+function M.percent(x)
+	--: is(x, Number)
+	return x == 0 and "0" or M.number(x * 100) .. "%"
+end
+--: is_function(M.percent, { Number }, { String })
+
 -- A length in a style sheet.
 function M.rem(x)
 	--: is(x, Number)
 	if x == 0 then return "0" end
-	return (("%.4f"):format(x):gsub("0+$", ""):gsub("%.$", ""):gsub("^0%.", ".")) .. "rem"
+	return (M.number(x):gsub("^(-?)0%.", "%1.")) .. "rem"
 end
 --: is_function(M.rem, { Number }, { String })
 

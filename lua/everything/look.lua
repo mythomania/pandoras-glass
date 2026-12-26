@@ -15,6 +15,7 @@
 --     "letters", "round", "space": how many times as large; "outline": that of the edge around letters, 0: none; "behind": "nothing", "color" or "checkerboard"
 local changes = require("things.changes")
 local json = require("web.json")
+local looks = require("ui.looks")
 local seens = require("everything.seen")
 local values = require("web.values")
 
@@ -69,7 +70,7 @@ local function read_partial(value, where, faults)
 	local function number(one, name, least, most)
 		--: is(one, Optional(Json)); is(name, String); is(least, Number); is(most, Number)
 		if type(one) == "number" and one >= least and one <= most then return one end
-		wrong(("%s: %s must be a number from %g to %g"):format(where, name, least, most))
+		wrong(where .. ": " .. name .. " must be a number from " .. least .. " to " .. most)
 		return nil
 	end
 	--: is_function(number, { Optional(Json), String, Number, Number }, { Optional(Number) })
@@ -86,7 +87,7 @@ local function read_partial(value, where, faults)
 		for key, one in pairs(fields_of(colors, where .. ": colors", faults)) do
 			local digits = type(one) == "string" and one:match("^#(%x%x%x%x%x%x)$")
 			if not COLORS[key] then wrong(("%s: unknown color “%s”"):format(where, key))
-			elseif digits then out.colors[key] = 0xff000000 + (tonumber(digits, 16) or 0)
+			elseif digits then out.colors[key] = looks.of_hex(digits)
 			else wrong(("%s: the color %s must be written like #1d2127"):format(where, key)) end
 		end
 	end
@@ -133,7 +134,7 @@ end
 local function partial_json(one)
 	--: is(one, Partial)
 	local fields, colors = {}, {} --: is(fields, Map(String, Json)); is(colors, Map(String, Json))
-	for name, color in pairs(one.colors) do colors[name] = ("#%06x"):format(color % 2 ^ 24) end
+	for name, color in pairs(one.colors) do colors[name] = looks.hex(color % 2 ^ 24 + 0xff000000) end
 	if next(colors) then fields.colors = object(colors) end
 	local function put(name, all)
 		--: is(name, String); is(all, Map(String, Number))
@@ -161,9 +162,9 @@ local function lines(value, indent)
 	end
 	table.sort(names)
 	if #names == 0 then return "{}" end
-	for i, name in ipairs(names) do
+	for _, name in ipairs(names) do
 		local one = value.fields[name]
-		if one ~= nil then out[i] = json.text(name) .. ": " .. lines(one, indent .. "  ") end
+		if one ~= nil then out[#out + 1] = json.text(name) .. ": " .. lines(one, indent .. "  ") end
 	end
 	if is_flat then return "{ " .. table.concat(out, ", ") .. " }" end
 	return "{\n" .. indent .. "  " .. table.concat(out, ",\n" .. indent .. "  ") .. "\n" .. indent .. "}"
@@ -172,7 +173,8 @@ end
 
 local function write_layers(layers)
 	--: is(layers, Layers)
-	local fields = { as = layers.as } --: is(fields, Map(String, Json))
+	local fields, as = {}, layers.as --: is(fields, Map(String, Json))
+	if as then fields.as = as end
 	local function put(name, one)
 		--: is(name, String); is(one, Partial)
 		local own = partial_json(one)
@@ -352,7 +354,11 @@ function M.new(o)
 			return write(function(layers) layers.as = as end)
 		end
 		--: is_function(set, { Optional(String) }, { Optional(String) })
-		return { back = function() return set(before) end, forth = function() return set(after) end, kept = function(text) return object({ is = "shade", text = text, before = before, after = after }) end }
+		return { back = function() return set(before) end, forth = function() return set(after) end, kept = function(text) 			local fields = { is = "shade", text = text } --: is(fields, Map(String, Json))
+			if before then fields.before = before end
+			if after then fields.after = after end
+			return object(fields)
+		end }
 	end
 	--: is_function(shaded, { Optional(String), Optional(String) }, { Step })
 	local function clearer(type_name, key, by)

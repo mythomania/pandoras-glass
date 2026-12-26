@@ -10,6 +10,7 @@ local following = require("everything.following")
 local json = require("web.json")
 local reaching = require("everything.reach")
 local results = require("results")
+local texts = require("unicode.texts")
 local thing = require("everything.thing")
 local way = require("everything.way")
 
@@ -50,8 +51,8 @@ local function new(o)
 			-- A folder looks like what is in it.
 			return thing.list(reach, o.types, folder.at, function(all)
 				local names = {} --: is(names, List(String))
-				for _, each in ipairs(all or {}) do if each.name:sub(1, 1) ~= "." then names[#names + 1] = each.name end end
-				table.sort(names, function(a, b) return a:lower() < b:lower() end)
+				for _, each in ipairs(all or {}) do if not texts.starts(each.name, ".") then names[#names + 1] = each.name end end
+				table.sort(names, function(a, b) return texts.fold(a) < texts.fold(b) end)
 				told({ picture = nil, text = table.concat(names, "\n", 1, math.min(#names, NAMES)), way = "folder" })
 				done()
 			end)
@@ -74,21 +75,22 @@ local function new(o)
 		reach.call(file_at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)
 			local begins = got.is == "done" and got.value.value or nil
 			if type(begins) ~= "string" then return done() end
-			local function ask(i)
-				--: is(i, Number)
-				local own = o.ways[i]
+			local last = 0
+			local function ask()
+				last = last + 1
+				local own = o.ways[last]
 				if not own then return done() end
 				local small = own.small
-				if not small or not thing.part(o.types, one, own.shows) then return ask(i + 1) end
+				if not small or not thing.part(o.types, one, own.shows) then return ask() end
 				small(begins, read, o.side(), function(found)
-					if not found then return ask(i + 1) end
+					if not found then return ask() end
 					found.way = own.id
 					told(found)
 					done()
 				end)
 			end
-			--: is_function(ask, { Number }, {})
-			ask(1)
+			--: is_function(ask, {}, {})
+			ask()
 		end)
 	end
 	-- Another content is another look.
@@ -99,7 +101,10 @@ local function new(o)
 		local told_by = thing.told_by(one)
 		if told_by then return one.at .. " " .. told_by end
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
-		return one.at .. " " .. (type(changed) == "number" and tostring(changed) or "") .. " " .. (type(size) == "number" and tostring(size) or "")
+		local key = one.at --: is(key, String)
+		if type(changed) == "number" then key = key .. " " .. changed end
+		if type(size) == "number" then key = key .. " " .. size .. " B" end
+		return key
 	end
 	--: is_function(key_of, { thing.Thing }, { Optional(String) })
 	local function small_of(one)
