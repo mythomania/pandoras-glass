@@ -17,6 +17,7 @@
 --   markdown.blocks_typed(text), markdown.typed(text, own) -> it as paragraphs, and as a text in Markdown. markdown.appended(content, text)
 --   markdown.tasks(document, reading, content) -> each item with a box: { block, is_done, from_source, to_source, text: of its line, without the box }
 local documents = require("documents.document")
+local hash = require("web.hash")
 local keepings = require("notes.keeping")
 local markdown = require("documents.markdown")
 local property = require("finding.property")
@@ -367,5 +368,28 @@ function M.block_names(content, document, reading)
 	return names
 end
 --: is_function(M.block_names, { String, documents.Document, source.Reading }, { Map(String, documents.Block) })
+
+-- The name that a link has for a block, and the content in which it has it.
+function M.name_block(content, read_, block)
+	--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
+	local names_there = M.block_names(content, read_.document, read_.reading)
+	for name, one in pairs(names_there) do if one == block then return name, content, nil end end
+	local at = read_.reading.blocks_at[block]
+	local own = documents.text_block(block)
+	local place = own and read_.reading.texts[own]
+	local last = place and place.pieces[#place.pieces]
+	if not at then return nil, nil, "nothing can lead to this" end
+	local name = hash.hex(hash.sha1(content .. at.from_source)):sub(1, 6)
+	while names_there[name] do name = hash.hex(hash.sha1(name)):sub(1, 6) end
+	if (block.is == "paragraph" or block.is == "heading") and last then
+		local _, ends = M.line(content, last.to_source)
+		local stop = ends
+		while stop > last.to_source and content:sub(stop, stop):find("[ \t]") do stop = stop - 1 end
+		return name, content:sub(1, stop) .. " ^" .. name .. content:sub(ends + 1), nil
+	end
+	local break_ = content:find("\r\n", 1, true) and "\r\n" or "\n"
+	return name, content:sub(1, at.to_source) .. break_ .. break_ .. at.before .. "^" .. name .. content:sub(at.to_source + 1), nil
+end
+--: is_function(M.name_block, { String, keepings.Read, documents.Block }, { Optional(String), Optional(String), Optional(String) })
 
 return M

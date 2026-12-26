@@ -11,11 +11,11 @@
 -- Tasks: those of the community plugin Tasks, which is what most people have for dates: "📅 2026-12-26", "✅ 2026-12-26", "⏫". Without a date it's a usual box.
 -- What Obsidian has and this doesn't know, and leaves: Dataview, Templater and what other plugins read, Bases, boxes with other signs than " " and "x".
 local days = require("times.days")
+local boxes = require("notes.boxes")
 local day_names = require("notes.day_names")
 local documents = require("documents.document")
 local folders = require("folders.folder")
 local front = require("notes.front")
-local hash = require("web.hash")
 local json = require("web.json")
 local keepings = require("notes.keeping")
 local in_folder = require("notes.in_folder")
@@ -79,7 +79,7 @@ function M.take_tag(text, at)
 	if not name:find("[^%d]") then return nil, nil end
 	return name, at + #name
 end
---: is_function(M.take_tag, { String, Number }, { Optional(String), Optional(Number) })
+--: is(M.take_tag, boxes.Take)
 
 local OWN = { around = noted.around, guard = function(text)
 	local said = (" " .. text):gsub("([%s(])#(%S)", "%1\\#%2"):gsub("==", "\\=\\="):gsub("%%%%", "\\%%\\%%"):gsub("%^([%w%-]+)$", "\\^%1"):gsub("%^([%w%-]+\n)", "\\^%1")
@@ -102,67 +102,10 @@ local function same_heading(a, b)
 	return folded(compared(a)) == folded(compared(b))
 end
 
-local DATES = { { "due", "📅" }, { "due", "📆" }, { "due", "🗓️" }, { "due", "🗓" }, { "done", "✅" }, { "scheduled", "⏳" }, { "starts", "🛫" }, { "made", "➕" }, { "given up", "❌" } }
-local PRIORITIES = { { "high", "🔺" }, { "high", "⏫" }, { "normal", "🔼" }, { "low", "🔽" }, { "low", "⏬" } }
-local AGAIN = "🔁"
-local DATE = "%s*(%d%d%d%d)%-(%d%d)%-(%d%d)"
-
-local function day_of(year, month, day)
-	local own = { year = tonumber(year or "") or 0, month = tonumber(month or "") or 0, day = tonumber(day or "") or 0 } --: is(own, days.Day)
-	return days.is_real(own) and own or nil
-end
---: is_function(day_of, { Optional(String), Optional(String), Optional(String) }, { Optional(days.Day) })
 local function date_written(day)
 	--: is(day, days.Day)
 	return ("%04d-%02d-%02d"):format(day.year, day.month, day.day)
 end
--- The date behind such a sign, and the text without both.
-local function take_date(text, name)
-	--: is(text, String); is(name, String)
-	local found = nil
-	--: is(found, Optional(days.Day))
-	for _, one in ipairs(DATES) do
-		if one[1] == name then
-			text = text:gsub("%s*" .. (one[2] or "") .. "\239?\184?\143?" .. DATE, function(year, month, day)
-				found = found or day_of(tostring(year), tostring(month), tostring(day))
-				return ""
-			end)
-		end
-	end
-	return found, text
-end
---: is_function(take_date, { String, String }, { Optional(days.Day), String })
-
-local function raw_task(box)
-	--: is(box, noted.Box)
-	local due, rest = take_date(box.text, "due")
-	local done, again = nil, rest:find(AGAIN, 1, true) ~= nil
-	--: is(done, Optional(days.Day))
-	done, rest = take_date(rest, "done")
-	for _, one in ipairs(DATES) do local _, without = take_date(rest, one[1] or "") rest = without end
-	local priority = nil
-	--: is(priority, Optional(tasks.Priority))
-	for _, one in ipairs(PRIORITIES) do
-		local from, to = rest:find("%s*" .. (one[2] or "") .. "\239?\184?\143?")
-		if from and to then
-			local name = one[1]
-			priority = name == "high" and "high" or name == "normal" and "normal" or "low"
-			rest = rest:sub(1, from - 1) .. rest:sub(to + 1)
-		end
-	end
-	rest = rest:gsub("%s*" .. AGAIN .. "[^\128-\255]*", ""):gsub("%s+%^[%w%-]+%s*$", "")
-	local labels = {}
-	--: is(labels, List(String))
-	rest = (" " .. rest):gsub("(%s)#(%S+)", function(gap, name)
-		local taken, ends = M.take_tag(tostring(name), 1)
-		if not taken or not ends then return nil end
-		labels[#labels + 1] = taken
-		return tostring(name):sub(ends) == "" and "" or gap .. tostring(name):sub(ends)
-	end)
-	return { block = box.block, title = noted.said(rest:gsub("%s+", " "):match("^ ?(.-) ?$") or "", PARTS), due = due and { is = "day", day = due } or nil, priority = priority, labels = labels, is_done = box.is_done,
-		done_at_unix_seconds = done and days.number(done) * 86400 or nil, comes_back = again, can_finish = not again, from_source = box.from_source, to_source = box.to_source }
-end
---: is_function(raw_task, { noted.Box }, { keepings.RawTask })
 
 function M.notation(options)
 	--: is(options, Options)
@@ -190,7 +133,7 @@ function M.notation(options)
 		local folder, all = paths.folder(key), {}
 		--: is(all, List(keepings.RawTask))
 		if folder ~= "" then properties[#properties + 1] = { is = "text", name = "folder", text = folder } end
-		for i, box in ipairs(noted.tasks(document, reading, content)) do all[i] = raw_task(box) end
+		for i, box in ipairs(noted.tasks(document, reading, content)) do all[i] = boxes.read(box, PARTS, M.take_tag) end
 		local links = noted.links(document, reading)
 		for _, one in ipairs(front.links(content)) do
 			links[#links + 1] = { block = nil, from_byte = 0, to_byte = 0, property_name = one.name, is_embedded = false, address = one.address, from_source = one.from_source, to_source = one.to_source }
@@ -376,23 +319,8 @@ function M.notation(options)
 			end
 			return nil, nil, "there is another heading called the same before it"
 		end
-		local names_there = noted.block_names(content, read_.document, read_.reading)
-		for name, one in pairs(names_there) do if one == block then return "^" .. name, content, nil end end
-		local at = read_.reading.blocks_at[block]
-		local own = documents.text_block(block)
-		local place = own and read_.reading.texts[own]
-		local last = place and place.pieces[#place.pieces]
-		if not at then return nil, nil, "nothing can lead to this" end
-		local name = hash.hex(hash.sha1(content .. at.from_source)):sub(1, 6)
-		while names_there[name] do name = hash.hex(hash.sha1(name)):sub(1, 6) end
-		if block.is == "paragraph" and last then
-			local _, ends = noted.line(content, last.to_source)
-			local stop = ends
-			while stop > last.to_source and content:sub(stop, stop):find("[ \t]") do stop = stop - 1 end
-			return "^" .. name, content:sub(1, stop) .. " ^" .. name .. content:sub(ends + 1), nil
-		end
-		local break_ = content:find("\r\n", 1, true) and "\r\n" or "\n"
-		return "^" .. name, content:sub(1, at.to_source) .. break_ .. break_ .. at.before .. "^" .. name .. content:sub(at.to_source + 1), nil
+		local name, said, why = noted.name_block(content, read_, block)
+		return name and "^" .. name, said, why
 	end
 	--: is_function(name_part, { String, keepings.Read, documents.Block }, { Optional(String), Optional(String), Optional(String) })
 
@@ -511,64 +439,7 @@ function M.notation(options)
 		local placed, why = add(index, { title = nil, day = today, text = "", properties = {} })
 		if not placed then return nil, why end
 		return { key = placed.key, content = noted.appended(placed.content, written) }, nil
-	end, has_days = names ~= nil, say = function() return nil, "nothing can be said about a part of a note in Obsidian" end, do_task = function(content, task, doing)
-		local line = content:sub(task.from_source + 1, task.to_source)
-		local before, text = line:match("^(.-%[)[ xX]%][ \t]+(.*)$")
-		if not before or not text then return nil, "this isn't a task" end
-		local box, uses_dates = task.is_done and "x" or " ", text:find("📅", 1, true) ~= nil or text:find("➕", 1, true) ~= nil or text:find("⏳", 1, true) ~= nil or text:find("🛫", 1, true) ~= nil
-		local name = text:match("%s+%^[%w%-]+%s*$") or ""
-		text = text:sub(1, #text - #name)
-		local function finished(new) return content:sub(1, task.from_source) .. new .. content:sub(task.to_source + 1) end
-		if doing.is == "remove" then
-			local from, to = task.from_source, task.to_source + #(content:match("^\r?\n", task.to_source + 1) or "")
-			return content:sub(1, from) .. content:sub(to + 1), nil
-		elseif doing.is == "finish" then
-			if not task.is_done then
-				box = "x"
-				if uses_dates then text = text .. " ✅ " .. date_written((clock.at(clock.now()))) end
-			end
-		elseif doing.is == "reopen" then
-			box = " "
-			local _, without = take_date(text, "done")
-			text = without
-		else
-			local changes = doing.changes
-			local title, notes, due, priority, labels = changes.title, changes.notes, changes.due, changes.priority, changes.labels
-			if notes and notes ~= "" then return nil, "a task in Obsidian has no notes of its own" end
-			if due and due.is == "time" then return nil, "a task in Obsidian is due on a day, not at a time" end
-			-- What stands behind the text, in its order.
-			local signs = {}
-			--: is(signs, List(String))
-			for _, one in ipairs(DATES) do signs[#signs + 1] = one[2] end
-			for _, one in ipairs(PRIORITIES) do signs[#signs + 1] = one[2] end
-			signs[#signs + 1] = AGAIN
-			local at = #text + 1
-			for _, sign in ipairs(signs) do at = math.min(at, text:find("%s*" .. sign) or at) end
-			local head, tail = text:sub(1, at - 1), text:sub(at)
-			if labels then
-				for _, one in ipairs(labels) do
-					local tag, ends = M.take_tag(one, 1)
-					if not tag or ends ~= #one + 1 then return nil, ("%q can't be a tag in Obsidian"):format(one) end
-				end
-			end
-			if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task is one line with a text" end
-			if title or labels then
-				head = title and noted.typed(title, OWN) or noted.typed(task.title, OWN)
-				for _, one in ipairs(labels or task.labels) do head = head .. " #" .. one end
-			end
-			if priority or changes.is_without_priority then
-				for _, one in ipairs(PRIORITIES) do tail = tail:gsub("%s*" .. (one[2] or "") .. "\239?\184?\143?", "") end
-				if priority then tail = " " .. (priority == "high" and "⏫" or priority == "normal" and "🔼" or "🔽") .. tail end
-			end
-			if due or changes.is_without_due then
-				local _, without = take_date(tail, "due")
-				tail = without
-				if due and due.is == "day" then tail = tail .. " 📅 " .. date_written(due.day) end
-			end
-			text = head .. tail
-		end
-		return finished(before .. box .. "] " .. text .. name), nil
-	end } --: is(own, keepings.Notation)
+	end, has_days = names ~= nil, say = function() return nil, "nothing can be said about a part of a note in Obsidian" end, do_task = function(content, task, doing) return boxes.changed(content, task, doing, OWN, M.take_tag, clock) end } --: is(own, keepings.Notation)
 	return own
 end
 --: is_function(M.notation, { Options }, { keepings.Notation })
