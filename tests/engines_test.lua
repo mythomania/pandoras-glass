@@ -96,7 +96,8 @@ local function hostile(at, base)
 <p><a href="~link" ping="~ping">here</a> <a href="~blank" target=_blank>there</a></p><form action="~form"><button>send</button></form><form action="~post" method=post><button>post</button></form>
 <script>document.title='ran';fetch('~fetch');fetch('~fetch-post',{method:'POST',body:'x'});new Image().src='~new-image';navigator.sendBeacon('~beacon','x')
 try{new WebSocket('ws'+'~websocket'.slice(4))}catch{};try{new EventSource('~events')}catch{};try{window.open('~popup')}catch{};try{new Worker(URL.createObjectURL(new Blob(["fetch('~worker')"])))}catch{}
-try{const p=new RTCPeerConnection({iceServers:[{urls:'stun:'+'~stun'.slice(7).split('/')[0]}]});p.createDataChannel('x');p.createOffer().then(o=>p.setLocalDescription(o))}catch{}</script></body></html>]])
+function call(Peer){const where='~turn'.slice(7).split('/')[0];const p=new Peer({iceServers:[{urls:'stun:'+where},{urls:'turn:'+where+'?transport=tcp',username:'a',credential:'b'}]});p.createDataChannel('x');p.createOffer().then(o=>p.setLocalDescription(o))}
+try{call(RTCPeerConnection)}catch{};try{const f=document.createElement('iframe');document.body.append(f);call(f.contentWindow.RTCPeerConnection)}catch{}</script></body></html>]])
 		:gsub("%%BASE%%", base or ""):gsub("~([%w%-]+)", at)
 end
 
