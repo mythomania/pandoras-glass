@@ -1,0 +1,11 @@
+-- The programs that a desktop has in its menu, and starting one. For what this program has no way of its own for: it comes after everything else (docs/launcher.md).
+--
+--   Applications: list(told): all that are to be shown. A loss for each that can't be read or run
+--   Application: key: by which it's the same one next time. name. about: what it is, such as "Web Browser", or "". words: more that it's found by
+--     start(told): done once the system has taken it. Whether it came up, nobody says: it runs apart from this program, and goes on when this one ends
+local results = require("results")
+
+--: Application = { key = results.Key(String), name = String, about = String, words = List(String), start = Function({ results.Told(results.Nothing) }, { results.Running }) }
+--: Applications = { list = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Application))) }, { results.Running })) }
+
+return {}
