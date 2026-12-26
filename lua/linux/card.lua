@@ -15,6 +15,13 @@
 --     descriptor of the memory that the pixels asked for go to, or nil. done(true)
 --     is called once they are there, in a later poll, or done(false) if they
 --     never will be
+--   prefer(major, minor): the card with this file in /dev/dri is taken if there's one, once a process is started
+--   shares(major, minor): whether pictures can be handed to whoever draws on the card with this file; nil: to
+--     whoever doesn't say with which
+--   export(id, w, h, modifiers, done): makes a picture that others can show, for writer():copy. modifiers: { high, low } of
+--     each way in which it may lie in memory. Orders may use it from now on; if it can't be made, the process is lost.
+--     done(export) is called before those of these orders: an Export, or nil if there'll be none
+--   gone(id): that picture isn't needed any more
 --   close()
 local drivers = require("gpu.drivers")
 local libc = require("c.libc")
@@ -28,6 +35,10 @@ local values = require("apart.values")
 
 --: local Value = values.Value
 --: Done = Function({ Boolean }, {})
+-- One picture that others can show. fd: a dma-buf, which whoever gets it closes. offset, pitch: in bytes. most_w, most_h: how large one like it can be
+--: Modifier = { high = Number, low = Number }
+--: Export = { fd = libc.Descriptor, offset = Number, pitch = Number, modifier = Modifier, most_w = Number, most_h = Number }
+--: Exported = Function({ Optional(Export) }, {})
 --: Options = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = sockets.M, now_ms = Function({}, { Number }),
 --:     log = Function({ String }, {}), files = linux_files.M, getenv = Function({ String }, { Optional(String) }), kept_in = Function({}, { Optional(String) }), is_software = Boolean }
 
@@ -102,7 +113,8 @@ function Card:start()
 	end
 	local threads = opts.getenv("LP_NUM_THREADS")
 	if threads then environment.LP_NUM_THREADS = threads end
-	local settings = { driver = driver, is_software = opts.is_software, environment = { kind = "fields", fields = environment }, limits = self:limits(driver, kept_in) }
+	local wanted = self.wanted
+	local settings = { major = wanted and wanted[1] or -1, minor = wanted and wanted[2] or -1, driver = driver, is_software = opts.is_software, environment = { kind = "fields", fields = environment }, limits = self:limits(driver, kept_in) }
 	--: is(settings, Map(String, Value))
 	self:say("start", 0, { { kind = "fields", fields = settings } }, nil)
 	return nil
@@ -120,10 +132,12 @@ end
 -- Ends it. Who waits for a picture draws it otherwise. is_missing: it never worked.
 function Card:lose(why, is_missing)
 	--: is(why, String); is(is_missing, Boolean)
-	local opts, connection, waiting = self.opts, self.connection, self.waiting
+	local opts, connection, waiting, exports = self.opts, self.connection, self.waiting, self.exports
 	if not connection then return end
 	connection:close()
-	self.connection, self.fd, self.own, self.waiting = nil, nil, nil, {}
+	self.connection, self.fd, self.own, self.waiting, self.exports, self.nodes = nil, nil, nil, {}, {}, nil
+	for _, fd in ipairs(self.fds) do opts.c.close(fd) end
+	self.fds = {}
 	opts.socket.wake(self.on_late, nil)
 	opts.c.kill(self.pid, opts.c.SIGKILL)
 	self.programs.reap(self.pid, nil, function() end)
@@ -135,7 +149,36 @@ function Card:lose(why, is_missing)
 		self.again_at = self.tries < TRIES and opts.now_ms() + AGAIN_MS * 4 ^ (self.tries - 1) or math.huge
 	end
 	opts.log("the graphics card: " .. why)
+	for _, done in pairs(exports) do done(nil) end
 	for _, done in ipairs(waiting) do done(false) end
+end
+
+local function fields_of(message)
+	--: is(message, values.Message)
+	local first = message.values[1]
+	if type(first) == "table" and first.kind == "fields" then return first.fields end
+	return {}
+end
+--: is_function(fields_of, { values.Message }, { Map(String, Value) })
+local function number(value)
+	--: is(value, Optional(Value))
+	return type(value) == "number" and value or 0
+end
+
+-- What it says of the files in /dev/dri that stand for its card, or nil if it can't give pictures to others.
+local function nodes_of(fields)
+	--: is(fields, Map(String, Value))
+	local nodes, list = {}, fields.nodes
+	--: is(nodes, List(List(Number)))
+	if fields.shares ~= true then return nil end
+	if type(list) == "table" and list.kind == "items" then
+		for index, node in ipairs(list.items) do
+			if type(node) == "table" and node.kind == "items" then nodes[index] = { number(node.items[1]), number(node.items[2]) } else return nil end
+		end
+	else
+		return nil
+	end
+	return nodes
 end
 
 function Card:receive()
@@ -143,11 +186,19 @@ function Card:receive()
 	if not connection then return end
 	local got = connection:recv(ROOM, 0)
 	if not got then return self:lose("its process ended", false) end
+	for _, fd in ipairs(got.fds) do self.fds[#self.fds + 1] = fd end
 	if got.data == "" then return end
 	local messages = self.read(got.data) or {}
 	for _, message in ipairs(messages) do
 		if message.word == "ready" then
-			self.own = on_card.new(self.opts.memory)
+			self.own, self.nodes = on_card.new(self.opts.memory), nodes_of(fields_of(message))
+		elseif message.word == "exported" then
+			local fd, done, about = table.remove(self.fds, 1), self.exports[message.id], fields_of(message)
+			self.exports[message.id] = nil
+			if fd and done then
+				done({ fd = fd, offset = number(about.offset), pitch = number(about.pitch), modifier = { high = number(about.high), low = number(about.low) },
+					most_w = number(about.most_w), most_h = number(about.most_h) })
+			end
 		elseif message.word == "cannot" then
 			return self:lose(message.name, self.own == nil)
 		elseif message.word == "done" then
@@ -170,6 +221,43 @@ function Card:writer()
 	return self.own
 end
 --: is_function(Card.writer, { Card }, { Optional(on_card.Cards) })
+
+function Card:prefer(major, minor)
+	--: is(major, Number); is(minor, Number)
+	self.wanted = { major, minor }
+end
+
+function Card:shares(major, minor)
+	--: is(major, Optional(Number)); is(minor, Optional(Number))
+	local nodes = self.nodes
+	if not self.own or not nodes then return false end
+	if not major then return true end
+	for _, node in ipairs(nodes) do
+		if node[1] == major and node[2] == minor then return true end
+	end
+	return false
+end
+
+function Card:export(id, w, h, modifiers, done)
+	--: is(id, Number); is(w, Number); is(h, Number)
+	--: is(modifiers, List(Modifier))
+	--: is(done, Exported)
+	if not self.own then return done(nil) end
+	local halves = {}
+	--: is(halves, List(Value))
+	for _, one in ipairs(modifiers) do
+		halves[#halves + 1] = one.high
+		halves[#halves + 1] = one.low
+	end
+	local asked = { w = w, h = h, modifiers = { kind = "items", items = halves } }
+	--: is(asked, Map(String, Value))
+	self.exports[id] = done
+	self:say("export", id, { { kind = "fields", fields = asked } }, nil)
+end
+function Card:gone(id)
+	--: is(id, Number)
+	if self.own then self:say("gone", id, {}, nil) end
+end
 
 function Card:new_id()
 	for id = 1, on_card.FIRST - 1 do
@@ -218,7 +306,7 @@ function Card:close()
 	self.is_closed = true
 	local connection = self.connection
 	if not connection then return end
-	self.waiting = {}
+	self.waiting, self.exports = {}, {}
 	self.opts.log = function() end
 	self:lose("", false)
 end
@@ -234,8 +322,9 @@ function M.new(opts)
 	local programs = processes({ c = opts.c, memory = opts.memory, architecture = opts.architecture, root = opts.root, socket = opts.socket, now_ms = opts.now_ms })
 	-- which: of the drivers is tried. waiting: who waits for a picture, in the order in which they were sent
 	local self = setmetatable({ opts = opts, found = found, programs = programs, drivers = found.list(), which = 1, pid = 0, fd = nil, connection = nil, read = values.reader(),
-		own = nil, waiting = {}, ids = {}, last = 0, tries = 0, again_at = 0, is_closed = false, on_ready = function() end, on_late = function() end }, Card)
+		own = nil, wanted = nil, nodes = nil, fds = {}, exports = {}, waiting = {}, ids = {}, last = 0, tries = 0, again_at = 0, is_closed = false, on_ready = function() end, on_late = function() end }, Card)
 	--: is(self.fd, Optional(libc.Descriptor)); is(self.connection, Optional(sockets.Socket)); is(self.own, Optional(on_card.Cards))
+	--: is(self.wanted, Optional(List(Number))); is(self.nodes, Optional(List(List(Number)))); is(self.fds, List(libc.Descriptor)); is(self.exports, Map(Number, Exported))
 	--: is(self.waiting, List(Done)); is(self.ids, Set(Number)); is(self.drivers, List(String))
 	self.on_ready = function() self:receive() end
 	self.on_late = function() self:lose("it gives no answer", false) end

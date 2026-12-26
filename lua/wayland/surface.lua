@@ -8,14 +8,14 @@
 --       (wayland.connection), compositor, compositor_version, shm (bound globals),
 --       fractional, viewporter (theirs, or nil if either is missing), outputs (by
 --       id), memory (bind.memory), shared_memory(size) (as wayland.buffers takes it),
---       glyphs (text.glyphs), card (linux.card, or nil) }
+--       glyphs (text.glyphs), card (linux.card, or nil), dmabuf (wayland.dmabuf, or nil) }
 --   surface.id: its wl_surface; w, h: device pixels; logical_w, logical_h; scale
 --   surface.shown_w, shown_h: the logical size of the frame presented last, or
 --     nil before the first
 --   surface.last_on: the output that it came to last, also if it's gone by now; nil if it never was on one
 --   surface:adopt(handler): handler(what) is told "scale", "resize", "frame"
 --     when ready() may have become true, and "showing" and "shown" right before
---     and after a new picture is committed
+--     and after a new picture is committed; "moved" when it came to a screen or left one, as with a change of workspace
 --   surface:resize(w, h), surface:resized(), surface:update_scale()
 --   surface:ready(), surface:show(list, changed): as the window's
 --   surface:commit(), surface:close()
@@ -25,6 +25,7 @@ local buffers = require("wayland.buffers")
 local cards = require("linux.card")
 local connection = require("wayland.connection")
 local descriptors = require("linux.descriptors")
+local dmabufs = require("wayland.dmabuf")
 local images = require("text.glyphs")
 local lists = require("draw.list")
 local memory = require("bind.memory")
@@ -37,7 +38,7 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 --: extends(connection.Connection, buffers.Connection)
 
 --: Output = { global = wire.Global, id = Number, version = Number, scale = Number, name = Optional(String), extent = Optional({ w = Number, h = Number }) }
---: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), glyphs = images.M, card = Optional(cards.Card) }
+--: Shared = { conn = connection.Connection, compositor = Number, compositor_version = Number, shm = Number, fractional = Optional(Number), viewporter = Optional(Number), outputs = Map(Number, Output), memory = memory.Memory, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), glyphs = images.M, card = Optional(cards.Card), dmabuf = Optional(dmabufs.Dmabuf) }
 
 -- Who hears of its frames. starved: whether ready() was false for want of a
 -- buffer.
@@ -60,8 +61,10 @@ function Surface:event(opcode, m)
 	if opcode == 0 then
 		local id = read_u32(m, 0)
 		self.entered[id], self.last_on = true, self.shared.outputs[id]
+		self.frames.handler("moved")
 	elseif opcode == 1 then
 		self.entered[read_u32(m, 0)] = nil
+		self.frames.handler("moved")
 	elseif opcode == 2 then
 		self.preferred_scale = read_i32(m, 0)
 	end
@@ -200,7 +203,7 @@ return function(shared, w, h, scale, translucent)
 	end
 	local frames = { handler = nobody, starved = false }
 	--: is(frames, Frames)
-	local pool = buffers(conn, shared.shm, shared.memory, shared.shared_memory, shared.glyphs, shared.card, translucent, function()
+	local pool = buffers(conn, shared.shm, shared.memory, shared.shared_memory, shared.glyphs, shared.card, shared.dmabuf, translucent, function()
 		if frames.starved then
 			frames.starved = false
 			frames.handler("frame")

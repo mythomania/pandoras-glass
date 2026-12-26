@@ -1,0 +1,117 @@
+-- The desktops that a program can ask about its windows beside Wayland, and how to reach them.
+--
+--   desktops({ c, memory, socket, getenv, files, is_alive, log }) -> Desktops
+--     hyprland(again) -> wayland.hyprland, or nil. again: the compositor has been restarted
+--     other() -> another one, by wayland.placing, or nil
+local connections = require("linux.connections")
+local path = require("path")
+local hyprland = require("wayland.hyprland")
+local libc = require("c.libc")
+local memories = require("bind.memory")
+local placing = require("wayland.placing")
+local sockets = require("linux.sockets")
+local streams = require("net.streams")
+local sway = require("wayland.sway")
+local wire = require("wayland.wire")
+
+--: extends(connections.Connection, streams.Stream)
+--: Files = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }) }
+--: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), log = Function({ String }, {}) }
+--: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }) }
+
+-- What is read of an answer at most.
+local MOST = 4 * 1024 * 1024
+-- See sway-ipc(7).
+local SWAY_MAGIC, SWAY_HEADER = "i3-ipc", 14
+
+local function desktops(o)
+	--: is(o, Options)
+	local c, socket, env = o.c, o.socket, o.getenv
+	local connect_stream = connections(c, o.memory, socket)
+
+	local function connect(at)
+		--: is(at, String)
+		local own = socket.connect(at, false)
+		local fd = own and own.fd
+		if not fd then return nil end
+		c.fcntl_F_SETFL(fd, c.O_NONBLOCK)
+		return connect_stream(fd)
+	end
+	--: is_function(connect, { String }, { Optional(streams.Stream) })
+
+	-- The signature of the running Hyprland that WAYLAND_DISPLAY belongs to, or nil. Its hyprland.lock holds its process id and the name of its Wayland socket (Compositor.cpp, createLockFile).
+	local runtime_directory = env("XDG_RUNTIME_DIR")
+	local function find_hyprland()
+		local display = env("WAYLAND_DISPLAY")
+		if not runtime_directory or not display then return nil end
+		local newest, found = -1, nil --: is(found, Optional(String))
+		for _, one in ipairs(o.files.list(runtime_directory .. "/hypr") or {}) do
+			local pid, name = (o.files.read_file(runtime_directory .. "/hypr/" .. one.name .. "/hyprland.lock") or ""):match("^(%d+)\n([^\n]+)")
+			-- {commit}_{when it started, in s}_{random}. A crash leaves the file behind, and its process id may be taken again.
+			local number, started = tonumber(pid), tonumber((one.name:match("_(%d+)_%d+$"))) or 0
+			if number and name == display:match("[^/]*$") and o.is_alive(number) and started > newest then newest, found = started, one.name end
+		end
+		return found
+	end
+	--: is_function(find_hyprland, {}, { Optional(String) })
+
+	-- Hyprland's own socket: one question each, and its answer until it closes.
+	local signature = env("HYPRLAND_INSTANCE_SIGNATURE") --: is(signature, Optional(String))
+	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, ask = function(text, told)
+		--: is(text, String); is(told, Function({ Optional(String) }, {}))
+		local stream = signature and connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock")
+		if not stream then return told(nil) end
+		local pieces, size = {}, 0 --: is(pieces, List(String))
+		-- At once and not when the stream is next served: Hyprland takes the connection and then does nothing else until it has the question or 5 s are over (0.49).
+		if stream:write(text) ~= #text then
+			stream:close()
+			return told(nil)
+		end
+		streams.link(stream, { got = function(data)
+			size = size + #data
+			if size < MOST then pieces[#pieces + 1] = data end
+		end, ended = function() told(size < MOST and size > 0 and table.concat(pieces) or nil) end })
+	end }) or nil
+
+	-- One connection for each message. The header: SWAY_MAGIC, then the length and the type, 32 bits each.
+	local sway_at = env("SWAYSOCK") --: is(sway_at, Optional(String))
+	local other = sway_at and sway.new({ pid = c.getpid(), log = o.log, ask = function(kind, text, told)
+		--: is(kind, Number); is(text, String); is(told, Function({ Optional(String) }, {}))
+		local stream = connect(sway_at)
+		if not stream then return told(nil) end
+		local message = SWAY_MAGIC .. wire.u32(#text) .. wire.u32(kind) .. text
+		if stream:write(message) ~= #message then
+			stream:close()
+			return told(nil)
+		end
+		local pieces, size, length, link = {}, 0, nil, nil --: is(pieces, List(String)); is(length, Optional(Number)); is(link, Optional(streams.Link))
+		local function done(answer)
+			--: is(answer, Optional(String))
+			local own = link
+			if own then own:close() end
+			told(answer)
+		end
+		--: is_function(done, { Optional(String) }, {})
+		link = streams.link(stream, { got = function(data)
+			pieces[#pieces + 1] = data
+			size = size + #data
+			if not length and size >= SWAY_HEADER then
+				local all = table.concat(pieces)
+				pieces, length = { all }, wire.read_u32(all, #SWAY_MAGIC)
+			end
+			local all = length
+			if not all then return end
+			if all > MOST then return done(nil) end
+			if size >= SWAY_HEADER + all then done(table.concat(pieces):sub(SWAY_HEADER + 1, SWAY_HEADER + all)) end
+		end, ended = function() told(nil) end })
+	end }) or nil
+
+	return { hyprland = function(again)
+		-- The environment still names the instance from before. A new one has its lock file before it answers on Wayland.
+		if again or not signature then signature = find_hyprland() end
+		return signature and desktop or nil
+	end, other = function() return other end }
+end
+--: is_function(desktops, { Options }, { Desktops })
+
+return desktops

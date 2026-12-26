@@ -1,10 +1,10 @@
--- Reading what is packed, for impls: content that only comes from its beginning on, as if any part could be read.
+-- Random access to compressed content that can only be read sequentially.
 --
---   Stream: read(told): what comes next, as much as is handy; "" at the end, and only there. The next once this was told. close(): nobody reads on
---   unpacked.reader(tools, start, size, name) -> read_part of a File. start() -> a new Stream from the beginning. size: how much has to come out, or nil if nobody knows.
---     Reading on, or skipping some, goes on with the same Stream. Going back starts a new one. One read_part waits for the other
---   unpacked.inflating(tools, file, from_byte, count_bytes, head, tail) -> a Stream: what lua/inflate.lua makes of this part of the file, with `head` before and `tail` behind it
---   unpacked.slowly(tools, steps, text, take, next_): take(slice) for each slice, with others having their turn in between; take returns why it can't go on, or nil. Then next_(that)
+--   Stream: read(told): the next part, of any size; "" only at the end. One call at a time. close(): stops reading
+--   unpacked.reader(tools, start, size, name) -> read_part of a File. start() -> a new Stream from the beginning. size: the expected size, or nil if unknown.
+--     Reading or skipping forward continues the same Stream. Going back starts a new one. Calls of read_part run one at a time
+--   unpacked.inflating(tools, file, from_byte, count_bytes, head, tail) -> a Stream: inflates this range of the file, with `head` before and `tail` behind it
+--   unpacked.slowly(tools, steps, text, take, next_): take(slice) for each slice, letting other tasks run in between; take returns an error or nil. Then next_(that)
 local files = require("files.file")
 local inflates = require("inflate")
 local memories = require("bind.memory")
@@ -17,7 +17,7 @@ local M = {}
 --: extends(Tools, results.Tools)
 --: Stream = { read = Function({ results.Told(String) }, { Running }), close = Function({}, {}) }
 
--- What is packed or unpacked before others have their turn. Packed bytes can become a thousand times as many.
+-- How many bytes are packed or unpacked before other tasks run. Packed bytes can expand a thousandfold.
 M.IN_A_ROW, M.PACKED_IN_A_ROW = 131072, 16384
 local PIECE = 2 ^ 20
 
@@ -95,7 +95,7 @@ function M.reader(tools, start, size)
 	--: is(tools, results.Tools)
 	--: is(start, Function({}, { Stream }))
 	--: is(size, Optional(Number))
-	-- rest: what came and wasn't read yet; it begins at `at`. came: how much came at all
+	-- rest: received but not yet read; it begins at `at`. came: the total number of bytes received
 	local stream, rest, at, came, is_all = nil, "", 0, 0, false
 	--: is(stream, Optional(Stream))
 	local queue, is_busy = {}, false
@@ -129,7 +129,7 @@ function M.reader(tools, start, size)
 		end
 		local function go_on()
 			if steps.is_stopped() then return fail({ is = "stopped" }) end
-			-- What is before the part.
+			-- Skips what precedes the range.
 			if at < from then
 				local skipped = math.min(from - at, #rest)
 				rest, at = rest:sub(skipped + 1), at + skipped
@@ -139,7 +139,7 @@ function M.reader(tools, start, size)
 				parts[#parts + 1], rest = some, rest:sub(#some + 1)
 				at, from, left = at + #some, from + #some, left - #some
 			end
-			-- At the end it's read on, as only that says whether all of it was right.
+			-- If the range ends at the end of the content, the stream is read to its end, because checksums are only checked there.
 			if is_all or left <= 0 and came ~= size then return finish(results.done(table.concat(parts))) end
 			local own = stream or start()
 			stream = own

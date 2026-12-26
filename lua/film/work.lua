@@ -33,12 +33,7 @@ local MOST_TEXT = 65536
 
 return function(sys)
 	--: is(sys, tracks.System)
-	local c, f, memory = sys.c, sys.libraries.ffmpeg, sys.memory
-	local time = c.new.timespec(1)
-	local function now_ms()
-		c.clock_gettime(c.CLOCK_MONOTONIC, time)
-		return time:get_tv_sec(0) * 1000 + time:get_tv_nsec(0) / 1e6
-	end
+	local f, memory, now_ms = sys.libraries.ffmpeg, sys.memory, sys.now_ms
 
 	-- The texts of a dictionary, in the order of the file.
 	local function entries(ok, text)
@@ -164,7 +159,7 @@ return function(sys)
 		return table.concat(out, "\0") .. "\0"
 	end
 
-	return function(place)
+	return function()
 		local open_track = tracks.new(sys)
 		f.av_log_set_level(f.AV_LOG_QUIET)
 		f.av_max_alloc(MOST_AT_ONCE)
@@ -180,12 +175,7 @@ return function(sys)
 		end
 		local function write(bytes)
 			--: is(bytes, memories.Bytes)
-			local sent = 0
-			while sent < bytes:size() do
-				local n, reason = c.pwrite(place, bytes:part(sent, bytes:size() - sent), sent)
-				if not n and reason ~= c.EINTR then error("the shared memory can't be written", 0) end
-				sent = sent + (n or 0)
-			end
+			if not sys.place.write(0, bytes) then error("the shared memory can't be written", 0) end
 		end
 		local function begin(number, clock)
 			--: is(number, Optional(Number))

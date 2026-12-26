@@ -1,11 +1,11 @@
--- Where people put what they want to be rid of, and can have again: that of their desktop, so that they find it there, too. linux.trash and windows.trash do it.
+-- The desktop's trash, implemented by linux.trash and windows.trash, so that files removed here appear there.
 --
---   Trash: put(path, seen, told): what is there goes to the trash. told(where it is now, ""), or told(nil, why). Fails where there is no trash, and then nothing is gone
---     put_back(path, to, seen, told): what is in the trash at that path is at `to` again, where nothing may be. told(nil), or told(why)
---     add(path, content, told): this content, as if a file at that path had been removed with it. told(nil), or told(why)
---     delete(path, seen, told) -> a Running: what is in the trash at that path is gone for good. told(nil), or told(why). If it's stopped in a folder, a part of it is gone
---     is_in(path): whether that is in the trash. What it's called there needn't be its name
--- Paths: as files.on_disk has them. seen: the told_by that a folder.Entry had when the person saw it; if another thing is there by now, that stays, and it fails. nil: whatever is there
+--   Trash: put(path, seen, told): moves the item to the trash. told(its new path, ""), or told(nil, why). Fails without removing anything if there is no trash
+--     put_back(path, to, seen, told): moves an item of the trash to `to`, which must be free. told(nil), or told(why)
+--     add(path, content, told): adds this content, as if a file at that path had been removed. told(nil), or told(why)
+--     delete(path, seen, told) -> a Running: deletes an item of the trash permanently. told(nil), or told(why). If it's stopped in a folder, part of it is deleted
+--     is_in(path): whether that is in the trash. Items can have other names there
+-- Paths: as in files.on_disk. seen: the told_by of the folder.Entry when the user saw it; fails if another item is there now. nil: any item
 
 local results = require("results")
 

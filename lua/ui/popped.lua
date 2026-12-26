@@ -100,7 +100,7 @@ function Popped:event(e)
 			-- Beside it, which only closes it.
 			self.gone = self.gone or e.down
 		elseif e.button == 1 and e.down then
-			local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, time = e.time }
+			local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time }
 			--: is(how, inputs.How)
 			input:down(e.x / popup.scale, e.y / popup.scale, "left", how)
 		elseif e.button == 1 then

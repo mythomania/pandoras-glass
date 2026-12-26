@@ -29,13 +29,13 @@ local TICK, DASH = marks.polygon(marks.of("tick", false)), marks.polygon(marks.o
 M.BASE = [[
 @layer base {
 	*, ::before, ::after { box-sizing: border-box; }
-	body, h1, p, td, menu, fieldset, dialog, figure { margin: 0; padding: 0; border: 0; }
+	body, h1, p, pre, td, menu, fieldset, dialog, figure { margin: 0; padding: 0; border: 0; }
 	/* Browsers don't agree on what a fieldset does with more height than it needs. */
 	fieldset, dialog, menu { align-content: start; }
 	fieldset { min-inline-size: auto; }
 	html { text-align: left; font-family: system-ui, sans-serif; }
 	html:dir(rtl) { text-align: right; }
-	h1, p, td, li, a, span, button, input, textarea, select, summary { unicode-bidi: plaintext; }
+	h1, p, pre, td, li, a, span, button, input, textarea, select, summary { unicode-bidi: plaintext; }
 	h1, button, input, textarea, select { font: inherit; }
 	a { color: inherit; text-decoration: none; }
 	button, input, textarea, select {
@@ -47,8 +47,9 @@ M.BASE = [[
 		background: none;
 		text-align: inherit;
 	}
-	h1, p, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
-	::selection { background: color-mix(in srgb, currentcolor 25%, transparent); }
+	h1, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
+	pre { font-family: ui-monospace, monospace; font-size: 1em; tab-size: 4; }
+	::selection { background: var(--selected, color-mix(in srgb, currentcolor 25%, transparent)); }
 
 	/* Who has the keys is always seen (WCAG 2.4.7). A look can show it in another way. */
 	:focus-visible, input:not([type="checkbox"], [type="radio"]):focus, textarea:focus, [role^="menuitem"]:focus {
@@ -266,7 +267,7 @@ local function about(w)
 	--: is(w, looks.When)
 	return { lay = w.lay ~= nil, across = (w.across or w.before or w.after) ~= nil, down = (w.down or w.top or w.bottom) ~= nil,
 		least_w = w.least_w ~= nil, most_w = w.most_w ~= nil, least_h = w.least_h ~= nil, most_h = w.most_h ~= nil, size = w.size ~= nil,
-		weight = w.weight ~= nil, color = w.color ~= nil, halo = w.halo ~= nil, align = w.align ~= nil, fill = w.fill ~= nil, line = w.line ~= nil,
+		weight = w.weight ~= nil, color = w.color ~= nil, halo = w.halo ~= nil, selected = w.selected ~= nil, align = w.align ~= nil, fill = w.fill ~= nil, line = w.line ~= nil,
 		round = w.round ~= nil, ring = w.ring ~= nil, behind = w.behind ~= nil, front = w.front ~= nil, shadows = w.shadows ~= nil,
 		solid = w.solid ~= nil, turned = w.turned ~= nil, scaled = w.scaled ~= nil, blend = w.blend ~= nil, cut = w.cut ~= nil }
 end
@@ -784,6 +785,7 @@ local function said(on, w, name, kind, first)
 		-- One of them is too faint.
 		out[#out + 1] = "text-shadow: " .. (halo.wide > 0 and times(one .. ", ", 3) .. one or "none")
 	end
+	if w.selected then out[#out + 1] = "--selected: " .. color(on, w.selected) end
 	if w.align then
 		-- CSS's own start and end go by the language of each text. The direction counts no more than the rule itself, as
 		-- another rule may say something else later.

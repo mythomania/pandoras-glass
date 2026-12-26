@@ -271,12 +271,20 @@ return function(hb, memory)
 	local Font = {}
 	Font.__index = Font
 
-	local function make_font(face, scale, variations)
+	-- For a family without such faces. bold: how much wider all strokes are, slant: how far a glyph leans for its height, both from 0 to 1, in ems.
+	--: Synthetic = { bold = Number, slant = Number }
+	local function make_font(face, scale, variations, synthetic)
 		--: is(face, c.hb_face_t)
 		--: is(variations, c.hb_variation_t)
+		--: is(synthetic, Optional(Synthetic))
 		local font = made(hb.hb_font_create(face), "font")
 		hb.hb_font_set_scale(font, scale, scale)
 		if variations:size() > 0 then hb.hb_font_set_variations(font, variations) end
+		if synthetic then
+			-- Advances stay the same, so that a fixed-width font stays that.
+			if synthetic.bold ~= 0 then hb.hb_font_set_synthetic_bold(font, synthetic.bold, 0, true) end
+			if synthetic.slant ~= 0 then hb.hb_font_set_synthetic_slant(font, synthetic.slant) end
+		end
 		return font
 	end
 
@@ -290,7 +298,7 @@ return function(hb, memory)
 			face.split = nil
 		end
 		if font.of ~= face.hb then
-			font.hb, font.of = make_font(face.hb, font.scale, font.variations), face.hb
+			font.hb, font.of = make_font(face.hb, font.scale, font.variations, font.synthetic), face.hb
 			font.by_glyph, font.kept = {}, 0
 		end
 		return font.hb
@@ -299,8 +307,9 @@ return function(hb, memory)
 
 	-- A face at a scale (see Units), optionally at variation axis values in
 	-- design-space coordinates, e.g. { wght = 700, wdth = 87.5 }.
-	function M.font(face, scale, variations)
+	function M.font(face, scale, variations, synthetic)
 		--: is(face, Face)
+		--: is(synthetic, Optional(Synthetic))
 		--: is(variations, Optional(Variations))
 		local tags = {}
 		for t in pairs(variations or {}) do tags[#tags + 1] = t end
@@ -309,8 +318,8 @@ return function(hb, memory)
 			list:set_tag(i - 1, tag(t))
 			list:set_value(i - 1, variations and variations[t] or 0)
 		end
-		local font = make_font(face.hb, scale, list)
-		return setmetatable({ hb = font, face = face, of = face.hb, scale = scale, variations = list, by_glyph = {}, kept = 0 }, Font)
+		local font = make_font(face.hb, scale, list, synthetic)
+		return setmetatable({ hb = font, face = face, of = face.hb, scale = scale, variations = list, synthetic = synthetic, by_glyph = {}, kept = 0 }, Font)
 	end
 
 	-- What draws a glyph: a font, and the glyph's number in it. Those of a face that is split have only that one.
@@ -326,7 +335,7 @@ return function(hb, memory)
 		local blob = blob_of(memory.view(font_file.join(parts)))
 		local built = made(hb.hb_face_create(blob, 0), "face")
 		hb.hb_blob_destroy(blob)
-		local one = make_font(built, font.scale, font.variations)
+		local one = make_font(built, font.scale, font.variations, font.synthetic)
 		hb.hb_face_destroy(built)
 		if font.kept == MOST_KEPT then
 			for _, old in pairs(font.by_glyph) do hb.hb_font_destroy(old) end

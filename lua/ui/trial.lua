@@ -27,7 +27,7 @@ local M = {}
 -- clock: as the program needs one before there is a trial: { now }, which now_ms of the program reads.
 --: Clock = { now = Number }
 --: Options = { person = elements.Person, glyphs = images.M, memory = memory.Memory, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Optional(Number), clock = Clock, came = Optional(Function({}, { Boolean })), opens = Optional(Boolean) }
---: How = { shift = Optional(Boolean), ctrl = Optional(Boolean), touch = Optional(Boolean) }
+--: How = { shift = Optional(Boolean), ctrl = Optional(Boolean), alt = Optional(Boolean), touch = Optional(Boolean) }
 
 local Trial = {}
 Trial.__index = Trial
@@ -122,7 +122,7 @@ function Trial:press_at(x, y, how)
 	--: is(y, Number)
 	--: is(how, Optional(How))
 	local with = { device = how and how.touch and "touch" or "mouse", shift = how and how.shift or false,
-		ctrl = how and how.ctrl or false, time = self.clock.now }
+		ctrl = how and how.ctrl or false, alt = how and how.alt or false, time = self.clock.now }
 	--: is(with, inputs.How)
 	self.input:down(x, y, "left", with)
 	self:settle()
@@ -166,33 +166,34 @@ function Trial:double(role, name)
 	self:press_at(x, y)
 end
 
-local function send(self, key, text, shift, ctrl)
+local function send(self, key, text, shift, ctrl, alt)
 	--: is(self, Trial)
 	--: is(key, String)
 	--: is(text, Optional(String))
 	--: is(shift, Boolean)
 	--: is(ctrl, Boolean)
-	local e = { key = key, text = text, shift = shift, ctrl = ctrl, alt = false, super = false, again = false, time = self.clock.now }
+	--: is(alt, Boolean)
+	local e = { key = key, text = text, shift = shift, ctrl = ctrl, alt = alt, super = false, again = false, time = self.clock.now }
 	--: is(e, controls.Key)
 	local took = self.input:key(e)
 	self:settle()
 	return took
 end
 
--- mods: "ctrl", "shift" or "ctrl shift"
+-- mods: "ctrl", "alt", "shift", or several of them, such as "ctrl shift"
 function Trial:key(key, mods)
 	--: is(key, String)
 	--: is(mods, Optional(String))
 	local held = mods or ""
-	local ctrl, shift = held:find("ctrl", 1, true) ~= nil, held:find("shift", 1, true) ~= nil
-	local text = key == "space" and " " or #key == 1 and not ctrl and key or nil
-	return send(self, key, text, shift, ctrl)
+	local ctrl, shift, alt = held:find("ctrl", 1, true) ~= nil, held:find("shift", 1, true) ~= nil, held:find("alt", 1, true) ~= nil
+	local text = key == "space" and " " or #key == 1 and not ctrl and not alt and key or nil
+	return send(self, key, text, shift, ctrl, alt)
 end
 
 function Trial:type(text)
 	--: is(text, String)
 	for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-		send(self, c, c, false, false)
+		send(self, c, c, false, false, false)
 	end
 end
 

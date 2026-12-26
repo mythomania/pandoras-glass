@@ -90,7 +90,7 @@ return function(o)
 					found.way = own.id
 					told(found)
 					done()
-				end, part)
+				end, { at = one.at, name = one.name, reach = reach, types = o.types, part = part })
 			end
 			--: is_function(ask, {}, {})
 			ask()

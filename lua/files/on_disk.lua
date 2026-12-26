@@ -1,39 +1,39 @@
--- The files of this computer as its system has them, for the parts that are handed all of it: linux.files and windows.files do it. Everything else is handed Folders
--- (files.folder). Functions that can fail return nil, or false, and why, which names the path.
+-- Direct, blocking access to all files of the computer, implemented by linux.files and windows.files. Only for modules that are trusted with everything; others get Folders
+-- (folders.folder). Functions that can fail return nil, or false, and a reason that includes the path.
 --
--- Paths are those of lua/path.lua on every system: names between "/", from "/". On Windows the first is a drive ("/C:/Users/me"), or "/UNC/server/share".
+-- Paths have the form of lua/path.lua on every system: names separated by "/", starting with "/". On Windows the first is a drive ("/C:/Users/me"), or "/UNC/server/share".
 --
---   File: read(count) -> at most so many bytes, "" at the end. fill(room) -> how many bytes came into it, fewer only at the end. bytes(from, count): without going on from there
---     seek(offset), size(), close(); write(bytes) goes on where it is, and sync() waits until the disk has all of it, but for its name: sync_dir
---   open(path), create(path): a new one for this user alone; there must be none. in_memory(name, bytes): one without a place
---   read_file(path) -> its bytes. replace_file(path, bytes): in one step, and makes its directory
---   stat(path): of what a link leads to. status(path): of itself. kind(path) -> "dir", "file" for all else that is there, or nil, following links. is_link(path)
---   is_free(path): that nothing has this path: not that it can't be looked at
---   list(path) -> what is in a directory, by name
+--   File: read(count) -> at most that many bytes, "" at the end. fill(room) -> the number of bytes read, fewer only at the end. bytes(from, count): doesn't move the position
+--     seek(offset), size(), close(); write(bytes) writes at the position. sync() waits until the content is on the disk, but not the name: see sync_dir
+--   open(path), create(path): a new file that only this user can access; fails if it exists. in_memory(name, bytes): a file without a path
+--   read_file(path) -> its bytes. replace_file(path, bytes): atomic; creates the directory
+--   stat(path): follows links. status(path): doesn't. kind(path) -> "dir", "file" for everything else that exists, or nil; follows links. is_link(path)
+--   is_free(path): true only if nothing exists there, not if that can't be determined
+--   list(path) -> the content of a directory, by name
 --   realpath(path), cwd()
---   sync_dir(path): waits until the disk has the names in it. make_private(path): a directory for this user alone, and those above it, unless it's there
---   rename(from, to): what has the new name is gone then. rename_to_free(from, to), add_name(from, to), make_link(leads_to, path), make_dir(path): fail if there is something. read_link(path)
---   attributes(path), set_attribute(path, name, text), remove_attribute(path, name): what programs have written about it, or what a link leads to, where the disk can keep that
---   hold(path, follows) -> { path, status(), close() }: that very thing until it's closed, or nil and why. path leads to it, and path .. "/NAME" to what is in it, whatever happens to its
---     name: on Windows, nobody can change that until then. follows: what a link leads to, and not the link
---   exchange(one, other): each gets the other's name, in one step; nil and why where that can't be done
---   can_write(path): whether its rights let this person write into it. Replacing a file asks only for those of its folder
---   set_rights(path, rights): as in Status. A system that has other rights than these does what is nearest
---   is_encrypted(path): whether it's encrypted by itself, with a key of its own, apart from what the whole disk is. nil: nobody knows
+--   sync_dir(path): waits until the names in it are on the disk. make_private(path): creates a directory that only this user can access, and its parents, unless it exists
+--   rename(from, to): replaces what has the new name. rename_to_free(from, to), add_name(from, to), make_link(leads_to, path), make_dir(path): fail if the name exists. read_link(path)
+--   attributes(path), set_attribute(path, name, text), remove_attribute(path, name): extended attributes, where supported. They follow links
+--   hold(path, follows) -> { path, status(), close() }: a handle to exactly this item, or nil and why. held.path refers to it, and held.path .. "/NAME" to its content, even if it's
+--     renamed; on Windows, it can't be renamed while it's held. follows: whether to follow a link
+--   exchange(one, other): swaps two names atomically; nil and why where that isn't supported
+--   can_write(path): whether the file's own permissions allow writing. Replacing a file only requires those of its folder
+--   set_rights(path, rights): as in Status. Systems with other permissions use the closest match
+--   is_encrypted(path): whether it's encrypted individually, with its own key, regardless of disk encryption. nil: unknown
 --   remove(path): a file or a link. remove_dir(path): an empty directory
---   shown(path) -> how people and other programs of this system write it
---   written(text) -> the path that somebody wrote that way, absolute or from the working directory, or nil
+--   shown(path) -> the path in the notation of this system
+--   written(text) -> the path for text in that notation, absolute or relative to the working directory, or nil
 --
---   Heard(what, name): something happened to a folder that is watched, by linux.watching or windows.watching. name: in the folder, or "" for itself. what: "gone", or "went" for itself:
---     it isn't there any more, and nothing follows; "lost": too much happened at once, so look yourself. For all else something changed, which systems tell apart in their own ways
+--   Heard(what, name): an event in a folder watched by linux.watching or windows.watching. name: in the folder, or "" for the folder itself. what: "gone", or "went" for the folder itself: it
+--     no longer exists, and no events follow; "lost": events were dropped, so list it again. Anything else is a change, with system-specific names
 local memories = require("bind.memory")
 local path = require("path")
 
 --: Heard = Function({ String, String }, {})
 --: Attribute = { name = String, text = String }
--- rights: of its user, its group and others to read (4), write (2) and run (1) it, as 3 digits in base 8. number: no two files on one `device` have the same at one time, but a new one can get that of one that's gone.
--- born: what else tells it from one that had its number before, such as when it was made; "" if nobody knows.
--- places: how many names it has. ctime: when anything about it was changed, which nobody can set by accident
+-- rights: 3 octal digits for user, group and others, each a sum of read (4), write (2) and run (1). number: the inode number, unique on a `device`, but reused after deletion.
+-- born: distinguishes items that had the same number, such as the creation time; "" if unknown.
+-- places: the number of hard links. ctime: the time of the last change of content or metadata. Programs can't set it
 --: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, places = Number, size = Number, mtime = Number, mtime_ns = Number, ctime = Number, ctime_ns = Number, born = String }
 --: Held = { path = String, status = Function({}, { Optional(Status), Optional(String) }), close = Function({}, {}) }
 --: File = { path = String, fill = Method({ memories.Bytes }, { Optional(Number), Optional(String) }), read = Method({ Number }, { Optional(String), Optional(String) }), seek = Method({ Number }, { Optional(Boolean), Optional(String) }), size = Method({}, { Optional(Number), Optional(String) }), bytes = Method({ Number, Number }, { Optional(memories.View), Optional(String) }), write = Method({ memories.View }, { Optional(Boolean), Optional(String) }), sync = Method({}, { Optional(Boolean), Optional(String) }), close = Method({}, {}) }

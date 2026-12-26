@@ -151,6 +151,9 @@ export class Field {
 		this.touched();
 	}
 
+	/** Syntax highlighting is only drawn in windows so far. @param {unknown} _colored */
+	color(_colored) {}
+
 	/** Whoever does something to `on` calls it afterwards. */
 	touched() {
 		this.#changes.wrote("");

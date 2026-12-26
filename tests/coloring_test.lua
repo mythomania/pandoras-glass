@@ -1,6 +1,7 @@
 -- What texts are colored by: writing.languages, writing.colorer and, in its locked process, writing.tree_colors with the grammars that ship.
 local colorers = require("writing.colorer")
 local languages = require("writing.languages")
+local locked = require("linux.locked")
 local processes = require("locked.process")
 local tree_colors = require("writing.tree_colors")
 local support = ...
@@ -10,8 +11,8 @@ local shipped = languages.shipped(support.root .. "/data/languages", support.roo
 local function fail(why) error(why, 0) end
 local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
-local start = processes({ c = support.libc, memory = support.memory, architecture = support.architecture, root = support.root, socket = sockets,
-	read_file = function(path) return (support.files.read_file(path)) end, now_ms = support.now_ms, log = fail })
+local start = processes({ start = locked({ c = support.libc, memory = support.memory, architecture = support.architecture, root = support.root, socket = sockets,
+	read_file = function(path) return (support.files.read_file(path)) end, now_ms = support.now_ms }), wake = sockets.wake, now_ms = support.now_ms, log = fail })
 local colorer = tree_colors({ files = support.files, memory = support.memory, root = support.root, start = start, wake = sockets.wake, now_ms = support.now_ms, languages = function() return shipped end, log = fail })
 
 local T = {}

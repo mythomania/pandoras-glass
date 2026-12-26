@@ -1,20 +1,20 @@
--- Reads the notation of GObject Introspection from comments, in which some C libraries describe their functions:
+-- Reads GObject Introspection annotations from the comments of C libraries that use them:
 --
 --   /**
 --    * hb_shape:
---    * @features: (array length=num_features) (nullable): what is wanted
---    * Return value: (transfer full): something that the caller has to end
+--    * @features: (array length=num_features) (nullable): the features to apply
+--    * Return value: (transfer full): an object that the caller must free
 --
--- comments.name(comment) -> the function that it's about, or nil. comment: the text between "/**" and "*/"
+-- comments.name(comment) -> the function that it documents, or nil. comment: the text between "/**" and "*/"
 -- comments.read(comment, params, lists) -> claims as text. params: the names of its parameters. lists: which of them, or
 --   "result", have the type `char **`
 --
--- Only what a word in brackets means is read, never the prose. A parameter without a note stays unknown.
+-- Only annotations in parentheses are read, never the prose. A parameter without annotations stays unknown.
 -- https://gi.readthedocs.io/en/latest/annotations/giannotations.html
 --
 local comments = {}
 
--- The words in brackets at the start of a text: { ["array"] = "length=n", ["out"] = "" }
+-- The annotations at the start of a text: { ["array"] = "length=n", ["out"] = "" }
 local function notes(text)
 	--: is(text, String)
 	local found = {}
@@ -32,7 +32,6 @@ local function notes(text)
 	return found
 end
 
--- The function that a comment is about, or nil.
 function comments.name(comment)
 	--: is(comment, String)
 	return (comment:match("^[%s*]*([%a_][%w_]*):"))
@@ -47,7 +46,7 @@ function comments.read(comment, params, lists)
 	for _, name in ipairs(params) do
 		known[name] = true
 	end
-	-- A line that is indented goes on with the one before.
+	-- An indented line continues the previous one.
 	local text = comment:gsub("\n[ \t]*%*[ \t][ \t]+", " ") .. "\n"
 	local places = {}
 	--: is(places, Map(String, Map(String, String)))
@@ -58,7 +57,7 @@ function comments.read(comment, params, lists)
 	end
 	local returned = text:match("\n[ \t]*%*[ \t]*Returns?[ %a]*:([^\n]*)")
 	local result = notes(returned or "")
-	-- Lengths that are places themselves.
+	-- Lengths that are out parameters themselves.
 	local function is_place(name)
 		local own = places[name]
 		return own and (own["out"] or own["inout"]) ~= nil or false
@@ -106,7 +105,7 @@ function comments.read(comment, params, lists)
 		list[#list + 1] = "is_failure(NULL)"
 	end
 	if result["transfer"] == "full" then
-		-- Which function ends it is for whoever knows the type.
+		-- The function that ends it must come from a claim about the type.
 		list[#list + 1] = "is_released_by(result, ?)"
 	end
 	return list

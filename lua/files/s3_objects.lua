@@ -1,16 +1,15 @@
--- The objects of a bucket in a store that is compatible with S3 (net.smithy, data/net/s3.json), as Files. Which of them are shown, and how they are found, is the
--- matter of folders.s3 and collections.in_s3.
+-- The objects of a bucket in S3-compatible storage (net.smithy, data/net/s3.json), as Files. folders.s3 and collections.in_s3 decide which are shown and how they are found.
 --
---   s3_objects.new({ tools, connection, bucket, key_property }) -> Objects. key_property: what the property is called that says an object's key; nil: it isn't one
+--   s3_objects.new({ tools, connection, bucket, key_property }) -> Objects. key_property: the name of a property with the object's key; nil: there is none
 --     file(key, found) -> a File, whose identity is its key
---     write(steps, key, name, content, before, about, make, told), beginning(key, name, before, about, make)(told): at once, and with a Writing. told gets make(found)
+--     write(steps, key, name, content, before, about, make, told), beginning(key, name, before, about, make)(told): at once, and with a Writing. The result is make(found)
 --     delete(key, found, told)
---     about_of(properties) -> { key, about }, or nil and why the store can't have them
---   s3_objects.trouble(outcome, or_else): what it is if the store only does it on a condition. or_else: if that wasn't so
+--     about_of(properties) -> { key, about }, or nil and why they can't be stored
+--   s3_objects.trouble(outcome, or_else): the result of a conditional request that failed. or_else: if the condition wasn't met
 --
--- What is known about an object, as properties: its tags; "Content-Type"; and what its owner says with "x-amz-meta-" before the name, as in the store's own answers. The last
--- two can only be given together with the content, so a File can't change them. All are texts, one for each name, as files.named_texts has them. A tag of the store that is
--- called as one of these two or as the key isn't told. Replacing the content keeps them all. Tags can only be written all at once: if somebody else changes one in the same moment, one of the two is lost.
+-- Properties of an object: its tags, "Content-Type", and user metadata with the prefix "x-amz-meta-". The last two can only be set together with the content, so a File can't change them.
+-- All are texts, one per name, as in files.named_texts. Tags that have the name of one of these or of key_property are ignored. Replacing the content keeps all properties. Tags can only be
+-- written all at once, so if others change one at the same moment, one of the changes is lost.
 local files = require("files.file")
 local named_texts = require("files.named_texts")
 local outcomes = require("services.outcomes")
@@ -25,7 +24,7 @@ local services = require("net.service")
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Outcome = services.Outcome
--- name: for people. tag: the store's mark for this content (ETag)
+-- name: for messages. tag: the ETag
 --: Found = { name = String, size = Number, changed_at = Optional(Number), tag = String }
 --: Latest = { found = Found }
 --: About = { tags = List(s3.Tag), metadata = Map(String, String), content_type = Optional(String) }
@@ -33,8 +32,8 @@ local services = require("net.service")
 
 local CONTENT_TYPE, METADATA = "Content-Type", "x-amz-meta-"
 
--- Each part of an upload but the last has to have 5 MB, and there can be 10000 of them. They get larger, so that it's enough for 440 GB, and are of the same size as
--- long as possible, which some stores insist on.
+-- S3 requires at least 5 MB for each part but the last, and allows 10000 parts. The part size grows, so that 440 GB are possible, but stays the same for as long as possible, because some
+-- servers require equal parts.
 local PART, SAME = 8 * 2 ^ 20, 1000
 
 local S = {}
@@ -44,7 +43,7 @@ local function there(name)
 	return results.failed("there is something called " .. name .. " already")
 end
 S.there = there
--- What it is if the store only does it on a condition. or_else: if that wasn't so
+-- The result of a conditional request that failed. or_else: if the condition wasn't met
 local function trouble(outcome, or_else)
 	--: is(outcome, Outcome)
 	--: is(or_else, results.Failed)
@@ -77,7 +76,7 @@ function S.new(options)
 		return name == key_property or name == CONTENT_TYPE or name:sub(1, #METADATA) == METADATA
 	end
 
-	-- What is said about it, if it's still this one.
+	-- The properties of the object, if it's unchanged.
 	local function look_up(steps, key, found, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(key, String)
@@ -86,7 +85,7 @@ function S.new(options)
 		--: is(next_, Function({ About }, {}))
 		steps.now(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(head, outcome)
 			local changed = results.failed(found.name .. " was changed since")
-			-- An answer to HEAD has no body, so the store can't say more than that it refuses.
+			-- Responses to HEAD have no body, so there is no error code beyond the status.
 			if not head then return fail(outcome.is == "refused" and (outcome.code == "404" or outcome.code == "NotFound" or outcome.code == "NoSuchKey") and changed or outcomes.trouble(outcome, false)) end
 			if head.ETag ~= found.tag then return fail(changed) end
 			steps.now(s3.GetObjectTagging(connection, { Bucket = bucket, Key = key }, function(answer, why)
@@ -145,7 +144,7 @@ function S.new(options)
 		if following then following() else waiting[key] = nil end
 	end
 
-	-- One after the other for each object, as tags are read, changed and written.
+	-- Runs one operation at a time per object, because tags are read, changed and written back.
 	local function in_turn(key, start, told)
 		--: is(key, String)
 		--: is(start, Function({ results.Steps, results.Told(Nothing) }, {}))
@@ -176,7 +175,7 @@ function S.new(options)
 	end
 	--: is_function(put_tags, { results.Steps, String, List(s3.Tag), results.Told(Nothing) }, {})
 
-	-- before: what it's to replace, or nil if there has to be nothing. about: what is said about it, or nil: as it was. make: of what is there then.
+	-- before: the object to replace, or nil if there must be none. about: its new properties, or nil to keep them. make: creates the result.
 	function M.write(steps, key, name, content, before, about, make, told)
 		--: is(steps, results.Steps)
 		--: is(key, String)
@@ -195,7 +194,7 @@ function S.new(options)
 	end
 	--: is_function(M.write, { results.Steps, String, String, String, Optional(Found), Optional(About), Function({ Found }, { T }), results.Told(T) }, {})
 
-	-- before: as with write
+	-- before, about, make: as for write
 	function M.beginning(key, name, before, about, make)
 		--: is(key, String)
 		--: is(name, String)
@@ -206,7 +205,7 @@ function S.new(options)
 		return function(told)
 			local waiting, waiting_bytes, size, parts, upload = {}, 0, 0, {}, nil
 			--: is(waiting, List(String)); is(parts, List(s3.CompletedPart)); is(upload, Optional(String))
-			-- What waits, as one part.
+			-- Sends everything in `waiting` as one part.
 			local function send(steps, fail, next_)
 				--: is(steps, results.Steps)
 				--: is(fail, Function({ results.Trouble }, {}))
@@ -267,7 +266,7 @@ function S.new(options)
 				return s3.AbortMultipartUpload(connection, { Bucket = bucket, Key = key, UploadId = own }, function() gone(results.nothing) end)
 			end } --: is(writing, results.Writing(T))
 			local steps = results.steps()
-			-- So that nobody writes for hours what can't stay. What counts is what the store says at the end.
+			-- Checked at once, so that nobody spends hours writing something that will be refused. The decisive check is the server's at the end.
 			steps.now(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(answer, outcome)
 				local tag = answer and answer.ETag
 				if not answer and outcome.is ~= "refused" then return told(outcomes.trouble(outcome, false)) end
@@ -319,7 +318,7 @@ function S.new(options)
 	end
 	--: is_function(changing, { String, Found, named_texts.How }, { Function({ property.Property, results.Told(Nothing) }, { Running }) })
 
-	-- latest: is told what was made of the file here, for a PlacedFile; or nil
+	-- latest: informed of changes to the file, for a PlacedFile; or nil
 	function M.file(key, found, latest)
 		--: is(key, String)
 		--: is(found, Found)
@@ -342,7 +341,7 @@ function S.new(options)
 			read_part = function(range, told)
 				local from = range.from_byte
 				local count = math.min(range.count_bytes, found.size - from)
-				-- The store refuses a range without a byte in it.
+				-- S3 refuses empty ranges.
 				if count <= 0 then return results.later(tools, told, results.done("")) end
 				return s3.GetObject(connection, { Bucket = bucket, Key = key, IfMatch = found.tag, Range = ("bytes=%.0f-%.0f"):format(from, from + count - 1) }, function(answer, outcome)
 					local changed = results.failed(found.name .. " was changed since")
@@ -358,7 +357,7 @@ function S.new(options)
 				M.write(steps, key, found.name, content, found, nil, make, told)
 				return steps.running
 			end,
-			-- An object has only this name.
+			-- Objects have only one key.
 			delete_everywhere = function(told) return M.delete(key, found, told) end,
 			list_properties = function(told)
 				local steps = results.steps()

@@ -56,8 +56,6 @@ local NAMES = {
 }
 for i = 1, 24 do NAMES[0x6F + i] = "f" .. i end
 
--- Any two lengths, for sizes of different shapes.
-local WIDE, NARROW = 20000, 10000
 -- As win_window_grab has them.
 local EDGES = { w = 1, e = 2, n = 3, nw = 4, ne = 5, s = 6, sw = 7, se = 8 }
 local KEPT = { left = 1, top = 2, right = 3, bottom = 4 } --: is(KEPT, Map(String, Number))
@@ -109,9 +107,9 @@ function M.open(sys, opts, where)
 	local above = popups_of(sys, fingers, function(what, popup) hear(what, popup) end, later)
 	local self = setmetatable({ sys = sys, opts = opts, queue = queue, later = later, fingers = fingers, shapes = shapes_of(sys.c), where = there, title = opts.title, pane = nil, popups = above,
 		w = opts.width, h = opts.height, scale = 1, logical_w = opts.width, logical_h = opts.height, csd = opts.bare or false, own_edges = false, constrained = false, can_blur = false, maximized = false, place = opts.session and opts.session.id, is_waiting = false, dead = nil, shape = sys.c.WIN_POINTER_ARROW,
-		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, is_sized = false, is_closed = false }, Window)
+		focused = false, keyboard_on = nil, field = nil, is_composing = false, icon = nil, screen_then = nil, last_on = nil, taking = nil, is_sized = false, keeps_shape = false, is_closed = false }, Window)
 	--: is(self.pane, Optional(Pane)); is(self.keyboard_on, Optional(Number)); is(self.field, Optional(Field)); is(self.icon, Optional(Pane)); is(self.dead, Optional(String))
-	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(String))
+	--: is(self.screen_then, Optional(String)); is(self.last_on, Optional(Screen)); is(self.place, Optional(String)); is(self.taking, Optional(List(popups.Rect)))
 	local function tell(what, popup)
 		--: is(what, String); is(popup, Popup)
 		if what == "open" then
@@ -160,9 +158,11 @@ function Window:take_place()
 		self.is_sized = true
 		self:be_where_it_was()
 		self:be_so_large(self.logical_w, self.logical_h)
+		self:be_in_sight()
 		self:tell_least()
 	else self:lie(where) end
 	self:measure(true)
+	self:takes(self.taking)
 	local field = self.field
 	if field then self:set_text_input(field) end
 	return nil
@@ -185,6 +185,7 @@ function Window:be_where_it_was()
 	end
 end
 
+-- Windows says of each move, so for the most part nothing is left to tell.
 function Window:tell_place()
 	local pane, session = self.pane, self.opts.session
 	if not pane or not session or self.where.is ~= "ordinary" or pane.state ~= 0 then return end
@@ -212,6 +213,18 @@ function Window:be_so_large(w, h)
 	pane:put(pane.x, pane.y, wide, high)
 end
 
+-- Windows chose the place for another size, so part of it could lie beside the screen or below the taskbar.
+function Window:be_in_sight()
+	local pane = self.pane
+	if not pane then return end
+	pane:look()
+	local screen = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2)
+	if not screen or self.place then return end
+	local free, right, bottom = screen.free, (pane.outer_w - pane.w) / 2, (pane.outer_w - pane.w) / 2
+	local x, y = math.max(free.x, math.min(pane.x, free.x + free.w - pane.w - right)), math.max(free.y, math.min(pane.y, free.y + free.h - pane.h - bottom))
+	if x ~= pane.x or y ~= pane.y then pane:put(x, y, pane.w, pane.h) end
+end
+
 function Window:room()
 	local pane = self.pane
 	local screen = pane and self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2) or self.sys.desk.screens()[1]
@@ -219,6 +232,8 @@ function Window:room()
 	return math.floor(screen.free.w / screen.scale * MOST), math.floor(screen.free.h / screen.scale * MOST)
 end
 --: is_function(Window.room, { Window }, { Optional(Number), Optional(Number) })
+
+function Window:go_to() end
 
 function Window:own_size() return self.logical_w, self.logical_h end
 --: is_function(Window.own_size, { Window }, { Number, Number })
@@ -384,6 +399,19 @@ function Window:resize(w, h)
 	return true
 end
 
+function Window:reshape(within, cannot)
+	--: is(within, windows.Within); is(cannot, Function({}, {}))
+	local pane = self.pane
+	if not pane or pane.state ~= 0 or self.where.is ~= "ordinary" then return cannot() end
+	local screen, scale = self.sys.desk.screen_at(pane.x + pane.w / 2, pane.y + pane.h / 2), pane.scale
+	if not screen then return cannot() end
+	local free = screen.free
+	local box = within({ x = (free.x - pane.x) / scale, y = (free.y - pane.y) / scale, w = (free.w - (pane.outer_w - pane.w)) / scale, h = (free.h - (pane.outer_h - pane.h)) / scale })
+	if not box then return end
+	pane:put(pane.x + box.x * scale, pane.y + box.y * scale, box.w * scale, box.h * scale)
+	self:measure(false)
+end
+
 function Window:open_popup(place)
 	--: is(place, popups.Place)
 	return self.popups:open(nil, place)
@@ -396,20 +424,33 @@ function Window:set_title(title)
 	if pane then self.sys.c.win_window_name(pane.window, title) end
 end
 
--- TODO: these three can be done here, too; until then the pointer is had everywhere, and what the system draws around it stays.
 function Window:takes(rects)
 	--: is(rects, Optional(List(popups.Rect)))
-	return
+	self.taking = rects
+	local pane = self.pane
+	if not pane then return end
+	local count, scale = rects and #rects or 0, pane.scale
+	local places = self.sys.memory.Doubles(count * 4)
+	for index, one in ipairs(rects or {}) do
+		local left, top = math.floor(one.x * scale), math.floor(one.y * scale)
+		for at, value in ipairs({ left, top, math.ceil((one.x + one.w) * scale) - left, math.ceil((one.y + one.h) * scale) - top }) do places:set(index * 4 - 5 + at, value) end
+	end
+	self.sys.c.win_window_takes(pane.window, places, rects and 0 or 1)
 end
 
+-- Windows draws nothing around a window that is clear, and one that it draws something around is asked for as such.
 function Window:edgeless(whether)
 	--: is(whether, Boolean)
 	return
 end
 
+-- Also when the keyboard makes it larger, from the menu of the window. One that fills the screen or half of it has the shape of that.
 function Window:keep_shape(whether)
 	--: is(whether, Boolean)
-	return
+	local pane = self.pane
+	if self.keeps_shape == whether or not pane then return end
+	self.keeps_shape = whether
+	self.sys.c.win_window_shape(pane.window, whether and pane.w / pane.h or 0)
 end
 
 function Window:begin_move()
@@ -419,19 +460,13 @@ function Window:begin_move()
 	return true
 end
 
-function Window:begin_resize(edge, kept)
+function Window:begin_resize(edge, shape)
 	--: is(edge, String)
-	--: is(kept, Optional(Number))
+	--: is(shape, Optional(Number))
 	local own, pane = EDGES[edge] or error("a window has no edge " .. edge), self.pane
 	if not pane or self.where.is ~= "ordinary" then return end
-	-- Windows asks for each step at once, on another thread, so it's told beforehand what `fit` makes of any.
-	local fit, shape = self.opts.fit, kept or 0
-	if fit and not kept then
-		local w, h = fit(WIDE, NARROW)
-		local other_w, other_h = fit(NARROW, WIDE)
-		if w ~= WIDE or h ~= NARROW or other_w ~= NARROW or other_h ~= WIDE then shape = w / h end
-	end
-	self.sys.c.win_window_shape(pane.window, shape)
+	-- Windows asks for each step at once, on another thread, so it's told beforehand what `fit` would make of any.
+	self.sys.c.win_window_shape(pane.window, shape or 0)
 	self.sys.c.win_window_grab(pane.window, own)
 end
 
@@ -485,6 +520,7 @@ function Window:happened(event, pane, popup)
 		self.popups:follow()
 	elseif kind == c.WIN_SCALED then
 		self:measure(false)
+		self:takes(self.taking)
 		self:tell_least()
 	elseif kind == c.WIN_WENT then
 		pane:look()

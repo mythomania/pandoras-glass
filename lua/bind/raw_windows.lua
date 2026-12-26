@@ -1,6 +1,6 @@
--- What raw.lua needs of the system, for Windows: what raw_linux.lua gives, where it's described. Like raw.lua, no type checker reads it, and it decides nothing.
+-- The parts of raw.lua that depend on the system, for Windows. raw_linux.lua documents the functions. Like raw.lua, it isn't type-checked and makes no decisions.
 --
--- Paths are in UTF-8, as the program says in its manifest (tools/windows/luajit.manifest):
+-- Paths are in UTF-8, as set in the program's manifest (tools/windows/luajit.manifest):
 -- https://learn.microsoft.com/en-us/windows/apps/design/globalizing/use-utf8-code-page
 return function(ffi)
 	local cast = ffi.cast
@@ -15,14 +15,14 @@ return function(ffi)
 		void bind_RtlMoveMemory(void *to, const void *from, size_t n) __asm__("RtlMoveMemory");
 	]])
 	local kernel = ffi.load("kernel32")
-	-- LOAD_LIBRARY_SEARCH_SYSTEM32: a library of ours that names others gets those of Windows, and never one from the working directory or PATH.
+	-- LOAD_LIBRARY_SEARCH_SYSTEM32: dependencies of our libraries are only loaded from Windows itself, never from the working directory or PATH.
 	kernel.bind_SetDefaultDllDirectories(0x800)
 	local system = { build = "windows", last_errno = kernel.bind_GetLastError, move = kernel.bind_RtlMoveMemory }
 	system.errno = setmetatable({}, { __newindex = function(_, _, code)
 		kernel.bind_SetLastError(code)
 	end })
 
-	-- What Lua needs of Windows itself comes through a library of ours (tools/win), as each other.
+	-- Lua code calls Windows itself through a library of ours (tools/win), like any other library.
 	function system.library()
 		error("the libraries of Windows aren't bound", 0)
 	end
@@ -39,7 +39,7 @@ return function(ffi)
 	end
 
 	function system.open(path)
-		-- All of FILE_SHARE_READ, FILE_SHARE_WRITE and FILE_SHARE_DELETE.
+		-- FILE_SHARE_READ, FILE_SHARE_WRITE and FILE_SHARE_DELETE.
 		local file = open(path, 7)
 		if not file then
 			return nil
@@ -51,7 +51,7 @@ return function(ffi)
 		end
 	end
 
-	-- Nobody can write to a file or replace it while it's open like this, and Windows itself keeps others from writing to one that is loaded:
+	-- While a file is open with this sharing mode, it can't be written or replaced, and Windows itself prevents writing to loaded ones:
 	-- https://learn.microsoft.com/en-us/windows/win32/fileio/creating-and-opening-files
 	function system.protect(path)
 		local file = open(path, FILE_SHARE_READ)
@@ -81,7 +81,7 @@ return function(ffi)
 			file = nil
 		end
 		function protected.load()
-			-- With a slash in it, LuaJIT takes a name as it is.
+			-- LuaJIT uses names that contain a slash unchanged.
 			return ffi.load(path)
 		end
 		return protected
@@ -90,7 +90,7 @@ return function(ffi)
 	function system.libc_image()
 		return nil
 	end
-	-- Handles say what they are for themselves, so nothing is asked for one.
+	-- Handles have access rights of their own, so no check is needed.
 	function system.channel_test()
 		return function()
 			return false

@@ -19,7 +19,8 @@
 --       at that byte of the caller's memory
 --   orders.run(card, memory, bytes, there) -> a Ticket and the Answers, or
 --     nil and why not. there: what stays from one order to the next: { pictures
---     = {}, records = {} } at first
+--     = {}, records = {}, before = {} } at first. The caller may add pictures
+--     to it; before: by their number, what is called before one is written to
 local gpu = require("gpu.card")
 local interface = require("gpu.interface")
 local memories = require("bind.memory")
@@ -31,7 +32,7 @@ local memories = require("bind.memory")
 --: local Ticket = gpu.Ticket
 --: local Step = gpu.Step
 --: local Draw = gpu.Draw
---: There = { pictures = Map(Number, Picture), records = Map(Number, gpu.Buffer) }
+--: There = { pictures = Map(Number, Picture), records = Map(Number, gpu.Buffer), before = Map(Number, Function({}, {})) }
 --: Answer = { room = Room, at = Number, size = Number }
 
 local PICTURE, GONE, UPLOAD, COPY, DRAW, READ, RECORDS = 1, 2, 3, 4, 5, 6, 7
@@ -134,7 +135,9 @@ function M.run(card, memory, bytes, there)
 			steps[#steps + 1] = { kind = "upload", into = picture(), from = records, parts = { { at = 4 * number(), x = number(), y = number(), w = number(),
 				h = number() } } }
 		elseif kind == COPY then
-			steps[#steps + 1] = { kind = "copy", from = picture(), into = picture(), x = number(), y = number(), w = number(), h = number(), to_x = number(),
+			local copied, before = picture(), there.before[all:get(at)]
+			if before then before() end
+			steps[#steps + 1] = { kind = "copy", from = copied, into = picture(), x = number(), y = number(), w = number(), h = number(), to_x = number(),
 				to_y = number() }
 		elseif kind == DRAW then
 			local step = { kind = "draw", into = picture(), x = number(), y = number(), w = number(), h = number(), clear = number() == 1,

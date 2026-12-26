@@ -9,7 +9,7 @@
 --   dresser.met(worn, near) -> mask, may; dresser.rule(worn, mask) -> the rule at the moment
 --   dresser.box(worn, mask, may, ink, dressed) -> element: children in a box with all that the rule says
 --   dresser.scrolls(worn, mask, may, ink, scrolled) -> element: the same around a view, with a scroll bar where it doesn't fit, or two
---   dresser.ink(size, color, weight, align, halo), dresser.inked(ink, rule), dresser.style(ink, letters, tab): what is passed on to texts inside
+--   dresser.ink(size, color, weight, align, halo), dresser.inked(ink, rule), dresser.style(ink, letters, tab, hangs): what is passed on to texts inside
 --   dresser.text(words, ink, key, is) -> element
 local bars = require("ui.bar")
 local display = require("draw.list")
@@ -65,7 +65,8 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- across: it can also be scrolled from side to side; thumb: of the bar for that; size: how large all of it is in so much room.
 -- high: how high it is if nobody says it. within: whether it is never wider than the room, whatever its rule says. over: what is open there, above everything else.
 --: Size = Function({ Number, Number }, { Number, Number })
---: Across = { thumb = elements.Element, size = Size }
+-- lies_over: the bars are drawn over what is seen instead of beside it, so that its room is always the same.
+--: Across = { thumb = elements.Element, size = Size, lies_over = Optional(Boolean) }
 --: Scrolled = { across = Optional(Across), key = Optional(String), is = Optional(controls.Is), view = elements.Element, bar = bars.Bar, thumb = elements.Element, one = Optional(Boolean), own = Optional(List(Number)), most = Optional(Number), high = Optional(Number), over = Optional(elements.Element), sides = Boolean, within = Optional(Boolean), above = Optional(elements.Above), ring = Optional(Boolean), alone = Optional(Boolean) }
 
 -- How wide the scroll bar of a window is.
@@ -343,7 +344,7 @@ local function around_both(rule, o, d, size)
 	--: is(d, Scrolled)
 	--: is(size, Function({ Number, Number }, { Number, Number }))
 	local first, own, natural, s = o.plate and 1 or 0, o.own, d.high, sizes_of(rule, o.em, o.own)
-	local border = s.border
+	local border, lies_over = s.border, d.across ~= nil and d.across.lies_over == true
 	local arrangement = {
 		widths = function()
 			-- What a plane would like to have is said without its border there.
@@ -356,14 +357,22 @@ local function around_both(rule, o, d, size)
 			local inside, inner = w - 2 * border, high - 2 * border
 			-- A bar takes up room, so that the other one can be needed, too.
 			local beside, below = 0, 0
-			for _ = 1, 2 do
+			if lies_over then
+				local wide, tall = size(inside, inner)
+				beside, below = tall > inner + 0.5 and inside > BAR and BAR or 0, wide > inside + 0.5 and inner > BAR and BAR or 0
+			else for _ = 1, 2 do
 				local _, tall = size(max(0, inside - beside), max(0, inner - below))
 				if tall > inner - below + 0.01 and inside > BAR then beside = BAR end
 				local wide = size(max(0, inside - beside), max(0, inner - below))
 				if wide > inside - beside + 0.01 and inner > BAR then below = BAR end
+			end end
+			if lies_over then
+				view:measure(inside, inner)
+				view:put(border, border)
+			else
+				view:measure(inside - beside, inner - below)
+				view:put(border + (o.rtl and beside or 0), border)
 			end
-			view:measure(inside - beside, inner - below)
-			view:put(border + (o.rtl and beside or 0), border)
 			if beside > 0 then
 				down:measure(BAR, inner - below)
 				down:put(o.rtl and border or w - border - BAR, border)
@@ -732,23 +741,24 @@ function M.new(o)
 	--: is_function(ink_in, { Ink, looks.Rule }, { Ink })
 
 	-- At which edge lines begin is a matter of the page and not of the language that a text is in.
-	-- letters, tab: as a field has them (ui.things).
-	local function style_of(ink, letters, tab)
+	-- letters, tab, hangs: as a field has them (ui.things).
+	local function style_of(ink, letters, tab, hangs)
 		--: is(ink, Ink)
 		--: is(letters, Optional(String))
 		--: is(tab, Optional(Number))
+		--: is(hangs, Optional(Boolean))
 		local align = ink.align == "center" and "center" or (ink.align == "end") == rtl and "left" or "right"
-		local name = ink.size .. " " .. ink.weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "")
+		local name = ink.size .. " " .. ink.weight .. " " .. align .. " " .. (tab or "") .. " " .. (letters or "") .. (hangs and " hangs" or "")
 		local known = styles[name]
 		if known then return known end
 		local lettered = person.lettered
 		local base = letters and lettered and lettered(ink.size * 16, letters) or person.style(ink.size * 16, ink.weight)
-		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab }
+		local style = { fonts = base.fonts, size = base.size, align = align, direction = base.direction, language = base.language, tab = tab, hangs = hangs }
 		--: is(style, layouts.Wanted)
 		styles[name] = style
 		return style
 	end
-	--: is_function(style_of, { Ink, Optional(String), Optional(Number) }, { layouts.Wanted })
+	--: is_function(style_of, { Ink, Optional(String), Optional(Number), Optional(Boolean) }, { layouts.Wanted })
 
 	local function dress_of(sheet)
 		--: is(sheet, looks.Sheet)
@@ -1075,14 +1085,14 @@ function M.new(o)
 	end
 	--: is_function(main, { Worn, Number, Number, Ink, String, List(elements.Element), elements.Arrange }, { elements.Element })
 
-	local function text_in(words, ink, key, is)
+	local function text_in(words, ink, key, is, letters)
 		--: is(words, String)
 		--: is(ink, Ink)
-		--: is(key, Optional(String))
+		--: is(key, Optional(String)); is(letters, Optional(String))
 		--: is(is, Optional(controls.Is))
-		return { kind = "text", key = key, is = is, text = words, style = style_of(ink), color = ink.color.value, halo = ink.halo, wide = true }
+		return { kind = "text", key = key, is = is, text = words, style = style_of(ink, letters), color = ink.color.value, halo = ink.halo, wide = true }
 	end
-	--: is_function(text_in, { String, Ink, Optional(String), Optional(controls.Is) }, { elements.Element })
+	--: is_function(text_in, { String, Ink, Optional(String), Optional(controls.Is), Optional(String) }, { elements.Element })
 
 	return { em = em, of = dress_of, wear = wear, met = met, rule = rule_of, box = box, scrolls = scrolls, ink = ink_of, inked = ink_in, style = style_of,
 		text = text_in, picture = pictures, pictured = pictured, square = square, around_main = around_main, main = main, drawings = drawings }

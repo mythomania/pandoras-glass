@@ -1,0 +1,99 @@
+-- Cells on the clipboard, besides as text (tables.pasted): in this program's own format, which keeps the type of each value, and as an HTML table for other programs.
+--
+--   copied.OWN: the MIME type of the own format. copied.write(rows), copied.read(text) -> rows, or nil if it isn't one. rows: a list of rows, each a list of values
+--   copied.html(rows): numbers as numbers, and texts marked as such, so that "007" stays a text
+--   copied.to_json(value), copied.from_json(json): one value. The result of a formula isn't kept
+local json = require("web.json")
+local tables = require("tables.table")
+local values = require("web.values")
+
+local M = {}
+
+--: local Value = tables.Value
+--: local Json = json.Json
+
+M.OWN = "application/x-everything-cells"
+
+local function to_json(value)
+	--: is(value, Value)
+	if type(value) == "string" then return { is = "object", fields = { text = value } }
+	elseif type(value) == "number" or type(value) == "boolean" then return value
+	elseif value.is == "nothing" then return { is = "null" }
+	elseif value.is == "bytes" then
+		local size = value.size
+		return { is = "object", fields = { bytes = value.bytes:gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end), size = size or { is = "null" } } }
+	elseif value.is == "integer" then return { is = "object", fields = { integer = value.digits } }
+	elseif value.is == "moment" then return { is = "object", fields = { moment = value.text } }
+	else return { is = "object", fields = { formula = value.source } } end
+end
+--: is_function(to_json, { Value }, { Json })
+
+local function from_json(value)
+	--: is(value, Optional(Json))
+	if type(value) == "number" or type(value) == "boolean" then return value end
+	local all = {} --: is(all, Map(String, Json))
+	if type(value) == "table" then if value.is == "object" then all = value.fields else all = {} end end
+	local text, bytes, integer, moment, formula, size = all.text, all.bytes, all.integer, all.moment, all.formula, all.size
+	if type(text) == "string" then return text
+	elseif type(bytes) == "string" then return { is = "bytes", bytes = bytes:gsub("%x%x", function(two) return string.char(tonumber(two, 16) or 0) end), size = type(size) == "number" and size or nil }
+	elseif type(integer) == "string" then return { is = "integer", digits = integer }
+	elseif type(moment) == "string" then return { is = "moment", text = moment }
+	elseif type(formula) == "string" then return { is = "formula", source = formula, result = nil } end
+	return tables.NOTHING
+end
+--: is_function(from_json, { Optional(Json) }, { Value })
+
+function M.write(rows)
+	--: is(rows, List(List(Value)))
+	local all = {} --: is(all, List(Json))
+	for i, row in ipairs(rows) do
+		local cells = {} --: is(cells, List(Json))
+		for k, value in ipairs(row) do cells[k] = to_json(value) end
+		all[i] = { is = "list", items = cells }
+	end
+	return json.write_any({ is = "object", fields = { rows = { is = "list", items = all } } })
+end
+--: is_function(M.write, { List(List(Value)) }, { String })
+
+function M.read(text)
+	--: is(text, String)
+	local found = attempt(function()
+		local rows, wide = {}, nil
+		--: is(rows, List(List(Value))); is(wide, Optional(Number))
+		for i, row in ipairs(values.items(values.fields(json.read_any(text)).rows)) do
+			local cells = {} --: is(cells, List(Value))
+			for k, value in ipairs(values.items(row)) do cells[k] = from_json(value) end
+			if #cells == 0 or wide and wide ~= #cells then error("not a rectangle", 0) end
+			rows[i], wide = cells, #cells
+		end
+		if #rows == 0 then error("no cells", 0) end
+		return rows
+	end)
+	return found
+end
+--: is_function(M.read, { String }, { Optional(List(List(Value))) })
+
+local ESCAPED = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" } --: is(ESCAPED, Map(String, String))
+-- sdval and sdnum are what LibreOffice writes and reads, mso-number-format is what Excel does. "@" is the format for text, 1033 is English (US), whose point the numbers here have.
+local TEXT, NUMBER = ' style="mso-number-format:\'\\@\'" sdnum="1033;0;@"', ' sdval="%s" sdnum="1033;"'
+function M.html(rows)
+	--: is(rows, List(List(Value)))
+	local out = { '<meta charset="utf-8"><table>' }
+	--: is(out, List(String))
+	for _, row in ipairs(rows) do
+		out[#out + 1] = "<tr>"
+		for _, value in ipairs(row) do
+			local kind, text = tables.kind(value), tables.text(value)
+			local mark = kind == "text" and text ~= "" and TEXT or kind == "number" and (NUMBER:gsub("%%s", text)) or ""
+			out[#out + 1] = "<td" .. mark .. ">" .. text:gsub("[&<>]", ESCAPED):gsub("\r\n?", "\n"):gsub("\n", "<br>") .. "</td>"
+		end
+		out[#out + 1] = "</tr>"
+	end
+	out[#out + 1] = "</table>"
+	return table.concat(out)
+end
+--: is_function(M.html, { List(List(Value)) }, { String })
+
+M.to_json, M.from_json = to_json, from_json
+
+return M

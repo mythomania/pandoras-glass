@@ -37,8 +37,8 @@ local max, min, huge = math.max, math.min, math.huge
 -- a logical one has. changes: "" when it would draw something else.
 --: Large = { changes = changes.Changes, draw = Method({ display.DisplayList, Number, Number, controls.Box, Number }, {}) }
 -- A document: its element, which if the second argument says so is only as high as what is in it, and the bar that it shows where it is with. pages.part's Part is one.
--- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched.
---: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched) }
+-- searched: what Ctrl+F looks through, unless a button or the menu of the page has these keys; nil: it can't be searched. is_still: it's as large as it says and never scrolls, so it has no bar.
+--: Shown = { element = Method({ String, Boolean }, { elements.Element }), bar = bars.Bar, searched = Optional(searching.Searched), is_still = Optional(Boolean) }
 --: Options = { large = Optional(Function({ String }, { Optional(Large) })), person = elements.Person, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { Shown })), open = Optional(Function({ String }, {})) }
 
 --: local Ink = dresses.Ink
@@ -116,7 +116,7 @@ local function beside_bar(most)
 	}
 end
 --: is_function(beside_bar, { Optional(Number) }, { elements.Arrange })
-local WHOLE, PART = beside_bar(nil), beside_bar(TABLE * 16)
+local WHOLE, PART, STILL = beside_bar(nil), beside_bar(TABLE * 16), arrange.behind(0, 0)
 
 -- In a box of w by h. A mark without corners is a dot.
 local function draw_mark(list, mark, w, h, color)
@@ -343,7 +343,7 @@ function M.new(o)
 	-- Texts ------------------------------------------------------------------------------------------
 
 	-- A text with what its rule says about a box, if it says anything of that.
-	local function words_of(dress, around, kind, look, states, key, words, is)
+	local function words_of(dress, around, kind, look, states, key, words, is, letters)
 		--: is(dress, Dress)
 		--: is(around, Around)
 		--: is(kind, String)
@@ -351,7 +351,7 @@ function M.new(o)
 		--: is(states, Optional(List(String)))
 		--: is(key, String)
 		--: is(words, String)
-		--: is(is, Optional(controls.Is))
+		--: is(is, Optional(controls.Is)); is(letters, Optional(String))
 		local worn = wear(dress, kind, look)
 		local mask, may = 0, 0
 		if #worn.rules.conditions > 0 then
@@ -362,13 +362,13 @@ function M.new(o)
 			-- As in a page, where a paragraph without words has no line.
 			return { kind = "group", key = key, is = is, arrange = PLAIN, children = {} }
 		end
-		if not worn.boxed and not worn.felt then return text_in(words, ink, key, is) end
+		if not worn.boxed and not worn.felt then return text_in(words, ink, key, is, letters) end
 		local children = {}
 		--: is(children, List(elements.Element))
-		if words ~= "" then children[1] = text_in(words, ink, nil, nil) end
+		if words ~= "" then children[1] = text_in(words, ink, nil, nil, letters) end
 		return box(worn, mask, may, ink, { key = key, is = is, names = NO_NAMES, children = children })
 	end
-	--: is_function(words_of, { Dress, Around, String, Optional(looks.Rule), Optional(List(String)), String, String, Optional(controls.Is) }, { elements.Element })
+	--: is_function(words_of, { Dress, Around, String, Optional(looks.Rule), Optional(List(String)), String, String, Optional(controls.Is), Optional(String) }, { elements.Element })
 
 	-- What can be pressed and is called something, with a picture before that and a mark after it. above: what it opens.
 	--: Pressed = { key = Optional(String), text = String, picture = Optional(String), mark = Optional(String), is = controls.Is, above = Optional(elements.Element) }
@@ -565,10 +565,10 @@ function M.new(o)
 		local mask, may = met(worn, near_of("field", el.look, around, path .. (several and "/all/all" or "") .. "/field", false, el.states))
 		local rule = rule_of(worn, mask)
 		local ink = inked(around.ink, rule)
-		local style = dresser.style(ink, el.letters, el.tab)
+		local style = dresser.style(ink, el.letters, el.tab, el.hangs)
 		local ed = typing.wear(field, style)
-		local text = { kind = "text", key = "field", text = field.on.text, style = style, color = ink.color.value, halo = ink.halo, editor = ed,
-			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = looks.selected(ink.color.value, ink.halo and ink.halo.color), caret = ink.color.value,
+		local text = { kind = "text", key = "field", text = several and "" or field.on:text(), style = style, color = ink.color.value, halo = ink.halo, editor = ed,
+			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = rule.selected and rule.selected.value or looks.selected(ink.color.value, ink.halo and ink.halo.color), caret = ink.color.value, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }
@@ -838,7 +838,7 @@ function M.new(o)
 		local em_of = dresser.style(ink).size
 		return dresser.scrolls(worn, mask, may, ink, { key = el.key, one = true, ring = true, sides = false, bar = bar, high = not fills_page and LINES * em_of or nil,
 			own = { 0, TABLE * em }, view = view, thumb = thumb_of(el.label, bar, ink, path),
-			across = { size = kept.size, thumb = thumb_of(el.label, kept.across, ink, path, true) } })
+			across = { lies_over = el.plane.frame ~= nil, size = kept.size, thumb = thumb_of(el.label, kept.across, ink, path, true) } })
 	end
 	--: is_function(plane_of, { Dress, Around, things.Plane, Boolean }, { elements.Element })
 
@@ -905,6 +905,7 @@ function M.new(o)
 		if el.look then error("the document " .. el.document .. " looks as it says itself, not as a look does", 0) end
 		local one, path = documents(el.document), around.path .. "/" .. tree.step(el.key)
 		named[path] = el.document
+		if one.is_still then return { kind = "group", key = el.key, arrange = STILL, children = { one:element("document", false) } } end
 		return { kind = "group", key = el.key, arrange = fills_page and WHOLE or PART, clip = { border = 0, round = 0 }, children = { one:element("document", not fills_page), thumb_of(el.label, one.bar, around.ink, path) } }
 	end
 	--: is_function(document_of, { Around, things.Document, Boolean }, { elements.Element })
@@ -1237,7 +1238,7 @@ function M.new(o)
 			return words_of(dress, around, "heading", el.look, el.states, el.key, el.text, { role = "heading", name = el.text })
 		elseif el.kind == "text" then
 			local role = el.done and "progressbar" or el.live
-			return words_of(dress, around, "text", el.look, el.states, el.key, el.text, role and { role = role, name = el.done and el.label or el.text, value = el.done and tostring(el.done) or nil } or nil)
+			return words_of(dress, around, "text", el.look, el.states, el.key, el.text, role and { role = role, name = el.done and el.label or el.text, value = el.done and tostring(el.done) or nil } or nil, el.letters)
 		elseif el.kind == "picture" then
 			return picture_of(dress, around, el.picture, el.label, el.look, el.states, el.key)
 		elseif el.kind == "link" then

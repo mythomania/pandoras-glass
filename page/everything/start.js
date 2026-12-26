@@ -12,12 +12,13 @@ import * as following from "./following.js";
 import * as json from "../web/json.js";
 import * as keeping from "../ui/kept.js";
 import * as kept_json from "../ui/kept_json.js";
-import * as looking from "./look.js";
+import * as looking from "./look_layers.js";
 import * as looks from "../ui/looks.js";
 import * as reaching from "./reach.js";
 import * as shipped from "./shipped.js";
 import * as thing from "./thing.js";
 import * as tiles_carried from "../picture/tiles_carried.js";
+import * as languages from "../writing/languages.js";
 import folder from "./ways/folder.js";
 import opening_pictures from "./opening_pictures.js";
 import picture from "./ways/picture.js";
@@ -74,8 +75,15 @@ const carrying = side();
 /** @param {Thing} part */
 const file_of = ({ value }) => file_carried.File(carrying).read({ is: "object", fields: value });
 
-const look = looking.new({ first: shipped.look, read: () => first.look ?? undefined, write: () => [false, ""], told: console.warn });
-look.again();
+const look = looking.new(shipped.look);
+if (first.look) try {
+	/** @type {string[]} */
+	const faults = [];
+	look.set(looking.read(first.look, faults));
+	if (faults.length > 0) console.warn(`Ignored in look.json: ${faults.join("; ")}`);
+} catch (error) {
+	console.warn("Can't read look.json, so the usual appearance is shown.", error);
+}
 const is_dark = matchMedia("(prefers-color-scheme: dark)");
 look.by_desktop(is_dark.matches);
 is_dark.addEventListener("change", () => look.by_desktop(is_dark.matches));
@@ -162,7 +170,7 @@ function page() {
 	path.push({ kind: "heading", key: "name", look: rule("here"), text: own.title || name });
 	let { main } = own;
 	// What can't be changed is a text, and no field.
-	if (main.kind === "field" && !main.field.can_change()) main = { kind: "text", key: "", look: main.look, text: main.field.text() };
+	if (main.kind === "field" && !main.field.can_change()) main = { kind: "text", key: "", look: main.look, letters: main.letters, text: main.field.text() };
 	return { ...own, look: sheet, top: [{ kind: "group", is_navigation: true, key: "path", label: "Path", look: rule("path"), children: path }, ...own.top], main: { ...main, key: String(number) } };
 }
 
@@ -191,7 +199,7 @@ function around(one, part, number, stops) {
 		hear(typeof got.value.value === "string" ? { is: "done", value: got.value.value } : { is: "failed", why: "It has no readable content." });
 	});
 	return {
-		thing: one, part, saved: undefined, reach, types, person, kept: kept.under(String(number)), now_ms, seen, link_to: ({ at }) => link_to(at),
+		thing: one, part, at: () => one.at, saved: undefined, frame: undefined, applied: undefined, reach, types, person, kept: kept.under(String(number)), now_ms, seen, link_to: ({ at }) => link_to(at),
 		log: console.warn, say: (text) => { if (text) console.info(text); },
 		begins: (hear) => read(part.seen, "read_part", { is: "object", fields: new Map([["from_byte", 0], ["count_bytes", BEGINS]]) }, hear),
 		read: (hear) => read(part.seen, "read", undefined, hear),
@@ -203,7 +211,7 @@ function around(one, part, number, stops) {
 		}),
 		replace: (_, hear) => hear(cannot), add() {}, put_in_trash: (_, told) => told(cannot.why),
 		note() {}, did() {}, copy() {}, edited() {}, keep() {},
-		label: (id) => shipped.people.get(id)?.label ?? id,
+		label: (id) => shipped.people.get(id)?.label ?? id, key: () => undefined,
 		follow: (folder_at, hear) => void stops.push(follow(folder_at, undefined, hear)),
 		small: smalls.small, small_again: smalls.again,
 		opens: (press) => bindings.has(bound, "open", "thing", bindings.of_press(press)),
@@ -296,7 +304,7 @@ begin("tiles", tiles_carried.Tiles(carrying), (tiles) => {
 			checkers.set(key, known);
 			return known;
 		},
-	}), text(), unknown());
+	}), text({ languages: languages.shipped("", ""), colorer: { open: () => undefined } }), unknown());
 	follow_history();
 });
 addEventListener("popstate", follow_history);

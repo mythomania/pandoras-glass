@@ -31,6 +31,7 @@
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
 --       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     open_database(path) -> a tables.sqlite Asking for an SQLite database that can come from anybody, in processes of its own (linux.databases)
 --     place_of(path, directory, staying) -> a finding.indexed Place: what `path` is on, for what is known of it and kept in `directory` (finding.indexed's PlaceOf)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
@@ -70,10 +71,11 @@ local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
 local companions = require("linux.companions")
 local connections = require("linux.connections")
-local hyprland = require("wayland.hyprland")
+local desktops_of = require("linux.desktops")
 local streams = require("net.streams")
 local c_tls = require("c.tls")
 local cursor_theme = require("wayland.cursor_theme")
+local databases = require("linux.databases")
 local dbus = require("input.dbus")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
@@ -99,6 +101,7 @@ local languages = require("writing.languages")
 local libc = require("c.libc")
 local listeners = require("linux.listeners")
 local locked = require("locked.process")
+local lockeds = require("linux.locked")
 local memories = require("bind.memory")
 local networks = require("linux.network")
 local only_one = require("linux.only_one")
@@ -125,19 +128,20 @@ local folder = require("folders.folder")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
 local tree_colors = require("writing.tree_colors")
+local lasting = require("wayland.lasting")
+local connections_to = require("wayland.connection")
 local window = require("wayland.window")
 local windows = require("window.window")
 
 -- Bytes of glyph images kept: several screens of text at high density.
 local GLYPH_BYTES = 32 * 1024 * 1024
--- Of what Hyprland says of its windows, in bytes.
-local MOST_ANSWERED = 4 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
 --: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), draws_on = Optional(OneOf("card", "software")), log = Function({ String }, {}) }
 --: Which = OneOf("state", "cache", "data", "settings")
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
+--: extends(WindowOptions, windows.Options)
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
 --: extends(connections.Connection, streams.Stream)
@@ -346,22 +350,7 @@ return function(opts)
 	end
 	--: is_function(pins_by_tags, {}, { Boolean })
 
-	-- Hyprland's own socket: one question each, and its answer until it closes.
-	local signature, runtime_directory = env("HYPRLAND_INSTANCE_SIGNATURE"), env("XDG_RUNTIME_DIR")
-	local connect_stream = connections(opts.c, memory, socket)
-	local desktop = signature and runtime_directory and hyprland.new({ pid = opts.c.getpid(), log = log, ask = function(text, told)
-		--: is(text, String); is(told, Function({ Optional(String) }, {}))
-		local own = socket.connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock", false)
-		local fd = own and own.fd
-		if not fd then return told(nil) end
-		opts.c.fcntl_F_SETFL(fd, opts.c.O_NONBLOCK)
-		local pieces, size = {}, 0 --: is(pieces, List(String))
-		local link = streams.link(connect_stream(fd), { got = function(data)
-			size = size + #data
-			if size < MOST_ANSWERED then pieces[#pieces + 1] = data end
-		end, ended = function() told(size < MOST_ANSWERED and size > 0 and table.concat(pieces) or nil) end })
-		link:send(text)
-	end }) or nil
+	local desktops = desktops_of({ c = opts.c, memory = memory, socket = socket, getenv = env, files = { read_file = file.read_file, list = file.list }, is_alive = process.alive, log = log })
 
 	local function problem_with_window(where)
 		--: is(where, places.Where)
@@ -389,18 +378,24 @@ return function(opts)
 	end
 	--: is_function(card_of_all, {}, { Optional(cards.Card) })
 
-	local function open_window(o, where)
-		--: is(o, WindowOptions)
-		--: is(where, Optional(places.Where))
+	local function start_connection()
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
 		-- poll reads its own socket; this is for the polls of other windows.
 		if connection.fd then socket.watch(connection.fd, function() end) end
+		return connections_to(connection, descriptor.close)
+	end
+	--: is_function(start_connection, {}, { Optional(connections_to.Connection), Optional(String) })
+	local function open_once(conn, o, where, again)
+		--: is(conn, connections_to.Connection); is(again, Boolean)
+		--: is(o, windows.Options)
+		--: is(where, Optional(places.Where))
+		conn:await()
 		local compose = compose_files({ locale = locale, read_file = read_file,
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
-			app_id = opts.app_id, hyprland = desktop, reads_tags = pins_by_tags, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			app_id = opts.app_id, hyprland = desktops.hyprland(again), desktop = desktops.other(), reads_tags = pins_by_tags, conn = conn, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			glyphs = images_of_glyphs, card = card_of_all(),
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
@@ -424,10 +419,16 @@ return function(opts)
 		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height, size = o.size, fit = o.fit, session = o.session,
 			touch = o.touch, bare = o.bare, floats = o.floats }, where)
 	end
+	--: is(open_once, lasting.Open)
+	local function open_window(o, where)
+		--: is(o, WindowOptions)
+		--: is(where, Optional(places.Where))
+		return lasting({ connect = start_connection, open = open_once, now_ms = process.now_ms, wait = socket.wait }, o, where)
+	end
 
 	local listen = listeners(opts.c, memory, socket, log)
 
-	local start = locked({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, read_file = read_file,
+	local start = locked({ start = lockeds({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, read_file = read_file, now_ms = process.now_ms }), wake = socket.wake,
 		now_ms = process.now_ms, log = log })
 
 	local output = sound.output({ connect = connect_sound, key = sound_key, watch = socket.watch, wake = socket.wake, now_ms = process.now_ms, memory = memory,
@@ -454,6 +455,7 @@ return function(opts)
 		replace_file = file.replace_file,
 		open_store = open_store,
 		open_index = index.open,
+		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		place_of = place_of,
 		staying = function(path)
 			--: is(path, String)

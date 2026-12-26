@@ -382,7 +382,7 @@ local function thing(on, el)
 		if done then
 			all:add("role", "progressbar"):add("aria-label", el.label):add("aria-valuenow", ("%d"):format(math.floor(done * 100))):add("aria-valuetext", el.text)
 		else all:add("role", el.live) end
-		return { element("p", all.list, { words(el.text) }, from) }
+		return { element(el.letters == "fixed" and "pre" or "p", all.list, { words(el.text) }, from) }
 	elseif el.kind == "picture" then return { picture_of(on, el.picture, all, el.label, from) }
 	elseif el.kind == "link" then
 		if not things.is_address(el.to) then error("a link can't lead to " .. el.to, 0) end

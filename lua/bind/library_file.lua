@@ -1,20 +1,20 @@
--- Reads what a library file says about itself, to refuse a wrong one before anything of it runs.
+-- Reads the headers of a library file, to refuse a wrong one before any of its code runs.
 --
 -- library_file.read(bytes) -> a File, or nil and why not
 -- library_file.check(file, platform, provided, symbols) -> nil, or why it can't be used. provided: the names of the
---   libraries that the process has; symbols: the functions that are wanted
+--   libraries that the process has; symbols: the functions that it must have
 --
 -- ELF-64, little-endian: https://refspecs.linuxfoundation.org/elf/gabi4+/contents.html
 -- PE32+: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format
 --
 --: File = { system = String, machine = Number, name = String, needs = List(String), symbols = Map(String, Boolean), build = String }
---   system: "linux" or "windows". name: what it calls itself, as in "libz.so.1". build: the id that the linker gave it, in hexadecimal, or ""
+--   system: "linux" or "windows". name: its own, such as "libz.so.1". build: the linker's build id in hexadecimal, or ""
 local library_file = {}
 
 local MACHINES = { ["linux-x86_64"] = 62, ["linux-aarch64"] = 183, ["windows-x86_64"] = 0x8664 }
 local NAMES = { [62] = "x86_64", [183] = "aarch64", [3] = "x86, 32 bits", [40] = "arm, 32 bits", [243] = "RISC-V",
 	[0x8664] = "x86_64", [0xAA64] = "aarch64", [0x14c] = "x86, 32 bits" }
--- Kinds of sections and entries.
+-- Types of sections and entries.
 local DYNAMIC, SYMBOLS, NOTE = 6, 11, 7
 local NEEDED, NAME = 1, 14
 -- The two digits of each byte.
@@ -26,7 +26,7 @@ end
 local Reader = {}
 Reader.__index = Reader
 
--- size: 1 to 8 bytes. Outside of the file it is 0, which no part of a file that can be used is.
+-- size: 1 to 8 bytes. Reading outside of the file returns 0, which isn't valid anywhere it matters.
 function Reader:number(at, size)
 	--: is(at, Number); is(size, Number)
 	local value = 0
@@ -52,7 +52,7 @@ function Reader:pe(header)
 		return nil, "it's no library for a machine with 64 bits"
 	end
 	local sections, count = optional + self:number(header + 20, 2), self:number(header + 6, 2)
-	-- Where in the file is what will be at this address, from the start of the library. The sections are placed anew when it's loaded.
+	-- Converts an address relative to the start of the loaded library to an offset in the file. Sections are placed differently when it's loaded.
 	local function place(address)
 		--: is(address, Number)
 		for index = 0, count - 1 do
@@ -120,7 +120,7 @@ function library_file.read(bytes)
 			end
 		elseif kind == SYMBOLS then
 			for entry = start, start + length - 24, 24 do
-				-- A function or an object that is in this file, and that others can see.
+				-- A function or object that is defined in this file and exported.
 				if reader:number(entry + 6, 2) ~= 0 and reader:number(entry + 4, 1) >= 16 then
 					file.symbols[reader:text(texts + reader:number(entry, 4))] = true
 				end

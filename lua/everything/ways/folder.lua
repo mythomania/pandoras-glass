@@ -1,23 +1,30 @@
 -- A folder is the things in it, each as it looks itself, and not a table of what they're called.
 --
---   folder({ blank }) -> a Way. blank: a picture with nothing on it
+--   folder({ blank, draw_table }) -> a Way. blank: a picture with nothing on it. draw_table(table, options): the first rows of one, drawn small; nil: tables aren't drawn here
 local changes = require("things.changes")
 local controls = require("ui.control")
+local elements = require("ui.elements")
 local json = require("web.json")
+local keeping = require("ui.kept")
 local lists = require("ui.list")
 local looks = require("ui.looks")
 local paints = require("draw.paint")
 local percent = require("web.percent")
 local texts = require("unicode.texts")
+local seens = require("everything.seen")
+local shown = require("ui.shown")
+local tables = require("tables.table")
 local thing = require("everything.thing")
 local things = require("ui.things")
 local way = require("everything.way")
 
 --: local Thing = thing.Thing
---: Options = { blank = paints.Image }
+-- key: its name in kept. high: logical pixels, as is the size of the letters
+--: Small = { person = elements.Person, kept = keeping.Kept, key = String, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
+--: Options = { blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
 
 -- Logical pixels.
-local WIDE, HIGH = 760, 540
+local WIDE, HIGH, CELLS = 760, 540, 8.5
 local NONE = {} --: is(NONE, looks.Rule)
 local OVER, NO_STATES = { "over" }, {} --: is(OVER, List(String)); is(NO_STATES, List(String))
 
@@ -86,6 +93,18 @@ return function(o)
 			return around.seen("folder", around.thing).folder(scale)[name] or NONE
 		end
 		--: is_function(rule, { String }, { looks.Rule })
+		-- The grids of small tables, by name; one that shows another table by now is made anew.
+		local drawn = {} --: is(drawn, Map(String, { small = way.Small, size = Number, shown = shown.Shown }))
+		local function cells_of(key, small)
+			--: is(key, String); is(small, way.Small)
+			local known, first, draw = drawn[key], small.table, o.draw_table
+			if known and known.small == small and known.size == scale then return known.shown end
+			if not first or not draw then return nil end
+			local new = draw(first, { person = around.person, kept = kept, key = key, size = CELLS * scale, high = seens.SIDE * scale * around.person.style(16).size - 2, seen = function() return around.seen("table", around.thing) end })
+			drawn[key] = { small = small, size = scale, shown = new }
+			return new
+		end
+		--: is_function(cells_of, { String, way.Small }, { Optional(shown.Shown) })
 		local function row(key)
 			--: is(key, String)
 			noted:read("entry " .. key)
@@ -97,6 +116,7 @@ return function(o)
 				local rounded = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or nil --: is(rounded, Optional(looks.Rule))
 				seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule(rounded and "middle_rounded" or "middle"), children = { { kind = "picture", key = "picture", look = rounded or rule("seen"), picture = key, label = "" } } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then seen = { look = rule("place"), text = small and small.text or "" }
+			elseif small and small.table and o.draw_table then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
 			elseif small and small.text then seen = { look = rule("words"), text = small.text }
 			else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
 			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
@@ -135,6 +155,7 @@ return function(o)
 			--: is(all, Map(String, Thing))
 			local before = by_name
 			by_name, order = all, {}
+			for name in pairs(drawn) do if not all[name] then drawn[name] = nil end end
 			for name, one in pairs(all) do
 				order[#order + 1] = name
 				local old = before[name]
@@ -160,6 +181,14 @@ return function(o)
 				local one = by_name[name]
 				local small = one and around.small(one)
 				return small and small.picture or o.blank
+			end, documents = function(name)
+				local one = by_name[name]
+				local small = one and around.small(one)
+				local cells = small and cells_of(name, small)
+				if cells then return cells end
+				local known = drawn[name]
+				if not known then error("there is no table " .. name, 0) end
+				return known.shown
 			end, zoom = function(by)
 				scale = math.max(0.5, math.min(4, scale * by))
 				noted:wrote("page")

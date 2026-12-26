@@ -6,6 +6,8 @@
 --     through it, and keys that would change it are left to whoever is around it
 --   field:color(colored): from a writing.colorer, which was opened with the text that is in it now; it ends the one before. nil: none any more. field.coloring: what is known by now (writing.coloring), or nil
 --   field:colored() -> a number that is another after each change of its colors alone
+--   field:write_as(code): it is code, with what that brings: Tab indents, a new line is indented like the one before, brackets that belong together are shown, and lines can be made comments. nil: it isn't.
+--     field.code: what was said last
 --   field:shown() -> a number that is another after each change; a part that asks for it is made again then
 --   field:ask(): it wants the focus; field.asks: until it has it
 --   field:select(anchor, caret) -> whether there are such places in the text; nothing is selected otherwise. field:selection() -> anchor, caret. In bytes, also in a page
@@ -16,13 +18,17 @@ local changes = require("things.changes")
 local colorers = require("writing.colorer")
 local colorings = require("writing.coloring")
 local edits = require("text.edit")
+local pieces = require("text.pieces")
 
 local M = {}
 
 -- What is kept of it for the next start. As text.edit has it.
 --: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
--- changed(text): told of another text, but not of the one that the field begins with.
---: Options = { text = Optional(String), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ String }, {})) }
+-- changed(text): told of another text, but not of the one that the field begins with. text() -> it, which is expensive for a long one.
+--: Options = { text = Optional(String), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
+
+-- line: what makes the rest of a line a comment; around: what a comment is between (as writing.languages has them). indent: one step of indentation if the text itself has none yet, a tab if nothing is said.
+--: Code = { line = Optional(String), around = Optional(List(String)), indent = Optional(String) }
 
 local Field = {}
 Field.__index = Field
@@ -38,9 +44,11 @@ function M.new(o, saved)
 	local on = edits.new({ text = o.text, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
 	local coloring = nil
 	--: is(coloring, Optional(colorings.Coloring))
+	local code = nil
+	--: is(code, Optional(Code))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
-	return setmetatable({ on = on, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.text,
+	return setmetatable({ on = on, code = code, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false }, Field)
 end
 
@@ -51,7 +59,7 @@ function Field:out()
 end
 --: is_function(Field.out, { Field }, { Optional(Saved) })
 
-function Field:text() return self.on.text end
+function Field:text() return self.on:text() end
 function Field:has_lines() return self.on.multiline end
 
 local function is_middle(text, at)
@@ -63,7 +71,7 @@ end
 
 function Field:select(anchor, caret)
 	--: is(anchor, Number); is(caret, Number)
-	local text = self.on.text
+	local text = self.on:text()
 	for _, at in ipairs({ anchor, caret }) do if at < 0 or at > #text or at % 1 ~= 0 or is_middle(text, at) then return false end end
 	self.on:select(anchor, caret)
 	return true
@@ -76,7 +84,7 @@ function Field:selection() return self.on.anchor, self.on.caret end
 function Field:replace_with(text)
 	--: is(text, String)
 	local on = self.on
-	local old = on.text
+	local old = on:text()
 	if old == text then return end
 	local from, most = 0, math.min(#old, #text)
 	while from < most and old:byte(from + 1) == text:byte(from + 1) do from = from + 1 end
@@ -124,13 +132,20 @@ function Field:let_change(so)
 	self:touched()
 end
 
+function Field:write_as(code)
+	--: is(code, Optional(Code))
+	self.code = code
+	self:touched()
+end
+
 function Field:touched()
 	self.stamp = self.stamp + 1
 	self.changes:wrote("")
-	local text, changed = self.on.text, self.changed
-	if text ~= self.before then
-		self.before = text
-		if changed then changed(text) end
+	local content, changed = self.on.content, self.changed
+	if content ~= self.before then
+		local is_other = not pieces.is_equal(content, self.before)
+		self.before = content
+		if is_other and changed then changed(function() return self.on:text() end) end
 	end
 end
 

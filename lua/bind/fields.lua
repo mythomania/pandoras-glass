@@ -1,17 +1,17 @@
--- Finds a field of an object of C's by its path, as functions of their own read and write it: docs/c.md, "Fields of C's
--- objects". Data only: where it is, and what has to be asked. core.reader and core.writer do it.
+-- Resolves the path to a field of a C object, for generated getters and setters: docs/c.md, "Fields of C's
+-- objects". The result is only data: the location, and the conditions to check. core.reader and core.writer use it.
 --
--- fields.find(record, path, about, is_address) -> a Field, or nil and why. path: "time_base.num". A number in it is the place in an
---   array: "data.0". The last part can begin with "set_". about(levels) -> what claims say of a field, seen from each struct that it
---   is in without an address between them, the outermost first
---   is_address: an array or struct at the end isn't gone into, and it's about where it is
--- fields.names(record, about, is_left_out) -> the paths of all that can be read in an object, for whoever wants every function
---   there is. is_left_out: has the structs to which no path leads through an address, as they are objects themselves
+-- fields.find(record, path, about, is_address) -> a Field, or nil and why. path: "time_base.num". A number in it is an index of an
+--   array: "data.0". The last part can begin with "set_". about(levels) -> the claims about a field, relative to each struct that
+--   contains it without an address in between, the outermost first
+--   is_address: returns the address of an array or struct at the end instead of its content
+-- fields.names(record, about, is_left_out) -> the paths of all readable fields of an object, for generating every
+--   function. is_left_out: structs that are objects themselves, into which addresses aren't followed
 --
--- fields.inner(record, path) -> a Found: a field by its path from a struct, or nil if there's none, or an address or array on the way
+-- fields.inner(record, path) -> a Found: a field by its path in a struct, or nil if there's none, or an address or array on the way
 --
--- An access, such as "int32_t +40>+8#4", is the type of a value and how to get to it from the address of the object: add 40 bytes, take the
--- address that is there, add 8, and 4 times the index that Lua gave. Without a type it's the place itself: " +40"
+-- An access, such as "int32_t +40>+8#4", is the type of a value and how to find it from the address of the object: add 40 bytes, dereference,
+-- add 8, and 4 times the index that Lua passes. Without a type it's the address itself: " +40"
 local claims = require("bind.claims")
 local expressions = require("bind.expressions")
 
@@ -19,27 +19,27 @@ local expressions = require("bind.expressions")
 --: local Record = expressions.Record
 --: local Claim = claims.Claim
 --: Index = { count = Number, length = String }
---   How many elements an array has, or, with an address, the access that gives the number
+--   The number of elements of an array, or for an address, the access that returns it
 --: Level = { key = String, path = String }
---   A field by its path from a struct. key: the tag of the struct
+--   A field by its path in a struct. key: the tag of the struct
 --: Only = { level = Number, path = String, claim = Claim }
---   Something is only there while the field at `path` has one of some values. level: from which of the structs
+--   A field is only valid while the field at `path` has one of some values. level: the index of the struct that contains it
 --: Said = { leads = String, level = Number, length = String, times = String, less = Number, count = Number, only = List(Only) }
---   leads: "one" struct, a "string", as many elements as the field `length` of that level says: "list", as many as its fields
---     `length` and `times` multiplied, each less `less`: "product", always `count` elements: "fixed", or ""
+--   leads: the target of an address: "one" struct; a "string"; "list": as many elements as the field `length` of that level says; "product": its fields
+--     `length` and `times` multiplied, after subtracting `less` from each; "fixed": always `count` elements; or ""
 --: Condition = { access = String, claim = Claim }
 --: Within = { record = Record, offset = Number, path = String }
 --: Field = { record = Record, type = Type, access = String, indexes = List(Index), is_set = Boolean, is_optional = Boolean,
 --:     length = String, times = String, less = Number, count = Number, keys = List(String), at = Number, conditions = List(Condition), is_shared = Boolean, within = List(Within) }
---   record: of the object. type: at the end. is_optional: an address on the way can be NULL. length: the access that gives
---     the number of elements that the address at the end leads to, or "". times: that of a second number, with which it's multiplied
---     after each lost `less`, or "". count: how many there always are, or 0. keys: under which claims about the last field are
---     conditions: what a claim says has to be there for it, the first ones first. An access can lead through what
---     those before it are about. within: the structs around the field, how far it is from where each begins, and its path there. is_shared: it's in a union, and nothing says when it's what the union holds
+--   record: of the object. type: of the field. is_optional: an address on the way can be NULL. length: the access that returns
+--     the number of elements that the final address points to, or "". times: that of a second factor, "" if there is none; `less` is
+--     subtracted from both factors. count: a fixed number of elements, or 0. keys: the keys of claims about the last field.
+--     conditions: from claims, to check in this order, because an access can go through addresses that depend on
+--     earlier ones. within: the structs that contain the field, its offset in each, and its path there. is_shared: it's in a union, and no claim says when it's valid
 --: About = Function({ List(Level) }, { Said })
 --: Found = { type = Type, offset = Number, at = Number, is_bits = Boolean, is_shared = Boolean }
 --: Base = { key = String, path = String, record = Record, access = String, offset = Number }
---   A struct on the way: where it begins, and the path from there to where one is.
+--   A struct on the way: where it begins, and the current path relative to it.
 
 local resolve = expressions.resolve
 
@@ -50,7 +50,7 @@ function fields.value_type(type)
 	--: is(type, Type)
 	local target = resolve(type)
 	if target.kind == "boolean" then
-		-- As a number, as nobody knows what is in it.
+		-- Read as a number, because C's memory could contain any value.
 		return "uint8_t"
 	elseif target.kind == "integer" or target.kind == "enum" then
 		return (target.unsigned and "uint" or "int") .. target.size * 8 .. "_t"
@@ -60,7 +60,7 @@ function fields.value_type(type)
 	return target.kind == "pointer" and "void *" or ""
 end
 
--- A field of a struct, also of one without a name inside of it.
+-- A field of a struct, including those of anonymous structs in it.
 local function field_of(record, name)
 	--: is(record, Record); is(name, String)
 	for _, field in ipairs(record.fields) do
@@ -140,8 +140,8 @@ local function walk(start, parts, about, is_address)
 	local found = { record = start, type = { kind = "void", size = 0, unsigned = false, variadic = false, const = false }, access = "",
 		indexes = {}, is_set = false, is_optional = false, length = "", times = "", less = 0, count = 0, keys = {}, at = 0, conditions = {}, is_shared = false, within = {} }
 	--: is(found, Field)
-	-- The structs around the place that one has reached, up to the last address. shared: from how many of them each union was
-	-- entered of which nothing says yet that it holds this.
+	-- bases: the structs that contain the current position, since the last address. shared: for each union on the way without a claim that
+	-- makes it safe, the number of bases when it was entered.
 	local bases, shared = {}, {}
 	--: is(bases, List(Base)); is(shared, List(Number))
 	local function enter(own, path, offset)
@@ -174,12 +174,12 @@ local function walk(start, parts, about, is_address)
 			base.path = base.path .. (base.path ~= "" and "." or "") .. name
 			levels[index] = { key = base.key, path = base.path }
 			found.keys[index] = base.key .. "/" .. base.path
-			-- Of a field in an object itself, which is all that can be written.
+			-- Only used for fields of the object itself, because only those can be written.
 			local around = { record = base.record, offset = offset - base.offset, path = base.path }
 			--: is(around, Within)
 			found.within[index] = around
 		end
-		-- What has to be asked before this is there, or why that can't be asked.
+		-- Adds the conditions under which this is valid. Returns an error if they can't be checked.
 		local function add_conditions(list)
 			--: is(list, List(Only))
 			for _, only in ipairs(list) do
@@ -190,7 +190,7 @@ local function walk(start, parts, about, is_address)
 					return claims.show(only.claim) .. " isn't about a number that Lua can compare, in the same struct"
 				end
 				found.conditions[#found.conditions + 1] = { access = number .. " " .. base.access .. "+" .. base.offset + decides.offset, claim = only.claim }
-				-- It says nothing about unions that the struct itself is in.
+				-- It doesn't apply to unions that contain the struct itself.
 				for at_ = #shared, 1, -1 do
 					if (shared[at_] or 0) >= only.level then
 						table.remove(shared, at_)
@@ -222,7 +222,7 @@ local function walk(start, parts, about, is_address)
 				for _, around in ipairs(found.within) do
 					around.path = around.path .. "." .. index
 				end
-				-- What is said about this one element.
+				-- Claims about this one element.
 				for _, level in ipairs(levels) do
 					level.path = level.path .. "." .. index
 				end
@@ -254,7 +254,7 @@ local function walk(start, parts, about, is_address)
 			end
 			local counted_from = bases[said.level]
 			if what == "list" and counted_from then
-				-- The number of elements is beside the address. If there are several addresses, so are the numbers.
+				-- The number of elements is next to the address. For an array of addresses, it's an array too.
 				local counter = fields.inner(counted_from.record, said.length)
 				local counted = counter and resolve(counter.type)
 				local to_number = counted and counted.kind == "array" and counted.to or nil
@@ -357,8 +357,8 @@ function fields.names(record, about, is_left_out)
 	--: is(names, List(String))
 	local inside = {}
 	--: is(inside, Map(Record, Boolean))
-	-- Through arrays and addresses of which claims say what is there, but not into structs that are objects themselves, or
-	-- back into one on the way.
+	-- Goes through arrays and addresses whose targets are known from claims, but not into structs that are objects themselves, or
+	-- that are already on the way.
 	local function add(own, prefix, outer)
 		--: is(own, Record); is(prefix, String); is(outer, List(Level))
 		inside[own] = true
@@ -374,7 +374,7 @@ function fields.names(record, about, is_left_out)
 				levels[index] = { key = level.key, path = level.path .. (name and (level.path ~= "" and "." or "") .. name or "") }
 			end
 			local is_claimed = is_pointer and name ~= nil and about(levels).leads ~= ""
-			-- One element of an array of addresses can have claims of its own.
+			-- Single elements of an array of addresses can have their own claims.
 			local array = resolve(field.type)
 			for index = 0, is_pointer and not is_claimed and array.kind == "array" and (array.count or 0) - 1 or -1 do
 				local of_one = {}

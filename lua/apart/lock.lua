@@ -4,7 +4,7 @@
 --   lock(ffi, limits) -> whether files are limited, or raises. limits: made by apart.libraries, which knows the numbers:
 --     read, write: paths, for everything below them. calls: numbers of the system calls that fail. domains: which kinds of sockets it can make
 --     landlock: { create, add, restrict }: numbers of its calls. architecture: AUDIT_ARCH_*. socket: number of that call
--- Weaker than lua/locked/lock.lua: that lists what is allowed, which nobody can for a library that isn't known, and there no memory can be
+-- Weaker than lua/linux/lock.lua: that lists what is allowed, which nobody can for a library that isn't known, and there no memory can be
 -- executed, which LuaJIT needs to call back.
 
 -- linux/landlock.h, linux/seccomp.h, linux/filter.h

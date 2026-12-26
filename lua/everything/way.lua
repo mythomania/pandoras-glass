@@ -2,9 +2,9 @@
 --
 --   Way: id. shows: the type of what it's for (web.described); of a file at a place, that is the file
 --     open(around, told): told(view), or told(nil) if it isn't one that it can show, such as a file that isn't a picture; then the next Way is asked
---     small(begins, read, side, told, part): how it looks in a list, no larger than side (device pixels): told(small), or told(nil). begins: the first BEGINS bytes. part: what `shows` says, for who gets it in another way than by reading. nil: it has no such look
+--     small(begins, read, side, told, of): how it looks in a list, no larger than side (device pixels): told(small), or told(nil). begins: the first BEGINS bytes. of: which file it is, for a Way that only reads parts of it, or gets it in another way. nil: it has no such look
 --   View: page(): what there is to see. size(w, h): how large that would like to be, in logical pixels. out(): what it wants to have again, as around.saved, after a new start
---     unsaved(): whether what is seen has something that isn't in the thing yet. Nothing puts it there but an action, usually `save`; until then it's kept, also when the window is closed
+--     closing(): the window is about to go: what is written then without being asked is taken care of. unsaved(): whether what is seen has something that isn't in the thing yet. Nothing puts it there but an action, usually `save`; until then it's kept, also when the window is closed
 --     close(told): it isn't seen any more. told() once it writes nothing more
 --     actions(): what only this kind of thing can do, as it is now. ask: gets what an action needs where the thing itself is the place to say it, such as an area of a picture
 --     again(data): the change that said this about itself in an earlier run of the program (Change.kept)
@@ -13,6 +13,7 @@
 --     history: for one that remembers what was done in it by itself, as a text does
 --     behind(): what is seen where the thing lets something through, as of everything.look; nil: it doesn't. is_shaped(): it has a shape of its own now, so that its window has no corners
 --     takes(w, h): where in its room, w by h logical pixels, the pointer finds something; what lies behind the window has it elsewhere. nil: everywhere
+--     documents(name): what a document of the page is (ui.shown). point(box_of, x, y): a menu is wanted at that place of the window, so what is there is what its actions are about. box_of(is_it): the box of the element with such a path
 --     label(id): what an action of its own is called now, where that says more than its usual label; nil: it doesn't
 --     zoom(by): how large it's shown: more than 1 is larger; nil if what is in the page does that by itself
 --     is_paper: it's something on a plain ground, which needs a line to be told from another behind it; a picture ends where it ends
@@ -23,11 +24,13 @@
 --     give_up() -> whether something was just being done that is as before now; what was done before that stays
 local controls = require("ui.control")
 local described = require("web.described")
+local descriptions = require("data.description")
 local elements = require("ui.elements")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local keeping = require("ui.kept")
 local paints = require("draw.paint")
+local planes = require("ui.plane")
 local reaching = require("everything.reach")
 local results = require("results")
 local seens = require("everything.seen")
@@ -37,6 +40,9 @@ local popups = require("window.popup")
 local thing = require("everything.thing")
 local things = require("ui.things")
 
+local tables = require("tables.table")
+local controls = require("ui.control")
+
 local M = {}
 
 --: local Json = json.Json
@@ -45,22 +51,32 @@ local M = {}
 --: Brought = { folder_at = String, name = String }
 --: Change = { text = String, brought = Optional(Function({ Boolean }, { List(Brought) })), kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- is_shaped: one sees through parts of the picture, so that it has a shape of its own. way: whose it is, once it's known.
---: Small = { picture = Optional(paints.Image), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
+-- table: the first rows of one, to be drawn as ui.grid_shown does.
+--: Small = { table = Optional(tables.Table), picture = Optional(paints.Image), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
+--: SmallOf = { at = String, name = String, reach = reaching.Reach, types = described.Types, part = thing.Thing }
 -- For other programs: one file, with what write tells as its content.
 --: Given = { name = String, type = String, write = Function({ Function({ Optional(String) }, {}) }, {}) }
+-- frame: the window, for a plane that changes its size when it's zoomed. nil: its size isn't up to the view.
 -- begins: the first BEGINS bytes of the file, to see whether it's one to be shown so, before all of it is read. read: the content of the file, which is read once for all that want it. read_again: as it is by now. replace: puts another content there, but only if it still is what was read or put there
--- last. note(): what out() says now counts from here on, even if the program ends the next moment. label(id): what an action is called. follow(folder_at, hear): as everything.following has it, of
+-- last. note(): what out() says now counts from here on, even if the program ends the next moment. label(id): what an action is called. key(id): the key that runs it, as people write it, or nil. at(): the address of the thing as it is now. follow(folder_at, hear): as everything.following has it, of
 -- all that is in that folder, for as long as the window is there. add(name, content): a new file beside this one. put_in_trash(content, told): this content, as if the file had been put there with it; told(nil), or told(why). small: nil until it's there; who asked while being drawn is told. small_again: these are looked at again. seen(id, thing): how the person wants that to look that the Way of that name shows. did(change): something was done, and can be taken
 -- back. edited(so): it's edited from now on, or not any more, as if the person had said so. copy(offered): to the clipboard. keep(): out() is something else now. opens(press): whether that press on something in it opens that. link_to(thing): the address of a page with it; nil: this is no page. sized(): size() is
---: Around = { thing = thing.Thing, part = thing.Thing, saved = Optional(Json), reach = reaching.Reach, types = described.Types, person = elements.Person, kept = keeping.Kept, now_ms = Function({}, { Number }), log = Function({ String }, {}), say = Function({ String }, {}), begins = Function({ results.Told(String) }, {}), read = Function({ results.Told(String) }, {}), read_again = Function({ results.Told(String) }, {}), replace = Function({ String, results.Told(Boolean) }, {}), note = Function({}, {}), label = Function({ String }, { String }), follow = Function({ String, Function({}, {}) }, {}), add = Function({ String, String }, {}), put_in_trash = Function({ String, Function({ Optional(String) }, {}) }, {}), seen = Function({ String, thing.Thing }, { seens.Seen }), small = Function({ thing.Thing }, { Optional(Small) }), small_again = Function({ List(thing.Thing) }, {}), did = Function({ Change }, {}), keep = Function({}, {}), copy = Function({ selections.Offered }, {}), opens = Function({ controls.Press }, { Boolean }), link_to = Optional(Function({ thing.Thing }, { String })), edited = Function({ Boolean }, {}), run = Function({ String, List(thing.Thing) }, {}) }
+-- A file that the program itself goes by, such as its settings. While a window shows it, what is there holds, whether it's in the file or not.
+--   description: what can be in it. problem(): why it can't be written, or nil. copied(from, to): the lines that say what was changed, for the clipboard, or nil if one can't be read, and the names of what isn't there any more
+--   open(shown) -> held: what was to be written into the file already, and goes on there; nil: nothing. changed(): the text is another. save(text) -> whether it's in the file, and why not
+--     close(is_handed): the window is closed; is_handed: what isn't in the file yet is written now, or later. -> whether that is taken care of
+--: Shown = { text = Function({}, { String }), set = Function({ String }, {}) }
+--: Applying = { held = Optional(String), changed = Function({}, {}), save = Function({ String }, { Boolean, String }), close = Function({ Boolean }, { Boolean }) }
+--: Applied = { description = descriptions.Description, problem = Function({}, { Optional(String) }), copied = Function({ String, String }, { Optional(selections.Offered), List(String) }), open = Function({ Shown }, { Applying }) }
+--: Around = { opens = Function({ controls.Press }, { Boolean }), link_to = Optional(Function({ thing.Thing }, { String })), frame = Optional(planes.Frame), applied = Optional(Applied), thing = thing.Thing, part = thing.Thing, saved = Optional(Json), reach = reaching.Reach, types = described.Types, person = elements.Person, kept = keeping.Kept, now_ms = Function({}, { Number }), log = Function({ String }, {}), say = Function({ String }, {}), begins = Function({ results.Told(String) }, {}), read = Function({ results.Told(String) }, {}), read_again = Function({ results.Told(String) }, {}), replace = Function({ String, results.Told(Boolean) }, {}), note = Function({}, {}), label = Function({ String }, { String }), key = Function({ String }, { Optional(String) }), at = Function({}, { String }), follow = Function({ String, Function({}, {}) }, {}), add = Function({ String, String }, {}), put_in_trash = Function({ String, Function({ Optional(String) }, {}) }, {}), seen = Function({ String, thing.Thing }, { seens.Seen }), small = Function({ thing.Thing }, { Optional(Small) }), small_again = Function({ List(thing.Thing) }, {}), did = Function({ Change }, {}), keep = Function({}, {}), copy = Function({ selections.Offered }, {}), edited = Function({ Boolean }, {}), run = Function({ String, List(thing.Thing) }, {}) }
 --: Tool = { stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 --: Things = { at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}) }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, {}), text = String }
 -- rects(): the area that takes the pointer, in whole logical pixels.
 -- says: a key that changes whenever rects would. If both are nil, the region is computed from what the window shows.
 --: Takes = { says = Optional(String), rects = Optional(Function({}, { Optional(List(popups.Rect)) })) }
---: View = { page = Function({}, { things.Page }), size = Function({ Optional(Number), Optional(Number) }, { Number, Number }), shape = Optional(Function({}, { Optional(Number) })), close = Function({ Function({}, {}) }, {}), unsaved = Optional(Function({}, { Boolean })), out = Function({}, { Optional(Json) }), says = Optional(Function({}, { Optional(String) })), given = Optional(Function({}, { Optional(Given) })), large = Optional(Function({ String }, { Optional(shown.Large) })), pictures = Optional(Function({ String }, { Optional(paints.Image) })), actions = Function({}, { List(invoking.Action) }), ask = Optional(invoking.Ask), tools = Optional(List(Tool)), again = Optional(Function({ Json }, { Optional(Change) })), label = Optional(Function({ String }, { Optional(String) })), things = Optional(Things), history = Optional(History), zoom = Optional(Function({ Number }, {})), behind = Optional(Function({}, { String })), is_shaped = Optional(Function({}, { Boolean })), takes = Optional(Function({ Number, Number }, { Optional(Takes) })), looked = Function({}, {}), reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_paper = Optional(Boolean) }
---: Way = { id = String, shows = String, open = Function({ Around, Function({ Optional(View) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Small) }, {}), thing.Thing }, {})) }
+--: View = { page = Function({}, { things.Page }), size = Function({ Optional(Number), Optional(Number) }, { Number, Number }), shape = Optional(Function({}, { Optional(Number) })), close = Function({ Function({}, {}) }, {}), closing = Optional(Function({}, {})), unsaved = Optional(Function({}, { Boolean })), out = Function({}, { Optional(Json) }), says = Optional(Function({}, { Optional(String) })), given = Optional(Function({}, { Optional(Given) })), large = Optional(Function({ String }, { Optional(shown.Large) })), pictures = Optional(Function({ String }, { Optional(paints.Image) })), documents = Optional(Function({ String }, { shown.Shown })), point = Optional(Function({ Function({ Function({ String }, { Boolean }) }, { Optional(controls.Box) }), Number, Number }, {})), actions = Function({}, { List(invoking.Action) }), ask = Optional(invoking.Ask), tools = Optional(List(Tool)), again = Optional(Function({ Json }, { Optional(Change) })), label = Optional(Function({ String }, { Optional(String) })), things = Optional(Things), history = Optional(History), zoom = Optional(Function({ Number }, {})), behind = Optional(Function({}, { String })), is_shaped = Optional(Function({}, { Boolean })), takes = Optional(Function({ Number, Number }, { Optional(Takes) })), looked = Function({}, {}), reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_paper = Optional(Boolean) }
+--: Way = { id = String, shows = String, open = Function({ Around, Function({ Optional(View) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Small) }, {}), SmallOf }, {})) }
 
 -- So much is read of a file to find out what it is.
 M.BEGINS = 4096

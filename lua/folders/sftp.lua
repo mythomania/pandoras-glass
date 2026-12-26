@@ -1,15 +1,15 @@
 -- A folder on another machine, over SFTP (net.sftp).
 --
---   sftp_folder({ tools, connection, path }) -> a folder.Folder. path: on the server, "." being where it starts
+--   sftp_folder({ tools, connection, path }) -> a folder.Folder. path: on the server; "." is the login directory
 --
--- What is written goes into a file of another name first, ".NAME.part-..." beside it, and is renamed once all of it is there. If the connection ends
--- just then, that one stays. Its times are in whole seconds: a change in the same second that keeps the size isn't noticed. Nor does it say what changes.
--- The protocol has no way to say "only if", so what is removed gets such a name first, and what has it by then is looked at: if it's another thing, it gets its own back. If the
--- connection ends just then, it's called that. What is renamed is looked at afterwards, too. What can't be noticed:
---   Of a folder the protocol says nothing that stays the same but that it's one, so another in its place is taken for it (told_by). A link to one isn't
---   What somebody else writes in the moment before a file is replaced is lost. That can't be avoided without a moment in which nothing has the name
---   Where a server lets nobody rename, a file that comes in the moment between looking and removing is removed; and what is read or set to be a program in such a moment is of that file
--- To rename without overwriting, OpenSSH gives a file its second name before it takes the first, and looks before it renames a folder.
+-- Writes go to a temporary file ".NAME.part-..." in the same folder, which remains if the connection is lost. SFTP times are in whole seconds, so a change within the same second that keeps
+-- the size isn't detected. Changes can't be followed.
+-- SFTP has no conditional operations, so an item is renamed to such a temporary name before it's removed, and then checked. If it's another item, it gets its name back. If the connection is
+-- lost at that moment, it keeps the temporary name. Renamed items are also checked afterwards. What can't be detected:
+--   The protocol has nothing that identifies a folder, so another folder in its place counts as the same (told_by). A link to a folder doesn't
+--   What others write just before a file is replaced is lost. Avoiding that would require a moment without any file of that name
+--   Where the server doesn't allow renaming, a file that appears between checking and removing is removed. Likewise, reading and setting the executable flag can affect a new file
+-- To rename without overwriting, OpenSSH links the file to its new name before it removes the old one. For folders it only checks beforehand.
 local files = require("files.file")
 local folders = require("folders.folder")
 local hash = require("web.hash")
@@ -30,9 +30,9 @@ local sftp = require("services.sftp")
 --: extends(Names, sftp.Rename_takes)
 --: extends(Names, sftp.Rename_over_takes)
 
--- Bytes that wait in memory at once.
+-- The most bytes in flight.
 local PIECE = 8 * 2 ^ 20
--- S_IFMT, S_IFDIR, S_IFREG and S_IFLNK of POSIX: the draft says no more than that `permissions` has them. Below them are the rights.
+-- S_IFMT, S_IFDIR, S_IFREG and S_IFLNK of POSIX, which the draft only says are in `permissions`. The lower bits are the access rights.
 local KINDS, RIGHTS, FOLDER, FILE, LINK = 0x10000, 0x1000, 0x4000, 0x8000, 0xA000
 
 local function kind_of(attributes)
@@ -42,7 +42,7 @@ local function kind_of(attributes)
 end
 --: is_function(kind_of, { Attributes }, { Number })
 
--- 0100, 0010 and 0001 of a mode, each of which is only set where 0400 and so on are: who may read it may run it.
+-- Sets the execute bit for user, group and others, each only if it has the read bit.
 local function with_program(rights, is_program)
 	--: is(rights, Number)
 	--: is(is_program, Boolean)
@@ -60,10 +60,9 @@ return function(options)
 	local tools, connection = options.tools, options.connection
 	local M = {}
 	local places = places_of.new()
-	-- What each was listed with. None for the outermost.
+	-- The names under which folders were listed. The outermost has none.
 	local names_there = weak_map() --: is(names_there, Map(folders.Folder, String))
 
-	-- Whatever is at a path, as next_ gets it.
 	local function look(steps, path, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
@@ -72,7 +71,7 @@ return function(options)
 		steps.now(sftp.lstat(connection, { path = path }, outcomes.expect(false, fail, next_)))
 	end
 
-	-- All that the protocol says about whether it's still that thing.
+	-- Compares everything that the protocol provides.
 	local function is_still(now, before)
 		--: is(now, Attributes); is(before, Attributes)
 		local kind = kind_of(before)
@@ -84,7 +83,7 @@ return function(options)
 		local mtime, size = attributes.mtime, attributes.size or 0
 		return mtime and ("%.0f %.0f %.0f"):format(kind_of(attributes), size, mtime) or ""
 	end
-	-- Fails if it isn't what was listed.
+	-- Fails if the item has changed since it was listed.
 	local function check_same(steps, path, name, before, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
@@ -97,7 +96,6 @@ return function(options)
 		end)
 	end
 	--: is_function(check_same, { results.Steps, String, String, Attributes, Function({ results.Trouble }, {}), Function({}, {}) }, {})
-	-- Fails if something is there.
 	local function check_free(steps, path, name, fail, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
@@ -105,18 +103,18 @@ return function(options)
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		look(steps, path, function(trouble)
-			-- Among other things that nothing is there. If it's something else, it comes up again with what follows.
+			-- "failed" can also have another cause, which the next operation will report.
 			if trouble.is == "failed" then next_() else fail(trouble) end
 		end, function() fail(results.failed("there is something called " .. name .. " already")) end)
 	end
 	--: is_function(check_free, { results.Steps, String, String, Function({ results.Trouble }, {}), Function({}, {}) }, {})
 
-	-- A name that nobody else knows, in the same folder.
+	-- An unguessable name in the same folder.
 	local function part_of(path, name)
 		--: is(path, String); is(name, String)
 		return path:sub(1, #path - #name) .. "." .. name:sub(1, 200) .. ".part-" .. hash.hex(tools.random(8))
 	end
-	-- What was taken for another thing gets its name back.
+	-- Restores the name of an item that turned out to be a different one.
 	local function give_back(steps, from, path, name, told)
 		--: is(steps, results.Steps); is(from, String); is(path, String); is(name, String)
 		--: is(told, Function({ results.Trouble }, {}))
@@ -126,7 +124,7 @@ return function(options)
 	end
 	--: is_function(give_back, { results.Steps, String, String, String, Function({ results.Trouble }, {}) }, {})
 
-	-- Of something that has got a new name just now.
+	-- Attributes of an item that was just renamed.
 	local function found(steps, path, told, next_)
 		--: is(steps, results.Steps)
 		--: is(path, String)
@@ -135,7 +133,7 @@ return function(options)
 		look(steps, path, function() told({ is = "unclear", why = "it was done, but can't be found" }) end, next_)
 	end
 
-	-- attributes: of the file that it replaces, or nil: then nothing may be there. make: of what is there then.
+	-- attributes: of the file to replace, or nil if the name must be free. make: creates the result.
 	local function beginning(path, name, attributes, make)
 		--: is(path, String)
 		--: is(name, String)
@@ -167,7 +165,7 @@ return function(options)
 				local steps = results.steps()
 				local function done() found(steps, path, finished, function(now) finished(results.done(make(now))) end) end
 				local function put_there()
-					-- What the server says if there is something is only "Failure", so it's looked for.
+					-- If the name exists, the server only reports "Failure", so it's checked first.
 					check(steps, finished, function()
 						local names = { oldpath = part, newpath = path } --: is(names, Names)
 						if attributes then steps.now(sftp.rename_over(connection, names, outcomes.expect(true, finished, done)))
@@ -192,7 +190,7 @@ return function(options)
 	end
 	--: is_function(beginning, { String, String, Optional(Attributes), Function({ Attributes }, { T }) }, { Function({ results.Told(results.Writing(T)) }, { Running }) })
 
-	-- before: what was listed there
+	-- before: the attributes when it was listed
 	local function rename(path, name, before, to, to_name, told, next_)
 		--: is(path, String)
 		--: is(name, String)
@@ -223,7 +221,7 @@ return function(options)
 	end
 	--: is_function(rename, { String, String, Attributes, String, String, Function({ results.Trouble }, {}), Function({ Attributes }, {}) }, { Running })
 	local THE_FOLDER = { permissions = FOLDER } --: is(THE_FOLDER, Attributes)
-	-- begin(path): once it's sure that it's a folder of this server, and not a link to another
+	-- begin(path): called once it's certain that the target is a folder of this server, and not a link
 	local function into(place, told, begin)
 		--: is(place, folders.NewPlace)
 		--: is(told, Function({ results.Trouble }, {}))
@@ -240,7 +238,7 @@ return function(options)
 	end
 	--: is_function(into, { folders.NewPlace, Function({ results.Trouble }, {}), Function({ String }, { Running }) }, { Running })
 
-	-- Anything but a folder. before: what was listed there
+	-- For everything but folders. before: the attributes when it was listed
 	local function remove(path, name, before, told)
 		--: is(path, String); is(name, String)
 		--: is(before, Attributes)
@@ -269,7 +267,7 @@ return function(options)
 	end
 	--: is_function(remove, { String, String, Attributes, results.Told(Nothing) }, { Running })
 
-	-- latest: what the PlacedFile goes by, which has to know what was made of its file here.
+	-- latest: shared with the PlacedFile, so that it learns of changes made through this file.
 	function M.file(path, name, attributes, latest)
 		--: is(path, String)
 		--: is(name, String)
@@ -382,11 +380,11 @@ return function(options)
 	end
 	--: is_function(M.subfolder, { String, String }, { folders.Subfolder })
 
-	-- name: that it was listed with; nil: the outermost, which somebody chose by its path
+	-- name_there: the name under which it was listed; nil: the outermost, which a user chose by path
 	function M.folder(path, name_there)
 		--: is(path, String)
 		--: is(name_there, Optional(String))
-		-- begin: once it's sure that what was listed as a folder is one, and not a link to another.
+		-- begin: called once it's certain that a listed folder is still a folder, and not a link.
 		local function inside(told, begin)
 			--: is(told, Function({ results.Trouble }, {}))
 			--: is(begin, Function({ results.Steps }, {}))
@@ -446,7 +444,7 @@ return function(options)
 							asked[#asked + 1] = sftp.readlink(connection, { path = full }, function(leads_to, outcome)
 								local first = leads_to and leads_to[1]
 								if first then items[#items + 1] = link(full, name, attributes, first.filename) end
-								-- Refused: it was removed since.
+								-- Refused: it was removed in the meantime.
 								if not first and outcome.is ~= "refused" and outcome.is ~= "answer" then return finish(outcomes.trouble(outcome, false)) end
 								count()
 							end)

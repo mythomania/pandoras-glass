@@ -1,7 +1,7 @@
 -- What the program begins with, as data, and the only place where any of it is said: what people can do and what that is called, by which keys and movements, where it is in the marking menu, and
 -- what is around a thing. All of it a person can have otherwise: what they have changed is kept beside it and lies over it.
 local bindings = require("ui.bindings")
-local looks = require("everything.look")
+local looks = require("everything.look_layers")
 
 local M = {}
 
@@ -31,24 +31,42 @@ M.people = {
 	cancel = { label = "Cancel", is_here = true },
 	give_up_step = { label = "Skip step", is_here = true },
 	crop = { label = "Crop", is_here = true },
-	discard = { label = "Go back to what is in the file", is_here = true },
+	discard = { label = "Discard changes", is_here = true },
 	save = { label = "Save", is_here = true },
+	copy_changes = { label = "Copy changes as JSON", is_here = true },
 	save_copy = { label = "Save a copy", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
-	as_structure = { label = "Show as structure", is_here = true },
-	change_value = { label = "Change the value", is_here = true },
-	change_name = { label = "Change the name", is_here = true },
-	add_entry = { label = "Add an entry", is_here = true },
-	remove_entry = { label = "Remove the entry", is_here = true },
-	entry_up = { label = "Move the entry up", is_here = true },
-	entry_down = { label = "Move the entry down", is_here = true },
-	make_text = { label = "Make the value a text", is_here = true },
-	make_number = { label = "Make the value a number", is_here = true },
-	copy_entry_path = { label = "Copy where the entry is", is_here = true },
-	find_entry = { label = "Find in this", is_here = true },
-	next_mistake = { label = "Next mistake", is_here = true },
-	keep_mine = { label = "Write mine into the file" },
-	take_theirs = { label = "Show what the file has" },
+	as_structure = { label = "Show as tree", is_here = true },
+	change_value = { label = "Edit value", is_here = true },
+	change_name = { label = "Rename", is_here = true },
+	add_entry = { label = "Add entry", is_here = true },
+	remove_entry = { label = "Delete entry", is_here = true },
+	entry_up = { label = "Move up", is_here = true },
+	entry_down = { label = "Move down", is_here = true },
+	make_text = { label = "Change to text", is_here = true },
+	make_number = { label = "Change to number", is_here = true },
+	copy_entry_path = { label = "Copy path to entry", is_here = true },
+	find_entry = { label = "Find", is_here = true },
+	next_mistake = { label = "Next error", is_here = true },
+	sort_up = { label = "Sort ascending", is_here = true },
+	sort_down = { label = "Sort descending", is_here = true },
+	sort_none = { label = "Remove sorting", is_here = true },
+	filter_same = { label = "Show only rows with this value", is_here = true },
+	filter_by = { label = "Filter by this column…", asks = "Show only rows containing", is_here = true },
+	filter_none = { label = "Remove filters", is_here = true },
+	fit_width = { label = "Fit column width", is_here = true },
+	first_row_names = { label = "Use first row as column names", is_here = true },
+	column_number = { label = "Treat column as numbers", is_here = true },
+	column_text = { label = "Treat column as text", is_here = true },
+	add_row = { label = "Add row", is_here = true },
+	remove_rows = { label = "Delete rows", is_here = true },
+	edit_cell = { label = "Edit cell", is_here = true },
+	copy_cells = { label = "Copy cells", is_here = true },
+	next_table = { label = "Next table", is_here = true },
+	previous_table = { label = "Previous table", is_here = true },
+	show_tables = { label = "Show all tables", is_here = true },
+	keep_mine = { label = "Overwrite with my version" },
+	take_theirs = { label = "Load the version on disk" },
 	reload = { label = "Reload", is_here = true },
 	more_clear = { label = "Make window more transparent", is_here = true },
 	all_clear = { label = "Make window fully transparent", is_here = true },
@@ -62,7 +80,7 @@ M.people = {
 	look_for_type = { label = "Apply this appearance to all windows of this type", is_here = true },
 	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
 	look_usual = { label = "Reset appearance of this window", is_here = true },
-	edit_look = { label = "Edit appearance file", is_here = true },
+	edit_look = { label = "Appearance settings…", is_here = true },
 	larger = { label = "Zoom in", is_here = true },
 	smaller = { label = "Zoom out", is_here = true },
 }
@@ -118,7 +136,7 @@ for id, words in pairs(WORDS) do
 end
 
 -- What only a window can do with a control beside a thing, for whoever points at the control.
-M.hands = { carry = "Pull: take it elsewhere", menu = "Click: what can be done", rename = "Click: rename", ["move window"] = "Pull: move the window" }
+M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window" }
 --: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name", "apply": those controls beside a thing, with ":click"
@@ -136,11 +154,13 @@ M.bindings = {
 	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
 	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
+	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
+	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
 	-- While the window of a thing with a shape of its own is resized: it doesn't stay in shape.
 	{ id = "any shape", scope = "resize", keys = { "shift" } },
 	{ id = "menu", scope = "thing", keys = { "menu", "shift+f10" }, pointer = { "right:down", "handle:click" }, in_text = true },
-	{ id = "carry", scope = "thing", pointer = { "handle:drag", "thing:drag" } },
-	{ id = "move window", scope = "thing", pointer = { "name:drag" } },
+	{ id = "carry", scope = "thing", pointer = { "name:drag", "thing:drag" } },
+	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, in_text = true },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
@@ -180,6 +200,7 @@ M.slots = {
 	thing = { "take", "rename", "close", "open", "put", "remove", "undo", "find" },
 	folder = { "add_folder", "rename", "redo", "close", "put", "remove", "undo", "find" },
 	data = { "add_entry", "change_name", "save", "as_text", "edit", "remove_entry", "undo", "find" },
+	table = { "sort_up", "filter_by", "sort_down", "copy_cells", "edit", "filter_same", "undo", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))

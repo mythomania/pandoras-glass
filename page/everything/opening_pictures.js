@@ -61,7 +61,7 @@ export default function opening_pictures({ tiles, file_of }) {
 	return {
 		first: (around, told) => open(around.part, (opened) => told(opened)),
 		of_content: (_, told) => told(undefined),
-		small(begins, _, _side, told, part) {
+		small(begins, _, _side, told, { part }) {
 			// The computer would open each text to find out that it's no picture.
 			if (text_files.is_text(text_files.whole_letters(begins, BEGINS)) && !begins.includes("<svg")) return told(undefined);
 			all.small(file_of(part), (address) => {

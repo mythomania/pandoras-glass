@@ -119,9 +119,9 @@ local function state(used)
 	local title, menu = t:find("textbox", "Title"), t:find("menu", "Songs")
 	local id = title and next(view.renames:all())
 	return table.concat({ ("%d songs"):format((source.count())), button("Undo"), button("Redo"), "form " .. view:form(),
-		"search '" .. view:search().on.text .. "'", ("%d chosen: %s"):format(view.choice.count, table.concat(chosen, "; ")),
+		"search '" .. view:search().on:text() .. "'", ("%d chosen: %s"):format(view.choice.count, table.concat(chosen, "; ")),
 		"active " .. (active and source.name(active) or "none") .. (is_seen(OFF) and " in sight" or is_seen(-OFF) and " perhaps in sight" or ""), "focus " .. role:gsub("^/", ""),
-		"top " .. top, "title " .. (id and "'" .. view:title(id).on.text .. "'" or "none"), "menu " .. (menu and texts_in(menu) or "none") }, " | ")
+		"top " .. top, "title " .. (id and "'" .. view:title(id).on:text() .. "'" or "none"), "menu " .. (menu and texts_in(menu) or "none") }, " | ")
 end
 
 local function song(used, n)
@@ -238,7 +238,7 @@ local function next_step(used)
 	elseif kind == 10 then return "press form"
 	elseif kind == 11 and focus:find("^/list") then return ("wheel %d"):format(random(-900, 900))
 	elseif kind == 12 then return "press search"
-	elseif kind <= 14 and view:search().on.text == "" and focus:find("^/list") then return one_of({ "key ctrl+z", "key ctrl+y", "key ctrl+shift+z" })
+	elseif kind <= 14 and view:search().on:text() == "" and focus:find("^/list") then return one_of({ "key ctrl+z", "key ctrl+y", "key ctrl+shift+z" })
 	elseif focus:find("^/list") then
 		local key = one_of(MOVES)
 		-- Whether one of which less than four pixels are in sight counts, browsers may see otherwise.

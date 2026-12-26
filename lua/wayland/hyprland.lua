@@ -10,27 +10,41 @@
 --       is_had(x, y) is true, then calls done(). Also ends if the window moves, is hidden or can't be found. Call step() regularly: Hyprland has no event for cursor motion outside the window. Needed because Hyprland finds a floating window by its box, whatever its input region (ViewHitTester.cpp, windowAtInternal), and then nobody gets the pointer
 --     own.keep_shape(whether): it's as wide for its height as before however it's resized, also by Hyprland's own keys
 --     own.bare(whether): it has no border, shadow, blur or round corners of Hyprland's
+--     own.place(told): told(place) where it is, by window.placed; nil: it can't be read, or it fills the screen
+--     own.prepare(place): reads the monitors and workspaces, before the window is shown, so that it's not seen elsewhere first. own.put(done, told): puts it to that place, once it is shown.
+--       done(): it's there. told(workspace): the one that it's on, if that isn't visible. The visible workspaces stay as they are
+--     own.reshape(within, cannot): as window.window's. It isn't animated until rest(), as it follows the wheel
+--     own.go_to(): the workspace of the window becomes visible, and the window gets the keyboard
 --
--- It's only asked for windows, and only told what to do with those of this program; its settings stay as they are. What isn't understood is said in the log once, and then nothing happens.
+-- It's only asked for windows, monitors and workspaces, and only told what to do with those of this program; its settings stay as they are. What isn't understood is said in the log once, and then nothing happens.
 --
 -- Why carry is needed: xdg_toplevel.move only counts for a press on the window or its subsurfaces (0.57.2, SeatManager.cpp, surfaceInTree), and nothing but popups gets the pointer outside of a window
 -- (ViewHitTester.cpp). So a press on something beside it can't move it.
 local json = require("web.json")
+local placed = require("window.placed")
 local values = require("web.values")
+local windows = require("window.window")
 
-local M = {}
+local M = { NAME = "hyprland" }
 
 local abs, floor, max = math.abs, math.floor, math.max
+
+--: local Place = placed.Place
+--: local Screen = placed.Screen
 
 --: local Json = json.Json
 --: Ask = Function({ String, Function({ Optional(String) }, {}) }, {})
 --: Options = { ask = Ask, pid = Number, log = Function({ String }, {}) }
 --: Found = { address = String, x = Number, y = Number, w = Number, h = Number, floats = Boolean }
+--: extends(Found, placed.Box)
 --: Carry = { step = Function({}, {}), stop = Function({}, {}) }
 --: Shape = { shape = Number, least_w = Number, least_h = Number }
 -- Cursor position, and the window's position once its animation has ended.
 --: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
---: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}) }
+--: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}) }
+-- on: the names of the workspaces, as Hyprland is told them, with the name of the monitor that each is on.
+-- seen: those that are shown on a monitor.
+--: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
 --: Hyprland = { window = Function({ String }, { Own }) }
 
 
@@ -384,9 +398,206 @@ function M.new(o)
 	end
 	--: is_function(keep_shape, { String, Boolean }, {})
 
+	-- How a workspace is named to a dispatcher, or nil for a name with characters that separate commands.
+	local function named(fields)
+		--: is(fields, Map(String, Json))
+		-- From 0.57 on only numbered ones have an id. Before, the others had one below 0.
+		local id, name = fields.id, values.text(fields.name)
+		if type(id) == "number" and id > 0 then return ("%d"):format(id) end
+		if name:find("[;,%c]") then return nil end
+		return name:find("^special") and name or "name:" .. name
+	end
+	--: is_function(named, { Map(String, Json) }, { Optional(String) })
+
+	local function screen_from(value)
+		--: is(value, Json)
+		local f = values.fields(value)
+		local scale, turned, reserved = values.number(f.scale), values.number(f.transform) % 2 == 1, values.items(f.reserved)
+		local wide, high = values.number(f.width) / scale, values.number(f.height) / scale
+		if turned then wide, high = high, wide end
+		local x, y, w, h = values.number(f.x), values.number(f.y), rounded(wide), rounded(high)
+		local left, top, right, bottom = values.number(reserved[1]), values.number(reserved[2]), values.number(reserved[3]), values.number(reserved[4])
+		local new = { name = values.text(f.name), about = values.text(f.description), x = x, y = y, w = w, h = h, work = { x = x + left, y = y + top, w = w - left - right, h = h - top - bottom }, is_active = values.boolean(f.focused) }
+		--: is(new, Screen)
+		return new, values.number(f.id)
+	end
+	--: is_function(screen_from, { Json }, { Screen, Number })
+
+	local function layout(told)
+		--: is(told, Function({ Optional(Layout) }, {}))
+		read("monitors", function(monitors)
+			--: is(monitors, Optional(Json))
+			read("workspaces", function(workspaces)
+				--: is(workspaces, Optional(Json))
+				local new = monitors ~= nil and workspaces ~= nil and attempt(function()
+					local now = { screens = {}, by_id = {}, on = {}, seen = {} } --: is(now, Layout)
+					for _, each in ipairs(values.items(monitors)) do
+						local screen, id = screen_from(each)
+						now.screens[#now.screens + 1], now.by_id[id] = screen, screen
+						local f = values.fields(each)
+						for _, shown in ipairs({ f.activeWorkspace, f.specialWorkspace }) do
+							local name = values.fields(shown).name ~= "" and named(values.fields(shown))
+							if name then now.seen[name] = true end
+						end
+					end
+					for _, each in ipairs(values.items(workspaces)) do
+						local f = values.fields(each)
+						local name = named(f)
+						if name then now.on[name] = values.text(f.monitor) end
+					end
+					return now
+				end) or nil
+				if not new then complain("its monitors and workspaces can't be read") end
+				told(new)
+			end)
+		end)
+	end
+	--: is_function(layout, { Function({ Optional(Layout) }, {}) }, {})
+
+	local function place_in(value, tag, now)
+		--: is(value, Json); is(tag, String); is(now, Layout)
+		return (attempt(function()
+			local found, f = found_in(value, tag), values.fields(value)
+			local on = found and now.by_id[values.number(f.monitor)]
+			-- While it fills the screen, its position isn't its own. This was a boolean before 0.42.
+			if not found or not on or f.fullscreen ~= 0 and f.fullscreen ~= false then return nil end
+			return placed.of(found, now.screens, on, { desktop = M.NAME, workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
+		end))
+	end
+	--: is_function(place_in, { Json, String, Layout }, { Optional(Place) })
+
+	local function place_of(tag, now, told)
+		--: is(tag, String); is(now, Layout); is(told, Function({ Optional(Place) }, {}))
+		read("clients", function(all)
+			--: is(all, Optional(Json))
+			if type(all) ~= "table" or all.is ~= "list" then return told(nil) end
+			for _, each in ipairs(all.items) do
+				local own = place_in(each, tag, now)
+				if own then return told(own) end
+			end
+			told(nil)
+		end)
+	end
+	--: is_function(place_of, { String, Layout, Function({ Optional(Place) }, {}) }, {})
+
+	local function put(tag, wanted, now, done, told)
+		--: is(tag, String); is(wanted, Place); is(now, Layout); is(done, Function({}, {})); is(told, Function({ Optional(String) }, {}))
+		find(tag, function(found)
+			if not found then return done() end
+			local by, workspace, on, active = found.address, wanted.workspace, nil, nil
+			--: is(on, Optional(Screen)); is(active, Optional(Screen))
+			for _, s in ipairs(now.screens) do
+				if workspace and now.on[workspace] == s.name then on = s end
+				if s.is_active then active = s end
+			end
+			local screen = on or placed.screen_of(wanted, now.screens) or active or now.screens[1]
+			if not screen then return done() end
+			local to = placed.target(wanted, now.screens, screen)
+			local x, y, w, h = rounded(to.x), rounded(to.y), rounded(to.w), rounded(to.h)
+			-- For 0.55 and later, and for those before. Without an animation, so that it isn't seen on its way.
+			local new, old = { ("/dispatch hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", window = \"address:%s\" })"):format(by) }, {} --: is(new, List(String)); is(old, List(String))
+			local function add(a, b)
+				--: is(a, String); is(b, String)
+				new[#new + 1], old[#old + 1] = ("/dispatch hl.dsp.window.%s, window = \"address:%s\" })"):format(a, by), ("/dispatch %saddress:%s"):format(b, by)
+			end
+			--: is_function(add, { String, String }, {})
+			-- The workspace first: Hyprland changes the position when that is on another monitor.
+			if workspace then
+				add(("move({ workspace = %q, follow = false"):format(workspace), ("movetoworkspacesilent %s,"):format(workspace))
+				-- It didn't exist until now, so nothing but this window is on it, and Hyprland made it on the monitor in use.
+				if not on then
+					new[#new + 1] = ("/dispatch hl.dsp.workspace.move({ workspace = %q, monitor = %q })"):format(workspace, screen.name)
+					old[#old + 1] = ("/dispatch moveworkspacetomonitor %s %s"):format(workspace, screen.name)
+				end
+			end
+			if wanted.floats and (w ~= found.w or h ~= found.h) then add(("resize({ x = %d, y = %d"):format(w, h), ("resizewindowpixel exact %d %d,"):format(w, h)) end
+			add(("move({ x = %d, y = %d"):format(x, y), ("movewindowpixel exact %d %d,"):format(x, y))
+			-- It's shown as a floating one first, so that the tiled ones of the workspace that it's opened from don't make room for it.
+			if not wanted.floats then add("float({ action = \"off\"", "settiled ") end
+			local rest = table.concat(old, ";")
+			local function past(name) return ("[[BATCH]]/dispatch setprop address:%s %s 1;%s"):format(by, name, rest) end
+			--: is_function(past, { String }, { String })
+			say("putting a window where it was", { "[[BATCH]]" .. table.concat(new, ";"), past("no_anim"), past("noanim") }, function()
+				set(found, "no_anim", "unset", "noanim", nothing)
+				-- On its own, since before 0.55 saying it a second time takes it back.
+				if wanted.is_sticky then
+					say("pinning", { ("/dispatch hl.dsp.window.pin({ action = \"on\", window = \"address:%s\" })"):format(by), "/dispatch pin address:" .. by }, nothing)
+				end
+				done()
+				if not workspace or now.seen[workspace] then return told(nil) end
+				layout(function(after)
+					if after then place_of(tag, after, function(own)
+						local is_on = own and own.workspace
+						told(is_on and not after.seen[is_on] and is_on:gsub("^name:", ""):gsub("^special:", "") or nil)
+					end) end
+				end)
+			end)
+		end)
+	end
+	--: is_function(put, { String, Place, Layout, Function({}, {}), Function({ Optional(String) }, {}) }, {})
+
+	local function reshape(tag, is_still, now, within, cannot)
+		--: is(tag, String); is(is_still, Boolean); is(now, Layout); is(within, windows.Within); is(cannot, Function({}, {}))
+		find(tag, function(found)
+			if not found or not found.floats then return cannot() end
+			local x, y, on = found.x + found.w / 2, found.y + found.h / 2, now.screens[1]
+			for _, s in ipairs(now.screens) do if x >= s.x and y >= s.y and x < s.x + s.w and y < s.y + s.h then on = s end end
+			if not on then return cannot() end
+			local work = on.work
+			local box = within({ x = work.x - found.x, y = work.y - found.y, w = work.w, h = work.h })
+			if not box then return end
+			local function go() place(found, found.x + box.x, found.y + box.y, box.w, box.h, nothing) end
+			--: is_function(go, {}, {})
+			if is_still then go() else set(found, "no_anim", "1", "noanim", go) end
+		end)
+	end
+	--: is_function(reshape, { String, Boolean, Layout, windows.Within, Function({}, {}) }, {})
+
+	local function go_to(tag)
+		--: is(tag, String)
+		find(tag, function(found)
+			if found then say("going to a window", { ("/dispatch hl.dsp.focus({ window = \"address:%s\" })"):format(found.address), "/dispatch focuswindow address:" .. found.address }, nothing) end
+		end)
+	end
+	--: is_function(go_to, { String }, {})
+
 	return { window = function(tag)
 		--: is(tag, String)
-		return { let_through = function(x, y, is_had, done) return let_through(tag, x, y, is_had, done) end, carry = function() return carry(tag, nil, nil, nil) end, pull = function(side, how, tiled) return carry(tag, side, how, tiled) end, keep_shape = function(whether) keep_shape(tag, whether) end, bare = function(whether) bare(tag, whether) end }
+		-- What prepare() has read; waiting: put() goes on once it's there.
+		local wanted, now, is_reading, waiting = nil, nil, false, nil
+		--: is(wanted, Optional(Place)); is(now, Optional(Layout)); is(waiting, Optional(Function({}, {})))
+		-- For as long as somebody zooms: the monitors, and that it isn't animated.
+		local around = nil --: is(around, Optional(Layout))
+		return { reshape = function(within, cannot)
+			local known = around
+			if known then return reshape(tag, true, known, within, cannot) end
+			layout(function(there)
+				if not there then return cannot() end
+				around = there
+				reshape(tag, false, there, within, cannot)
+			end)
+		end, rest = function()
+			if not around then return end
+			around = nil
+			find(tag, function(found) if found then set(found, "no_anim", "unset", "noanim", nothing) end end)
+		end, place = function(told)
+			layout(function(there) if there then place_of(tag, there, told) else told(nil) end end)
+		end, prepare = function(to)
+			wanted, is_reading = to, true
+			layout(function(there)
+				now, is_reading = there, false
+				local go_on = waiting
+				waiting = nil
+				if go_on then go_on() end
+			end)
+		end, go_to = function() go_to(tag) end, put = function(done, told)
+			local function go_on()
+				local to, there = wanted, now
+				if to and there then put(tag, to, there, done, told) else done() end
+			end
+			--: is_function(go_on, {}, {})
+			if is_reading then waiting = go_on else go_on() end
+		end, let_through = function(x, y, is_had, done) return let_through(tag, x, y, is_had, done) end, carry = function() return carry(tag, nil, nil, nil) end, pull = function(side, how, tiled) return carry(tag, side, how, tiled) end, keep_shape = function(whether) keep_shape(tag, whether) end, bare = function(whether) bare(tag, whether) end }
 	end }
 end
 --: is_function(M.new, { Options }, { Hyprland })

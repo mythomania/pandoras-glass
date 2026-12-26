@@ -1,4 +1,4 @@
--- Where on a thing a part of it is: the notation of the field `where` (docs/store.md, section 2), which is that of fragments of addresses:
+-- Where on a thing a part of it is: the notation of the field `where` (docs/store.md, "Parts and large contents"), which is that of fragments of addresses:
 -- W3C Media Fragments 1.0 for pictures and films, RFC 5147 for texts.
 --
 --   places.area(field, { x, y, width, height }) -> where: of a picture, in its pixels

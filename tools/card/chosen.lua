@@ -6,8 +6,11 @@
 --   fixed: always this: a number, or the names of constants with "|" between them
 --   zero: always 0, which is a value like others there
 --   inner: a struct in this one that has nothing to give, and is filled with what is fixed in it
+--   next: structs that may follow this one through pNext: the caller gives each as a field of that name, and of what Vulkan fills it
+--     gets them so
 --   What is in none of these is 0 or NULL, and the registry has to say that it may be left out. The length of an array, sType and
 --   what a call gives back are up to write.lua.
+-- extensions: which of them there may be
 -- values: which of an enum's values, or of a mask's bits, there are
 local M = {}
 
@@ -24,6 +27,13 @@ M.commands = {
 	vkGetPhysicalDeviceFormatProperties = { given = "physicalDevice format" },
 	vkGetPhysicalDeviceImageFormatProperties = { given = "physicalDevice format usage", fixed = { type = "VK_IMAGE_TYPE_2D",
 		tiling = "VK_IMAGE_TILING_OPTIMAL" } },
+	vkEnumerateDeviceExtensionProperties = { given = "physicalDevice" },
+	-- The last two are only for cards that have the extensions of what follows their structs.
+	vkGetPhysicalDeviceProperties2 = { given = "physicalDevice" },
+	vkGetPhysicalDeviceFormatProperties2 = { given = "physicalDevice format" },
+	vkGetPhysicalDeviceImageFormatProperties2 = { given = "physicalDevice pImageFormatInfo" },
+	vkGetImageDrmFormatModifierPropertiesEXT = { given = "device image" },
+	vkGetImageSubresourceLayout = { given = "device image pSubresource" },
 	vkCreateDevice = { given = "physicalDevice pCreateInfo" },
 	vkGetDeviceQueue = { given = "device queueFamilyIndex", zero = "queueIndex" },
 	vkCreateBuffer = { given = "device pCreateInfo" },
@@ -34,6 +44,7 @@ M.commands = {
 	-- Each buffer and image has memory of its own, from the start.
 	vkBindBufferMemory = { given = "device buffer memory", zero = "memoryOffset" },
 	vkBindImageMemory = { given = "device image memory", zero = "memoryOffset" },
+	vkGetMemoryFdKHR = { given = "device pGetFdInfo" },
 	vkMapMemory = { given = "device memory size>0", zero = "offset" },
 	vkCreateImageView = { given = "device pCreateInfo" },
 	vkCreateRenderPass = { given = "device pCreateInfo" },
@@ -85,17 +96,39 @@ M.structs = {
 	VkMemoryRequirements = { given = "size alignment memoryTypeBits" },
 	VkDeviceQueueCreateInfo = { given = "queueFamilyIndex pQueuePriorities" },
 	VkPhysicalDeviceFeatures = { fixed = { robustBufferAccess = 1 } },
-	VkDeviceCreateInfo = { given = "pQueueCreateInfos pEnabledFeatures" },
+	VkDeviceCreateInfo = { given = "pQueueCreateInfos pEnabledFeatures ppEnabledExtensionNames" },
+	VkExtensionProperties = { given = "extensionName" },
+	VkPhysicalDeviceProperties2 = { next = "VkPhysicalDeviceDrmPropertiesEXT" },
+	VkPhysicalDeviceDrmPropertiesEXT = { given = "hasPrimary hasRender primaryMajor primaryMinor renderMajor renderMinor" },
+	VkFormatProperties2 = { next = "VkDrmFormatModifierPropertiesListEXT" },
+	VkDrmFormatModifierPropertiesListEXT = { given = "pDrmFormatModifierProperties" },
+	VkDrmFormatModifierPropertiesEXT = { given = "drmFormatModifier drmFormatModifierPlaneCount drmFormatModifierTilingFeatures" },
+	-- Pictures that another process gets, as a dma-buf: they lie in memory as a modifier says, https://docs.kernel.org/gpu/drm-uapi.html
+	VkPhysicalDeviceImageFormatInfo2 = { given = "format usage", fixed = { type = "VK_IMAGE_TYPE_2D", tiling = "VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT" },
+		next = "VkPhysicalDeviceExternalImageFormatInfo VkPhysicalDeviceImageDrmFormatModifierInfoEXT" },
+	VkPhysicalDeviceExternalImageFormatInfo = { fixed = { handleType = "VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT" } },
+	VkPhysicalDeviceImageDrmFormatModifierInfoEXT = { given = "drmFormatModifier", fixed = { sharingMode = "VK_SHARING_MODE_EXCLUSIVE" } },
+	VkImageFormatProperties2 = { given = "imageFormatProperties", next = "VkExternalImageFormatProperties" },
+	VkExternalImageFormatProperties = { given = "externalMemoryProperties" },
+	VkExternalMemoryProperties = { given = "externalMemoryFeatures" },
+	VkExternalMemoryImageCreateInfo = { fixed = { handleTypes = "VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT" } },
+	VkImageDrmFormatModifierListCreateInfoEXT = { given = "pDrmFormatModifiers" },
+	VkImageDrmFormatModifierPropertiesEXT = { given = "drmFormatModifier" },
+	VkImageSubresource = { fixed = { aspectMask = "VK_IMAGE_ASPECT_MEMORY_PLANE_0_BIT_EXT" }, zero = "mipLevel arrayLayer" },
+	VkSubresourceLayout = { given = "offset rowPitch" },
+	VkMemoryDedicatedAllocateInfo = { given = "image" },
+	VkExportMemoryAllocateInfo = { fixed = { handleTypes = "VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT" } },
+	VkMemoryGetFdInfoKHR = { given = "memory", fixed = { handleType = "VK_EXTERNAL_MEMORY_HANDLE_TYPE_DMA_BUF_BIT_EXT" } },
 	VkBufferCreateInfo = { given = "size>0 usage", fixed = { sharingMode = "VK_SHARING_MODE_EXCLUSIVE" } },
 	VkExtent3D = { given = "width>0 height>0", fixed = { depth = 1 } },
 	VkExtent2D = { given = "width>0 height>0" },
 	VkOffset2D = { given = "x y" },
 	VkOffset3D = { given = "x y", zero = "z" },
 	VkRect2D = { given = "offset extent" },
-	VkImageCreateInfo = { given = "format extent usage", fixed = { imageType = "VK_IMAGE_TYPE_2D", mipLevels = 1, arrayLayers = 1,
-		samples = "VK_SAMPLE_COUNT_1_BIT", tiling = "VK_IMAGE_TILING_OPTIMAL", sharingMode = "VK_SHARING_MODE_EXCLUSIVE",
-		initialLayout = "VK_IMAGE_LAYOUT_UNDEFINED" } },
-	VkMemoryAllocateInfo = { given = "allocationSize>0 memoryTypeIndex" },
+	VkImageCreateInfo = { given = "format extent usage tiling", fixed = { imageType = "VK_IMAGE_TYPE_2D", mipLevels = 1, arrayLayers = 1,
+		samples = "VK_SAMPLE_COUNT_1_BIT", sharingMode = "VK_SHARING_MODE_EXCLUSIVE",
+		initialLayout = "VK_IMAGE_LAYOUT_UNDEFINED" }, next = "VkExternalMemoryImageCreateInfo VkImageDrmFormatModifierListCreateInfoEXT" },
+	VkMemoryAllocateInfo = { given = "allocationSize>0 memoryTypeIndex", next = "VkMemoryDedicatedAllocateInfo VkExportMemoryAllocateInfo" },
 	VkComponentMapping = { zero = "r g b a" },
 	VkImageSubresourceRange = { fixed = { aspectMask = "VK_IMAGE_ASPECT_COLOR_BIT", levelCount = 1, layerCount = 1 },
 		zero = "baseMipLevel baseArrayLayer" },
@@ -142,15 +175,21 @@ M.structs = {
 	VkSubmitInfo = { given = "pCommandBuffers" },
 	VkBufferMemoryBarrier = { given = "srcAccessMask dstAccessMask buffer", fixed = { srcQueueFamilyIndex = "VK_QUEUE_FAMILY_IGNORED",
 		dstQueueFamilyIndex = "VK_QUEUE_FAMILY_IGNORED", size = "VK_WHOLE_SIZE" }, zero = "offset" },
-	VkImageMemoryBarrier = { given = "srcAccessMask dstAccessMask oldLayout newLayout image", inner = "subresourceRange", fixed = {
-		srcQueueFamilyIndex = "VK_QUEUE_FAMILY_IGNORED", dstQueueFamilyIndex = "VK_QUEUE_FAMILY_IGNORED" } },
+	VkImageMemoryBarrier = { given = "srcAccessMask dstAccessMask oldLayout newLayout srcQueueFamilyIndex dstQueueFamilyIndex image",
+		inner = "subresourceRange" },
 	VkRenderPassBeginInfo = { given = "renderPass framebuffer renderArea" },
 	VkViewport = { given = "width>0 height>0", fixed = { maxDepth = 1 }, zero = "x y minDepth" },
 	VkBufferImageCopy = { given = "bufferOffset imageOffset imageExtent", inner = "imageSubresource", zero = "bufferRowLength bufferImageHeight" },
 	VkImageCopy = { given = "srcOffset dstOffset extent", inner = "srcSubresource dstSubresource" },
 }
 
+M.extensions = [[VK_KHR_image_format_list VK_EXT_image_drm_format_modifier VK_KHR_external_memory_fd VK_EXT_external_memory_dma_buf
+	VK_EXT_queue_family_foreign VK_EXT_physical_device_drm]]
+
 M.values = {
+	["API Constants"] = "VK_QUEUE_FAMILY_IGNORED VK_QUEUE_FAMILY_FOREIGN_EXT",
+	VkImageTiling = "VK_IMAGE_TILING_OPTIMAL VK_IMAGE_TILING_DRM_FORMAT_MODIFIER_EXT",
+	VkExternalMemoryFeatureFlagBits = "VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT",
 	VkFormat = "VK_FORMAT_R8_UNORM VK_FORMAT_B8G8R8A8_UNORM",
 	VkBufferUsageFlagBits = "VK_BUFFER_USAGE_TRANSFER_SRC_BIT VK_BUFFER_USAGE_TRANSFER_DST_BIT VK_BUFFER_USAGE_STORAGE_BUFFER_BIT",
 	VkImageUsageFlagBits = [[VK_IMAGE_USAGE_TRANSFER_SRC_BIT VK_IMAGE_USAGE_TRANSFER_DST_BIT VK_IMAGE_USAGE_SAMPLED_BIT
@@ -160,11 +199,12 @@ M.values = {
 	VkShaderStageFlagBits = "VK_SHADER_STAGE_VERTEX_BIT VK_SHADER_STAGE_FRAGMENT_BIT",
 	VkDynamicState = "VK_DYNAMIC_STATE_VIEWPORT VK_DYNAMIC_STATE_SCISSOR",
 	VkPipelineStageFlagBits = [[VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT VK_PIPELINE_STAGE_VERTEX_SHADER_BIT VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT
-		VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT VK_PIPELINE_STAGE_TRANSFER_BIT VK_PIPELINE_STAGE_HOST_BIT]],
+		VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT VK_PIPELINE_STAGE_TRANSFER_BIT VK_PIPELINE_STAGE_HOST_BIT
+		VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT]],
 	VkAccessFlagBits = [[VK_ACCESS_SHADER_READ_BIT VK_ACCESS_COLOR_ATTACHMENT_READ_BIT VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
 		VK_ACCESS_TRANSFER_READ_BIT VK_ACCESS_TRANSFER_WRITE_BIT VK_ACCESS_HOST_READ_BIT]],
 	VkImageLayout = [[VK_IMAGE_LAYOUT_UNDEFINED VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
-		VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL]],
+		VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL VK_IMAGE_LAYOUT_GENERAL]],
 	-- What is only read.
 	VkPhysicalDeviceType = "VK_PHYSICAL_DEVICE_TYPE_CPU",
 	VkQueueFlagBits = "VK_QUEUE_GRAPHICS_BIT",

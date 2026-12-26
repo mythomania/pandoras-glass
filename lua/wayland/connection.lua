@@ -3,6 +3,8 @@
 --
 --   connection(socket, close_fd) -> conn
 --     socket: a connected linux.sockets socket; close_fd(fd)
+--   conn:await(): waits until the globals are known. Nothing else can be used
+--     before. To do it without blocking, dispatch until conn.is_ready
 --   conn.dead: why the connection ended, or nil while it works.
 local libc = require("c.libc")
 local sockets = require("linux.sockets")
@@ -101,6 +103,10 @@ function Connection:dispatch(timeout_ms)
 	return got.data ~= "", got.served
 end
 
+function Connection:await()
+	while not self.is_ready and not self.dead do self:dispatch(-1) end
+end
+
 -- Waits until the compositor has handled everything sent.
 function Connection:roundtrip()
 	local done = false
@@ -187,10 +193,10 @@ return function(socket, close_fd)
 	--: is(socket, sockets.Socket)
 	--: is(close_fd, Function({ Descriptor }, {}))
 	local self = setmetatable({ socket = socket, close_fd = close_fd, dead = nil, input = "", fds = {}, last_id = REGISTRY,
-		free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {} }, Connection)
+		is_ready = false, free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {} }, Connection)
 	self.handlers[DISPLAY] = function(opcode, payload) self:display_event(opcode, payload) end
 	self.handlers[REGISTRY] = function(opcode, payload) self:registry_event(opcode, payload) end
 	self:send(DISPLAY, 1, u32(REGISTRY)) -- get_registry
-	self:roundtrip()
+	self:after_all(function() self.is_ready = true end)
 	return self
 end
