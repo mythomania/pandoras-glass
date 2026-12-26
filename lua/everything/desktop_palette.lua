@@ -20,7 +20,7 @@ local function desktop_palette(tools)
 	return function(o)
 		--: is(o, presentations.PaletteOptions)
 		local commands = o.commands
-		return tools.windows:open({ title = o.title, person = tools.person, kept = o.kept, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
+		return tools.windows:open({ title = o.title, person = tools.person, kept = o.kept, takes_keys = true, bare = true, floats = true, size = function() return WIDE, HIGH end, min_w = 240, min_h = 160,
 			edge = edged(function()
 				local seen = o.seen()
 				return seen.line, seen.round.window

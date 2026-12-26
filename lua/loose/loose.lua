@@ -130,7 +130,7 @@ return function(o)
 	--: is_function(takes, { selections.Given, Boolean }, { Optional(String) })
 	local function take(given)
 		--: is(given, selections.Given)
-		taking.take(given, o.is_file, function(came, why)
+		taking.take(given, { is_there = o.is_file, later = function() end }, function(came, why)
 			held:bring(came, function(ids, trouble) says(trouble or why or #ids == 0 and "There was nothing in it that can be kept." or "") end)
 		end)
 	end

@@ -1,13 +1,14 @@
 -- Encodes pictures as PNG files, for other programs (PNG, third edition; RFC 1950). draw.png decodes them.
 --
 --   png_file(memory) -> write; memory: bind.memory
---   write(image, pause, texts) -> the bytes of the file. image: { px, w, h } with premultiplied 0xAARRGGBB as in draw.raster, in sRGB. The file
+--   write(image, pause, texts, more) -> the bytes of the file. image: { px, w, h } with premultiplied 0xAARRGGBB as in draw.raster, in sRGB. The file
 --     only has an alpha channel if the image has transparent pixels. pause (optional): called every few ms, as for in_pieces in sandbox.lua. texts
 --     (optional): metadata (11.3.3.2, tEXt), each as "Name\0text", in ASCII
+--     more (optional): chunks: others to write before the pixels, each { kind, data }. is_straight: the image isn't premultiplied, so that its values are written exactly. has_color: these chunks say what the colors mean, so sRGB isn't written
 local bit = require("bit")
 local deflates = require("deflate")
-local inflates = require("inflate")
 local memories = require("bind.memory")
+local png_chunk = require("draw.png_chunk")
 local raster = require("draw.raster")
 
 local band, rshift = bit.band, bit.rshift
@@ -18,20 +19,18 @@ local PRIME, AT_ONCE = 65521, 5552
 -- Bytes that are compressed at a time.
 local PART = 16384
 
+--: Chunk = { kind = String, data = String }
+--: More = { chunks = List(Chunk), is_straight = Optional(Boolean), has_color = Optional(Boolean) }
+
 return function(memory)
 	--: is(memory, memories.Memory)
-	local pack, crc32 = deflates(memory).pack, inflates(memory).crc32
+	local pack, chunk = deflates(memory).pack, png_chunk(memory)
 
 	local function four(value)
 		--: is(value, Number)
 		return string.char(floor(value / 2 ^ 24) % 256, floor(value / 65536) % 256, floor(value / 256) % 256, value % 256)
 	end
 
-	local function chunk(kind, data)
-		--: is(kind, String)
-		--: is(data, String)
-		return four(#data) .. kind .. data .. four(crc32(crc32(0, kind), data) % 2 ^ 32)
-	end
 
 	local function adler(bytes, count)
 		--: is(bytes, memories.Bytes)
@@ -48,11 +47,12 @@ return function(memory)
 		return four(b * 65536 + a)
 	end
 
-	return function(image, pause, texts)
+	return function(image, pause, texts, more)
+		--: is(more, Optional(More))
 		--: is(image, raster.Image)
 		--: is(pause, Optional(Function({}, {})))
 		--: is(texts, Optional(List(String)))
-		local px, w, h, is_opaque = image.px, image.w, image.h, true
+		local px, w, h, is_opaque, is_straight = image.px, image.w, image.h, true, more ~= nil and more.is_straight == true
 		for i = 0, w * h - 1 do
 			if rshift(px:get(i), 24) ~= 255 then
 				is_opaque = false
@@ -70,7 +70,7 @@ return function(memory)
 			for x = 0, w - 1 do
 				local v = px:get(y * w + x)
 				local a, r, g, b = rshift(v, 24), band(rshift(v, 16), 255), band(rshift(v, 8), 255), band(v, 255)
-				if a ~= 255 and a ~= 0 then
+				if a ~= 255 and a ~= 0 and not is_straight then
 					r, g, b = min(255, floor(r * 255 / a + 0.5)), min(255, floor(g * 255 / a + 0.5)), min(255, floor(b * 255 / a + 0.5))
 				end
 				bytes:set(at, band(r - before_r, 255))
@@ -88,9 +88,10 @@ return function(memory)
 			parts[#parts + 1] = pack(bytes:text(at, count), at + count == all)
 			if pause then pause() end
 		end
-		local said = ""
+		local said = more and more.has_color and "" or chunk("sRGB", "\0")
+		for _, one in ipairs(more and more.chunks or {}) do said = said .. chunk(one.kind, one.data) end
 		for _, one in ipairs(texts or {}) do said = said .. chunk("tEXt", one) end
 		return "\137PNG\r\n\26\n" .. chunk("IHDR", four(w) .. four(h) .. "\8" .. (is_opaque and "\2" or "\6") .. "\0\0\0")
-			.. chunk("sRGB", "\0") .. said .. chunk("IDAT", "\120\1" .. table.concat(parts) .. adler(bytes, all)) .. chunk("IEND", "")
+			.. said .. chunk("IDAT", "\120\1" .. table.concat(parts) .. adler(bytes, all)) .. chunk("IEND", "")
 	end
 end
