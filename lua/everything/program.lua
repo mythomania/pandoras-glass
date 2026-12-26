@@ -42,6 +42,7 @@ local slots = require("actions.slots")
 local smalls = require("everything.smalls")
 local taking = require("loose.taking")
 local thing = require("everything.thing")
+local typing = require("ui.typing")
 local thing_windows = require("everything.thing_window")
 local ui_windows = require("ui.window")
 local trashes = require("files.trash")
@@ -197,6 +198,7 @@ function M.new(o)
 	local usage = usages.new(use_state, save)
 	local by_use = slots.new({ count = markings.SLOTS, usage = usage, state = slot_state, changed = save })
 	local bound = bindings.bind(o.shipped.bindings, own_keys)
+	typing.bind(own_keys)
 
 	-- Which things there are --------------------------------------------------------------------------------------
 

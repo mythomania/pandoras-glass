@@ -41,7 +41,7 @@ return function(coloring)
 				local high = lines * around.person.style(16).size * 1.5 + AROUND + (text.is_troubled() and TROUBLE or 0)
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
 			end, close = text.close, closing = text.closing, unsaved = text.unsaved, out = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)
-				scale = math.max(0.5, math.min(4, scale * by))
+				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("scale")
 				around.keep()
 			end, is_paper = true, looked = text.looked, reload = text.reload })

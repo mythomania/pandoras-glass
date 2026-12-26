@@ -333,7 +333,7 @@ return function(coloring, view_of)
 				add("entry_down", function() structure.move(1) end)
 				return out
 			end, label = function(id) return id == "remove_entry" and structure.removing() or nil end, tools = not is_text and tools or nil, history = history, zoom = function(by)
-				scale = math.max(0.5, math.min(4, scale * by))
+				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				noted:wrote("page")
 				around.keep()
 			end, is_paper = true, looked = text.looked, reload = text.reload } --: is(made, way.View)

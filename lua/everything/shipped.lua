@@ -33,6 +33,8 @@ M.people = {
 	crop = { label = "Crop", is_here = true },
 	discard = { label = "Discard changes", is_here = true },
 	save = { label = "Save", is_here = true },
+	show_changes = { label = "Show changes", words = "compare diff difference unsaved", is_here = true },
+	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
 	save_copy = { label = "Save a copy", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
@@ -83,6 +85,7 @@ M.people = {
 	edit_look = { label = "Appearance settings…", is_here = true },
 	larger = { label = "Zoom in", is_here = true },
 	smaller = { label = "Zoom out", is_here = true },
+	reset_zoom = { label = "Reset zoom", words = "actual original normal size 100%", is_here = true },
 }
 --: is(M.people, Map(String, Person))
 
@@ -153,6 +156,8 @@ M.bindings = {
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
+	{ id = "show_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
+	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
 	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
@@ -175,8 +180,10 @@ M.bindings = {
 	{ id = "redo", scope = "thing", keys = { "ctrl+shift+z", "ctrl+y" } },
 	{ id = "close", scope = "thing", keys = { "ctrl+w" }, in_text = true },
 	{ id = "reload", scope = "thing", keys = { "f5", "ctrl+r" }, in_text = true },
-	{ id = "larger", scope = "thing", keys = { "ctrl+=", "ctrl++", "ctrl+shift+=" }, in_text = true },
-	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, in_text = true },
+	{ id = "larger", scope = "thing", keys = { "ctrl++", "ctrl+=" }, pointer = { "ctrl+wheel:up" }, in_text = true },
+	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, pointer = { "ctrl+wheel:down" }, in_text = true },
+	-- On French keyboards, à is on the key that types 0 with Shift.
+	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
 	{ id = "menu 1", scope = "menu", keys = { "up" } },
 	{ id = "menu 3", scope = "menu", keys = { "right" } },
 	{ id = "menu 5", scope = "menu", keys = { "down" } },

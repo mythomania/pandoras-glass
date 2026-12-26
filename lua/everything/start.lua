@@ -233,6 +233,11 @@ for i, kind in ipairs(lenses) do
 	people[kind.id] = { label = kind.label, words = kind.words, is_here = true }
 	tools[i] = require("lens.in_window")(kind)
 end
+-- What a text can do by keys. The text runs these itself (ui.typing); here they get their labels, and show their keys.
+local keys, commands = {}, require("ui.text_commands")
+for _, one in ipairs(shipped.bindings) do keys[#keys + 1] = one end
+for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
+for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
 program = require("everything.program").new({ tools = tools, reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	picture_of = function(list, w, h, scale)
@@ -241,7 +246,7 @@ program = require("everything.program").new({ tools = tools, reach = reach, type
 		return surface
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
-	shipped = { people = people, bindings = shipped.bindings, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
+	shipped = { people = people, bindings = keys, hands = shipped.hands, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 

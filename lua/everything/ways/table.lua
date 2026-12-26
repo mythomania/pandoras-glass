@@ -736,7 +736,7 @@ return function(o)
 					local unsaved = count()
 					return unsaved > 0 and (unsaved == 1 and "Unsaved changes in 1 row" or "Unsaved changes in " .. unsaved .. " rows") or nil
 				end, out = out, actions = actions, label = label, tools = can_write and { tool } or nil, history = history, zoom = function(by)
-					scale = math.max(0.5, math.min(4, scale * by))
+					scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 					each(function(one) one.shown:resize(LETTERS * scale) end)
 					if list_shown then list_shown:resize(LETTERS * scale) end
 					noted:wrote("page")
