@@ -3,6 +3,7 @@
 local bit = require("bit")
 local layout = require("text.layout")
 local list = require("draw.list")
+local movables = require("draw.movable")
 local paints = require("draw.paint")
 local raster = require("draw.raster")
 local support = ...
@@ -282,6 +283,64 @@ function T.a_part_drawn_anew_is_the_same_as_all_of_it()
 		end
 		eq(apart(whole, parts), 0)
 	end
+end
+
+function T.a_surface_that_was_drawn_on_is_let_go()
+	local alive = setmetatable({}, { __mode = "k" })
+	local l = list.new()
+	overlapping(l)
+	for _ = 1, 3 do
+		local s = surface(NOTHING)
+		l:replay(s, 0, 0, 1, support.glyphs())
+		alive[s] = true
+	end
+	support.collectgarbage()
+	support.collectgarbage()
+	eq(next(alive), nil)
+end
+
+function T.a_long_list_draws_the_same_as_its_parts()
+	local whole, direct = surface(NOTHING), surface(NOTHING)
+	local long, parts = list.new(), {}
+	for i = 0, 399 do
+		local one = list.new()
+		for _, l in ipairs({ long, one }) do l:fill(i % 20 * 3, math.floor(i / 20) * 2.5, 2, 2, 0xff000000 + i * 5000) end
+		parts[#parts + 1] = one
+	end
+	for _, s in ipairs({ whole, direct }) do raster.clip(s, 10, 12, 40, 30) end
+	long:replay(whole, 1, 1, 1, support.glyphs())
+	for _, one in ipairs(parts) do one:replay(direct, 1, 1, 1, support.glyphs()) end
+	eq(apart(whole, direct), 0)
+	assert(channel(whole, 20, 20, 24) == 255 and channel(whole, 41, 20, 24) == 0)
+end
+
+function T.a_group_with_an_origin_is_as_if_drawn_there()
+	local inner = list.new()
+	overlapping(inner)
+	local put, there = surface(NOTHING), surface(NOTHING)
+	local l = list.new()
+	l:group(inner, { at = { 3.4, 2.7 } })
+	l:replay(put, 0, 0, 1.25, support.glyphs())
+	inner:replay(there, 3.4, 2.7, 1.25, support.glyphs())
+	eq(apart(put, there), 0)
+	local _, why = attempt(function() inner:fill(0, 0, 1, 1, WHITE) end)
+	assert(why:find("be added to"))
+end
+
+function T.what_was_moved_is_at_rest_as_if_drawn_there()
+	local inner, movable, l = list.new(), movables.new(), list.new()
+	inner:round_rect(4, 4, 20, 12, 3, 0xffff0000, 1, 0xff00ff00)
+	l:group(inner, { movable = movable })
+	local moving, rest, there = surface(NOTHING), surface(NOTHING), surface(NOTHING)
+	movable:put({ 1.5, 0, 0, 1.5, 3.3, 4.6 }, true)
+	l:replay(moving, 0, 0, 1, support.glyphs())
+	movable:put({ 1.5, 0, 0, 1.5, 3.3, 4.6 }, false)
+	l:replay(rest, 0, 0, 1, support.glyphs())
+	inner:replay(there, 3.3 / 1.5, 4.6 / 1.5, 1.5, support.glyphs())
+	eq(apart(rest, there), 0)
+	assert(apart(moving, rest) > 0)
+	local x, y = movable:back(9.3, 10.6)
+	assert(math.abs(x - 4) < 1e-9 and math.abs(y - 4) < 1e-9)
 end
 
 function T.the_bounds_hold_all_of_it()

@@ -9,6 +9,7 @@
 -- two of its operations: a shape filled with a paint, and a group, another list that
 -- is turned, cut, let through or blended as a whole.
 local blends = require("draw.blend")
+local boxes = require("draw.boxes")
 local fonts = require("text.fonts")
 local outlines = require("text.outline")
 local images = require("text.glyphs")
@@ -17,6 +18,7 @@ local on_processor = require("draw.on_processor")
 local painters = require("draw.painter")
 local raster = require("draw.raster")
 local harfbuzz = require("text.harfbuzz")
+local movables = require("draw.movable")
 local paints = require("draw.paint")
 local shapes = require("draw.shape")
 
@@ -41,11 +43,14 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: local Painter = painters.Painter
 --: Paint = OneOf(Number, paints.Paint)
 --: Shape = { kind = "shape", x0 = Number, y0 = Number, x1 = Number, y1 = Number, shape = shapes.Shape, paint = Paint }
--- map: nil: as it is.
---: Group = { kind = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, list = List(Op), alone = Boolean, map = Optional(Affine), solid = Number, blend = String, cut = Optional(shapes.Shape) }
+-- map: nil: as it is. movable: x0 and so on are only what it can't leave.
+--: Group = { kind = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, own = Contents, blends = Boolean, is_open = Boolean, x = Number, y = Number, map = Optional(Affine), movable = Optional(movables.Movable), solid = Number, blend = String, cut = Optional(shapes.Shape) }
 --: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group)
+--: extends(Fill, boxes.Box); extends(RoundRect, boxes.Box); extends(Stroke, boxes.Box); extends(Text, boxes.Box); extends(TextLine, boxes.Box); extends(Picture, boxes.Box); extends(Shape, boxes.Box); extends(Group, boxes.Box)
+-- What is in a list, for all that it's in. is_closed: nothing comes to it any more. tree: of the ops, once there are many.
+--: Contents = { ops = List(Op), x0 = Number, y0 = Number, x1 = Number, y1 = Number, is_closed = Boolean, tree = Optional(boxes.Tree) }
 -- What of a group is other than its list: map: { a, b, c, d, e, f }, as CSS's matrix() has it.
---: As = { map = Optional(List(Number)), solid = Optional(Number), blend = Optional(String), cut = Optional(shapes.Shape) }
+--: As = { at = Optional(List(Number)), within = Optional(Rect), map = Optional(List(Number)), movable = Optional(movables.Movable), solid = Optional(Number), blend = Optional(String), cut = Optional(shapes.Shape) }
 
 local M = {}
 
@@ -54,13 +59,24 @@ local M = {}
 local pictures = weak_map()
 --: is(pictures, Map(outlines.Image, paints.Image))
 
+-- Further than any screen goes, in case nothing says how far something can be.
+local FAR = 1e7
+-- With so many, a list gets a tree.
+local MANY = 48
+
+local function nothing()
+	local ops = {}
+	--: is(ops, List(Op))
+	return { ops = ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, is_closed = false, tree = nil }
+end
+--: is_function(nothing, {}, { Contents })
+
 local DisplayList = {}
 DisplayList.__index = DisplayList
 
 function M.new()
-	local ops = {}
-	--: is(ops, List(Op))
-	return setmetatable({ ops = ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, blends = false }, DisplayList)
+	local contents = nothing()
+	return setmetatable({ contents = contents, ops = contents.ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, blends = false }, DisplayList)
 end
 
 -- The two ends of a gradient at an angle (clockwise, 0 upward) through a box, as CSS
@@ -80,13 +96,24 @@ function M.turned(x, y, angle, across, down)
 	return { a, b, e, d, x - a * x - e * y, y - b * x - d * y }
 end
 
+-- What it was in stays as it is.
 function DisplayList:clear()
-	self.ops, self.x0, self.y0, self.x1, self.y1, self.blends = {}, huge, huge, -huge, -huge, false
+	local contents = nothing()
+	self.contents, self.ops, self.x0, self.y0, self.x1, self.y1, self.blends = contents, contents.ops, huge, huge, -huge, -huge, false
 end
+
+local function close(self)
+	--: is(self, DisplayList)
+	local own = self.contents
+	if not own.is_closed then own.is_closed, own.x0, own.y0, own.x1, own.y1 = true, self.x0, self.y0, self.x1, self.y1 end
+	return own
+end
+--: is_function(close, { DisplayList }, { Contents })
 
 local function add(self, op)
 	--: is(self, DisplayList)
 	--: is(op, Op)
+	if self.contents.is_closed then error("a list that was drawn or is in another one can't be added to", 0) end
 	self.ops[#self.ops + 1] = op
 	self.x0, self.y0 = min(self.x0, op.x0), min(self.y0, op.y0)
 	self.x1, self.y1 = max(self.x1, op.x1), max(self.y1, op.y1)
@@ -167,20 +194,34 @@ function DisplayList:shape(shape, paint)
 end
 
 -- What list has so far, as a whole:
+--   at     { x, y }: with its origin there. Unlike with a map, its boxes are
+--          still fitted to whole pixels
+--   within { x, y, w, h }: only what is in this box
 --   map    moved, turned, scaled or skewed: { a, b, c, d, e, f }, x to
 --          a x + c y + e and y to b x + d y + f
---   cut    only what a shape covers, before map
+--   movable: the same, but it can change (draw.movable): then what shows the
+--          list has to be told. How far it can come is up to a group around it
+--   cut    only what a shape covers, before all these
 --   solid  let through: from 0, not to be seen, to 1
 --   blend  mixed with what is behind it as CSS's mix-blend-mode does: "multiply",
 --          "screen", "overlay", "darken", "lighten", "color_dodge",
 --          "color_burn", "hard_light", "soft_light", "difference",
 --          "exclusion", "hue", "saturation", "color" or "luminosity"
--- What is blended within a group is so with what is behind it in that group only. list may be
--- replayed by itself and be in several groups.
+-- What is blended within a group is so with what is behind it in that group only, unless
+-- the group has nothing but at and within. list may be
+-- drawn by itself and be in several groups, but nothing can be added to it any more.
 function DisplayList:group(list, as)
 	--: is(list, DisplayList)
 	--: is(as, As)
+	local within, at, movable = as.within, as.at, as.movable
 	local solid, blend, cut, m = min(1, as.solid or 1), as.blend or "normal", as.cut, as.map
+	local is_open = not (cut or m or movable) and solid >= 1 and blend == "normal"
+	if within then
+		if cut then error("a group has a cut or a box to be within", 0) end
+		local box = { x = within.x, y = within.y, w = within.w, h = within.h }
+		--: is(box, shapes.Shape)
+		cut = box
+	end
 	if blend ~= "normal" and not blends.separable[blend] and not blends.whole[blend] then
 		error(("there is no blending %q"):format(blend), 0)
 	end
@@ -198,13 +239,12 @@ function DisplayList:group(list, as)
 		--: is(map, Affine)
 		x0, y0, x1, y1 = shapes.around(map, x0, y0, x1, y1)
 	end
-	if blend ~= "normal" then self.blends = true end
-	-- A copy: what comes to list later isn't in the bounds.
-	local ops = {}
-	--: is(ops, List(Op))
-	for i, op in ipairs(list.ops) do ops[i] = op end
-	add(self, { kind = "group", x0 = x0, y0 = y0, x1 = x1, y1 = y1, list = ops, alone = list.blends, map = map, solid = solid,
-		blend = blend, cut = cut })
+	if m and movable then error("a group has a map or a movable", 0) end
+	if movable then x0, y0, x1, y1 = -FAR, -FAR, FAR, FAR end
+	local x, y = at and at[1] or 0, at and at[2] or 0
+	if blend ~= "normal" or is_open and list.blends then self.blends = true end
+	add(self, { kind = "group", x0 = x0 + x, y0 = y0 + y, x1 = x1 + x, y1 = y1 + y, own = close(list), blends = list.blends, is_open = is_open, x = x, y = y, map = map,
+		movable = movable, solid = solid, blend = blend, cut = cut })
 end
 
 -- Device pixels that what is drawn within a logical box at origin (ox, oy)
@@ -346,12 +386,13 @@ end
 local draw = {}
 
 -- Calls contents with a surface for what is seen only as far as cut covers it, `solid` of it, or blended,
--- within the device box x0, y0, x1, y1. alone: it blends within itself.
-local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, alone, depth, contents)
+-- within the device box x0, y0, x1, y1. blends: it blends within itself; is_open: or with what is behind it.
+local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, is_open, depth, contents)
 	--: is(on, Painter)
 	--: is(place, shapes.Place)
 	--: is(cut, Optional(shapes.Shape))
-	--: is(alone, Boolean)
+	--: is(blends, Boolean)
+	--: is(is_open, Boolean)
 	--: is(contents, Function({ Painter }, {}))
 	local a, b, c, d = on.x0, on.y0, on.x1, on.y1
 	x0, y0, x1, y1 = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
@@ -359,11 +400,46 @@ local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, alone, d
 	on:clip(x0, y0, x1, y1)
 	local source = nil
 	if cut then source = shapes.source(on, cut, place) end
-	if source or not cut then
-		on:whole({ source = source, solid = solid, blend = blend, alone = alone, depth = depth }, contents)
+	if source and source.is.kind == "box" then
+		-- One of whole pixels without round corners cuts like a clip.
+		local r, at = source.is.r, source.is.at
+		if r.tlx + r.trx + r.brx + r.blx == 0 and at.x0 % 1 == 0 and at.y0 % 1 == 0 and at.x1 % 1 == 0 and at.y1 % 1 == 0 then
+			on:clip(max(x0, at.x0), max(y0, at.y0), min(x1, at.x1), min(y1, at.y1))
+			source, cut = nil, nil
+		end
+	end
+	if on.x0 >= on.x1 or on.y0 >= on.y1 then
+		-- Nothing of it is seen.
+	elseif not source and not cut and solid >= 1 and blend == "normal" and (is_open or not blends) then
+		contents(on)
+	elseif source or not cut then
+		on:whole({ source = source, solid = solid, blend = blend, alone = blends, depth = depth }, contents)
 	end
 	on:clip(a, b, c, d)
 end
+
+-- Place with its origin at x, y.
+local function moved(place, x, y)
+	--: is(place, shapes.Place)
+	--: is(x, Number)
+	--: is(y, Number)
+	local snap = place.snap
+	if snap then return shapes.place(snap.ox + x, snap.oy + y, snap.scale) end
+	return { by = shapes.times(place.by, { a = 1, b = 0, c = 0, d = 1, e = x, f = y }), snap = nil }
+end
+--: is_function(moved, { shapes.Place, Number, Number }, { shapes.Place })
+
+-- Where what is movable lies now: at rest, if it's only moved and zoomed, as if all had been made that large.
+local function put(place, movable)
+	--: is(place, shapes.Place)
+	--: is(movable, movables.Movable)
+	local map, snap = movable.map, place.snap
+	if snap and not movable.is_going_on and map.b == 0 and map.c == 0 and map.a == map.d and map.a > 0 then
+		return shapes.place((snap.ox + map.e) / map.a, (snap.oy + map.f) / map.a, snap.scale * map.a)
+	end
+	return { by = shapes.times(place.by, map), snap = nil }
+end
+--: is_function(put, { shapes.Place, movables.Movable }, { shapes.Place })
 
 local function draw_group(on, op, place, glyphs, depth)
 	--: is(on, Painter)
@@ -371,11 +447,16 @@ local function draw_group(on, op, place, glyphs, depth)
 	--: is(place, shapes.Place)
 	--: is(glyphs, Glyphs)
 	local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
-	local inner, map = place, op.map
-	if map then inner = { by = shapes.times(place.by, map), snap = nil } end
-	draw_whole(on, x0, y0, x1, y1, inner, op.cut, op.solid, op.blend, op.alone, depth, function(on)
+	local inner, map, movable, own = place, op.map, op.movable, op.own
+	if op.x ~= 0 or op.y ~= 0 then inner = moved(inner, op.x, op.y) end
+	if map then inner = { by = shapes.times(inner.by, map), snap = nil } end
+	if movable then
+		inner = put(inner, movable)
+		x0, y0, x1, y1 = box_at(inner, own.x0, own.y0, own.x1, own.y1)
+	end
+	draw_whole(on, x0, y0, x1, y1, inner, op.cut, op.solid, op.blend, op.blends, op.is_open, depth, function(on)
 		--: is(on, Painter)
-		draw.ops(on, op.list, inner, glyphs, depth + 1)
+		draw.contents(on, own, inner, glyphs, depth + 1)
 	end)
 end
 
@@ -426,7 +507,7 @@ local function draw_bent(on, op, place, glyphs, depth)
 			local cut = { x = op.x + r.x, y = op.y + r.y, w = r.w, h = r.h }
 			--: is(cut, shapes.Shape)
 			local x0, y0, x1, y1 = box_at(place, op.x + r.x, op.y + r.y, op.x + r.x + r.w, op.y + r.y + r.h)
-			draw_whole(on, x0, y0, x1, y1, place, cut, 1, "normal", false, depth, function(on) lines(on, other.color) end)
+			draw_whole(on, x0, y0, x1, y1, place, cut, 1, "normal", false, true, depth, function(on) lines(on, other.color) end)
 		end
 	elseif op.kind == "image" then
 		local w, h = op.x1 - op.x0, op.y1 - op.y0
@@ -465,28 +546,60 @@ local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 	end
 end
 
-local function draw_ops(on, ops, place, ox, oy, scale, glyphs, depth)
+local function tree_of(own)
+	--: is(own, Contents)
+	local tree = own.tree
+	if not tree and #own.ops >= MANY then
+		local each = {}
+		--: is(each, List(boxes.Box))
+		for index, op in ipairs(own.ops) do each[index] = op end
+		tree = boxes(each)
+		own.tree = tree
+	end
+	return tree
+end
+--: is_function(tree_of, { Contents }, { Optional(boxes.Tree) })
+
+local function draw_ops(on, own, place, ox, oy, scale, glyphs, depth)
 	--: is(on, Painter)
-	--: is(ops, List(Op))
+	--: is(own, Contents)
 	--: is(place, Optional(shapes.Place))
 	--: is(glyphs, Glyphs)
-	for _, op in ipairs(ops) do
+	local ops, tree = own.ops, tree_of(own)
+	-- The clip in the list's coordinates, with the pixels that device_box allows.
+	local a, b, c, d = (on.x0 - 2) / scale - ox, (on.y0 - 2) / scale - oy, (on.x1 + 2) / scale - ox, (on.y1 + 2) / scale - oy
+	local index = 1
+	--: is(index, Optional(Number))
+	while index do
+		if tree then index = tree:next(index, a, b, c, d) end
+		local op = index and ops[index]
+		if not index or not op then return end
 		local x0, y0, x1, y1 = device_box(op.x0, op.y0, op.x1, op.y1, ox, oy, scale)
 		if x0 < on.x1 and x1 > on.x0 and y0 < on.y1 and y1 > on.y0 then draw_op(on, op, place, ox, oy, scale, glyphs, depth) end
+		index = index + 1
 	end
 end
 
--- Draws ops at place, in depth - 1 groups.
-function draw.ops(on, ops, place, glyphs, depth)
+-- Draws what is in a list at place, in depth - 1 groups.
+function draw.contents(on, own, place, glyphs, depth)
 	--: is(on, Painter)
-	--: is(ops, List(Op))
+	--: is(own, Contents)
 	--: is(place, shapes.Place)
 	--: is(glyphs, Glyphs)
 	local snap = place.snap
-	if snap then return draw_ops(on, ops, place, snap.ox, snap.oy, snap.scale, glyphs, depth) end
-	for _, op in ipairs(ops) do
+	if snap then return draw_ops(on, own, place, snap.ox, snap.oy, snap.scale, glyphs, depth) end
+	local back = shapes.inverse(place.by)
+	if not back then return end
+	local a, b, c, d = shapes.around(back, on.x0 - 2, on.y0 - 2, on.x1 + 2, on.y1 + 2)
+	local ops, tree, index = own.ops, tree_of(own), 1
+	--: is(index, Optional(Number))
+	while index do
+		if tree then index = tree:next(index, a, b, c, d) end
+		local op = index and ops[index]
+		if not index or not op then return end
 		local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
 		if x0 < on.x1 and x1 > on.x0 and y0 < on.y1 and y1 > on.y0 then draw_bent(on, op, place, glyphs, depth) end
+		index = index + 1
 	end
 end
 
@@ -497,7 +610,7 @@ function DisplayList:draw(on, ox, oy, scale, glyphs)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	-- Most lists have nothing that needs a place, and in a frame all are replayed.
-	draw_ops(on, self.ops, nil, ox, oy, scale, glyphs, 1)
+	draw_ops(on, close(self), nil, ox, oy, scale, glyphs, 1)
 end
 
 -- The same onto surface s (clip already set).

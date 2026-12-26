@@ -582,22 +582,9 @@ function Target:whole(as, contents)
 		local a, b, c, d = extent(source)
 		x0, y0, x1, y1 = max(x0, a), max(y0, b), min(x1, c), min(y1, d)
 		if x0 >= x1 or y0 >= y1 then return end
-		local is = source.is
-		if is.kind == "box" then
-			local r, at = is.r, is.at
-			-- One of whole pixels without round corners cuts like a clip.
-			if r.tlx + r.trx + r.brx + r.blx == 0 and at.x0 % 1 == 0 and at.y0 % 1 == 0 and at.x1 % 1 == 0 and at.y1 % 1 == 0 then source = nil end
-		else
-			-- All others are calculated.
-		end
 	end
 	local e, f, g, h = self.x0, self.y0, self.x1, self.y1
 	self:clip(x0, y0, x1, y1)
-	if as.blend == "normal" and not as.alone and not source and as.solid >= 1 then
-		contents(self)
-		self:clip(e, f, g, h)
-		return
-	end
 	local w, high = x1 - x0, y1 - y0
 	local id = cards:new_id()
 	local layer = new_target(cards, id, x0, y0, w, high, self.w, self.cover)

@@ -28,7 +28,6 @@ local states = require("ui.state")
 local raster = require("draw.raster")
 local region = require("draw.region")
 local shapes = require("draw.shape")
-local shifted = require("ui.shifted")
 
 --: extends(layouts.Layout, display.Layout)
 
@@ -1697,13 +1696,13 @@ local function walk_whole(hub, on, l, as)
 		if under then
 			local all, moved = display.new(), display.new()
 			under.draw(all, root.w, root.h, under.args, status_of(hub, nil))
-			shifted(moved, all, -x, -y)
+			moved:group(all, { at = { -x, -y } })
 			inside:group(moved, { cut = { x = 0, y = 0, w = w, h = h } })
 		end
 		for _, leaf in ipairs(leaves) do
 			local into, some = inside, leaf.x0 > -FAR or leaf.y0 > -FAR or leaf.x1 < FAR or leaf.y1 < FAR
 			if some then into = display.new() end
-			shifted(into, leaf.list, leaf.x, leaf.y)
+			into:group(leaf.list, { at = { leaf.x, leaf.y } })
 			if some then
 				inside:group(into, { cut = { x = leaf.x0 / scale, y = leaf.y0 / scale, w = (leaf.x1 - leaf.x0) / scale, h = (leaf.y1 - leaf.y0) / scale } })
 			end

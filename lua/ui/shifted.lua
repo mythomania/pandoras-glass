@@ -76,7 +76,7 @@ local function shift(into, ops, x, y)
 		else
 			local map, cut, list = op.map, op.cut, display.new()
 			-- With a map, the place is a matter of that alone.
-			shift(list, op.list, map and 0 or x, map and 0 or y)
+			shift(list, op.own.ops, map and 0 or x, map and 0 or y)
 			into:group(list, { map = map and { map.a, map.b, map.c, map.d, map.e + x, map.f + y }, cut = cut and shape(cut, map and 0 or x, map and 0 or y),
 				solid = op.solid, blend = op.blend })
 		end
