@@ -11,8 +11,10 @@
 --     list_skipped(below, what, told): entries that are left out; what: "hidden" or "ignored". about(entry): as left_out's Noted. Both can be true of one
 --     count(told): Counts of what isn't searched
 --     state, look_again, hold, give_up, close: finding.indexed's
+--   indexed.findable({ tools, index, below, walk, read_text, read_properties }) -> a finding.Findable(Found) that puts these together. walk: one that reads all files, for as long as the index can't be used
 local file_finding = require("files.finding")
 local filing = require("finding.filing")
+local finding = require("finding.finding")
 local finding_indexed = require("finding.indexed")
 local folder_finding = require("folders.finding")
 local folders = require("folders.folder")
@@ -212,5 +214,46 @@ function M.open(o)
 	end, state = index.state, look_again = index.look_again, hold = index.hold, give_up = index.give_up, close = index.close }, nil
 end
 --: is_function(M.open, { Options }, { Optional(Index), Optional(String) })
+
+--: ToFind = { tools = results.Tools, index = Index, below = String, walk = finding.Findable(Found), read_text = file_finding.ReadText, read_properties = Optional(file_finding.ReadProperties) }
+function M.findable(o)
+	--: is(o, ToFind)
+	return { find = function(conditions, told)
+		--: is(conditions, List(property.Condition))
+		local steps, taken = results.steps(), {} --: is(taken, Set(String))
+		-- As they come, but each only once: a file can be in both.
+		local function once(tell, next_)
+			--: is(tell, results.Told(results.Part(Found))); is(next_, Optional(Function({ results.Told(results.Part(Found)) }, {})))
+			return function(part)
+				--: is(part, results.Result(results.Part(Found)))
+				if part.is ~= "done" then return tell(part) end
+				local out, more = {}, part.value.list_more --: is(out, List(Found))
+				for _, one in ipairs(part.value.items) do
+					local name = table.concat(one.folder_names, "/") .. "/" .. one.entry.name
+					if not taken[name] then out[#out + 1], taken[name] = one, true end
+				end
+				local go_on = nil --: is(go_on, Optional(Function({ results.Told(results.Part(Found)) }, { Running })))
+				if more or next_ then go_on = function(told_more)
+					local later = results.steps()
+					if more then later.now(more(once(told_more, next_))) elseif next_ then next_(told_more) end
+					return later.running
+				end end
+				tell(results.part(out, go_on, part.value.losses))
+			end
+		end
+		--: is_function(once, { results.Told(results.Part(Found)), Optional(Function({ results.Told(results.Part(Found)) }, {})) }, { results.Told(results.Part(Found)) })
+		steps.now(o.index.list_unread(o.below, function(unread)
+			if unread.is == "stopped" then return told(unread) end
+			local list = unread.is == "done" and unread.value or nil
+			if not list then return steps.now(o.walk.find(conditions, told)) end
+			local all = list
+			steps.now(finding.by_asking(function(tell) return results.later(o.tools, tell, results.part(all, nil, {})) end, folder_finding.asking(o.read_text, o.read_properties, conditions)).find(conditions, once(told, function(told_more)
+				steps.now(o.index.find(o.below, conditions, once(told_more, nil)))
+			end)))
+		end))
+		return steps.running
+	end }
+end
+--: is_function(M.findable, { ToFind }, { finding.Findable(Found) })
 
 return M

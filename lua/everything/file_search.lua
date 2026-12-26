@@ -21,8 +21,8 @@ local text_files = require("everything.text_files")
 
 local M = {}
 
--- by_index: whether an index was used, so that not all files were read. bytes: how much text was read
---: Skipped = { by_index = Boolean, bytes = Number, hidden = Number, ignored = Number, excluded = Number, binary = Number, encoded = Number, large = Number, unreadable = Number }
+-- by_index: whether an index was used, so that not all files were read. is_checking: it may not know the newest changes. bytes: how much text was read
+--: Skipped = { by_index = Boolean, is_checking = Boolean, bytes = Number, hidden = Number, ignored = Number, excluded = Number, binary = Number, encoded = Number, large = Number, unreadable = Number }
 --: Wanted = { matching = matching.Matching, include = String, exclude = String, has_hidden = Boolean, has_ignored = Boolean }
 --: Found = { path = String, name = String, content = String, matches = List(pattern.Match) }
 --: Options = { tools = results.Tools, folder = left_out.FolderAt, most_bytes = Number, index = Optional(Function({ String }, { Optional(Place) })) }
@@ -42,7 +42,7 @@ function M.new(o)
 	return function(path, wanted, changed, add, ended)
 		--: is(path, String); is(wanted, Wanted); is(changed, Map(String, String)); is(add, Function({ List(Found) }, {})); is(ended, Function({ Skipped, Boolean }, {}))
 		local steps, count = results.steps(), 0
-		local skipped = { by_index = false, bytes = 0, hidden = 0, ignored = 0, excluded = 0, binary = 0, encoded = 0, large = 0, unreadable = 0 } --: is(skipped, Skipped)
+		local skipped = { by_index = false, is_checking = false, bytes = 0, hidden = 0, ignored = 0, excluded = 0, binary = 0, encoded = 0, large = 0, unreadable = 0 } --: is(skipped, Skipped)
 		local include, exclude, root = ignoring.typed(wanted.include), ignoring.typed(wanted.exclude), path == "/" and "" or path
 
 		-- Which files ----------------------------------------------------------------------------------------------
@@ -334,7 +334,8 @@ function M.new(o)
 			local function by_index(place, unread)
 				--: is(place, Place); is(unread, List(folder_finding.Found))
 				local index = place.index
-				skipped.by_index = true
+				local state = index.state()
+				skipped.by_index, skipped.is_checking = true, not state.is_known or not state.is_heard
 				local function hear(told)
 					--: is(told, results.Told(results.Part(folder_finding.Found)))
 					return function(part)

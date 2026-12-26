@@ -46,7 +46,7 @@ if #wanted > 0 or token then
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
 
-local program, sharing
+local program, sharing, indexes
 local function hear_asked(is_start)
 	local paths, by = {}, nil
 	for _, one in ipairs(asked.take()) do
@@ -290,6 +290,7 @@ local function follow_look()
 	if sys.files.kind(settings) == "dir" then
 		follow(on_disk.at_of(reach, settings), "clipboard.json", read_rules)
 		follow(on_disk.at_of(reach, settings), "sharing.json", function() if sharing then sharing.again() end end)
+		follow(on_disk.at_of(reach, settings), "indexing.json", function() if indexes then indexes.again() end end)
 		follow_target()
 		return follow(on_disk.at_of(reach, settings), "look.json", function()
 			look.again()
@@ -346,7 +347,7 @@ end }
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
 local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas)
 local ways = {
-	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at }), coloring = coloring }), draw_table = function(first, small)
+	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
@@ -413,6 +414,43 @@ local function keep_sharing()
 	return write_sharing(sharings.written(sharing.settings()))
 end
 
+local indexing_path, indexes_at = settings .. "/indexing.json", (sys.own_path("cache") or state) .. "/indexes"
+local function write_indexing(text)
+	local there, why = sys.files.make_private(settings)
+	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
+	local ok, trouble = sys.replace_file(sys.files.realpath(indexing_path) or indexing_path, text)
+	return ok == true, trouble and "Can't save indexing.json: " .. trouble or ""
+end
+-- Its process has low priority, and is only there once a folder is indexed.
+local slow_disk
+do
+	local text_files, open_text = require("everything.text_files"), require("everything.open_text")
+	local limit = sys.most_followed()
+	indexes = require("everything.indexed_folders").new({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, read = function() return (sys.files.read_file(indexing_path)) end, write = write_indexing,
+		folder_at = function(path)
+			slow_disk = slow_disk or sys.disk_folders(true)
+			return slow_disk.at(path)
+		end, is_folder = function(path) return sys.files.kind(path) == "dir" end, open_index = sys.open_index, place_of = function(path, directory) return sys.place_of(path, directory) end,
+		prepare = function()
+			local there, why = sys.files.make_private(indexes_at)
+			return not there and "Can't create " .. indexes_at .. ": " .. tostring(why) or nil
+		end, directory = indexes_at, list_files = function()
+			local names = {}
+			for i, one in ipairs(sys.files.kind(indexes_at) == "dir" and sys.files.list(indexes_at) or {}) do names[i] = one.name end
+			return names
+		end, remove_file = function(name) sys.files.remove(indexes_at .. "/" .. name) end, size_of = function(name)
+			local there = sys.files.status(indexes_at .. "/" .. name)
+			return there and there.size or 0
+		end, power = sys.power(), room = function() return sys.room(indexes_at) end,
+		-- Other programs need them as well: at most a quarter of what the system allows all together.
+		most_followed = limit and math.min(20000, math.floor(limit / 4)) or 20000,
+		read_text = function(bytes)
+			if not text_files.is_text(bytes) then return nil, "binary" end
+			local text = text_files.read(bytes)
+			return text, text and "" or "encoded"
+		end, most_searched = open_text.MOST_BYTES, read_properties = metadata.properties, log = log })
+end
+
 -- Another lens (lens.lens) is another line here.
 local lenses = { require("lens.kinds.magnifier"), require("lens.kinds.fisheye"), require("lens.kinds.glass"), require("lens.kinds.gravity") }
 local people, tools = {}, {}
@@ -456,6 +494,14 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 			return surface
 		end })
 	end,
+	indexes = { folders = indexes, open = function(bound, pending)
+		return require("everything.indexed_window").open({ folders = indexes, shown = sys.files.shown, bytes = require("everything.words").bytes, open_settings = function()
+			-- The file is there, so that it can be opened.
+			local ok, why = true, nil
+			if not sys.files.kind(indexing_path) then ok, why = write_indexing(indexes.written()) end
+			if ok then program.asked({ sys.files.realpath(indexing_path) or indexing_path }) else program.say(why) end
+		end, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, pending)
+	end },
 	share = function(path, bound)
 		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, open_settings = function()
 			local ok, why = keep_sharing()
@@ -465,7 +511,7 @@ program = require("everything.program").new({ copies = copies, places = { [copyi
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = people, bindings = keys, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
 	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
-	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties }) end })
+	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end }) end })
 
 local page
 if on_web then
@@ -514,6 +560,8 @@ program.finish()
 if desktop then desktop.close() end
 if keeper then keeper.close() end
 sharing.stop()
+indexes.close()
+if slow_disk then slow_disk.close() end
 if page then page:stop() end
 disk.close()
 free()

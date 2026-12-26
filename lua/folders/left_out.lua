@@ -10,6 +10,7 @@
 --     folder: the folder at `path`, in which folders that are left out are empty
 --     about(entry) -> "", or why it's left out: any of "hidden", "ignored", "private", after each other. Of an entry that came from `folder`
 --     forget(): a .gitignore may be another now
+--   left_out.without(tools, folder_at, path) -> the folder at `path` without anything that is hidden or ignored, at any depth
 local folders = require("folders.folder")
 local ignoring = require("files.ignoring")
 local results = require("results")
@@ -170,5 +171,28 @@ function M.noted(o)
 	return { folder = wrapped(o.folder_at(o.path), "", {}), about = function(entry) return reasons[entry] or "" end, forget = function() known = {} end }
 end
 --: is_function(M.noted, { ToNote }, { Noted })
+
+function M.without(tools, folder_at, path)
+	--: is(tools, results.Tools); is(folder_at, FolderAt); is(path, String)
+	local own = M.noted({ tools = tools, folder_at = folder_at, path = path, private = {} })
+	local wrapped = nil --: is(wrapped, Optional(Function({ folders.Folder }, { folders.Folder })))
+	local function hear(told)
+		--: is(told, Told)
+		return function(listed)
+			--: is(listed, results.Result(results.Part(folders.Entry)))
+			if listed.is ~= "done" then return told(listed) end
+			local out, more, again = {}, listed.value.list_more, wrapped --: is(out, List(folders.Entry))
+			for _, one in ipairs(listed.value.items) do
+				if own.about(one) ~= "" then continue end
+				if one.is == "folder" and again then out[#out + 1] = folders.subfolder(one.name, again(one), { told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place }) else out[#out + 1] = one end
+			end
+			told(results.part(out, more and function(told_more) return more(hear(told_more)) end or nil, listed.value.losses))
+		end
+	end
+	--: is_function(hear, { Told }, { Told })
+	wrapped = function(folder) return { list = function(told) return folder.list(hear(told)) end, find_one = folder.find_one } end
+	return wrapped(own.folder)
+end
+--: is_function(M.without, { results.Tools, FolderAt, String }, { folders.Folder })
 
 return M

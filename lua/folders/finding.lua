@@ -4,6 +4,7 @@
 --     Found: entry: a folders.Entry. folder_names: the folders that lead to it, outermost first
 --     Properties: "title": its name. "is_folder". For files also "size_bytes", "changed_at", "is_program", "text", and those of the file
 --   finding.list_below(tools, folder) -> a function that returns everything in Parts: first the direct content of a folder by name, then that of its subfolders
+--   finding.asking(read_text, read_properties, wanted) -> a finding.sources AskFor(Found): gets the properties of one, for finding.by_asking
 --   finding.source({ tools, folder, read_text, read_properties }) -> a finding.sources Source(Found) for the index. A key is the path relative to the folder. Each subfolder is watched separately, as far
 --     as the system allows
 --     about(entry) (optional): what else is part of its version. Folders for which it isn't "" aren't followed. most_followed (optional): how many folders are followed at most
@@ -117,6 +118,8 @@ local function asking(read_text, read_properties, wanted)
 	end
 end
 --: is_function(asking, { Optional(file_finding.ReadText), Optional(file_finding.ReadProperties), Optional(List(property.Condition)) }, { sources.AskFor(Found) })
+
+M.asking = asking
 
 function M.findable(tools, folder, read_text, read_properties)
 	--: is(read_properties, Optional(file_finding.ReadProperties))
