@@ -33,17 +33,20 @@ Borrowed.__index = Borrowed
 
 local function searched(self)
 	--: is(self, Borrowed)
-	local wanted, number = "", 0
-	local now = nil
-	--: is(now, Optional(engines.Found))
-	local function ask(by)
-		--: is(by, Number)
-		number, now = number + 1, nil
-		local view, own = self.view, number
-		if not view then return end
+	local wanted = ""
+	local now, next_by, asked = nil, nil, nil
+	-- next_by: what is still to be asked; asked: the view that hasn't answered yet.
+	--: is(now, Optional(engines.Found)); is(next_by, Optional(Number)); is(asked, Optional(engines.View))
+	-- A search goes through the whole page, so there is only one at a time, and what was typed in between counts once.
+	local function ask()
+		local view, by = self.view, next_by
+		if not view or not by or asked == view then return end
+		next_by, asked = nil, view
 		view.find(wanted, by, function(result)
 			--: is(result, results.Result(engines.Found))
-			if own ~= number then return end
+			if asked ~= view then return end
+			asked = nil
+			if next_by then return ask() end
 			local none = { count = 0, at = 0, said = "" }
 			--: is(none, engines.Found)
 			now = none
@@ -51,11 +54,14 @@ local function searched(self)
 			self.changes:wrote("found")
 		end)
 	end
-	--: is_function(ask, { Number }, {})
+	--: is_function(ask, {}, {})
 	return { find = function(text)
-		wanted = text
-		ask(0)
-	end, go = ask, state = function()
+		wanted, next_by, now = text, 0, nil
+		ask()
+	end, go = function(by)
+		next_by = (next_by or 0) + by
+		ask()
+	end, state = function()
 		self.changes:read("found")
 		local found = now
 		if not found then return { count = 0, at = nil, is_done = false, said = "" } end

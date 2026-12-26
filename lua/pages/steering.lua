@@ -152,8 +152,10 @@ const doing = {
 		const range = ranges[state.at], box = range.getBoundingClientRect()
 		selection.removeAllRanges(); selection.addRange(range)
 		if (box.top < 0 || box.bottom > innerHeight || box.left < 0 || box.right > innerWidth) range.startContainer.parentElement.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" })
-		const at = places[state.at], from = Math.max(text.lastIndexOf("\n", at) + 1, at - 40), end = text.indexOf("\n", at)
-		return ranges.length + " " + (state.at + 1) + " " + text.slice(from, Math.min(end < 0 ? text.length : end, at + wanted.length + 40)).trim()
+		// What is around it in the same block, in whole words.
+		const at = places[state.at], start = text.lastIndexOf("\n", at) + 1, stop = text.indexOf("\n", at)
+		const before = text.slice(start, at), after = text.slice(at + wanted.length, stop < 0 ? undefined : stop)
+		return ranges.length + " " + (state.at + 1) + " " + ((before.length > 40 ? before.slice(-40).replace(/^\S*\s/, "") : before) + wanted + (after.length > 40 ? after.slice(0, 40).replace(/\s\S*$/, "") : after)).trim()
 	},
 }
 return doing[what]()
