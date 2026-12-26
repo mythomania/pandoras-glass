@@ -390,7 +390,7 @@ function M.open(options, told)
 		--: is(only_one, Set(String))
 		for name, column in pairs(column_of) do if columns[column] ~= "multi_select" then only_one[name] = true end end
 		local keeping = { list = list, write = write, write_all = nil, add_file = nil, is_heard_late = true, follow = function(tell)
-			--: is(tell, Function({}, {}))
+			--: is(tell, Function({ Optional(String) }, {}))
 			local is_over = false
 			local function look()
 				if is_over then return end
