@@ -788,6 +788,9 @@ function M.open(program, first, saved, told, as)
 		for _, one in ipairs(view and view.choosers and view.choosers() or {}) do
 			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = one.is_kept(), chooser = one }
 		end
+		for _, one in ipairs(view and view.toolbars and view.toolbars() or {}) do
+			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = false, toolbar = one, run = function(id) run(id, { mine }, { via = "control", at = nil }, nil) end }
+		end
 		out[#out + 1] = { id = "handle", label = mine.name, lines = {}, is_kept = false }
 		noted:read("editing")
 		if editing then out[#out + 1] = { id = "apply", label = people.apply and people.apply.label or "", lines = {}, is_kept = true } end

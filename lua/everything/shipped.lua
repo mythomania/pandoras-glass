@@ -128,6 +128,27 @@ M.people = {
 	edit_look = { label = "Appearance settings…", is_here = true },
 	open_with = { label = "Add Everything to “Open with” menus", is_here = true },
 	not_open_with = { label = "Remove Everything from “Open with” menus", is_here = true },
+	play_pause = { label = "Play", words = "pause stop resume continue", is_here = true },
+	back = { label = "Skip back 5 seconds", words = "rewind seek", is_here = true },
+	forward = { label = "Skip forward 5 seconds", words = "seek", is_here = true },
+	back_short = { label = "Skip back 1 second", words = "rewind seek", is_here = true },
+	forward_short = { label = "Skip forward 1 second", words = "seek", is_here = true },
+	back_long = { label = "Skip back 10 seconds", words = "rewind seek", is_here = true },
+	forward_long = { label = "Skip forward 10 seconds", words = "seek", is_here = true },
+	to_start = { label = "Go to start", words = "beginning restart rewind", is_here = true },
+	previous_picture = { label = "Previous frame", words = "step picture back", is_here = true },
+	next_picture = { label = "Next frame", words = "step picture forward", is_here = true },
+	mute = { label = "Mute", words = "sound volume silent unmute", is_here = true },
+	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
+	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
+	speed = { label = "Speed", words = "playback rate faster slower", is_here = true },
+	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
+	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
+	usual_speed = { label = "Normal speed", words = "playback rate reset 1", is_here = true },
+	sound_track = { label = "Audio track", words = "language sound dub", is_here = true },
+	next_sound_track = { label = "Next audio track", words = "language sound dub", is_here = true },
+	subtitles = { label = "Subtitles", words = "captions language text", is_here = true },
+	next_subtitles = { label = "Next subtitles", words = "captions language text off", is_here = true },
 	larger = { label = "Zoom in", is_here = true },
 	smaller = { label = "Zoom out", is_here = true },
 	reset_zoom = { label = "Reset zoom", words = "actual original normal size 100%", is_here = true },
@@ -194,7 +215,7 @@ for id, words in pairs(WORDS) do
 end
 
 -- The endings of files that it's offered for by the system, with those of the languages.
-M.opens = "png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
+M.opens = "mp4 m4v mkv webm mov avi wmv flv mpg mpeg ts mts m2ts ogv 3gp mp3 m4a m4b flac ogg oga opus wav png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
 
 -- What only a window can do with a control beside a thing, for whoever points at the control.
 M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window", copy_path = "Click to copy the path" }
@@ -256,6 +277,25 @@ M.bindings = {
 	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, pointer = { "ctrl+wheel:down" }, in_text = true },
 	-- On French keyboards, à is on the key that types 0 with Shift.
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
+	-- As in mpv, VLC and browsers, as far as they agree.
+	{ id = "play_pause", scope = "thing", keys = { "space", "k" } },
+	{ id = "back", scope = "thing", keys = { "left" } },
+	{ id = "forward", scope = "thing", keys = { "right" } },
+	{ id = "back_short", scope = "thing", keys = { "shift+left" } },
+	{ id = "forward_short", scope = "thing", keys = { "shift+right" } },
+	{ id = "back_long", scope = "thing", keys = { "j" } },
+	{ id = "forward_long", scope = "thing", keys = { "l" } },
+	{ id = "to_start", scope = "thing", keys = { "home" } },
+	{ id = "previous_picture", scope = "thing", keys = { "," } },
+	{ id = "next_picture", scope = "thing", keys = { "." } },
+	{ id = "mute", scope = "thing", keys = { "m" } },
+	{ id = "louder", scope = "thing", keys = { "up" } },
+	{ id = "quieter", scope = "thing", keys = { "down" } },
+	{ id = "faster", scope = "thing", keys = { "]", ">" } },
+	{ id = "slower", scope = "thing", keys = { "[", "<" } },
+	{ id = "usual_speed", scope = "thing", keys = { "backspace" } },
+	{ id = "next_sound_track", scope = "thing", keys = { "b" } },
+	{ id = "next_subtitles", scope = "thing", keys = { "v" } },
 	{ id = "menu 1", scope = "menu", keys = { "up" } },
 	{ id = "menu 3", scope = "menu", keys = { "right" } },
 	{ id = "menu 5", scope = "menu", keys = { "down" } },
@@ -280,13 +320,14 @@ M.slots = {
 	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
 	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
 	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
+	film = { "copy_path", "rename", "mute", "close", "play_pause", "remove", "undo", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 
--- What stands beside a window, and where: "top_left", "top_right", "bottom_left" or "bottom_end" (the right end of the bottom). Those with the same side stand next to each other, in this order. "name" is also where something is said or typed.
+-- What stands beside a window, and where: "top_left", "top_right", "bottom_left", "bottom_end" (the right end of the bottom) or "bottom" (directly below the window and as wide; what is at the other two is then below that). Those with the same side stand next to each other, in this order. "name" is also where something is said or typed.
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
-M.beside = { { id = "handle", side = "top_right" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "apply", side = "bottom_end" } }
+M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "apply", side = "bottom_end" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- How everything looks until the person has it otherwise (everything.look says what each word means).
@@ -301,7 +342,7 @@ dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 
 picture.behind = "nothing"
 -- In a folder, a click on empty space ends the selection, and things are dropped there.
 all.through, picture.through = false, true
-M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture }, things = {} }
+M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture, film = picture }, things = {} }
 --: is(M.look, looks.Layers)
 
 -- The clipboard settings, as they are written into clipboard.json when the user opens them (clipboard.rules says what can be in it). The first rule that matches a copy counts.

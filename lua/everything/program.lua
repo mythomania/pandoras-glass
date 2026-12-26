@@ -676,7 +676,8 @@ function M.new(o)
 	--: is_function(complete, { String, Function({ List(finders.Known) }, {}) }, {})
 
 	-- If all windows are on workspaces that aren't visible, the user is told, because otherwise the program would seem not to have started.
-	local hidden_on = {} --: is(hidden_on, Map(Number, String))
+	-- The compositor can say it again for each window, as after it was restarted: the new message replaces the last one.
+	local hidden_on, close_hidden = {}, nil --: is(hidden_on, Map(Number, String)); is(close_hidden, Optional(Function({}, {})))
 	local function tell_hidden()
 		if is_starting or is_ending or finder or #all == 0 then return end
 		local names, is_named = {}, {} --: is(names, List(String)); is(is_named, Set(String))
@@ -688,7 +689,8 @@ function M.new(o)
 		table.sort(names, function(a, b) return (tonumber(a) or math.huge) < (tonumber(b) or math.huge) or tonumber(a) == tonumber(b) and a < b end)
 		local many, last = #all, table.remove(names) or ""
 		hidden_on = {}
-		notice((many == 1 and "1 window" or many .. " windows") .. " restored on " .. (#names == 0 and "workspace " .. last or "workspaces " .. table.concat(names, ", ") .. " and " .. last), function()
+		if close_hidden then close_hidden() end
+		close_hidden = notice((many == 1 and "1 window" or many .. " windows") .. " restored on " .. (#names == 0 and "workspace " .. last or "workspaces " .. table.concat(names, ", ") .. " and " .. last), function()
 				local front = all[#all]
 				if front then front.go_to() end
 			end)

@@ -44,13 +44,14 @@
 --       Sample 0 is where the film begins. Where the sound has none, there's silence
 --     lines(n, from, to, done): those of the n-th of texts, also if they are pictures, that are seen at some moment from one time to before the
 --       other: a list of Lines, in their order. One that began more than 10 seconds before `from` can be missing, as no file says that it's there
+--     rest(): ends the processes that have nothing to do, which frees their memory. The next question starts them again, which takes about 0.1 s
 --     close()
 --   Line: { at, length, pictures } and film.styled's { text, parts, place, event }. pictures: if it isn't text, which is "" then: a list of
 --     { px, w, h, left, top, width, height }: px, w, h as draw.list's image takes them; and where that is on the film's picture, whose
 --     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a film's black edges were cut off. length: nil if the file doesn't say and no other
 --     line comes soon after `to`: then it's seen beyond that
 --   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
---     when it is seen and for how long, or nil
+--     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels
 --
 -- Times are seconds from where the film begins, which needn't be 0 in the file. A
 -- Number has 53 bits, so a time that comes from here says exactly which picture
@@ -97,7 +98,7 @@ function Request:cancel() self.is_cancelled = true end
 --: Chapter = { at = Number, title = String }
 --: Problem = { at = Optional(Number), why = String }
 -- tick: `at` in the unit of the file.
---: Picture = { px = memories.UInt32s, w = Number, h = Number, at = Number, length = Optional(Number), tick = Number }
+--: Picture = { px = memories.UInt32s, w = Number, h = Number, at = Number, length = Optional(Number), tick = Number, has_alpha = Boolean }
 --: extends(Picture, raster.Image)
 --: Answered = Function({ Optional(message.Message), Optional(String) }, {})
 -- What a process is asked, as film.work says. answered: gets the answer when it's done.
@@ -276,7 +277,7 @@ local function show(self, worker, request, word, tick, size, done)
 		if not process:read(0, px:bytes()) then return done(nil, "the picture can't be read") end
 		if numbers[4] == 1 then multiply(px, w * h) end
 		local at, length = numbers[2] or 0, numbers[3] or -1
-		done({ px = px, w = w, h = h, tick = at, at = at * worker.num / worker.den - self.start,
+		done({ px = px, w = w, h = h, has_alpha = numbers[4] == 1, tick = at, at = at * worker.num / worker.den - self.start,
 			length = length >= 0 and length * worker.num / worker.den or nil })
 	end)
 	return request
@@ -551,6 +552,14 @@ end
 --: is_function(Film.lines, { Film, Number, Number, Number, Told }, { Request })
 
 -- Opening -------------------------------------------------------------------
+
+function Film:rest()
+	for _, all in ipairs({ { self.asking, self.looking or self.asking, self.covering or self.asking, self.indexing or self.asking }, self.listening, self.reading }) do
+		for _, worker in ipairs(all) do
+			if not worker.is_busy and not worker.questions[1] then stop(worker) end
+		end
+	end
+end
 
 function Film:close()
 	if self.is_closed then return end
