@@ -1,18 +1,22 @@
 -- Opens pictures and films with this repository's own libraries (picture.picture, film.film): FFmpeg in locked processes, whatever is in the file.
 --
---   library_opener({ tools, memory, copies, open_picture, open_film }) -> { pictures, films }: a PictureOpener and a FilmOpener (media.opening)
+--   library_opener({ tools, memory, copies, open_picture, open_film, play_film }) -> { pictures, films }: a PictureOpener and a FilmOpener (media.opening)
 --     open_picture, open_film: as picture.picture and film.film give them. copies: media.copies, where a film is while it's open
+--     play_film: as film.player gives it, or nil: opened films then have no player of their own
 --   It gives pictures with 8 bits. It doesn't tell EXIF, and can't open SVG
 local copies_of = require("media.copies")
 local film_library = require("film.film")
 local films = require("media.films")
 local folders = require("folders.folder")
 local images = require("media.images")
+local library_player = require("media.library_player")
 local memories = require("bind.memory")
 local mixing = require("media.mixing")
 local opening = require("media.opening")
 local picture_library = require("picture.picture")
 local pictures = require("media.pictures")
+local players = require("film.player")
+local playing = require("media.playing")
 local results = require("results")
 local sounds = require("media.sounds")
 local source = require("film.source")
@@ -22,7 +26,8 @@ local max, min = math.max, math.min
 --: Request = { cancel = Method({}, {}) }
 --: OpenPicture = Function({ source.From, Function({ Optional(picture_library.Picture), Optional(String) }, {}) }, { picture_library.Request })
 --: OpenFilm = Function({ film_library.From, Function({ Optional(film_library.Film), Optional(String) }, {}) }, {})
---: Options = { tools = results.Tools, memory = memories.Memory, copies = copies_of.Copies, open_picture = OpenPicture, open_film = OpenFilm }
+--: PlayFilm = Function({ film_library.Film }, { players.Player })
+--: Options = { tools = results.Tools, memory = memories.Memory, copies = copies_of.Copies, open_picture = OpenPicture, open_film = OpenFilm, play_film = Optional(PlayFilm) }
 
 -- As much as one answer of the library holds.
 local MOST_SAMPLES = 2 ^ 26 / 8
@@ -224,7 +229,14 @@ return function(options)
 					--: is(seconds, Number)
 					--: is(cover, Optional(images.Image))
 					local is_closed = false
-					local opened = { film = film_of(own, seconds, cover, losses), list_problems = function(hear)
+					local film, play, start_player = film_of(own, seconds, cover, losses), options.play_film, nil
+					--: is(start_player, Optional(Function({}, { playing.Player })))
+					if play then
+						local numbers = {} --: is(numbers, List(Number))
+						for i, text in ipairs(own.texts) do if text.is_text then numbers[#numbers + 1] = i end end
+						start_player = function() return library_player(memory, play(own), film, own.pictures and own.pictures.turned or 0, numbers) end
+					end
+					local opened = { film = film, start_player = start_player, list_problems = function(hear)
 						local all = {} --: is(all, List(opening.Problem))
 						for i, one in ipairs(own.problems) do all[i] = { at_seconds = one.at, why = one.why } end
 						return results.later(tools, hear, results.part(all, nil))

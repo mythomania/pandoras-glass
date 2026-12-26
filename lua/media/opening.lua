@@ -6,10 +6,13 @@
 --     about: what the file says of itself, such as EXIF, by the names that the file has, in lower case; nil: this opener doesn't know
 --   FilmOpener: open(file, told): an OpenedFilm. Also for files with sound alone
 --     list_problems(told): what couldn't be read so far, since a broken place is found only once it's read
+--     start_player(): a Player (media.playing) of just this file, if the opener has one that is better at it than one that plays any film: it reads ahead, and goes to places sooner. Its
+--       pictures are in px of the file
 --   close(): of both: only once nobody uses them any more, or anything that was made of them. Nothing can be read then
 local films = require("media.films")
 local folders = require("folders.folder")
 local pictures = require("media.pictures")
+local playing = require("media.playing")
 local results = require("results")
 
 local M = {}
@@ -18,7 +21,7 @@ local M = {}
 --: PictureOpener = { open = Function({ folders.File, results.Told(results.WithLosses(OpenedPicture)) }, { results.Running }) }
 -- at_seconds: nil if it's about the whole
 --: Problem = { at_seconds = Optional(Number), why = String }
---: OpenedFilm = { film = films.Film, list_problems = Function({ results.Told(results.Part(Problem)) }, { results.Running }), close = Function({}, {}) }
+--: OpenedFilm = { film = films.Film, list_problems = Function({ results.Told(results.Part(Problem)) }, { results.Running }), start_player = Optional(Function({}, { playing.Player })), close = Function({}, {}) }
 --: FilmOpener = { open = Function({ folders.File, results.Told(results.WithLosses(OpenedFilm)) }, { results.Running }) }
 
 return M
