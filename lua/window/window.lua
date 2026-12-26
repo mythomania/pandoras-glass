@@ -15,7 +15,12 @@
 --     opts: { title, app_id, shm_name (names the shared memory in
 --       /proc/<pid>/fd), width, height, min_width, min_height (logical
 --       pixels; the least size may be left out), touch (true: fingers come as
---       touch events; without it, some compositors make a pointer of them) }
+--       touch events; without it, some compositors make a pointer of them),
+--       bare (true: no title bar and borders of the compositor's, and what is
+--       behind shows where the picture isn't opaque), floats (true: it would
+--       like to lie over others and not beside them. Nothing in xdg-shell
+--       says so, but tiling compositors take it from a window that can't be
+--       resized, so it can't until it is shown) }
 --
 -- Fields:
 --   w, h: the size in device pixels; scale: device pixels per logical pixel
@@ -53,6 +58,13 @@
 --     selection that middle click pastes) until another program takes it;
 --     nil gives it up.
 --   get_clipboard(which, fn): fn(text or nil) from within a poll.
+--   offer(which, offered): the same as set_clipboard with anything
+--     (window.selections' Offered)
+--   picture() -> what is shown, as the draw.raster image of w x h pixels that was drawn last, which the next frame changes
+--   given(which) -> what is there (window.selections' Given), or nil
+--   drag(offered, icon) -> whether it begins: the pointer, whose button is
+--     still pressed, takes that along to wherever it's let go. No event comes for
+--     the button any more. icon: { w, h (logical pixels), draw(surface) }, or nil
 --   open_popup(place) -> popup, or nil and why: a surface above the window,
 --     which may reach beyond it. place, in the window's device pixels:
 --       rect: { x, y, w, h }, what it belongs to in the window
@@ -103,6 +115,10 @@
 --     connection ended, for the reason in the window's `dead`
 --   { type = "decoration", csd }
 --   { type = "focus", focused }: the window gained or lost the keyboard
+--   { type = "drag", what, given, x, y }: something is dragged over the window or
+--     a popup, from anywhere. what: "enter", "move", "leave" or "drop". given: as
+--     window.selections has it: call take() after "enter" or "move", and done()
+--     once after "drop"
 --   { type = "popup_done", popup }: the compositor closed the popup; those in it
 --     come before it
 --   { type = "pointer_move", x, y, time (nil when the pointer only came in) },
@@ -150,6 +166,7 @@ local keyboards = require("input.keyboard")
 local libc = require("c.libc")
 local memory = require("bind.memory")
 local popups = require("window.popup")
+local raster = require("draw.raster")
 local selections = require("window.selections")
 local sockets = require("linux.sockets")
 local surfaces = require("window.surface")
@@ -175,12 +192,17 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: extends(LogicalField, text_input.State)
 --: extends(LogicalField, input_methods.Field)
 --: local Update = input_methods.Update
+--: local Offered = selections.Offered
+--: local Given = selections.Given
 --: local Callbacks = input_methods.Callbacks
 --: local Keyboard = keyboards.Kb
 --: local InputMethod = input_methods.IM
 
 --: System = { socket = sockets.Socket, descriptors = descriptors.M, memory = memory.Memory, now_ms = Function({}, { Number }), log = Function({ String }, {}), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }), cursor_image = Function({ String, Number }, { Optional(cursor_theme.Image) }), input_method = Function({ Callbacks }, { InputMethod }) }
---: Options = { title = String, app_id = String, shm_name = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean) }
+--: Options = { title = String, app_id = String, shm_name = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
+-- What goes along with the pointer, in logical pixels.
+--: Icon = { w = Number, h = Number, draw = Function({ raster.Surface }, {}) }
+--: Dragged = { type = "drag", what = String, given = Given, x = Number, y = Number, popup = Optional(Popup) }
 
 --: Resize = { type = "resize", w = Number, h = Number, popup = Optional(Popup) }
 --: Scale = { type = "scale", scale = Number, popup = Optional(Popup) }
@@ -194,7 +216,7 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --: PointerButton = { type = "pointer_button", button = Number, down = Boolean, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
 --: Scroll = { type = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number), popup = Optional(Popup) }
 --: Key = { type = "key", key = Optional(String), text = Optional(String), time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, ["repeat"] = Optional(Boolean) }
---: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, PointerMove, PointerLeave, PointerButton, Scroll, touches.Down, touches.Up, touches.Move, touches.Cancel, Key, text_input.Event)
+--: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, PointerButton, Scroll, touches.Down, touches.Up, touches.Move, touches.Cancel, Key, text_input.Event)
 
 -- What poll has to return and to run.
 --: Queue = { events = List(Event), callbacks = List(Function({}, {})) }
@@ -267,7 +289,7 @@ local function setup(conn, system, opts)
 	local shared = { conn = conn, compositor = compositor, compositor_version = compositor_version, shm = shm,
 		fractional = scales, viewporter = viewports, outputs = outputs, memory = system.memory, shared_memory = shared_memory }
 	--: is(shared, surfaces.Shared)
-	local surface = surfaces(shared, opts.width, opts.height, 1, false)
+	local surface = surfaces(shared, opts.width, opts.height, 1, opts.bare or false)
 	local xdg_surface = conn:new_id()
 	conn:send(wm_base, 2, u32(xdg_surface) .. u32(surface.id)) -- get_xdg_surface
 	local above = popups(shared, { id = wm_base, version = wm_version }, surface, xdg_surface, function(what, popup)
@@ -289,7 +311,7 @@ local function setup(conn, system, opts)
 	if seat_global then
 		local id, version = conn:bind(seat_global, 8) -- 8: axis_value120
 		seat = { id = id, version = version,
-			selections = selections(conn, id, system.descriptors, function(fn) run_later(queue, fn) end),
+			selections = selections.new(conn, id, system.descriptors, function(fn) run_later(queue, fn) end),
 			text_input = text_input(conn, id, function(on)
 				if on == surface.id then return 0, 0 end
 				local popup = above:find(on)
@@ -303,7 +325,10 @@ local function setup(conn, system, opts)
 	conn:send(xdg_surface, 1, u32(toplevel)) -- get_toplevel
 	conn:send(toplevel, 2, wire.string(opts.title)) -- set_title
 	conn:send(toplevel, 3, wire.string(opts.app_id)) -- set_app_id
-	if opts.min_width or opts.min_height then
+	if opts.floats then
+		conn:send(toplevel, 7, u32(opts.width) .. u32(opts.height)) -- set_max_size
+		conn:send(toplevel, 8, u32(opts.width) .. u32(opts.height)) -- set_min_size
+	elseif opts.min_width or opts.min_height then
 		conn:send(toplevel, 8, u32(opts.min_width or 0) .. u32(opts.min_height or 0)) -- set_min_size
 	end
 	local decorations = conn:global("zxdg_decoration_manager_v1")
@@ -312,10 +337,12 @@ local function setup(conn, system, opts)
 		local manager = conn:bind(decorations, 1)
 		decoration = conn:new_id()
 		conn:send(manager, 1, u32(decoration) .. u32(toplevel)) -- get_toplevel_decoration
-		conn:send(decoration, 1, u32(2)) -- set_mode server_side
+		conn:send(decoration, 1, u32(opts.bare and 1 or 2)) -- set_mode client_side or server_side
 	end
 
-	local self = setmetatable({ conn = conn, system = system, queue = queue, cursor = pointer_image,
+	-- min_width, min_height: what it can't be smaller than once it is shown; nil: said already.
+	local self = setmetatable({ conn = conn, system = system, queue = queue, shared = shared, icon = nil,
+		held_size = opts.floats and { width = opts.min_width or 0, height = opts.min_height or 0 } or nil, cursor = pointer_image,
 		seat = seat, surface = surface, outputs = outputs, popups = above, xdg_surface = xdg_surface, toplevel = toplevel,
 		-- constrained: whether the compositor determines the size; pending:
 		-- until a configure; opened: whether the first is done with.
@@ -345,6 +372,10 @@ local function setup(conn, system, opts)
 	end)
 	if seat then
 		local present = seat
+		present.selections:hear(function(what, given, on, x, y)
+			local under, popup = self:find(on)
+			if under then push(queue, { type = "drag", what = what, given = given, x = x * under.scale, y = y * under.scale, popup = popup }) end
+		end)
 		conn:adopt(present.id, function(opcode, m)
 			if opcode == 0 then self:seat_capabilities(present, read_u32(m, 0)) end
 		end)
@@ -817,13 +848,59 @@ function Window:get_clipboard(which, fn)
 	end
 end
 
+function Window:offer(which, offered)
+	--: is(which, String)
+	--: is(offered, Optional(Offered))
+	if self.seat then self.seat.selections:offer(which, offered, self.input_serial) end
+end
+
+function Window:picture() return self.surface.pool.picture end
+
+function Window:given(which)
+	--: is(which, String)
+	return self.seat and self.seat.selections:given(which) or nil
+end
+--: is_function(Window.given, { Window, String }, { Optional(Given) })
+
+function Window:drag(offered, icon)
+	--: is(offered, Offered)
+	--: is(icon, Optional(Icon))
+	local seat, serial = self.seat, self.button_serial
+	if not seat or not serial then return false end
+	local old = self.icon
+	if old then old:close() end
+	self.icon = nil
+	local along = icon and surfaces(self.shared, icon.w, icon.h, self.scale, true) or nil
+	if along then along:resized() end
+	if not seat.selections:drag(offered, serial, self.surface.id, along and along.id) then
+		if along then along:close() end
+		return false
+	end
+	self.icon = along
+	local picture = along and along:buffer()
+	if along and icon and picture then
+		raster.clear(picture, 0, 0, picture.w, picture.h)
+		icon.draw(picture)
+		along:present({ { 0, 0, picture.w, picture.h } })
+	end
+	return true
+end
+
 -- Running -------------------------------------------------------------------------
 
 function Window:ready() return self.surface:ready() end
 
 function Window:buffer() return (self.surface:buffer()) end
 
-function Window:present(rects) self.surface:present(rects) end
+function Window:present(rects)
+	self.surface:present(rects)
+	local held = self.held_size
+	if not held then return end
+	self.held_size = nil
+	self.conn:send(self.toplevel, 7, u32(0) .. u32(0)) -- set_max_size
+	self.conn:send(self.toplevel, 8, u32(held.width) .. u32(held.height)) -- set_min_size
+	self.surface:commit()
+end
 
 -- When poll must stop waiting for the next key repeat or input method
 -- timeout, or nil.
@@ -868,6 +945,7 @@ function Window:close()
 	if self.im then self.im:close() end
 	self.im = nil
 	self.popups:close()
+	if self.icon then self.icon:close() end
 	self.surface.pool:close()
 	self.conn:close()
 end

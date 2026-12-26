@@ -1,35 +1,58 @@
 -- Shows UIs in windows: turns a window's events into those of ui.input, and draws when something is different.
 --
 --   window.new(system, reader) -> windows; system: what linux.system gives. reader: ui.atspi's, or nil
---   windows:open(options) -> true, or nil and why there is none; also while they run. options: as below
+--   windows:open(options) -> opened, or nil and why there is none; also while they run. options: as below
+--   opened.close(): as if the person did; opened.copy(offered): to the clipboard, from there
 --   windows:copy(text): to the clipboard, from the window that is being used
 --   windows:run(): until the person has closed the last of them
+local bit = require("bit")
 local atspi = require("ui.atspi")
 local changes = require("things.changes")
+local controls = require("ui.control")
 local editor = require("text.editor")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
 local inputs = require("ui.input")
 local keeping = require("ui.kept")
+local looks = require("ui.looks")
+local popped = require("ui.popped")
+local raster = require("draw.raster")
+local selections = require("window.selections")
 local text_input = require("window.text_input")
+local things = require("ui.things")
 local tree = require("ui.tree")
 local typing = require("ui.typing")
 local windows = require("window.window")
 
 
-local ceil, huge, max, min = math.ceil, math.huge, math.max, math.min
+local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
+local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, math.min
 
 local M = {}
 
---: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number) }
+--: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: System = { now_ms = Function({}, { Number }), glyphs = images.M, open_window = Function({ Wanted }, { Optional(windows.Window), Optional(String) }) }
 -- frame(program, close): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
--- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(): the window is gone. log: told what goes wrong.
---: Options = { title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({}, {}), log = Function({ String }, {}) }
+-- paused(): the person goes to another window: a good time to save. used(): something was done in it. closed(lost): the window is gone, by the person, or because the compositor is, for the reason `lost`. log: told what goes wrong.
+-- size() -> how large it would like to be (logical pixels), nil for the usual; asked again after each time that something changed, and it gets that size when
+--   it's another one than before. Whoever resizes it in between isn't overruled. min_w, min_h: how small it can be.
+-- bare: only what root draws, and what is behind the window elsewhere. floats: as window.window has it.
+-- menu: what the right button and the menu key open, if nothing in it has a use for them, with its look; it can be larger than the window.
+-- passing: what goes from here to other programs and comes from them.
+--: Menu = { look = looks.Sheet, items = Function({}, { List(things.Item) }) }
+-- lifted(paths): what is to go along with the pointer, which was pressed on those (tree's paths, from the inside out), and the path of what it
+--   is a picture of, "" for all; or nil.
+-- copied(): what Ctrl+C copies where no text is selected, or nil. takes(given, is_dragged): as which type it would take that, or nil. Of what is dragged it's asked
+--   again whenever that moves. over(is_over): something that it takes is held over it. take(given): it was dropped or pasted there, and given.done() is
+--   to be called once it's read.
+--: Passing = { lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
+--: Options = { size = Optional(Function({}, { Number, Number })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}) }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
 
 -- How far a wheel step scrolls, logical pixels.
 local STEP = 108
+-- How large what goes along with the pointer is at most, logical pixels.
+local ALONG = 160
 -- How near to its edge a window without borders of the compositor's is resized.
 local EDGE = 6
 local BUTTONS = { "left", "middle", "right" }
@@ -44,6 +67,43 @@ local function edge_at(x, y, w, h)
 	local edge = (y < EDGE and "n" or y >= h - EDGE and "s" or "") .. (x < EDGE and "w" or x >= w - EDGE and "e" or "")
 	return edge ~= "" and edge or nil
 end
+
+-- A smaller picture of x, y, w, h in image (its pixels), at most ALONG pixels of a surface with `scale` large -> its size, and a function that draws it.
+local function along_of(image, x, y, w, h, scale)
+	--: is(image, raster.Image)
+	--: is(x, Number)
+	--: is(y, Number)
+	--: is(w, Number)
+	--: is(h, Number)
+	--: is(scale, Number)
+	x, y = max(0, floor(x)), max(0, floor(y))
+	w, h = min(ceil(w), image.w - x), min(ceil(h), image.h - y)
+	if w < 1 or h < 1 then return nil end
+	local smaller = max(1, w / (ALONG * scale), h / (ALONG * scale))
+	local out_w, out_h = max(1, floor(w / smaller)), max(1, floor(h / smaller))
+	return { w = out_w / scale, h = out_h / scale, draw = function(s)
+		--: is(s, raster.Surface)
+		local from, to = image.px, s.px
+		for row = 0, min(out_h, s.h) - 1 do
+			local y0 = y + floor(row * smaller)
+			local y1 = max(y0 + 1, y + floor((row + 1) * smaller))
+			for column = 0, min(out_w, s.w) - 1 do
+				local x0 = x + floor(column * smaller)
+				local x1 = max(x0 + 1, x + floor((column + 1) * smaller))
+				local a, r, g, b, count = 0, 0, 0, 0, (x1 - x0) * (y1 - y0)
+				for v = y0, y1 - 1 do
+					for u = x0, x1 - 1 do
+						local c = from:get(v * image.w + u)
+						a, r, g, b = a + rshift(c, 24), r + band(rshift(c, 16), 255), g + band(rshift(c, 8), 255), b + band(c, 255)
+					end
+				end
+				to:set(row * s.stride + column, bor(lshift(floor(a / count), 24), lshift(floor(r / count), 16), lshift(floor(g / count), 8), floor(b / count)))
+			end
+		end
+	end }
+end
+--: extends(raster.Surface, raster.Image)
+--: is_function(along_of, { raster.Image, Number, Number, Number, Number, Number }, { Optional(windows.Icon) })
 
 -- The editor's own tables for what an input method says.
 local function update_of(e)
@@ -69,12 +129,19 @@ end
 --: is_function(field_of, { editor.Input }, { windows.Field })
 
 -- show(): draws if there is something to draw. handle(events). waits: whether it has nothing left to draw.
---: Shown = { ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}) }
+--: Shown = { ui = tree.UI, win = windows.Window, show = Function({}, {}), handle = Function({ List(windows.Event) }, { Boolean }), waits = Function({}, { Boolean }), closed = Function({}, {}), close = Function({}, {}), next_ms = Function({}, { Optional(Number) }) }
+-- What whoever opened it has of it.
+--: Opened = { close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
 
 local function open_one(system, o)
 	--: is(system, System)
 	--: is(o, Options)
-	local opened, why = system.open_window({ title = o.title, width = 720, height = 640, min_width = 320, min_height = 240 })
+	local first_w, first_h = 720, 640
+	--: is(first_w, Number)
+	--: is(first_h, Number)
+	if o.size then first_w, first_h = o.size() end
+	local opened, why = system.open_window({ title = o.title, width = first_w, height = first_h, min_width = o.min_w or 320, min_height = o.min_h or 240,
+		bare = o.bare, floats = o.floats })
 	if not opened then return nil, why end
 	local win, open, frame = opened, true, changes.new()
 	--: is(win, windows.Window)
@@ -82,19 +149,89 @@ local function open_one(system, o)
 	local function root(given)
 		--: is(given, String)
 		frame:read("")
-		if win.csd then
+		if win.csd and not o.bare then
 			local program = elements.part("program", o.root)
 			program.key = nil
 			return o.frame(program, close)
 		end
 		return o.root(given)
 	end
-	local ui = tree.new({ opens = true, person = o.person, glyphs = system.glyphs, kept = o.kept, root = root,
+	local passing = o.passing
+	local ui = tree.new({ clear = o.bare, opens = true, person = o.person, glyphs = system.glyphs, kept = o.kept, root = root,
 		w = win.w / win.scale, h = win.h / win.scale, scale = win.scale })
 	local input = inputs.new(ui, system.now_ms, {
 		set = function(which, text) win:set_clipboard(which, text) end,
 		get = function(which, fn) win:get_clipboard(which, fn) end,
-	})
+	}, passing and function(what)
+		--: is(what, inputs.Dragged)
+		if what.text then return win:drag(selections.text(what.text), nil) end
+		local offered, path = passing.lifted(what.paths)
+		if not offered then return false end
+		local node, picture = path and path ~= "" and ui.hub.by_path[path], win:picture()
+		local x, y, w, h = 0, 0, ui.w, ui.h
+		if node then x, y, w, h = tree.box_of(node) end
+		local scale = win.scale
+		return win:drag(offered, picture and along_of(picture, x * scale, y * scale, w * scale, h * scale, scale) or nil)
+	end or nil)
+	local menu = nil
+	--: is(menu, Optional(popped.Popped))
+	local function close_menu()
+		if menu then menu:close() end
+		menu = nil
+	end
+	-- x, y: in device pixels.
+	local function open_menu(x, y)
+		--: is(x, Number)
+		--: is(y, Number)
+		local asked = o.menu
+		if not asked then return end
+		close_menu()
+		local problem
+		menu, problem = popped.open({ win = win, person = o.person, glyphs = system.glyphs, now_ms = system.now_ms, look = asked.look, name = o.title,
+			items = asked.items, place = { x = x, y = y, w = 1, h = 1 } })
+		if problem then o.log(problem) end
+	end
+	local wanted_w, wanted_h = first_w, first_h
+	local function resize()
+		local size = o.size
+		if not size then return end
+		local w, h = size()
+		if w == wanted_w and h == wanted_h then return end
+		-- Tiled, it stays as it is.
+		if win:resize(w, h) then ui:resize(win.w / win.scale, win.h / win.scale, win.scale) end
+		wanted_w, wanted_h = w, h
+	end
+	-- Whether it was one of those that are about what the window is, and not about who has the focus in it.
+	local function key_for_all(e)
+		--: is(e, windows.Key)
+		if not passing or e.alt or e.super or not (e.ctrl or e.shift) then return false end
+		local field = input:field()
+		if e.ctrl and (e.key == "c" and not e.shift or e.key == "insert") then
+			if field and field.on:selected_text() then return false end
+			local offered = passing.copied()
+			if offered then win:offer("clipboard", offered) end
+			return offered ~= nil
+		elseif e.ctrl and e.key == "v" or e.shift and not e.ctrl and e.key == "insert" then
+			local given = win:given("clipboard")
+			if not given or field and selections.text_type(given.types) or not passing.takes(given, false) then return false end
+			passing.take(given)
+			return true
+		end
+		return false
+	end
+	local function dragged(e)
+		--: is(e, windows.Dragged)
+		if not passing or e.popup then return e.what == "drop" and e.given.done() end
+		if e.what == "leave" then return passing.over(false) end
+		local as = passing.takes(e.given, true)
+		if e.what == "drop" then
+			passing.over(false)
+			if as then return passing.take(e.given) end
+			return e.given.done()
+		end
+		e.given.take(as)
+		passing.over(as ~= nil)
+	end
 	local shape = ""
 	-- After a frame, as only then it is known where things are.
 	local function show_cursor()
@@ -102,7 +239,7 @@ local function open_one(system, o)
 		local node = hovered and ui.hub.by_path[hovered]
 		local is = node and node.el.is
 		local edge = win.csd and edge_at(input.x, input.y, ui.w, ui.h)
-		local wanted = edge and edge .. "_resize" or is and is.edit and "text" or "default"
+		local wanted = edge and edge .. "_resize" or is and (is.cursor or is.edit and "text") or "default"
 		if wanted ~= shape then
 			shape = wanted
 			win:set_cursor(shape)
@@ -119,13 +256,19 @@ local function open_one(system, o)
 			local is = under and under.el.is
 			if is and is.role == "title bar" then return win:begin_move() end
 		end
-		if e.down then input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, time = e.time })
+		if e.down then
+			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, time = e.time })
+			if name == "right" and not is_open then open_menu(e.x, e.y) end
 		elseif name == "left" then input:up(x, y) end
 	end
 	local function handle(e)
 		--: is(e, windows.Event)
-		if e.type == "close" then
+		if menu and menu:event(e) then
+			if menu and menu.gone then close_menu() end
+		elseif e.type == "close" then
 			open = false
+		elseif e.type == "drag" then
+			dragged(e)
 		elseif e.type == "resize" then
 			ui:resize(win.w / win.scale, win.h / win.scale, win.scale)
 		elseif e.type == "decoration" then
@@ -147,8 +290,11 @@ local function open_one(system, o)
 			if shift and dx == 0 then dx, dy = dy, 0 end
 			input:wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
 		elseif e.type == "key" then
-			input:key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super,
-				again = e["repeat"] or false, time = e.time })
+			if key_for_all(e) then return end
+			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time }
+			--: is(key, controls.Key)
+			local is_taken = input:key(key)
+			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.again then open_menu(win.w / 2, win.h / 2) end
 		elseif e.type == "ime" then
 			local field = input:field()
 			if field then
@@ -160,6 +306,9 @@ local function open_one(system, o)
 		end
 	end
 	local function show()
+		if menu and menu.gone then close_menu() end
+		if menu then menu:show() end
+		resize()
 		ui:update()
 		if ui.hub.stale and win:ready() then
 			local surface = win:buffer()
@@ -175,14 +324,17 @@ local function open_one(system, o)
 		local field, x, y = input:field()
 		win:set_text_input(field and field_of(typing.of(field):text_input(x * win.scale, y * win.scale, win.scale)) or nil)
 	end
-	local shown = { ui = ui, win = win, show = show, closed = o.closed,
+	local shown = { ui = ui, win = win, show = show, close = close, next_ms = function() return menu and menu:next_ms() end, closed = function()
+			close_menu()
+			o.closed(win.dead)
+		end,
 		handle = function(events)
 			for _, e in ipairs(events) do handle(e) end
 			if #events > 0 and o.used then o.used() end
 			return open
 		end,
 		-- What hovering changed is drawn with the next frame, which an event announces.
-		waits = function() return not (ui.hub.stale and win:ready()) end }
+		waits = function() return not (ui.hub.stale and win:ready()) and (not menu or menu:is_drawn()) end }
 	--: is(shown, Shown)
 	return shown, nil
 end
@@ -205,9 +357,9 @@ function Windows:open(o)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
 	if self.reader then self.reader:add(shown.ui, o.title) end
-	return true, nil
+	return { close = shown.close, copy = function(offered) shown.win:offer("clipboard", offered) end }, nil
 end
---: is_function(Windows.open, { Windows, Options }, { Optional(Boolean), Optional(String) })
+--: is_function(Windows.open, { Windows, Options }, { Optional(Opened), Optional(String) })
 
 function Windows:copy(text)
 	--: is(text, String)
@@ -227,6 +379,8 @@ function Windows:run()
 		local wait, now = -1, self.system.now_ms()
 		for i, shown in ipairs(self.all) do
 			local at, next_ms = shown.win:deadline(), nexts[i]
+			local other = shown.next_ms()
+			if other then next_ms = min(next_ms or huge, other) end
 			if not shown.waits() then wait = 0 elseif at or next_ms then
 				local left = max(0, ceil(min(at and at - now or huge, next_ms or huge)))
 				wait = wait < 0 and left or min(wait, left)

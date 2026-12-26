@@ -73,6 +73,8 @@ local M = {}
 -- -> nil: it waits its turn, and ended(why, back) is called when it was done or failed
 --: Doing = { change = Function({ List(Word), Function({}, {}), Optional(Ended) }, { Boolean }), says = Function({}, { Optional(String), Optional(String) }),
 --:     step = Function({ Boolean, Optional(Function({ Optional(String), Optional(Back) }, {})) }, { Optional(Back) }) }
+-- The undos of one name on all things, as one: what was done last, to whichever of them, is the next to be taken back.
+--: Doings = { says = Function({}, { Optional(String), Optional(String) }), step = Function({ Boolean, Optional(Function({ Optional(String), Optional(Back) }, {})) }, { Optional(Back) }) }
 -- set: nil says that there is nothing, whatever a program says. unsay takes back what was said, so that what others say counts again.
 -- set_content: one that was handed out by this store. Knowing a hash isn't enough
 -- delete: with all that is on it. restore: takes that back, with what was deleted by the same change
@@ -102,7 +104,7 @@ local M = {}
 -- moment(time) -> the last change until then. at(change).find looks at how everything was. put_back: all that changed since
 --: Then = { thing = Function({ String }, { Optional(Look) }), find = Function({ Query }, { found.Result }) }
 --: Store = { receive = Function({}, { Optional(Coming), Optional(String) }), thing = Function({ String }, { Optional(Thing) }), new = Function({}, { Thing }), named = Function({ String }, { Thing }),
---:     change = Function({ List(Word), Function({}, {}), Optional(Ended) }, { Boolean }), doing = Function({ String }, { Doing }), find = Function({ Query }, { found.Result }),
+--:     change = Function({ List(Word), Function({}, {}), Optional(Ended) }, { Boolean }), doing = Function({ String }, { Doing }), doings = Function({ String }, { Doings }), find = Function({ Query }, { found.Result }),
 --:     within = Function({ Thing }, { Store }), log = Function({ Optional(Number), Optional(Number) }, { List(Entry) }), moment = Function({ Number }, { Number }),
 --:     at = Function({ Number }, { Then }), put_back = Function({ Number }, {}) }
 -- person: the store as the person at the device has it. for_program(author, thing): what a program is handed, all of it or a thing with
@@ -938,9 +940,11 @@ local function step(scope, doing, forth, ended)
 		kept:mark(target, not has_written and "nothing" or forth and "back" or "again")
 	end, function(why)
 		kept.changes:wrote("doing/" .. doing)
+		kept.changes:wrote("doing/any")
 		if ended then ended(why, not why and back or nil) end
 	end)
 	kept.changes:wrote("doing/" .. doing)
+	kept.changes:wrote("doing/any")
 	return is_done and back or nil
 end
 --: is_function(step, { Scope, String, Boolean, Optional(Function({ Optional(String), Optional(Back) }, {})) }, { Optional(Back) })
@@ -1040,6 +1044,42 @@ local function doing_of(scope, about, name)
 	}
 end
 --: is_function(doing_of, { Scope, String, String }, { Doing })
+
+-- All undos of one name that this author has, on whatever things: the last change of all of them is the next to be taken back.
+local function doings_of(scope, name)
+	--: is(scope, Scope)
+	--: is(name, String)
+	local kept, start, finish = scope.kept, scope.author.program .. "\0", "\0" .. name
+	local function fits(doing)
+		--: is(doing, String)
+		local about = doing:sub(1, #start) == start and doing:sub(-#finish) == finish and doing:sub(#start + 1, -#finish - 1)
+		return about and (about == "" or inside(scope, about)) or false
+	end
+	--: is_function(fits, { String }, { Boolean })
+	local function last(forth)
+		--: is(forth, Boolean)
+		kept.changes:read("doing/any")
+		local doing, change = kept:last_doing(fits, forth)
+		local _, newest = kept:last_doing(fits, false)
+		-- After something new, nobody means what was taken back before that.
+		if forth and change and newest and newest > change then return nil end
+		return doing
+	end
+	--: is_function(last, { Boolean }, { Optional(String) })
+	return {
+		says = function()
+			local back, forth = last(false), last(true)
+			local n, other = back and kept:step(back, false), forth and kept:step(forth, true)
+			return n and words_of(scope, n), other and words_of(scope, other)
+		end,
+		step = function(forth, ended)
+			local doing = last(forth)
+			if not doing then return nil end
+			return step(scope, doing, forth, ended)
+		end,
+	}
+end
+--: is_function(doings_of, { Scope, String }, { Doings })
 
 function thing_of(scope, id)
 	--: is(scope, Scope)
@@ -1268,6 +1308,7 @@ function store_of(scope)
 		named = function(name) return thing_of(scope, hash.hex(hash.sha256((root and "in " .. root .. "\0" or "") .. name)):sub(1, 32)) end,
 		change = function(says, f, ended) return perform(scope, "", function() return pack_words(scope, says) end, f, ended) end,
 		doing = function(name) return doing_of(scope, root or "", name) end,
+		doings = function(name) return doings_of(scope, name) end,
 		find = function(query)
 			return scope.shared.lists:find(asked(scope, query))
 		end,

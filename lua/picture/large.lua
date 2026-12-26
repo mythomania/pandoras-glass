@@ -2,7 +2,7 @@
 -- than what is seen of it: all of it once, as large as the place where it is seen, and beyond that only the part in sight. What is there
 -- already stands in its place until the rest comes. For what ui.shown calls `large`.
 --
---   larges.new(picture, timers) -> large; picture: a picture.picture Picture, which its owner closes; timers: ui.timer's, for one
+--   larges.new(picture, timers) -> large; picture: a picture.picture Picture, which its owner closes, or anything that is read like one; timers: ui.timer's, for one
 --     that moves
 --   large:draw(list, w, h, seen, scale): as ui.shown's Large, and asks for what is missing
 --   large.why: what went wrong when it was read last, or nil. changes: "" when there is something else to see
@@ -25,11 +25,14 @@ local SHORTEST = 0.02
 -- part: which one of the picture it is, in the picture's pixels. sharp: how many of its own pixels one of those has.
 --: Piece = { image = pictures.Image, part = pictures.Part, sharp = Number, number = Number }
 
+--: Source = { width = Number, height = Number, count = Number, has_alpha = Boolean, read = Method({ pictures.Wanted, pictures.Shown }, { pictures.Request }) }
+--: extends(pictures.Picture, Source)
+
 local Large = {}
 Large.__index = Large
 
 function M.new(picture, all)
-	--: is(picture, pictures.Picture)
+	--: is(picture, Source)
 	--: is(all, timers.Timers)
 	local large = setmetatable({ picture = picture, timers = all, whole = nil, piece = nil, request = nil, timer = nil, number = 0, why = nil,
 		failed = nil, changes = changes.new() }, Large)

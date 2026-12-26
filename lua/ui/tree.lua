@@ -42,7 +42,8 @@ Node.__index = Node
 -- kept: where the UI keeps focus and scroll positions; one of its own for each window. w, h: logical pixels; scale: device
 -- pixels in one of them.
 -- opens: it is a window that has just been opened, so somebody in it has the focus from the start, as if they had come there by a key.
---: Options = { opens = Optional(Boolean), person = elements.Person, glyphs = images.M, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Number }
+-- clear: what is behind the window shows where nothing is drawn.
+--: Options = { clear = Optional(Boolean), opens = Optional(Boolean), person = elements.Person, glyphs = images.M, kept = keeping.Kept, root = Function({ String }, { elements.Element }), w = Number, h = Number, scale = Number }
 
 --: Twins = { one = Node, other = Node }
 -- What all elements of one UI share.
@@ -1025,7 +1026,7 @@ function M.new(o)
 	--: is(hub, Hub)
 	hub.state:resize(o.w)
 	local root = node_for(hub, nil, nil, "", elements.part("", o.root))
-	return setmetatable({ hub = hub, root = root, glyphs = o.glyphs, w = o.w, h = o.h }, UI)
+	return setmetatable({ clear = o.clear == true, hub = hub, root = root, glyphs = o.glyphs, w = o.w, h = o.h }, UI)
 end
 
 function UI:resize(w, h, scale)
@@ -1755,6 +1756,10 @@ function UI:draw(s)
 		local x0, y0, x1, y1 = max(0, r[1]), max(0, r[2]), min(w, r[3]), min(h, r[4])
 		if x0 < x1 and y0 < y1 then
 			rects[#rects + 1] = { x0, y0, x1, y1 }
+			if self.clear then
+				raster.clip(s, 0, 0, w, h)
+				raster.clear(s, x0, y0, x1, y1)
+			end
 			for _, leaf in ipairs(leaves) do
 				raster.clip(s, max(x0, leaf.x0), max(y0, leaf.y0), min(x1, leaf.x1), min(y1, leaf.y1))
 				if s.x0 < s.x1 and s.y0 < s.y1 then leaf.list:replay(s, leaf.x, leaf.y, scale, self.glyphs) end
