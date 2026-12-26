@@ -250,7 +250,8 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
      action, as pictures, tables and folders get their own way of being compared by it.
    - Edits that aren't made yet are the same view, of now and what would be: for replacing in many files, renaming everywhere, a patch, and what another program or a person suggests. All places are in one list, each to be taken or left,
      and what is taken is one step to undo. A single small edit that can be undone isn't asked about.
-   - What such a set of edits is has one form, also for JSON, YAML and settings.
+   - What such a set of edits is has one form, also for JSON, YAML and settings: by file, with the text it was made for. What is taken or left is an entry with a label from whoever proposes it, such as `services.web.image`, and it
+     can have several parts, such as a value and a comma elsewhere.
 5. **The server:** problems, completing, definitions; then uses and renaming over many files.
 6. **The page.**
 7. **Folding.** What comparing needs of it comes with that.
