@@ -417,7 +417,7 @@ local function open_window(o, options)
 	opened = window
 	local tools = {} --: is(tools, List(presentations.Tool))
 	for i, tool in ipairs(o.tools) do tools[i] = { id = tool.id, run = function() if inside then tool.run(inside) end end } end
-	return { close = window.close, forget = window.forget, go_to = window.go_to, come_forward = window.come_forward, set_title = window.set_title, size = window.size, reshape = window.reshape, copy = window.copy,
+	return { close = window.close, forget = window.forget, go_to = window.go_to, come_forward = window.come_forward, set_title = window.set_title, size = window.size, reshape = window.reshape, copy = window.copy, copied = window.copied,
 		clipboard = function() return inside and inside.win:given("clipboard") end, at = function(x, y) return inside and inside.at(x, y) or {} end, box = function(is_it) return inside and inside.box(is_it) end,
 		open_menu = function(x, y, is_held, items, chosen)
 			if beside then beside:hide() end
