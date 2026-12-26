@@ -330,7 +330,7 @@ function S.new(options)
 		end
 		--: is_function(make, { Found }, { files.File })
 		return places.file(key, {
-			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, loses_if_changed = {},
+			is_same_as = places_of.never, size_bytes = found.size, changed_at_unix_seconds = found.changed_at, version = found.tag ~= "" and found.tag or nil, loses_if_changed = {},
 			read = function(told)
 				local problem = files.problem_of_size(found.size)
 				if problem then return results.later(tools, told, results.failed(problem)) end

@@ -21,7 +21,7 @@ local function check(kind)
 	if not browser then support.skip(("there is no %s in PATH (%s says where it is)"):format(kind, kind:upper())) end
 	local log, directory = {}, support.directory()
 	local sys = servers({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
-		root = support.root, app_id = "org.example.Test", shm_name = "test", log = function(message) log[#log + 1] = message end })
+		root = support.root, app_id = "org.example.Test", log = function(message) log[#log + 1] = message end })
 	local person, clock = persons.new(support.style(16).fonts, 1, false), { now = 0 }
 	local program, trial, handing, port = nil, nil, nil, 0
 	-- now: the program's store and what it uses of it, on the disk of its own that store is. kept: how that was at the last "keep".

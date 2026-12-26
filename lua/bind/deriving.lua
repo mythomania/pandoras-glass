@@ -18,7 +18,7 @@ local wrappers = require("bind.wrappers")
 --: local Library = make_library.Library
 --: local Trouble = make_library.Trouble
 --: local About = library_file.File
---: Outside = { read = Function({ String }, { Optional(String) }), architecture = String, provided = Map(String, Boolean) }
+--: Outside = { read = Function({ String }, { Optional(String) }), platform = String, provided = Map(String, Boolean) }
 
 local function problem(file, from, message)
 	--: is(file, String); is(from, Number); is(message, String)
@@ -43,7 +43,7 @@ return function(outside, core)
 		if last and entry == last_entry then
 			return last
 		end
-		local library, trouble = make_library(entry, outside.read, outside.architecture)
+		local library, trouble = make_library(entry, outside.read, outside.platform)
 		if not library then
 			return nil, trouble and problem(trouble.file, trouble.at, trouble.message)
 		end
@@ -72,7 +72,7 @@ return function(outside, core)
 	-- Which version is there, or "".
 	local function version_of(entry, library, file, digest)
 		--: is(entry, Entry); is(library, Library); is(file, Optional(File)); is(digest, String)
-		local known = (entry.builds[outside.architecture] or {})[digest]
+		local known = (entry.builds[outside.platform] or {})[digest]
 		if known or not file then
 			return known or ""
 		end
@@ -92,7 +92,7 @@ return function(outside, core)
 			return why
 		end
 		abouts[file] = about
-		return library_file.check(about, outside.architecture, outside.provided, symbols)
+		return library_file.check(about, outside.platform, outside.provided, symbols)
 	end
 
 	function deriving.derive(entry, file, digest, names, path, asking)

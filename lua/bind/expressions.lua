@@ -2,20 +2,22 @@
 -- the macros that stand for a constant.
 --
 -- expressions.evaluate(cursor, types) -> the Value of the expression at the cursor, or nil. Then cursor.trouble says why
--- cursor: { items, at, wide, unsigned_characters, trouble? }: tokens after all expansion, and the index of the next
+-- cursor: { items, at, wide, platform, trouble? }: tokens after all expansion, and the index of the next
 -- types: { read(cursor) -> the Type if one begins at the cursor, which is passed then, or nil; size(type) -> its size in
 --   bytes, or nil; align(type), likewise; constant(name) -> the Value of a name, or nil }
 local integers = require("bind.integers")
+local platforms = require("bind.platforms")
 local tokens = require("bind.tokens")
 
+--: local Platform = platforms.Platform
 --: local Token = tokens.Token
 --: Value = { kind = String, hi = Number, lo = Number, bits = Number, unsigned = Boolean, number = Number, text = String }
 --   kind: "integer": hi and lo as in integers.lua, of `bits` 32 or 64; "float": number; "string": text, without quotes;
 --   "pointer": hi and lo, an address that is a constant, as in ((void *) -1)
---: Cursor = { items = List(Token), at = Number, wide = Boolean, unsigned_characters = Boolean,
+--: Cursor = { items = List(Token), at = Number, wide = Boolean, platform = Platform,
 --:     trouble = Optional(String) }
 --   wide: all integers have 64 bits, as in an #if
---   unsigned_characters: whether char and wchar_t have no sign, as on aarch64
+--   platform: how long some types are, and whether char has a sign
 --: Type = { kind = String, size = Number, unsigned = Boolean, name = Optional(String), to = Optional(Type),
 --:     count = Optional(Number), record = Optional(Record), params = Optional(List(Param)), variadic = Boolean,
 --:     const = Boolean }
@@ -134,7 +136,7 @@ local function read_number(cursor, text)
 	suffix = suffix or ""
 	local unsigned = suffix:find("u") ~= nil
 	-- The first type that holds it. A decimal one without "u" never becomes unsigned.
-	if hi == 0 and not cursor.wide and not suffix:find("l") then
+	if hi == 0 and not cursor.wide and (not suffix:find("l") or cursor.platform.long == 4 and not suffix:find("ll")) then
 		if lo < SIGN or unsigned then
 			return integer(0, lo, 32, unsigned)
 		elseif base ~= 10 then
@@ -372,8 +374,8 @@ local function read_operand(cursor, types, depth)
 		end
 		local code = bytes:byte() or 0
 		if is_wide then
-			return integer(0, code, cursor.wide and 64 or 32, cursor.unsigned_characters)
-		elseif code >= 128 and not cursor.unsigned_characters then
+			return integer(0, code, cursor.wide and 64 or 32, cursor.platform.has_unsigned_characters or cursor.platform.wide == 2)
+		elseif code >= 128 and not cursor.platform.has_unsigned_characters then
 			code = code + HALF - 256
 		end
 		return integer(0, code, 32, false)

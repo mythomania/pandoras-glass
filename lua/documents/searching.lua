@@ -8,7 +8,7 @@
 --   reader: for all formats of documents. sheets: what has tables, by its format. open(file): its Tables. Of these, the values are read, and the names of the tables
 --   searching.format(begins, name, formats) -> which of these it is, or nil. begins: the first searching.BEGINS bytes, or all if it has fewer
 --
--- There is no index: each search reads everything again. What stands in pictures isn't found, unless the reader reads them. A text without a name for its format has to be UTF-8.
+-- Each search with these reads everything again; finding.indexed files the texts instead. What stands in pictures isn't found, unless the reader reads them. A text without a name for its format has to be UTF-8.
 local documents = require("documents.document")
 local files = require("files.file")
 local is_utf8 = require("web.json").is_utf8

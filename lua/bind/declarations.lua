@@ -1,17 +1,20 @@
 -- Reads the declarations of a header: functions, types, and constants. Computes the size and the offsets of structs,
--- by the rules that x86-64 and aarch64 share (System V ABI, "Aggregates and Unions"; AAPCS64, 5.9).
+-- by the rules that x86-64 and aarch64 share (System V ABI, "Aggregates and Unions"; AAPCS64, 5.9), and Windows, too, but
+-- for fields of bits (https://learn.microsoft.com/en-us/cpp/build/x64-software-conventions).
 --
--- declarations.read(headers, char_is_unsigned) -> a Header. headers: from preprocess.lua
--- declarations.evaluator(char_is_unsigned) -> `evaluate` for preprocess.lua's options
+-- declarations.read(headers, platform) -> a Header. headers: from preprocess.lua; platform: one of platforms.lua
+-- declarations.evaluator(platform) -> `evaluate` for preprocess.lua's options
 -- header:constant(name) -> the Value of an enum's constant or of a macro without parameters; or nil and why not
 -- header:type(name) -> the Type of a typedef, or of "struct x", "union x" or "enum x"; or nil and why not
 -- declarations.size(type), declarations.align(type) -> in bytes, or nil if C doesn't say
 --
 -- What can't be read is skipped up to the next declaration, and remembered under the names in it. Nothing is guessed.
 local expressions = require("bind.expressions")
+local platforms = require("bind.platforms")
 local preprocess = require("bind.preprocess")
 local tokens = require("bind.tokens")
 
+--: local Platform = platforms.Platform
 --: local Token = tokens.Token
 --: local Cursor = expressions.Cursor
 --: local Type = expressions.Type
@@ -494,7 +497,7 @@ function Header:basic_type(counts)
 		return new_type("boolean", 1, true)
 	elseif counts.char then
 		local signed = counts.signed or counts.__signed__ or counts.__signed
-		local type = new_type("integer", 1, unsigned or not signed and self.char_is_unsigned)
+		local type = new_type("integer", 1, unsigned or not signed and self.platform.has_unsigned_characters)
 		-- C has three: this one is for text.
 		type.name = not signed and not unsigned and "char" or nil
 		return type
@@ -510,7 +513,7 @@ function Header:basic_type(counts)
 		type.size = 16
 		return type
 	elseif counts.long then
-		return new_type("integer", 8, unsigned)
+		return new_type("integer", counts.long > 1 and 8 or self.platform.long, unsigned)
 	elseif counts.int or unsigned or counts.signed or counts.__signed__ or counts.__signed then
 		return counts.__int128 and other("an integer of 128 bits") or new_type("integer", 4, unsigned)
 	elseif counts._Float16 then
@@ -796,7 +799,7 @@ function Header:constant(name)
 		return nil, "it's a macro without a value"
 	end
 	local items = self.expand(name)
-	local cursor = { items = items, at = 1, wide = false, unsigned_characters = self.char_is_unsigned }
+	local cursor = { items = items, at = 1, wide = false, platform = self.platform }
 	--: is(cursor, Cursor)
 	local value = expressions.evaluate(cursor, self:types())
 	if not value then
@@ -830,7 +833,7 @@ end
 
 -- The type that a claim names for a parameter which the header doesn't: a name of `type`, a whole number of C, or an
 -- address of either, with `const` for what's there. Returns nil and why if it isn't one of these.
-local WHOLE = { int = 4, ["unsigned int"] = 4, long = 8, ["unsigned long"] = 8 }
+local WHOLE = { int = 4, ["unsigned int"] = 4, ["long long"] = 8, ["unsigned long long"] = 8 }
 --: is(WHOLE, Map(String, Number))
 
 function Header:named_type(text)
@@ -838,7 +841,7 @@ function Header:named_type(text)
 	local stars = text:match("%**$") or ""
 	local inner = text:sub(1, -#stars - 1):gsub("%s+$", "")
 	local base = inner:gsub("^const ", "")
-	local size = WHOLE[base]
+	local size = (base == "long" or base == "unsigned long") and self.platform.long or WHOLE[base]
 	local type, why
 	if size then
 		type = new_type("integer", size, base:find("^unsigned") ~= nil)
@@ -875,9 +878,9 @@ function Header:place(from, to)
 	return place
 end
 
-local function evaluate(items, char_is_unsigned)
-	--: is(items, List(Token)); is(char_is_unsigned, Boolean)
-	local cursor = { items = items, at = 1, wide = true, unsigned_characters = char_is_unsigned }
+local function evaluate(items, platform)
+	--: is(items, List(Token)); is(platform, Platform)
+	local cursor = { items = items, at = 1, wide = true, platform = platform }
 	--: is(cursor, Cursor)
 	local value = expressions.evaluate(cursor, {
 		read = function(_)
@@ -902,17 +905,18 @@ local function evaluate(items, char_is_unsigned)
 	return expressions.is_true(value), nil
 end
 
-function declarations.evaluator(char_is_unsigned)
+function declarations.evaluator(platform)
+	--: is(platform, Platform)
 	return function(items)
-		return evaluate(items, char_is_unsigned)
+		return evaluate(items, platform)
 	end
 end
 
-function declarations.read(headers, char_is_unsigned)
-	--: is(headers, Headers); is(char_is_unsigned, Boolean)
-	local whole = { items = headers.tokens, at = 1, wide = false, unsigned_characters = char_is_unsigned }
+function declarations.read(headers, platform)
+	--: is(headers, Headers); is(platform, Platform)
+	local whole = { items = headers.tokens, at = 1, wide = false, platform = platform }
 	--: is(whole, Cursor)
-	local self = setmetatable({ cursor = whole, macros = headers.macros, files = headers.files, expand = headers.expand, char_is_unsigned = char_is_unsigned, functions = {},
+	local self = setmetatable({ cursor = whole, macros = headers.macros, files = headers.files, expand = headers.expand, platform = platform, functions = {},
 		typedefs = { __builtin_va_list = other("a va_list"), __gnuc_va_list = other("a va_list") }, records = {}, constants = {}, variables = {}, signs = {}, unread = {}, pack = 0 }, Header)
 	local cursor, seen = self.cursor, 0
 	while true do

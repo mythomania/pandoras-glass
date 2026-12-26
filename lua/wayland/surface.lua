@@ -5,9 +5,9 @@
 --     scale: until the compositor says one; translucent: what is behind shows
 --     where the picture isn't opaque, which it isn't at all at first
 --     shared, what all surfaces of a connection have in common: { conn
---       (window.connection), compositor, compositor_version, shm (bound globals),
+--       (wayland.connection), compositor, compositor_version, shm (bound globals),
 --       fractional, viewporter (theirs, or nil if either is missing), outputs (by
---       id), memory (bind.memory), shared_memory(size) (as window.buffers takes it) }
+--       id), memory (bind.memory), shared_memory(size) (as wayland.buffers takes it) }
 --   surface.id: its wl_surface; w, h: device pixels; logical_w, logical_h; scale
 --   surface.shown_w, shown_h: the logical size of the frame presented last, or
 --     nil before the first
@@ -17,12 +17,12 @@
 --   surface:resize(w, h), surface:resized(), surface:update_scale()
 --   surface:ready(), surface:buffer(), surface:present(rects): as the window's
 --   surface:commit(), surface:close()
-local buffers = require("window.buffers")
-local connection = require("window.connection")
+local buffers = require("wayland.buffers")
+local connection = require("wayland.connection")
 local descriptors = require("linux.descriptors")
 local memory = require("bind.memory")
 local region = require("draw.region")
-local wire = require("window.wire")
+local wire = require("wayland.wire")
 
 local floor, ceil, max = math.floor, math.ceil, math.max
 local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32

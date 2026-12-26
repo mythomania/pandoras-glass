@@ -98,7 +98,7 @@ local function desktop_entries(options)
 		for one in categories:gmatch("[^;]+") do if one ~= "Game" and not one:find("^X%-") then tags[#tags + 1] = one:gsub("Game$", "") end end
 		about.tags = tags
 		local start = { key = name, path = path, words = rest, directory = directory and options.place_of(directory) or options.directory } --: is(start, running.Start)
-		return { about = about, game = { launch = function(told) return runner.launch(start, told) end, list_plays = function(told) return results.later(tools, told, results.done(runner.plays(name))) end },
+		return { key = name, about = about, game = { launch = function(told) return runner.launch(start, told) end, list_plays = function(told) return results.later(tools, told, results.done(runner.plays(name))) end },
 			install = nil, uninstall = nil, saves = nil, list_mods = nil, language = nil, ways = {} }, nil
 	end
 	--: is_function(entry_of, { String, String }, { Optional(games.Entry), Optional(String) })
@@ -136,6 +136,26 @@ local function desktop_entries(options)
 			end))
 		end
 		--: is_function(next_folder, {}, {})
+		next_folder()
+		return steps.running
+	end, find_one = function(key, told)
+		local steps, at = results.steps(), 0
+		local function next_folder()
+			at = at + 1
+			local folder = options.folders[at]
+			if not folder then return told(results.done(nil)) end
+			steps.now(folder.find_one(key, function(found)
+				if found.is ~= "done" then return told(found) end
+				local one = found.value
+				if not one or one.is ~= "file" then return next_folder() end
+				steps.now(one.file.read(function(got)
+					if got.is ~= "done" then return told(got) end
+					told(results.done((entry_of(key, got.value))))
+				end))
+			end))
+		end
+		--: is_function(next_folder, {}, {})
+		if #options.folders == 0 or not key:find("%.desktop$") then return results.later(tools, told, results.done(nil)) end
 		next_folder()
 		return steps.running
 	end }

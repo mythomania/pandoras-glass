@@ -8,6 +8,8 @@
 --     ask(steps, thing, fail, next_): next_(properties, unread or nil)
 --     fail(result): "failed": nobody knows whether this one fits, which is a loss. Anything else ends the search
 --     It reads an unread text only if whether it fits depends on that alone. If that fails, it's among the losses
+--   finding.at_hand(properties_of) -> an `ask` for by_asking, where nothing has to be asked for
+--   finding.look(steps, properties, unread, conditions, fail, next_): whether one fits. next_(fits, loss or nil: what couldn't be read)
 --   finding.changed(findable, change) -> a Findable of what change(thing) makes of each: so that things of different types become one type, for all
 --   finding.all(tools, sources) -> a Findable of Arrivals. sources: { name, findable } each. Arrival.is:
 --       "found": thing, source_name
@@ -26,8 +28,7 @@ local M = {}
 --: function Arrival(T) return OneOf(Found(T), SourceTrouble) end
 --: function More(T) return Optional(Function({ results.Told(results.Part(T)) }, { Running })) end
 
--- next_(whether it fits, what couldn't be read)
-local function look(steps, properties, unread, conditions, fail, next_)
+function M.look(steps, properties, unread, conditions, fail, next_)
 	--: is(steps, results.Steps)
 	--: is(properties, List(property.Property))
 	--: is(unread, Optional(List(property.UnreadText)))
@@ -45,10 +46,10 @@ local function look(steps, properties, unread, conditions, fail, next_)
 		if text then now[1] = { is = "text", name = open.name, text = text } end
 		for _, one in ipairs(properties) do now[#now + 1] = one end
 		for _, one in ipairs(unread or {}) do if one ~= open then left[#left + 1] = one end end
-		return look(steps, now, left, conditions, fail, next_)
+		return M.look(steps, now, left, conditions, fail, next_)
 	end))
 end
---: is_function(look, { results.Steps, List(property.Property), Optional(List(property.UnreadText)), List(property.Condition), Function({ results.Trouble }, {}), Function({ Boolean, Optional(results.Loss) }, {}) }, {})
+--: is_function(M.look, { results.Steps, List(property.Property), Optional(List(property.UnreadText)), List(property.Condition), Function({ results.Trouble }, {}), Function({ Boolean, Optional(results.Loss) }, {}) }, {})
 
 function M.by_asking(list, ask_for)
 	--: is(list, Function({ results.Told(results.Part(T)) }, { Running }))
@@ -87,7 +88,7 @@ function M.by_asking(list, ask_for)
 					end
 					--: is_function(fail, { results.Trouble }, {})
 					return ask_for(steps, thing, fail, function(properties, unread)
-						return look(steps, properties, unread, conditions, tell, function(fits, loss)
+						return M.look(steps, properties, unread, conditions, tell, function(fits, loss)
 							if fits then some[#some + 1] = thing end
 							losses[#losses + 1] = loss
 							return next_one()
@@ -106,10 +107,16 @@ function M.by_asking(list, ask_for)
 end
 --: is_function(M.by_asking, { Function({ results.Told(results.Part(T)) }, { Running }), Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) }, { Findable(T) })
 
+function M.at_hand(properties_of)
+	--: is(properties_of, Function({ T }, { List(property.Property) }))
+	return function(_, thing, _, next_) return next_(properties_of(thing), nil) end
+end
+--: is_function(M.at_hand, { Function({ T }, { List(property.Property) }) }, { Function({ results.Steps, T, Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}) }, {}) })
+
 function M.by_looking(list, properties_of)
 	--: is(list, Function({ results.Told(results.Part(T)) }, { Running }))
 	--: is(properties_of, Function({ T }, { List(property.Property) }))
-	return M.by_asking(list, function(_, thing, _, next_) return next_(properties_of(thing), nil) end)
+	return M.by_asking(list, M.at_hand(properties_of))
 end
 --: is_function(M.by_looking, { Function({ results.Told(results.Part(T)) }, { Running }), Function({ T }, { List(property.Property) }) }, { Findable(T) })
 

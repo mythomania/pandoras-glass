@@ -8,7 +8,7 @@
 local M = {}
 
 -- Another one whenever something is written as JSON in another way, as pages keep what they got.
-local FORMAT = "2"
+local FORMAT = "3"
 
 local GIVEN = { String = "carried.text", Number = "carried.number", Boolean = "carried.boolean" }
 local OF_RESULTS = { Nothing = "carried.nothing", Login = "carried.login", Loss = "carried.loss", Content = "carried.content", Password = "carried.password" }
@@ -37,6 +37,18 @@ function M.write(watched, parse, name, read, hash)
 			if AROUND[called] then return AROUND[called]:format(kind(args[1])) end
 		end
 		fail(node, "this type")
+	end
+	-- The function of the same thing that tells one of those that this one lists, by its key.
+	local function one_of(own_name, call, gives)
+		local calls = own.by_field[own_name]
+		local other = calls.find_one
+		if not other or other == call or other.way ~= "called" or not other.given or kind(other.given) ~= "carried.text" then return "" end
+		local around, args = own.call_of(other.gives)
+		if around ~= "Optional" then return "" end
+		local one = kind(args[1])
+		local list = AROUND.List:format(one)
+		if call.way == "listed" and gives == one or gives == list or gives == AROUND["results.WithLosses"]:format(list) then return ' one = "find_one",' end
+		return ""
 	end
 	local function does(marks)
 		marks = marks or {}
@@ -67,11 +79,12 @@ function M.write(watched, parse, name, read, hash)
 				elseif call.way == "answered" or call.way == "begun" then fail(value, "a function that can't say how it went")
 				else
 					local gives, how = kind(call.gives), does(called.marks)
+					local one = one_of(own_name, call, gives)
 					if call.way == "listed" then gives = ("carried.part(%s, side)"):format(gives) end
 					local tabs = is_optional and "\t\t\t" or "\t\t"
 					local lines = { ("\t\tlocal own_%s = value.%s"):format(field, field) }
 					if is_optional then lines[2] = ("\t\tif own_%s then"):format(field) end
-					lines[#lines + 1] = ('%scalls["%s"] = { does = "%s",%s%s call = function(%s, own_way, hear)'):format(tabs, field, how, called.marks and called.marks.Destructive and " destroys = true," or "",
+					lines[#lines + 1] = ('%scalls["%s"] = { does = "%s",%s%s%s call = function(%s, own_way, hear)'):format(tabs, field, how, one, called.marks and called.marks.Destructive and " destroys = true," or "",
 						called.marks and called.marks.Lasting and " lasts = true," or "", call.given and "given" or "_")
 					if call.given then
 						lines[#lines + 1] = ("%s\tlocal own_given = %s.read(given)"):format(tabs, kind(call.given))

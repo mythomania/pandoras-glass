@@ -10,10 +10,10 @@ local v, new, c
 do
 	local names = { "open", "close", "read" }
 	local libc = assert(require("bind.library")(require("bind.libraries")(outside.root .. "/").libc, outside.read,
-		outside.architecture))
+		outside.platform))
 	local describe = require("bind.wrappers").describe
 	c = bind.load(describe(libc:derive(names).library), nil, "libc").calls
-	local library = assert(require("bind.library")(outside.victim, outside.read, outside.architecture))
+	local library = assert(require("bind.library")(outside.victim, outside.read, outside.platform))
 	local derived = library:derive(outside.victim_names())
 	for _, missing in ipairs(derived.missing) do
 		error(missing.name .. ": " .. missing.question)
@@ -206,7 +206,7 @@ local CASES = {
 	{ "what is loaded later belongs to the same library", function()
 		local describe = require("bind.wrappers").describe
 		local file = assert(bind.open(outside.arguments[1], "victim"))
-		local library = assert(require("bind.library")(outside.victim, outside.read, outside.architecture))
+		local library = assert(require("bind.library")(outside.victim, outside.read, outside.platform))
 		local first = bind.load(describe(library:derive({ "v_group_create" }).library), file, "victim")
 		local second = bind.load(describe(library:derive({ "v_group_count", "v_group_destroy" }).library), file, "victim")
 		local group = first.calls.v_group_create()

@@ -557,14 +557,14 @@ no edge, above all, with all of the keyboard; a wallpaper lies at all four, behi
 - **What a desktop can't do is said before**, by `windows:problem_with(where)`, and `open` and `put` fail with the same sentence.
 - **Why no free coordinates:** a Wayland program isn't told where it is, and with several screens they'd be wrong as soon as one changes. An edge and a distance from it hold everywhere.
 
-| | Wayland with layer-shell | Windows | macOS |
-|---|---|---|---|
-| above, behind | four layers | topmost and bottom, so two instead of four. The program can only order its own windows within them | a level for each window [M] |
-| keeps room free | exclusive zone | AppBar: one edge, all of its length, one after another inwards. The program has to ask again each time others change | nothing: only the Dock and the menu bar do [M] |
-| on all workspaces | yes | no documented way for a window that has a place in the taskbar [M] | collection behavior [M] |
-| keyboard never | yes | a window that doesn't activate | a panel that doesn't activate [M] |
-| keyboard when clicked | since version 4 | as any window | as any window [M] |
-| all of the keyboard | yes | no: it can be given the focus once, and loses it with a click elsewhere | the same [M] |
+| | Wayland with layer-shell | GNOME, with our extension | Windows | macOS |
+|---|---|---|---|---|
+| above, behind | four layers | the same four | topmost and bottom, so two instead of four. The program can only order its own windows within them | a level for each window [M] |
+| keeps room free | exclusive zone | yes, beside GNOME's own panel | AppBar: one edge, all of its length, one after another inwards. The program has to ask again each time others change | nothing: only the Dock and the menu bar do [M] |
+| on all workspaces | yes | yes | no documented way for a window that has a place in the taskbar [M] | collection behavior [M] |
+| keyboard never | yes | yes | a window that doesn't activate | a panel that doesn't activate [M] |
+| keyboard when clicked | since version 4 | yes | as any window | as any window [M] |
+| all of the keyboard | yes | yes, taken back after a click elsewhere | no: it can be given the focus once, and loses it with a click elsewhere | the same [M] |
 
 **Where it pinches:** `keeps free` can't be had on macOS, and `all` for the keyboard means less on both: there, `problem_with` has to say so. Nothing in the data is a word of one system. An icon in the menu bar or tray
 (NSStatusItem, StatusNotifierItem) isn't a place for a window but something that the desktop draws, so it isn't in here.
@@ -577,6 +577,50 @@ beside ordinary and pinned.
 
 **Tried** in a hidden sway 1.12: a bar over the whole top and a window at the right, both keeping room free; from there to a corner above all; the scale to 1.5, another size; a second screen that comes and goes; a popup from a pinned window; and back to
 an ordinary window, with the text still scrolled to where it was. No keyboard was there, so what the compositor does with it wasn't tried.
+
+### On GNOME
+
+GNOME has no layer-shell. Two ways were tried in a GNOME 51.1 in a VM:
+
+- **As a panel over X11**, through XWayland. Nothing has to be installed, it keeps room free, and a click doesn't take the focus. But at a scale of 125 % everything is drawn at 200 % and shrunk, so it's blurred; the
+  X screen changes its size with each scale; and it needs a whole X11 client, 2,500–4,000 lines estimated. That's half good, so it isn't built. It would serve X11 desktops at the same time.
+- **An extension of ours**, `data/gnome/pinning@everything`. This is what is built. A window says where it wants to be in its tag (`xdg_toplevel_tag_v1`, in GNOME since 49), and the extension puts it there. It reads tags that begin with "pinned " and
+  touches no other window. Sandboxed programs are left out. That it runs is seen by its name on the session's bus, `everything.Pinning`; without it `problem_with` says which extension is missing.
+
+**How a person gets it:** copy the folder to `~/.local/share/gnome-shell/extensions/`, log out and in, as GNOME only looks for new ones at the start, and `gnome-extensions enable pinning@everything`. Were it on extensions.gnome.org, GNOME would
+install it after one question, without a new login. It isn't published there.
+
+**With a new version of GNOME** it's turned off until that number is in its `metadata.json`; 49 to 53 are in there, 52 and 53 unseen. One thing in it isn't meant for extensions: the list of what else keeps room free
+(`Main.layoutManager._trackedActors`). Without that it only knows GNOME's own panel. While the screen is locked, GNOME turns extensions off [M]; the windows are pinned again after that. Not tried.
+
+**Windows that draw their own title bar**, as they must there, can be moved, snapped (at the edges of the screen and by Super and an arrow), resized at their edges, maximized by a double click, closed, and have GNOME's menu at the right button. All of it is in
+`Window` (`lua/window/window.lua`) without a word of Wayland.
+
+### Keys from anywhere
+
+`lua/keys/keys.lua` is the interface: which keys a program wants and what they do, and each press. `lua/keys/portal_keys.lua` is the impl for the portal GlobalShortcuts. GNOME asks once, with our wish filled in, and the person can take another key,
+then or later in the settings. It wants a file `everything.desktop` among the applications, else it refuses. Tried: asked, agreed, pressed, and pressed again after a new start, without a question.
+
+| | |
+|---|---|
+| GNOME, Hyprland, KDE [M] | the portal. In Hyprland the person writes the key into its configuration [M] |
+| Sway and others without it | a line in the desktop's own configuration that starts `bin/everything` again: that reaches the one that runs, and calls up finding |
+| Windows | RegisterHotKey: no question, and it fails if somebody has the key |
+| macOS | RegisterEventHotKey [M] |
+
+**Nothing calls it yet**: `lua/everything/start.lua` has to follow it and call `program.find()`.
+
+### What isn't seamless on GNOME, the worst first
+
+1. **It stays light when the desktop is dark.** Nothing reads the setting (the portal Settings, `color-scheme`), nor the one for contrast or for larger text.
+2. **Pinning needs the extension**, and that a new login.
+3. **There's no `everything.desktop`**, so no icon and no name in the overview, and no key from anywhere.
+4. **Text can't be dragged** out of a text field or into one. That's so on every desktop. Files dragged in from GNOME's file manager arrive. Dragging out wasn't tried there.
+5. **No shadow and no round corners**, so a light window on a light one has no edge. The shadow would have to be a part of our own picture that isn't counted as the window.
+6. **Resizing begins 6 pixels inside the window**, not outside of it, which takes these from what lies there. A shadow would solve that, too.
+7. **No buttons to minimize and to maximize.** GNOME has none by default either, but some turn them on. A double click always maximizes, whatever was set for it.
+
+Good without a change: the clipboard both ways, Japanese by IBus with its list at the caret, a scale of 125 % and changing it while a window is open. Not tried: several screens, GNOME 49 and 50, other input methods, a touch screen.
 
 ### Step 2: other programs' windows inside
 
@@ -758,7 +802,7 @@ In `/tmp/claude-1000/s/208316410056/scratchpad/screens/trial/`. The scratchpad c
 | | |
 |---|---|
 | `gpu.c`, `gpu2.c` | the GPU process. The second takes several pictures from others |
-| `wl.lua` | the Lua side, on the repository's own `window/connection.lua` |
+| `wl.lua` | the Lua side, on the repository's own `wayland/connection.lua` |
 | `ipc.lua`, `inproc.lua` | what the separate process costs |
 | `latency.lua`, `heavy.lua` | from the hand to the picture, and another program that keeps the GPU busy |
 | `effect.lua` | one effect, as SPIR-V and in LuaJIT |

@@ -9,11 +9,12 @@ local M = { root = root, clock = outside.clock, collectgarbage = outside.collect
 	read = outside.read, remove = outside.remove, example = outside.example, look = outside.example }
 
 M.architecture = outside.architecture
+M.platform = "linux-" .. outside.architecture
 M.HARFBUZZ = root .. "/native/linux-" .. outside.architecture .. "/libharfbuzz.so"
 
 local function make_bind()
 	return require("bind.bind")({ ffi = outside.ffi, uncompiled = outside.jit_off, compile = outside.compile,
-		read = outside.read, require = outside.library, architecture = outside.architecture,
+		read = outside.read, require = outside.library, platform = M.platform,
 		provided = { ["libc.musl-" .. outside.architecture .. ".so.1"] = true } })
 end
 M.libraries = require("bind.libraries")(root .. "/")

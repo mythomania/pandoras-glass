@@ -59,6 +59,8 @@ local STEP = 108
 local ALONG = 160
 -- How near to its edge a window without borders of the compositor's is resized.
 local EDGE = 6
+-- Two presses on the title bar are a double click if they are so close, in ms and logical pixels.
+local DOUBLE_MS, DOUBLE_NEAR = 400, 8
 local BUTTONS = { "left", "middle", "right" }
 --: is(BUTTONS, List(String))
 
@@ -243,23 +245,32 @@ local function open_one(system, o, where)
 		local hovered = ui.hub.hovered
 		local node = hovered and ui.hub.by_path[hovered]
 		local is = node and node.el.is
-		local edge = win.csd and edge_at(input.x, input.y, ui.w, ui.h)
+		local edge = win.csd and not win.maximized and edge_at(input.x, input.y, ui.w, ui.h)
 		local wanted = edge and edge .. "_resize" or is and (is.cursor or is.edit and "text") or "default"
 		if wanted ~= shape then
 			shape = wanted
 			win:set_cursor(shape)
 		end
 	end
+	local title_pressed = nil --: is(title_pressed, Optional({ x = Number, y = Number, time = Number }))
 	local function button(e)
 		--: is(e, windows.PointerButton)
 		local x, y, name = e.x / win.scale, e.y / win.scale, BUTTONS[e.button]
 		if not name then return end
-		if win.csd and e.down and name == "left" then
-			local edge = edge_at(x, y, ui.w, ui.h)
+		if win.csd and e.down then
+			local edge = name == "left" and not win.maximized and edge_at(x, y, ui.w, ui.h)
 			if edge then return win:begin_resize(edge) end
 			local under = input:at(x, y)[1]
 			local is = under and under.el.is
-			if is and is.role == "title bar" then return win:begin_move() end
+			if is and is.role == "title bar" then
+				local before = title_pressed
+				title_pressed = nil
+				if name == "right" then return win:show_menu(e.x, e.y) end
+				if name ~= "left" then return end
+				if before and (e.time - before.time) % 2 ^ 32 < DOUBLE_MS and math.abs(x - before.x) + math.abs(y - before.y) < DOUBLE_NEAR then return win:maximize(not win.maximized) end
+				title_pressed = { x = x, y = y, time = e.time }
+				return win:begin_move()
+			end
 		end
 		if e.down then
 			local is_open = input:down(x, y, name, { device = "mouse", shift = e.shift, ctrl = e.ctrl, time = e.time })

@@ -25,7 +25,8 @@ local watching = require("watching")
 --: Chat_list_people = { does = "chat.Chat.list_people", on = chat.Chat, result = Optional(results.Result(List(chat.Person))) }
 --: Chat_follow_messages = { does = "chat.Chat.follow_messages", on = chat.Chat, heard = Optional(watching.Heard(Happening)) }
 --: Chat_list_messages = { does = "chat.Chat.list_messages", on = chat.Chat, part = Number, result = Optional(results.Result(watching.SomeOf(Message))) }
---: Call = OneOf(SentFile_read, Reaction_take_back, Message_reply, Message_edit, Message_remove, Message_react, Chat_send_text, Chat_send_file, Chat_list_people, Chat_follow_messages, Chat_list_messages)
+--: Chat_find_one = { does = "chat.Chat.find_one", on = chat.Chat, given = String, result = Optional(results.Result(Optional(Message))) }
+--: Call = OneOf(SentFile_read, Reaction_take_back, Message_reply, Message_edit, Message_remove, Message_react, Chat_send_text, Chat_send_file, Chat_list_people, Chat_follow_messages, Chat_list_messages, Chat_find_one)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { SentFile = Optional(Function({ chat.SentFile }, {})), Reaction = Optional(Function({ chat.Reaction }, {})), Message = Optional(Function({ Message }, {})), Chat = Optional(Function({ chat.Chat }, {})) }
 
@@ -477,6 +478,7 @@ function kinds.Chat(watcher)
 		local own_list_people = value.list_people
 		local own_follow_messages = value.follow_messages
 		local own_list_messages = value.list_messages
+		local own_find_one = value.find_one
 		local kept = {} --: is(kept, List(chat.Chat))
 		local function on() return kept[1] or value end
 		local wrapped = {
@@ -507,6 +509,13 @@ function kinds.Chat(watcher)
 				local call = { does = "chat.Chat.list_messages", on = on(), part = part, result = result } --: is(call, Chat_list_messages)
 				return call
 			end, 1) or nil,
+			find_one = own_find_one and function(given, told)
+			local given_noted = watching.text.note(given)
+			return watching.called(function(own_told) return own_find_one(watching.text.unwrap(given), own_told) end, watching.optional(kinds.Message(watcher)), watcher.began, function(result)
+				local call = { does = "chat.Chat.find_one", on = on(), given = given_noted, result = result } --: is(call, Chat_find_one)
+				return call
+			end)(told)
+		end or nil,
 		} --: is(wrapped, chat.Chat)
 		kept[1] = wrapped
 		Chat_originals[wrapped] = value
@@ -626,9 +635,12 @@ function M.visit(call, visitor)
 	elseif call.does == "chat.Chat.follow_messages" then
 		walks.Chat(call.on, visitor)
 		watching.walk_heard(walks.Happening)(call.heard, visitor)
-	else
+	elseif call.does == "chat.Chat.list_messages" then
 		walks.Chat(call.on, visitor)
 		watching.walk_result(watching.walk_some(walks.Message))(call.result, visitor)
+	else
+		walks.Chat(call.on, visitor)
+		watching.walk_result(watching.walk_optional(walks.Message))(call.result, visitor)
 	end
 end
 
@@ -654,8 +666,10 @@ function M.to_text(call)
 		return texts.Chat(call.on) .. ": list_people()" .. watching.result_text(watching.list_text(texts.Person))(call.result)
 	elseif call.does == "chat.Chat.follow_messages" then
 		return texts.Chat(call.on) .. ": follow_messages()" .. watching.heard_text(texts.Happening)(call.heard)
-	else
+	elseif call.does == "chat.Chat.list_messages" then
 		return texts.Chat(call.on) .. ": list_messages(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Message))(call.result)
+	else
+		return texts.Chat(call.on) .. ": find_one(" .. watching.quoted(call.given) .. ")" .. watching.result_text(watching.optional_text(texts.Message))(call.result)
 	end
 end
 --: is_function(M.to_text, { Call }, { String })

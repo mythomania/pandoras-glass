@@ -9,7 +9,7 @@
 local root = (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../.."
 dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/").install()
 local bit = require("bit")
-local sys = dofile(root .. "/lua/linux.lua")({ root = root, app_id = "org.example.Looks", shm_name = "looks", log = print })
+local sys = dofile(root .. "/lua/linux.lua")({ root = root, app_id = "org.example.Looks", log = print })
 local display = require("draw.list")
 local raster = require("draw.raster")
 local layout = require("text.layout")

@@ -15,7 +15,7 @@ local shown = require("ui.shown")
 local shows = require("ui.window")
 local trials = require("ui.trial")
 local windows = require("window.window")
-local wire = require("window.wire")
+local wire = require("wayland.wire")
 
 --: Request = { payload = String }
 --: Compositor = { waiting = Optional(Function({ Number }, { Boolean })), now = Number, surface = Number, open = Method({ Size }, { windows.Window }), event = Method({ Number, Number, String, Optional(List(String)) }, {}), id = Method({ String }, { Number }), find = Method({ String, Number }, { Optional(Request) }), frame = Method({}, {}), release = Method({}, {}) }

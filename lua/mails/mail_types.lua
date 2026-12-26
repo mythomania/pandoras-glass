@@ -98,6 +98,8 @@ local own = {
 		},
 		functions = {
 			{ name = "list_mails", does = "reads", destroys = false, way = "listed", takes = nil, gives = { is = "part", of = { is = "type", name = "mails.mail.Mail" } }, is_optional = false },
+			{ name = "find_one", does = "reads", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "optional", of = { is = "type", name = "mails.mail.Mail" } }, is_optional = false },
+			{ name = "find_one_by_message_id", does = "reads", destroys = false, way = "called", takes = { is = "text", holds = "nothing private" }, gives = { is = "optional", of = { is = "type", name = "mails.mail.Mail" } }, is_optional = false },
 			{ name = "follow_new_mails", does = "reads", destroys = false, way = "followed", takes = nil, gives = { is = "type", name = "mails.mail.Mail" }, is_optional = false },
 			{ name = "find", does = "reads", destroys = false, way = "listed", takes = { is = "list", of = { is = "type", name = "finding.property.Condition" } }, gives = { is = "part", of = { is = "type", name = "mails.mail.Mail" } }, is_optional = false },
 			{ name = "add_draft", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "mails.mail.NewMail" }, gives = { is = "type", name = "mails.mail.Mail" }, is_optional = true },

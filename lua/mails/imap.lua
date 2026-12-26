@@ -431,8 +431,6 @@ local function mailbox_of(options, surroundings)
 	end
 	--: is_function(add, { results.Steps, mails.NewMail, Optional(mails.SentMail), Function({ results.Trouble }, {}), Function({ Mail }, {}) }, {})
 
-	-- Which each is that was given out.
-	local known = weak_map() --: is(known, Map(Mail, String))
 	function M.mail(own, number, about)
 		--: is(own, Number)
 		--: is(number, Number)
@@ -539,7 +537,7 @@ local function mailbox_of(options, surroundings)
 		--: is(flagged, Optional(Boolean))
 		if can_flag then flagged = is_flagged end
 		local place, id, answers = own .. "/" .. number, text(field(envelope, "env-message-id")), text(field(envelope, "env-in-reply-to")):match("<[^<>%s]+>") or ""
-		local made = { key = place, is_same_as = function(other) return known[other] == place end, sender = persons(field(envelope, "env-from"))[1], recipients = persons(field(envelope, "env-to")), copy_recipients = persons(field(envelope, "env-cc")), hidden_recipients = persons(field(envelope, "env-bcc")),
+		local made = { key = place, sender = persons(field(envelope, "env-from"))[1], recipients = persons(field(envelope, "env-to")), copy_recipients = persons(field(envelope, "env-cc")), hidden_recipients = persons(field(envelope, "env-bcc")),
 			subject = message.words(text(field(envelope, "env-subject"))), reference = id ~= "" and { message_id = id, earlier_message_ids = answers ~= "" and { answers } or {} } or nil, arrived_at_unix_seconds = seconds(text(about.INTERNALDATE)), is_read = is_read,
 			is_flagged = flagged, labels = labels,
 			set_labels = can_label and set_labels or nil, move_to = move_to, move_to_trash = move_to_trash,
@@ -595,7 +593,6 @@ local function mailbox_of(options, surroundings)
 			end or nil } --: is(draft, mails.Draft)
 			made.draft = draft
 		end
-		known[made] = place
 		return made
 	end
 	--: is_function(M.mail, { Number, Number, Map(String, Json) }, { Mail })
@@ -631,12 +628,61 @@ local function mailbox_of(options, surroundings)
 	end
 	--: is_function(list_by, { List(Json), results.Told(results.Part(Mail)) }, { Running })
 
+	-- The one of these that is the one, or nil.
+	local function one_of(steps, own, numbers, is_it, told)
+		--: is(steps, results.Steps); is(own, Number); is(numbers, List(Number)); is(is_it, Function({ Mail }, { Boolean })); is(told, results.Told(Optional(Mail)))
+		mails_of(steps, own, numbers, told, function(all)
+			for _, one in ipairs(all) do if is_it(one) then return told(results.done(one)) end end
+			told(results.done(nil))
+		end)
+	end
 	local around = surroundings
 	local is_for = around and around.is_for or name:upper() == "INBOX" and "inbox" or "ordinary"
 	local can_add = around ~= nil and around.add ~= nil
 	return {
 		name = name_for_people(name), is_for = is_for,
 		list_mails = function(told) return list_by({ "ALL" }, told) end,
+		find_one = function(key, told)
+			local steps, validity, number = results.steps(), key:match("^(%d+)/(%d+)$")
+			open(steps, told, function(own)
+				-- With another validity, all numbers are others.
+				if tonumber(validity or "") ~= own then return steps.now(results.later(tools, told, results.done(nil))) end
+				one_of(steps, own, { tonumber(number or "") or 0 }, function() return true end, told)
+			end)
+			return steps.running
+		end,
+		find_one_by_message_id = function(message_id, told)
+			local steps = results.steps()
+			local function is_it(one)
+				--: is(one, Mail)
+				return one.reference ~= nil and one.reference.message_id == message_id
+			end
+			local function having(text, next_)
+				--: is(text, String); is(next_, Function({ List(Number) }, {}))
+				search(steps, { object({ HEADER = object({ ["header-fld-name"] = "Message-ID", astring = text }) }) }, told, next_)
+			end
+			--: is_function(having, { String, Function({ List(Number) }, {}) }, {})
+			-- For a server that can't look for it.
+			local function go_through(part)
+				--: is(part, results.Result(results.Part(Mail)))
+				if part.is ~= "done" then return told(part) end
+				for _, one in ipairs(part.value.items) do if is_it(one) then return told(results.done(one)) end end
+				local more = part.value.list_more
+				if more then steps.now(more(go_through)) else told(results.done(nil)) end
+			end
+			--: is(go_through, results.Told(results.Part(Mail)))
+			open(steps, told, function(own)
+				having(message_id, function(numbers)
+					if #numbers > 0 then return one_of(steps, own, numbers, is_it, told) end
+					-- Nothing in it is in all that have one (RFC 9051, section 6.4.4). Stalwart finds none of these either.
+					having("", function(any)
+						if #any > 0 then return told(results.done(nil)) end
+						steps.now(list_by({ "ALL" }, go_through))
+					end)
+				end)
+			end)
+			return steps.running
+		end,
 		find = function(conditions, told) return finding.find(true, function(narrowed, hear)
 			--: is(narrowed, finding.Narrowed)
 			--: is(hear, results.Told(results.Part(Mail)))

@@ -8,6 +8,23 @@ local M = {}
 --: local Json = json.Json
 --: Hearing = { part = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})) }
 --: GetContentAuthed_takes = { serverName = String, mediaId = String, timeout_ms = Optional(Number) }
+--: GetRelatingEventsWithRelType_takes = { roomId = String, eventId = String, relType = String, from = Optional(String), to = Optional(String), limit = Optional(Number), dir = Optional(OneOf("b", "f")), recurse = Optional(Boolean) }
+--: GetRelatingEventsWithRelType_gives_chunk_item_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
+--: GetRelatingEventsWithRelType_gives_chunk_item = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(GetRelatingEventsWithRelType_gives_chunk_item_unsigned), room_id = String }
+--: GetRelatingEventsWithRelType_gives = { next_batch = Optional(String), prev_batch = Optional(String), recursion_depth = Optional(Number), chunk = List(GetRelatingEventsWithRelType_gives_chunk_item) }
+--: CreateRoom_body_initial_state_item = { content = Map(String, Json), state_key = Optional(String), type = String }
+--: CreateRoom_body_invite_3pid_item = { address = String, id_access_token = String, id_server = String, medium = String }
+--: CreateRoom_body = { creation_content = Optional(Map(String, Json)), initial_state = Optional(List(CreateRoom_body_initial_state_item)), invite = Optional(List(String)), invite_3pid = Optional(List(CreateRoom_body_invite_3pid_item)), is_direct = Optional(Boolean), name = Optional(String), power_level_content_override = Optional(Map(String, Json)), preset = Optional(String), room_alias_name = Optional(String), room_version = Optional(String), topic = Optional(String), visibility = Optional(String) }
+--: CreateRoom_takes = { body = CreateRoom_body }
+--: CreateRoom_gives = { room_id = String }
+--: JoinRoom_body_third_party_signed = { mxid = String, sender = String, signatures = Map(String, Map(String, String)), token = String }
+--: JoinRoom_body = { reason = Optional(String), third_party_signed = Optional(JoinRoom_body_third_party_signed) }
+--: JoinRoom_takes = { roomIdOrAlias = String, server_name = Optional(List(String)), body = JoinRoom_body }
+--: JoinRoom_gives = { room_id = String }
+--: Register_body_auth = { session = Optional(String), type = Optional(String) }
+--: Register_body = { auth = Optional(Register_body_auth), device_id = Optional(String), inhibit_login = Optional(Boolean), initial_device_display_name = Optional(String), password = Optional(String), refresh_token = Optional(Boolean), username = Optional(String) }
+--: Register_takes = { kind = Optional(OneOf("guest", "user")), body = Register_body }
+--: Register_gives = { access_token = Optional(String), device_id = Optional(String), expires_in_ms = Optional(Number), home_server = Optional(String), refresh_token = Optional(String), user_id = String }
 --: GetOneRoomEvent_takes = { roomId = String, eventId = String }
 --: GetOneRoomEvent_gives_unsigned = { age = Optional(Number), membership = Optional(String), prev_content = Optional(Map(String, Json)), redacted_because = Optional(Map(String, Json)), transaction_id = Optional(String) }
 --: GetOneRoomEvent_gives = { content = Map(String, Json), event_id = String, origin_server_ts = Number, sender = String, state_key = Optional(String), type = String, unsigned = Optional(GetOneRoomEvent_gives_unsigned), room_id = String }
@@ -123,6 +140,549 @@ function M.read_Map_of_any(value)
 	return own
 end
 --: is_function(M.read_Map_of_any, { Optional(Json) }, { Optional(Map(String, Json)) })
+
+function M.write_GetRelatingEventsWithRelType_gives_chunk_item_unsigned(value)
+	--: is(value, GetRelatingEventsWithRelType_gives_chunk_item_unsigned)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.age
+	if v1 ~= nil then fields.age = M.write_number(v1) end
+	local v2 = value.membership
+	if v2 ~= nil then fields.membership = M.write_text(v2) end
+	local v3 = value.prev_content
+	if v3 ~= nil then fields.prev_content = M.write_Map_of_any(v3) end
+	local v4 = value.redacted_because
+	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
+	local v5 = value.transaction_id
+	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetRelatingEventsWithRelType_gives_chunk_item_unsigned, { GetRelatingEventsWithRelType_gives_chunk_item_unsigned }, { Json })
+function M.read_GetRelatingEventsWithRelType_gives_chunk_item_unsigned(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_number(fields.age)
+	if v1 == nil and M.is_something(fields.age) then return nil end
+	local v2 = M.read_text(fields.membership)
+	if v2 == nil and M.is_something(fields.membership) then return nil end
+	local v3 = M.read_Map_of_any(fields.prev_content)
+	if v3 == nil and M.is_something(fields.prev_content) then return nil end
+	local v4 = M.read_Map_of_any(fields.redacted_because)
+	if v4 == nil and M.is_something(fields.redacted_because) then return nil end
+	local v5 = M.read_text(fields.transaction_id)
+	if v5 == nil and M.is_something(fields.transaction_id) then return nil end
+	return { age = v1, membership = v2, prev_content = v3, redacted_because = v4, transaction_id = v5 }
+end
+--: is_function(M.read_GetRelatingEventsWithRelType_gives_chunk_item_unsigned, { Optional(Json) }, { Optional(GetRelatingEventsWithRelType_gives_chunk_item_unsigned) })
+
+function M.write_GetRelatingEventsWithRelType_gives_chunk_item(value)
+	--: is(value, GetRelatingEventsWithRelType_gives_chunk_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	fields.event_id = M.write_text(value.event_id)
+	fields.origin_server_ts = M.write_number(value.origin_server_ts)
+	fields.sender = M.write_text(value.sender)
+	local v5 = value.state_key
+	if v5 ~= nil then fields.state_key = M.write_text(v5) end
+	fields.type = M.write_text(value.type)
+	local v7 = value.unsigned
+	if v7 ~= nil then fields.unsigned = M.write_GetRelatingEventsWithRelType_gives_chunk_item_unsigned(v7) end
+	fields.room_id = M.write_text(value.room_id)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetRelatingEventsWithRelType_gives_chunk_item, { GetRelatingEventsWithRelType_gives_chunk_item }, { Json })
+function M.read_GetRelatingEventsWithRelType_gives_chunk_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.event_id)
+	if v2 == nil then return nil end
+	local v3 = M.read_number(fields.origin_server_ts)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.sender)
+	if v4 == nil then return nil end
+	local v5 = M.read_text(fields.state_key)
+	if v5 == nil and M.is_something(fields.state_key) then return nil end
+	local v6 = M.read_text(fields.type)
+	if v6 == nil then return nil end
+	local v7 = M.read_GetRelatingEventsWithRelType_gives_chunk_item_unsigned(fields.unsigned)
+	if v7 == nil and M.is_something(fields.unsigned) then return nil end
+	local v8 = M.read_text(fields.room_id)
+	if v8 == nil then return nil end
+	return { content = v1, event_id = v2, origin_server_ts = v3, sender = v4, state_key = v5, type = v6, unsigned = v7, room_id = v8 }
+end
+--: is_function(M.read_GetRelatingEventsWithRelType_gives_chunk_item, { Optional(Json) }, { Optional(GetRelatingEventsWithRelType_gives_chunk_item) })
+
+function M.write_List_of_GetRelatingEventsWithRelType_gives_chunk_item(value)
+	--: is(value, List(GetRelatingEventsWithRelType_gives_chunk_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_GetRelatingEventsWithRelType_gives_chunk_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_GetRelatingEventsWithRelType_gives_chunk_item, { List(GetRelatingEventsWithRelType_gives_chunk_item) }, { Json })
+function M.read_List_of_GetRelatingEventsWithRelType_gives_chunk_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(GetRelatingEventsWithRelType_gives_chunk_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_GetRelatingEventsWithRelType_gives_chunk_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_GetRelatingEventsWithRelType_gives_chunk_item, { Optional(Json) }, { Optional(List(GetRelatingEventsWithRelType_gives_chunk_item)) })
+
+function M.write_GetRelatingEventsWithRelType_gives(value)
+	--: is(value, GetRelatingEventsWithRelType_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.next_batch
+	if v1 ~= nil then fields.next_batch = M.write_text(v1) end
+	local v2 = value.prev_batch
+	if v2 ~= nil then fields.prev_batch = M.write_text(v2) end
+	local v3 = value.recursion_depth
+	if v3 ~= nil then fields.recursion_depth = M.write_number(v3) end
+	fields.chunk = M.write_List_of_GetRelatingEventsWithRelType_gives_chunk_item(value.chunk)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_GetRelatingEventsWithRelType_gives, { GetRelatingEventsWithRelType_gives }, { Json })
+function M.read_GetRelatingEventsWithRelType_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.next_batch)
+	if v1 == nil and M.is_something(fields.next_batch) then return nil end
+	local v2 = M.read_text(fields.prev_batch)
+	if v2 == nil and M.is_something(fields.prev_batch) then return nil end
+	local v3 = M.read_number(fields.recursion_depth)
+	if v3 == nil and M.is_something(fields.recursion_depth) then return nil end
+	local v4 = M.read_List_of_GetRelatingEventsWithRelType_gives_chunk_item(fields.chunk)
+	if v4 == nil then return nil end
+	return { next_batch = v1, prev_batch = v2, recursion_depth = v3, chunk = v4 }
+end
+--: is_function(M.read_GetRelatingEventsWithRelType_gives, { Optional(Json) }, { Optional(GetRelatingEventsWithRelType_gives) })
+
+function M.write_CreateRoom_body_initial_state_item(value)
+	--: is(value, CreateRoom_body_initial_state_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.content = M.write_Map_of_any(value.content)
+	local v2 = value.state_key
+	if v2 ~= nil then fields.state_key = M.write_text(v2) end
+	fields.type = M.write_text(value.type)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_CreateRoom_body_initial_state_item, { CreateRoom_body_initial_state_item }, { Json })
+function M.read_CreateRoom_body_initial_state_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.content)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.state_key)
+	if v2 == nil and M.is_something(fields.state_key) then return nil end
+	local v3 = M.read_text(fields.type)
+	if v3 == nil then return nil end
+	return { content = v1, state_key = v2, type = v3 }
+end
+--: is_function(M.read_CreateRoom_body_initial_state_item, { Optional(Json) }, { Optional(CreateRoom_body_initial_state_item) })
+
+function M.write_List_of_CreateRoom_body_initial_state_item(value)
+	--: is(value, List(CreateRoom_body_initial_state_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_CreateRoom_body_initial_state_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_CreateRoom_body_initial_state_item, { List(CreateRoom_body_initial_state_item) }, { Json })
+function M.read_List_of_CreateRoom_body_initial_state_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(CreateRoom_body_initial_state_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_CreateRoom_body_initial_state_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_CreateRoom_body_initial_state_item, { Optional(Json) }, { Optional(List(CreateRoom_body_initial_state_item)) })
+
+function M.write_List_of_text(value)
+	--: is(value, List(String))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_text(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_text, { List(String) }, { Json })
+function M.read_List_of_text(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(String))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_text(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
+
+function M.write_CreateRoom_body_invite_3pid_item(value)
+	--: is(value, CreateRoom_body_invite_3pid_item)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.address = M.write_text(value.address)
+	fields.id_access_token = M.write_text(value.id_access_token)
+	fields.id_server = M.write_text(value.id_server)
+	fields.medium = M.write_text(value.medium)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_CreateRoom_body_invite_3pid_item, { CreateRoom_body_invite_3pid_item }, { Json })
+function M.read_CreateRoom_body_invite_3pid_item(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.address)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.id_access_token)
+	if v2 == nil then return nil end
+	local v3 = M.read_text(fields.id_server)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.medium)
+	if v4 == nil then return nil end
+	return { address = v1, id_access_token = v2, id_server = v3, medium = v4 }
+end
+--: is_function(M.read_CreateRoom_body_invite_3pid_item, { Optional(Json) }, { Optional(CreateRoom_body_invite_3pid_item) })
+
+function M.write_List_of_CreateRoom_body_invite_3pid_item(value)
+	--: is(value, List(CreateRoom_body_invite_3pid_item))
+	local items = {}
+	--: is(items, List(Json))
+	for i, one in ipairs(value) do items[i] = M.write_CreateRoom_body_invite_3pid_item(one) end
+	return { is = "list", items = items }
+end
+--: is_function(M.write_List_of_CreateRoom_body_invite_3pid_item, { List(CreateRoom_body_invite_3pid_item) }, { Json })
+function M.read_List_of_CreateRoom_body_invite_3pid_item(value)
+	--: is(value, Optional(Json))
+	local items, own = schema.items(value), {}
+	--: is(own, List(CreateRoom_body_invite_3pid_item))
+	if not items then return nil end
+	for i, each in ipairs(items) do
+		local one = M.read_CreateRoom_body_invite_3pid_item(each)
+		if one == nil then return nil end
+		own[i] = one
+	end
+	return own
+end
+--: is_function(M.read_List_of_CreateRoom_body_invite_3pid_item, { Optional(Json) }, { Optional(List(CreateRoom_body_invite_3pid_item)) })
+
+function M.write_CreateRoom_body(value)
+	--: is(value, CreateRoom_body)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.creation_content
+	if v1 ~= nil then fields.creation_content = M.write_Map_of_any(v1) end
+	local v2 = value.initial_state
+	if v2 ~= nil then fields.initial_state = M.write_List_of_CreateRoom_body_initial_state_item(v2) end
+	local v3 = value.invite
+	if v3 ~= nil then fields.invite = M.write_List_of_text(v3) end
+	local v4 = value.invite_3pid
+	if v4 ~= nil then fields.invite_3pid = M.write_List_of_CreateRoom_body_invite_3pid_item(v4) end
+	local v5 = value.is_direct
+	if v5 ~= nil then fields.is_direct = M.write_boolean(v5) end
+	local v6 = value.name
+	if v6 ~= nil then fields.name = M.write_text(v6) end
+	local v7 = value.power_level_content_override
+	if v7 ~= nil then fields.power_level_content_override = M.write_Map_of_any(v7) end
+	local v8 = value.preset
+	if v8 ~= nil then fields.preset = M.write_text(v8) end
+	local v9 = value.room_alias_name
+	if v9 ~= nil then fields.room_alias_name = M.write_text(v9) end
+	local v10 = value.room_version
+	if v10 ~= nil then fields.room_version = M.write_text(v10) end
+	local v11 = value.topic
+	if v11 ~= nil then fields.topic = M.write_text(v11) end
+	local v12 = value.visibility
+	if v12 ~= nil then fields.visibility = M.write_text(v12) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_CreateRoom_body, { CreateRoom_body }, { Json })
+function M.read_CreateRoom_body(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Map_of_any(fields.creation_content)
+	if v1 == nil and M.is_something(fields.creation_content) then return nil end
+	local v2 = M.read_List_of_CreateRoom_body_initial_state_item(fields.initial_state)
+	if v2 == nil and M.is_something(fields.initial_state) then return nil end
+	local v3 = M.read_List_of_text(fields.invite)
+	if v3 == nil and M.is_something(fields.invite) then return nil end
+	local v4 = M.read_List_of_CreateRoom_body_invite_3pid_item(fields.invite_3pid)
+	if v4 == nil and M.is_something(fields.invite_3pid) then return nil end
+	local v5 = M.read_boolean(fields.is_direct)
+	if v5 == nil and M.is_something(fields.is_direct) then return nil end
+	local v6 = M.read_text(fields.name)
+	if v6 == nil and M.is_something(fields.name) then return nil end
+	local v7 = M.read_Map_of_any(fields.power_level_content_override)
+	if v7 == nil and M.is_something(fields.power_level_content_override) then return nil end
+	local v8 = M.read_text(fields.preset)
+	if v8 == nil and M.is_something(fields.preset) then return nil end
+	local v9 = M.read_text(fields.room_alias_name)
+	if v9 == nil and M.is_something(fields.room_alias_name) then return nil end
+	local v10 = M.read_text(fields.room_version)
+	if v10 == nil and M.is_something(fields.room_version) then return nil end
+	local v11 = M.read_text(fields.topic)
+	if v11 == nil and M.is_something(fields.topic) then return nil end
+	local v12 = M.read_text(fields.visibility)
+	if v12 == nil and M.is_something(fields.visibility) then return nil end
+	return { creation_content = v1, initial_state = v2, invite = v3, invite_3pid = v4, is_direct = v5, name = v6, power_level_content_override = v7, preset = v8, room_alias_name = v9, room_version = v10, topic = v11, visibility = v12 }
+end
+--: is_function(M.read_CreateRoom_body, { Optional(Json) }, { Optional(CreateRoom_body) })
+
+function M.write_CreateRoom_gives(value)
+	--: is(value, CreateRoom_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.room_id = M.write_text(value.room_id)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_CreateRoom_gives, { CreateRoom_gives }, { Json })
+function M.read_CreateRoom_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.room_id)
+	if v1 == nil then return nil end
+	return { room_id = v1 }
+end
+--: is_function(M.read_CreateRoom_gives, { Optional(Json) }, { Optional(CreateRoom_gives) })
+
+function M.write_Map_of_text(value)
+	--: is(value, Map(String, String))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_text(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_text, { Map(String, String) }, { Json })
+function M.read_Map_of_text(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, String))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_text(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_text, { Optional(Json) }, { Optional(Map(String, String)) })
+
+function M.write_Map_of_Map_of_text(value)
+	--: is(value, Map(String, Map(String, String)))
+	local fields = {}
+	--: is(fields, schema.Fields)
+	for name, one in pairs(value) do fields[name] = M.write_Map_of_text(one) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Map_of_Map_of_text, { Map(String, Map(String, String)) }, { Json })
+function M.read_Map_of_Map_of_text(value)
+	--: is(value, Optional(Json))
+	local fields, own = schema.fields(value), {}
+	--: is(own, Map(String, Map(String, String)))
+	if not fields then return nil end
+	for name, each in pairs(fields) do
+		local one = M.read_Map_of_text(each)
+		if one == nil then return nil end
+		own[name] = one
+	end
+	return own
+end
+--: is_function(M.read_Map_of_Map_of_text, { Optional(Json) }, { Optional(Map(String, Map(String, String))) })
+
+function M.write_JoinRoom_body_third_party_signed(value)
+	--: is(value, JoinRoom_body_third_party_signed)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.mxid = M.write_text(value.mxid)
+	fields.sender = M.write_text(value.sender)
+	fields.signatures = M.write_Map_of_Map_of_text(value.signatures)
+	fields.token = M.write_text(value.token)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_JoinRoom_body_third_party_signed, { JoinRoom_body_third_party_signed }, { Json })
+function M.read_JoinRoom_body_third_party_signed(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.mxid)
+	if v1 == nil then return nil end
+	local v2 = M.read_text(fields.sender)
+	if v2 == nil then return nil end
+	local v3 = M.read_Map_of_Map_of_text(fields.signatures)
+	if v3 == nil then return nil end
+	local v4 = M.read_text(fields.token)
+	if v4 == nil then return nil end
+	return { mxid = v1, sender = v2, signatures = v3, token = v4 }
+end
+--: is_function(M.read_JoinRoom_body_third_party_signed, { Optional(Json) }, { Optional(JoinRoom_body_third_party_signed) })
+
+function M.write_JoinRoom_body(value)
+	--: is(value, JoinRoom_body)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.reason
+	if v1 ~= nil then fields.reason = M.write_text(v1) end
+	local v2 = value.third_party_signed
+	if v2 ~= nil then fields.third_party_signed = M.write_JoinRoom_body_third_party_signed(v2) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_JoinRoom_body, { JoinRoom_body }, { Json })
+function M.read_JoinRoom_body(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.reason)
+	if v1 == nil and M.is_something(fields.reason) then return nil end
+	local v2 = M.read_JoinRoom_body_third_party_signed(fields.third_party_signed)
+	if v2 == nil and M.is_something(fields.third_party_signed) then return nil end
+	return { reason = v1, third_party_signed = v2 }
+end
+--: is_function(M.read_JoinRoom_body, { Optional(Json) }, { Optional(JoinRoom_body) })
+
+function M.write_JoinRoom_gives(value)
+	--: is(value, JoinRoom_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	fields.room_id = M.write_text(value.room_id)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_JoinRoom_gives, { JoinRoom_gives }, { Json })
+function M.read_JoinRoom_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.room_id)
+	if v1 == nil then return nil end
+	return { room_id = v1 }
+end
+--: is_function(M.read_JoinRoom_gives, { Optional(Json) }, { Optional(JoinRoom_gives) })
+
+function M.write_Register_body_auth(value)
+	--: is(value, Register_body_auth)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.session
+	if v1 ~= nil then fields.session = M.write_text(v1) end
+	local v2 = value.type
+	if v2 ~= nil then fields.type = M.write_text(v2) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Register_body_auth, { Register_body_auth }, { Json })
+function M.read_Register_body_auth(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.session)
+	if v1 == nil and M.is_something(fields.session) then return nil end
+	local v2 = M.read_text(fields.type)
+	if v2 == nil and M.is_something(fields.type) then return nil end
+	return { session = v1, type = v2 }
+end
+--: is_function(M.read_Register_body_auth, { Optional(Json) }, { Optional(Register_body_auth) })
+
+function M.write_Register_body(value)
+	--: is(value, Register_body)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.auth
+	if v1 ~= nil then fields.auth = M.write_Register_body_auth(v1) end
+	local v2 = value.device_id
+	if v2 ~= nil then fields.device_id = M.write_text(v2) end
+	local v3 = value.inhibit_login
+	if v3 ~= nil then fields.inhibit_login = M.write_boolean(v3) end
+	local v4 = value.initial_device_display_name
+	if v4 ~= nil then fields.initial_device_display_name = M.write_text(v4) end
+	local v5 = value.password
+	if v5 ~= nil then fields.password = M.write_text(v5) end
+	local v6 = value.refresh_token
+	if v6 ~= nil then fields.refresh_token = M.write_boolean(v6) end
+	local v7 = value.username
+	if v7 ~= nil then fields.username = M.write_text(v7) end
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Register_body, { Register_body }, { Json })
+function M.read_Register_body(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_Register_body_auth(fields.auth)
+	if v1 == nil and M.is_something(fields.auth) then return nil end
+	local v2 = M.read_text(fields.device_id)
+	if v2 == nil and M.is_something(fields.device_id) then return nil end
+	local v3 = M.read_boolean(fields.inhibit_login)
+	if v3 == nil and M.is_something(fields.inhibit_login) then return nil end
+	local v4 = M.read_text(fields.initial_device_display_name)
+	if v4 == nil and M.is_something(fields.initial_device_display_name) then return nil end
+	local v5 = M.read_text(fields.password)
+	if v5 == nil and M.is_something(fields.password) then return nil end
+	local v6 = M.read_boolean(fields.refresh_token)
+	if v6 == nil and M.is_something(fields.refresh_token) then return nil end
+	local v7 = M.read_text(fields.username)
+	if v7 == nil and M.is_something(fields.username) then return nil end
+	return { auth = v1, device_id = v2, inhibit_login = v3, initial_device_display_name = v4, password = v5, refresh_token = v6, username = v7 }
+end
+--: is_function(M.read_Register_body, { Optional(Json) }, { Optional(Register_body) })
+
+function M.write_Register_gives(value)
+	--: is(value, Register_gives)
+	local fields = {}
+	--: is(fields, schema.Fields)
+	local v1 = value.access_token
+	if v1 ~= nil then fields.access_token = M.write_text(v1) end
+	local v2 = value.device_id
+	if v2 ~= nil then fields.device_id = M.write_text(v2) end
+	local v3 = value.expires_in_ms
+	if v3 ~= nil then fields.expires_in_ms = M.write_number(v3) end
+	local v4 = value.home_server
+	if v4 ~= nil then fields.home_server = M.write_text(v4) end
+	local v5 = value.refresh_token
+	if v5 ~= nil then fields.refresh_token = M.write_text(v5) end
+	fields.user_id = M.write_text(value.user_id)
+	return { is = "object", fields = fields }
+end
+--: is_function(M.write_Register_gives, { Register_gives }, { Json })
+function M.read_Register_gives(value)
+	--: is(value, Optional(Json))
+	local fields = schema.fields(value)
+	if not fields then return nil end
+	local v1 = M.read_text(fields.access_token)
+	if v1 == nil and M.is_something(fields.access_token) then return nil end
+	local v2 = M.read_text(fields.device_id)
+	if v2 == nil and M.is_something(fields.device_id) then return nil end
+	local v3 = M.read_number(fields.expires_in_ms)
+	if v3 == nil and M.is_something(fields.expires_in_ms) then return nil end
+	local v4 = M.read_text(fields.home_server)
+	if v4 == nil and M.is_something(fields.home_server) then return nil end
+	local v5 = M.read_text(fields.refresh_token)
+	if v5 == nil and M.is_something(fields.refresh_token) then return nil end
+	local v6 = M.read_text(fields.user_id)
+	if v6 == nil then return nil end
+	return { access_token = v1, device_id = v2, expires_in_ms = v3, home_server = v4, refresh_token = v5, user_id = v6 }
+end
+--: is_function(M.read_Register_gives, { Optional(Json) }, { Optional(Register_gives) })
 
 function M.write_GetOneRoomEvent_gives_unsigned(value)
 	--: is(value, GetOneRoomEvent_gives_unsigned)
@@ -1038,28 +1598,6 @@ function M.read_Sync_gives_rooms_join_value_state(value)
 end
 --: is_function(M.read_Sync_gives_rooms_join_value_state, { Optional(Json) }, { Optional(Sync_gives_rooms_join_value_state) })
 
-function M.write_List_of_text(value)
-	--: is(value, List(String))
-	local items = {}
-	--: is(items, List(Json))
-	for i, one in ipairs(value) do items[i] = M.write_text(one) end
-	return { is = "list", items = items }
-end
---: is_function(M.write_List_of_text, { List(String) }, { Json })
-function M.read_List_of_text(value)
-	--: is(value, Optional(Json))
-	local items, own = schema.items(value), {}
-	--: is(own, List(String))
-	if not items then return nil end
-	for i, each in ipairs(items) do
-		local one = M.read_text(each)
-		if one == nil then return nil end
-		own[i] = one
-	end
-	return own
-end
---: is_function(M.read_List_of_text, { Optional(Json) }, { Optional(List(String)) })
-
 function M.write_Sync_gives_rooms_join_value_summary(value)
 	--: is(value, Sync_gives_rooms_join_value_summary)
 	local fields = {}
@@ -1903,6 +2441,79 @@ function M.getContentAuthed(connection, arguments, done, hearing)
 	end })
 end
 --: is_function(M.getContentAuthed, { services.Connection, GetContentAuthed_takes, Function({ Optional(String), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.getRelatingEventsWithRelType(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, GetRelatingEventsWithRelType_takes)
+	--: is(done, Function({ Optional(GetRelatingEventsWithRelType_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.roomId = M.write_text(arguments.roomId)
+	own.eventId = M.write_text(arguments.eventId)
+	own.relType = M.write_text(arguments.relType)
+	local v4 = arguments.from
+	if v4 ~= nil then own.from = M.write_text(v4) end
+	local v5 = arguments.to
+	if v5 ~= nil then own.to = M.write_text(v5) end
+	local v6 = arguments.limit
+	if v6 ~= nil then own.limit = M.write_number(v6) end
+	local v7 = arguments.dir
+	if v7 ~= nil then own.dir = M.write_text(v7) end
+	local v8 = arguments.recurse
+	if v8 ~= nil then own.recurse = M.write_boolean(v8) end
+	return connection.call("getRelatingEventsWithRelType", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_GetRelatingEventsWithRelType_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.getRelatingEventsWithRelType, { services.Connection, GetRelatingEventsWithRelType_takes, Function({ Optional(GetRelatingEventsWithRelType_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.createRoom(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, CreateRoom_takes)
+	--: is(done, Function({ Optional(CreateRoom_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.body = M.write_CreateRoom_body(arguments.body)
+	return connection.call("createRoom", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_CreateRoom_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.createRoom, { services.Connection, CreateRoom_takes, Function({ Optional(CreateRoom_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.joinRoom(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, JoinRoom_takes)
+	--: is(done, Function({ Optional(JoinRoom_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	own.roomIdOrAlias = M.write_text(arguments.roomIdOrAlias)
+	local v2 = arguments.server_name
+	if v2 ~= nil then own.server_name = M.write_List_of_text(v2) end
+	own.body = M.write_JoinRoom_body(arguments.body)
+	return connection.call("joinRoom", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_JoinRoom_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.joinRoom, { services.Connection, JoinRoom_takes, Function({ Optional(JoinRoom_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
+
+function M.register(connection, arguments, done, hearing)
+	--: is(connection, services.Connection)
+	--: is(arguments, Register_takes)
+	--: is(done, Function({ Optional(Register_gives), services.Outcome }, {}))
+	--: is(hearing, Optional(Hearing))
+	local own = {}
+	--: is(own, services.Arguments)
+	local v1 = arguments.kind
+	if v1 ~= nil then own.kind = M.write_text(v1) end
+	own.body = M.write_Register_body(arguments.body)
+	return connection.call("register", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
+		if outcome.is == "answer" then done(M.read_Register_gives(outcome.value), outcome) else done(nil, outcome) end
+	end })
+end
+--: is_function(M.register, { services.Connection, Register_takes, Function({ Optional(Register_gives), services.Outcome }, {}), Optional(Hearing) }, { services.Call })
 
 function M.getOneRoomEvent(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)

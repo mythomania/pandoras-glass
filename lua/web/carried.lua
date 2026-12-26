@@ -16,7 +16,7 @@
 --     ask(asked, hear) -> a Running; only in the page. Asked: given: JSON, or nil; version: of the answer's type, or "" for what can't change
 --     follow(at, name, hear) -> a Running; only in the page. nil: it can't follow anything yet
 --   Entry: at: its address; type: as it was added; text: the whole thing as JSON; calls: what can be called there; holds: what is in the text
---   Callable: does: as the interface marks it. destroys: that it's marked Destructive, too. lasts: that it's Lasting. follow(way, hear): for one that is followed; call only says so then. call(given, way, hear): way: that of what it tells
+--   Callable: one: what else can be called there, for what tells a list: given a key it tells that one of these, so that nobody has to go through all. does: as the interface marks it. destroys: that it's marked Destructive, too. lasts: that it's Lasting. follow(way, hear): for one that is followed; call only says so then. call(given, way, hear): way: that of what it tells
 --   Told, Heard: a Result whose value is JSON. "bytes": it's done, with these. holds: what is in it, by what results.Content and Password mark
 --   Followed: what a Follower hears, whose value is JSON
 --   M.holds() -> what was written since M.begin()
@@ -36,7 +36,7 @@ local M = {}
 --: Started = { is = "started", can_have_missed_some = Boolean }
 --: Interrupted = { is = "interrupted", why = String }
 --: Followed = OneOf(HeardOne, Started, Interrupted)
---: Callable = { does = Does, destroys = Optional(Boolean), lasts = Optional(Boolean), call = Function({ Optional(Json), String, Function({ Told }, {}) }, { results.Running }), follow = Optional(Function({ String, Function({ Followed }, {}) }, { results.Running })) }
+--: Callable = { does = Does, one = Optional(String), destroys = Optional(Boolean), lasts = Optional(Boolean), call = Function({ Optional(Json), String, Function({ Told }, {}) }, { results.Running }), follow = Optional(Function({ String, Function({ Followed }, {}) }, { results.Running })) }
 --: Entry = { at = String, type = String, text = String, holds = Holds, calls = Map(String, Callable) }
 --: Asked = { at = String, name = String, does = Does, given = Optional(String), version = String }
 --: HeardDone = { is = "done", value = Json }

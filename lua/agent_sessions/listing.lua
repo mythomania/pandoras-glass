@@ -1,6 +1,7 @@
 -- Lists of saved sessions, which are files.
 --
 --   listing.newest_first(folder, pattern, deepest, told): all files whose name fits the Lua pattern, in this folder and in those in it, down to `deepest` levels, the last changed first. An inner folder that can't be listed is a loss
+--   listing.find_one(folder, name, deepest, told): the file with this name in one of these folders, or nil. It looks into each folder, but not at what else is in it
 --   listing.parts(all, count, make, told): these as results.Part: make(one, told) for each, `count` at once. It tells no item for one that doesn't belong in this list. One that fails is a loss.
 --     lost: what was lost before, which the first part tells
 local folders = require("folders.folder")
@@ -52,6 +53,38 @@ function M.newest_first(folder, pattern, deepest, told)
 	return steps.running
 end
 --: is_function(M.newest_first, { folders.Folder, String, Number, results.Told(results.WithLosses(List(Found))) }, { results.Running })
+
+function M.find_one(folder, name, deepest, told)
+	--: is(folder, folders.Folder)
+	--: is(name, String)
+	--: is(deepest, Number)
+	--: is(told, results.Told(Optional(Found)))
+	local steps, left = results.steps(), { { folder = folder, depth = 0 } }
+	--: is(left, List({ folder = folders.Folder, depth = Number }))
+	local function next_one()
+		local at = table.remove(left)
+		if not at then return told(results.done(nil)) end
+		steps.now(at.folder.find_one(name, function(found)
+			if found.is ~= "done" then return told(found) end
+			local one = found.value
+			if one and one.is == "file" then
+				local own = { source = { folder = at.folder, name = name }, changed_at_unix_seconds = one.file.changed_at_unix_seconds or 0 } --: is(own, Found)
+				return told(results.done(own))
+			end
+			if at.depth == deepest then return next_one() end
+			steps.now(results.list_all(at.folder.list, function(listed)
+				--: is(listed, results.Result(List(folders.Entry)))
+				if listed.is ~= "done" then return told(listed) end
+				for _, inner in ipairs(listed.value) do if inner.is == "folder" then left[#left + 1] = { folder = inner, depth = at.depth + 1 } else continue end end
+				next_one()
+			end))
+		end))
+	end
+	--: is_function(next_one, {}, {})
+	next_one()
+	return steps.running
+end
+--: is_function(M.find_one, { folders.Folder, String, Number, results.Told(Optional(Found)) }, { results.Running })
 
 function M.parts(all, count, lost, make, told)
 	--: is(all, List(Found))

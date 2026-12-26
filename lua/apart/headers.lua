@@ -355,13 +355,13 @@ return function(outside)
 		-- Where free is: texts that a library makes are mostly ended by it.
 		entry.headers[#entry.headers + 1] = "stdlib.h"
 		for _, directory in ipairs(outside.directories) do entry.directories[#entry.directories + 1] = directory:gsub("/?$", "/") end
-		for _, directory in ipairs({ "libc/ARCH/", "libc/", "linux/ARCH/", "linux/" }) do entry.directories[#entry.directories + 1] = c .. directory end
+		for _, directory in ipairs({ "LIBC/", "linux/ARCH/", "linux/" }) do entry.directories[#entry.directories + 1] = c .. directory end
 		for _, define in ipairs(texts(more.defines)) do
 			local key, value = define:match("^([^=]+)=?(.*)$")
 			entry.defines[key] = value
 		end
 		local trouble
-		bound, trouble = make_library(entry, outside.read, settings.architecture)
+		bound, trouble = make_library(entry, outside.read, "linux-" .. settings.architecture)
 		if not bound then fail("missing", trouble.file .. ": " .. trouble.message) end
 		-- LuaJIT loads it once more, and gets the same one.
 		local C = ffi_.C

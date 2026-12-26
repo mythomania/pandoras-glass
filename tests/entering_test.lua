@@ -18,7 +18,7 @@ local function check(kind, name)
 	if not browser then support.skip(("there is no %s in PATH (%s says where it is)"):format(kind, kind:upper())) end
 	local log, directory = {}, support.directory()
 	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
-		root = support.root, app_id = "org.example.Test", shm_name = "test", log = function(message) log[#log + 1] = message end })
+		root = support.root, app_id = "org.example.Test", log = function(message) log[#log + 1] = message end })
 	local handing
 	local function has(name) return (pcall(directory.read, name)) end
 	local ok, why = pcall(function()

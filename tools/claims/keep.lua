@@ -8,9 +8,9 @@
 --   bin/luajit tools/claims/keep.lua compare       only says whether they would be the same
 --   bin/luajit tools/claims/keep.lua why <library> <function>...       says what is missing to call these
 --
--- For a library of one's own: returns make and make_types. make(root, modules, core, entry, architecture, path, read) ->
+-- For a library of one's own: returns make and make_types. make(root, modules, core, entry, platform, path, read) ->
 -- the text to keep, a Shape. core: of lua/bind; path: of the library's file, or nil for the C library
--- make_types(entry, shapes) -> the file of types. shapes: one for each architecture
+-- make_types(entry, shapes) -> the file of types. shapes: one for each platform
 --   A Shape has what the types are made from: signatures and texts are derive.lua's, constants: { [name] = value }
 local function sorted(map)
 	local keys = {}
@@ -21,16 +21,16 @@ local function sorted(map)
 	return keys
 end
 
-local function make(root, modules, core, entry, architecture, path, read)
+local function make(root, modules, core, entry, platform, path, read)
 	local wrappers = modules.require("bind.wrappers")
 	local inputs = {}
 	local library, trouble = modules.require("bind.library")(entry, function(name)
 		inputs[name] = true
 		return read(name)
-	end, architecture)
+	end, platform)
 	assert(library, trouble and trouble.file .. ": " .. trouble.message)
 	for _, name in ipairs({ "cells", "checks", "claims", "comments", "core", "declarations", "derive", "deriving", "expressions", "fields", "ids", "integers", "kept",
-		"library", "passing", "plan", "preprocess", "raw", "records", "tokens", "wrappers" }) do
+		"library", "passing", "plan", "platforms", "preprocess", "raw", "raw_linux", "raw_windows", "records", "tokens", "wrappers" }) do
 		inputs[root .. "lua/bind/" .. name .. ".lua"] = true
 	end
 	inputs[root .. "tools/claims/keep.lua"] = true
@@ -39,14 +39,14 @@ local function make(root, modules, core, entry, architecture, path, read)
 		lines[#lines + 1] = table.concat({ ... })
 	end
 	add("version ", entry.version)
-	add("entry ", modules.require("bind.kept").describe(entry, architecture))
+	add("entry ", modules.require("bind.kept").describe(entry, platform))
 	local file = ""
 	if path then
 		local opened = assert(core.open(path, entry.name), path)
 		file = opened.digest
 		-- What is kept isn't asked for its version any more, so that has to be right here. The library can be for another
-		-- architecture, so it isn't run: what it would say has to be in it.
-		local known = (entry.builds[architecture] or {})[file]
+		-- platform, so it isn't run: what it would say has to be in it.
+		local known = (entry.builds[platform] or {})[file]
 		local teller = library:teller()
 		local says = teller and teller.before .. (entry.version:match(" (.*)$") or "") .. "\0"
 		if known ~= entry.version and not (says and opened.bytes():find(says, 1, true)) then
@@ -54,7 +54,7 @@ local function make(root, modules, core, entry, architecture, path, read)
 		end
 		opened.close()
 	else
-		for build, version in pairs(entry.builds[architecture]) do
+		for build, version in pairs(entry.builds[platform]) do
 			assert(version == entry.version)
 			file = build
 		end
@@ -164,7 +164,7 @@ local function make(root, modules, core, entry, architecture, path, read)
 	return table.concat(lines, "\n") .. "\n\n" .. table.concat(body) .. "\n" .. table.concat(constants, "\n") .. "\n", shape
 end
 
--- What is the same everywhere, so that a program that fits these types fits on each architecture.
+-- What is the same everywhere, so that a program that fits these types fits on each platform.
 local function make_types(entry, shapes)
 	local first = shapes[1]
 	local function everywhere(part, name, is_same)
@@ -243,7 +243,7 @@ local core = modules.require("bind.core")({ ffi = require("ffi"), uncompiled = j
 	require = modules.require })
 local libraries = modules.require("bind.libraries")(ROOT .. "/")
 if arg[1] == "why" then
-	local library, trouble = modules.require("bind.library")(assert(libraries[arg[2]], "no such library"), read, "x86_64")
+	local library, trouble = modules.require("bind.library")(assert(libraries[arg[2]], "no such library"), read, (libraries[arg[2]].platforms or { "linux-x86_64" })[1])
 	assert(library, trouble and trouble.file .. ": " .. trouble.message)
 	local names = { unpack(arg, 3) }
 	for _, problem in ipairs(library:problems(library:derive(names), "", {})) do
@@ -267,11 +267,11 @@ local function put(target, text)
 end
 for name, entry in pairs(libraries) do
 	local shapes = {}
-	for _, architecture in ipairs({ "x86_64", "aarch64" }) do
-		local path = name ~= "libc" and ROOT .. "/native/linux-" .. architecture .. "/lib" .. name .. ".so" or nil
-		local text, shape = make(ROOT .. "/", modules, core, entry, architecture, path, read)
+	for _, platform in ipairs(entry.platforms or { "linux-x86_64", "linux-aarch64" }) do
+		local path = name ~= "libc" and name ~= "windows" and ROOT .. "/native/" .. platform .. "/" .. (platform:find("^windows") and name .. ".dll" or "lib" .. name .. ".so") or nil
+		local text, shape = make(ROOT .. "/", modules, core, entry, platform, path, read)
 		shapes[#shapes + 1] = shape
-		put((entry.kept:gsub("ARCH", architecture)), text)
+		put((entry.kept:gsub("PLATFORM", platform)), text)
 	end
 	put(ROOT .. "/lua/c/" .. name .. ".lua", make_types(entry, shapes))
 end

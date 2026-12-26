@@ -26,8 +26,8 @@
 --   comp.now: the clock (ms), moved on by waits that time out
 --   comp.waiting: called when the window waits with nothing to read; it may
 --     return true to have served another connection meanwhile
-local window = require("window.window")
-local wire = require("window.wire")
+local window = require("wayland.window")
+local wire = require("wayland.wire")
 local support = ...
 
 local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_i32, wire.read_string
@@ -304,7 +304,7 @@ function Compositor:open(opts)
 	opts = opts or {}
 	self.logical = { opts.width or 100, opts.height or 80 }
 	return assert(window.open({
-		socket = socket(self), memory = support.memory, now_ms = function() return self.now end,
+		app_id = "org.example.Test", socket = socket(self), memory = support.memory, now_ms = function() return self.now end,
 		log = function(message) error(message) end,
 		descriptors = {
 			shared_memory = function(_, size)
@@ -319,7 +319,7 @@ function Compositor:open(opts)
 			close = function() end,
 		},
 		read_keymap = opts.read_keymap, cursor_image = opts.cursor_image or function() end, input_method = opts.input_method,
-	}, { title = "Test", app_id = "org.example.Test", shm_name = "test", width = opts.width or 100,
+	}, { title = "Test", width = opts.width or 100,
 		height = opts.height or 80, min_width = 50, min_height = 40, touch = opts.touch }))
 end
 

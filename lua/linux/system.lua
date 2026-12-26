@@ -10,7 +10,6 @@
 --     getenv(name) -> an environment variable, or nil
 --     root: the directory that holds native/ and data/
 --     app_id: the program's id, for the compositor, input methods and the sound server
---     shm_name: names the windows' shared memory in /proc/<pid>/fd
 --     font_cache: a file to keep what is known of the system's fonts in, or
 --       nil for none: each start then reads them all when it first needs them
 --     log(message): told of what goes wrong without stopping anything
@@ -28,6 +27,8 @@
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (linux.stores)
+--     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
+--       to be the user's alone, and belongs into their cache. For what is on an encrypted or removable disk, or needs a password, there is none unless the user wants it (linux.indexes)
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
@@ -57,7 +58,7 @@ local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
 local connections = require("linux.connections")
 local c_tls = require("c.tls")
-local cursor_theme = require("window.cursor_theme")
+local cursor_theme = require("wayland.cursor_theme")
 local dbus = require("input.dbus")
 local dbus_connection = require("dbus.connection")
 local dbus_notes = require("dbus.notes")
@@ -94,19 +95,21 @@ local png = require("draw.png")
 local processes = require("linux.processes")
 local servers = require("web.server")
 local sockets = require("linux.sockets")
+local indexes = require("linux.indexes")
 local stores = require("linux.stores")
 local thumbnails = require("linux.thumbnails")
 local sound = require("sound.output")
 local system_fonts = require("text.system_fonts")
 local places = require("window.places")
-local window = require("window.window")
+local tagged = require("wayland.tagged")
+local window = require("wayland.window")
 
 -- Bytes of glyph images kept: several screens of text at high density.
 local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, shm_name = String, font_cache = Optional(String), log = Function({ String }, {}) }
+--: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, font_cache = Optional(String), log = Function({ String }, {}) }
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(files.File, font_file.File)
 --: extends(connections.Connection, servers.Connection)
@@ -270,11 +273,26 @@ return function(opts)
 	end
 	--: is_function(connect_compositor, {}, { Optional(sockets.Socket), Optional(String) })
 
+	-- Whether GNOME's extension for that runs.
+	local function pins_by_tags()
+		local bus, is_there, is_answered = session_bus(), false, false
+		if not bus then return false end
+		local asked = { dbus_value.text(tagged.BUS_NAME) } --: is(asked, List(dbus_value.Value))
+		bus:call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "s", asked, function(reply)
+			--: is(reply, dbus.Reply)
+			is_answered, is_there = true, reply.ok and dbus_value.as_flag(reply.body[1]) == true
+		end)
+		bus:pump_until(function() return is_answered end, BUS_MS)
+		bus:close()
+		return is_there
+	end
+	--: is_function(pins_by_tags, {}, { Boolean })
+
 	local function problem_with_window(where)
 		--: is(where, places.Where)
 		local connection, err = connect_compositor()
 		if not connection then return err or "no Wayland compositor" end
-		return window.problem_with(connection, descriptor.close, where)
+		return window.problem_with(connection, descriptor.close, pins_by_tags, where)
 	end
 	--: is_function(problem_with_window, { places.Where }, { Optional(String) })
 
@@ -289,7 +307,7 @@ return function(opts)
 			getenv = variables("XCOMPOSEFILE XLOCALEDIR XDG_DATA_DIRS XDG_CONFIG_HOME HOME"),
 			decompress = function(data) return (unpacker.decompress(data)) end, copy = opts.root .. "/data/x11-locale" })
 		return window.open({
-			socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
+			app_id = opts.app_id, reads_tags = pins_by_tags, socket = connection, descriptors = descriptor, memory = memory, now_ms = process.now_ms, log = log,
 			read_keymap = function(text)
 				return keyboard.from_text(text, function()
 					local t, why = compose.load()
@@ -310,7 +328,7 @@ return function(opts)
 				}, callbacks)
 			end,
 		}, { title = o.title, width = o.width, height = o.height, min_width = o.min_width, min_height = o.min_height,
-			touch = o.touch, bare = o.bare, floats = o.floats, app_id = opts.app_id, shm_name = opts.shm_name }, where)
+			touch = o.touch, bare = o.bare, floats = o.floats }, where)
 	end
 
 	local listen = listeners(opts.c, memory, socket, log)
@@ -327,6 +345,7 @@ return function(opts)
 	local open_store = rows and stores({ c = opts.c, memory = memory, library = rows, architecture = opts.architecture, root = opts.root, socket = socket, files = file,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
+	local index = indexes({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log })
 
 	return {
 		now_ms = process.now_ms,
@@ -338,6 +357,7 @@ return function(opts)
 		problem_with_window = problem_with_window,
 		replace_file = file.replace_file,
 		open_store = open_store,
+		open_index = index.open,
 		sound = output,
 		open_film = films({ files = file, memory = memory, root = opts.root, socket = socket, start = start, now_ms = process.now_ms }),
 		open_picture = picture.open,

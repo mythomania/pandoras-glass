@@ -127,8 +127,8 @@ local function go(self, at, steps, told)
 	local way, mark = at:match("^([^#]*)#?(.*)$")
 	if not way then return told(results.failed(GONE)) end
 	-- How many parts of what a function gives were asked for on this way.
-	local parts = {}
-	--: is(parts, Map(String, Number))
+	local parts, asked = {}, {}
+	--: is(parts, Map(String, Number)); is(asked, Set(String))
 	local function on()
 		if steps.is_stopped() then return told({ is = "stopped" }) end
 		local given = look(self, way)
@@ -164,6 +164,18 @@ local function go(self, at, steps, told)
 			call, with = more and more.entry.calls.list_more or nil, ""
 		end
 		if not call or call.does ~= "reads" then return told(results.failed(GONE)) end
+		-- One of a list by its key.
+		local key = call.one and way:sub(#step + 2):match("^[^/]+")
+		local one = key and near.entry.calls[call.one or ""]
+		if key and one then
+			local its = step .. "/" .. key
+			if asked[its] then return told(results.failed(GONE)) end
+			asked[its] = true
+			return steps.now(one.call(http.decoded(key), its, function(result)
+				if result.is == "done" or result.is == "bytes" then return on() end
+				told(result)
+			end))
+		end
 		parts[step] = count + 1
 		local value = nil
 		--: is(value, Optional(Json))
