@@ -27,19 +27,21 @@ Chromium, NVK and NVIDIA's developer, I read excerpts that a search gave, not th
 
 ### How a picture is enlarged and shrunk
 
-From the user: "interpolation should be relatively cheap right? what about changing default/current interpolation mode". Today `paint.lua` always enlarges between four pixels and shrinks by the mean of the area.
+From the user: "interpolation should be relatively cheap right? what about changing default/current interpolation mode". Built, in `draw/scaling.lua` (the ways) and `draw/scaled.lua` (who does it). Without a word about it, a picture is enlarged between four pixels and shrunk by the mean of the area.
 
 **Whoever makes the list says it, for each picture,** and leaves it out for what is done today. Which one is the default, and for what, is up to the program.
 
 ```lua
--- draw/scaling.lua
+-- draw/scaling.lua: nearest, linear, bicubic, lanczos
 --: Kernel = { reach = Number, weight = Function({ Number, Number }, { Number }) }
---   weight: of a pixel, by how far it is from the place that is asked for, in pixels, and by how large it's shown. reach: beyond
---     this it's 0
+--   weight: of a pixel, by how far it is from the place that is asked for, and by how many of its pixels go into one of the screen's. reach: beyond this it's 0
 --: Scaling = { larger = Kernel, smaller = Kernel, moving = Optional(Scaling), finer = Number }
 --   moving: what stands in while its size or angle changes, or nil for the same. finer: how many steps larger than needed to shrink from
 { kind = "picture", image = image, x = 0, y = 0, w = 300, h = 200, scaling = scalings.lanczos }
+{ kind = "steps", of = steps, number = 0, x = 0, y = 0, w = 4000, h = 3000, scaling = scalings.lanczos }  -- tiles (media.md)
 ```
+
+A picture that is tiled or cut in nine doesn't take one. One that isn't there in steps gets them when it's drawn: halves of halves, which stay.
 
 A new one is a new record with two functions, and nothing else changes. Both painters turn `weight` into a table of numbers, and the card only sees that. So one shader does all of them, and nobody's code runs on the card. CSS's `pixelated`, nearest with edges that stay even at any size, can be added like this too.
 Shrinking stretches the kernel by as much as the picture gets smaller. If the weights can be negative, the result is cut to what a color can be.
@@ -52,15 +54,14 @@ Shrinking stretches the kernel by as much as the picture gets smaller. If the we
 | Lanczos | 3 | 36 | bilinear | one step larger than that |
 
 - **Which steps are right for what:** a step (`media.md`) is already a mean. For the mean of an area that's right, as a mean of means is nearly the same. Bicubic and Lanczos are chosen for fine detail, and the mean has weakened that:
-  the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `finer` is 1 for them, and at most 16 pixels are read from memory for each one shown. Nearest is meant for enlarging. Shrunk, it picks a
+  the finest that can be shown by up to 36% from the next larger step, by 3 to 10% from the one after it. (Calculated: sin(x)/x.) So `finer` is 1 for them. Up to 24 pixels go into one in each direction then, and the card reads all 576 for each pixel, once at rest. *If that's too much for a small card,* it has to be done across and down in two passes, as the processor does it. Nearest is meant for enlarging. Shrunk, it picks a
   pixel of the step, not of the original, as that would need all of a huge picture.
 - **While it's zoomed or turned,** the scaling itself says what stands in, and the map of a `movable` says that it is. So neither the program nor the painter needs a rule. [CSS](https://drafts.csswg.org/css-images-3/#the-image-rendering) names the same as something that browsers may do.
-- **While it's only moved, nothing stands in.** The card calculates what is in sight for each frame. On the processor, a picture moves by whole pixels, so what is finished stays right, and only the strip that comes in is
-  calculated. Kept are the pixels in sight and a small margin, however large the picture is, and zooming throws them away. `movable` needs nothing new for this: whether a map only moves can be seen from its first four numbers. It isn't urgent (the user: "for now probably fine"), and
-  isn't built first.
-- **At rest, the dear ones don't hold up typing.** On the card, 36 reads are for once and not for each frame. On the processor, the cheaper one is drawn at once. The dear one is made in pieces of a few ms
-  between other things, first across, then down, and is kept, as smaller pictures are today. Then the rectangle is drawn again. If the picture changes or is zoomed before that, it's given up.
-- **The edges of tiles:** the painter puts them together. It takes up to 3 pixels from the neighbors of the same step, and up to 12 for shrinking. If a neighbor isn't there yet, the last pixel is repeated, and it's drawn again when the neighbor comes. Whole pictures repeat
+- **While it's only moved, nothing stands in on the card.** It calculates what is in sight for each frame, and `movable.is_bending` says whether it's more than moved. On the processor it's as while zooming, for now: the pixels are calculated for each frame, and the cheaper way stands in for a dear one.
+  At rest it keeps squares of 128 pixels, 64 MB of them, so scrolling by whole pixels only needs the new ones.
+- **At rest, the dear ones don't hold up typing.** On the card, 36 reads are for once and not for each frame. On the processor, the cheaper one is drawn at once. The dear one is made a square at a time, for about 4 ms
+  between other things, and once all are there, they're drawn again. If the picture changes or is zoomed before that, the rest is given up. Only windows do that; elsewhere it's made at once.
+- **The edges of tiles:** the painter puts them together. It takes up to 3 pixels from the neighbors of the same step, and up to 12 for shrinking. If a neighbor isn't there yet, the last pixel is repeated, and it's drawn again when the neighbor comes. Each pixel of the screen belongs to one tile, by its middle, so there are no lines between them, at any angle. Whole pictures repeat
   their last pixel, too.
 - **In which light:** in the values as they're stored, for all of them. That's what `paint.lua` does, and what the steps are made with. It isn't quite right when shrinking: fine light and dark lines come out darker than from a
   distance. mpv shrinks in linear light by default, and advises against that for enlarging, where Lanczos leaves halos. [R] Linear light for shrinking would need steps made that way too, so it's a choice for all steps of a picture and not only for the painter.
@@ -807,7 +808,7 @@ What `ui/tree.lua` does for each frame isn't covered by this: it walks through a
 
 **Letters that are being zoomed or turned** are the masks that are there, scaled by the card. They get soft, and sharp again at rest. New masks are also made on the way, when the size has doubled or halved.
 One mask takes 30 to 260 µs in Lua up to 128 pixels high, and up to 740 at 300; that depends little on the size. [T] So 100 different ones take 3 to 26 ms, and a page of Japanese with 800 about 140. That's too long for each
-frame, and short enough at rest. It's spread over several frames, and the soft ones stay until all are there. Turned text at rest is made the same way.
+frame, and short enough at rest. It should be spread over several frames, with the soft ones staying until all are there. That isn't built: the first frame at rest takes that long. Turned text at rest is made anew each time.
 
 **What others do, and why this way:**
 
@@ -823,8 +824,8 @@ frame, and short enough at rest. It's spread over several frames, and the soft o
 ### Who does what
 
 - **Our process** has the lists, fonts and masks, and all that is needed to start over. It decides what is drawn.
-- **The card's process** (`lua/gpu/`, on the second LuaJIT, for glibc) has the driver. There's one for each card in use, for all windows. It gets records, pictures and masks through memory that it can only read, and an order: this picture, these
-  rectangles, these draws. It never hears of keys or texts. On Linux it's locked by `lua/locked`, as the one for films is, but may use the card.
+- **The card's process** (`lua/gpu/`, on the second LuaJIT, for glibc) has the driver. There's one for all windows. It gets records, pictures and masks through shared memory, and an order: this picture, these
+  rectangles, these draws. It never hears of keys or texts. On Linux it's locked by `lua/apart/lock.lua`, as those of libraries are, but may use the card.
 - **Which card:** the one that the compositor names, so that no second one wakes up. A driver that only calculates on the processor is for tests; ours takes its place.
 - **At the start** the processor draws, so nobody waits for a driver (17 to 72 ms [T]). The card takes over when it's ready.
 - **Which painter draws a window at rest** is open: a blinking caret may take less power on the processor. That is measured, and the rule lies in one place.
@@ -887,22 +888,40 @@ What no rule is about: how long drawing takes, and mistakes in the driver.
 
 ### What is built
 
-A list comes out as a picture in memory, with a driver in software. Of the 63 cases of `tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. On no real card yet, and in no window.
+**Windows and popups can be drawn by a driver in software, and nothing has run on a real card yet.** `draws_on` of `linux.system` says who draws: "card", "software" or, as it is without it, the processor. The processor draws until the card's process is ready, and
+takes over again when that ends; then it's started anew, up to five times.
+
+Of the 63 cases of `tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. Pictures in steps, in four ways and at seven sizes and angles, differ by 1, but for nearest when it's turned: there, up to 11 of 97,200 pixels take the neighbor.
+
+A page of text of 720x640 that turns and zooms, with a driver that calculates on two threads of the processor [T]:
+
+| | with the processor | with the card's painter |
+|---|---|---|
+| our process, for each frame | 24.9 ms | 0.5 ms |
+| from frame to frame | 26 ms | 16.4 ms |
+| the first frame at rest | 25 ms | 50 to 100 ms |
+
+A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the processor and 0.4 with the card's painter.
 
 | File | |
 |---|---|
 | `lua/draw/list.lua` | walks through a list, for both painters: what is seen, what is fitted to whole pixels, which mask a letter gets |
 | `lua/draw/painter.lua` | what a painter has to do; `on_processor.lua` and `on_card.lua` do it |
+| `lua/draw/scaled.lua` | which pixels of which tiles make those of the screen, for both; and calculates them for the processor |
+| `lua/linux/card.lua` | our side of the card's process: starts it, sends orders, notices when it's gone |
+| `lua/gpu/start.lua` | that process |
+| `lua/wayland/buffers.lua` | who draws a window's picture, and hands it to the compositor |
 | `lua/gpu/interface.lua` | what a record consists of. The shaders get it from there, and `lua/gpu/spirv.lua` compares the compiled ones with it |
 | `lua/gpu/orders.lua` | what our process tells that of the card, as bytes |
 | `lua/gpu/card.lua` | calls Vulkan |
 
 Simpler than designed above, for now:
 
-- A list is written down anew for each frame, in pixels of the window, and `movable` isn't there yet.
-- Outlines and turned boxes are masks of all that is seen of them, not only of the edge. Each is made anew for each frame.
+- **The finished picture is read back** and given to the compositor through shared memory, as the processor's is. Handing it over as it lies on the card (`zwp_linux_dmabuf_v1`) can be tried without a real card: weston takes it with a driver in software. [T] sway without a screen draws with the processor here.
+- Only what is in a `movable` is written down once. All else is so anew for each frame, as far as it changed. Of two movables in each other only the outer one stays, and one with a `blend` doesn't.
 - A group with round corners is drawn on a picture of its own.
-- Pictures are read between four pixels only. Tiles and the other ways to enlarge and shrink come later.
+- Windows are closed when the compositor ends.
+- Letters on another quarter of a pixel are made by the processor and not found by the card.
 
 ### Windows and macOS
 
