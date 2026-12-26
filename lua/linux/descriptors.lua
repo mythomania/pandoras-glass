@@ -2,8 +2,8 @@
 -- processes see, and text passed to and from other programs through pipes,
 -- without blocking.
 --
---   descriptors(c, memory, watch) -> the functions below; c: the C library
---     (c.libc); memory: bind.memory; watch: linux.sockets' watch, by which
+--   descriptors(c, memory, watch, share) -> the functions below; c: the C library
+--     (c.libc); memory: bind.memory; share: bind.core's, or nil without `map`; watch: linux.sockets' watch, by which
 --     pipes go on while a socket waits.
 local bit = require("bit")
 local libc = require("c.libc")
@@ -14,11 +14,13 @@ local min = math.min
 
 --: local Descriptor = libc.Descriptor
 --: local View = memories.View
+--: Share = Function({ Descriptor, Number }, { Optional(memories.UInt32s), Optional(Function({}, {})) })
 --: Pipe = { read = Descriptor, write = Descriptor }
 
 local CHUNK = 65536
 
-return function(c, memory, watch)
+return function(c, memory, watch, share)
+	--: is(share, Optional(Share))
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)
 	--: is(watch, Function({ Descriptor, Optional(Function({}, {})), Optional(String) }, {}))
@@ -29,9 +31,7 @@ return function(c, memory, watch)
 		c.close(fd)
 	end
 
-	-- Memory that another process can map from its fd, zeroed. It isn't mapped
-	-- here: what is in it is written, so that nothing this process holds can
-	-- change or go away under it.
+	-- Memory that another process can map from its fd, zeroed. `map` maps it here too, and `write` does without that.
 	local SharedMemory = {}
 	SharedMemory.__index = SharedMemory
 
@@ -39,13 +39,21 @@ return function(c, memory, watch)
 	function M.shared_memory(name, size)
 		--: is(name, String)
 		--: is(size, Number)
-		local fd = c.memfd_create(name, c.MFD_CLOEXEC)
+		local fd = c.memfd_create(name, c.MFD_CLOEXEC + c.MFD_ALLOW_SEALING)
 		if not fd then return nil, "cannot create shared memory" end
 		if not c.ftruncate(fd, size) then
 			c.close(fd)
 			return nil, "cannot size shared memory"
 		end
-		return setmetatable({ fd = fd, size = size, is_open = true }, SharedMemory)
+		return setmetatable({ fd = fd, size = size, is_open = true, end_it = nil }, SharedMemory)
+	end
+
+	-- Its pixels, which show at once what is written to them; or nil. After `free`, they are zeros.
+	function SharedMemory:map()
+		if not share then return nil end
+		local pixels, end_it = share(self.fd, self.size)
+		self.end_it = end_it
+		return pixels
 	end
 
 	-- Writes bytes [from, from + count) of source at byte `at`. Returns whether
@@ -65,7 +73,10 @@ return function(c, memory, watch)
 	end
 
 	function SharedMemory:free()
+		local end_it = self.end_it
 		if self.is_open then c.close(self.fd) end
+		if end_it then end_it() end
+		self.end_it = nil
 		self.is_open = false
 	end
 

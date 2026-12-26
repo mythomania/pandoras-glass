@@ -312,7 +312,7 @@ function Compositor:open(opts)
 			shared_memory = function(_, size)
 				local pixels = support.memory.UInt32s(size / 4)
 				local bytes = pixels:bytes()
-				return { fd = pixels, size = size, free = function() end, write = function(_, at, source, from, count)
+				return { fd = pixels, size = size, free = function() end, map = function() return pixels end, write = function(_, at, source, from, count)
 					bytes:copy(at, source, from, count)
 					return true
 				end }

@@ -64,9 +64,10 @@ function Processor:mask(image, x, y, color)
 	if image.alpha then raster.mask(self.s, image.alpha, image.w, image.h, x, y, color) end
 end
 
-function Processor:image(px, w, h, x, y)
+function Processor:image(px, w, h, x, y, is_opaque)
 	--: is(px, memory.UInt32s)
-	raster.image(self.s, px, w, h, x, y)
+	--: is(is_opaque, Optional(Boolean))
+	raster.image(self.s, px, w, h, x, y, is_opaque)
 end
 
 function Processor:color(source, color)

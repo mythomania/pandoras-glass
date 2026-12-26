@@ -156,7 +156,7 @@
 --:   is_one_of(flags, 0)
 --:     documented("man-pages 6d4c5b67b948", "man2/memfd_create.2:129-131")
 --      Unused bits in flags must be 0.
---:   is_flags(flags, MFD_CLOEXEC)
+--:   is_flags(flags, MFD_ALLOW_SEALING, MFD_CLOEXEC)
 --:     documented("man-pages 6d4c5b67b948", "man2/memfd_create.2:65-67")
 --      The following values may be bitwise ORed in flags to change the behavior of
 --:   is_new(result)
