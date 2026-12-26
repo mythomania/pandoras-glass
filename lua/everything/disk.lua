@@ -1,8 +1,8 @@
--- Where a thing at an address is on the disk, and the other way around, for things that were reached through everything.opener.
+-- Converts between addresses and paths on disk, for things that were reached through everything.opener.
 --
---   disk.at_of(reach, path) -> the address of what is at an absolute path: as what is in its folder, so that it can be renamed and moved
---   disk.folder_at(reach, path) -> the address of the folder there, for what is only put into it
---   disk.path_of(at) -> the path, or nil: it's no place on the disk
+--   disk.at_of(reach, path) -> the address for an absolute path, as an entry of its parent folder, so that it can be renamed and moved
+--   disk.folder_at(reach, path) -> the address of the folder itself, as a target for adding things
+--   disk.path_of(at) -> the path, or nil if it isn't on the disk
 local percent = require("web.percent")
 local json = require("web.json")
 local reaching = require("everything.reach")

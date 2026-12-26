@@ -1,11 +1,10 @@
--- Where a window was on the screen, to put it there again in a later run, and where that is on the monitors there are now. For desktops that don't remember it themselves (xdg-session-management) but let a program
--- find out and set it.
+-- The saved position of a window, and where to put it on the current monitors in a later run. For desktops that don't restore positions themselves (xdg-session-management), but provide a way to read and set them.
 --
---   placed.out(place) -> JSON; placed.read(json) -> Place, or nil if it isn't one
---   placed.of(box, screens, on, kind) -> Place: a window with this box that belongs to screen `on`
---   placed.on_desktop(place, name) -> the same without what only means something to another desktop
---   placed.screen_of(place, screens) -> the screen it was on, or nil if that is gone
---   placed.target(place, screens, on) -> Box: where it goes on that screen. Exactly where it was if the screen is as it was then. Otherwise inside its usable area, smaller if it has to be
+--   placed.out(place) -> JSON; placed.read(json) -> Place, or nil if it isn't valid
+--   placed.of(box, screens, on, kind) -> Place: for a window with this box that belongs to screen `on`
+--   placed.on_desktop(place, name) -> the same without values that are specific to a different desktop
+--   placed.screen_of(place, screens) -> the screen it was on, or nil if that no longer exists
+--   placed.target(place, screens, on) -> Box: the position on that screen. If the screen hasn't changed, the exact previous one. Otherwise inside its usable area, and smaller if necessary
 --
 -- All in logical pixels.
 local json = require("web.json")
@@ -17,9 +16,9 @@ local max, min, floor = math.max, math.min, math.floor
 
 --: local Json = json.Json
 --: Box = { x = Number, y = Number, w = Number, h = Number }
--- name: of its connector. about: manufacturer, model and serial number, "" if unknown. work: its box without panels. is_active: the one in use.
+-- name: of its connector. about: manufacturer, model and serial number, "" if unknown. work: its area without panels. is_active: the one in use.
 --: Screen = { name = String, about = String, x = Number, y = Number, w = Number, h = Number, work = Box, is_active = Boolean }
--- x, y: from the top left of its screen. screen_w, screen_h: the size of that. shows: the part of its area, 0 to 1, that was on any screen. workspace: in the words of `desktop`. is_sticky: on all workspaces of its screen.
+-- x, y: relative to its screen, whose size is screen_w, screen_h. shows: the visible fraction of its area, 0 to 1. workspace: in the format of `desktop`. is_sticky: on all workspaces of its screen.
 --: Place = { screen = String, about = String, screen_w = Number, screen_h = Number, x = Number, y = Number, w = Number, h = Number, shows = Number, workspace = Optional(String), floats = Boolean, is_sticky = Boolean, desktop = Optional(String) }
 --: Kind = { desktop = String, workspace = Optional(String), floats = Boolean, is_sticky = Boolean }
 
@@ -58,7 +57,7 @@ function M.screen_of(place, screens)
 			by_name = s
 		elseif is_it and not by_what then by_what = s end
 	end
-	-- The same monitor on another connector, rather than another monitor on the same one.
+	-- Prefer the same monitor on another connector to a different monitor on the same one.
 	return by_what or by_name
 end
 --: is_function(M.screen_of, { Place, List(Screen) }, { Optional(Screen) })
@@ -66,7 +65,7 @@ end
 function M.target(place, screens, on)
 	--: is(place, Place); is(screens, List(Screen)); is(on, Screen)
 	local box = { x = on.x + place.x, y = on.y + place.y, w = place.w, h = place.h } --: is(box, Box)
-	-- It may have been partly off the screen on purpose, but it mustn't be more so than it was.
+	-- The user may have moved it partly off the screen on purpose, but don't hide more of it than before.
 	if on.w == place.screen_w and on.h == place.screen_h and shows(box, screens) >= place.shows - 0.01 then return box end
 	local work = on.work
 	local by = min(1, work.w / max(1, box.w), work.h / max(1, box.h))

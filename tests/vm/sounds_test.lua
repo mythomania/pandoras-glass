@@ -252,7 +252,7 @@ function DEVICE_CHECKS.who_records(world, own, eq)
 	world.run(function() return heard.count > 0 end)
 	world.value(now().value[1].stop)
 	world.run(function() return heard.why end)
-	eq(heard.why, "somebody ended the recording")
+	eq(heard.why, "the recording was ended")
 	surroundings.wait(world, function() return #now().value == 0 end)
 	checks.open(world, own.lines, 100).close()
 end

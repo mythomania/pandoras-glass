@@ -1,17 +1,17 @@
--- Puts the windows of this program where they were, and tells where they are, on desktops that let a program do that in a way of their own: sway over its socket, KWin and GNOME over D-Bus. Each of these only says how to
--- look and how to move; what follows from it is here. Hyprland is asked for more than that, so wayland.hyprland has the same functions itself.
+-- Reads and restores the positions of the program's windows on desktops that have their own interface for it: sway over its socket, KWin and GNOME over D-Bus. The modules for these only read and move;
+-- the common logic is here. Hyprland needs more than that, so wayland.hyprland implements the same functions itself.
 --
---   placing.mark(n) -> characters that nobody sees, others for each n. A window is found by them at the end of its title, as Wayland has nothing else that both a program and every such desktop know a window by:
---     xdg-toplevel-tag-v1 is newer than what current distributions have
---   placing.stands(desktop) -> window.stands' Stands, from the same look
---   placing.window(desktop, mark, found) -> Placer. found(): the title doesn't have to have it any more
---     placer.place(told): told(place) where it is, by window.placed; nil: it can't be read, or it fills the screen
---     placer.prepare(place): before the window is shown: where it's to go
---     placer.put(done, told): once it's shown: puts it there. told(workspace): it's on one that isn't visible, nil: it is visible
---     placer.reshape(within, cannot): as window.window's; rest(): that's over for now
---     placer.go_to(): makes it visible and gives it the focus
+--   placing.mark(n) -> invisible characters, different for each n. They're appended to the title to identify a window, because Wayland has no other identifier that both the program and all of these desktops know:
+--     xdg-toplevel-tag-v1 is too new for current distributions
+--   placing.stands(desktop) -> window.stands' Stands
+--   placing.window(desktop, mark, found) -> Placer. found(): the mark can be removed from the title
+--     placer.place(told): told(place): the current position (window.placed); nil: it can't be read, or the window is fullscreen
+--     placer.prepare(place): sets the target before the window is shown
+--     placer.put(done, told): moves the window there once it's shown. told(workspace): it's on a workspace that isn't visible; nil: it's visible
+--     placer.reshape(within, cannot): as in window.window; rest(): the zoom has ended
+--     placer.go_to(): switches to the window's workspace and focuses it
 --
--- A desktop never changes which workspace is visible because of put().
+-- put() never changes which workspace is visible.
 local placed = require("window.placed")
 local stands = require("window.stands")
 local windows = require("window.window")
@@ -21,14 +21,14 @@ local M = {}
 --: local Place = placed.Place
 --: local Screen = placed.Screen
 --: local Box = placed.Box
--- One window. id: the desktop's own. tag: of xdg-toplevel-tag-v1. is_own: it belongs to this program. is_visible: its workspace is shown, and it isn't behind a tab. at: the name of its screen; nil: the desktop doesn't say it. is_full: it fills the screen, so its box isn't its own.
+-- A window. id: the desktop's. tag: from xdg-toplevel-tag-v1. is_own: it belongs to this program. is_visible: its workspace is visible, and it isn't in an inactive tab. at: the name of its screen; nil: unknown. is_full: it's fullscreen, so its box isn't its normal one.
 --: Shown = { id = String, title = String, tag = Optional(String), is_own = Boolean, is_visible = Boolean, x = Number, y = Number, w = Number, h = Number, at = Optional(String), workspace = Optional(String), floats = Boolean, is_sticky = Boolean, is_full = Boolean }
 --: extends(Shown, placed.Box)
--- on: the name of the screen for each workspace there is; nil: they are on all of them. visible: the workspaces that are shown. windows: of all programs; those that are visible lie from back to front.
+-- on: the name of the screen for each existing workspace; nil: workspaces span all screens. visible: the visible workspaces. windows: of all programs; the visible ones are ordered from back to front.
 --: Seen = { screens = List(Screen), on = Optional(Map(String, String)), visible = Set(String), windows = List(Shown) }
--- box: nil: the desktop decides. workspace: nil: it stays on its own. is_new: that one doesn't exist yet, and is to be on screen `on`. floats, is_sticky: nil: as it is
+-- box: nil: the desktop decides. workspace: nil: unchanged. is_new: it doesn't exist yet, and should be on screen `on`. floats, is_sticky: nil: unchanged
 --: To = { box = Optional(Box), workspace = Optional(String), is_new = Boolean, on = Optional(Screen), floats = Optional(Boolean), is_sticky = Optional(Boolean) }
--- name: tells it from other desktops. keeps_press, popups_above: as window.stands has them.
+-- name: identifies the desktop. keeps_press, popups_above: as in window.stands.
 --: Desktop = { name = String, keeps_press = Boolean, popups_above = Boolean, look = Function({ Function({ Optional(Seen) }, {}) }, {}), put = Function({ Shown, To, Function({}, {}) }, {}), focus = Function({ String }, {}) }
 --: Placer = { place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}) }
 
@@ -64,7 +64,7 @@ end
 
 function M.stands(desktop)
 	--: is(desktop, Desktop)
-	-- The windows of this program at the last look, by tag.
+	-- The program's windows at the last look, by tag.
 	local ids = {} --: is(ids, Map(String, String))
 	return { pointer = nil, keeps_press = desktop.keeps_press, popups_above = desktop.popups_above, animates_gaps = false, look = function(told)
 		desktop.look(function(seen)
@@ -91,7 +91,7 @@ function M.window(desktop, mark, found)
 	--: is(desktop, Desktop); is(mark, String); is(found, Function({}, {}))
 	local id, wanted = nil, nil --: is(id, Optional(String)); is(wanted, Optional(Place))
 
-	-- told(nil): it isn't there, or it can't be told which one it is.
+	-- told(nil): it doesn't exist, or can't be identified.
 	local function look(told)
 		--: is(told, Function({ Optional(Shown), Optional(Seen) }, {}))
 		desktop.look(function(seen)

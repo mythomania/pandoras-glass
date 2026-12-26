@@ -4,9 +4,9 @@
 --
 --   lasting(system, opts, where) -> a Window (window.window), or nil and why
 --     system: { connect, open, now_ms, wait }
---       connect() -> wayland.connection, or nil and why. It doesn't have to be ready
---       open(conn, opts, where, again) -> wayland.window's, or nil and why. again: whether the compositor was restarted since the last call
---       wait(ms): as linux.sockets has it, whole numbers
+--       connect() -> wayland.connection, or nil and why. It can still be connecting
+--       open(conn, opts, where, again) -> a window (wayland.window), or nil and why. again: whether the compositor has restarted since the last call
+--       wait(ms): as in linux.sockets, whole numbers
 --     opts, where: as window.window has them
 --
 -- While disconnected, ready() is false and there are no events. Size, title,

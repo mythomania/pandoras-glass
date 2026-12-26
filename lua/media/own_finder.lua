@@ -33,7 +33,7 @@ return function(tools, memory)
 		--: is(wanted, finding.SilenceSearch)
 		--: is(told, results.Told(List(finding.Silence)))
 		local source = wanted.source
-		if not source.seconds then return results.later(tools, told, results.failed("nobody says how long it is")) end
+		if not source.seconds then return results.later(tools, told, results.failed("its duration is unknown")) end
 		local found, since, last = {}, 0, 0
 		--: is(found, List(finding.Silence))
 		local rate = source.samples_per_second
@@ -213,7 +213,7 @@ return function(tools, memory)
 		--: is(found, List(finding.SceneChange))
 		--: is(before, Optional(memories.Floats))
 		--: is(difference, Optional(Number))
-		if not seconds then return results.later(tools, told, results.failed("nobody says how long it is")) end
+		if not seconds then return results.later(tools, told, results.failed("its duration is unknown")) end
 		local total, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), source.width_px * source.height_px
 		local function go_on()
 			if steps.is_stopped() then return told({ is = "stopped" }) end

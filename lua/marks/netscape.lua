@@ -81,7 +81,7 @@ end
 function M.write(note, properties)
 	--: is(note, String)
 	--: is(properties, List(property.Property))
-	if not note:find("^%a[%w+.-]*:%S+$") then return nil, "a file of bookmarks only has what has an address" end
+	if not note:find("^%a[%w+.-]*:%S+$") then return nil, "a bookmark file can only contain web addresses" end
 	local title, about, added, tags = nil, nil, nil, {}
 	--: is(title, Optional(String)); is(about, Optional(String)); is(added, Optional(Number)); is(tags, List(String))
 	for _, one in ipairs(properties) do

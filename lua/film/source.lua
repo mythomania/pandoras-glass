@@ -10,7 +10,7 @@ local function source(its_files, from)
 	--: is(from, From)
 	local path, bytes = from.path, from.bytes
 	if not path then
-		if not bytes or bytes == "" then return nil, "there is nothing in it" end
+		if not bytes or bytes == "" then return nil, "it's empty" end
 		return its_files.in_memory("film", bytes)
 	end
 	local file, why = its_files.open(path)

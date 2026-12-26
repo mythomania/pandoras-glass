@@ -6,6 +6,7 @@
 --   finish(from, alpha, count, change, to, at, right, is_stored): from: count pixels in a row (as bind.memory's UInt32s, 0xAARRGGBB, not
 --     premultiplied). They go to `to`, premultiplied, the first one to at and each next one `right` further. alpha: their alpha
 --     from another picture, or nil. change: of picture.colors, or nil. is_stored (optional): not premultiplied and no color changed
+--   is_mixed(from, count): whether one of these pixels is neither opaque nor fully transparent
 --   reducer(memory, w, h, to_w, to_h) -> Reducer, which makes a picture smaller. Each new pixel is the mean of the old ones
 --     that it covers, by how much, and by how opaque they are. So what is transparent gives its neighbors no color:
 --     row(from, alpha): the next row; px: the new picture, not premultiplied, there after the last one
@@ -54,6 +55,15 @@ local function finish(from, alpha, count, change, to, at, right, is_stored)
 		end
 		to:set(at + i * right, v)
 	end
+end
+
+local function is_mixed(from, count)
+	--: is(from, memories.UInt32s); is(count, Number)
+	for i = 0, count - 1 do
+		local v = from:get(i)
+		if v >= 2 ^ 24 and v < 255 * 2 ^ 24 then return true end
+	end
+	return false
 end
 
 local Reducer = {}
@@ -134,4 +144,4 @@ local function reducer(memory, w, h, to_w, to_h)
 	return setmetatable({ w = w, h = h, to_w = to_w, to_h = to_h, y = 0, to_y = 0, sums = memory.Doubles(to_w * 4), px = memory.UInt32s(to_w * to_h) }, Reducer)
 end
 
-return { spread = spread, finish = finish, reducer = reducer }
+return { spread = spread, finish = finish, is_mixed = is_mixed, reducer = reducer }

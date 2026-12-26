@@ -188,11 +188,11 @@ return function(options)
 			local zone, name = options.zone, environment.CRON_TZ
 			if name then
 				local named = options.zone_named and options.zone_named(name)
-				if not named then return results.later(tools, told, results.failed("nobody knows what the clocks say in " .. name)) end
+				if not named then return results.later(tools, told, results.failed("unknown time zone: " .. name)) end
 				zone = named
 			end
 			local due, why = cron_times.due(times, zone, span.from_unix_seconds, span.to_unix_seconds, tasks.MOST_DUE)
-			if not due then return results.later(tools, told, results.failed(why or "nobody knows when")) end
+			if not due then return results.later(tools, told, results.failed(why or "the time is unknown")) end
 			return results.later(tools, told, results.done(due))
 		end, list_runs = log and is_logged and function(told)
 			--: is(told, results.Told(tasks.History))

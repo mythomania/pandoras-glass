@@ -639,7 +639,7 @@ function Player:listen(n)
 	stand(self)
 	forget_sound(self)
 	self.track = n
-	if sound and sound.rate > MOST_RATE then self.track, self.problem = nil, "a sound of " .. sound.rate .. " samples a second can't be played" end
+	if sound and sound.rate > MOST_RATE then self.track, self.problem = nil, "a sound with " .. sound.rate .. " samples per second can't be played" end
 	sound_from(self)
 	start(self)
 end

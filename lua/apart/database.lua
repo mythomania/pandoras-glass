@@ -35,7 +35,7 @@ return function(outside)
 
 	local FLAGS = { shared = "", alone = "?immutable=1", ["alone, with a log"] = "?vfs=unix-none" }
 	local function open(way)
-		if way == "gone" then fail("failed", "the file isn't there") end
+		if way == "gone" then fail("failed", "the file doesn't exist") end
 		if not way then db = C.rows_open(path) else
 			db = C.rows_open_to_read("file:" .. path:gsub("[^%w/._-]", function(one) return ("%%%02X"):format(one:byte()) end) .. FLAGS[way])
 		end
@@ -117,7 +117,7 @@ return function(outside)
 		if not ok then error(trouble, 0) end
 		done(answers)
 	end
-	function library.describe() fail("impossible", "nothing here is described") end
+	function library.describe() fail("impossible", "there are no descriptions for this library") end
 	function library.drop() end
 	local poll = ffi.new("ApartWait[1]")
 	function library.step(fd, ms)

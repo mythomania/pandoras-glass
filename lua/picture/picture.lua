@@ -28,7 +28,7 @@
 --       is_stored: true for the colors as they are in the file, whatever they mean, and not multiplied by the alpha: for a program that
 --         changes the picture. An image like that isn't one to draw
 --     close(): what was asked for and isn't there yet never comes
---   Image: { px, w, h }, as draw.list's image takes them; and { number, length }; and { width, height }: the picture's; and of: a Known, for the next time that it's opened
+--   Image: { px, w, h }, as draw.list's image takes them; and { number, length, lengths }; and { width, height }: the picture's; and of: a Known, for the next time that it's opened
 --
 -- An image has the colors of sRGB with 8 bits. More bits in the file are rounded.
 local colors = require("picture.colors")
@@ -49,8 +49,9 @@ local START_MS, STEP_MS = 20000, 120000
 -- What a process may have: addresses, and shared memory. The largest pictures need 4 bytes for each pixel in one piece, and some for the file.
 local LIMITS = { memory = 2 ^ 32, file = 2 ^ 27 }
 --: is(LIMITS, processes.Limits)
--- How many processes there are at a time. One that has nothing to do is ended for another one.
-local PROCESSES = 4
+-- How many processes work at a time. Beyond that, one that has nothing to do is ended for another one. Only those of animations stay, up to MOST_MOVING in all, since a new one would
+-- have to decode everything from the first picture again.
+local PROCESSES, MOST_MOVING = 4, 12
 -- The most pixels that a process gives at once, and that an image has.
 local BAND, MOST = 2 ^ 22, 2 ^ 28
 -- For how long this side calculates until the program can do something else (ms), and after how many pixels it looks.
@@ -62,7 +63,7 @@ local MOST_TEXT = 2 ^ 25
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 --: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), is_mean = Optional(Boolean) }
 --: Known = { width = Number, height = Number, count = Number, has_alpha = Boolean }
---: Image = { px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), width = Number, height = Number, of = Optional(Known) }
+--: Image = { px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), width = Number, height = Number, of = Optional(Known) }
 --: extends(Image, raster.Image)
 
 -- Of whoever asked for something. ends: what cancelling does besides, or nil.
@@ -153,7 +154,7 @@ local function look(self, process, fit, done)
 	process:ask({ fit and whole(fit.width) or 0, fit and whole(fit.height) or 0, self.is_small and 1 or 0 }, "about", STEP_MS, function(answer, why)
 		if not answer then return done(why or "it can't be read", 0) end
 		local lacks = answer.numbers[3] or 0
-		if lacks > 0 then return done("this isn't a file that can be read", lacks) end
+		if lacks > 0 then return done("this file can't be read", lacks) end
 		local size, more = answer.numbers[1] or -1, answer.numbers[2] or -1
 		if size < 0 or more < 0 or size + more > MOST_TEXT then return done("the decoder returned invalid data", 0) end
 		local room = self.pool.opts.memory.Bytes(size + more)
@@ -263,14 +264,19 @@ function go_on(pool)
 		elseif one.is_busy then
 			i = i + 1
 		else
+			local busy = 0
+			for _, other in ipairs(pool.working) do if other.is_busy then busy = busy + 1 end end
+			if busy >= PROCESSES then return end
 			if not one.process and #pool.working >= PROCESSES then
 				-- The one that has done nothing for longest.
-				local idle = nil
+				local idle, moving = nil, nil --: is(idle, Optional(Picture)); is(moving, Optional(Picture))
 				for _, other in ipairs(pool.working) do
-					if not other.is_busy then idle = idle or other end
+					if not other.is_busy then
+						if other.count > 1 then moving = moving or other else idle = idle or other end
+					end
 				end
-				if not idle then return end
-				stop(idle)
+				if not idle and #pool.working >= MOST_MOVING then idle = moving end
+				if idle then stop(idle) end
 			end
 			if one.process then
 				remove(pool.working, one)
@@ -351,7 +357,8 @@ local function get_rows(self, process, from, count, wide, done)
 	end)
 end
 
-local function read_with(self, process, options, request, done)
+local read_with
+function read_with(self, process, options, request, done)
 	--: is(self, Picture)
 	--: is(process, processes.Process)
 	--: is(options, Wanted)
@@ -377,8 +384,11 @@ local function read_with(self, process, options, request, done)
 	local x2, y2 = stored(b_x, b_y)
 	first, right, down = finishing.spread(way, to_w, to_h)
 
-	-- The mean of pixels that are transparent isn't what FFmpeg makes of them.
-	local reduces = self.has_alpha and to_w <= part_w and to_h <= part_h and (to_w < part_w or to_h < part_h)
+	-- The mean of pixels that are transparent isn't what FFmpeg makes of them. But most pictures that could have some don't, above all GIFs. So FFmpeg makes it first, which is much
+	-- faster, and only if a pixel comes out as partly transparent, it's made again here, from then on at once.
+	local gets_smaller = self.has_alpha and to_w <= part_w and to_h <= part_h and (to_w < part_w or to_h < part_h)
+	local reduces = gets_smaller and (self.is_mixed or self.alpha_apart or not options.is_mean)
+	local is_tried = gets_smaller and not reduces
 	local ask_w, ask_h = reduces and part_w or to_w, reduces and part_h or to_h
 	local px = memory.UInt32s(w * h)
 	local reducer = reduces and finishing.reducer(memory, part_w, part_h, to_w, to_h) or nil
@@ -386,7 +396,7 @@ local function read_with(self, process, options, request, done)
 
 	local function finish_all()
 		local number, lengths = options.number or 0, self.lengths
-		done({ px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, width = self.width, height = self.height,
+		done({ px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, width = self.width, height = self.height,
 			of = { width = self.width, height = self.height, count = self.count, has_alpha = self.has_alpha } })
 	end
 	-- Goes through count rows, a few at a time.
@@ -418,6 +428,10 @@ local function read_with(self, process, options, request, done)
 		local count = min(band, ask_h - from)
 		get_rows(self, process, from, count, ask_w, function(pixels, alpha, why)
 			if not pixels then return done(nil, why) end
+			if is_tried and finishing.is_mixed(pixels, count * ask_w) then
+				self.is_mixed = true
+				return read_with(self, process, options, request, done)
+			end
 			rows(count, function(y)
 				local row, its_alpha = pixels:part(y * ask_w, ask_w), alpha and alpha:part(y * ask_w, ask_w)
 				if reducer then
@@ -494,12 +508,12 @@ local function new(pool, from, is_once)
 	-- running: whose job it does now, if is_busy.
 	-- from: what it's opened from, when it's its turn; file: once it is. is_once: closed after its first job. stored_w, stored_h, way: how
 	-- large it's stored, and how it's turned (picture.finish). alpha_apart: its alpha is another picture. change: of its colors
-	-- (picture.colors).
+	-- (picture.colors). is_mixed: it has pixels that are partly transparent when it's made smaller.
 	local jobs = {}
 	--: is(jobs, List(Job))
 	local self = setmetatable({ pool = pool, from = from, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
 		width = 0, height = 0, stored_w = 0, stored_h = 0, way = 1, format = "", count = 1, lengths = nil, has_alpha = false,
-		alpha_apart = false, profile = nil, change = nil, problem = nil, known = nil }, Picture)
+		alpha_apart = false, is_mixed = false, profile = nil, change = nil, problem = nil, known = nil }, Picture)
 	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.Process)); is(self.lengths, Optional(List(Number)))
 	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String)); is(self.known, Optional(Known))
 	return self

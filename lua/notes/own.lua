@@ -34,7 +34,7 @@ local AGAIN_MS, LOOK_MS = 20, 500
 -- With more changes at once, all notes are looked at again.
 local MOST_CHANGES = 100
 local PIECE = 65536
-local CHANGED, GONE = "it was changed since", "it isn't there any more"
+local CHANGED, GONE = "it has changed since it was loaded", "it no longer exists"
 local TAG = property.names.tag
 
 M.TEXTS = { parts = noted.parts({ noted.comment_block }, { noted.block_name, noted.highlight("=="), noted.comment, noted.tag(obsidian.take_tag) }, obsidian.OWN, true), own = obsidian.OWN, take_tag = obsidian.take_tag } --: is(M.TEXTS, Texts)
@@ -177,7 +177,7 @@ function M.open(options)
 				if one.before then
 					if not thing or not is_there then return GONE end
 					if content_of(thing) ~= one.before then return CHANGED end
-				elseif is_there then return "there is one already"
+				elseif is_there then return "it already exists"
 				elseif not thing then
 					if key then return "there never was such a note" end
 					thing = store.new()
@@ -281,14 +281,14 @@ function M.open(options)
 	end, write_all = write_all, add_file = function(file, told)
 		--: is(file, notebooks.NewFile); is(told, results.Told(String))
 		local coming, why = store.receive()
-		if not coming then return results.later(tools, told, results.failed(why or "the store can't take it")) end
+		if not coming then return results.later(tools, told, results.failed(why or "it can't be saved in the store")) end
 		local ok, trouble = coming.write(file.content)
 		if not ok then
 			coming.drop()
-			return results.later(tools, told, results.failed(trouble or "the store can't take it"))
+			return results.later(tools, told, results.failed(trouble or "it can't be saved in the store"))
 		end
 		coming.finish(function(content, no)
-			if not content then return told(results.failed(no or "the store can't take it")) end
+			if not content then return told(results.failed(no or "it can't be saved in the store")) end
 			local id = ""
 			change("added " .. file.name, function()
 				local thing = store.new()

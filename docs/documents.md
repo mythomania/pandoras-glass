@@ -305,10 +305,21 @@ for in slices, beginning with what is in sight. TOML's `[a.b]` can come in any o
 One form for all, `net.types`, which `net/schema.lua` already makes of JSON Schema, with explanations and defaults. Our own types come from the annotations (`web/described.lua`). These have neither limits nor explanations nor defaults: the first two are said
 beside the type, and the default is what ships.
 
-- **Where a description is from,** the first that there is: what the person said for this file; what the file names itself (`$schema`; `# yaml-language-server: $schema=`, [R](https://github.com/redhat-developer/yaml-language-server); `#:schema` in TOML [M]).
-  Without one, the fields and values that the other items of a list have are offered, and nothing is called wrong.
-- **From the network only when the person says so:** "This file is described at example.org. Get it?" It's kept then, and not asked for again by itself.
-- **What isn't understood of a description is said.** Now `net/schema.lua` passes over `if`, `not`, `multipleOf`, `uniqueItems` and others without a word, and sorts the fields by name. It has to know them or tell them, and keep the order.
+Built, in the tree (`data/schemas.lua`, `schema_names.lua`, `description.lua`):
+
+- **Which schema a file has** is as in VS Code and its YAML extension ([R](https://github.com/microsoft/vscode-json-languageservice/blob/main/src/services/jsonSchemaService.ts), [R](https://github.com/redhat-developer/yaml-language-server/blob/main/src/languageservice/services/yamlSchemaService.ts)): what the file names itself
+  (`# yaml-language-server: $schema=`, `#:schema` in TOML, then `$schema`), then `schemas.files` in the settings, then SchemaStore's list. Only the highest applies; if several of its patterns fit, all their schemas do. *Different from VS Code for JSON,* which joins the settings with what extensions bring: a wrong entry in the list couldn't be corrected then.
+  *Different, too:* in the settings it's a pattern and its schema, without "!"; "none" takes the schema away. "Choose schema…" writes there and never into the file.
+- **The list ships,** so no name of a file is sent anywhere: 1514 addresses with 3235 patterns, 32 KB. `tools/schemas.sh` makes it again; as each update adds that much to the history, only when there's a reason. Looking a name up takes 2 to 3 ms [T].
+- **From the network only when the person says so,** with the whole address in sight, as a file from somebody else can name any address and so learn that it was opened. "Always download from…" holds for a site, and is in the settings. Where an address leads elsewhere, or a schema refers to others, that is asked for as well. Only over TLS. It's kept in the cache
+  then, and gotten again with "Update schema". A schema on this computer is read as data; what it refers to is asked for like all else.
+- **Never from this computer or the local network because a file says so,** only if the person entered it: checked for the name, for each address that the name turns out to have (it connects to the very ones that were checked), and after redirections (`linux/dialing.lua`, `net/dns.lua`).
+- **It never stands in the way:** what doesn't fit is marked, and can be written. `schemas.on` and `schemas.formats` turn it off, as a whole or by format.
+- **What isn't checked is said** by "Next error" once there is none: `pattern`, `if`, `not`, `multipleOf`, `uniqueItems`, `contains`, `dependencies` and others, and which of several `patternProperties` a name fits. Records with more than 1000 entries aren't compared with what they could be.
+- **What isn't set** is seen with "Show unset fields".
+
+*Missing:* all of this in the text view, as no Helper is shown there yet; offering the names and values that other items of a list have; schemas written in YAML.
+
 - **It's a Helper** (`writing.helper`: problems, completing, explaining), so the text control has all of it, too, with the same words.
 
 ### Settings
@@ -355,7 +366,7 @@ its name. *Not tried.*
 3. **YAML and TOML,** the three readers as one, then INI and its like. Built. A value over several lines in INI, and a comment, are changed as text. 2.3 MB of YAML, 210,000 lines, take about 1 s to read and 1.5 s for each change [T], so large ones wait for the step below.
 4. **Lists as tables.** Built: `data/records.lua` is a `tables.Table` over a list in the text, for `ui.grid`. A column for each name, in the order in which they come; the first 1000 records are looked through, others add theirs when they're read. A missing field is empty and null is pale; clearing a cell removes the field, and typing `null` writes one. Numbers
    stay as they're written. A record or list in a cell shows how it begins, and Enter goes to it in the tree. Several cells are one edit and one step to undo: 1000 cells in a list of 40,000 records take 0.13 s, 500 cells in 21 KB of YAML 0.03 s, sorting the 40,000 1.5 s in slices [T]. Tried with 8,000 random changes to JSON, YAML, TOML and JSON Lines, each read again. In TOML, a value
-   can't take the place of a `[table]` of its own. *Missing:* columns for fields of inner records. **Descriptions** for any file, in structure and text.
+   can't take the place of a `[table]` of its own. *Missing:* columns for fields of inner records. **Descriptions** for any file: built in the tree, see “What is allowed”.
 5. **Changing many.** Then **large files,** with the tree of the text. Then **settings of other programs.** Then **the page.**
 
 **Agreed with those who work beside this.** *Tables:* the grid is handed what it writes to, so that a list in JSON, and a CSV that is open as text, become edits of that text; `tables.table` gets values for "not there" and for a list or record in a cell.
@@ -370,7 +381,7 @@ The first and the third are answered: as built, and by hand.
    when the program ends?
 2. **From what size on does a data file open as text?** Answered: as structure, or by size, as text means that one can break the syntax. Built as said at the first step.
 3. **Is their `look.json` made by Home Manager?** Then the lines to put in could be Nix as well. JSON until they say.
-4. **May SchemaStore's list ship with the program?** It says which description belongs to which name of a file, so `package.json` has one without being told. The descriptions themselves would still only be fetched after a yes. It doesn't ship until they say so.
+4. **May SchemaStore's list ship with the program?** Answered: yes.
 5. **What else is "etc"?** After these three: `.env`, INI and `.desktop`. Or XML or others first?
 6. **Whose settings first** after the program's own: git, the desktop's, or a program that they name?
 
@@ -602,7 +613,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 ### Comparing, and previewing edits
 
-**Built:** the diff, the view of one text (`field:compare(base)`), inline and side by side, with folding, two texts whose sides can be swapped (`ui.compared`), `next_change`, `previous_change` and `revert_change`, and the edit sets (`text.edit_set`). **Not built:** the list over many files, comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
+**Built:** the diff, the view of one text (`field:compare(base)`), inline and side by side, with folding, two texts whose sides can be swapped (`ui.compared`), `next_change`, `previous_change` and `revert_change`, the edit sets (`text.edit_set`), and the list over many files (`ui.edit_review`): by file, a checkbox for each edit and each file, beside a preview of the selected one. `edit_set.apply` makes the selected edits in all texts as one step, which can be undone at once. **Not built:** anything that opens this list, comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
 
 **One model for both.** A comparison is a base text and a list of entries that change it. Comparing two versions makes the entries by a diff; replacing in files, renaming, a patch, a helper or a person proposes them. Everything after that (view, list, applying, undo) is the same.
 

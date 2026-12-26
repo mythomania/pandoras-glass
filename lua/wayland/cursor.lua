@@ -1,6 +1,5 @@
--- The pointer's shape over the window: the compositor's own images
--- (cursor-shape-v1) where it has the protocol, else the cursor theme's on a
--- surface of ours.
+-- The pointer's shape over the window: the compositor's images if it supports
+-- cursor-shape-v1, otherwise those of the cursor theme on our own surface.
 --
 --   cursor(conn, opts) -> cursor; conn: wayland.connection; opts:
 --     compositor, compositor_version, shm: the bound globals
@@ -30,7 +29,7 @@ local SHAPES = {
 	all_scroll = 32, zoom_in = 33, zoom_out = 34,
 }
 
--- The window has the wl_pointer pointer from now on, or none (nil).
+-- Sets the window's wl_pointer, or nil for none.
 function Cursor:set_pointer(pointer)
 	local conn, manager = self.conn, self.manager
 	if self.shape_device then
@@ -45,14 +44,14 @@ function Cursor:set_pointer(pointer)
 	end
 end
 
--- The pointer entered the window; serial: the event's.
+-- The pointer entered the window; serial: from the event.
 function Cursor:entered(serial)
 	self.serial = serial
 	self:apply()
 end
 
--- scale: device pixels per logical pixel. A buffer's scale is an integer,
--- so the image is made for the next one up.
+-- scale: device pixels per logical pixel. The scale of a buffer is an integer,
+-- so the image is loaded for the next higher one.
 function Cursor:set_scale(scale)
 	self.scale = math.ceil(scale)
 	self:apply()
@@ -71,7 +70,7 @@ function Cursor:hide()
 	self:apply()
 end
 
--- The theme's image for shape in a buffer: { buffer, scale (the buffer's),
+-- A buffer with the theme's image for shape: { buffer, scale (of the buffer),
 -- xhot, yhot (logical) }, or false.
 function Cursor:themed(shape)
 	local conn, scale = self.conn, self.scale
@@ -92,8 +91,8 @@ function Cursor:themed(shape)
 		.. u32(0)) -- create_buffer ARGB8888
 	conn:destroy(pool, 1)
 	shared:free()
-	-- A buffer's size must be a multiple of its scale; an image whose isn't
-	-- shows at scale 1, larger than the theme's size.
+	-- The size of a buffer has to be a multiple of its scale. Other images are
+	-- shown at scale 1, larger than the theme's size.
 	local fits = image.width % scale == 0 and image.height % scale == 0
 	local bs = fits and scale or 1
 	self.images[key] = { buffer = buffer, scale = bs, xhot = math.floor(image.xhot / bs),

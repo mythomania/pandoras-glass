@@ -64,7 +64,7 @@ function M.record(tools, memory, wanted, impl, told)
 		shown = nil
 	end
 	local pictures_per_second = shown and (wanted.pictures_per_second or shown.pictures_per_second) or 0
-	local why = not shown and not sounding and "there's nothing that can be recorded" or shown and pictures_per_second <= 0 and "nobody says how many pictures a second it needs"
+	local why = not shown and not sounding and "there is nothing to record" or shown and pictures_per_second <= 0 and "its frame rate is missing"
 		or not (wanted.seconds_per_piece > 0) and "a piece needs some time" or nil
 	if why then return results.later(tools, told, results.failed(why)) end
 	local rate = sounding and sounding.samples_per_second or 0

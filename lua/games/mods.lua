@@ -34,7 +34,7 @@ local function listing(folder, name, form)
 				for _, one in ipairs(form.read(text)) do
 					if one.name == found.name and text:sub(one.from_byte, one.to_byte) == before then return text:sub(1, one.from_byte - 1) .. new .. text:sub(one.to_byte + 1), nil end
 				end
-				return nil, "it was changed since"
+				return nil, "it has changed since it was loaded"
 			end, function(result)
 				if result.is ~= "done" then return told(result) end
 				told(results.done(make({ name = found.name, description = found.description, is_on = is_on, from_byte = 0, to_byte = 0 }, new)))

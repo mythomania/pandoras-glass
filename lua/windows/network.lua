@@ -157,9 +157,11 @@ return function(opts)
 		self.stop()
 		if own then c.win_listener_close(own) end
 	end
-	local function listen(port, on_connection)
+	local function listen(port, on_connection, place)
+		--: is(place, Optional(String))
 		--: is(port, Number); is(on_connection, Function({ web.Connection }, {}))
 		assert(port >= 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
+		if place and place ~= "localhost" then return nil, "On Windows, only programs on this computer can connect so far." end
 		local own, code = c.win_listen(port)
 		if not own then return nil, "cannot take connections: " .. why_of(code) end
 		local came = nil
@@ -186,7 +188,7 @@ return function(opts)
 		return self, nil
 	end
 	--: extends(Listener, web.Listener)
-	--: is_function(listen, { Number, Function({ web.Connection }, {}) }, { Optional(web.Listener), Optional(String) })
+	--: is_function(listen, { Number, Function({ web.Connection }, {}), Optional(String) }, { Optional(web.Listener), Optional(String) })
 
 	return { to = to, trust = trust, tools = tools, program = program, listen = listen, secure = function(host, port)
 		--: is(host, String); is(port, Number)

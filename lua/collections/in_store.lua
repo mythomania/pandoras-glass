@@ -28,7 +28,7 @@ local TAG = property.names.tag
 return function(options)
 	--: is(options, Options)
 	local tools, store, content_field, tag_field, fields = options.tools, options.store, options.content_field, options.tag_field, options.fields
-	if fields[TAG] then error("the tags have a field of their own", 0) end
+	if fields[TAG] then error("tags are configured in a separate field", 0) end
 	local M, known = {}, weak_map()
 	--: is(known, Map(files.File, String))
 	local names = {} --: is(names, List(String))
@@ -71,7 +71,7 @@ return function(options)
 	local function plain_of(this_property)
 		--: is(this_property, property.Property)
 		local kind = fields[this_property.name]
-		if not kind then return nil, "files there have no " .. this_property.name end
+		if not kind then return nil, "files there can't have the property " .. this_property.name end
 		if this_property.is ~= kind then return nil, this_property.name .. " is a " .. kind .. " there, not a " .. this_property.is end
 		if this_property.is == "text" then return this_property.text
 		elseif this_property.is == "number" then return this_property.number
@@ -86,7 +86,7 @@ return function(options)
 			local _, why = plain_of(this_property)
 			return why
 		end
-		if this_property.is ~= "text" or this_property.text == "" then return "a tag is a text" end
+		if this_property.is ~= "text" or this_property.text == "" then return "a tag has to be a non-empty text" end
 		return nil
 	end
 	--: is_function(problem_of, { property.Property }, { Optional(String) })
@@ -140,13 +140,13 @@ return function(options)
 		--: is(make, Function({ stores.Content, results.Told(files.File) }, {}))
 		return function(told)
 			local coming, why = store.receive()
-			if not coming then return results.later(tools, told, results.failed(why or "the store can't take it")) end
+			if not coming then return results.later(tools, told, results.failed(why or "it can't be saved in the store")) end
 			local writing = { write = function(piece, wrote)
 				local ok, trouble = coming.write(piece)
-				return results.later(tools, wrote, ok and results.nothing or results.failed(trouble or "the store can't take it"))
+				return results.later(tools, wrote, ok and results.nothing or results.failed(trouble or "it can't be saved in the store"))
 			end, finish = function(finished)
 				coming.finish(function(content, trouble)
-					if content then make(content, finished) else finished(results.failed(trouble or "the store can't take it")) end
+					if content then make(content, finished) else finished(results.failed(trouble or "it can't be saved in the store")) end
 				end)
 				return { stop = function() end }
 			end, give_up = function(gone)
@@ -161,7 +161,7 @@ return function(options)
 	function M.file(id, content)
 		--: is(id, String)
 		--: is(content, stores.Content)
-		local GONE, CHANGED = "it isn't there any more", "it was changed since"
+		local GONE, CHANGED = "it no longer exists", "it has changed since it was loaded"
 		local function there()
 			local thing = store.thing(id)
 			if not thing or thing.is_gone() then return nil end
@@ -188,7 +188,7 @@ return function(options)
 			if why then return results.later(tools, told, results.failed(why)) end
 			return changing("set " .. this_property.name, function(thing)
 				local now = value_of(thing, this_property.name)
-				if now and not is_only and not named_texts.is_same(now, this_property) then return "files there can have " .. this_property.name .. " only once" end
+				if now and not is_only and not named_texts.is_same(now, this_property) then return "files there can only have one property called " .. this_property.name end
 				put(thing, this_property)
 				if this_property.name == TAG and is_only then take_tags(thing, function(title) return this_property.is == "text" and title ~= this_property.text end) end
 				return nil
@@ -271,7 +271,7 @@ return function(options)
 		for _, one in ipairs(properties) do
 			local why = problem_of(one)
 			if why then return nil, why end
-			if seen[one.name] and one.name ~= TAG then return nil, "files there can have " .. one.name .. " only once" end
+			if seen[one.name] and one.name ~= TAG then return nil, "files there can only have one property called " .. one.name end
 			seen[one.name] = true
 		end
 		return receiving(function(content, told)

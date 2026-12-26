@@ -1,26 +1,26 @@
--- What Hyprland does for a window of this program only if it's asked over a socket of its own, as "hyprctl" does: Wayland has no word for it, or Hyprland doesn't listen to it.
+-- Functions for this program's windows that Hyprland only provides through its own socket (as used by "hyprctl"), because Wayland doesn't have them or Hyprland doesn't support them there.
 --
---   hyprland.new({ ask, pid, log }) -> Hyprland. ask(text, told): sends that to $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock; told(answer) comes once, nil: there was none. pid: of
+--   hyprland.new({ ask, pid, log }) -> Hyprland. ask(text, told): sends the text to $XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock; told(answer) is called once, with nil if there was none. pid: of
 --     this program
 --   hyprland.window(tag) -> Own: the window with that tag (xdg-toplevel-tag-v1)
---     own.carry() -> Carry: the window goes with the pointer from now on, until stop(). step(): the pointer has moved. One that lies in a row with others changes places with them
---     own.pull(side, { shape, least_w, least_h }, tiled) -> Carry: its side "n", "e", "s" or "w" goes with the pointer from now on, and it stays `shape` times as wide as it's high; the opposite side stays where it
---       is. tiled(): it's called instead where it lies in a row with others, whose sizes are Hyprland's. Needed because Hyprland, told to keep a shape, takes the larger of both sizes, so that a side can't be pushed in
+--     own.carry() -> Carry: moves the window with the pointer until stop(). step(): the pointer has moved. A tiled window swaps places with its neighbors
+--     own.pull(side, { shape, least_w, least_h }, tiled) -> Carry: moves its side "n", "e", "s" or "w" with the pointer and keeps the aspect ratio `shape` (width / height). The opposite side stays in place.
+--       tiled(): called instead if the window is tiled, because then Hyprland determines the size. Needed because Hyprland's own option for keeping the aspect ratio uses the larger of both sizes, so that dragging a side inward has no effect
 --     own.let_through(x, y, is_had, done) -> Carry: the pointer is at x, y (logical pixels in the window), where the window doesn't want it. Passes it to the window behind until step() finds it where
---       is_had(x, y) is true, then calls done(). Also ends if the window moves, is hidden or can't be found. Call step() regularly: Hyprland has no event for cursor motion outside the window. Needed because Hyprland finds a floating window by its box, whatever its input region (ViewHitTester.cpp, windowAtInternal), and then nobody gets the pointer
---     own.keep_shape(whether): it's as wide for its height as before however it's resized, also by Hyprland's own keys
---     own.bare(whether): it has no border, shadow, blur or round corners of Hyprland's
---     own.place(told): told(place) where it is, by window.placed; nil: it can't be read, or it fills the screen
---     own.prepare(place): reads the monitors and workspaces, before the window is shown, so that it's not seen elsewhere first. own.put(done, told): puts it to that place, once it is shown.
---       done(): it's there. told(workspace): the one that it's on, if that isn't visible. The visible workspaces stay as they are
---     own.reshape(within, cannot): as window.window's. It isn't animated until rest(), as it follows the wheel
---     own.go_to(): the workspace of the window becomes visible, and the window gets the keyboard
+--       is_had(x, y) is true, then calls done(). Also ends if the window moves, is hidden or can't be found. Call step() regularly: Hyprland has no event for cursor motion outside the window. Needed because Hyprland finds a floating window by its box and ignores its input region (ViewHitTester.cpp, windowAtInternal), so no window gets the pointer there
+--     own.keep_shape(whether): keeps the aspect ratio however it's resized, including by Hyprland's own shortcuts
+--     own.bare(whether): removes Hyprland's border, shadow, blur and rounded corners
+--     own.place(told): told(place): the current position (window.placed); nil: it can't be read, or the window is fullscreen
+--     own.prepare(place): reads the monitors and workspaces before the window is shown, so that put() is fast and it isn't visible elsewhere first. own.put(done, told): moves the window there once it's shown.
+--       done(): it has been moved. told(workspace): it's on this workspace, which isn't visible. put() never changes which workspaces are visible
+--     own.reshape(within, cannot): as in window.window. Without animation until rest(), because it follows the mouse wheel
+--     own.go_to(): switches to the window's workspace and focuses the window
 --   hyprland.stands: window.stands' Stands
 --
--- It's only asked for windows, monitors and workspaces, and only told what to do with those of this program; its settings stay as they are. What isn't understood is said in the log once, and then nothing happens.
+-- It only reads windows, monitors and workspaces, and only changes windows of this program, never Hyprland's settings. If Hyprland doesn't understand a command, that is logged once and has no other effect.
 --
--- Why carry is needed: xdg_toplevel.move only counts for a press on the window or its subsurfaces (0.57.2, SeatManager.cpp, surfaceInTree), and nothing but popups gets the pointer outside of a window
--- (ViewHitTester.cpp). So a press on something beside it can't move it.
+-- Why carry is needed: xdg_toplevel.move only works for a press on the window or its subsurfaces (0.57.2, SeatManager.cpp, surfaceInTree), and outside of a window only its popups get the pointer
+-- (ViewHitTester.cpp). So a press on a popup beside the window can't move it.
 local json = require("web.json")
 local placed = require("window.placed")
 local stands = require("window.stands")
@@ -44,8 +44,8 @@ local abs, floor, max = math.abs, math.floor, math.max
 -- Cursor position, and the window's position once its animation has ended.
 --: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
 --: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}) }
--- on: the names of the workspaces, as Hyprland is told them, with the name of the monitor that each is on.
--- seen: those that are shown on a monitor.
+-- on: the names of the workspaces, as used in commands, with the name of the monitor that each is on.
+-- seen: those that are visible on a monitor.
 --: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
 --: Hyprland = { stands = stands.Stands, window = Function({ String }, { Own }) }
 
@@ -68,7 +68,7 @@ function M.new(o)
 	end
 	--: is_function(complain, { String }, {})
 
-	-- told(value): of its JSON, or nil if it can't be read.
+	-- told(value): the parsed JSON, or nil if it can't be read.
 	local function read(what, told)
 		--: is(what, String); is(told, Function({ Optional(Json) }, {}))
 		o.ask("j/" .. what, function(answer)
@@ -80,9 +80,9 @@ function M.new(o)
 	end
 	--: is_function(read, { String, Function({ Optional(Json) }, {}) }, {})
 
-	-- Which way of saying something it has understood.
+	-- Which variant of each command this version of Hyprland understands, by index.
 	local known = {} --: is(known, Map(String, Number))
-	-- Says it in the first way that it understands. done(whether it was).
+	-- Tries the variants of a command until Hyprland understands one. done(whether it did).
 	local function say(name, ways, done)
 		--: is(name, String); is(ways, List(String)); is(done, Function({ Boolean }, {}))
 		local function try(i)
@@ -119,7 +119,7 @@ function M.new(o)
 		return (attempt(function()
 			local f = values.fields(value)
 			if f.pid ~= o.pid then return nil end
-			-- Before it had tags, a window can't be told from the others of this program.
+			-- Without tags (older versions), the program's windows can't be distinguished.
 			if f.xdgTag ~= tag then return nil end
 			local x, y, w, h = box_in(f)
 			local new = { address = values.text(f.address), x = x, y = y, w = w, h = h, floats = values.boolean(f.floating) }
@@ -129,7 +129,7 @@ function M.new(o)
 	end
 	--: is_function(found_in, { Json, String }, { Optional(Found) })
 
-	-- told(nil): it isn't there.
+	-- told(nil): it doesn't exist.
 	local function find(tag, told)
 		--: is(tag, String); is(told, Function({ Optional(Found) }, {}))
 		read("activewindow", function(one)
@@ -163,7 +163,7 @@ function M.new(o)
 	end
 	--: is_function(point, { Function({ Optional(Number), Number }, {}) }, {})
 
-	-- old: what it was called before 0.53, if that was something else.
+	-- old: the name before 0.53, if it was different.
 	local function set(found, prop, value, old, done)
 		--: is(found, Found); is(prop, String); is(value, String); is(old, String); is(done, Function({ Boolean }, {}))
 		say(prop, { ("/dispatch hl.dsp.window.set_prop({ prop = %q, value = %q, window = \"address:%s\" })"):format(prop, value, found.address),
@@ -188,14 +188,14 @@ function M.new(o)
 		}, done)
 	end
 	--: is_function(place, { Found, Number, Number, Number, Number, Function({ Boolean }, {}) }, {})
-	-- The old way moves the window that has the focus.
+	-- The command for older versions moves the focused window.
 	local function move_toward(found, toward, done)
 		--: is(found, Found); is(toward, String); is(done, Function({ Boolean }, {}))
 		say("moving a window among others", { ("/dispatch hl.dsp.window.move({ direction = %q, window = \"address:%s\" })"):format(toward, found.address), "/dispatch movewindow " .. toward:sub(1, 1) }, done)
 	end
 	--: is_function(move_toward, { Found, String, Function({ Boolean }, {}) }, {})
 
-	-- side: the one that is pulled, nil: the whole window goes along.
+	-- side: the one to resize, nil: moves the whole window.
 	local function carry(tag, side, how, tiled)
 		--: is(tag, String); is(side, Optional(String)); is(how, Optional(Shape)); is(tiled, Optional(Function({}, {})))
 		local own, from_x, from_y, is_busy, is_wanted, is_over, last = nil, 0, 0, true, false, false, nil
@@ -208,7 +208,7 @@ function M.new(o)
 			if is_over and found and found.floats then set(found, "no_anim", "unset", "noanim", nothing) end
 		end
 		--: is_function(rest, {}, {})
-		-- Which way the pointer has left the box of one that lies in a row.
+		-- On which side the pointer has left the box of a tiled window.
 		local function left_by(found, x, y)
 			--: is(found, Found); is(x, Number); is(y, Number)
 			local dx = x < found.x and x - found.x or x > found.x + found.w and x - found.x - found.w or 0
@@ -234,7 +234,7 @@ function M.new(o)
 				if found.floats then return move_to(found, found.x + x - from_x, found.y + y - from_y, rest) end
 				find(tag, function(now)
 					local toward = now and left_by(now, x, y)
-					-- Once for each side: where nobody is, it stays.
+					-- Only once per side: if there is no neighbor, the window stays where it is.
 					if not now or not toward or toward == last then
 						if not toward then last = nil end
 						return rest()
@@ -257,7 +257,7 @@ function M.new(o)
 					return rest()
 				end
 				from_x, from_y = x, y
-				-- Else it comes after the pointer in the time that windows take to get somewhere.
+				-- Without this, it would lag behind the pointer by the duration of the animation.
 				if found.floats then set(found, "no_anim", "1", "noanim", rest) else rest() end
 			end)
 		end)
@@ -392,7 +392,7 @@ function M.new(o)
 			set(found, "border_size", whether and "0" or "unset", "bordersize", nothing)
 			set(found, "rounding", whether and "0" or "unset", "rounding", nothing)
 			set(found, "no_shadow", whether and "1" or "unset", "noshadow", nothing)
-			-- Before 0.53 there's no protocol for what is blurred.
+			-- Before 0.53, no protocol controls what is blurred.
 			set(found, "no_blur", whether and "1" or "unset", "noblur", nothing)
 		end)
 	end
@@ -406,10 +406,10 @@ function M.new(o)
 	end
 	--: is_function(keep_shape, { String, Boolean }, {})
 
-	-- How a workspace is named to a dispatcher, or nil for a name with characters that separate commands.
+	-- The name of a workspace for use in a command, or nil for a name with characters that separate commands.
 	local function named(fields)
 		--: is(fields, Map(String, Json))
-		-- From 0.57 on only numbered ones have an id. Before, the others had one below 0.
+		-- Since 0.57 only numbered workspaces have an id. Before, the others had negative ones.
 		local id, name = fields.id, values.text(fields.name)
 		if type(id) == "number" and id > 0 then return ("%d"):format(id) end
 		if name:find("[;,%c]") then return nil end
@@ -467,7 +467,7 @@ function M.new(o)
 		return (attempt(function()
 			local found, f = found_in(value, tag), values.fields(value)
 			local on = found and now.by_id[values.number(f.monitor)]
-			-- While it fills the screen, its position isn't its own. This was a boolean before 0.42.
+			-- While it's fullscreen, this isn't its normal position. The field was a boolean before 0.42.
 			if not found or not on or f.fullscreen ~= 0 and f.fullscreen ~= false then return nil end
 			return placed.of(found, now.screens, on, { desktop = M.NAME, workspace = named(values.fields(f.workspace)), floats = found.floats, is_sticky = values.boolean(f.pinned) })
 		end))
@@ -502,17 +502,17 @@ function M.new(o)
 			if not screen then return done() end
 			local to = placed.target(wanted, now.screens, screen)
 			local x, y, w, h = rounded(to.x), rounded(to.y), rounded(to.w), rounded(to.h)
-			-- For 0.55 and later, and for those before. Without an animation, so that it isn't seen on its way.
+			-- The commands for 0.55 and later, and for earlier versions. Without animation, so that the move isn't visible.
 			local new, old = { ("/dispatch hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", window = \"address:%s\" })"):format(by) }, {} --: is(new, List(String)); is(old, List(String))
 			local function add(a, b)
 				--: is(a, String); is(b, String)
 				new[#new + 1], old[#old + 1] = ("/dispatch hl.dsp.window.%s, window = \"address:%s\" })"):format(a, by), ("/dispatch %saddress:%s"):format(b, by)
 			end
 			--: is_function(add, { String, String }, {})
-			-- The workspace first: Hyprland changes the position when that is on another monitor.
+			-- The workspace first, because Hyprland changes the position when it's on another monitor.
 			if workspace then
 				add(("move({ workspace = %q, follow = false"):format(workspace), ("movetoworkspacesilent %s,"):format(workspace))
-				-- It didn't exist until now, so nothing but this window is on it, and Hyprland made it on the monitor in use.
+				-- The workspace didn't exist, so it only has this window, and Hyprland created it on the active monitor.
 				if not on then
 					new[#new + 1] = ("/dispatch hl.dsp.workspace.move({ workspace = %q, monitor = %q })"):format(workspace, screen.name)
 					old[#old + 1] = ("/dispatch moveworkspacetomonitor %s %s"):format(workspace, screen.name)
@@ -520,14 +520,14 @@ function M.new(o)
 			end
 			if wanted.floats and (w ~= found.w or h ~= found.h) then add(("resize({ x = %d, y = %d"):format(w, h), ("resizewindowpixel exact %d %d,"):format(w, h)) end
 			add(("move({ x = %d, y = %d"):format(x, y), ("movewindowpixel exact %d %d,"):format(x, y))
-			-- It's shown as a floating one first, so that the tiled ones of the workspace that it's opened from don't make room for it.
+			-- It's shown as a floating window first, so that the tiled windows of the current workspace don't make room for it.
 			if not wanted.floats then add("float({ action = \"off\"", "settiled ") end
 			local rest = table.concat(old, ";")
 			local function past(name) return ("[[BATCH]]/dispatch setprop address:%s %s 1;%s"):format(by, name, rest) end
 			--: is_function(past, { String }, { String })
 			say("putting a window where it was", { "[[BATCH]]" .. table.concat(new, ";"), past("no_anim"), past("noanim") }, function()
 				set(found, "no_anim", "unset", "noanim", nothing)
-				-- On its own, since before 0.55 saying it a second time takes it back.
+				-- Not in the batch: that may be repeated in another variant, and before 0.55 pinning toggles.
 				if wanted.is_sticky then
 					say("pinning", { ("/dispatch hl.dsp.window.pin({ action = \"on\", window = \"address:%s\" })"):format(by), "/dispatch pin address:" .. by }, nothing)
 				end
@@ -569,7 +569,7 @@ function M.new(o)
 	end
 	--: is_function(go_to, { String }, {})
 
-	-- Where it's drawn among those of its workspace: tiled ones, those that float, the one that fills the screen, those that may lie over that, and pinned ones. A special workspace lies over the others.
+	-- Its layer within the workspace: tiled, floating, fullscreen, allowed above fullscreen, pinned. A special workspace is above the others.
 	local function rank_of(f, is_filled)
 		--: is(f, Map(String, Json)); is(is_filled, Boolean)
 		-- These were booleans before 0.42.
@@ -590,13 +590,13 @@ function M.new(o)
 		for _, each in ipairs(values.items(clients)) do
 			local f = values.fields(each)
 			local workspace = values.text(values.fields(f.workspace).name)
-			-- hidden: behind another one of its group.
+			-- hidden: it's in a group, and another window of that is shown.
 			if f.mapped == true and f.hidden == false and (f.pinned == true or workspace ~= "" and seen[workspace]) then
 				shown[#shown + 1] = f
 				if f.fullscreen ~= 0 and f.fullscreen ~= false then filled[workspace] = true end
 			end
 		end
-		-- Within a rank, its list has them from back to front.
+		-- Within a layer, Hyprland's list is ordered from back to front.
 		for rank = 0, 9 do
 			for _, f in ipairs(shown) do
 				if rank_of(f, filled[values.text(values.fields(f.workspace).name)] or false) == rank then
@@ -610,7 +610,7 @@ function M.new(o)
 	end
 	--: is_function(standing_in, { Json, Json }, { stands.Standing })
 	local all_stands = { pointer = point, keeps_press = false, popups_above = false, animates_gaps = true, look = function(told)
-		-- In one batch, so that both are from the same moment. Neither has empty lines in it, as strings are escaped.
+		-- In one batch, so that both are from the same moment. Strings are escaped, so the answers contain no empty lines.
 		o.ask("[[BATCH]]j/clients;j/monitors", function(answer)
 			--: is(answer, Optional(String))
 			local first, second = (answer or ""):match("^(.-)\n\n\n(.*)$")
@@ -621,7 +621,7 @@ function M.new(o)
 		end)
 	end, focus = function(tag, x, y)
 		find(tag, function(found)
-			-- It would put the pointer in the middle of the window.
+			-- Focusing also moves the pointer to the center of the window, so move it back.
 			if found then say("giving a window the keyboard", { ("[[BATCH]]/dispatch hl.dsp.focus({ window = \"address:%s\" });/dispatch hl.dsp.cursor.move({ x = %d, y = %d })"):format(found.address, rounded(x), rounded(y)),
 				("[[BATCH]]/dispatch focuswindow address:%s;/dispatch movecursor %d %d"):format(found.address, rounded(x), rounded(y)) }, nothing) end
 		end)
@@ -630,10 +630,10 @@ function M.new(o)
 
 	return { stands = all_stands, window = function(tag)
 		--: is(tag, String)
-		-- What prepare() has read; waiting: put() goes on once it's there.
+		-- What prepare() has read; waiting: put() continues once that has arrived.
 		local wanted, now, is_reading, waiting = nil, nil, false, nil
 		--: is(wanted, Optional(Place)); is(now, Optional(Layout)); is(waiting, Optional(Function({}, {})))
-		-- For as long as somebody zooms: the monitors, and that it isn't animated.
+		-- During a zoom: the monitors. Animations are off for that time.
 		local around = nil --: is(around, Optional(Layout))
 		return { reshape = function(within, cannot)
 			local known = around

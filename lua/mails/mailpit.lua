@@ -74,13 +74,13 @@ function M.mailbox(options)
 		-- It would leave out those that it can't have, or change them, and say nothing.
 		for _, one in ipairs(labels) do
 			if #one > 100 or one:find("[^%w%-_.@ ]") or one:find("^ ") or one:find(" $") or one:find("  ") or one == "" then
-				return results.later(tools, told, results.failed(("Mailpit can't have %q as a label"):format(one)))
+				return results.later(tools, told, results.failed(("Mailpit doesn't support %q as a label"):format(one)))
 			end
 		end
 		local steps = results.steps()
 		if_there(id, steps, told, function()
 			steps.now(mailpit.SetTagsParams(connection, { body = { IDs = only(id), Tags = labels } }, outcomes.expect(true, told, function()
-				local function unclear(trouble) told({ is = "unclear", why = "it has the labels, but doesn't say how they are written now: " .. results.why(trouble) }) end
+				local function unclear(trouble) told({ is = "unclear", why = "the labels were set, but can't be read back: " .. results.why(trouble) }) end
 				--: is_function(unclear, { results.Trouble }, {})
 				-- One that it knew before stays in the case that it had.
 				steps.now(mailpit.GetAllTags(connection, {}, outcomes.expect(false, unclear, function(known)
@@ -222,7 +222,7 @@ function M.mailbox(options)
 				local message_id = name:lower() == "message-id" and all[1]
 				if message_id then return look_for(steps, message_id, function(one) return one.ID == key end, told) end
 			end
-			told(results.failed("Mailpit can't look for a mail without a Message-ID"))
+			told(results.failed("Mailpit can't find a mail without a Message-ID"))
 		end))
 		return steps.running
 	end, find_one_by_message_id = function(message_id, told)
@@ -327,7 +327,7 @@ function M.sender(options)
 		--: is(told, results.Told(mails.SentMail))
 		local to, cc, hidden, attachments, headers = {}, {}, {}, {}, {}
 		--: is(to, List(mailpit.SendMessageParams_body_To_item)); is(cc, List(mailpit.SendMessageParams_body_Cc_item)); is(hidden, List(String)); is(attachments, List(mailpit.SendMessageParams_body_Attachments_item)); is(headers, Map(String, String))
-		if #mail.recipients + #mail.copy_recipients + #mail.hidden_recipients == 0 then return results.later(options.tools, told, results.failed("it isn't for anybody")) end
+		if #mail.recipients + #mail.copy_recipients + #mail.hidden_recipients == 0 then return results.later(options.tools, told, results.failed("it has no recipients")) end
 		for i, one in ipairs(mail.recipients) do to[i] = { Email = one.address, Name = one.name } end
 		for i, one in ipairs(mail.copy_recipients) do cc[i] = { Email = one.address, Name = one.name } end
 		for i, one in ipairs(mail.hidden_recipients) do hidden[i] = one.address end

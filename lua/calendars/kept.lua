@@ -198,7 +198,7 @@ function M.of(options)
 		end
 		local name, from, to = when.zone_name, math.floor(when.from_unix_seconds), math.floor(when.to_unix_seconds)
 		local zone = name and options.zones_of(name) or not name and zones.utc or nil
-		if not zone then return nil, 0, "there is no zone called " .. (name or "") end
+		if not zone then return nil, 0, "unknown time zone: " .. (name or "") end
 		if to < from then return nil, 0, "it ends before it begins" end
 		local clock = zones.clock(zone, from)
 		return { clock = clock
@@ -372,7 +372,7 @@ function M.of(options)
 			if result.is ~= "done" then return told(result) end
 			local found = read(result.value)
 			local event = found and make(found, clock)
-			if event then told(results.done(event)) else told({ is = "unclear", why = "it was written, but can't be understood" }) end
+			if event then told(results.done(event)) else told({ is = "unclear", why = "it was written, but can't be read back" }) end
 		end
 	end
 	--: is_function(tell, { Optional(Number), results.Told(Event) }, { results.Told(card.Card) })
@@ -610,7 +610,7 @@ function M.of(options)
 			--: is(edit, Function({ Component }, {}))
 			--: is(is_answer, Boolean)
 			--: is(told, results.Told(Event))
-			if not replace then return not_now(told, "it can only be read") end
+			if not replace then return not_now(told, "it's read-only") end
 			local own = fields.copy(component)
 			local whole
 			if other or not is_single then

@@ -223,7 +223,7 @@ local function samples(sys, track, start_us, write, words)
 	local changer = f.swr_alloc()
 	if not about or not changer then error("there isn't enough memory", 0) end
 	local rate, count = f.AVCodecParameters_sample_rate(about), f.AVCodecParameters_ch_layout_nb_channels(about)
-	if rate < 1 then error("the sound doesn't say how many samples a second has", 0) end
+	if rate < 1 then error("the sample rate of the sound is missing", 0) end
 	local blocks = {}
 	--: is(blocks, List(Block))
 	-- blocks: what was decoded without a jump in between, up to ends_at; right from sample right_from on. first_at, first_end,

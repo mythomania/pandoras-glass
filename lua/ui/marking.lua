@@ -2,7 +2,7 @@
 -- the button is released, even before the menu is visible. After a short delay, the menu is shown. Releasing the button near the center keeps it open like a normal menu. As in ~/git/interact, packages/menus
 -- (radialMenu), except for the delay, which isn't implemented there.
 --
---   marking.new({ person, colors, open }) -> menu; colors(): marked: the background of selected text. halo: the outline of letters, or nil. round: the corner radius of controls beside the content, in logical pixels; the entries of the menu use three times as much. open(root, x, y, pointer) -> a ui.near centered on this point of the window, or nil
+--   marking.new({ person, colors, open }) -> menu; colors(): active: behind the entry that would be chosen; active_line: around it, instead of line, or nil. marked: the background of selected text; marked_line: a line around that, or nil. halo: the outline of letters, or nil. round: the corner radius of controls beside the content, in logical pixels; the entries of the menu use three times as much. open(root, x, y, pointer) -> a ui.near centered on this point of the window, or nil
 --   menu:open(x, y, is_held, slots, chosen): slots: by number, clockwise from 1 at the top, each an Item or nil. chosen(what, id, slot): what: "run", or "place" if it was dragged to that slot
 --   menu:is_open(); menu:close(); menu:move(x, y); menu:press(x, y); menu:release(x, y): for the pointer over the window or the menu, in logical pixels of the window
 --   menu:commands() -> commands for ui.bindings: "menu 1" to "menu 8" select a slot, "menu next", "menu before", "menu run", "menu close". The menu doesn't read keys itself
@@ -24,7 +24,7 @@ local DEAD, FAR, WAIT_MS = 16, 104, 333
 
 -- hint: such as its key.
 --: Item = { id = String, label = String, hint = Optional(String) }
---: Colors = { fill = Number, line = Number, ink = Number, pale = Number, active = Number, marked = Number, round = Number, halo = Optional(display.Halo) }
+--: Colors = { fill = Number, line = Number, ink = Number, pale = Number, active = Number, active_line = Optional(Number), marked = Number, marked_line = Optional(Number), round = Number, halo = Optional(display.Halo) }
 --: Open = Function({ Function({ String }, { elements.Element }), Number, Number, nears.Pointer }, { Optional(nears.Near) })
 --: Chosen = Function({ String, String, Number }, {})
 --: Options = { person = elements.Person, colors = Function({}, { Colors }), now_ms = Function({}, { Number }), open = Open }
@@ -105,7 +105,7 @@ local function element(self)
 			if hint then texts[2] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.pale, halo = colors.halo, whole = true } end
 			numbers[#numbers + 1] = slot
 			children[#children + 1] = { kind = "group", key = tostring(slot), arrange = PADDED, is = { role = "menuitem", name = item.label, selected = is_active }, children = {
-				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, colors.line, colors.round } },
+				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, is_active and colors.active_line or colors.line, colors.round } },
 				{ kind = "group", arrange = BESIDE, children = texts } } }
 		end
 	end
@@ -248,7 +248,8 @@ function Menu:release(x, y)
 		self:move(x, y)
 		local dx, dy = x - shown.x, y - shown.y
 		if slot or sqrt(dx * dx + dy * dy) >= DEAD then return run(self, slot or slot_toward(dx, dy)) end
-		return show(self)
+		show(self)
+		return
 	end
 	if not from then return end
 	shown.from = nil

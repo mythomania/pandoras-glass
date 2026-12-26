@@ -21,7 +21,7 @@ local M = {}
 -- folder: nil for the outermost
 --: Followed = { folder = Optional(folders.Subfolder), running = Running }
 
-local CHANGED = "it was changed since"
+local CHANGED = "it has changed since it was loaded"
 -- The time of a file can stay the same if it's changed again this soon.
 local TOO_NEW_SECONDS = 2
 local TRIES = 1000
@@ -56,7 +56,7 @@ local function folder_at(steps, outer, path, is_made, fail, next_)
 			end
 			if not is_made then return next_(nil) end
 			local add = at.add_folder
-			if not add then return fail(results.failed("no folder can be made there")) end
+			if not add then return fail(results.failed("folders can't be created there")) end
 			steps.now(add(name, function(added) if added.is == "done" then go(added.value, i + 1) else fail(added) end end))
 		end)
 	end
@@ -180,7 +180,7 @@ function M.keeping(options)
 	local function add(steps, folder, name, content, fail, next_)
 		--: is(steps, results.Steps); is(folder, folders.Folder); is(name, String); is(content, String); is(fail, Function({ results.Trouble }, {})); is(next_, Function({}, {}))
 		local add_file, new = folder.add_file, { name = name, content = content } --: is(new, folders.NewFile)
-		if not add_file then return fail(results.failed("no file can be added there")) end
+		if not add_file then return fail(results.failed("files can't be added there")) end
 		steps.now(add_file(new, function(added) if added.is == "done" then next_() else fail(added) end end))
 	end
 	--: is_function(add, { results.Steps, folders.Folder, String, String, Function({ results.Trouble }, {}), Function({}, {}) }, {})
@@ -206,7 +206,7 @@ function M.keeping(options)
 			return steps.running
 		end
 		file_at(steps, outer, key, told, function(placed)
-			if not placed then return told(results.failed("it isn't there any more")) end
+			if not placed then return told(results.failed("it no longer exists")) end
 			steps.now(placed.file.read(function(content)
 				if content.is ~= "done" then return told(content) end
 				if content.value ~= before then return told(results.failed(CHANGED)) end
@@ -221,7 +221,7 @@ function M.keeping(options)
 					--: is(at, folders.PlacedFile); is(path, String); is(fail, Function({ results.Trouble }, {}))
 					if after == before then return told(results.done(keepings.wrote(path))) end
 					local own = at.file.replace
-					if not own then return fail(results.failed((at.count_places or 1) > 1 and "this file is at several places, and would only be changed here" or "this file can't be changed")) end
+					if not own then return fail(results.failed((at.count_places or 1) > 1 and "this file has several hard links, and only this one would be changed" or "this file can't be changed")) end
 					steps.now(own(after, function(done) if done.is == "done" then told(results.done(keepings.wrote(path))) else fail(done) end end))
 				end
 				--: is_function(replace, { folders.PlacedFile, String, Function({ results.Trouble }, {}) }, {})

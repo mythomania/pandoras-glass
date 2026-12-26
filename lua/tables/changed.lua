@@ -648,7 +648,7 @@ function Changed:check(told)
 		--: is(opened, results.Result(tables.Table))
 		if opened.is ~= "done" then return told(opened) end
 		local fresh = opened.value
-		if #fresh.columns ~= #self.source.columns then return told(results.failed("the columns of this table are others now")) end
+		if #fresh.columns ~= #self.source.columns then return told(results.failed("the columns of this table have changed")) end
 		local function go(i)
 			--: is(i, Number)
 			local key = keys[i]
