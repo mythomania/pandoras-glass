@@ -5,7 +5,7 @@
 --     getenv, kind(path), read_file(path): of this computer. folder_at(path) -> a Folder. tools
 --   A program gets the environment that this one was started with, as from a desktop's menu, but not the right to come to the front that was meant for this one.
 --   Where the user's systemd can be reached, that starts it, as a service of its own, app-everything-NAME-N.service in app.slice, as KDE does it (systemd.io/DESKTOP_ENVIRONMENTS): it's
---   counted and limited by itself, and what it writes to its standard outputs is in the journal. Elsewhere this program starts it, and those outputs fail (linux.apart).
+--   counted and limited by itself, and what it writes to its standard outputs is in the journal. Elsewhere this program starts it, and those outputs are this program's own (linux.apart).
 local apart = require("linux.apart")
 local applications = require("applications.application")
 local desktop_entries = require("applications.desktop_entries")
