@@ -32,7 +32,8 @@ local EPS = 1 / 64
 -- Of something that stands in a line like a letter, with its margins. baseline: from its top.
 --: Size = { w = Number, h = Number, baseline = Number }
 --: Atom = { widths = Function({}, { Number, Number }), lay = Function({ Number }, { Size }) }
---: TextPiece = { is = "text", text = String, style = Style, element = Optional(Element) }
+-- is_opaque: spaces before and after it are still one after another, such as around <wbr>.
+--: TextPiece = { is = "text", text = String, style = Style, element = Optional(Element), is_opaque = Boolean }
 -- is_start, is_end: whether it really begins or ends there, or only goes on after a block that stood in it.
 --: OpenPiece = { is = "open", style = Style, element = Optional(Element), is_start = Boolean }
 --: ClosePiece = { is = "close", is_end = Boolean }
@@ -45,7 +46,7 @@ local EPS = 1 / 64
 -- An inline element in the text.
 --: InlineBox = { id = Number, style = Style, element = Optional(Element), outer = Optional(InlineBox), is_start = Boolean, is_end = Boolean, font = fonts.Font, size = Number }
 -- What code points have in common. box: the innermost element around them, nil if it's only the root. meets: the style of the innermost element that is around them and what is before them.
---: Span = { style = Style, box = Optional(InlineBox), atom = Optional(Atom), element = Optional(Element), font = fonts.Font, size = Number, meets = Style, is_mark = Boolean, language = Optional(String) }
+--: Span = { style = Style, box = Optional(InlineBox), atom = Optional(Atom), element = Optional(Element), font = fonts.Font, size = Number, meets = Style, is_mark = Boolean, is_opaque = Boolean, language = Optional(String) }
 --: Shaped = { glyphs = List(layouts.Glyph), unsafe = Map(Number, Boolean), width = Number }
 -- Code points of one span, level, script and face.
 --: Item = { first = Number, last = Number, span = Span, face = Optional(faces.Face), level = Number, script = Optional(String), glyphs = List(layouts.Glyph) }
@@ -53,10 +54,8 @@ local EPS = 1 / 64
 -- text begins in all of it.
 --: Para = { cps = List(Number), offs = List(Number), text = String, spans = List(Span), items = List(Item), item_at = List(Item), adv = Map(Number, Number), unsafe = Map(Number, Boolean), brk = List(Number), gb = List(Boolean), levels = bidi.Para, opens = Map(Number, List(InlineBox)), closes = Map(Number, List(InlineBox)), start = Number, is_ended = Boolean }
 
--- What of a line draw.list draws at once.
---: Drawn = { runs = List(layouts.Run), ascent = Number, ink = Optional(faces.Box) }
 -- x: of its left edge. y: of its baseline. first, last: its code points. from, to: its bytes in the whole text.
---: TextBit = { x = Number, y = Number, w = Number, style = Style, element = Optional(Element), font = fonts.Font, size = Number, drawn = Drawn, rtl = Boolean, para = Para, first = Number, last = Number, from = Number, to = Number }
+--: TextBit = { x = Number, y = Number, w = Number, style = Style, element = Optional(Element), font = fonts.Font, size = Number, drawn = layouts.Drawn, rtl = Boolean, para = Para, first = Number, last = Number, from = Number, to = Number }
 -- x, y: the top left corner of its margin box.
 --: AtomBit = { x = Number, y = Number, w = Number, h = Number, atom = Atom, element = Optional(Element), from = Number }
 -- An element's part of a line: its border box. has_start, has_end: whether its first and last edge are here.
@@ -112,6 +111,19 @@ local function strut(style, font, size)
 	return up, height - up, height
 end
 
+-- Where a line may end between two ASCII characters is not UAX 14 in Chromium, but a table: an address stays whole, except before what follows its "?".
+local OPENING = "[%(<%[{]"
+local function ascii_break(previous, before, after)
+	--: is(previous, Number); is(before, Number); is(after, Number)
+	local a, b = string.char(before), string.char(after)
+	if a == "-" then
+		if b:find("%d") then return previous < 0x80 and string.char(previous):find("%w") ~= nil end
+		return not b:find("[!$%),%./:;%?%]}]")
+	elseif a == "?" then return not b:find("[!\"'%),%./:;%?%]}]") end
+	return a:find("[!\"#%%&%)%*%+,%.:;=>\\%]|}~]") ~= nil and b:find(OPENING) ~= nil
+end
+--: is_function(ascii_break, { Number, Number, Number }, { Boolean })
+
 local shape_item
 
 function M.read(pieces, root, options)
@@ -127,7 +139,7 @@ function M.read(pieces, root, options)
 	-- What is being read.
 	local cps, spans, opens, closes, waiting = {}, {}, {}, {}, {}
 	--: is(cps, List(Number)); is(spans, List(Span)); is(opens, Map(Number, List(InlineBox))); is(closes, Map(Number, List(InlineBox))); is(waiting, List(InlineBox))
-	local box, meets = nil, root
+	local box, meets, has_edges = nil, root, false
 	--: is(box, Optional(InlineBox))
 	-- Whether a space here would be one more after another, or the first of a line.
 	local is_after_space, start = true, 0
@@ -155,9 +167,10 @@ function M.read(pieces, root, options)
 		end
 		meets = box and box.style or root
 	end
+	local is_opaque = false
 	local function span_of(style, element, atom, mark)
 		--: is(style, Style); is(element, Optional(Element)); is(atom, Optional(Atom)); is(mark, Boolean)
-		return { style = style, box = box, atom = atom, element = element, font = font_of(style), size = properties.shown_size(style), meets = meets, is_mark = mark, language = options.language(element) }
+		return { style = style, box = box, atom = atom, element = element, font = font_of(style), size = properties.shown_size(style), meets = meets, is_mark = mark, is_opaque = is_opaque, language = options.language(element) }
 	end
 	--: is_function(span_of, { Style, Optional(Element), Optional(Atom), Boolean }, { Span })
 
@@ -166,7 +179,9 @@ function M.read(pieces, root, options)
 			local style = piece.style
 			local text = casing.changed(piece.text, style.transform, options.language(piece.element))
 			local has_collapse, keeps_lines = collapses(style), style.white_space ~= "normal" and style.white_space ~= "nowrap"
+			is_opaque = piece.is_opaque
 			local span = span_of(style, piece.element, nil, false)
+			is_opaque = false
 			for _, cp in ipairs((utf8.decode(text))) do
 				if cp == 0x0D then cp = NEWLINE end
 				if cp == NEWLINE and keeps_lines then
@@ -185,7 +200,7 @@ function M.read(pieces, root, options)
 				elseif cp ~= 0x0C or not has_collapse then
 					put(cp, span)
 					if span.meets ~= meets then span = span_of(style, piece.element, nil, false) end
-					is_after_space = false
+					is_after_space = is_after_space and piece.is_opaque
 				end
 			end
 		elseif piece.is == "open" then
@@ -203,9 +218,12 @@ function M.read(pieces, root, options)
 				own.is_end = piece.is_end
 				local is_waiting = false
 				for i, one in ipairs(waiting) do is_waiting = is_waiting or one == own and i > 0 end
-				-- Nothing is in it: it only counts if it has edges.
+				-- Nothing is in it: it only counts if it has edges, or if a line with it is higher than without.
 				if is_waiting then
-					if edge(own.style, true, 0) ~= 0 or edge(own.style, false, 0) ~= 0 then put(0x2060, span_of(own.style, own.element, nil, true)) else waiting[#waiting] = nil end
+					local style, around = own.style, own.outer and own.outer.style or root
+					local is_edged = edge(style, true, 0) ~= 0 or edge(style, false, 0) ~= 0
+					if is_edged then has_edges = true end
+					if is_edged or style.vertical_align ~= "baseline" or style.font_size ~= around.font_size or style.line_px ~= around.line_px or style.line_factor ~= around.line_factor then put(0x2060, span_of(own.style, own.element, nil, true)) else waiting[#waiting] = nil end
 				end
 				if #cps > 0 and not is_waiting or opens[#cps] then
 					local all = closes[#cps] or {}
@@ -219,7 +237,12 @@ function M.read(pieces, root, options)
 		elseif piece.is == "atom" then
 			put(OBJECT, span_of(piece.style, piece.element, piece.atom, false))
 			is_after_space = false
-		else finish(true) end
+		else
+			-- The line is as high as what it ends in, even if nothing else is there.
+			local own = box
+			if own then put(PDI, span_of(own.style, own.element, nil, true)) end
+			finish(true)
+		end
 	end
 	if #cps > 0 or #paras == 0 then finish(false) end
 
@@ -230,9 +253,17 @@ function M.read(pieces, root, options)
 	-- Analyzed ----------------------------------------------------------------------------------------------------------------
 	local is_empty = true
 	for _, para in ipairs(paras) do
+		if para.is_ended or has_edges then is_empty = false end
+		for i, cp in ipairs(para.cps) do
+			local span = para.spans[i]
+			if cp ~= 0x2060 or not span or not span.is_mark then is_empty = false end
+		end
+	end
+	-- Only once somebody wants to see it: what it says is there without.
+	local function analyze(para)
+		--: is(para, Para)
 		local own, plain = para.cps, {}
 		--: is(plain, List(Number))
-		if #own > 0 or para.is_ended then is_empty = false end
 		for i, cp in ipairs(own) do
 			local span = para.spans[i]
 			-- Where every letter may begin a line, it does so like an ideograph.
@@ -243,6 +274,8 @@ function M.read(pieces, root, options)
 		for i in ipairs(own) do
 			local before, after = para.spans[i], para.spans[i + 1]
 			local allowed = breaks[i] or linebreak.NONE
+			local one, other = plain[i] or 0, plain[i + 1] or 0
+			if one > SPACE and one < 0x7F and other > SPACE and other < 0x7F then allowed = ascii_break(plain[i - 1] or 0, one, other) and ALLOWED or linebreak.NONE end
 			if before and after then
 				local common = before.style
 				if before ~= after then common = after.meets end
@@ -281,19 +314,49 @@ function M.read(pieces, root, options)
 							--: is(item, Item)
 							para.items[#para.items + 1] = item
 							for k = item.first, item.last do para.item_at[k] = item end
-							local shaped = shape_item(para, item, item.first, item.last, level.level % 2 == 1)
-							item.glyphs = shaped.glyphs
-							for _, glyph in ipairs(shaped.glyphs) do
-								local cp = item.first + glyph.cp
-								para.adv[cp] = (para.adv[cp] or 0) + glyph.adv
-							end
-							for cp in pairs(shaped.unsafe) do para.unsafe[cp] = true end
 						end
 					end
 					from = to + 1
 				end
 			end
 		end
+		-- Letters of one font are shaped together, whatever elements they are in, unless something is between them.
+		local function is_joined(before, after)
+			--: is(before, Item); is(after, Item)
+			local a, b = before.span, after.span
+			if not before.face or before.face ~= after.face or before.level ~= after.level or before.script ~= after.script or after.first ~= before.last + 1 then return false end
+			if a.size ~= b.size or a.language ~= b.language or a.style.letter_px ~= b.style.letter_px or a.style.word_px ~= b.style.word_px then return false end
+			for _, one in ipairs(para.closes[before.last] or {}) do if edge(one.style, one.style.is_rtl, 0) ~= 0 then return false end end
+			for _, one in ipairs(para.opens[after.first] or {}) do if edge(one.style, not one.style.is_rtl, 0) ~= 0 then return false end end
+			return true
+		end
+		local at = 1
+		while at <= #para.items do
+			local first, last = para.items[at], at
+			if not first then break end
+			while true do
+				local before, after = para.items[last], para.items[last + 1]
+				if not before or not after or not is_joined(before, after) then break end
+				last = last + 1
+			end
+			local final = para.items[last] or first
+			local shaped = shape_item(para, first, first.first, final.last, first.level % 2 == 1)
+			for _, glyph in ipairs(shaped.glyphs) do
+				local cp = first.first + glyph.cp
+				para.adv[cp] = (para.adv[cp] or 0) + glyph.adv
+				local item = para.item_at[cp]
+				if item then item.glyphs[#item.glyphs + 1] = { gid = glyph.gid, cp = cp - item.first, adv = glyph.adv, shift = glyph.shift } end
+			end
+			for cp in pairs(shaped.unsafe) do para.unsafe[cp] = true end
+			at = last + 1
+		end
+	end
+
+	local is_analyzed = false
+	local function ready()
+		if is_analyzed then return end
+		is_analyzed = true
+		for _, para in ipairs(paras) do analyze(para) end
 	end
 
 	-- Broken into lines -------------------------------------------------------------------------------------------------------
@@ -301,7 +364,8 @@ function M.read(pieces, root, options)
 	local function is_space(para, i)
 		--: is(para, Para); is(i, Number)
 		local cp = para.cps[i]
-		return cp == SPACE or cp == TAB
+		local span = para.spans[i]
+		return cp == SPACE or cp == TAB or cp == ZWSP and span ~= nil and span.is_opaque
 	end
 	-- Whether spaces that stand where a code point does are put together.
 	local function is_loose(para, i)
@@ -406,10 +470,10 @@ function M.read(pieces, root, options)
 	--: Placed = { item = Item, first = Number, last = Number, rtl = Boolean, x = Number, x0 = Number, w = Number, x1 = Number, glyphs = List(layouts.Glyph) }
 
 	-- The glyphs of a part of an item, without what is dropped.
-	local function glyphs_of(para, item, first, last, rtl, stretch, dropped)
-		--: is(para, Para); is(item, Item); is(first, Number); is(last, Number); is(rtl, Boolean); is(stretch, Number); is(dropped, Function({ Number }, { Boolean }))
+	local function glyphs_of(para, item, first, last, rtl, stretch, dropped, s, e)
+		--: is(s, Number); is(e, Number); is(para, Para); is(item, Item); is(first, Number); is(last, Number); is(rtl, Boolean); is(stretch, Number); is(dropped, Function({ Number }, { Boolean }))
 		local all, base = item.glyphs, item.first
-		if rtl ~= (item.level % 2 == 1) or first > item.first and para.unsafe[first] or last < item.last and para.unsafe[last + 1] then
+		if rtl ~= (item.level % 2 == 1) or (first > item.first or first == s) and para.unsafe[first] or (last < item.last or last == e) and para.unsafe[last + 1] then
 			all, base = shape_item(para, item, first, last, rtl).glyphs, first
 		end
 		local out, w = {}, 0
@@ -424,7 +488,7 @@ function M.read(pieces, root, options)
 		end
 		return out, w
 	end
-	--: is_function(glyphs_of, { Para, Item, Number, Number, Boolean, Number, Function({ Number }, { Boolean }) }, { List(layouts.Glyph), Number })
+	--: is_function(glyphs_of, { Para, Item, Number, Number, Boolean, Number, Function({ Number }, { Boolean }), Number, Number }, { List(layouts.Glyph), Number })
 
 	-- A line of the code points s to e, from the top on. is_last: of its paragraph.
 	local function make_line(para, s, e, width, room, indent, is_last, top)
@@ -470,7 +534,7 @@ function M.read(pieces, root, options)
 					--: is(glyphs, List(layouts.Glyph))
 					if item.span.atom then w = advance(para, first, x, room)
 					elseif para.cps[first] == TAB then w = dropped(first) and 0 or advance(para, first, x + indent, room)
-					elseif item.face then glyphs, w = glyphs_of(para, item, first, last, rtl, stretch, dropped) end
+					elseif item.face then glyphs, w = glyphs_of(para, item, first, last, rtl, stretch, dropped, s, e) end
 					if last > hang and first <= hang or first > hang then
 						-- What only stands out.
 						for _, glyph in ipairs(glyphs) do if first + glyph.cp > hang then hung = hung + glyph.adv end end
@@ -478,12 +542,12 @@ function M.read(pieces, root, options)
 					end
 					local own_x = x
 					x = x + w
-					if last == e and para.cps[last] == SHY and not is_last and item.face then
+					if last == e and (para.cps[last] == SHY or para.cps[tail] == SHY and tail >= first) and not is_last and item.face then
 						local more = hyphen(item.span)
 						local joined = {}
 						--: is(joined, List(layouts.Glyph))
 						for _, glyph in ipairs(glyphs) do joined[#joined + 1] = glyph end
-						for _, glyph in ipairs(more.glyphs) do table.insert(joined, rtl and 1 or #joined + 1, { gid = glyph.gid, cp = last - first, adv = glyph.adv, shift = nil }) end
+						for _, glyph in ipairs(more.glyphs) do table.insert(joined, rtl and 1 or #joined + 1, { gid = glyph.gid, cp = (para.cps[last] == SHY and last or tail) - first, adv = glyph.adv, shift = nil }) end
 						glyphs, w, x = joined, w + more.width, x + more.width
 					end
 					x = x + (rtl and opened or closed)
@@ -578,7 +642,7 @@ function M.read(pieces, root, options)
 		end
 		--: is_function(shift_of, { Optional(InlineBox) }, { Number })
 		local root_up, root_down = strut(root, root_font, root_size)
-		if not options.is_old or has_text then reach_to(nil, root_up, root_down) end
+		if not options.is_old or has_text or is_last and para.is_ended then reach_to(nil, root_up, root_down) end
 		--: Late = { bit = AtomBit, is_top = Boolean }
 		local texts, atoms, late = {}, {}, {}
 		--: is(texts, List(TextBit)); is(atoms, List(AtomBit)); is(late, List(Late))
@@ -730,6 +794,7 @@ function M.read(pieces, root, options)
 
 	local function lay(width)
 		--: is(width, Number)
+		ready()
 		atom_sizes = {}
 		local lines, top, widest = {}, 0, 0
 		--: is(lines, List(Line))
@@ -768,12 +833,13 @@ function M.read(pieces, root, options)
 	local least_known, most_known = nil, 0
 	--: is(least_known, Optional(Number))
 	local function widths()
+		ready()
 		if least_known then return least_known, most_known end
 		local least, most = 0, 0
 		for number, para in ipairs(paras) do
 			local indent = number == 1 and root.indent.px or 0
 			-- part: since the last place where a line may end.
-			local x, spaces, part, has_any = indent, 0, indent, false
+			local x, spaces, part, held, has_any = indent, 0, indent, 0, false
 			for i in ipairs(para.cps) do
 				local span = para.spans[i]
 				local style = span and span.style or root
@@ -785,10 +851,11 @@ function M.read(pieces, root, options)
 					own_most = para.cps[i] == TAB and span and tab_after(style, span.font, span.size, x + spaces) or para.adv[i] or 0
 					own_least = own_most
 				end
-				if is_space(para, i) and collapses(style) then
+				if span and span.is_mark and own_most == 0 then x, part = x + open + close, part + open + close
+				elseif is_space(para, i) and collapses(style) then
 					if has_any then spaces = spaces + own_most end
 					x, part = x + open + close, part + open + close
-					if para.brk[i] ~= ALLOWED then part = part + own_most end
+					if has_any then held = held + own_most end
 				else
 					x, has_any = x + spaces + open + own_most + close, true
 					spaces = 0
@@ -796,10 +863,10 @@ function M.read(pieces, root, options)
 						least = max(least, part)
 						part = 0
 					end
-					part = part + open + own_least + close
+					part, held = part + held + open + own_least + close, 0
 				end
 				least = max(least, part)
-				if para.brk[i] == ALLOWED then part = 0 end
+				if para.brk[i] == ALLOWED then part, held = 0, 0 end
 			end
 			most = max(most, x)
 		end
@@ -891,6 +958,8 @@ local function letters(bit)
 	for i, one in ipairs(starts) do
 		local after = starts[bit.rtl and i - 1 or i + 1]
 		local first, last = bit.first + one.cp, after and bit.first + after.cp - 1 or bit.last
+		-- Spaces that aren't there belong to nobody.
+		while last > first and para.cps[last] == SPACE do last = last - 1 end
 		-- Letters that one glyph stands for have the same part of it each.
 		local parts, from = {}, first
 		--: is(parts, List({ first = Number, last = Number }))

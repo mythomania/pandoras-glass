@@ -117,6 +117,8 @@ function M.new(all, options)
 			own = { ascent = round(primary.ascender * scale), descent = round(-primary.descender * scale), gap = primary.line_gap * scale, x_height = box and box.y1 > 0 and box.y1 * scale or size / 2,
 				zero = width_of(0x30, size) or size / 2, space = width_of(0x20, size) or size / 4 }
 			--: is(own, Metrics)
+			-- As Chromium does if letters can begin at parts of a pixel.
+			if own.descent < -primary.descender * scale and own.ascent >= 1 then own.descent, own.ascent = own.descent + 1, own.ascent - 1 end
 			made[size] = own
 			return own
 		end

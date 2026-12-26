@@ -74,7 +74,8 @@ function M.changed(text, how, language)
 		local from = offsets[i] or 0
 		local letter = text:sub(from + 1, offsets[i + 1] or #text)
 		if is_first and segment.wordlike(cp) then out[i], is_first = upper(letter, is_dotted), false else out[i] = letter end
-		if ends[i] then is_first = true end
+		-- To browsers, a dot or colon ends a word, unlike in UAX 29.
+		if ends[i] or cp == 0x2E or cp == 0x3A then is_first = true end
 	end
 	return table.concat(out)
 end

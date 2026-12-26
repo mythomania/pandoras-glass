@@ -5,6 +5,7 @@
 --     for, or nil: it isn't there, or not yet
 --   styles.at(sheets, setting) -> Styling: for one place where the page is shown
 --   styling.of(element) -> Computed. styling.beside(element, "before" or "after") -> what comes before or after what's in it, or nil
+--   styling.said_of(element) -> something that a style sheet of the page says of it, or nil: for elements whose look comes from elsewhere
 --   styles.widths(sheets, setting) -> List(Number): the widths from which on something else may hold, sorted
 local css = require("pages.css")
 local defaults = require("pages.defaults")
@@ -38,7 +39,7 @@ local M = {}
 --: Sheets = { page = tree.Page, rules = List(Flat), marks = List(Mark), faces = List(Face), missing = List(String), is_old = Boolean, count = Number }
 -- marks: what would have won for this element, and that we don't do.
 --: Computed = { id = Number, style = Style, variables = Map(String, List(Word)), marks = List(Mark) }
---: Styling = { of = Function({ Element }, { Computed }), beside = Function({ Element, OneOf("before", "after") }, { Optional(Computed) }), setting = media.Setting }
+--: Styling = { of = Function({ Element }, { Computed }), beside = Function({ Element, OneOf("before", "after") }, { Optional(Computed) }), said_of = Function({ Element }, { Optional(String) }), setting = media.Setting }
 --: Found = Function({ String, String }, { Optional(String) })
 --: Options = { sheets = Optional(List(String)), found = Optional(Found) }
 -- order: later ones win among the same.
@@ -744,7 +745,21 @@ function M.at(sheets, setting)
 	end
 	--: is_function(beside, { Element, OneOf("before", "after") }, { Optional(Computed) })
 
-	return { of = of, beside = beside, setting = setting }
+	local function said_of(element)
+		--: is(element, Element)
+		of(element)
+		for _, one in ipairs(matched[element] or {}) do
+			if one.active.rule.tier > 0 then
+				for _, declaration in ipairs(one.active.rule.declarations) do
+					if declaration.text:lower():match("^[%w-]+") ~= "box-sizing" then return declaration.text end
+				end
+			end
+		end
+		return nil
+	end
+	--: is_function(said_of, { Element }, { Optional(String) })
+
+	return { of = of, beside = beside, said_of = said_of, setting = setting }
 end
 --: is_function(M.at, { Sheets, media.Setting }, { Styling })
 

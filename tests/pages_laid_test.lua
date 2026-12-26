@@ -5,12 +5,15 @@
 --: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
 local support = ...
 local boxes = require("pages.boxes")
+local display = require("draw.list")
 local fonts = require("pages.fonts")
 local formulas = require("pages.formulas")
 local html = require("pages.html")
 local inline = require("pages.inline")
 local json = require("web.json")
 local laid = require("pages.laid")
+local paint = require("pages.paint")
+local raster = require("draw.raster")
 local styles = require("pages.styles")
 local system_fonts = require("text.system_fonts")
 local tree = require("pages.tree")
@@ -18,20 +21,27 @@ local tree = require("pages.tree")
 local T = {}
 local os_page = support.setting("ONE", 0) == 1 and support.read(support.root .. "/../pages-work/page.html") or nil
 
-local GENERIC = { serif = { "DejaVu Serif" }, ["sans-serif"] = { "DejaVu Sans" }, monospace = { "DejaVu Sans Mono" }, ["system-ui"] = { "DejaVu Sans" }, cursive = { "DejaVu Serif" }, fantasy = { "DejaVu Serif" } }
+-- For the random pages, each has the letters of Arabic, as browsers have ways of their own to find another font.
+local PLAIN = { serif = "DejaVu Serif", ["sans-serif"] = "DejaVu Sans", monospace = "DejaVu Sans Mono" }
+local ARABIC = { serif = "DejaVu Sans", ["sans-serif"] = "DejaVu Sans Condensed", monospace = "DejaVu Sans Mono" }
 
-local function fonts_in(directory)
+local function fonts_in(directory, families)
 	local system = system_fonts({ hb = support.hb, memory = support.memory, files = support.files,
-		config = { dirs = { support.files.realpath(directory) }, accept_filename = function() return true end, accept = function() return true end } })
+		config = { dirs = { support.files.realpath(directory), support.root .. "/data/fonts" }, accept_filename = function() return true end, accept = function() return true end } })
 	local all = support.fonts("C", { database = system.database, preferred = function() return {} end })
-	return all, fonts.new(all, { system = system, generic = GENERIC, last = assert(all.face(support.BUNDLED)) })
+	local generic = {}
+	for name, own in pairs(families) do generic[name] = { own } end
+	return all, fonts.new(all, { system = system, generic = generic, last = assert(all.face(support.BUNDLED)) })
 end
 
 -- What <directory>/fonts.conf says, so that the browser has these fonts only.
-local function configured(directory, cache)
-	local out = { '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd"><fontconfig><dir>' .. directory .. "</dir><cachedir>" .. cache .. "</cachedir>" }
-	for name, own in pairs({ serif = "DejaVu Serif", ["Times New Roman"] = "DejaVu Serif", ["sans-serif"] = "DejaVu Sans", Arial = "DejaVu Sans", monospace = "DejaVu Sans Mono", Monospace = "DejaVu Sans Mono", ["system-ui"] = "DejaVu Sans" }) do
-		out[#out + 1] = ('<match target="pattern"><test name="family"><string>%s</string></test><edit name="family" mode="assign" binding="same"><string>%s</string></edit></match>'):format(name, own)
+local function configured(directory, cache, families)
+	local out = { '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd"><fontconfig><dir>' .. directory .. "</dir><dir>" .. support.root .. "/data/fonts</dir><cachedir>" .. cache .. "</cachedir>" }
+	local others = { serif = { "serif", "Times New Roman" }, ["sans-serif"] = { "sans-serif", "Arial", "system-ui" }, monospace = { "monospace", "Monospace" } }
+	for family, own in pairs(families) do
+		for _, name in ipairs(others[family]) do
+			out[#out + 1] = ('<match target="pattern"><test name="family"><string>%s</string></test><edit name="family" mode="assign" binding="same"><string>%s</string></edit></match>'):format(name, own)
+		end
 	end
 	return table.concat(out) .. "</fontconfig>"
 end
@@ -46,14 +56,15 @@ local function laid_out(source, width, all, own_fonts)
 		for _, mark in ipairs(styling.of(element).marks) do marks[#marks + 1] = mark.what end
 	end
 	local boxed = boxes.of(page, styling, {})
+	local function formula(element, style)
+		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.of({ "DejaVu Math TeX Gyre" }, weight, is_italic).list end, size = style.font_size })
+	end
 	local layer = laid.new(boxed, { fonts = own_fonts, is_old = page.quirks ~= "no", picture = function(element)
 		local w, h = (element.attributes.src or ""):match("width='(%d+)' height='(%d+)'")
 		return w and { tonumber(w), tonumber(h) } or nil
-	end, formula = function(element, style)
-		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.of({ "DejaVu Math TeX Gyre" }, weight, is_italic).list end, size = style.font_size })
-	end })
+	end, formula = formula })
 	local flow = layer.flow(width, 600)
-	return page, layer.whole(flow, width), marks, boxed
+	return page, layer.whole(flow, width), marks, styling, formula
 end
 
 -- Everything with its place on the page: the boxes of each element, and the words.
@@ -205,26 +216,117 @@ local function plain(value)
 	return out
 end
 
-local function against_browser(pages)
+-- For each page: how many things are elsewhere, what they are, and what is outside of the subset.
+-- pictures: called with each page's number and the browser's picture of it, if there are to be any.
+local function compared_all(pages, families, pictures)
 	local where = support.program("DEJAVU_FONTS", "", nil, nil) or support.skip("DEJAVU_FONTS doesn't say where the fonts are (tests/servers)")
 	local browser, bun = support.program("CHROMIUM", "chromium"), support.program("BUN", "bun")
 	if not browser or not bun then support.skip("no Chromium or no Bun") end
-	local all, own_fonts = fonts_in(where)
+	local all, own_fonts = fonts_in(where, families)
 	local directory = support.directory()
-	directory.write("fonts.conf", configured(where, directory.path .. "/cache"))
+	directory.write("fonts.conf", configured(where, directory.path .. "/cache", families))
 	local quoted = {}
 	for i, one in ipairs(pages) do quoted[i] = '{"html":' .. json.text(one.html) .. ',"width":' .. one.width .. "}" end
 	directory.write("pages.json", "[" .. table.concat(quoted, ",") .. "]")
-	local went_well, printed = support.run(support.LONGEST, "env", "FONTCONFIG_FILE=" .. directory.path .. "/fonts.conf", bun, support.root .. "/tests/pages/placed.mjs", browser, directory.path)
+	local went_well, printed = support.run(support.LONGEST, "env", "FONTCONFIG_FILE=" .. directory.path .. "/fonts.conf", bun, support.root .. "/tests/pages/placed.mjs", browser, directory.path, pictures and "pictures" or nil)
 	local said = went_well and directory.read("places.json") or "[]"
+	if pictures and went_well then for i in ipairs(pages) do pictures(i, directory.read(i .. ".png"), all, own_fonts) end end
 	directory.remove()
 	assert(went_well, printed)
 	local theirs = plain(assert(json.read(said)))
 	support.eq(#theirs, #pages, "the pages that Chromium read")
-	local wrong, bad, out = 0, 0, {}
+	local out = {}
 	for i, one in ipairs(pages) do
 		local count, list, marks = compared(one.html, one.width, theirs[i], all, own_fonts)
+		out[i] = { count = count, list = list, marks = marks }
+	end
+	return out
+end
+
+-- All pages with one thing less.
+local function smaller(source)
+	local out, doctype = {}, source:match("^<![^>]*>") or ""
+	local function try(change)
+		local page = html.read(source)
+		local every = tree.all(page.root)
+		if change(every) then
+			local text = doctype .. html.written(page.root):gsub("^<html><head></head>", ""):gsub("</body></html>$", "")
+			if #text < #source then out[#out + 1] = text end
+		end
+	end
+	local count = #tree.all(html.read(source).root)
+	for i = 3, count do
+		try(function(every) tree.remove(every[i]) return true end)
+		try(function(every)
+			local one = every[i]
+			while one.nodes[1] do tree.insert(one.parent, one.nodes[1], one) end
+			tree.remove(one)
+			return true
+		end)
+		local style = tree.all(html.read(source).root)[i].attributes.style
+		if style then
+			local parts = {}
+			for part in style:gmatch("[^;]+") do parts[#parts + 1] = part end
+			for k = 1, #parts do
+				try(function(every)
+					local own = {}
+					for j, part in ipairs(parts) do if j ~= k then own[#own + 1] = part end end
+					every[i].attributes.style = #own > 0 and table.concat(own, ";") or nil
+					return true
+				end)
+			end
+		end
+	end
+	for i = 2, count do
+		local nodes = #tree.all(html.read(source).root)[i].nodes
+		for k = 1, nodes do
+			for half = 1, 2 do
+				try(function(every)
+					local node = every[i].nodes[k]
+					if node.is ~= "text" then return false end
+					local words = {}
+					for word in node.text:gmatch("%s*[^%s]+%s*") do words[#words + 1] = word end
+					if #words < 2 then
+						if half == 1 then return false end
+						tree.remove(node)
+						return true
+					end
+					local middle = math.floor(#words / 2)
+					node.text = table.concat(words, "", half == 1 and 1 or middle + 1, half == 1 and middle or #words)
+					return true
+				end)
+			end
+		end
+	end
+	return out
+end
+
+local function shrunk(page, families)
+	for _ = 1, 60 do
+		local pages = {}
+		for i, source in ipairs(smaller(page.html)) do pages[i] = { html = source, width = page.width } end
+		if #pages == 0 then return page end
+		local best
+		for i, one in ipairs(compared_all(pages, families)) do
+			if one.count > 0 and #one.marks == 0 and (not best or #pages[i].html < #best.html) then best = pages[i] end
+		end
+		if not best then return page end
+		page = best
+	end
+	return page
+end
+
+local function against_browser(pages, families)
+	local wrong, bad, out = 0, 0, {}
+	for i, one in ipairs(compared_all(pages, families)) do
+		local page = pages[i]
+		local count, list, marks = one.count, one.list, one.marks
+		one = page
 		assert(#marks == 0 or one.is_outside, "outside of the subset: " .. table.concat(marks, "; ") .. " in " .. one.html)
+		if count > 0 and support.setting("SHRINK", 0) > bad then
+			one = shrunk(one, families)
+			list = compared_all({ one }, families)[1].list
+		end
 		if count > 0 then
 			wrong, bad = wrong + count, bad + 1
 			if #out < support.setting("SHOWN", 5) then out[#out + 1] = ("%d places, %s:\n%s\n  %s"):format(count, one.name or "random " .. i, one.name and support.setting("SHOWN", 5) == 5 and "" or one.html, table.concat(list, "\n  ")) end
@@ -242,17 +344,176 @@ local PAGES = {
 	{ "boxes", "<!doctype html><style>.b { border: 2px solid; padding: 5px 10px; margin: 20px } .c { width: 50%; margin: 0 auto } .d { height: 50px }</style><body><div class=b><p>in it</p><div class='b c'>middle</div></div><div class='b d'>a<p>b</div><div style='background: red'><p>c</p></div><div class=b></div><div></div><p>e<span style='border: 1px solid; padding: 0 5px; margin: 0 7px'>edges all around</span>f" },
 	{ "pictures", "<!doctype html><body><p>a <img src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='30'/>\"> b <img width=20 src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='30'/>\" style='vertical-align: middle'> c</p><img style='display: block; max-width: 50%; border: 1px solid' src=\"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='300'/>\">" },
 	{ "from right to left", "<!doctype html><body dir=rtl><p>שלום world עולם 123 (abc)</p><ul><li>אחד<li>שתיים</ul><table border=1><tr><td>א<td>ב ב</table><p>مرحبا بالعالم</p><p dir=ltr>left <bdi>שלום</bdi> again 12</p>" },
+	{ "Chinese and Japanese", "<!doctype html><body style='font-family: \"M PLUS 1p\"'><p style='width: 200px'>日本語の文章は、どこでも行を分けることができる。「しかし」句読点は行の始めに来ない。English words も あります。</p><p style='width: 200px'>漢字" },
 	{ "blocks in lines", "<!doctype html><body><p>a <span style='display: inline-block; width: 100px; border: 1px solid'>in a box of its own</span> b <span style='display: inline-block'><p>x</p>y</span></p><div>a <b>b<div>c</div>d</b> e</div>" },
 }
 
 function T.fixed_pages()
 	local pages = {}
-	if os_page then return against_browser({ { html = os_page, width = support.setting("WIDTH", 800), name = "this", is_outside = true } }) end
+	if os_page then return against_browser({ { html = os_page, width = support.setting("WIDTH", 800), name = "this", is_outside = true } }, support.setting("ARABIC", 1) == 1 and ARABIC or PLAIN) end
 	for _, one in ipairs(PAGES) do
 		pages[#pages + 1] = { html = one[2], width = 800, name = one[1] }
 		pages[#pages + 1] = { html = one[2], width = 250, name = one[1] .. ", narrow" }
 	end
-	against_browser(pages)
+	against_browser(pages, PLAIN)
+end
+
+-- Always the same after the same seed (Park and Miller's).
+local function random_from(seed)
+	local state = seed % 2147483646 + 1
+	return function(most)
+		state = state * 48271 % 2147483647
+		return state % most + 1
+	end
+end
+
+local WORDS = { "a", "word", "and", "another", "one,", "that", "is", "extraordinarily", "long-winded", "(so", "it", "goes)", "on.", "fi", "AVAW", "12.5%", "naïve", "you—me", "http://x.org/a/b?c=d", "مرحبا", "سلام", "عربي", "&shy;", "un&shy;break&shy;able", "no&nbsp;break", "é", "&#8203;", "…", "<br>", "<wbr>", "\n", "\t", "  " }
+local LENGTHS = { "0", "1px", "3px", "7.5px", "1em", "0.4em", "12px", "20px" }
+local SIZES = { "50px", "120px", "50%", "90%", "10em", "auto", "auto", "auto" }
+local EDGES = { "1px solid", "3px solid", "2px dotted", "0", "5px double red" }
+-- For any element; for one that begins a block; for one in a line; for a table; for a cell.
+local SAID = {
+	any = { { "color", { "red", "#123" } }, { "background", { "#eee", "yellow" } }, { "font-size", { "12px", "20px", "1.3em", "small", "80%" } }, { "font-weight", { "bold", "normal" } }, { "font-style", { "italic" } }, { "font-family", { "monospace", "sans-serif", "serif" } },
+		{ "line-height", { "1", "1.5", "30px", "normal", "120%", "0.8" } }, { "letter-spacing", { "2px", "-0.5px", "normal" } }, { "word-spacing", { "5px" } }, { "white-space", { "pre", "nowrap", "pre-wrap", "pre-line", "normal" } }, { "text-transform", { "uppercase", "capitalize" } },
+		{ "overflow-wrap", { "break-word", "anywhere" } }, { "word-break", { "break-all" } }, { "direction", { "rtl", "ltr" } }, { "tab-size", { "4", "30px" } }, { "text-decoration", { "underline" } }, { "visibility", { "hidden" } } },
+	block = { { "margin", LENGTHS }, { "margin-top", { "-5px", "30px" } }, { "margin-bottom", { "-3px", "2em" } }, { "margin-left", { "auto", "10%" } }, { "margin-right", { "auto", "30px" } }, { "padding", LENGTHS }, { "padding-left", LENGTHS }, { "border", EDGES }, { "border-top", EDGES }, { "width", SIZES }, { "height", { "40px", "100px", "auto" } },
+		{ "min-width", { "200px", "0" } }, { "max-width", { "100px", "70%", "none" } }, { "min-height", { "50px" } }, { "max-height", { "30px" } }, { "box-sizing", { "border-box" } }, { "text-align", { "left", "right", "center", "justify", "start", "end" } }, { "text-indent", { "20px", "-10px", "10%" } }, { "overflow", { "hidden" } },
+		{ "display", { "flow-root", "inline-block", "block" } }, { "vertical-align", { "top" } }, { "list-style-position", { "inside" } } },
+	inline = { { "margin", LENGTHS }, { "padding", LENGTHS }, { "border", EDGES }, { "vertical-align", { "super", "sub", "middle", "top", "bottom", "text-top", "text-bottom", "5px", "-20%", "baseline" } }, { "display", { "inline-block", "inline", "inline-block", "block" } }, { "width", SIZES }, { "unicode-bidi", { "isolate" } } },
+	table = { { "margin", { "0 auto", "10px", "0 0 0 auto" } }, { "width", { "50%", "100%", "300px", "auto", "10px" } }, { "border-collapse", { "collapse" } }, { "border-spacing", { "0", "5px 10px" } }, { "border", EDGES }, { "height", { "200px" } }, { "text-align", { "center" } } },
+	cell = { { "padding", LENGTHS }, { "border", EDGES }, { "width", { "30%", "80px", "auto", "10%" } }, { "height", { "50px" } }, { "vertical-align", { "top", "middle", "bottom", "baseline" } }, { "text-align", { "right", "center" } }, { "white-space", { "nowrap" } }, { "background", { "#def" } } },
+}
+
+local function random_page(random)
+	local function one_of(list) return list[random(#list)] end
+	local function said(kinds)
+		local out = {}
+		for _ = 1, random(4) - 1 do
+			local own = one_of(SAID[one_of(kinds)])
+			out[#out + 1] = own[1] .. ": " .. one_of(own[2])
+		end
+		return #out > 0 and ' style="' .. table.concat(out, "; ") .. '"' or ""
+	end
+	local blocks
+	local function text(deep)
+		local out = {}
+		for _ = 1, random(7) do
+			local which = random(12)
+			if which == 1 and deep > 0 then
+				local name = one_of({ "b", "i", "span", "a href=x", "code", "small", "sup", "sub", "q", "u" })
+				out[#out + 1] = "<" .. name .. said({ "any", "inline" }) .. ">" .. text(deep - 1) .. "</" .. name:match("%a+") .. ">"
+			elseif which == 2 and deep > 0 and random(3) == 1 then out[#out + 1] = "<span style='display: inline-block'>" .. blocks(deep - 1) .. "</span>"
+			else out[#out + 1] = one_of(WORDS) end
+			if random(5) > 1 then out[#out + 1] = " " end
+		end
+		return table.concat(out)
+	end
+	local function rows(deep)
+		local out = {}
+		for _ = 1, random(3) do
+			out[#out + 1] = "<tr" .. (random(6) == 1 and said({ "any" }) or "") .. ">"
+			for _ = 1, random(4) do
+				out[#out + 1] = "<" .. one_of({ "td", "td", "th" }) .. (random(6) == 1 and " colspan=" .. random(3) or "") .. (random(6) == 1 and " rowspan=" .. random(3) or "") .. (random(2) == 1 and said({ "cell", "cell", "any" }) or "") .. ">" .. (random(6) == 1 and blocks(deep - 1) or text(1))
+			end
+		end
+		return table.concat(out)
+	end
+	function blocks(deep)
+		local out = {}
+		for _ = 1, random(4) do
+			local which = random(14)
+			if which <= 5 then
+				local name = one_of({ "p", "p", "h2", "h4", "pre", "div", "center" })
+				out[#out + 1] = "<" .. name .. said({ "any", "block", "block" }) .. ">" .. text(2) .. "</" .. name .. ">"
+			elseif which <= 8 and deep > 0 then
+				local name = one_of({ "div", "div", "blockquote", "section" })
+				out[#out + 1] = "<" .. name .. said({ "any", "block", "block" }) .. ">" .. blocks(deep - 1) .. "</" .. name .. ">"
+			elseif which <= 10 and deep > 0 then
+				local name = one_of({ "ul", "ol" })
+				out[#out + 1] = "<" .. name .. said({ "any", "block" }) .. ">"
+				for _ = 1, random(3) do out[#out + 1] = "<li" .. said({ "any", "block" }) .. ">" .. (random(3) == 1 and blocks(deep - 1) or text(1)) .. "</li>" end
+				out[#out + 1] = "</" .. name .. ">"
+			elseif which <= 12 and deep > 0 then
+				out[#out + 1] = "<table" .. (random(3) == 1 and " border=1" or "") .. said({ "table", "table", "any" }) .. ">" .. (random(4) == 1 and "<caption>" .. text(1) .. "</caption>" or "") .. rows(deep) .. "</table>"
+			elseif which == 13 then out[#out + 1] = "<hr" .. said({ "block" }) .. ">"
+			else out[#out + 1] = text(1) end
+		end
+		return table.concat(out)
+	end
+	return one_of({ "<!doctype html>", "<!doctype html>", "<!doctype html>", '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">' }) .. "<body>" .. blocks(3)
+end
+
+local function drawn(source, width, w, h, all, own_fonts)
+	local page, whole, _, styling, formula = laid_out(source, width, all, own_fonts)
+	local list = display.new()
+	local color, bare = paint.canvas(page, styling)
+	paint.into(list, whole, 0, 0, { picture = function() return nil end, formula = formula, look = function() return {} end, bare = bare })
+	local surface = raster.new(support.memory, w, h)
+	raster.fill(surface, 0, 0, w, h, 0xFFFFFFFF)
+	if color > 0 then raster.fill(surface, 0, 0, w, h, color) end
+	list:replay(surface, 0, 0, 1, support.glyphs())
+	return surface
+end
+
+local function ppm(image, stride)
+	local out = { "P6 " .. image.w .. " " .. image.h .. " 255\n" }
+	for y = 0, image.h - 1 do
+		local row = {}
+		for x = 0, image.w - 1 do
+			local v = image.px:get(y * stride + x)
+			row[x + 1] = string.char(math.floor(v / 65536) % 256, math.floor(v / 256) % 256, v % 256)
+		end
+		out[#out + 1] = table.concat(row)
+	end
+	return table.concat(out)
+end
+
+-- How different two pictures are in the squares where they differ most: the mean of each color, as letters aren't drawn the same way at their edges.
+local SQUARE = 8
+local function difference(image, stride, other, other_stride)
+	local worst, sum, count, where = 0, 0, 0, ""
+	for top = 0, image.h - SQUARE, SQUARE do
+		for left = 0, image.w - SQUARE, SQUARE do
+			local r, g, b = 0, 0, 0
+			for y = top, top + SQUARE - 1 do
+				for x = left, left + SQUARE - 1 do
+					local v, w = image.px:get(y * stride + x), other.px:get(y * other_stride + x)
+					r, g, b = r + math.floor(v / 65536) % 256 - math.floor(w / 65536) % 256, g + math.floor(v / 256) % 256 - math.floor(w / 256) % 256, b + v % 256 - w % 256
+				end
+			end
+			local own = math.max(math.abs(r), math.abs(g), math.abs(b)) / SQUARE / SQUARE
+			sum, count = sum + own, count + 1
+			if own > worst then worst, where = own, left .. ", " .. top end
+		end
+	end
+	return worst, sum / count, where
+end
+
+function T.pictures()
+	local pages, out = {}, {}
+	for _, one in ipairs(os_page and { { "this", os_page } } or PAGES) do pages[#pages + 1] = { html = one[2], width = 500, name = one[1] } end
+	compared_all(pages, PLAIN, function(i, bytes, all, own_fonts)
+		local theirs = assert(support.png.decode(bytes))
+		local ours = drawn(pages[i].html, 500, theirs.w, theirs.h, all, own_fonts)
+		local worst, mean, where = difference(ours, ours.stride, theirs, theirs.w)
+		out[#out + 1] = ("%s: %.1f at %s, on the whole %.2f"):format(pages[i].name, worst, where, mean)
+		if support.setting("KEEP", 0) == 1 then
+			local kept = support.directory()
+			kept.write("ours.ppm", ppm(ours, ours.stride))
+			kept.write("theirs.png", bytes)
+			out[#out] = out[#out] .. " " .. kept.path
+		end
+	end)
+	error(table.concat(out, "\n"))
+end
+
+function T.random_pages()
+	local pages, seed = {}, support.setting("SEED", 1)
+	for i = 1, support.setting("PAGES", 150) do
+		local random = random_from((seed + i - 1) * 7919)
+		pages[i] = { html = random_page(random), width = ({ 300, 600, 900 })[random(3)], is_outside = true }
+	end
+	against_browser(pages, ARABIC)
 end
 
 return T

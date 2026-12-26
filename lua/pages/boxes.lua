@@ -244,8 +244,8 @@ function M.of(page, styling, options)
 		end_lines(into)
 		into.all[#into.all + 1], into.has_blocks = box, true
 	end
-	local function add_text(into, text, style, element)
-		--: is(into, Gathered); is(text, String); is(style, Style); is(element, Optional(Element))
+	local function add_text(into, text, style, element, is_opaque)
+		--: is(is_opaque, Optional(Boolean)); is(into, Gathered); is(text, String); is(style, Style); is(element, Optional(Element))
 		if text == "" then return end
 		local is_blank = not text:find("[^ \t\r\n\f]") and (style.white_space == "normal" or style.white_space == "nowrap" or style.white_space == "pre-line" and not text:find("\n", 1, true))
 		if into.parts then
@@ -253,7 +253,7 @@ function M.of(page, styling, options)
 			end_parts(into)
 		end
 		if not is_blank then into.is_blank = false end
-		into.pieces[#into.pieces + 1] = { is = "text", text = text, style = style, element = element }
+		into.pieces[#into.pieces + 1] = { is = "text", text = text, style = style, element = element, is_opaque = is_opaque or false }
 	end
 	local function add_piece(into, piece)
 		--: is(into, Gathered); is(piece, Piece)
@@ -380,7 +380,7 @@ function M.of(page, styling, options)
 				into.pieces[#into.pieces + 1], into.is_blank = { is = "break", element = element }, false
 				return
 			elseif element.name == "wbr" then
-				add_text(into, "\226\128\139", style, element)
+				add_text(into, "\226\128\139", style, element, true)
 				return
 			end
 		end

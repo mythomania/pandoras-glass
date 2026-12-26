@@ -69,7 +69,7 @@ local function label_box(box, what)
 	--: is(box, Box); is(what, boxes.Replaced)
 	local style = properties.inherited(box.style)
 	style.display = "block"
-	local lines = { is = "lines", pieces = { { is = "text", text = what.label, style = style, element = box.element } }, number = 0 }
+	local lines = { is = "lines", pieces = { { is = "text", text = what.label, style = style, element = box.element, is_opaque = false } }, number = 0 }
 	--: is(lines, boxes.Lines)
 	return { style = style, element = nil, is_own = false, what = lines, marker = nil }
 end
@@ -281,7 +281,7 @@ function M.new(boxed, options)
 			local marker, style = one.marker, one.marker.style
 			local baseline = into.first or into.h
 			if marker.symbol == "" then
-				local text = inline.read({ { is = "text", text = marker.text, style = style, element = nil } }, style, { fonts = options.fonts, is_old = false, language = boxes.language })
+				local text = inline.read({ { is = "text", text = marker.text, style = style, element = nil, is_opaque = false } }, style, { fonts = options.fonts, is_old = false, language = boxes.language })
 				local laid = text.lay(huge)
 				local own = placed.new(0, baseline - (laid.first or 0), laid.w, laid.h)
 				local wide = 0
@@ -477,6 +477,15 @@ function M.new(boxed, options)
 					local beside = take_markers()
 					local inner = flow_of({ bare(box) }, w - across, own_h and max(0, max(least, min(own_h, most)) - down) or nil, style, beside)
 					for _, one in ipairs(beside) do one.edge = one.edge - at - edges.left end
+					if #inner.leaves == 0 and not is_holding and down == 0 and least == 0 and (own_h or 0) == 0 then
+						-- Nothing is in it: the margins above and below are one.
+						for _, one in ipairs({ inner.lead, inner.trail }) do
+							join(margin, one.more)
+							join(margin, one.less)
+						end
+						join(margin, placed.at(style.margin_bottom, wide))
+						return
+					end
 					local lead, trail = not is_holding and edges.top == 0, not is_holding and edges.bottom == 0
 					if lead then
 						join(margin, inner.lead.more)
@@ -560,7 +569,7 @@ function M.new(boxed, options)
 	function place(flow, width, has_lead, has_trail)
 		--: is(flow, Flow); is(width, Number); is(has_lead, Boolean); is(has_trail, Boolean)
 		local whole = placed.new(0, 0, width, 0)
-		local y = has_lead and #flow.leaves > 0 and sum(flow.lead) or 0
+		local y = has_lead and sum(flow.lead) or 0
 		local widest = 0
 		local shown = {}
 		--: is(shown, Map(Container, Placed))
@@ -691,7 +700,10 @@ function M.new(boxed, options)
 			offset.children[1] = own
 			local own_key = key
 			if own_key then atom_places[own_key] = offset end
-			return { w = offset.w, h = offset.h, baseline = is_flat and offset.h or top + (own.last or own.h) }
+			-- What is to be ticked stands on its border, not on its margin.
+			local is_check = false
+			if what.is == "replaced" then is_check = what.kind == "check" else end
+			return { w = offset.w, h = offset.h, baseline = is_check and offset.h - bottom or is_flat and offset.h or top + (own.last or own.h) }
 		end
 		--: is_function(lay, { Number }, { inline.Size })
 		local atom = { widths = function() return block_widths(box) end, lay = lay }

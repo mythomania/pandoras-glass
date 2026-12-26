@@ -26,7 +26,12 @@ async function places(pages) {
 		const rects = (of) => [...of.getClientRects()].map((one) => [one.x, one.y, one.width, one.height].map(round));
 		// The rectangles of blocks in an inline element count for it, too, over the whole width: left out.
 		const display = (element) => frame.contentWindow.getComputedStyle(element).display;
-		const elements = [...page.querySelectorAll("*")].map((one) => display(one) === "inline" && [...one.querySelectorAll("*")].some((inner) => !/^(inline|none|contents|math|ruby)/.test(display(inner))) ? null : rects(one));
+		// One without anything of its own to be seen has those of what's in it.
+		const is_bare = (one) => {
+			const own = frame.contentWindow.getComputedStyle(one);
+			return own.display === "inline" && one.children.length > 0 && own.backgroundColor === "rgba(0, 0, 0, 0)" && ["paddingLeft", "borderLeftWidth", "marginLeft"].every((name) => !parseFloat(own[name]));
+		};
+		const elements = [...page.querySelectorAll("*")].map((one) => is_bare(one) || display(one) === "inline" && [...one.querySelectorAll("*")].some((inner) => !/^(inline|none|contents|math|ruby)/.test(display(inner))) ? null : rects(one));
 		const words = [];
 		const walk = page.createTreeWalker(page.documentElement, NodeFilter.SHOW_TEXT), range = page.createRange();
 		for (let node = walk.nextNode(); node; node = walk.nextNode()) {
@@ -56,6 +61,7 @@ try {
 		for (const [i, { html, width }] of pages.entries()) {
 			writeFileSync(join(directory, "page.html"), html);
 			await browser.open(`file://${directory}/page.html`, width, Math.max(100, Math.min(3000, Math.ceil(all[i].height) + 20)));
+			await browser.evaluate(`document.documentElement.style.textRendering = "geometricPrecision"`);
 			writeFileSync(join(directory, `${i + 1}.png`), Buffer.from(await browser.picture(), "base64"));
 		}
 	}

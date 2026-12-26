@@ -24,7 +24,8 @@ local max, min = math.max, math.min
 --: Spot = { cell = boxes.Cell, style = Style, row = Number, column = Number, rows = Number, columns = Number, edges = placed.Edges, least = Number, most = Number, percent = Number, is_fixed = Boolean, sides = Optional(Sides) }
 --: Side = { edge = Edge, color = Number, rank = Number }
 --: Sides = { top = Optional(Side), right = Optional(Side), bottom = Optional(Side), left = Optional(Side) }
---: Track = { least = Number, most = Number, percent = Number, is_fixed = Boolean, column = Optional(boxes.Column) }
+-- is_begun: a cell begins in it. gap: the spacing before it; without a cell there is none, as only what reaches over it knows of it.
+--: Track = { is_begun = Boolean, gap = Number, least = Number, most = Number, percent = Number, is_fixed = Boolean, column = Optional(boxes.Column) }
 --: RowAt = { row = boxes.Row, group = boxes.Group, is_first = Boolean, is_last = Boolean }
 -- across: the borders between columns, by row and then column; down: those between rows. Only if they are one with those of the cells.
 --: Grid = { spots = List(Spot), rows = List(RowAt), tracks = List(Track), across = Map(Number, Side), down = Map(Number, Side), border = placed.Edges, spacing_x = Number, spacing_y = Number, least = Number, most = Number }
@@ -91,14 +92,14 @@ function M.new(within)
 		for _, column in ipairs(made.columns) do
 			for _ = 1, column.span do
 				local own = column.style.width
-				local track = { least = 0, most = 0, percent = own and own.percent > 0 and own.percent or 0, is_fixed = own ~= nil and own.percent == 0, column = column }
+				local track = { is_begun = true, gap = 0, least = 0, most = 0, percent = own and own.percent > 0 and own.percent or 0, is_fixed = own ~= nil and own.percent == 0, column = column }
 				--: is(track, Track)
 				if own and own.percent == 0 then track.most = own.px end
 				if column.style.least_w.px > 0 then track.least, track.most = column.style.least_w.px, max(track.most, column.style.least_w.px) end
 				tracks[#tracks + 1] = track
 			end
 		end
-		while #tracks < count do tracks[#tracks + 1] = { least = 0, most = 0, percent = 0, is_fixed = false, column = nil } end
+		while #tracks < count do tracks[#tracks + 1] = { is_begun = false, gap = 0, least = 0, most = 0, percent = 0, is_fixed = false, column = nil } end
 		count = #tracks
 
 		-- Borders that are one.
@@ -185,6 +186,11 @@ function M.new(within)
 
 		-- How wide each cell would be.
 		local spacing_x = is_joined and 0 or style.spacing_x
+		for _, track in ipairs(tracks) do if track.column then track.gap = spacing_x end end
+		for _, spot in ipairs(spots) do
+			local first = tracks[spot.column]
+			if first then first.gap, first.is_begun = spacing_x, true end
+		end
 		for _, spot in ipairs(spots) do
 			local own, edges = spot.style, spot.edges.left + spot.edges.right
 			local least, most = within.inner_widths(spot.cell.box)
@@ -227,9 +233,11 @@ function M.new(within)
 			local least, most, percent = 0, 0, 0
 			for c = spot.column, spot.column + spot.columns - 1 do
 				local track = tracks[c]
-				if track then own[#own + 1], least, most, percent = track, least + track.least, most + track.most, percent + track.percent end
+				-- One that nobody begins in has no width of its own.
+				if track and (c == spot.column or track.is_begun) then own[#own + 1], least, most, percent = track, least + track.least, most + track.most, percent + track.percent end
 			end
-			local gaps = spacing_x * (#own - 1)
+			local gaps = 0
+			for i, track in ipairs(own) do if i > 1 then gaps = gaps + track.gap end end
 			if spot.percent > percent then
 				-- Shared among those that have none, by how wide they are.
 				local all, free = 0, 0
@@ -273,7 +281,8 @@ function M.new(within)
 		end
 
 		-- How wide the whole of it would be.
-		local around = border.left + border.right + spacing_x * (count > 0 and count + 1 or 0)
+		local around = border.left + border.right + (count > 0 and spacing_x or 0)
+		for _, track in ipairs(tracks) do around = around + track.gap end
 		local least, most, percent, rest, by_percent = 0, 0, 0, 0, 0
 		for _, track in ipairs(tracks) do
 			least, most = least + track.least, most + track.most
@@ -287,7 +296,7 @@ function M.new(within)
 			most = max(most, by_percent)
 			if rest > 0 then most = max(most, percent < 100 and rest * 100 / (100 - percent) or 1e6) end
 		end
-		local grid = { spots = spots, rows = rows, tracks = tracks, across = across, down = down, border = border, spacing_x = spacing_x, spacing_y = is_joined and 0 or style.spacing_y, least = least + around, most = max(least, most) + around }
+		local grid = { spots = spots, rows = rows, tracks = tracks, across = across, down = down, border = border, spacing_x = spacing_x, spacing_y = (is_joined or count == 0) and 0 or style.spacing_y, least = least + around, most = max(least, most) + around }
 		--: is(grid, Grid)
 		grids[box] = grid
 		return grid
@@ -336,7 +345,7 @@ function M.new(within)
 			for i, track in ipairs(tracks) do
 				local column = track.column
 				local width = column and column.style.width
-				own[i] = { least = 0, most = width and width.px or 0, percent = width and width.percent or 0, is_fixed = width ~= nil and width.percent == 0, column = column }
+				own[i] = { is_begun = track.is_begun, gap = track.gap, least = 0, most = width and width.px or 0, percent = width and width.percent or 0, is_fixed = width ~= nil and width.percent == 0, column = column }
 			end
 			for _, spot in ipairs(grid.spots) do
 				local width = spot.style.width
@@ -435,7 +444,8 @@ function M.new(within)
 		local wide = width_in(box, avail)
 		local count = #grid.tracks
 		local border = grid.border
-		local room = wide - border.left - border.right - grid.spacing_x * (count > 0 and count + 1 or 0)
+		local room = wide - border.left - border.right - (count > 0 and grid.spacing_x or 0)
+		for _, track in ipairs(grid.tracks) do room = room - track.gap end
 		local columns = shares(grid, max(0, room), is_fixed)
 		if is_fixed then
 			local all = 0
@@ -443,11 +453,13 @@ function M.new(within)
 			wide = max(wide, wide - room + all)
 		end
 		-- Where each column begins, from the left edge; in text from right to left the first is on the right.
-		local lefts, x = {}, border.left + grid.spacing_x
+		local lefts, x = {}, border.left
 		--: is(lefts, List(Number))
 		for i, one in ipairs(columns) do
+			local track = grid.tracks[i]
+			if track then x = x + track.gap end
 			lefts[i] = x
-			x = x + one + grid.spacing_x
+			x = x + one
 		end
 
 		--: Held = { spot = Spot, inside = Placed, w = Number, h = Number, baseline = Number }
@@ -461,11 +473,15 @@ function M.new(within)
 			if own and own.percent == 0 and own.px > 0 then fixed_rows[r] = true end
 		end
 		for _, spot in ipairs(grid.spots) do
-			local w = grid.spacing_x * (spot.columns - 1)
-			for c = spot.column, spot.column + spot.columns - 1 do w = w + (columns[c] or 0) end
+			local w = 0
+			for c = spot.column, spot.column + spot.columns - 1 do
+				local track = grid.tracks[c]
+				w = w + (columns[c] or 0) + (track and c > spot.column and track.gap or 0)
+			end
 			local inside = within.inside(spot.cell.box, max(0, w - spot.edges.left - spot.edges.right))
 			local own, high = spot.style, inside.h + spot.edges.top + spot.edges.bottom
 			local height = own.height
+			if height and height.percent == 0 and height.px > 0 then fixed_rows[spot.row] = true end
 			if height and height.percent == 0 then high = max(high, own.has_border_box and height.px or height.px + spot.edges.top + spot.edges.bottom) end
 			if own.least_h.px > 0 then high = max(high, own.has_border_box and own.least_h.px or own.least_h.px + spot.edges.top + spot.edges.bottom) end
 			local one = { spot = spot, inside = inside, w = w, h = high, baseline = spot.edges.top + (inside.first or inside.h) }
@@ -500,6 +516,14 @@ function M.new(within)
 			-- By how high they are, those first that don't say how high.
 			local all, free = 0, 0
 			for r = from, to do if not fixed_rows[r] and (heights[r] or 0) > 0 then all = all + (heights[r] or 0) end end
+			if all == 0 then
+				-- Then those in which nothing is.
+				local empty = {}
+				--: is(empty, List(Number))
+				for r = from, to do if not fixed_rows[r] and heights[r] == 0 then empty[#empty + 1] = r end end
+				for _, r in ipairs(empty) do heights[r] = more / #empty end
+				if #empty > 0 then return end
+			end
 			local is_any = all == 0
 			if is_any then for r = from, to do all, free = all + (heights[r] or 0), free + 1 end end
 			for r = from, to do
