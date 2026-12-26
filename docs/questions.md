@@ -11,6 +11,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **New windows open on top of the previous one** where windows float. Taken: left as it is.
 - **The same file can't be open in two windows.** Taken: left as it is.
 - **The marking menu and its panels are at least 90 % opaque** unless `opacity.marking` is set. Taken: yes.
+- **The search window (Ctrl+K) at opacity 0** is text over text when it's over one of our own windows. Should it get a background like the marking menu? Taken: left as set, because `"opacity": 0` names it.
 
 ## Texts and code
 - **Marks beside lines for what changed since the last Git commit.** Taken: not built.
