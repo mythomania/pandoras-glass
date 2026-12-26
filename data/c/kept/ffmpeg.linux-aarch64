@@ -1,7 +1,7 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version ffmpeg 9.1
-entry ffmpeg ffmpeg 9.1 x86_64 libavformat/avformat.h libavcodec/avcodec.h libavutil/imgutils.h libavutil/pixdesc.h libavutil/channel_layout.h libavutil/mem.h libavutil/log.h libavutil/display.h libswscale/swscale.h libswresample/swresample.h comb.h ; data/c/ffmpeg/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/ffmpeg/looked-up.claims ; ;
-file e34d183c1045720a
+entry ffmpeg ffmpeg 9.1 linux-aarch64 libavformat/avformat.h libavcodec/avcodec.h libavutil/imgutils.h libavutil/pixdesc.h libavutil/channel_layout.h libavutil/mem.h libavutil/log.h libavutil/display.h libswscale/swscale.h libswresample/swresample.h comb.h ; data/c/ffmpeg/ data/c/LIBC/ ; data/c/claims/ffmpeg/looked-up.claims ; ;
+file 3b57f0e47faf51eb
 input 4175f3c05a17131d data/c/claims/ffmpeg/looked-up.claims
 input - data/c/ffmpeg/alloca.h
 input - data/c/ffmpeg/bits/alltypes.h
@@ -99,6 +99,23 @@ input - data/c/ffmpeg/stdio.h
 input - data/c/ffmpeg/stdlib.h
 input - data/c/ffmpeg/string.h
 input - data/c/ffmpeg/strings.h
+input - data/c/libc/aarch64/alloca.h
+input 3b1c295fc87408bb data/c/libc/aarch64/bits/alltypes.h
+input 9a38f0ac6b92f162 data/c/libc/aarch64/bits/errno.h
+input f8bb92c91b3f5cc0 data/c/libc/aarch64/bits/limits.h
+input e6c9a4dc25c83d63 data/c/libc/aarch64/bits/stdint.h
+input - data/c/libc/aarch64/errno.h
+input - data/c/libc/aarch64/features.h
+input - data/c/libc/aarch64/inttypes.h
+input - data/c/libc/aarch64/limits.h
+input - data/c/libc/aarch64/math.h
+input - data/c/libc/aarch64/stdarg.h
+input - data/c/libc/aarch64/stddef.h
+input - data/c/libc/aarch64/stdint.h
+input - data/c/libc/aarch64/stdio.h
+input - data/c/libc/aarch64/stdlib.h
+input - data/c/libc/aarch64/string.h
+input - data/c/libc/aarch64/strings.h
 input 70b89f53b1b0ab53 data/c/libc/alloca.h
 input 21ad98bc4fb4873b data/c/libc/errno.h
 input da561a739089be34 data/c/libc/features.h
@@ -112,45 +129,31 @@ input 37137198317421b0 data/c/libc/stdio.h
 input e10c8ae7b4c98767 data/c/libc/stdlib.h
 input 4b8086f88151eee3 data/c/libc/string.h
 input 1e5d4b12666cc209 data/c/libc/strings.h
-input - data/c/libc/x86_64/alloca.h
-input bb783c1e7bcb2dcf data/c/libc/x86_64/bits/alltypes.h
-input 9a38f0ac6b92f162 data/c/libc/x86_64/bits/errno.h
-input 99c51f97d3cad4ce data/c/libc/x86_64/bits/limits.h
-input e6c9a4dc25c83d63 data/c/libc/x86_64/bits/stdint.h
-input - data/c/libc/x86_64/errno.h
-input - data/c/libc/x86_64/features.h
-input - data/c/libc/x86_64/inttypes.h
-input - data/c/libc/x86_64/limits.h
-input - data/c/libc/x86_64/math.h
-input - data/c/libc/x86_64/stdarg.h
-input - data/c/libc/x86_64/stddef.h
-input - data/c/libc/x86_64/stdint.h
-input - data/c/libc/x86_64/stdio.h
-input - data/c/libc/x86_64/stdlib.h
-input - data/c/libc/x86_64/string.h
-input - data/c/libc/x86_64/strings.h
 input 9da1a241dde6bb00 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
 input 3216aebfdd6122e0 lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
-input 3630ff5bb6d056ba lua/bind/core.lua
-input 63b8016c20bfcc20 lua/bind/declarations.lua
-input 9ec2efedae40ba34 lua/bind/derive.lua
-input a3ccc8998c9f2663 lua/bind/deriving.lua
-input d021fd7ffc9a9f5a lua/bind/expressions.lua
+input 73d50d619b8deaee lua/bind/core.lua
+input 711e8372b5d2b004 lua/bind/declarations.lua
+input d10576cf3df54888 lua/bind/derive.lua
+input 4a703c36249aae90 lua/bind/deriving.lua
+input fc34258a6e1e3578 lua/bind/expressions.lua
 input b30c4eff3d4271e2 lua/bind/fields.lua
 input a89ce1a74fec04b3 lua/bind/ids.lua
 input 59ac98365de6e43c lua/bind/integers.lua
-input 110e7b2b44ca53d1 lua/bind/kept.lua
-input 60f1d0d5b8178683 lua/bind/library.lua
-input d5f127d58db6a1f6 lua/bind/passing.lua
+input fc76fe13e02abf6d lua/bind/kept.lua
+input 7e3c67b74c4e3c8e lua/bind/library.lua
+input c57ce773f892eca3 lua/bind/passing.lua
 input effe131cea756357 lua/bind/plan.lua
+input 6a7e6ab9a34870f9 lua/bind/platforms.lua
 input bb770ef781b66f55 lua/bind/preprocess.lua
-input 62572244df17c0ee lua/bind/raw.lua
+input a6d22975ed3920f5 lua/bind/raw.lua
+input a8eca12cc9cabc54 lua/bind/raw_linux.lua
+input d9c7238902a6399c lua/bind/raw_windows.lua
 input 22266a8a33757514 lua/bind/records.lua
 input 09b0ffd515bc94ba lua/bind/tokens.lua
 input 428c07a766569168 lua/bind/wrappers.lua
-input 574ba70f1c3d9e5b tools/claims/keep.lua
+input 41c28d4b020ae3a3 tools/claims/keep.lua
 needs AVChapter.end	kind AVChapter;
 needs AVChapter.id	kind AVChapter;
 needs AVChapter.start	kind AVChapter;
@@ -1078,10 +1081,10 @@ call sws_free_context	236310 478
 call sws_scale_frame	236789 4799
 declare ask_avcodec_is_open	int32_t @ask_avcodec_is_open(void *) __asm__("avcodec_is_open");
 declare av_channel_layout_default	void @av_channel_layout_default(void *, int32_t) __asm__("av_channel_layout_default");
-declare av_dict_get_string	int32_t @av_dict_get_string(void *, void *, int8_t, int8_t) __asm__("av_dict_get_string");
-declare av_dict_get_string_AVChapter	int32_t @av_dict_get_string_AVChapter(void *, void *, int8_t, int8_t) __asm__("av_dict_get_string");
-declare av_dict_get_string_AVFormatContext	int32_t @av_dict_get_string_AVFormatContext(void *, void *, int8_t, int8_t) __asm__("av_dict_get_string");
-declare av_dict_get_string_AVStream	int32_t @av_dict_get_string_AVStream(void *, void *, int8_t, int8_t) __asm__("av_dict_get_string");
+declare av_dict_get_string	int32_t @av_dict_get_string(void *, void *, uint8_t, uint8_t) __asm__("av_dict_get_string");
+declare av_dict_get_string_AVChapter	int32_t @av_dict_get_string_AVChapter(void *, void *, uint8_t, uint8_t) __asm__("av_dict_get_string");
+declare av_dict_get_string_AVFormatContext	int32_t @av_dict_get_string_AVFormatContext(void *, void *, uint8_t, uint8_t) __asm__("av_dict_get_string");
+declare av_dict_get_string_AVStream	int32_t @av_dict_get_string_AVStream(void *, void *, uint8_t, uint8_t) __asm__("av_dict_get_string");
 declare av_find_best_stream	int32_t @av_find_best_stream(void *, int32_t, int32_t, int32_t, void *, int32_t) __asm__("av_find_best_stream");
 declare av_frame_alloc	void * @av_frame_alloc(void) __asm__("av_frame_alloc");
 declare av_frame_apply_cropping	int32_t @av_frame_apply_cropping(void *, int32_t) __asm__("av_frame_apply_cropping");
@@ -10147,8 +10150,8 @@ constant BC_STRING_MAX	1000
 constant BUFSIZ	1024
 constant CHARCLASS_NAME_MAX	14
 constant CHAR_BIT	8
-constant CHAR_MAX	127
-constant CHAR_MIN	-128
+constant CHAR_MAX	255
+constant CHAR_MIN	0
 constant COLL_WEIGHTS_MAX	2
 constant DELAYTIMER_MAX	2147483647
 constant E2BIG	7
@@ -10528,8 +10531,6 @@ constant NL_NMAX	16
 constant NL_SETMAX	255
 constant NL_TEXTMAX	2048
 constant NZERO	20
-constant PAGESIZE	4096
-constant PAGE_SIZE	4096
 constant PARSER_FLAG_COMPLETE_FRAMES	1
 constant PARSER_FLAG_FETCHED_OFFSET	4
 constant PARSER_FLAG_ONCE	2
@@ -10823,8 +10824,8 @@ constant UINT_LEAST32_MAX	4294967295
 constant UINT_LEAST8_MAX	255
 constant UINT_MAX	4294967295
 constant USHRT_MAX	65535
-constant WCHAR_MAX	2147483647
-constant WCHAR_MIN	-2147483648
+constant WCHAR_MAX	4294967295
+constant WCHAR_MIN	0
 constant WINT_MAX	4294967295
 constant WINT_MIN	0
 constant WNOHANG	1

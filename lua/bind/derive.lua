@@ -63,7 +63,7 @@ local make = require("bind.plan")
 --: Inside = { path = String, memory = String, is_handle = Boolean, is_free = Boolean }
 --   An address in it that C follows, or a handle. memory: the layout that it leads to.
 --     is_free: no function keeps it
---: Input = { header = Header, claims = List(Claim), version = String, names = List(String), architecture = String }
+--: Input = { header = Header, claims = List(Claim), version = String, names = List(String), platform = String }
 
 local resolve = expressions.resolve
 
@@ -1800,7 +1800,7 @@ function Deriver:callback(type, subject)
 	if own.variadic then
 		self:unsupported("`" .. label .. "` gets a different number of arguments each time", subject)
 	end
-	local pieces_of, unused = passing.pieces(self.architecture)
+	local pieces_of, unused = passing.pieces(self.platform)
 	local stacked = {}
 	--: is(stacked, List(String))
 	for index, param in ipairs(params) do
@@ -3583,7 +3583,7 @@ return function(input)
 	local library = { declarations = {}, layouts = {}, calls = {}, kinds = {}, releases = {}, empties = {}, ids = {} }
 	--: is(library, Library)
 	local self = setmetatable({ header = input.header, library = library, version = input.version, missing = {}, strange = {},
-		architecture = input.architecture, remembered = {}, enders = {}, orders = {}, deciders = {}, counters = {}, field_types = {}, starts_threads = false,
+		platform = input.platform, remembered = {}, enders = {}, orders = {}, deciders = {}, counters = {}, field_types = {}, starts_threads = false,
 		constants = {}, strings = {}, texts = {}, signatures = {}, declared = {}, shapes = {}, objects = {}, lengths = {},
 		by_subject = {}, by_type = {}, old_by_subject = {}, old_by_type = {}, wrong_by_type = {},
 		name = "", is_whole = true, from = 0, to = 0, params = {}, labels = {}, facts = {}, old_facts = {}, old = {},

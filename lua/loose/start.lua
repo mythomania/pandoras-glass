@@ -9,13 +9,10 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
-local home = os.getenv("HOME") or "."
-local cache = (os.getenv("XDG_CACHE_HOME") or home .. "/.cache") .. "/everything"
-local state = (os.getenv("XDG_STATE_HOME") or home .. "/.local/state") .. "/everything"
-local sys = dofile(root .. "/lua/linux.lua")({ root = root, app_id = "everything.loose", shm_name = "everything", font_cache = cache .. "/fonts", log = log, libraries = { "rows" } })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything.loose", name = "everything", log = log, libraries = { "rows" } })
 
-local store = state .. "/things"
-for _, one in ipairs(arg) do store = one:match("^state=(.+)$") or store end
+local store = assert(sys.own_directory("state")) .. "/things"
+for _, one in ipairs(arg) do store = one:match("^state=(.+)$") and sys.files.written(one:match("^state=(.+)$")) or store end
 
 local open_list
 local free, why = sys.only_one("everything loose " .. store, function() if open_list then open_list() end end)
@@ -24,7 +21,7 @@ if not free then
 	if why ~= "it runs already" then log(why) end
 	os.exit(why == "it runs already" and 0 or 1)
 end
-os.execute("mkdir -p '" .. (store:match("^(.*)/[^/]*$") or "."):gsub("'", "'\\''") .. "'")
+assert(sys.files.make_private(store:match("^(.*)/[^/]*$")))
 local keeper, trouble = sys.open_store(store)
 if not keeper then
 	log("The things can't be opened: " .. trouble)
@@ -35,7 +32,7 @@ local fonts = sys.fonts.list({ assert(sys.fonts.face(root .. "/data/fonts/MPLUS1
 local person = require("ui.person").new(fonts, 1, false)
 local bus = sys.accessibility_bus()
 local windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Things"))
-local files, passed = sys.files, sys.passing(cache .. "/handed")
+local files, passed = sys.files, sys.passing(assert(sys.own_directory("cache")) .. "/handed")
 passed.tidy()
 
 local tell = require("loose.telling")({ open_picture = sys.open_picture, open_film = sys.open_film, read = function(from, count)

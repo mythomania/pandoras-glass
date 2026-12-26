@@ -50,7 +50,7 @@ local function missing(without, with)
 	local library = assert(open_library({ name = "x", version = "x 1", headers = { "x.h" }, directories = { "" }, defines = {},
 		claims = { "x.claims" }, root = "", kept = "", builds = {} }, function(path)
 			return files[path]
-		end, "x86_64"))
+		end, "linux-x86_64"))
 	return library:derive({ "f" }).missing
 end
 

@@ -723,7 +723,7 @@ for _, name in ipairs({ "one", "two" }) do
 	local path = directory .. "/" .. name
 	local entry = { name = name, version = name .. " 1", headers = { name .. ".h" }, directories = { directory .. "/" }, defines = {},
 		claims = { path .. ".claims" }, root = "", kept = "",
-		builds = { [outside.architecture] = { [bind.core.digest(path .. ".so")] = name .. " 1" } } }
+		builds = { [outside.platform] = { [bind.core.digest(path .. ".so")] = name .. " 1" } } }
 	entries[name] = entry
 	local library, trouble = bind.library(entry)
 	if not library then

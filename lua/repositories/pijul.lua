@@ -13,7 +13,7 @@
 -- part of the state then, until a version is saved that has none. Only the Repository that began the merge knows what it came from and can give it up.
 -- Who wrote the lines can only be asked for in the newest version of a channel. A source is known by its address, its branches as "ADDRESS/CHANNEL", and
 -- only the channel called like the current one is brought. What is new is noted as such by list_unsaved, as with "pijul add".
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local contents = require("files.file")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")

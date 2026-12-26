@@ -13,6 +13,7 @@
 --     set_is_program(path, status, whether) -> Status
 --     properties(path, status): Items of Fields: name, text, as files.named_texts has them. change_properties(path, status, how, name, text): how: "set", "add another" or "remove"; a
 --       property with this name and text
+local on_disk = require("files.on_disk")
 local apart_values = require("apart.values")
 local files = require("linux.files")
 local hash = require("web.hash")
@@ -22,7 +23,7 @@ local named_texts = require("files.named_texts")
 local property = require("finding.property")
 
 --: local Value = apart_values.Value
---: local Status = files.Status
+--: local Status = on_disk.Status
 
 local NONE = apart_values.NONE
 

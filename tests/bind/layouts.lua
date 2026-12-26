@@ -19,7 +19,7 @@ if outside.arguments[4] then
 		entry.headers[index - 3] = outside.arguments[index]
 	end
 end
-local library, trouble = require("bind.library")(entry, outside.read, architecture)
+local library, trouble = require("bind.library")(entry, outside.read, "linux-" .. architecture)
 if not library then
 	outside.print(trouble.file .. ": " .. trouble.message)
 	outside.exit(false)

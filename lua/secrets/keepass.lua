@@ -4,7 +4,7 @@
 -- Whoever has opened them has the password in memory, and each command gets it anew: nothing keeps the database open. So lock makes this one forget it; other programs that have opened
 -- the same file still have what they have read. A secret in a group is called "GROUP/NAME". The notes are the fields that each entry has. What is removed goes to the recycle bin
 -- of the database, whose content isn't listed. A name that doesn't begin with "/" would find entries in there, too, so it always does. A database that also needs a key file or a device: not built.
-local commands = require("linux.commands")
+local commands = require("commands.running")
 local keepass = require("commands.made.keepassxc_cli")
 local places = require("commands.places")
 local results = require("results")

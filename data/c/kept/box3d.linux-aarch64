@@ -1,7 +1,7 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version box3d 0.1.0
-entry box3d box3d 0.1.0 x86_64 box3d.h ; data/c/box3d/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/box3d/checks.claims data/c/claims/box3d/looked-up.claims ; ;
-file 748d4ec6986ac7cb
+entry box3d box3d 0.1.0 linux-aarch64 box3d.h ; data/c/box3d/ data/c/LIBC/ ; data/c/claims/box3d/checks.claims data/c/claims/box3d/looked-up.claims ; ;
+file 6ab1e8b80ec3b267
 input dc0f5d0de2d092c4 data/c/box3d/base.h
 input - data/c/box3d/bits/alltypes.h
 input - data/c/box3d/bits/float.h
@@ -21,43 +21,46 @@ input - data/c/box3d/stdint.h
 input 37095d6a98e390bf data/c/box3d/types.h
 input 2d351cb9f33a2a48 data/c/claims/box3d/checks.claims
 input 9ba6b00f338848a1 data/c/claims/box3d/looked-up.claims
+input 3b1c295fc87408bb data/c/libc/aarch64/bits/alltypes.h
+input 44be8805cc20f676 data/c/libc/aarch64/bits/float.h
+input e6c9a4dc25c83d63 data/c/libc/aarch64/bits/stdint.h
+input - data/c/libc/aarch64/features.h
+input - data/c/libc/aarch64/float.h
+input - data/c/libc/aarch64/math.h
+input - data/c/libc/aarch64/stdbool.h
+input - data/c/libc/aarch64/stddef.h
+input - data/c/libc/aarch64/stdint.h
 input da561a739089be34 data/c/libc/features.h
 input 181e881411538b7a data/c/libc/float.h
 input 6aeb1ed124069e7e data/c/libc/math.h
 input c2eb5998b9461dc0 data/c/libc/stdbool.h
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input d620fd436ccfcd1b data/c/libc/stdint.h
-input bb783c1e7bcb2dcf data/c/libc/x86_64/bits/alltypes.h
-input 4d6cef6b97f8a248 data/c/libc/x86_64/bits/float.h
-input e6c9a4dc25c83d63 data/c/libc/x86_64/bits/stdint.h
-input - data/c/libc/x86_64/features.h
-input - data/c/libc/x86_64/float.h
-input - data/c/libc/x86_64/math.h
-input - data/c/libc/x86_64/stdbool.h
-input - data/c/libc/x86_64/stddef.h
-input - data/c/libc/x86_64/stdint.h
 input 9da1a241dde6bb00 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
 input 3216aebfdd6122e0 lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
-input 3630ff5bb6d056ba lua/bind/core.lua
-input 63b8016c20bfcc20 lua/bind/declarations.lua
-input 9ec2efedae40ba34 lua/bind/derive.lua
-input a3ccc8998c9f2663 lua/bind/deriving.lua
-input d021fd7ffc9a9f5a lua/bind/expressions.lua
+input 73d50d619b8deaee lua/bind/core.lua
+input 711e8372b5d2b004 lua/bind/declarations.lua
+input d10576cf3df54888 lua/bind/derive.lua
+input 4a703c36249aae90 lua/bind/deriving.lua
+input fc34258a6e1e3578 lua/bind/expressions.lua
 input b30c4eff3d4271e2 lua/bind/fields.lua
 input a89ce1a74fec04b3 lua/bind/ids.lua
 input 59ac98365de6e43c lua/bind/integers.lua
-input 110e7b2b44ca53d1 lua/bind/kept.lua
-input 60f1d0d5b8178683 lua/bind/library.lua
-input d5f127d58db6a1f6 lua/bind/passing.lua
+input fc76fe13e02abf6d lua/bind/kept.lua
+input 7e3c67b74c4e3c8e lua/bind/library.lua
+input c57ce773f892eca3 lua/bind/passing.lua
 input effe131cea756357 lua/bind/plan.lua
+input 6a7e6ab9a34870f9 lua/bind/platforms.lua
 input bb770ef781b66f55 lua/bind/preprocess.lua
-input 62572244df17c0ee lua/bind/raw.lua
+input a6d22975ed3920f5 lua/bind/raw.lua
+input a8eca12cc9cabc54 lua/bind/raw_linux.lua
+input d9c7238902a6399c lua/bind/raw_windows.lua
 input 22266a8a33757514 lua/bind/records.lua
 input 09b0ffd515bc94ba lua/bind/tokens.lua
 input 428c07a766569168 lua/bind/wrappers.lua
-input 574ba70f1c3d9e5b tools/claims/keep.lua
+input 41c28d4b020ae3a3 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -517,8 +520,6 @@ needs b3Profile	declare type_b3Profile;layout b3Profile;
 needs b3Quat	declare type_b3Quat;declare ask_b3IsValidQuat;layout b3Quat;
 needs b3QueryCompound	declare type_b3AABB;declare ask_b3IsValidAABB;declare callback_b3QueryCompound_fcn;declare b3QueryCompound;layout b3AABB;kind b3CompoundData;
 needs b3QueryFilter	declare type_b3QueryFilter;declare start_b3DefaultQueryFilter;layout b3QueryFilter;
-needs b3QueryHeightField	declare type_b3AABB;declare ask_b3IsValidAABB;declare type_b3Vec3;declare callback_b3QueryHeightField_fcn;declare b3QueryHeightField;layout b3AABB;layout b3Vec3;kind b3HeightFieldData;
-needs b3QueryMesh	declare type_b3Mesh;declare type_b3AABB;declare ask_b3IsValidAABB;declare type_b3Vec3;declare callback_b3QueryMesh_fcn;declare b3QueryMesh;layout b3AABB;layout b3Mesh;layout b3Vec3;kind b3MeshData;
 needs b3RayCastCapsule	declare type_b3Capsule;declare type_b3RayCastInput;declare ask_b3IsValidRay;declare type_b3CastOutput;declare b3RayCastCapsule;layout b3Capsule;layout b3CastOutput;layout b3RayCastInput;
 needs b3RayCastCompound	declare type_b3RayCastInput;declare ask_b3IsValidRay;declare type_b3CastOutput;declare b3RayCastCompound;layout b3CastOutput;layout b3RayCastInput;kind b3CompoundData;
 needs b3RayCastHeightField	declare type_b3RayCastInput;declare ask_b3IsValidRay;declare type_b3CastOutput;declare b3RayCastHeightField;layout b3CastOutput;layout b3RayCastInput;kind b3HeightFieldData;
@@ -1182,242 +1183,240 @@ call b3PrismaticJoint_SetSpringDampingRatio	249602 796
 call b3PrismaticJoint_SetSpringHertz	250399 733
 call b3PrismaticJoint_SetTargetTranslation	251133 833
 call b3QueryCompound	251967 1050
-call b3QueryHeightField	253018 1506
-call b3QueryMesh	254525 1649
-call b3RayCastCapsule	256175 730
-call b3RayCastCompound	256906 671
-call b3RayCastHeightField	257578 689
-call b3RayCastHollowSphere	258268 759
-call b3RayCastHull	259028 647
-call b3RayCastMesh	259676 920
-call b3RayCastSphere	260597 723
-call b3RecPlayer_Create	261321 924
-call b3RecPlayer_Destroy	262246 493
-call b3RecPlayer_DrawFrameQueries	262740 1262
-call b3RecPlayer_GetBodyCount	264003 447
-call b3RecPlayer_GetDivergeFrame	264451 456
-call b3RecPlayer_GetFrame	264908 435
-call b3RecPlayer_GetFrameCount	265344 450
-call b3RecPlayer_GetFrameQueryCount	265795 465
-call b3RecPlayer_GetInfo	266261 476
-call b3RecPlayer_GetKeyframeBudget	266738 464
-call b3RecPlayer_GetKeyframeBytes	267203 461
-call b3RecPlayer_GetKeyframeInterval	267665 468
-call b3RecPlayer_GetKeyframeMinInterval	268134 477
-call b3RecPlayer_HasDiverged	268612 459
-call b3RecPlayer_IsAtEnd	269072 447
-call b3RecPlayer_Restart	269520 377
-call b3RecPlayer_SeekFrame	269898 487
-call b3RecPlayer_SetKeyframePolicy	270386 661
-call b3RecPlayer_SetWorkerCount	271048 545
-call b3RecPlayer_StepFrame	271594 453
-call b3Recording_GetData	272048 813
-call b3Recording_GetSize	272862 450
-call b3RevoluteJoint_EnableLimit	273313 711
-call b3RevoluteJoint_EnableMotor	274025 711
-call b3RevoluteJoint_EnableSpring	274737 720
-call b3RevoluteJoint_GetAngle	275458 657
-call b3RevoluteJoint_GetLowerLimit	276116 677
-call b3RevoluteJoint_GetMaxMotorTorque	276794 693
-call b3RevoluteJoint_GetMotorSpeed	277488 677
-call b3RevoluteJoint_GetMotorTorque	278166 681
-call b3RevoluteJoint_GetSpringDampingRatio	278848 709
-call b3RevoluteJoint_GetSpringHertz	279558 681
-call b3RevoluteJoint_GetTargetAngle	280240 681
-call b3RevoluteJoint_GetUpperLimit	280922 677
-call b3RevoluteJoint_IsLimitEnabled	281600 696
-call b3RevoluteJoint_IsMotorEnabled	282297 696
-call b3RevoluteJoint_IsSpringEnabled	282994 700
-call b3RevoluteJoint_SetLimits	283695 938
-call b3RevoluteJoint_SetMaxMotorTorque	284634 746
-call b3RevoluteJoint_SetMotorSpeed	285381 764
-call b3RevoluteJoint_SetSpringDampingRatio	286146 790
-call b3RevoluteJoint_SetSpringHertz	286937 727
-call b3RevoluteJoint_SetTargetAngle	287665 773
-call b3SaveRecordingToFile	288439 640
-call b3ScaleBox	289080 1213
-call b3SegmentDistance	290294 1050
-call b3SetStallThreshold	291345 356
-call b3ShapeCast	291702 691
-call b3ShapeCastCapsule	292394 960
-call b3ShapeCastCompound	293355 866
-call b3ShapeCastHeightField	294222 887
-call b3ShapeCastHull	295110 838
-call b3ShapeCastMesh	295949 1029
-call b3ShapeCastSphere	296979 952
-call b3ShapeDistance	297932 1549
-call b3Shape_ApplyWind	299482 1257
-call b3Shape_AreContactEventsEnabled	300740 440
-call b3Shape_AreHitEventsEnabled	301181 428
-call b3Shape_ArePreSolveEventsEnabled	301610 443
-call b3Shape_AreSensorEventsEnabled	302054 437
-call b3Shape_ComputeMassData	302492 440
-call b3Shape_EnableContactEvents	302933 427
-call b3Shape_EnableHitEvents	303361 411
-call b3Shape_EnablePreSolveEvents	303773 518
-call b3Shape_EnableSensorEvents	304292 741
-call b3Shape_GetAABB	305034 412
-call b3Shape_GetBody	305447 405
-call b3Shape_GetCapsule	305853 670
-call b3Shape_GetClosestPoint	306524 971
-call b3Shape_GetContactCapacity	307496 410
-call b3Shape_GetContactData	307907 1027
-call b3Shape_GetDensity	308935 386
-call b3Shape_GetFilter	309322 420
-call b3Shape_GetFriction	309743 389
-call b3Shape_GetMeshMaterialCount	310133 416
-call b3Shape_GetMeshSurfaceMaterial	310550 833
-call b3Shape_GetRestitution	311384 398
-call b3Shape_GetSensorCapacity	311783 407
-call b3Shape_GetSensorData	312191 725
-call b3Shape_GetSphere	312917 664
-call b3Shape_GetSurfaceMaterial	313582 456
-call b3Shape_GetType	314039 377
-call b3Shape_GetUserData	314417 397
-call b3Shape_GetWorld	314815 409
-call b3Shape_IsSensor	315225 395
-call b3Shape_IsValid	315621 372
-call b3Shape_RayCast	315994 868
-call b3Shape_SetCapsule	316863 549
-call b3Shape_SetDensity	317413 528
-call b3Shape_SetFilter	317942 637
-call b3Shape_SetFriction	318580 811
-call b3Shape_SetHull	319392 445
-call b3Shape_SetMesh	319838 1021
-call b3Shape_SetMeshMaterial	320860 1379
-call b3Shape_SetRestitution	322240 838
-call b3Shape_SetSphere	323079 535
-call b3Shape_SetSurfaceMaterial	323615 1046
-call b3Shape_SetUserData	324662 443
-call b3Sleep	325106 301
-call b3SolvePlanes	325408 1029
-call b3SphericalJoint_EnableConeLimit	326438 737
-call b3SphericalJoint_EnableMotor	327176 717
-call b3SphericalJoint_EnableSpring	327894 726
-call b3SphericalJoint_EnableTwistLimit	328621 742
-call b3SphericalJoint_GetConeAngle	329364 678
-call b3SphericalJoint_GetConeLimit	330043 678
-call b3SphericalJoint_GetLowerTwistLimit	330722 702
-call b3SphericalJoint_GetMaxMotorTorque	331425 698
-call b3SphericalJoint_GetMotorTorque	332124 721
-call b3SphericalJoint_GetMotorVelocity	332846 729
-call b3SphericalJoint_GetSpringDampingRatio	333576 714
-call b3SphericalJoint_GetSpringHertz	334291 686
-call b3SphericalJoint_GetTargetRotation	334978 733
-call b3SphericalJoint_GetTwistAngle	335712 682
-call b3SphericalJoint_GetUpperTwistLimit	336395 702
-call b3SphericalJoint_IsConeLimitEnabled	337098 717
-call b3SphericalJoint_IsMotorEnabled	337816 701
-call b3SphericalJoint_IsSpringEnabled	338518 705
-call b3SphericalJoint_IsTwistLimitEnabled	339224 721
-call b3SphericalJoint_SetConeLimit	339946 747
-call b3SphericalJoint_SetMaxMotorTorque	340694 752
-call b3SphericalJoint_SetMotorVelocity	341447 935
-call b3SphericalJoint_SetSpringDampingRatio	342383 796
-call b3SphericalJoint_SetSpringHertz	343180 733
-call b3SphericalJoint_SetTargetRotation	343914 949
-call b3SphericalJoint_SetTwistLimits	344864 975
-call b3Steiner	345840 600
-call b3TimeOfImpact	346441 695
-call b3ValidateReplay	347137 760
-call b3WeldJoint_GetAngularDampingRatio	347898 693
-call b3WeldJoint_GetAngularHertz	348592 665
-call b3WeldJoint_GetLinearDampingRatio	349258 689
-call b3WeldJoint_GetLinearHertz	349948 661
-call b3WeldJoint_SetAngularDampingRatio	350610 771
-call b3WeldJoint_SetAngularHertz	351382 708
-call b3WeldJoint_SetLinearDampingRatio	352091 766
-call b3WeldJoint_SetLinearHertz	352858 703
-call b3WheelJoint_EnableSpinMotor	353562 685
-call b3WheelJoint_EnableSteering	354248 680
-call b3WheelJoint_EnableSteeringLimit	354929 705
-call b3WheelJoint_EnableSuspension	355635 690
-call b3WheelJoint_EnableSuspensionLimit	356326 715
-call b3WheelJoint_GetLowerSteeringLimit	357042 694
-call b3WheelJoint_GetLowerSuspensionLimit	357737 702
-call b3WheelJoint_GetMaxSpinTorque	358440 674
-call b3WheelJoint_GetMaxSteeringTorque	359115 690
-call b3WheelJoint_GetSpinMotorSpeed	359806 678
-call b3WheelJoint_GetSpinSpeed	360485 658
-call b3WheelJoint_GetSpinTorque	361144 662
-call b3WheelJoint_GetSteeringAngle	361807 674
-call b3WheelJoint_GetSteeringDampingRatio	362482 702
-call b3WheelJoint_GetSteeringHertz	363185 674
-call b3WheelJoint_GetSteeringTorque	363860 678
-call b3WheelJoint_GetSuspensionDampingRatio	364539 710
-call b3WheelJoint_GetSuspensionHertz	365250 682
-call b3WheelJoint_GetTargetSteeringAngle	365933 698
-call b3WheelJoint_GetUpperSteeringLimit	366632 694
-call b3WheelJoint_GetUpperSuspensionLimit	367327 702
-call b3WheelJoint_IsSpinMotorEnabled	368030 697
-call b3WheelJoint_IsSteeringEnabled	368728 693
-call b3WheelJoint_IsSteeringLimitEnabled	369422 713
-call b3WheelJoint_IsSuspensionEnabled	370136 701
-call b3WheelJoint_IsSuspensionLimitEnabled	370838 721
-call b3WheelJoint_SetMaxSpinTorque	371560 745
-call b3WheelJoint_SetMaxSteeringTorque	372306 765
-call b3WheelJoint_SetSpinMotorSpeed	373072 746
-call b3WheelJoint_SetSteeringDampingRatio	373819 804
-call b3WheelJoint_SetSteeringHertz	374624 741
-call b3WheelJoint_SetSteeringLimits	375366 1055
-call b3WheelJoint_SetSuspensionDampingRatio	376422 814
-call b3WheelJoint_SetSuspensionHertz	377237 751
-call b3WheelJoint_SetSuspensionLimits	377989 985
-call b3WheelJoint_SetTargetSteeringAngle	378975 779
-call b3World_CastMover	379755 2079
-call b3World_CastRay	381835 2349
-call b3World_CastRayClosest	384185 1410
-call b3World_CastShape	385596 2707
-call b3World_CollideMover	388304 1891
-call b3World_Draw	390196 984
-call b3World_Dump	391181 313
-call b3World_DumpAwake	391495 328
-call b3World_DumpMemoryStats	391824 346
-call b3World_DumpShapeBounds	392171 409
-call b3World_EnableContinuous	392581 415
-call b3World_EnableSleeping	392997 407
-call b3World_EnableSpeculative	393405 419
-call b3World_EnableWarmStarting	393825 423
-call b3World_Explode	394249 579
-call b3World_GetAwakeBodyCount	394829 407
-call b3World_GetBodyEvents	395237 436
-call b3World_GetBounds	395674 418
-call b3World_GetContactEvents	396093 448
-call b3World_GetContactRecycleDistance	396542 431
-call b3World_GetCounters	396974 428
-call b3World_GetGravity	397403 421
-call b3World_GetHitEventThreshold	397825 416
-call b3World_GetJointEvents	398242 440
-call b3World_GetMaxCapacity	398683 437
-call b3World_GetMaximumLinearSpeed	399121 419
-call b3World_GetProfile	399541 424
-call b3World_GetRestitutionThreshold	399966 425
-call b3World_GetSensorEvents	400392 444
-call b3World_GetUserData	400837 397
-call b3World_GetWorkerCount	401235 398
-call b3World_IsContinuousEnabled	401634 428
-call b3World_IsSleepingEnabled	402063 422
-call b3World_IsValid	402486 372
-call b3World_IsWarmStartingEnabled	402859 434
-call b3World_OverlapAABB	403294 1597
-call b3World_OverlapShape	404892 1964
-call b3World_RebuildStaticTree	406857 352
-call b3World_SetContactRecycleDistance	407210 542
-call b3World_SetContactTuning	407753 756
-call b3World_SetCustomFilterCallback	408510 1099
-call b3World_SetFrictionCallback	409610 988
-call b3World_SetGravity	410599 549
-call b3World_SetHitEventThreshold	411149 482
-call b3World_SetMaximumLinearSpeed	411632 537
-call b3World_SetPreSolveCallback	412170 1439
-call b3World_SetRestitutionCallback	413610 1018
-call b3World_SetRestitutionThreshold	414629 494
-call b3World_SetUserData	415124 443
-call b3World_SetWorkerCount	415568 482
-call b3World_StartRecording	416051 814
-call b3World_Step	416866 485
-call b3World_StopRecording	417352 398
-call b3Yield	417751 217
+call b3RayCastCapsule	253018 730
+call b3RayCastCompound	253749 671
+call b3RayCastHeightField	254421 689
+call b3RayCastHollowSphere	255111 759
+call b3RayCastHull	255871 647
+call b3RayCastMesh	256519 920
+call b3RayCastSphere	257440 723
+call b3RecPlayer_Create	258164 924
+call b3RecPlayer_Destroy	259089 493
+call b3RecPlayer_DrawFrameQueries	259583 1262
+call b3RecPlayer_GetBodyCount	260846 447
+call b3RecPlayer_GetDivergeFrame	261294 456
+call b3RecPlayer_GetFrame	261751 435
+call b3RecPlayer_GetFrameCount	262187 450
+call b3RecPlayer_GetFrameQueryCount	262638 465
+call b3RecPlayer_GetInfo	263104 476
+call b3RecPlayer_GetKeyframeBudget	263581 464
+call b3RecPlayer_GetKeyframeBytes	264046 461
+call b3RecPlayer_GetKeyframeInterval	264508 468
+call b3RecPlayer_GetKeyframeMinInterval	264977 477
+call b3RecPlayer_HasDiverged	265455 459
+call b3RecPlayer_IsAtEnd	265915 447
+call b3RecPlayer_Restart	266363 377
+call b3RecPlayer_SeekFrame	266741 487
+call b3RecPlayer_SetKeyframePolicy	267229 661
+call b3RecPlayer_SetWorkerCount	267891 545
+call b3RecPlayer_StepFrame	268437 453
+call b3Recording_GetData	268891 813
+call b3Recording_GetSize	269705 450
+call b3RevoluteJoint_EnableLimit	270156 711
+call b3RevoluteJoint_EnableMotor	270868 711
+call b3RevoluteJoint_EnableSpring	271580 720
+call b3RevoluteJoint_GetAngle	272301 657
+call b3RevoluteJoint_GetLowerLimit	272959 677
+call b3RevoluteJoint_GetMaxMotorTorque	273637 693
+call b3RevoluteJoint_GetMotorSpeed	274331 677
+call b3RevoluteJoint_GetMotorTorque	275009 681
+call b3RevoluteJoint_GetSpringDampingRatio	275691 709
+call b3RevoluteJoint_GetSpringHertz	276401 681
+call b3RevoluteJoint_GetTargetAngle	277083 681
+call b3RevoluteJoint_GetUpperLimit	277765 677
+call b3RevoluteJoint_IsLimitEnabled	278443 696
+call b3RevoluteJoint_IsMotorEnabled	279140 696
+call b3RevoluteJoint_IsSpringEnabled	279837 700
+call b3RevoluteJoint_SetLimits	280538 938
+call b3RevoluteJoint_SetMaxMotorTorque	281477 746
+call b3RevoluteJoint_SetMotorSpeed	282224 764
+call b3RevoluteJoint_SetSpringDampingRatio	282989 790
+call b3RevoluteJoint_SetSpringHertz	283780 727
+call b3RevoluteJoint_SetTargetAngle	284508 773
+call b3SaveRecordingToFile	285282 640
+call b3ScaleBox	285923 1213
+call b3SegmentDistance	287137 1050
+call b3SetStallThreshold	288188 356
+call b3ShapeCast	288545 691
+call b3ShapeCastCapsule	289237 960
+call b3ShapeCastCompound	290198 866
+call b3ShapeCastHeightField	291065 887
+call b3ShapeCastHull	291953 838
+call b3ShapeCastMesh	292792 1029
+call b3ShapeCastSphere	293822 952
+call b3ShapeDistance	294775 1549
+call b3Shape_ApplyWind	296325 1257
+call b3Shape_AreContactEventsEnabled	297583 440
+call b3Shape_AreHitEventsEnabled	298024 428
+call b3Shape_ArePreSolveEventsEnabled	298453 443
+call b3Shape_AreSensorEventsEnabled	298897 437
+call b3Shape_ComputeMassData	299335 440
+call b3Shape_EnableContactEvents	299776 427
+call b3Shape_EnableHitEvents	300204 411
+call b3Shape_EnablePreSolveEvents	300616 518
+call b3Shape_EnableSensorEvents	301135 741
+call b3Shape_GetAABB	301877 412
+call b3Shape_GetBody	302290 405
+call b3Shape_GetCapsule	302696 670
+call b3Shape_GetClosestPoint	303367 971
+call b3Shape_GetContactCapacity	304339 410
+call b3Shape_GetContactData	304750 1027
+call b3Shape_GetDensity	305778 386
+call b3Shape_GetFilter	306165 420
+call b3Shape_GetFriction	306586 389
+call b3Shape_GetMeshMaterialCount	306976 416
+call b3Shape_GetMeshSurfaceMaterial	307393 833
+call b3Shape_GetRestitution	308227 398
+call b3Shape_GetSensorCapacity	308626 407
+call b3Shape_GetSensorData	309034 725
+call b3Shape_GetSphere	309760 664
+call b3Shape_GetSurfaceMaterial	310425 456
+call b3Shape_GetType	310882 377
+call b3Shape_GetUserData	311260 397
+call b3Shape_GetWorld	311658 409
+call b3Shape_IsSensor	312068 395
+call b3Shape_IsValid	312464 372
+call b3Shape_RayCast	312837 868
+call b3Shape_SetCapsule	313706 549
+call b3Shape_SetDensity	314256 528
+call b3Shape_SetFilter	314785 637
+call b3Shape_SetFriction	315423 811
+call b3Shape_SetHull	316235 445
+call b3Shape_SetMesh	316681 1021
+call b3Shape_SetMeshMaterial	317703 1379
+call b3Shape_SetRestitution	319083 838
+call b3Shape_SetSphere	319922 535
+call b3Shape_SetSurfaceMaterial	320458 1046
+call b3Shape_SetUserData	321505 443
+call b3Sleep	321949 301
+call b3SolvePlanes	322251 1029
+call b3SphericalJoint_EnableConeLimit	323281 737
+call b3SphericalJoint_EnableMotor	324019 717
+call b3SphericalJoint_EnableSpring	324737 726
+call b3SphericalJoint_EnableTwistLimit	325464 742
+call b3SphericalJoint_GetConeAngle	326207 678
+call b3SphericalJoint_GetConeLimit	326886 678
+call b3SphericalJoint_GetLowerTwistLimit	327565 702
+call b3SphericalJoint_GetMaxMotorTorque	328268 698
+call b3SphericalJoint_GetMotorTorque	328967 721
+call b3SphericalJoint_GetMotorVelocity	329689 729
+call b3SphericalJoint_GetSpringDampingRatio	330419 714
+call b3SphericalJoint_GetSpringHertz	331134 686
+call b3SphericalJoint_GetTargetRotation	331821 733
+call b3SphericalJoint_GetTwistAngle	332555 682
+call b3SphericalJoint_GetUpperTwistLimit	333238 702
+call b3SphericalJoint_IsConeLimitEnabled	333941 717
+call b3SphericalJoint_IsMotorEnabled	334659 701
+call b3SphericalJoint_IsSpringEnabled	335361 705
+call b3SphericalJoint_IsTwistLimitEnabled	336067 721
+call b3SphericalJoint_SetConeLimit	336789 747
+call b3SphericalJoint_SetMaxMotorTorque	337537 752
+call b3SphericalJoint_SetMotorVelocity	338290 935
+call b3SphericalJoint_SetSpringDampingRatio	339226 796
+call b3SphericalJoint_SetSpringHertz	340023 733
+call b3SphericalJoint_SetTargetRotation	340757 949
+call b3SphericalJoint_SetTwistLimits	341707 975
+call b3Steiner	342683 600
+call b3TimeOfImpact	343284 695
+call b3ValidateReplay	343980 760
+call b3WeldJoint_GetAngularDampingRatio	344741 693
+call b3WeldJoint_GetAngularHertz	345435 665
+call b3WeldJoint_GetLinearDampingRatio	346101 689
+call b3WeldJoint_GetLinearHertz	346791 661
+call b3WeldJoint_SetAngularDampingRatio	347453 771
+call b3WeldJoint_SetAngularHertz	348225 708
+call b3WeldJoint_SetLinearDampingRatio	348934 766
+call b3WeldJoint_SetLinearHertz	349701 703
+call b3WheelJoint_EnableSpinMotor	350405 685
+call b3WheelJoint_EnableSteering	351091 680
+call b3WheelJoint_EnableSteeringLimit	351772 705
+call b3WheelJoint_EnableSuspension	352478 690
+call b3WheelJoint_EnableSuspensionLimit	353169 715
+call b3WheelJoint_GetLowerSteeringLimit	353885 694
+call b3WheelJoint_GetLowerSuspensionLimit	354580 702
+call b3WheelJoint_GetMaxSpinTorque	355283 674
+call b3WheelJoint_GetMaxSteeringTorque	355958 690
+call b3WheelJoint_GetSpinMotorSpeed	356649 678
+call b3WheelJoint_GetSpinSpeed	357328 658
+call b3WheelJoint_GetSpinTorque	357987 662
+call b3WheelJoint_GetSteeringAngle	358650 674
+call b3WheelJoint_GetSteeringDampingRatio	359325 702
+call b3WheelJoint_GetSteeringHertz	360028 674
+call b3WheelJoint_GetSteeringTorque	360703 678
+call b3WheelJoint_GetSuspensionDampingRatio	361382 710
+call b3WheelJoint_GetSuspensionHertz	362093 682
+call b3WheelJoint_GetTargetSteeringAngle	362776 698
+call b3WheelJoint_GetUpperSteeringLimit	363475 694
+call b3WheelJoint_GetUpperSuspensionLimit	364170 702
+call b3WheelJoint_IsSpinMotorEnabled	364873 697
+call b3WheelJoint_IsSteeringEnabled	365571 693
+call b3WheelJoint_IsSteeringLimitEnabled	366265 713
+call b3WheelJoint_IsSuspensionEnabled	366979 701
+call b3WheelJoint_IsSuspensionLimitEnabled	367681 721
+call b3WheelJoint_SetMaxSpinTorque	368403 745
+call b3WheelJoint_SetMaxSteeringTorque	369149 765
+call b3WheelJoint_SetSpinMotorSpeed	369915 746
+call b3WheelJoint_SetSteeringDampingRatio	370662 804
+call b3WheelJoint_SetSteeringHertz	371467 741
+call b3WheelJoint_SetSteeringLimits	372209 1055
+call b3WheelJoint_SetSuspensionDampingRatio	373265 814
+call b3WheelJoint_SetSuspensionHertz	374080 751
+call b3WheelJoint_SetSuspensionLimits	374832 985
+call b3WheelJoint_SetTargetSteeringAngle	375818 779
+call b3World_CastMover	376598 2079
+call b3World_CastRay	378678 2417
+call b3World_CastRayClosest	381096 1410
+call b3World_CastShape	382507 2775
+call b3World_CollideMover	385283 1891
+call b3World_Draw	387175 984
+call b3World_Dump	388160 313
+call b3World_DumpAwake	388474 328
+call b3World_DumpMemoryStats	388803 346
+call b3World_DumpShapeBounds	389150 409
+call b3World_EnableContinuous	389560 415
+call b3World_EnableSleeping	389976 407
+call b3World_EnableSpeculative	390384 419
+call b3World_EnableWarmStarting	390804 423
+call b3World_Explode	391228 579
+call b3World_GetAwakeBodyCount	391808 407
+call b3World_GetBodyEvents	392216 436
+call b3World_GetBounds	392653 418
+call b3World_GetContactEvents	393072 448
+call b3World_GetContactRecycleDistance	393521 431
+call b3World_GetCounters	393953 428
+call b3World_GetGravity	394382 421
+call b3World_GetHitEventThreshold	394804 416
+call b3World_GetJointEvents	395221 440
+call b3World_GetMaxCapacity	395662 437
+call b3World_GetMaximumLinearSpeed	396100 419
+call b3World_GetProfile	396520 424
+call b3World_GetRestitutionThreshold	396945 425
+call b3World_GetSensorEvents	397371 444
+call b3World_GetUserData	397816 397
+call b3World_GetWorkerCount	398214 398
+call b3World_IsContinuousEnabled	398613 428
+call b3World_IsSleepingEnabled	399042 422
+call b3World_IsValid	399465 372
+call b3World_IsWarmStartingEnabled	399838 434
+call b3World_OverlapAABB	400273 1597
+call b3World_OverlapShape	401871 1964
+call b3World_RebuildStaticTree	403836 352
+call b3World_SetContactRecycleDistance	404189 542
+call b3World_SetContactTuning	404732 756
+call b3World_SetCustomFilterCallback	405489 1099
+call b3World_SetFrictionCallback	406589 988
+call b3World_SetGravity	407578 549
+call b3World_SetHitEventThreshold	408128 482
+call b3World_SetMaximumLinearSpeed	408611 537
+call b3World_SetPreSolveCallback	409149 1507
+call b3World_SetRestitutionCallback	410657 1018
+call b3World_SetRestitutionThreshold	411676 494
+call b3World_SetUserData	412171 443
+call b3World_SetWorkerCount	412615 482
+call b3World_StartRecording	413098 814
+call b3World_Step	413913 485
+call b3World_StopRecording	414399 398
+call b3Yield	414798 217
 declare ask_b3Body_GetJointCount	int32_t @ask_b3Body_GetJointCount(uint64_t) __asm__("b3Body_GetJointCount");
 declare ask_b3Body_GetType	uint32_t @ask_b3Body_GetType(uint64_t) __asm__("b3Body_GetType");
 declare ask_b3Body_GetWorld	uint32_t @ask_b3Body_GetWorld(uint64_t) __asm__("b3Body_GetWorld");
@@ -1734,8 +1733,6 @@ declare b3PrismaticJoint_SetSpringDampingRatio	void @b3PrismaticJoint_SetSpringD
 declare b3PrismaticJoint_SetSpringHertz	void @b3PrismaticJoint_SetSpringHertz(uint64_t, float) __asm__("b3PrismaticJoint_SetSpringHertz");
 declare b3PrismaticJoint_SetTargetTranslation	void @b3PrismaticJoint_SetTargetTranslation(uint64_t, float) __asm__("b3PrismaticJoint_SetTargetTranslation");
 declare b3QueryCompound	void @b3QueryCompound(void *, @type_b3AABB, @callback_b3QueryCompound_fcn, void *) __asm__("b3QueryCompound");
-declare b3QueryHeightField	void @b3QueryHeightField(void *, @type_b3AABB, @callback_b3QueryHeightField_fcn, void *) __asm__("b3QueryHeightField");
-declare b3QueryMesh	void @b3QueryMesh(void *, @type_b3AABB, @callback_b3QueryMesh_fcn, void *) __asm__("b3QueryMesh");
 declare b3RayCastCapsule	@type_b3CastOutput @b3RayCastCapsule(void *, void *) __asm__("b3RayCastCapsule");
 declare b3RayCastCompound	@type_b3CastOutput @b3RayCastCompound(void *, void *) __asm__("b3RayCastCompound");
 declare b3RayCastHeightField	@type_b3CastOutput @b3RayCastHeightField(void *, void *) __asm__("b3RayCastHeightField");
@@ -1970,30 +1967,28 @@ declare b3World_StartRecording	void @b3World_StartRecording(uint32_t, void *) __
 declare b3World_Step	void @b3World_Step(uint32_t, float, int32_t) __asm__("b3World_Step");
 declare b3World_StopRecording	void @b3World_StopRecording(uint32_t) __asm__("b3World_StopRecording");
 declare b3Yield	void @b3Yield(void) __asm__("b3Yield");
-declare callback_b3DebugDraw_DrawBoundsFcn_DrawBoundsFcn	typedef void (*@callback_b3DebugDraw_DrawBoundsFcn_DrawBoundsFcn)(uint32_t, void *, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
-declare callback_b3DebugDraw_DrawBoxFcn_DrawBoxFcn	typedef void (*@callback_b3DebugDraw_DrawBoxFcn_DrawBoxFcn)(double, float, uint32_t, void *, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint32_t);
-declare callback_b3DebugDraw_DrawCapsuleFcn_DrawCapsuleFcn	typedef void (*@callback_b3DebugDraw_DrawCapsuleFcn_DrawCapsuleFcn)(double, float, double, float, float, uint32_t, float, void *);
-declare callback_b3DebugDraw_DrawPointFcn_DrawPointFcn	typedef void (*@callback_b3DebugDraw_DrawPointFcn_DrawPointFcn)(double, float, float, uint32_t, void *);
-declare callback_b3DebugDraw_DrawSegmentFcn_DrawSegmentFcn	typedef void (*@callback_b3DebugDraw_DrawSegmentFcn_DrawSegmentFcn)(double, float, double, float, uint32_t, void *);
-declare callback_b3DebugDraw_DrawSphereFcn_DrawSphereFcn	typedef void (*@callback_b3DebugDraw_DrawSphereFcn_DrawSphereFcn)(double, float, float, uint32_t, float, void *);
-declare callback_b3DebugDraw_DrawStringFcn_DrawStringFcn	typedef void (*@callback_b3DebugDraw_DrawStringFcn_DrawStringFcn)(double, float, const char *, uint32_t, void *);
-declare callback_b3DebugDraw_DrawTransformFcn_DrawTransformFcn	typedef void (*@callback_b3DebugDraw_DrawTransformFcn_DrawTransformFcn)(void *, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint32_t);
+declare callback_b3DebugDraw_DrawBoundsFcn_DrawBoundsFcn	typedef void (*@callback_b3DebugDraw_DrawBoundsFcn_DrawBoundsFcn)(const void *, uint32_t, void *);
+declare callback_b3DebugDraw_DrawBoxFcn_DrawBoxFcn	typedef void (*@callback_b3DebugDraw_DrawBoxFcn_DrawBoxFcn)(float, float, float, const void *, uint32_t, void *);
+declare callback_b3DebugDraw_DrawCapsuleFcn_DrawCapsuleFcn	typedef void (*@callback_b3DebugDraw_DrawCapsuleFcn_DrawCapsuleFcn)(float, float, float, float, float, float, float, uint32_t, float, void *);
+declare callback_b3DebugDraw_DrawPointFcn_DrawPointFcn	typedef void (*@callback_b3DebugDraw_DrawPointFcn_DrawPointFcn)(float, float, float, float, uint32_t, void *);
+declare callback_b3DebugDraw_DrawSegmentFcn_DrawSegmentFcn	typedef void (*@callback_b3DebugDraw_DrawSegmentFcn_DrawSegmentFcn)(float, float, float, float, float, float, uint32_t, void *);
+declare callback_b3DebugDraw_DrawSphereFcn_DrawSphereFcn	typedef void (*@callback_b3DebugDraw_DrawSphereFcn_DrawSphereFcn)(float, float, float, float, uint32_t, float, void *);
+declare callback_b3DebugDraw_DrawStringFcn_DrawStringFcn	typedef void (*@callback_b3DebugDraw_DrawStringFcn_DrawStringFcn)(float, float, float, const char *, uint32_t, void *);
+declare callback_b3DebugDraw_DrawTransformFcn_DrawTransformFcn	typedef void (*@callback_b3DebugDraw_DrawTransformFcn_DrawTransformFcn)(const void *, void *);
 declare callback_b3DynamicTree_BoxCast_callback	typedef float (*@callback_b3DynamicTree_BoxCast_callback)(void *, int32_t, uint64_t, void *);
 declare callback_b3DynamicTree_QueryClosest_callback	typedef float (*@callback_b3DynamicTree_QueryClosest_callback)(float, int32_t, uint64_t, void *);
 declare callback_b3DynamicTree_Query_callback	typedef bool (*@callback_b3DynamicTree_Query_callback)(int32_t, uint64_t, void *);
 declare callback_b3DynamicTree_RayCast_callback	typedef float (*@callback_b3DynamicTree_RayCast_callback)(void *, int32_t, uint64_t, void *);
 declare callback_b3QueryCompound_fcn	typedef bool (*@callback_b3QueryCompound_fcn)(void *, int32_t, void *);
-declare callback_b3QueryHeightField_fcn	typedef bool (*@callback_b3QueryHeightField_fcn)(double, float, double, float, double, float, int32_t, void *);
-declare callback_b3QueryMesh_fcn	typedef bool (*@callback_b3QueryMesh_fcn)(double, float, double, float, double, float, int32_t, void *);
 declare callback_b3World_CastMover_fcn	typedef bool (*@callback_b3World_CastMover_fcn)(uint64_t, void *);
-declare callback_b3World_CastRay_fcn	typedef float (*@callback_b3World_CastRay_fcn)(uint64_t, double, float, double, float, float, uint64_t, int32_t, int32_t, void *);
-declare callback_b3World_CastShape_fcn	typedef float (*@callback_b3World_CastShape_fcn)(uint64_t, double, float, double, float, float, uint64_t, int32_t, int32_t, void *);
+declare callback_b3World_CastRay_fcn	typedef float (*@callback_b3World_CastRay_fcn)(uint64_t, float, float, float, float, float, float, float, uint64_t, int32_t, int32_t, void *);
+declare callback_b3World_CastShape_fcn	typedef float (*@callback_b3World_CastShape_fcn)(uint64_t, float, float, float, float, float, float, float, uint64_t, int32_t, int32_t, void *);
 declare callback_b3World_CollideMover_fcn	typedef bool (*@callback_b3World_CollideMover_fcn)(uint64_t, void *, int32_t, void *);
 declare callback_b3World_OverlapAABB_fcn	typedef bool (*@callback_b3World_OverlapAABB_fcn)(uint64_t, void *);
 declare callback_b3World_OverlapShape_fcn	typedef bool (*@callback_b3World_OverlapShape_fcn)(uint64_t, void *);
 declare callback_b3World_SetCustomFilterCallback_fcn	typedef bool (*@callback_b3World_SetCustomFilterCallback_fcn)(uint64_t, uint64_t, void *);
 declare callback_b3World_SetFrictionCallback_callback	typedef float (*@callback_b3World_SetFrictionCallback_callback)(float, uint64_t, float, uint64_t);
-declare callback_b3World_SetPreSolveCallback_fcn	typedef bool (*@callback_b3World_SetPreSolveCallback_fcn)(uint64_t, uint64_t, double, float, double, float, void *);
+declare callback_b3World_SetPreSolveCallback_fcn	typedef bool (*@callback_b3World_SetPreSolveCallback_fcn)(uint64_t, uint64_t, float, float, float, float, float, float, void *);
 declare callback_b3World_SetRestitutionCallback_callback	typedef float (*@callback_b3World_SetRestitutionCallback_callback)(float, uint64_t, float, uint64_t);
 declare release_b3DestroyCompound	void @release_b3DestroyCompound(void *) __asm__("b3DestroyCompound");
 declare release_b3DestroyHeightField	void @release_b3DestroyHeightField(void *) __asm__("b3DestroyHeightField");
@@ -2112,86 +2107,86 @@ kind b3HullData	address
 kind b3MeshData	address
 kind b3RecPlayer	address
 kind b3Recording	address
-layout b3AABB	417969 2820
-layout b3BodyCastResult	420790 4007
-layout b3BodyDef	424798 12883
-layout b3BodyEvents	437682 986
-layout b3BodyIds	438669 722
-layout b3BodyMoveEvent	439392 4780
-layout b3BodyPlaneResult	444173 3746
-layout b3BoxCastInput	447920 4570
-layout b3BoxHull	452491 15434
-layout b3Capacity	467926 2283
-layout b3Capsule	470210 2821
-layout b3CastOutput	473032 3607
-layout b3CollisionPlane	476640 3065
-layout b3CompoundCapsuleDef	479706 6634
-layout b3CompoundDef	486341 3495
-layout b3CompoundHullDef	489837 7824
-layout b3CompoundSphereDef	497662 5378
-layout b3ContactBeginTouchEvent	503041 1862
-layout b3ContactData	504904 2621
-layout b3ContactEndTouchEvent	507526 1856
-layout b3ContactEvents	509383 2508
-layout b3ContactHitEvent	511892 4708
-layout b3ContactIds	516601 748
-layout b3CosSin	517350 1095
-layout b3Counters	518446 2709
-layout b3DebugDraw	521156 19561
-layout b3DistanceInput	540718 6481
-layout b3DistanceJointDef	547200 16523
-layout b3DistanceOutput	563724 4217
-layout b3ExplosionDef	567942 3085
-layout b3Filter	571028 1576
-layout b3FilterJointDef	572605 11574
-layout b3HeightFieldDef	584180 4930
-layout b3JointEvent	589111 1092
-layout b3JointEvents	590204 977
-layout b3JointIds	591182 730
-layout b3Manifold	591913 5844
-layout b3MassData	597758 5448
-layout b3Matrix3	603207 3633
-layout b3Mesh	606841 1953
-layout b3MeshDef	608795 4293
-layout b3MotionLocks	613089 1947
-layout b3MotorJointDef	615037 17765
-layout b3ParallelJointDef	632803 12741
-layout b3Plane	645545 1778
-layout b3PlaneResult	647324 2973
-layout b3PlaneSolverResult	650298 1513
-layout b3PrismaticJointDef	651812 15729
-layout b3Profile	667542 10404
-layout b3Quat	677947 1922
-layout b3QueryFilter	679870 2024
-layout b3RayCastInput	681895 3072
-layout b3RayResult	684968 4220
-layout b3RecPlayerInfo	689189 4287
-layout b3RevoluteJointDef	693477 15623
-layout b3SegmentDistanceResult	709101 3357
-layout b3SensorBeginTouchEvent	712459 1426
-layout b3SensorEndTouchEvent	713886 1420
-layout b3SensorEvents	715307 1762
-layout b3ShapeCastInput	717070 3471
-layout b3ShapeCastPairInput	720542 8136
-layout b3ShapeDef	728679 10423
-layout b3ShapeIds	739103 730
-layout b3ShapeProxy	739834 1442
-layout b3Simplex	741277 5240
-layout b3SimplexCache	746518 849
-layout b3Sphere	747368 1705
-layout b3SphericalJointDef	749074 18615
-layout b3SurfaceMaterial	767690 3668
-layout b3Sweep	771359 6774
-layout b3TOIInput	778134 17406
-layout b3TOIOutput	795541 4119
-layout b3Transform	799661 3290
-layout b3TreeStats	802952 424
-layout b3Vec3	803377 1278
-layout b3Version	804656 497
-layout b3WeldJointDef	805154 13264
-layout b3WheelJointDef	818419 19177
-layout b3WorldDef	837597 11126
-layout b3WorldIds	848724 730
+layout b3AABB	415016 2820
+layout b3BodyCastResult	417837 4007
+layout b3BodyDef	421845 12883
+layout b3BodyEvents	434729 986
+layout b3BodyIds	435716 722
+layout b3BodyMoveEvent	436439 4780
+layout b3BodyPlaneResult	441220 3746
+layout b3BoxCastInput	444967 4570
+layout b3BoxHull	449538 15434
+layout b3Capacity	464973 2283
+layout b3Capsule	467257 2821
+layout b3CastOutput	470079 3607
+layout b3CollisionPlane	473687 3065
+layout b3CompoundCapsuleDef	476753 6634
+layout b3CompoundDef	483388 3495
+layout b3CompoundHullDef	486884 7824
+layout b3CompoundSphereDef	494709 5378
+layout b3ContactBeginTouchEvent	500088 1862
+layout b3ContactData	501951 2621
+layout b3ContactEndTouchEvent	504573 1856
+layout b3ContactEvents	506430 2508
+layout b3ContactHitEvent	508939 4708
+layout b3ContactIds	513648 748
+layout b3CosSin	514397 1095
+layout b3Counters	515493 2709
+layout b3DebugDraw	518203 19038
+layout b3DistanceInput	537242 6481
+layout b3DistanceJointDef	543724 16523
+layout b3DistanceOutput	560248 4217
+layout b3ExplosionDef	564466 3085
+layout b3Filter	567552 1576
+layout b3FilterJointDef	569129 11574
+layout b3HeightFieldDef	580704 4930
+layout b3JointEvent	585635 1092
+layout b3JointEvents	586728 977
+layout b3JointIds	587706 730
+layout b3Manifold	588437 5844
+layout b3MassData	594282 5448
+layout b3Matrix3	599731 3633
+layout b3Mesh	603365 1953
+layout b3MeshDef	605319 4293
+layout b3MotionLocks	609613 1947
+layout b3MotorJointDef	611561 17765
+layout b3ParallelJointDef	629327 12741
+layout b3Plane	642069 1778
+layout b3PlaneResult	643848 2973
+layout b3PlaneSolverResult	646822 1513
+layout b3PrismaticJointDef	648336 15729
+layout b3Profile	664066 10404
+layout b3Quat	674471 1922
+layout b3QueryFilter	676394 2024
+layout b3RayCastInput	678419 3072
+layout b3RayResult	681492 4220
+layout b3RecPlayerInfo	685713 4287
+layout b3RevoluteJointDef	690001 15623
+layout b3SegmentDistanceResult	705625 3357
+layout b3SensorBeginTouchEvent	708983 1426
+layout b3SensorEndTouchEvent	710410 1420
+layout b3SensorEvents	711831 1762
+layout b3ShapeCastInput	713594 3471
+layout b3ShapeCastPairInput	717066 8136
+layout b3ShapeDef	725203 10423
+layout b3ShapeIds	735627 730
+layout b3ShapeProxy	736358 1442
+layout b3Simplex	737801 5240
+layout b3SimplexCache	743042 849
+layout b3Sphere	743892 1705
+layout b3SphericalJointDef	745598 18615
+layout b3SurfaceMaterial	764214 3668
+layout b3Sweep	767883 6774
+layout b3TOIInput	774658 17406
+layout b3TOIOutput	792065 4119
+layout b3Transform	796185 3290
+layout b3TreeStats	799476 424
+layout b3Vec3	799901 1278
+layout b3Version	801180 497
+layout b3WeldJointDef	801678 13264
+layout b3WheelJointDef	814943 19177
+layout b3WorldDef	834121 11126
+layout b3WorldIds	845248 730
 release b3DestroyCompound	release_b3DestroyCompound
 release b3DestroyHeightField	release_b3DestroyHeightField
 release b3DestroyHull	release_b3DestroyHull
@@ -2199,7 +2194,7 @@ release b3DestroyMesh	release_b3DestroyMesh
 release b3DestroyRecording	release_b3DestroyRecording
 release b3DynamicTree_Destroy	release_b3DynamicTree_Destroy
 release b3RecPlayer_Destroy	release_b3RecPlayer_Destroy
-values 849455
+values 845979
 
 -- b3Atan2
 local core, library = ...
@@ -8833,63 +8828,6 @@ return function(compound, aabb, fcn)
 	core.raise()
 end
 
--- b3QueryHeightField
-local core, library = ...
-local C = library.find("b3QueryHeightField")
-local call_fcn_a_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local call_fcn_b_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local call_fcn_c_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local function call_fcn(func_, shown, a_1, a_2, b_1, b_2, c_1, c_2, triangleIndex, context)
-	local answer = func_(core.value_from(library.layouts.b3Vec3, call_fcn_a_pieces, a_1, a_2), core.value_from(library.layouts.b3Vec3, call_fcn_b_pieces, b_1, b_2), core.value_from(library.layouts.b3Vec3, call_fcn_c_pieces, c_1, c_2), triangleIndex)
-	core.boolean("b3QueryHeightField, fcn, the answer", answer)
-	return answer and 1 or 0
-end
-
-return function(heightField, bounds, fcn)
-	core.sweep()
-	core.handle("b3QueryHeightField, heightField", library.kinds.b3HeightFieldData, heightField)
-	core.memory("b3QueryHeightField, bounds", library.layouts.b3AABB, bounds, 1)
-	core.connect("b3QueryHeightField, bounds", bounds, true, core.none, library)
-	local fcn_cell = core.callback(library, "b3QueryHeightField, fcn", "@callback_b3QueryHeightField_fcn", fcn, call_fcn, 0, false, false)
-	core.lend_callback(fcn_cell)
-	local call = C
-	if library.callback_count > 0 or heightField.cell.leads_back or bounds.store.leads_back then call = core.calling(library, C, core.list(heightField, bounds)) end
-	call(heightField.cell.pointer, bounds.p[0], fcn_cell.pointer, nil)
-	core.drop(fcn_cell)
-	core.raise()
-end
-
--- b3QueryMesh
-local core, library = ...
-local C = library.find("b3QueryMesh")
-local mesh_reads = {  }
-local call_fcn_a_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local call_fcn_b_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local call_fcn_c_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local function call_fcn(func_, shown, a_1, a_2, b_1, b_2, c_1, c_2, triangleIndex, context)
-	local answer = func_(core.value_from(library.layouts.b3Vec3, call_fcn_a_pieces, a_1, a_2), core.value_from(library.layouts.b3Vec3, call_fcn_b_pieces, b_1, b_2), core.value_from(library.layouts.b3Vec3, call_fcn_c_pieces, c_1, c_2), triangleIndex)
-	core.boolean("b3QueryMesh, fcn, the answer", answer)
-	return answer and 1 or 0
-end
-
-return function(mesh, bounds, fcn)
-	core.sweep()
-	core.memory("b3QueryMesh, mesh", library.layouts.b3Mesh, mesh, 1)
-	core.writable(mesh)
-	core.memory("b3QueryMesh, bounds", library.layouts.b3AABB, bounds, 1)
-	core.connect("b3QueryMesh, mesh", mesh, true, mesh_reads, library)
-	core.connect("b3QueryMesh, bounds", bounds, true, core.none, library)
-	core.separate("b3QueryMesh", { mesh or false, false, mesh_reads, bounds or false, false, core.none })
-	local fcn_cell = core.callback(library, "b3QueryMesh, fcn", "@callback_b3QueryMesh_fcn", fcn, call_fcn, 0, false, false)
-	core.lend_callback(fcn_cell)
-	local call = C
-	if library.callback_count > 0 or library.through_count > 0 or bounds.store.leads_back then call = core.calling(library, C, core.list(mesh, bounds)) end
-	call(mesh.p, bounds.p[0], fcn_cell.pointer, nil)
-	core.drop(fcn_cell)
-	core.settle(mesh, mesh_reads, true)
-	core.raise()
-end
-
 -- b3RayCastCapsule
 local core, library = ...
 local C = library.find("b3RayCastCapsule")
@@ -12101,10 +12039,10 @@ local core, library = ...
 local C = library.find("b3World_CastRay")
 local filter_reads = {  }
 local call_fcn_shapeId_pieces = core.pieces({ { 0, "uint64_t" } })
-local call_fcn_point_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local call_fcn_normal_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local function call_fcn(func_, shown, shapeId_1, point_1, point_2, normal_1, normal_2, fraction, userMaterialId, triangleIndex, childIndex, context)
-	local answer = func_(core.id_from(library.ids.b3ShapeId, call_fcn_shapeId_pieces, shapeId_1), core.value_from(library.layouts.b3Vec3, call_fcn_point_pieces, point_1, point_2), core.value_from(library.layouts.b3Vec3, call_fcn_normal_pieces, normal_1, normal_2), fraction, core.exact(userMaterialId), triangleIndex, childIndex)
+local call_fcn_point_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local call_fcn_normal_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local function call_fcn(func_, shown, shapeId_1, point_1, point_2, point_3, normal_1, normal_2, normal_3, fraction, userMaterialId, triangleIndex, childIndex, context)
+	local answer = func_(core.id_from(library.ids.b3ShapeId, call_fcn_shapeId_pieces, shapeId_1), core.value_from(library.layouts.b3Vec3, call_fcn_point_pieces, point_1, point_2, point_3), core.value_from(library.layouts.b3Vec3, call_fcn_normal_pieces, normal_1, normal_2, normal_3), fraction, core.exact(userMaterialId), triangleIndex, childIndex)
 	core.float("b3World_CastRay, fcn, the answer", answer, -math.huge, math.huge)
 	return answer
 end
@@ -12163,10 +12101,10 @@ local C = library.find("b3World_CastShape")
 local proxy_reads = {  }
 local filter_reads = {  }
 local call_fcn_shapeId_pieces = core.pieces({ { 0, "uint64_t" } })
-local call_fcn_point_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local call_fcn_normal_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local function call_fcn(func_, shown, shapeId_1, point_1, point_2, normal_1, normal_2, fraction, userMaterialId, triangleIndex, childIndex, context)
-	local answer = func_(core.id_from(library.ids.b3ShapeId, call_fcn_shapeId_pieces, shapeId_1), core.value_from(library.layouts.b3Vec3, call_fcn_point_pieces, point_1, point_2), core.value_from(library.layouts.b3Vec3, call_fcn_normal_pieces, normal_1, normal_2), fraction, core.exact(userMaterialId), triangleIndex, childIndex)
+local call_fcn_point_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local call_fcn_normal_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local function call_fcn(func_, shown, shapeId_1, point_1, point_2, point_3, normal_1, normal_2, normal_3, fraction, userMaterialId, triangleIndex, childIndex, context)
+	local answer = func_(core.id_from(library.ids.b3ShapeId, call_fcn_shapeId_pieces, shapeId_1), core.value_from(library.layouts.b3Vec3, call_fcn_point_pieces, point_1, point_2, point_3), core.value_from(library.layouts.b3Vec3, call_fcn_normal_pieces, normal_1, normal_2, normal_3), fraction, core.exact(userMaterialId), triangleIndex, childIndex)
 	core.float("b3World_CastShape, fcn, the answer", answer, -math.huge, math.huge)
 	return answer
 end
@@ -12843,10 +12781,10 @@ local core, library = ...
 local C = library.find("b3World_SetPreSolveCallback")
 local call_fcn_shapeIdA_pieces = core.pieces({ { 0, "uint64_t" } })
 local call_fcn_shapeIdB_pieces = core.pieces({ { 0, "uint64_t" } })
-local call_fcn_point_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local call_fcn_normal_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local function call_fcn(func_, shown, shapeIdA_1, shapeIdB_1, point_1, point_2, normal_1, normal_2, context)
-	local answer = func_(core.id_from(library.ids.b3ShapeId, call_fcn_shapeIdA_pieces, shapeIdA_1), core.id_from(library.ids.b3ShapeId, call_fcn_shapeIdB_pieces, shapeIdB_1), core.value_from(library.layouts.b3Vec3, call_fcn_point_pieces, point_1, point_2), core.value_from(library.layouts.b3Vec3, call_fcn_normal_pieces, normal_1, normal_2))
+local call_fcn_point_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local call_fcn_normal_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local function call_fcn(func_, shown, shapeIdA_1, shapeIdB_1, point_1, point_2, point_3, normal_1, normal_2, normal_3, context)
+	local answer = func_(core.id_from(library.ids.b3ShapeId, call_fcn_shapeIdA_pieces, shapeIdA_1), core.id_from(library.ids.b3ShapeId, call_fcn_shapeIdB_pieces, shapeIdB_1), core.value_from(library.layouts.b3Vec3, call_fcn_point_pieces, point_1, point_2, point_3), core.value_from(library.layouts.b3Vec3, call_fcn_normal_pieces, normal_1, normal_2, normal_3))
 	core.boolean("b3World_SetPreSolveCallback, fcn, the answer", answer)
 	return answer and 1 or 0
 end
@@ -16026,10 +15964,10 @@ local link_DrawShapeFcn = {
 		p[i].DrawShapeFcn = value
 	end,
 }
-local call_DrawSegmentFcn_p1_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local call_DrawSegmentFcn_p2_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local function call_DrawSegmentFcn(func_, shown, p1_1, p1_2, p2_1, p2_2, color, context)
-	func_(core.value_from(library.layouts.b3Vec3, call_DrawSegmentFcn_p1_pieces, p1_1, p1_2), core.value_from(library.layouts.b3Vec3, call_DrawSegmentFcn_p2_pieces, p2_1, p2_2), color)
+local call_DrawSegmentFcn_p1_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local call_DrawSegmentFcn_p2_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local function call_DrawSegmentFcn(func_, shown, p1_1, p1_2, p1_3, p2_1, p2_2, p2_3, color, context)
+	func_(core.value_from(library.layouts.b3Vec3, call_DrawSegmentFcn_p1_pieces, p1_1, p1_2, p1_3), core.value_from(library.layouts.b3Vec3, call_DrawSegmentFcn_p2_pieces, p2_1, p2_2, p2_3), color)
 end
 local link_DrawSegmentFcn = {
 	name = "DrawSegmentFcn", how = "callback", nullable = false, memory = "", kind = "",
@@ -16041,9 +15979,8 @@ local link_DrawSegmentFcn = {
 		p[i].DrawSegmentFcn = value
 	end,
 }
-local call_DrawTransformFcn_transform_pieces = core.pieces({ { 0, "uint64_t" }, { 8, "uint64_t" }, { 16, "uint64_t" }, { 24, "uint32_t" } })
-local function call_DrawTransformFcn(func_, shown, context, unused_1, unused_2, unused_3, unused_4, unused_5, transform_1, transform_2, transform_3, transform_4)
-	func_(core.value_from(library.layouts.b3Transform, call_DrawTransformFcn_transform_pieces, transform_1, transform_2, transform_3, transform_4))
+local function call_DrawTransformFcn(func_, shown, transform, context)
+	func_((transform ~= nil and core.copied(library.layouts.b3Transform, transform, 1) or nil))
 end
 local link_DrawTransformFcn = {
 	name = "DrawTransformFcn", how = "callback", nullable = false, memory = "", kind = "",
@@ -16055,9 +15992,9 @@ local link_DrawTransformFcn = {
 		p[i].DrawTransformFcn = value
 	end,
 }
-local call_DrawPointFcn_p_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local function call_DrawPointFcn(func_, shown, p_1, p_2, size, color, context)
-	func_(core.value_from(library.layouts.b3Vec3, call_DrawPointFcn_p_pieces, p_1, p_2), size, color)
+local call_DrawPointFcn_p_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local function call_DrawPointFcn(func_, shown, p_1, p_2, p_3, size, color, context)
+	func_(core.value_from(library.layouts.b3Vec3, call_DrawPointFcn_p_pieces, p_1, p_2, p_3), size, color)
 end
 local link_DrawPointFcn = {
 	name = "DrawPointFcn", how = "callback", nullable = false, memory = "", kind = "",
@@ -16069,9 +16006,9 @@ local link_DrawPointFcn = {
 		p[i].DrawPointFcn = value
 	end,
 }
-local call_DrawSphereFcn_p_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local function call_DrawSphereFcn(func_, shown, p_1, p_2, radius, color, alpha, context)
-	func_(core.value_from(library.layouts.b3Vec3, call_DrawSphereFcn_p_pieces, p_1, p_2), radius, color, alpha)
+local call_DrawSphereFcn_p_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local function call_DrawSphereFcn(func_, shown, p_1, p_2, p_3, radius, color, alpha, context)
+	func_(core.value_from(library.layouts.b3Vec3, call_DrawSphereFcn_p_pieces, p_1, p_2, p_3), radius, color, alpha)
 end
 local link_DrawSphereFcn = {
 	name = "DrawSphereFcn", how = "callback", nullable = false, memory = "", kind = "",
@@ -16083,10 +16020,10 @@ local link_DrawSphereFcn = {
 		p[i].DrawSphereFcn = value
 	end,
 }
-local call_DrawCapsuleFcn_p1_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local call_DrawCapsuleFcn_p2_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local function call_DrawCapsuleFcn(func_, shown, p1_1, p1_2, p2_1, p2_2, radius, color, alpha, context)
-	func_(core.value_from(library.layouts.b3Vec3, call_DrawCapsuleFcn_p1_pieces, p1_1, p1_2), core.value_from(library.layouts.b3Vec3, call_DrawCapsuleFcn_p2_pieces, p2_1, p2_2), radius, color, alpha)
+local call_DrawCapsuleFcn_p1_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local call_DrawCapsuleFcn_p2_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local function call_DrawCapsuleFcn(func_, shown, p1_1, p1_2, p1_3, p2_1, p2_2, p2_3, radius, color, alpha, context)
+	func_(core.value_from(library.layouts.b3Vec3, call_DrawCapsuleFcn_p1_pieces, p1_1, p1_2, p1_3), core.value_from(library.layouts.b3Vec3, call_DrawCapsuleFcn_p2_pieces, p2_1, p2_2, p2_3), radius, color, alpha)
 end
 local link_DrawCapsuleFcn = {
 	name = "DrawCapsuleFcn", how = "callback", nullable = false, memory = "", kind = "",
@@ -16098,9 +16035,8 @@ local link_DrawCapsuleFcn = {
 		p[i].DrawCapsuleFcn = value
 	end,
 }
-local call_DrawBoundsFcn_aabb_pieces = core.pieces({ { 0, "uint64_t" }, { 8, "uint64_t" }, { 16, "uint64_t" } })
-local function call_DrawBoundsFcn(func_, shown, color, context, unused_1, unused_2, unused_3, unused_4, aabb_1, aabb_2, aabb_3)
-	func_(core.value_from(library.layouts.b3AABB, call_DrawBoundsFcn_aabb_pieces, aabb_1, aabb_2, aabb_3), color)
+local function call_DrawBoundsFcn(func_, shown, aabb, color, context)
+	func_((aabb ~= nil and core.copied(library.layouts.b3AABB, aabb, 1) or nil), color)
 end
 local link_DrawBoundsFcn = {
 	name = "DrawBoundsFcn", how = "callback", nullable = false, memory = "", kind = "",
@@ -16112,10 +16048,9 @@ local link_DrawBoundsFcn = {
 		p[i].DrawBoundsFcn = value
 	end,
 }
-local call_DrawBoxFcn_extents_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local call_DrawBoxFcn_transform_pieces = core.pieces({ { 0, "uint64_t" }, { 8, "uint64_t" }, { 16, "uint64_t" }, { 24, "uint32_t" } })
-local function call_DrawBoxFcn(func_, shown, extents_1, extents_2, color, context, unused_1, unused_2, unused_3, unused_4, transform_1, transform_2, transform_3, transform_4)
-	func_(core.value_from(library.layouts.b3Vec3, call_DrawBoxFcn_extents_pieces, extents_1, extents_2), core.value_from(library.layouts.b3Transform, call_DrawBoxFcn_transform_pieces, transform_1, transform_2, transform_3, transform_4), color)
+local call_DrawBoxFcn_extents_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local function call_DrawBoxFcn(func_, shown, extents_1, extents_2, extents_3, transform, color, context)
+	func_(core.value_from(library.layouts.b3Vec3, call_DrawBoxFcn_extents_pieces, extents_1, extents_2, extents_3), (transform ~= nil and core.copied(library.layouts.b3Transform, transform, 1) or nil), color)
 end
 local link_DrawBoxFcn = {
 	name = "DrawBoxFcn", how = "callback", nullable = false, memory = "", kind = "",
@@ -16127,9 +16062,9 @@ local link_DrawBoxFcn = {
 		p[i].DrawBoxFcn = value
 	end,
 }
-local call_DrawStringFcn_p_pieces = core.pieces({ { 0, "double" }, { 8, "float" } })
-local function call_DrawStringFcn(func_, shown, p_1, p_2, s, color, context)
-	func_(core.value_from(library.layouts.b3Vec3, call_DrawStringFcn_p_pieces, p_1, p_2), core.string_at(s), color)
+local call_DrawStringFcn_p_pieces = core.pieces({ { 0, "float" }, { 4, "float" }, { 8, "float" } })
+local function call_DrawStringFcn(func_, shown, p_1, p_2, p_3, s, color, context)
+	func_(core.value_from(library.layouts.b3Vec3, call_DrawStringFcn_p_pieces, p_1, p_2, p_3), core.string_at(s), color)
 end
 local link_DrawStringFcn = {
 	name = "DrawStringFcn", how = "callback", nullable = false, memory = "", kind = "",
@@ -25128,7 +25063,7 @@ constant DBL_MIN	2.2250738585072014e-308
 constant DBL_MIN_10_EXP	-307
 constant DBL_MIN_EXP	-1021
 constant DBL_TRUE_MIN	4.9406564584124654e-324
-constant DECIMAL_DIG	21
+constant DECIMAL_DIG	36
 constant FLT_DECIMAL_DIG	9
 constant FLT_DIG	6
 constant FLT_EPSILON	1.1920928955078125e-07
@@ -25174,11 +25109,11 @@ constant INT_LEAST32_MIN	-2147483648
 constant INT_LEAST64_MIN	-9.2233720368547758e+18
 constant INT_LEAST8_MAX	127
 constant INT_LEAST8_MIN	-128
-constant LDBL_DECIMAL_DIG	21
-constant LDBL_DIG	18
-constant LDBL_EPSILON	1.0842021724855044e-19
+constant LDBL_DECIMAL_DIG	36
+constant LDBL_DIG	33
+constant LDBL_EPSILON	1.9259299443872359e-34
 constant LDBL_HAS_SUBNORM	1
-constant LDBL_MANT_DIG	64
+constant LDBL_MANT_DIG	113
 constant LDBL_MAX	inf
 constant LDBL_MAX_10_EXP	4932
 constant LDBL_MAX_EXP	16384
@@ -25214,8 +25149,8 @@ constant UINT_FAST8_MAX	255
 constant UINT_LEAST16_MAX	65535
 constant UINT_LEAST32_MAX	4294967295
 constant UINT_LEAST8_MAX	255
-constant WCHAR_MAX	2147483647
-constant WCHAR_MIN	-2147483648
+constant WCHAR_MAX	4294967295
+constant WCHAR_MIN	0
 constant WINT_MAX	4294967295
 constant WINT_MIN	0
 constant b3_allConcaveEdges	7

@@ -1,4 +1,4 @@
--- What the library needs of LuaJIT's outside, for Linux: the one file that
+-- What the library needs of LuaJIT's outside, for Linux (computer.lua loads it): the one file that
 -- takes the FFI, files and the environment from it. It hands the FFI and
 -- compiling to bind.bind, and the C libraries which that opens to
 -- linux.system, which makes everything else of them. It is outside
@@ -17,7 +17,7 @@ local ffi = require("ffi")
 return function(opts)
 	local arch = assert(({ x64 = "x86_64", arm64 = "aarch64" })[jit.arch], "no native libraries for " .. jit.arch)
 	local bind = require("bind.bind")({
-		ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require, architecture = arch,
+		ffi = ffi, uncompiled = jit.off, compile = loadstring, require = _G.require, platform = "linux-" .. arch,
 		provided = { ["libc.musl-" .. arch .. ".so.1"] = true },
 		read = function(path)
 			local file = io.open(path, "rb")

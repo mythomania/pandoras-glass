@@ -6,7 +6,7 @@
 local outside = ...
 local name, path = outside.arguments[1], outside.arguments[2]
 local entry = require("bind.libraries")(outside.root .. "/")[name]
-local library = assert(require("bind.library")(entry, outside.read, outside.architecture))
+local library = assert(require("bind.library")(entry, outside.read, outside.platform))
 
 local names, lines, methods = {}, {}, {}
 for own_name in pairs(library.header.functions) do

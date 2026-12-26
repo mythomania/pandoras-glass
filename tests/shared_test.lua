@@ -19,7 +19,7 @@ local function check(kind)
 	if not browser then support.skip(("there is no %s in PATH (%s says where it is)"):format(kind, kind:upper())) end
 	local log, directory = {}, support.directory()
 	local sys = require("linux.system")({ c = support.libc, hb = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
-		root = support.root, app_id = "org.example.Test", shm_name = "test", log = function(message) log[#log + 1] = message end })
+		root = support.root, app_id = "org.example.Test", log = function(message) log[#log + 1] = message end })
 	local handing
 	local ok, why = pcall(function()
 		local built, said = support.run(LONGEST, support.root .. "/page/build", directory.path .. "/page", "handed=tests/page/things.lua:Handed")

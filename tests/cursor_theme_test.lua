@@ -1,6 +1,6 @@
 -- Cursor themes, read as libXcursor reads them (window.cursor_theme).
 local path = require("path")
-local xcursor = require("window.cursor_theme")
+local xcursor = require("wayland.cursor_theme")
 
 local T = {}
 

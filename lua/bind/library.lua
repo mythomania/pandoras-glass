@@ -1,8 +1,8 @@
 -- From what is known of a library to how its functions are called: reads the headers and the claims, and derives. Files
 -- are read by a function that is handed in, so this works on any machine with nothing but these files.
 --
--- library(entry, read, architecture) -> a Library, or nil and a Trouble. entry: see kept.lua. read(path) -> the bytes of a file, or nil;
---   architecture: "x86_64" or "aarch64"
+-- library(entry, read, platform) -> a Library, or nil and a Trouble. entry: see kept.lua. read(path) -> the bytes of a file, or nil;
+--   platform: a name of platforms.lua
 -- library:derive(names, version) -> a Derived, see derive.lua. version?: which one is there, or "" if nothing says it.
 --   Without it, the one that the entry is for
 -- library:callable() -> the names of all functions, cases of functions, and structs that can be used
@@ -16,6 +16,7 @@ local declarations = require("bind.declarations")
 local derive = require("bind.derive")
 local expressions = require("bind.expressions")
 local kept = require("bind.kept")
+local platforms = require("bind.platforms")
 local preprocess = require("bind.preprocess")
 
 local resolve = expressions.resolve
@@ -30,12 +31,6 @@ local resolve = expressions.resolve
 --: local Span = kept.Span
 --: Where = { file = Optional(String), from = Number, to = Number, text = Optional(String) }
 --: Problem = { file = String, from = Number, to = Number, message = String, text = Optional(String), places = List(Where) }
-
--- What compilers define by themselves, for these two. __GNUC__ is old enough that headers use no extension for which
--- this one would be needed.
-local DEFINES = { __GNUC__ = "4", __GNUC_MINOR__ = "2", __STDC__ = "1", __STDC_VERSION__ = "201112L", __LP64__ = "1",
-	_LP64 = "1", __SIZEOF_LONG__ = "8", __CHAR_BIT__ = "8", __BYTE_ORDER__ = "1234", __ORDER_LITTLE_ENDIAN__ = "1234",
-	__ORDER_BIG_ENDIAN__ = "4321", __linux__ = "1", __unix__ = "1", __STDC_HOSTED__ = "1" }
 
 local Library = {}
 Library.__index = Library
@@ -85,7 +80,7 @@ end
 function Library:derive(names, version)
 	--: is(names, List(String)); is(version, Optional(String))
 	return derive({ header = self.header, claims = self.claims, version = version ?? self.entry.version, names = names,
-		architecture = self.architecture })
+		platform = self.platform })
 end
 
 -- All that somebody could ask for by name, but constants.
@@ -201,28 +196,33 @@ local function trouble_of(file, at, message)
 	return trouble
 end
 
-return function(entry, read, architecture)
-	--: is(entry, Entry); is(read, Function({ String }, { Optional(String) })); is(architecture, String)
-	local is_unsigned = architecture == "aarch64"
-	local defines, directories = { ["__" .. architecture .. "__"] = "1" }, {}
-	for name, value in pairs(DEFINES) do
+return function(entry, read, platform_name)
+	--: is(entry, Entry); is(read, Function({ String }, { Optional(String) })); is(platform_name, String)
+	local platform = platforms.find(platform_name)
+	local defines, directories = {}, {}
+	--: is(defines, Map(String, String)); is(directories, List(String))
+	for name, value in pairs(platform.defines) do
 		defines[name] = value
 	end
 	for name, value in pairs(entry.defines) do
 		defines[name] = value
 	end
-	if is_unsigned then
-		defines["__CHAR_UNSIGNED__"] = "1"
-	end
-	for index, directory in ipairs(entry.directories) do
-		directories[index] = directory:gsub("ARCH", architecture)
+	for _, directory in ipairs(entry.directories) do
+		-- Those of the C library, which are others on each platform.
+		local before = directory:match("^(.*)LIBC/$")
+		for _, own in ipairs(before and platform.directories or {}) do
+			directories[#directories + 1] = (before or "") .. own
+		end
+		if not before then
+			directories[#directories + 1] = directory:gsub("ARCH", platform.architecture)
+		end
 	end
 	local headers, trouble = preprocess({ read = read, directories = directories, main = entry.headers, defines = defines,
-		evaluate = declarations.evaluator(is_unsigned) })
+		evaluate = declarations.evaluator(platform) })
 	if not headers then
 		return nil, trouble_of(trouble and trouble.file or "", trouble and trouble.at or 1, trouble and trouble.message or "")
 	end
-	local header = declarations.read(headers, is_unsigned)
+	local header = declarations.read(headers, platform)
 	local list = {}
 	--: is(list, List(Claim))
 	for _, path in ipairs(entry.claims) do
@@ -239,5 +239,5 @@ return function(entry, read, architecture)
 		end
 	end
 	from_comments(header, list)
-	return setmetatable({ entry = entry, header = header, claims = list, architecture = architecture }, Library), nil
+	return setmetatable({ entry = entry, header = header, claims = list, platform = platform.name }, Library), nil
 end

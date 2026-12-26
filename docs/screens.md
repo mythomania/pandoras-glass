@@ -758,7 +758,7 @@ In `/tmp/claude-1000/s/208316410056/scratchpad/screens/trial/`. The scratchpad c
 | | |
 |---|---|
 | `gpu.c`, `gpu2.c` | the GPU process. The second takes several pictures from others |
-| `wl.lua` | the Lua side, on the repository's own `window/connection.lua` |
+| `wl.lua` | the Lua side, on the repository's own `wayland/connection.lua` |
 | `ipc.lua`, `inproc.lua` | what the separate process costs |
 | `latency.lua`, `heavy.lua` | from the hand to the picture, and another program that keeps the GPU busy |
 | `effect.lua` | one effect, as SPIR-V and in LuaJIT |

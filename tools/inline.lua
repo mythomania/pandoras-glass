@@ -25,9 +25,9 @@ local c = root .. "/data/c/"
 local paths = {}
 for _, directory in ipairs(split(directories)) do paths[#paths + 1] = directory .. "/" end
 local first = paths[1]
-for _, directory in ipairs({ "libc/ARCH/", "libc/", "linux/ARCH/", "linux/" }) do paths[#paths + 1] = c .. directory end
+for _, directory in ipairs({ "LIBC/", "linux/ARCH/", "linux/" }) do paths[#paths + 1] = c .. directory end
 local names = split(headers)
-local library, trouble = modules.require("bind.library")({ name = "", version = "", headers = names, directories = paths, defines = {}, claims = {}, root = "", kept = "", builds = {} }, read, jit.arch == "arm64" and "aarch64" or "x86_64")
+local library, trouble = modules.require("bind.library")({ name = "", version = "", headers = names, directories = paths, defines = {}, claims = {}, root = "", kept = "", builds = {} }, read, jit.arch == "arm64" and "linux-aarch64" or "linux-x86_64")
 if not library then error(trouble.file .. ": " .. trouble.message, 0) end
 local text, done = modules.require("bind.inline")(library.header, names, function(file) return file:sub(1, #first) == first or where ~= nil and file:find(where, 1, true) ~= nil end)
 local file = assert(io.open(out, "wb"))

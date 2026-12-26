@@ -28,7 +28,7 @@ for index = 2, #arg do
 	arguments[index - 1] = arg[index]
 end
 
-local outside = { root = root, arguments = arguments, architecture = architecture, read = read, library = library.require,
+local outside = { root = root, arguments = arguments, architecture = architecture, platform = "linux-" .. architecture, read = read, library = library.require,
 	require = library.require, print = print, collectgarbage = collectgarbage, traceback = debug.traceback,
 	forget_compiled = jit.flush, clock = os.clock }
 
@@ -71,14 +71,14 @@ end
 
 -- What bind.lua and core.lua take.
 function outside.for_bind()
-	return { ffi = ffi, uncompiled = jit.off, architecture = architecture, read = read, compile = loadstring,
+	return { ffi = ffi, uncompiled = jit.off, platform = "linux-" .. architecture, read = read, compile = loadstring,
 		require = library.require, provided = { ["libc.musl-" .. architecture .. ".so.1"] = true } }
 end
 
 -- The C library's entry. With an ordinary LuaJIT it is another one, which has what the tests call in the same way.
 function outside.libc_entry(core)
 	local entry = library.require("bind.libraries")(root .. "/").libc
-	entry.builds[architecture][core.libc_build()] = entry.version
+	entry.builds["linux-" .. architecture][core.libc_build()] = entry.version
 	return entry
 end
 

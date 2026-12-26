@@ -10,6 +10,7 @@
 -- A File that is renamed keeps its rights, a new one gets 0644, and links are never followed.
 -- Properties are extended attributes, "user.NAME" to other programs (files.named_texts): texts of any bytes. Other programs keep them if they change the file in place, but
 -- some lose them.
+local on_disk = require("files.on_disk")
 local apart_values = require("apart.values")
 local disk_work = require("linux.disk_work")
 local disks = require("linux.disks")
@@ -29,7 +30,7 @@ local watching = require("linux.watching")
 --: local Running = results.Running
 --: local Nothing = results.Nothing
 --: local Value = apart_values.Value
---: local Status = linux_files.Status
+--: local Status = on_disk.Status
 --: Known = { path = String, identity = String, status = Status }
 --: Latest = { status = Status }
 

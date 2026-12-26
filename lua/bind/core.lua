@@ -13,7 +13,7 @@
 --   bytes() -> what is in it, close() }
 -- digest(path) -> 16 characters that nearly always differ if the content of a file does, or "" if there is none. It
 --   finds mistakes; somebody who wants to can make two files with the same
--- libc_build() -> the build id of the C library that this process runs with, or ""
+-- libc_build() -> the build id of the C library that this process runs with, or "windows", as what Windows has only grows, or ""
 -- view(s) -> the bytes of a String, to read
 -- memory: what bind/memory.lua says
 -- count() -> how many C objects there are that somebody has or keeps, for tests
@@ -115,7 +115,7 @@ local floor = math.floor
 --:     callback = Function({ Loaded, String, Function({}, {}), Address, Optional(Address) }, { Optional(Address) }),
 --:     free_callback = Function({ Address }, {}), address = Function({ Number }, { Address }),
 --:     digest = Function({ String }, { String }), open = Function({ String, String }, { Optional(File) }),
---:     libc_image = Function({}, { Optional(Function({ Number, Number }, { String })) }),
+--:     system_build = String, libc_image = Function({}, { Optional(Function({ Number, Number }, { String })) }),
 --:     new_library = Function({ Optional(Address), Number }, { Loaded }), empty = Function({ Loaded, String }, { Address }),
 --:     layout = Function({ String, String, Loaded }, { Layout }),
 --:     wrapper = Function({ String, String, Loaded, Function({}, {}) }, { Callable }),
@@ -1055,7 +1055,7 @@ return function(outside)
 		local NOTE, BUILD_ID = 4, 3
 		local image = raw.libc_image()
 		if not image then
-			return ""
+			return raw.system_build
 		end
 		local function number_at(at, size)
 			return number_in(image(at, size), 0, size)

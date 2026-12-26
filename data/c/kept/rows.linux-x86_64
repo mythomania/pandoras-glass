@@ -1,6 +1,6 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version rows 3
-entry rows rows 3 x86_64 rows.h ; data/c/rows/ data/c/libc/ARCH/ data/c/libc/ ; data/c/claims/rows/looked-up.claims ; ;
+entry rows rows 3 linux-x86_64 rows.h ; data/c/rows/ data/c/LIBC/ ; data/c/claims/rows/looked-up.claims ; ;
 file 91140c4b4c7fc18a
 input 3b7fa7fbdb0ed8f6 data/c/claims/rows/looked-up.claims
 input f0dab6ae717396b4 data/c/libc/stddef.h
@@ -13,24 +13,27 @@ input 9da1a241dde6bb00 lua/bind/cells.lua
 input 37216ace9c4e2f3f lua/bind/checks.lua
 input 3216aebfdd6122e0 lua/bind/claims.lua
 input 93f7547e5b80aa47 lua/bind/comments.lua
-input 3630ff5bb6d056ba lua/bind/core.lua
-input 63b8016c20bfcc20 lua/bind/declarations.lua
-input 9ec2efedae40ba34 lua/bind/derive.lua
-input a3ccc8998c9f2663 lua/bind/deriving.lua
-input d021fd7ffc9a9f5a lua/bind/expressions.lua
+input 73d50d619b8deaee lua/bind/core.lua
+input 711e8372b5d2b004 lua/bind/declarations.lua
+input d10576cf3df54888 lua/bind/derive.lua
+input 4a703c36249aae90 lua/bind/deriving.lua
+input fc34258a6e1e3578 lua/bind/expressions.lua
 input b30c4eff3d4271e2 lua/bind/fields.lua
 input a89ce1a74fec04b3 lua/bind/ids.lua
 input 59ac98365de6e43c lua/bind/integers.lua
-input 110e7b2b44ca53d1 lua/bind/kept.lua
-input 60f1d0d5b8178683 lua/bind/library.lua
-input d5f127d58db6a1f6 lua/bind/passing.lua
+input fc76fe13e02abf6d lua/bind/kept.lua
+input 7e3c67b74c4e3c8e lua/bind/library.lua
+input c57ce773f892eca3 lua/bind/passing.lua
 input effe131cea756357 lua/bind/plan.lua
+input 6a7e6ab9a34870f9 lua/bind/platforms.lua
 input bb770ef781b66f55 lua/bind/preprocess.lua
-input 62572244df17c0ee lua/bind/raw.lua
+input a6d22975ed3920f5 lua/bind/raw.lua
+input a8eca12cc9cabc54 lua/bind/raw_linux.lua
+input d9c7238902a6399c lua/bind/raw_windows.lua
 input 22266a8a33757514 lua/bind/records.lua
 input 09b0ffd515bc94ba lua/bind/tokens.lua
 input 428c07a766569168 lua/bind/wrappers.lua
-input 574ba70f1c3d9e5b tools/claims/keep.lua
+input 41c28d4b020ae3a3 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	

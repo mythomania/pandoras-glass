@@ -2,24 +2,25 @@
 -- has the reasons.
 --
 --   touch(find, modifiers, emit) -> touch
---     find(surface) -> the window.surface of a wl_surface and its popup, nil for
+--     find(surface) -> the wayland.surface of a wl_surface and its popup, nil for
 --       the window; or nothing if it is none of the program's
 --     modifiers() -> shift, ctrl, alt, super
 --     emit(event): takes the window's touch events
 --   touch:event(opcode, payload): of the wl_touch
 --   touch:cancel(): no more events come for the fingers there are
-local popups = require("window.popup")
-local surfaces = require("window.surface")
-local wire = require("window.wire")
+local popups = require("wayland.popup")
+local surfaces = require("wayland.surface")
+local windows = require("window.window")
+local wire = require("wayland.wire")
 
 local read_u32, read_i32, read_fixed = wire.read_u32, wire.read_i32, wire.read_fixed
 
 --: local Surface = surfaces.Surface
 --: local Popup = popups.Popup
---: Down = { type = "touch_down", id = Number, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
---: Up = { type = "touch_up", id = Number, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
---: Move = { type = "touch_move", id = Number, x = Number, y = Number, time = Number, popup = Optional(Popup) }
---: Cancel = { type = "touch_cancel", id = Number, popup = Optional(Popup) }
+--: local Down = windows.Down
+--: local Up = windows.Up
+--: local Move = windows.Move
+--: local Cancel = windows.Cancel
 --: Event = OneOf(Down, Up, Move, Cancel)
 -- x, y: logical pixels of its surface; told: whether its touch_down was emitted;
 -- up: whether it is gone, which may not have been emitted yet.

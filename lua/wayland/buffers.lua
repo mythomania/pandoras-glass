@@ -4,7 +4,7 @@
 -- presented, only those rows are.
 --
 --   buffers(conn, shm, new, shared_memory, translucent, on_release) -> pool
---     conn: window.connection; shm: its wl_shm; new: bind.memory
+--     conn: wayland.connection; shm: its wl_shm; new: bind.memory
 --     shared_memory(size) -> as linux.descriptors' function of that name
 --     translucent: whether what is behind shows where the picture isn't opaque
 --     on_release(): called when the compositor lets go of a buffer
@@ -13,7 +13,7 @@ local descriptors = require("linux.descriptors")
 local memory = require("bind.memory")
 local raster = require("draw.raster")
 local region = require("draw.region")
-local wire = require("window.wire")
+local wire = require("wayland.wire")
 
 local u32 = wire.u32
 

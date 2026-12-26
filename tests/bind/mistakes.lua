@@ -54,7 +54,7 @@ local OTHERS = {
 	{ "ranges may start below 0", "core", "if not (from >= 0 and count >= 0 and", "if not (count >= 0 and" },
 	{ "ranges may have less than nothing", "core", "if not (from >= 0 and count >= 0 and", "if not (from >= 0 and" },
 	{ "ranges may be one too long", "core", "from + count <= memory.length)", "from + count <= memory.length + 1)" },
-	{ "copies may not overlap", "raw", "C.bind_memmove(self.p + to, source.p + from, count * layout.size)",
+	{ "copies may not overlap", "raw", "system.move(self.p + to, source.p + from, count * layout.size)",
 		"local n = count * layout.size ffi.fill(self.p + to, n) copy(self.p + to, source.p + from, n)" },
 	{ "a part doesn't keep the whole", "raw", "return new_memory(layout, self.p + from, count, self, self.store)",
 		"return new_memory(layout, self.p + from, count, nil, tools.new())" },
@@ -155,7 +155,7 @@ local OTHERS = {
 	{ "texts that C made for us stay", "wrappers", "if result.freed ~= \"\" then", "if false then" },
 	{ "a number below 0 is no failure", "wrappers", "return \"result < \" .. number(failure.value)", "return \"false\"" },
 	{ "a neighbor of the smallest number is taken for it", "raw", " and value == SMALLEST)", ")" },
-	{ "descriptors that can be written to count as only for reading", "raw", "constants.S_IWUSR) == 0 then", "constants.S_IWUSR) ~= 0 then" },
+	{ "descriptors that can be written to count as only for reading", "raw_linux", "constants.S_IWUSR) == 0 then", "constants.S_IWUSR) ~= 0 then" },
 	{ "a parameter is another field of the object", "wrappers", "values[index] = add_asked(head, asked, param.part) .. \"(\" .. own .. \".cell.pointer)\"", "values[index] = add_asked(head, asked, param.part) .. \"(\" .. own .. \".cell.pointer + 8)\"" },
 }
 
