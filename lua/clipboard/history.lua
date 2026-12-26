@@ -7,7 +7,8 @@
 --   History:
 --     heard(source): something was copied. Remembers it if the rules say so. Never fails, only logs
 --     find(words, told), one(name, told): from both shelves, newest first
---     last(): the copy that is on the clipboard, as far as known, if it's remembered. last_from_before(told): the one from before the program started
+--     last(): the copy that is on the clipboard, as far as known, if it's remembered. last_from_before(told): the one that was on it when the program ended last, or told(nil) if that wasn't remembered, or something else has been copied since
+--     put_back(copy): it was put on the clipboard again without anybody copying it
 --     hide(copies, is_hidden, told), erase(copies, told), erase_all(told)
 --     pause(seconds): remembers nothing for this long; nil: until pause(0). paused() -> until when, in Unix time; math.huge: until it's ended; nil: it isn't paused
 --     follow(hear) -> stop(). hear(name): this copy is new or changed; nil: anything can have changed
@@ -29,7 +30,7 @@ local M = {}
 --: Described = { bytes = String, title = String, name = String }
 --: Special = Map(String, Function({ String, Optional(String) }, { Optional(Described) }))
 --: Options = { disk = Optional(shelves.Shelf), memory = shelves.Shelf, settings = Function({}, { rules.Settings }), special = Special, unix_time = Function({}, { Number }), hour = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
---: History = { heard = Function({ Source }, {}), find = Function({ String, Function({ List(Copy) }, {}) }, {}), one = Function({ String, Function({ Optional(Copy) }, {}) }, {}), last = Function({}, { Optional(Copy) }), last_from_before = Function({ Function({ Optional(Copy) }, {}) }, {}),
+--: History = { heard = Function({ Source }, {}), find = Function({ String, Function({ List(Copy) }, {}) }, {}), one = Function({ String, Function({ Optional(Copy) }, {}) }, {}), last = Function({}, { Optional(Copy) }), last_from_before = Function({ Function({ Optional(Copy) }, {}) }, {}), put_back = Function({ Copy }, {}),
 --:   hide = Function({ List(Copy), Boolean, shelves.Ended }, {}), erase = Function({ List(Copy), shelves.Ended }, {}), erase_all = Function({ shelves.Ended }, {}), pause = Function({ Optional(Number) }, {}), paused = Function({}, { Optional(Number) }),
 --:   follow = Function({ Function({ Optional(String) }, {}) }, { Function({}, {}) }), tidy = Function({}, {}), is_last_secret = Function({ String }, { Boolean }) }
 
@@ -253,7 +254,7 @@ function M.new(o)
 			local first = all[1]
 			told(first and first.copied == before and copied == 0 and first or nil)
 		end)
-	end, hide = function(copies, is_hidden, told)
+	end, put_back = function(copy) latest = copy end, hide = function(copies, is_hidden, told)
 		if is_hidden then forget(copies) end
 		on_both(copies, function(shelf, own, ended) shelf.hide(own, is_hidden, ended) end, told)
 	end, erase = function(copies, told)

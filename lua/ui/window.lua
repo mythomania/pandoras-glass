@@ -7,6 +7,7 @@
 --   opened.set_title(title): what it's called from now on, also in the frame
 --   opened.close(): as if the person did; opened.copy(offered): to the clipboard, from there
 --   windows:copy(text): to the clipboard, from the window that is being used
+--   windows:when_used(fn): calls fn(win) once, before the next key or press in any of the windows is handled. Compositors only let a window set the clipboard in answer to one
 --   windows:clear_clipboard(): afterwards it's empty
 --   windows:run(): until the person has closed the last of them. windows:is_open(): whether there is one
 --   windows:insides() -> what somebody adds to a window has of each of them
@@ -74,6 +75,7 @@ local M = {}
 --: Overlay = { uses_pointer = Boolean, after = Function({ windows.Key }, { Boolean }), cursor = Function({ String }, { String }), event = Function({ windows.Event }, { Optional(windows.Event) }), wrap = Function({ display.DisplayList, List(regions.Rect) }, { display.DisplayList, List(regions.Rect) }), is_stale = Function({}, { Boolean }) }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Heard = Function({ selections.Offered }, {})
+--: Uses = { next = Optional(Function({ windows.Window }, {})) }
 --: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), paste = Function({ selections.Given }, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
 --: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
 --: Size = { w = Number, h = Number }
@@ -152,7 +154,8 @@ local function offer_from(win, heard, which, offered)
 end
 --: is_function(offer_from, { windows.Window, Optional(Heard), String, selections.Offered }, {})
 
-local function open_one(system, o, where, heard)
+local function open_one(system, o, where, heard, uses)
+	--: is(uses, Uses)
 	--: is(heard, Optional(Heard))
 	--: is(system, System)
 	--: is(o, Options)
@@ -357,6 +360,12 @@ local function open_one(system, o, where, heard)
 		end
 		-- Several events can come between two frames. Who has the focus is what the one before has led to, and not what was drawn last.
 		local is_typed = e.type == "key" or e.type == "ime"
+		local used = uses.next
+		local is_use = e.type == "key" or e.type == "pointer_button" and e.down
+		if used and is_use then
+			uses.next = nil
+			used(win)
+		end
 		if is_typed then ui:update() end
 		if e.type == "pointer_button" then
 			if e.down and not e.popup then input:by_pointer() end
@@ -509,7 +518,7 @@ local function open_one(system, o, where, heard)
 	if add then with = add(inside) end
 	return shown, nil
 end
---: is_function(open_one, { System, Options, Optional(places.Where), Optional(Heard) }, { Optional(Shown), Optional(String) })
+--: is_function(open_one, { System, Options, Optional(places.Where), Optional(Heard), Uses }, { Optional(Shown), Optional(String) })
 
 local Windows = {}
 Windows.__index = Windows
@@ -520,7 +529,8 @@ function M.new(system, reader, heard_copy)
 	--: is(reader, Optional(atspi.Reader))
 	local all = {}
 	--: is(all, List(Shown))
-	return setmetatable({ system = system, reader = reader, heard = heard_copy, all = all, used = nil, passed = nil }, Windows)
+	local uses = { next = nil } --: is(uses, Uses)
+	return setmetatable({ system = system, reader = reader, heard = heard_copy, uses = uses, all = all, used = nil, passed = nil }, Windows)
 end
 
 function Windows:problem_with(where)
@@ -536,7 +546,7 @@ end
 function Windows:open(o, where)
 	--: is(o, Options)
 	--: is(where, Optional(places.Where))
-	local shown, why = open_one(self.system, o, where, self.heard)
+	local shown, why = open_one(self.system, o, where, self.heard, self.uses)
 	if not shown then return nil, why end
 	self.all[#self.all + 1] = shown
 	if self.reader then self.reader:add(shown.ui, o.title) end
@@ -562,6 +572,11 @@ function Windows:copy(text)
 	--: is(text, String)
 	local win = self.used
 	if win then offer_from(win, self.heard, "clipboard", selections.text(text)) end
+end
+
+function Windows:when_used(fn)
+	--: is(fn, Function({ windows.Window }, {}))
+	self.uses.next = fn
 end
 
 function Windows:clear_clipboard()

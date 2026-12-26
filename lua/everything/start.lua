@@ -294,6 +294,7 @@ copies = copying.new({ history = history, reach = reach, path_of = on_disk.path_
 		return MONTHS[day.month] .. " " .. day.day .. (day.year ~= today.year and ", " .. day.year or "") .. ", " .. text
 	end, now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time })
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
+copies.restore(function(fn) windows:when_used(fn) end)
 
 program = require("everything.program").new({ copies = copies, places = { [copying.PLACE] = "Clipboard history" }, tools = tools, reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	picture_of = function(list, w, h, scale)

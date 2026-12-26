@@ -10,6 +10,7 @@
 --     heard(offered): something was copied in one of our windows
 --     offered(things) -> what a copy in the history gives when it's copied or dragged, or nil if it isn't one
 --     actions_of(things, done) -> what can be done with copies, or nothing if one of them isn't a copy
+--     restore(when_used): after a start: puts the last copy back on the clipboard if that is empty. when_used: as of ui.window
 --   copies.PLACE: the address of the folder with all copies (clipboard.history_folder)
 local cells = require("tables.copied")
 local confirms = require("everything.confirm")
@@ -28,7 +29,7 @@ local selections = require("window.selections")
 local shelves = require("clipboard.shelf")
 local thing = require("everything.thing")
 local ui_windows = require("ui.window")
-local values = require("web.values")
+local windows = require("window.window")
 
 local M = {}
 
@@ -38,11 +39,13 @@ local M = {}
 --: Options = { history = histories.History, reach = reaching.Reach, path_of = Function({ String }, { Optional(String) }), shown = Function({ String }, { String }), read_file = Function({ String }, { Optional(String), Optional(String) }), file_with = Function({ String, String }, { Optional(String) }),
 --:   open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), confirm = Function({ confirms.Asked }, {}), settings = Function({}, {}), say = Function({ String }, {}), front = Function({}, { Optional(String) }), place_of = Function({ String }, { indexed.Place }),
 --:   clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.Small) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: Copies = { tools = List(Tool), heard = Function({ selections.Offered }, {}), offered = Function({ List(thing.Thing) }, { Optional(selections.Offered) }), actions_of = Function({ List(thing.Thing), doing.Done }, { List(invoking.Action) }) }
+--: Copies = { tools = List(Tool), heard = Function({ selections.Offered }, {}), offered = Function({ List(thing.Thing) }, { Optional(selections.Offered) }), actions_of = Function({ List(thing.Thing), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
 
 M.PLACE = "copies"
 local TITLE = "Clipboard history"
 local MINUTE = 60
+-- How long the clipboard has to be empty before a copy is put back. Another clipboard manager may be doing the same.
+local EMPTY_MS = 500
 -- How long pasting waits until its window has the focus again.
 local PATIENCE_MS = 1000
 
@@ -129,6 +132,7 @@ function M.new(o)
 	end
 	--: is_function(offered_of, { Copy }, { selections.Offered })
 
+	local first_copy = nil --: is(first_copy, Optional(Copy))
 	-- The copies that these things are, by the names that were told last.
 	local known = {} --: is(known, Map(String, Copy))
 	local function copies_of(all)
@@ -322,6 +326,18 @@ function M.new(o)
 			erase(copies, o.say)
 			context.finish()
 		end } }
+	end, restore = function(when_used)
+		o.wake(function()
+			when_used(function(win)
+				-- Its own clipboard says nothing before it has the focus, and with a key or a press it has.
+				if win:given("clipboard") then return end
+				local copy = first_copy
+				if not copy or history.last() then return end
+				win:offer("clipboard", offered_of(copy))
+				history.put_back(copy)
+			end)
+		end, o.now_ms() + EMPTY_MS)
+		history.last_from_before(function(copy) first_copy = copy end)
 	end }
 end
 --: is_function(M.new, { Options }, { Copies })
