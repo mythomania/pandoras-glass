@@ -314,7 +314,7 @@ return function(tools, coloring, view_of, schemas_)
 						elseif how == "escape" then end_search() end
 					end }
 				end
-				top[#top + 1] = { kind = "text", key = "path", look = sheet.path, text = path == "" and "Whole file" or path }
+				if path ~= "" or not around.is_derived then top[#top + 1] = { kind = "text", key = "path", look = sheet.path, text = path == "" and "Whole file" or path } end
 				for _, one in ipairs(schema_things(sheet)) do top[#top + 1] = one end
 				local about = structure.about()
 				if about then top[#top + 1] = { kind = "text", key = "about", look = sheet.path, text = about } end
