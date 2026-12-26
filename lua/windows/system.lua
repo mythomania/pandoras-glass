@@ -291,7 +291,14 @@ return function(opts)
 			return thumbnails.new({ files = disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = now_ms, wake = turns.wake }, unix_time = unix_time, root = own .. "/thumbnails", own = own .. "/small looks",
 				name = opts.app_id, most_bytes = o.most_bytes, log = log })
 		end,
-		disk_folders = function() return folders({ start = start, wake = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) }) end,
+		-- TODO: GetSystemPowerStatus, GetDiskFreeSpaceExW
+		power = function() return nil end,
+		room = function() return nil end,
+		most_followed = function() return nil end,
+		disk_folders = function(is_low)
+			--: is(is_low, Optional(Boolean))
+			return folders({ is_low = is_low, start = start, wake = turns.wake, now_ms = now_ms, watch = watching({ c = c, memory = memory, turns = turns }) })
+		end,
 		random = random,
 		open_with = function(endings)
 			--: is(endings, String)

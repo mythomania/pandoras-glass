@@ -36,6 +36,7 @@ local handing = require("loose.handing")
 local journals = require("everything.journal")
 local json = require("web.json")
 local lists = require("draw.list")
+local indexed_folders = require("everything.indexed_folders")
 local looking = require("everything.looking")
 local looks = require("everything.look")
 local markings = require("ui.marking")
@@ -70,8 +71,10 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Shipped = { people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
---: Options = { copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
---:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
+-- indexes: folders: everything.indexed_folders'. open(bindings, pending): opens everything.indexed_window -> nil, or why it can't
+--: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
+--: Options = { indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, look_file = Function({}, { Optional(String), String }), applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: Program = { start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
 --: Cut = { all = List(Thing), is_in = Set(String) }
@@ -248,7 +251,7 @@ function M.new(o)
 		return path:sub(1, #from + 1) == from .. "/" and to .. path:sub(#from + 1) or nil
 	end
 	--: is_function(after, { String, String, String }, { Optional(String) })
-	local work = doing.new({ folder = o.folder, reach = reach, types = o.types, is_wanted = function(name)
+	local work = doing.new({ copy = o.copy, folder = o.folder, reach = reach, types = o.types, is_wanted = function(name)
 		local person = o.shipped.people[name]
 		return person ~= nil and person.of_interface == true
 	end, trash = o.trash, path_of = disk.path_of, folder_at = function(path) return disk.folder_at(reach, path) end, moved = function(from_at, to_at)
@@ -474,23 +477,27 @@ function M.new(o)
 	local function copy(things, folder_at, from, told)
 		--: is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
 		opening = opening + 1
-		local files, is_over = 0, false
-		local name = doing.called("Copying", things)
+		local files, percent, is_over = 0, nil, false --: is(percent, Optional(Number))
+		local name, is_said = doing.called("Copying", things), false
 		local running = work.copy(things, folder_at, function(change, why)
 			is_over = true
 			opening = opening - 1
 			for i, one in ipairs(copying) do if one.told == told then table.remove(copying, i) break end end
-			if files > 0 and why == "" and from then from.say("") end
+			if is_said and why == "" and from then from.say("") end
 			told(change, why)
 		end)
 		if is_over then return end
 		copying[#copying + 1] = { from = from, running = running, told = told }
 		local follow = running.follow_progress
-		if follow then follow(function(progress) files = progress.unit == "files" and progress.done or files end) end
+		if follow then follow(function(progress)
+			local total = progress.total
+			if progress.unit == "files" then files = progress.done elseif total and total > 0 then percent = math.floor(math.min(progress.done / total, 1) * 100) end
+		end) end
 		local function show()
 			if is_over or not from then return end
+			is_said = true
 			local key = bindings.shown(bound, "cancel")
-			from.say(name .. (files > 0 and ": " .. files .. (files == 1 and " file" or " files") or "") .. "…" .. (key and " To stop, press " .. key .. "." or ""))
+			from.say(name .. (files > 0 and ": " .. files .. (files == 1 and " file" or " files") or percent and ": " .. percent .. "%" or "") .. "…" .. (key and " To stop, press " .. key .. "." or ""))
 			o.wake(show, o.now_ms() + PROGRESS_MS)
 		end
 		o.wake(show, o.now_ms() + PROGRESS_MS)
@@ -639,7 +646,7 @@ function M.new(o)
 		for i, path in ipairs(paths) do
 			local is_inside = false
 			for k, other in ipairs(paths) do is_inside = is_inside or k ~= i and (path:sub(1, #other + 1) == other .. "/" or path == other and k < i) end
-			if not is_inside then out[#out + 1] = { at = disk.folder_at(reach, path), name = name_of(path), folder = o.folder(path) } end
+			if not is_inside then out[#out + 1] = { at = disk.folder_at(reach, path), name = name_of(path), folder = o.folder(path), path = path } end
 		end
 		return out
 	end
@@ -754,9 +761,42 @@ function M.new(o)
 		return out
 	end, move = work.move, copy = work.copy, remove = work.remove, add = work.add, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
 	local share = o.share
-	program = { files_at = function(at)
+	local indexes = o.indexes
+	-- What somebody can do about the index of the folder at this path. say: beside the window that asks.
+	local function indexing_of(path, say)
+		--: is(path, String); is(say, Function({ String }, {}))
+		if not indexes then return nil end
+		local folders = indexes.folders
+		local function open(pending)
+			--: is(pending, Optional(String))
+			local why = indexes.open(bound, pending)
+			if why then say(why) end
+		end
+		--: is_function(open, { Optional(String) }, {})
+		local own = { can_add = function() return folders.can_add(path) end, add = function()
+			local offer = folders.offer(path)
+			if not offer then return say("This folder can't be indexed.") end
+			if offer.why then return open(path) end
+			local why = folders.add(path, true)
+			say(why or "Indexing this folder in the background")
+		end, searched = function()
+			if not folders.is_automatic() then return end
+			local offer = folders.offer(path)
+			if not offer or offer.why then return end
+			say(folders.add(path, false) or "Indexing this folder in the background, so that the next search is faster")
+		end, info = function()
+			local info = folders.info(path)
+			return info and { said = info.said, is_done = info.is_done } or nil
+		end, open = function() open(nil) end, recheck = function(done)
+			local place = folders.place(path)
+			if place then place.index.look_again(function(looked) if looked.is == "done" then done() else return end end) end
+		end } --: is(own, way.Indexing)
+		return own
+	end
+	--: is_function(indexing_of, { String, Function({ String }, {}) }, { Optional(way.Indexing) })
+	program = { indexing_of = indexing_of, files_at = function(at, say)
 			local path = disk.path_of(at)
-			return path and { path = path, texts = texts, open = function(which, place)
+			return path and { indexing = indexing_of(path, say), path = path, texts = texts, open = function(which, place)
 				open_at(disk.at_of(reach, which), name_of(which), nil, function(own, trouble)
 					local field = own and own.text()
 					if field and own then
