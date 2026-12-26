@@ -57,6 +57,11 @@ return function(ids)
 			field("modified", { is = "text", choices = arranging.TIME_IDS }, "Date modified."),
 			field("size", { is = "text", choices = arranging.SIZE_IDS }, "File size."),
 		}), "What folders show at first."),
+		field("help", record({
+			field("problems", { is = "boolean" }, "Mark errors in the text."),
+			field("completion", { is = "boolean" }, "Show suggestions while typing."),
+			field("explanations", { is = "boolean" }, "Explain what is under the pointer."),
+		}), "Help while editing text."),
 		field("behind", { is = "text", choices = { "nothing", "color", "checkerboard" } }, "What is behind transparent pictures."),
 		field("colors", record({
 			field("paper", color, "Background."),

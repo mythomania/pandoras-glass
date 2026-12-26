@@ -2,6 +2,7 @@
 --
 --   toolbar.shown(toolbar, options) -> an element, `wide` logical pixels wide. Options: person, colors (ui.marking's), wide, run(id): runs that action,
 --     over(tip): the pointer is over a slider that says something about the place, or no longer over it (nil)
+--     wheel(id): the wheel was turned over that slider
 --   Toolbar: id, label: as of an action. is_idle_hidden(): whether the controls go away when the pointer rests on the content, as while a film plays
 --     parts(): what is in it now, from left to right
 --   Part: least: how wide the toolbar has to be for it to be shown, in logical pixels; nil: it always is
@@ -27,7 +28,7 @@ local max, min = math.max, math.min
 --: Text = { is = "text", id = String, text = String, widest = String, least = Optional(Number) }
 --: Part = OneOf(Button, Slider, Text)
 --: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), parts = Function({}, { List(Part) }) }
---: Options = { person = elements.Person, colors = markings.Colors, wide = Number, run = Function({ String }, {}), over = Function({ Optional(Function({}, { Tip })) }, {}) }
+--: Options = { person = elements.Person, colors = markings.Colors, wide = Number, run = Function({ String }, {}), over = Function({ Optional(Function({}, { Tip })) }, {}), wheel = Function({ String }, {}) }
 
 -- Logical pixels. LEAST: the slider that gets the remaining space. KNOB: the radius of what is dragged; the ends of the groove are that far from the ends of the slider.
 local LETTERS, HIGH, SIGN, LEAST, KNOB, GROOVE = 13, 30, 16, 60, 6, 4
@@ -140,7 +141,11 @@ local function slider(part, o)
 	--: is_function(value_at, { controls.Pointing }, { Number })
 	local tip, left = part.tip, part.left
 	local is = { role = "slider", name = part.label, value = part.text(), cursor = "pointer", point = function(p)
-		if p.is == "wheel" or p.is == "press" and p.button ~= "left" then return false end
+		if p.is == "wheel" then
+			o.wheel(part.id)
+			return true
+		end
+		if p.is == "press" and p.button ~= "left" then return false end
 		local value = value_at(p)
 		if p.is == "press" or p.is == "move" and p.button == "left" then part.set(value, true) elseif p.is == "release" then part.set(value, false) end
 		if tip then o.over(function() return tip(value) end) end

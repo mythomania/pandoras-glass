@@ -49,19 +49,19 @@ return function(reach, files_at, removed_at)
 		if not from_at or not own_name then return nil end
 		local steps = results.steps_with_progress()
 		given_folder(from_at, function(from, why)
-			if from == nil then return told(why, {}) end
+			if from == nil then return told(why, {}, nil) end
 			given_folder(thing.place(folder_at), function(to, trouble)
-				if to == nil then return told(trouble, {}) end
-				if steps.is_stopped() then return told("Copying was stopped.", {}) end
+				if to == nil then return told(trouble, {}, nil) end
+				if steps.is_stopped() then return told("Copying was stopped.", {}, nil) end
 				local running = reach.call(files_at, "copy", object({ folder = from, name = own_name, told_by = thing.told_by(one) or "", to = to, to_name = name }), function(copied)
 					local losses = {} --: is(losses, List(results.Loss))
-					if copied.is ~= "done" then return told(results.why(copied), losses) end
+					if copied.is ~= "done" then return told(results.why(copied), losses, name .. ".part") end
 					for _, each in ipairs(values.items(values.fields(copied.value.value).losses)) do
 						local f = values.fields(each)
 						local loss = { what = values.text(f.what), why = values.text(f.why) } --: is(loss, results.Loss)
 						losses[#losses + 1] = loss
 					end
-					told(nil, losses)
+					told(nil, losses, nil)
 				end)
 				local follow = running.follow_progress
 				if follow then follow(steps.tell_progress) end

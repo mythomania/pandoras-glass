@@ -40,7 +40,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Edit, Done editing | Ctrl+E | |
 | Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
-| Show as text, tree or table | Ctrl+T | for structured data and tables |
+| Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Rename, Move to trash | F2, Delete | |
 | Magnifier | | a lens over the program's windows (`lua/lens/`). On desktops that don't report window positions, it stays within one window |
@@ -74,7 +74,7 @@ If another program has changed the file, it isn't overwritten: the window offers
 **State** is in `$XDG_STATE_HOME/everything/`:
 
 - `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; and how often actions were used. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
-- Typed text has one file per text (`journal.lua`, `written.lua`): the original content, then one line per step. A step is written when the next one begins or after a one-second pause. If the program is killed, the last word can be missing; after a power failure, also what the disk hadn't stored yet, because the program doesn't wait for the disk.
+- Typed text has one file per text (`journal.lua`, `written.lua`): the original content, then one line per step. A long content comes as it is, after a line that says how many bytes it has. A step is written when the next one begins or after a one-second pause. If the program is killed, the last word can be missing; after a power failure, also what the disk hadn't stored yet, because the program doesn't wait for the disk.
 
 **Moving and copying** uses the clipboard or dragging (`everything/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/everything/things` and opened in a window. Files from other programs are always copied.
 

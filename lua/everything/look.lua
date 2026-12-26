@@ -76,6 +76,9 @@ local function partial_json(one)
 		for key, word in pairs(words) do all[key] = word end
 		fields[name] = object(all)
 	end
+	local help = {} --: is(help, Map(String, Json))
+	for name, so in pairs(one.help) do help[name] = so end
+	if next(help) then fields.help = object(help) end
 	return fields
 end
 --: is_function(partial_json, { Partial }, { Map(String, Json) })
@@ -389,6 +392,7 @@ function M.new(o)
 		elseif key == "through" then return tostring(all.through == true)
 		elseif key == "sort" then return all.sort and all.sort[part or ""] or nil
 		elseif key == "filter" then return all.filter and all.filter[part or ""] or nil
+		elseif key == "help" then return part and tostring(all.help[part] ~= false) or nil
 		elseif key == "blur" then return all.blur ~= nil and tostring(all.blur) or nil end
 		local number = nil --: is(number, Optional(Number))
 		if key == "opacity" then number = all.opacity[part or ""] elseif key == "contrast" then number = all.contrast[part or ""] elseif SIZES[key] then number = all.sizes[key] or 1 end

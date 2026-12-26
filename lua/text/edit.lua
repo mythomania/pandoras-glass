@@ -5,7 +5,7 @@
 --     time, which counts instead of text) }
 --     Without multiline, line breaks in what is put in become spaces. A password is never handed out as selected_text.
 --   on.content: the text, as text.pieces has it: a value that later edits don't change. on:length(), on:between(from, to): of it
---   on:text() -> all of it as one string. Expensive for a long text the first time after each edit
+--   on:text() -> all of it as one string. Expensive for a text of more than KEPT bytes after an edit, each time, as this would be a second copy if it were kept
 --   on.anchor, on.caret: byte offsets, at grapheme cluster boundaries; the selection is what lies between them.
 --     on.affinity: "down" or "up", for a caret where a line is broken
 --   on.selected: all selections; the last one is the main one, which anchor, caret and affinity are of. None overlaps another. on:in_order() -> the same, in the order of the text
@@ -14,6 +14,7 @@
 --   on.can_change: whether a person can. Without it, type, paste and compose do nothing, and neither does what an editor has for
 --     deleting; whatever else changes the text is the program's, and does. on:let_change(so)
 --   on:out() -> text, selection and what can be undone, as plain data that nothing done to it changes. nil for a password.
+--   on:state() -> the same with the text as on.content is, which costs nothing. Not for a password
 --   on:selection() -> its start and its end; on:selected_text() -> string, or nil when nothing is selected or it's a password. Of several, one line for each
 --   on:select(anchor, caret, affinity), on:select_all()
 --   on:type(text): replaces each selection with typed text; consecutive typing is undone a word at a time.
@@ -28,7 +29,7 @@
 --     be several. An edit with several parts tells of the last one first, when on.content has all of them already
 --   on:again(edit): does one that was told so some time ago
 --   on.shown: who is told; there can be one. before(): it may be selected or changed now; replaced(a, b, s)
---   edit.one_line(s): s with its line breaks as spaces. edit.taken_back(text, edit) -> the text as it was before this edit, which was the last one done to it
+--   edit.one_line(s): s with its line breaks as spaces. edit.taken_back(content, edit) -> the content as it was before this edit, which was the last one done to it
 local pieces = require("text.pieces")
 
 local M = {}
@@ -39,6 +40,7 @@ local max, min = math.max, math.min
 -- undone together.
 local COALESCE_MS = 1000
 local UNDO_LIMIT = 500
+local KEPT = 2 ^ 20
 
 -- What an edit did in one place: at the byte pos of the text as it was before the edit.
 --: Part = { pos = Number, removed = String, inserted = String }
@@ -46,6 +48,7 @@ local UNDO_LIMIT = 500
 -- affinity: "down" if nothing is said. goal: the x that the caret keeps while it is moved up and down.
 --: Selection = { anchor = Number, caret = Number, affinity = Optional(String), goal = Optional(Number) }
 --: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
+--: State = { content = pieces.Pieces, anchor = Number, caret = Number, affinity = String, done = List(Edit), undone = List(Edit) }
 --: Edit = { kind = String, parts = List(Part), before = List(Selection), after = List(Selection), at = Number }
 --: Hearing = Function({ Number, Number, String }, {})
 --: Showing = { before = Function({}, {}), replaced = Function({ Number, Number, String }, {}) }
@@ -114,7 +117,7 @@ function Text:text()
 	local known, content = self.joined, self.content
 	if known and known.of == content then return known.text end
 	local text = pieces.whole(content)
-	self.joined = { of = content, text = text }
+	if #text <= KEPT then self.joined = { of = content, text = text } else self.joined = nil end
 	return text
 end
 
@@ -132,6 +135,12 @@ function Text:follow(hear)
 	return function() self.following = without() end
 end
 --: is_function(Text.follow, { Text, Hearing }, { Function({}, {}) })
+
+function Text:state()
+	local state = { content = self.content, anchor = self.anchor, caret = self.caret, affinity = self.affinity, done = copied(self.done), undone = copied(self.undone) }
+	--: is(state, State)
+	return state
+end
 
 function Text:out()
 	if self.password then return nil end
@@ -353,21 +362,14 @@ local function fits(text, parts)
 end
 --: is_function(fits, { pieces.Pieces, List(Part) }, { Boolean })
 
-function M.taken_back(text, e)
-	--: is(text, String)
+function M.taken_back(content, e)
+	--: is(content, pieces.Pieces)
 	--: is(e, Edit)
-	local out, at, shift = {}, 0, 0
-	--: is(out, List(String))
-	for _, one in ipairs(e.parts) do
-		out[#out + 1] = text:sub(at + 1, one.pos + shift)
-		out[#out + 1] = one.removed
-		at = one.pos + shift + #one.inserted
-		shift = shift + #one.inserted - #one.removed
-	end
-	out[#out + 1] = text:sub(at + 1)
-	return table.concat(out)
+	-- From the first on, so that all before each is as it was already.
+	for _, one in ipairs(e.parts) do content = pieces.replaced(content, one.pos, one.pos + #one.inserted, one.removed) end
+	return content
 end
---: is_function(M.taken_back, { String, Edit }, { String })
+--: is_function(M.taken_back, { pieces.Pieces, Edit }, { pieces.Pieces })
 
 function Text:replace(a, b, s, kind, anchor, caret)
 	--: is(a, Number)

@@ -40,7 +40,8 @@ local M = {}
 -- told(nil), or told(why)
 --: Told = Function({ Optional(String) }, {})
 --: Put = Function({ Optional(String), String }, {})
---: Copied = Function({ Optional(String), List(results.Loss) }, {})
+-- why not all of it, what is missing, and what a folder that isn't finished is called meanwhile; nil: there's nothing of it
+--: Copied = Function({ Optional(String), List(results.Loss), Optional(String) }, {})
 --: Files = { key = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }), put_in_trash = Function({ Thing, Put }, {}), put_back = Function({ Thing, String, String, Told }, {}), keep_in_trash = Function({ String, String, Told }, {}), copy = Function({ Thing, String, String, Copied }, { Optional(results.Running) }) }
 --: Done = Function({ Optional(Change), String }, {})
 --: New = { name = String, is_folder = Boolean, write = Function({ String, Told }, {}) }
@@ -488,9 +489,10 @@ function M.new(o)
 		local is_folder, place = thing.part(types, one, "folders.folder.Folder") ~= nil, thing.place(folder_at)
 		free_name(place, one.name, is_folder, function(free, trouble)
 			if not free then return told(trouble, nil) end
-			local running = files.copy(one, folder_at, free, function(why, losses)
+			local running = files.copy(one, folder_at, free, function(why, losses, unfinished)
+				if why and not unfinished then return told(why, nil) end
 				-- What of it is there, so that it can be undone.
-				if why then return look(thing.in_folder(reach, place, free), function(there) told(why, there and is_folder and free or nil) end) end
+				if why then return look(thing.in_folder(reach, place, unfinished or ""), function(there) told(why, there and is_folder and unfinished or nil) end) end
 				local first = losses[1]
 				told(first and (#losses == 1 and "1 thing" or #losses .. " things") .. " couldn't be copied: " .. first.what .. " (" .. first.why .. ")" or nil, free)
 			end)

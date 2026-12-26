@@ -13,7 +13,8 @@
 --   var       { level, lower, upper, lower_from, upper_from }: as in the paper. lower_from[i], upper_from[i]: the site
 --             that lower[i], upper[i] comes from. origin?: the site that all in it comes from, whatever was before
 --             is_settled: nothing more can arrive in it
---             closed: of a finished file, see closing.lua. A table has it, too. of: { table, key } if it is the type of
+--             closed: of a finished file, see closing.lua. A table has it, too. Its level only counts for the schemes of its
+--             own file: anywhere else there is one of it. of: { table, key } if it is the type of
 --             a field, or of any item without a key; or { node, name } of a parameter
 --             packs, items: of one that is the `rest` of a pack, see types.tail. items[i]: what is at the place i of it
 --   prim      { name }: Number, String or Boolean        literal  { value, base }: one string or boolean
@@ -51,10 +52,20 @@
 --     A field that is set after the literal has a `value`, its type where it surely is set (assigned.lua). set_at: the
 --     site that sets it. definition: of a function, see definitions.lua. completed: the site where the table is first used
 --     for more than its fields. From there on it has all of them, as `self` in an initializer of Swift; later: the
---     functions that are defined in it further down, by name
+--     functions that are defined in it further down, by name. is_unread: surely nothing else has the type of an entry
 --   shape: "list", "map" or "set", if it is a List, Map or Set of an annotation. file: that declares it or makes it
 --   copy_of: what it was instantiated from, for javascript/proof.lua. One that a declared type is made of has none.
 --   instances: on a class, the type of its instances; class: on that one, the class. literals: what instances are made of
+-- optional: of any type, its Optional
+-- is_finished: of a function or a poly of a finished file, see closing.lua
+--
+-- What `state` has for the file that is being checked. Nothing of it outlives that file, so no file changes what is found in
+-- one that doesn't require it:
+--   compared: { [lhs] = { [rhs] = true, or the site of an error } }, see compare_once. passed: { [lhs] = { [rhs] = true } }, see is_passed
+--   lent: { [function] = type }: what `made_for` of functions of other files is in this one
+--   extended: { type, parent }[] and { param, goes }[]: what it has added to types of other files
+--   known_files: { [path] = true }: this file, and those that it requires, also through others, that add something to types of
+--     other files
 local deep = require("deep")
 local in_order = require("in_order")
 local new_generics = require("generics")
@@ -73,6 +84,8 @@ return function(state)
 	-- In a demand: nothing may arrive.
 	local NOTHING = { kind = "nothing" }
 	types.SOME = { kind = "some" }
+	types.ONCE = { types.NUMBER, types.STRING, types.BOOLEAN, types.NIL, types.TOP, types.UNKNOWN, UNKNOWN_ARGUMENT, NOTHING,
+		types.SOME }
 	local NUMBER, STRING, BOOLEAN, NIL = types.NUMBER, types.STRING, types.BOOLEAN, types.NIL
 
 	local literals = {}
@@ -107,20 +120,21 @@ return function(state)
 	end
 
 	-- Each type has one Optional, so that it is recognized when it comes again. Its `base` is the type.
-	local optionals = setmetatable({}, { __mode = "k" })
 	function types.optional(type)
 		if type == NIL or type.kind == "top" then
 			return type
-		elseif type.kind == "union" and type.name and not type.optional then
-			type.optional = types.new_union("Optional(" .. type.name .. ")", type.of)
-			if not type.unfinished then
+		elseif not type.optional then
+			local is_named = type.kind == "union" and type.name
+			type.optional = is_named and types.new_union("Optional(" .. type.name .. ")", type.of) or types.union({ type, NIL })
+			type.optional.base = type
+			if is_named and not type.unfinished then
 				types.finish_union(type, type)
 			end
 		end
-		local result = optionals[type] or type.optional or types.union({ type, NIL })
-		optionals[type], result.base = result, type
-		return result
+		return type.optional
 	end
+	-- Which fields a copy of a type doesn't have.
+	types.NOT_COPIED = { adjusted = true, optional = true, is_finished = true, closed = true }
 
 	-- A declared OneOf whose cases aren't known yet, as they can contain it. finish_union(union, type): it is that type.
 	-- name: how it is written; of: the declared name in that
@@ -178,6 +192,7 @@ return function(state)
 			return
 		end
 		tail.packs[#tail.packs + 1] = { pack = pack, count = count, from = from, site = site }
+		types.adjust_pack(pack, tail.level)
 		for index = count + 1, #pack do
 			constrain(pack[index], tail, from, from)
 		end
@@ -225,7 +240,8 @@ return function(state)
 		seen = seen or {}
 		seen[source] = true
 		for index, parent in ipairs(source.parents or {}) do
-			if state.known_files[source.parents_from[index]] and not seen[parent.constructor or parent] then
+			local from = source.parents_from[index]
+			if (from == source.file or state.known_files[from]) and not seen[parent.constructor or parent] then
 				local found = as_parent(lower.args and types.parent_at(lower, index) or parent, upper, seen)
 				if found then
 					return found
@@ -236,13 +252,48 @@ return function(state)
 	end
 	types.as_parent = as_parent
 
+	-- type: a declared type, a class or a constructor. path: the file that says so. What the type's own file says comes first,
+	-- then the others by their paths, so that it doesn't matter which of them is checked first.
+	function types.extend(type, parent, path)
+		type.parents, type.parents_from = type.parents or {}, type.parents_from or {}
+		local position = #type.parents + 1
+		while path ~= type.file and position > 1 and type.parents_from[position - 1] ~= type.file
+			and type.parents_from[position - 1] > path do
+			position = position - 1
+		end
+		table.insert(type.parents, position, parent)
+		table.insert(type.parents_from, position, path)
+	end
+	-- Takes one of state.extended back, or adds it once more.
+	function types.take_back(one, path)
+		local list = one.type and one.type.parents or one.param and one.param.goes
+		for index = #list, 1, -1 do
+			if one.type and one.type.parents_from[index] == path then
+				table.remove(list, index)
+				table.remove(one.type.parents_from, index)
+			elseif one.param and list[index].from == path then
+				table.remove(list, index)
+			end
+		end
+	end
+	function types.add_again(one, path)
+		if one.type then
+			types.extend(one.type, one.parent, path)
+		else
+			one.goes.from = path
+			types.lead(one.param, one.goes)
+		end
+	end
+
 	-- Levels ------------------------------------------------------------------------------------------------------------
 
 	-- Makes sure that nothing in a type has a level above `level`, so that nothing in it becomes generic there.
 	local adjust
 	adjust = deep(function(type, level)
 		local kind = type.kind
-		if kind == "var" then
+		if type.closed or type.is_finished then
+			return
+		elseif kind == "var" then
 			if type.level > level then
 				type.level = level
 				for _, bound in ipairs(type.lower) do
@@ -253,6 +304,9 @@ return function(state)
 				end
 				for _, item in in_order(type.items or {}) do
 					adjust(item, level)
+				end
+				for _, one in ipairs(type.packs or {}) do
+					types.adjust_pack(one.pack, level)
 				end
 			end
 		elseif kind == "table" then
@@ -294,6 +348,15 @@ return function(state)
 		end
 	end)
 	types.adjust = adjust
+	-- What is at the places of a tail is asked for later, see types.at, so it lives as long as the tail.
+	function types.adjust_pack(pack, level)
+		for index = 1, #pack do
+			adjust(pack[index], level)
+		end
+		if pack.rest then
+			adjust(pack.rest, level)
+		end
+	end
 
 	-- Calls visit(part, flips) for each type that a type is made of, without the bounds of a variable. flips: whether the
 	-- part is on the other side of a constraint than the type is.
@@ -360,7 +423,8 @@ return function(state)
 		local seen = {}
 		local walk
 		walk = deep(function(type)
-			if seen[type] then
+			-- What is generic in a scheme of another file has a level above 0, but that is no business of this one.
+			if seen[type] or type.closed or type.is_finished then
 				return
 			end
 			seen[type] = true
@@ -383,12 +447,16 @@ return function(state)
 		walk(poly.body)
 	end
 
+	-- More than any message can show of it: one level of `show` in errors.lua for each variable.
+	local LONGEST_CHAIN = 6
+
 	-- The scheme of a definition whose type was found at the level above `level`. Of a variable that is only reached as a
 	-- result, nothing new can arrive from below, so its upper bounds are dropped, and the other way around: the removal of
 	-- polar variables in the paper's simplification. Without it, each use of a function copies all of its body.
 	-- bodies: the types of definitions that use each other. Returns the scheme of each.
 	function types.generalize(bodies, level)
-		local positive, negative, generic = {}, {}, {}
+		-- demanded: the variables, in the order in which they were found
+		local positive, negative, generic, demanded = {}, {}, {}, {}
 		local reach
 		reach = deep(function(type, is_positive)
 			local seen = is_positive and positive or negative
@@ -410,11 +478,14 @@ return function(state)
 				end
 				return
 			end
-			if type.kind == "table" and type.level and type.level <= level then
+			if type.closed or type.kind == "table" and type.level and type.level <= level then
 				return
 			end
 			if type.level and type.level > level then
 				generic[type] = true
+			end
+			if type.kind == "var" and not is_positive then
+				demanded[#demanded + 1] = type
 			end
 			if type.kind == "var" then
 				if type.level > level then
@@ -447,6 +518,24 @@ return function(state)
 					type.lower, type.lower_from, type.packs = {}, {}, type.packs and {}
 				end
 				type.reads, type.splits = nil, nil
+			end
+		end
+		-- The only demand of a variable that nothing but demands lead to, if it is another such variable. A parameter that is
+		-- handed on through many functions would get one for each of them, and so would each scheme on the way.
+		local function next_of(type)
+			local found = #type.upper == 1 and type.upper[1]
+			return found and found.kind == "var" and generic[found] and not positive[found] and not found.packs and not found.is_wrong
+				and found or nil
+		end
+		for _, type in ipairs(demanded) do
+			local last, count = generic[type] and not positive[type] and type or nil, 0
+			while last and count < LONGEST_CHAIN do
+				last, count = next_of(last), count + 1
+			end
+			local skipped = last and next_of(last)
+			while skipped and skipped ~= last do
+				last.upper, last.upper_from = { unpack(skipped.upper) }, { unpack(skipped.upper_from) }
+				skipped = next_of(last)
 			end
 		end
 		local schemes = {}
@@ -493,9 +582,9 @@ return function(state)
 		local function shallow(type)
 			local result = {}
 			for key, value in pairs(type) do
-				result[key] = value
+				result[key] = not types.NOT_COPIED[key] and value or nil
 			end
-			copies[type], result.adjusted, result.copy_of = result, nil, type.copy_of or poly.level < math.huge and type or nil
+			copies[type], result.copy_of = result, type.copy_of or poly.level < math.huge and type or nil
 			count = count + 1
 			return result
 		end
@@ -524,7 +613,8 @@ return function(state)
 				return copies[type]
 			elseif kind == "union" and type.base then
 				return types.optional(copy(type.base))
-			elseif type.level and type.level <= poly.level or type.declared or kind == "union" and type.name then
+			elseif type.level and (type.level <= poly.level or type.closed and not poly.generic[type]) or type.declared
+				or kind == "union" and type.name then
 				return type
 			elseif kind == "param" then
 				-- Whatever isn't nil in it is still what the caller decides.
@@ -981,11 +1071,11 @@ return function(state)
 	-- paper, they fit while they are being compared, if nothing else fails. What fitted once in a file fits for the rest of
 	-- it, and what didn't is an error once for each site.
 	local function compare_once(lhs, rhs, compare)
-		local compared = lhs.compared or setmetatable({}, { __mode = "k" })
-		if compared[rhs] == state.path or compared[rhs] and compared[rhs] == state.site then
+		local compared = state.compared[lhs] or {}
+		if compared[rhs] == true or compared[rhs] and compared[rhs] == state.site then
 			return
 		end
-		lhs.compared, compared[rhs] = compared, state.path
+		state.compared[lhs], compared[rhs] = compared, true
 		local failed = state.failed
 		compare()
 		if state.failed > failed then
@@ -1139,6 +1229,7 @@ return function(state)
 
 	-- The type of what is read from an entry.
 	local function read_entry(table, entry, key)
+		entry.is_unread = nil
 		if entry.definition then
 			return of_entry(entry)
 		elseif is_unset(table, entry) then
@@ -1238,7 +1329,9 @@ return function(state)
 		if is_followed then
 			state.assigned.add(entry)
 		end
-		entry.set_at = entry.set_at or state.site
+		if table.open and not table.closed then
+			entry.set_at = entry.set_at or state.site
+		end
 		constrain(type, entry.set, from, to)
 	end
 
@@ -1272,8 +1365,12 @@ return function(state)
 				return not is_kept and index or nil
 			end
 			for _, entry in in_order(table.fields) do
-				-- Those who read it before see what is written now.
-				constrain(index.value.get, entry.set, site, site)
+				-- Those who read it before see what is written now. For a field that nobody has seen, all that is written would only be
+				-- repeated: that would take the square of their number.
+				local upper = entry.set.upper
+				if not entry.is_unread or not upper or #upper ~= 1 or upper[1] ~= index.value.get then
+					constrain(index.value.get, entry.set, site, site)
+				end
 			end
 			table.fields = is_kept and table.fields or {}
 		end
@@ -1480,13 +1577,10 @@ return function(state)
 		state.is_inner = was_inner
 	end
 
-	-- What was handed on for closed variables, by the file that does it, so that no other changes what is reported there.
-	local passed = {}
+	-- Whether this was handed on for closed variables before.
 	local function is_passed(lhs, rhs)
-		local file = state.site.file or ""
-		passed[file] = passed[file] or {}
-		local seen = passed[file][lhs] or {}
-		passed[file][lhs] = seen
+		local seen = state.passed[lhs] or {}
+		state.passed[lhs] = seen
 		if seen[rhs] then
 			return true
 		end
@@ -1605,7 +1699,10 @@ return function(state)
 			rhs.base = rhs.base or base
 		elseif left == "function" and right == "function" then
 			if rhs.declared then
-				lhs.made_for = lhs.made_for or lhs.is_argument and rhs
+				if not lhs.made_for and lhs.is_argument then
+					lhs.made_for = rhs
+					state.lent[lhs] = lhs.is_finished and rhs or nil
+				end
 				local own = as_parent(lhs.made_for or lhs, rhs)
 				if not own then
 					return state.fail("kind", lhs, rhs, from, to)

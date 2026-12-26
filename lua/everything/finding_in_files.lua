@@ -31,6 +31,8 @@ local way = require("everything.way")
 
 -- WAITS_MS: after typing, until it's searched. SHOWS_MS: how often more matches are shown. SAID: how much of what was replaced is repeated
 local WAITS_MS, SHOWS_MS, SAID = 200, 100, 30
+-- With this many bytes to read for each search, an index is offered. INDEX_SIZE: how much larger it is than the texts, measured with our own code
+local WORTH_INDEXING, INDEX_SIZE = 2e7, 1.5
 -- What a person rarely means, unless they say so: the files of Git itself.
 local EXCLUDED = ".git"
 local PROSE = { asciidoc = true, markdown = true, typst = true } --: is(PROSE, Set(String))
@@ -67,6 +69,8 @@ return function(o)
 		--: is(in_list, List(edit_set.EditedText)); is(review, Optional(edit_reviews.Review)); is(names, Map(String, String)); is(matched, List(Matched)); is(spoken, Map(Number, Language)); is(searched, Optional(matching.Matching))
 		local wrong, skipped, is_searching, has_more, is_applying = nil, nil, false, false, false --: is(wrong, Optional(String)); is(skipped, Optional(file_search.Skipped))
 
+		-- checking: the index looks for newer changes. last: what was searched for last.
+		local indexing, checking, search_again, last = of_folder.indexing, false, nil, nil --: is(checking, Boolean); is(search_again, Optional(Function({}, {}))); is(last, Optional(matching.Matching))
 		-- Whether the matches are to be deleted: until something else is searched for or typed as the replacement.
 		local deletes = false --: is(deletes, Boolean)
 
@@ -159,7 +163,9 @@ return function(o)
 		end
 		--: is_function(show, { List(file_search.Found), matching.Matching }, {})
 
-		local function search()
+		-- is_again: after the index has looked for changes, which needs no other look
+		local function search(is_again)
+			--: is(is_again, Optional(Boolean))
 			stop()
 			deletes = false
 			wrong, skipped, has_more = nil, nil, false
@@ -177,7 +183,7 @@ return function(o)
 				waiting, shows = {}, nil
 				if #all > 0 then show(all, with) end
 			end
-			is_searching = true
+			is_searching, last = true, with
 			noted:wrote("page")
 			running = o.search(path, { matching = with, include = typed_in("include"), exclude = typed_in("exclude"), has_hidden = checks.hidden == true, has_ignored = checks.ignored == true }, (texts.changed(path)), function(found)
 				for _, one in ipairs(found) do waiting[#waiting + 1] = one end
@@ -187,15 +193,22 @@ return function(o)
 				if showing then around.timers:stop(showing) end
 				show_waiting()
 				if searched ~= with then end_review() end
-				running, is_searching, skipped, has_more = nil, false, now_skipped, is_cut
+				running, is_searching, skipped, has_more, checking = nil, false, now_skipped, is_cut, false
+				if indexing and now_skipped.by_index and now_skipped.is_checking and not is_again then
+					checking = true
+					indexing.recheck(function()
+						if last == with and is_on and not is_applying and not replaces() and search_again then search_again() end
+					end)
+				elseif indexing and not now_skipped.by_index and now_skipped.bytes > 0 and not is_cut then indexing.searched() end
 				noted:wrote("page")
 			end)
 		end
+		search_again = function() search(true) end
 		local function search_soon()
 			stop()
 			is_searching = typed_in("find") ~= ""
 			noted:wrote("page")
-			timer = around.timers:after(WAITS_MS, search)
+			timer = around.timers:after(WAITS_MS, function() search() end)
 		end
 		local function show_replacements()
 			local own, with, by = review, searched, typed_in("replace")
@@ -292,6 +305,7 @@ return function(o)
 				end
 				if #all > 0 then out[#out + 1] = "skipped: " .. table.concat(all, ", ") end
 			end
+			if checking then out[#out + 1] = "checking for newer changes…" end
 			return table.concat(out, " · ")
 		end
 		--: is_function(status, {}, { String })
@@ -334,6 +348,15 @@ return function(o)
 				button("close", around.label("close_search"), false, close)
 			end
 			below[#below + 1] = { kind = "text", key = "status", look = sheet.status, text = status(), live = "status" }
+			-- Only where it makes a difference that somebody notices.
+			local info, now = indexing and indexing.info(), skipped
+			if indexing and info and not info.is_done then
+				below[#below + 1] = { kind = "text", key = "index_state", look = sheet.status, text = info.said }
+				button("indexed", around.label("indexed_folders"), false, indexing.open)
+			elseif indexing and not info and not is_searching and now and now.bytes > WORTH_INDEXING and indexing.can_add() then
+				below[#below + 1] = { kind = "text", key = "index_about", look = sheet.status, text = ("%.0f MB were read. An index makes this faster and takes about %.0f MB."):format(now.bytes / 1e6, now.bytes * INDEX_SIZE / 1e6) }
+				button("index", around.label("index_folder"), false, indexing.add)
+			end
 			local top = { { kind = "group", key = "typed", look = sheet.typed, children = lines }, { kind = "group", key = "options", look = sheet.options, children = options },
 				{ kind = "group", key = "below", look = sheet.options, children = below } } --: is(top, List(things.Thing))
 			local trouble = own and own:trouble()

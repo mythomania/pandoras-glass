@@ -413,6 +413,7 @@ function kinds.Subfolder(watcher)
 		local wrapped = {
 			is = "folder",
 			is_hidden = value.is_hidden,
+			changed_at_unix_seconds = value.changed_at_unix_seconds,
 			told_by = value.told_by,
 			name = value.name,
 			is_same_as = watching.compared(value.is_same_as, kinds.Subfolder(watcher)),
@@ -497,7 +498,7 @@ end
 --: is_function(kinds.Subfolder, { Watcher }, { watching.Kind(folder.Subfolder, folder.Subfolder) })
 function texts.Subfolder(value)
 	--: is(value, folder.Subfolder)
-	return watching.fields("Subfolder", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)))
+	return watching.fields("Subfolder", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("told_by", watching.quoted(value.told_by)) .. watching.field("name", watching.quoted(value.name)))
 end
 function walks.Subfolder(value, visitor)
 	--: is(value, folder.Subfolder)
@@ -640,6 +641,7 @@ function kinds.InAnother(watcher)
 		local function on() return kept[1] or value end
 		local wrapped = {
 			is_hidden = value.is_hidden,
+			changed_at_unix_seconds = value.changed_at_unix_seconds,
 			told_by = value.told_by,
 			is_same_as = watching.compared(value.is_same_as, kinds.Subfolder(watcher)),
 			is_same_place = watching.compared(value.is_same_place, kinds.Subfolder(watcher)),
@@ -672,7 +674,7 @@ end
 --: is_function(kinds.InAnother, { Watcher }, { watching.Kind(folder.InAnother, folder.InAnother) })
 function texts.InAnother(value)
 	--: is(value, folder.InAnother)
-	return watching.fields("InAnother", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("told_by", watching.quoted(value.told_by)))
+	return watching.fields("InAnother", watching.field("is_hidden", watching.optional_text(watching.boolean_text)(value.is_hidden)) .. watching.field("changed_at_unix_seconds", watching.optional_text(watching.number_text)(value.changed_at_unix_seconds)) .. watching.field("told_by", watching.quoted(value.told_by)))
 end
 function walks.InAnother(value, visitor)
 	--: is(value, folder.InAnother)

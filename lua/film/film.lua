@@ -731,6 +731,8 @@ local function films(opts)
 					why = missing
 				elseif not answer and is_small then
 					why = (why or "it can't be read") .. ". " .. (missing or "")
+				elseif not answer and opts.libraries then
+					why = opts.libraries.broken(library, why or "") or why
 				elseif answer and process then
 					local size = answer.numbers[2] or 0
 					local is_right = size >= 0 and size <= MOST_TEXT

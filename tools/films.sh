@@ -20,7 +20,7 @@ sum=$(sed -n 's/.*x86_64 = { sha256 = "\([0-9a-f]*\)".*/\1/p' "$here/../lua/film
 [ "${#sum}" = 64 ] || { say "lua/film/libraries.lua doesn't say which one is needed"; exit 1; }
 
 folder=${XDG_DATA_HOME:-$HOME/.local/share}/everything/libraries
-if [ -e "$folder/$sum.so" ]; then
+if [ -e "$folder/$sum.so" ] && [ "$(sha256sum "$folder/$sum.so" | cut -d" " -f1)" = "$sum" ]; then
 	say "it's there already: $folder/$sum.so"
 	exit 0
 fi

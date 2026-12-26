@@ -1,8 +1,9 @@
--- Searches all folders that the user has opened, by name and text content (docs/finding.md). There's no index: each search reads all files again, and reports results as it finds them.
+-- Searches all folders that the user has opened, by name and text content (docs/finding.md). A folder without an index is read again for each search. Results are reported as they're found.
 --
---   looking.new({ tools, reach, types, roots, read_properties }) -> find(words, add, ended) -> a Running. words: as in everything.typed_search
+--   looking.new({ tools, reach, types, roots, read_properties, folder_at, index }) -> find(words, add, ended) -> a Running. words: as in everything.typed_search
 --     read_properties: a files.finding.ReadProperties, or nil
---     roots(): the folders. at: the address. name: its display name. folder: the folder itself
+--     folder_at(path), index(path): as in everything.file_search. nil: roots have no path, and what a .gitignore leaves out is found as well
+--     roots(): the folders. at: the address. name: its display name. folder: the folder itself. path: on the disk, or nil
 --     add(things): more results. ended(): the search is complete, or has found MOST results
 --     Found: thing; places: the names of its parent folders, outermost first; line: the matching line or property, if the name doesn't match
 local days = require("times.days")
@@ -12,6 +13,9 @@ local file_finding = require("files.finding")
 local finding = require("finding.finding")
 local folder_finding = require("folders.finding")
 local folders = require("folders.folder")
+local folder_indexed = require("folders.indexed")
+local file_search = require("everything.file_search")
+local left_out = require("folders.left_out")
 local property = require("finding.property")
 local reaching = require("everything.reach")
 local results = require("results")
@@ -22,9 +26,9 @@ local words_of = require("everything.words")
 
 local M = {}
 
---: Root = { at = String, name = String, folder = folders.Folder }
+--: Root = { at = String, name = String, folder = folders.Folder, path = Optional(String) }
 --: Found = { thing = thing.Thing, places = List(String), line = Optional(String) }
---: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties) }
+--: Options = { tools = results.Tools, reach = reaching.Reach, types = described.Types, roots = Function({}, { List(Root) }), read_properties = Optional(file_finding.ReadProperties), folder_at = Optional(left_out.FolderAt), index = Optional(Function({ String }, { Optional(file_search.Place) })) }
 --: Look = Function({ String, Function({ List(Found) }, {}), Function({}, {}) }, { results.Running })
 
 -- MOST_BYTES: larger files are assumed not to be written by people. BEGINS: how much is read to check whether a file is text.
@@ -135,13 +139,42 @@ function M.new(o)
 		for i, root in ipairs(o.roots()) do
 			local name = tostring(i)
 			by_name[name] = root
-			sources[i] = { name = name, findable = folder_finding.findable(o.tools, visible(root.folder), read_text, read_properties) }
+			local folder_at, path, index = o.folder_at, root.path, o.index
+			-- Without a path it's a folder that somebody else shares, and what is around it isn't to be read.
+			local walk = folder_finding.findable(o.tools, folder_at and path and left_out.without(o.tools, folder_at, path) or visible(root.folder), read_text, read_properties)
+			local place = index and path and index(path)
+			sources[i] = { name = name, findable = place and folder_indexed.findable({ tools = o.tools, index = place.index, below = place.below, walk = walk, read_text = read_text, read_properties = read_properties }) or walk }
 		end
 		local steps, count = results.steps(), 0
+		-- An index says that a file fits, but not why.
+		local function add_lines(out, entries, next_)
+			--: is(out, List(Found)); is(entries, List(folders.Entry)); is(next_, Function({}, {}))
+			local at = 0
+			local function go_on()
+				at = at + 1
+				local found, entry = out[at], entries[at]
+				if not found or not entry then return next_() end
+				local word = sought[1]
+				if entry.is ~= "file" or lines[entry.file] or word and entry.name:lower():find(word:lower(), 1, true) then return go_on() end
+				local file = entry.file
+				local function done()
+					found.line = lines[file]
+					go_on()
+				end
+				local function by_text()
+					if lines[file] or not word then return done() end
+					steps.now(read_text(file, entry.name, function(read) if read.is == "stopped" then return else done() end end))
+				end
+				if not read_properties then return by_text() end
+				steps.now(read_properties.read(file, entry.name, function(read) if read.is == "stopped" then return else by_text() end end))
+			end
+			go_on()
+		end
+		--: is_function(add_lines, { List(Found), List(folders.Entry), Function({}, {}) }, {})
 		local function heard(told)
 			--: is(told, results.Result(results.Part(finding.Arrival(folder_finding.Found))))
 			if told.is ~= "done" then return ended() end
-			local out = {} --: is(out, List(Found))
+			local out, entries = {}, {} --: is(out, List(Found)); is(entries, List(folders.Entry))
 			for _, one in ipairs(told.value.items) do
 				local root = by_name[one.source_name]
 				if one.is == "found" and root then
@@ -152,14 +185,17 @@ function M.new(o)
 					if type_ then
 						local there = thing.in_folder(reach, at, entry.name)
 						local own = { at = there, seen = there, type = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Thing)
+						entries[#entries + 1] = entry
 						out[#out + 1] = { thing = own, places = places, line = entry.is == "file" and lines[entry.file] or nil }
 					end
 				else continue end
 			end
 			count = count + #out
-			add(out)
 			local more = told.value.list_more
-			if more and count < MOST then steps.now(more(heard)) else ended() end
+			add_lines(out, entries, function()
+				add(out)
+				if more and count < MOST then steps.now(more(heard)) else ended() end
+			end)
 		end
 		--: is(heard, results.Told(results.Part(finding.Arrival(folder_finding.Found))))
 		steps.now(finding.all(o.tools, sources).find(conditions, heard))

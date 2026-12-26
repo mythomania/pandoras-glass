@@ -1,8 +1,9 @@
--- Checks files, each once: parses them, finds their names, and walks them. What a file requires is checked where it is
--- required, so its types are known there.
+-- Checks files, each once: parses them, finds their names, and walks them. What a file requires is checked before it is walked.
+-- Only files that require each other in a circle, and those above them, are walked inside of each other.
 --
 -- checker(repository, inside, files, read, has_facts) -> check. The first three as names.lua wants them; read(path) -> its
--- source; has_facts?: whether check.facts is there
+-- source; has_facts?: whether check.facts is there. Then nothing of a file is dropped, and otherwise all but what
+-- interface.lua keeps
 -- check(path); check.errors() -> all errors so far, in the form of check/source_file.lua, sorted
 -- check.facts(path): see facts.lua. check.checked() -> the paths of all files that were checked, each after those it requires
 local new_assigned = require("assigned")
@@ -12,6 +13,7 @@ local new_definitions = require("definitions")
 local new_errors = require("errors")
 local read_facts = require("facts")
 local new_closing = require("closing")
+local new_interface = require("interface")
 local messages = require("messages")
 local new_annotations = require("annotations")
 local new_walker = require("walk")
@@ -104,13 +106,17 @@ return function(repository, inside, files, read, has_facts)
 	state.string_library = { kind = "table", declared = true, name = "String", fields = library.globals.string.fields,
 		order = {} }
 
+	local interface = new_interface(state, types, library.globals)
+
+	-- by_origin: weak, as what nobody can reach any more isn't the origin of another error
 	local problems, by_place, by_origin = {}, {}, {}
 	-- One mistake gives one error: one for each place, and one for each place that a nil comes from, which names the others
 	-- in the same file.
 	function state.report(problem)
 		local place = problem.file .. " " .. problem.from
-		by_origin[problem.file] = by_origin[problem.file] or {}
+		by_origin[problem.file] = by_origin[problem.file] or setmetatable({}, { __mode = "k" })
 		local origin, by_origin = problem.origin, by_origin[problem.file]
+		problem.origin = nil
 		if by_place[place] then
 			return
 		end
@@ -135,9 +141,10 @@ return function(repository, inside, files, read, has_facts)
 	local find_names = new_names(repository, inside, files)
 	local walk = new_walker(state, types, annotations, library)
 	-- checking: the files being checked now, each because the one before it requires it.
-	-- state.known_files: the one being checked last and all that it requires so far, also through others, as a set
+	-- results[path]: { is_checked, known_files, packed?, type?, file?, facts? }. packed: until another file requires it.
+	--   keeps_all: it takes part in a circle, or requires a file that does. Then types of files that aren't done are in it
 	local results, checking, checked = {}, {}, {}
-	state.known_files = {}
+	state.known_files, state.compared, state.passed, state.lent, state.extended = {}, {}, {}, {}, {}
 	local function know(files)
 		for path in pairs(files or {}) do
 			state.known_files[path] = true
@@ -169,37 +176,124 @@ return function(repository, inside, files, read, has_facts)
 		end
 	end
 
+	-- What the file at the top of `checking` gets from one that it requires.
+	local function hand_out(path)
+		local result = results[path]
+		know(result.known_files)
+		if checking[#checking] and result.keeps_all then
+			results[checking[#checking]].keeps_all = true
+		end
+		if result.packed then
+			local by_name, listed = {}, {}
+			local type, names = interface.unpack(result.packed, path)
+			for _, one in ipairs(names) do
+				by_name[one.name] = by_name[one.name] or one.type
+				listed[#listed + 1] = one.is_listed and one.name or nil
+			end
+			result.type, result.packed = type, nil
+			result.file = { path = path, type_named = function(name) return by_name[name] end,
+				type_names = function() return listed end }
+		end
+		-- What isn't known of a file that can't be read is found out by each one for itself.
+		return result.type or types.var(0), result.file
+	end
+	local function pack(result, path, type)
+		local names, file = {}, result.file
+		for index, name in ipairs(file.type_names()) do
+			names[index] = { name = name, type = file.type_named(name), is_listed = true }
+		end
+		for _, name in ipairs(file.other_names()) do
+			names[#names + 1] = { name = name, type = file.type_named(name), is_listed = false }
+		end
+		result.packed, result.file = interface.pack(path, type, names), nil
+	end
+	-- What `made_for` of functions of other files is in the file being checked: set, or taken back for a while
+	local function lend(is_lent)
+		for func, type in pairs(state.lent) do
+			func.made_for = is_lent and type or nil
+		end
+	end
+
+	-- -> { file, chunk?, problem?, names?, errors?, requires }. requires: the paths, in the order of the source
+	local function parse(path)
+		local file = { path = path, source = read(path), type_named = function() end }
+		file.kept = has_facts and read_facts.new() or nil
+		local chunk, problem = syntax.parse(file.source)
+		if not chunk then
+			problem.file = path
+			return { file = file, problem = problem, requires = {} }
+		end
+		local names, errors = find_names(path, chunk)
+		local requires = {}
+		for index, one in ipairs(names.requires) do
+			requires[index] = one.file
+		end
+		return { file = file, chunk = chunk, names = names, errors = errors, requires = requires }
+	end
+
+	-- has_circle[path]: whether it requires a file, directly or not, that requires itself. settling: those `settle` is at now
+	local has_circle, settling = {}, {}
+	local walk_file
+	-- Checks a file and all that it requires, unless there is a circle in that. Returns whether it is done.
+	local function settle(path)
+		if results[path] then
+			return results[path].is_checked and not results[path].keeps_all
+		elseif settling[path] or has_circle[path] then
+			return false
+		end
+		settling[path] = true
+		local own = parse(path)
+		for _, other in ipairs(own.requires) do
+			if not settle(other) then
+				settling[path], has_circle[path] = nil, true
+				return false
+			end
+		end
+		settling[path] = nil
+		walk_file(path, own)
+		return true
+	end
+
 	-- node?: the call of `require`, in the file being checked
 	local function check(path, node)
 		local result = results[path]
-		if result then
-			if not result.type then
-				local files = { path }
-				for index = #checking, 1, -1 do
-					table.insert(files, 1, checking[index])
-					if checking[index] == path then
-						break
-					end
+		if result and result.is_checked then
+			return hand_out(path)
+		elseif result then
+			local files = { path }
+			for index = #checking, 1, -1 do
+				results[checking[index]].keeps_all = true
+				table.insert(files, 1, checking[index])
+				if checking[index] == path then
+					break
 				end
-				state.report({ file = checking[#checking], from = node.from, to = node.to, message = messages.require_cycle(files) })
 			end
+			state.report({ file = checking[#checking], from = node.from, to = node.to, message = messages.require_cycle(files) })
 			know(result.known_files)
-			return result.type or types.var(0), result.file
+			return types.var(0), result.file
 		end
-		result = { file = { path = path, source = read(path), type_named = function() end } }
-		result.file.kept = has_facts and read_facts.new() or nil
+		if not settle(path) then
+			walk_file(path, parse(path))
+		end
+		if node then
+			return hand_out(path)
+		end
+	end
+
+	-- own: from `parse`
+	function walk_file(path, own)
+		local result, chunk, names = { file = own.file }, own.chunk, own.names
 		results[path] = result
-		local chunk, problem = syntax.parse(result.file.source)
 		if not chunk then
-			problem.file = path
-			state.report(problem)
-			result.type = types.var(0)
-			return result.type, result.file
+			state.report(own.problem)
+			result.is_checked = true
+			return
 		end
-		local names, errors = find_names(path, chunk)
 		local level, site, before, open_counts = state.level, state.site, state.known_files, state.open_counts
-		local outer = state.path
+		local outer, compared, passed, lent, extended = state.path, state.compared, state.passed, state.lent, state.extended
+		lend(false)
 		state.open_counts, state.path = {}, path
+		state.compared, state.passed, state.lent, state.extended = {}, {}, {}, {}
 		state.known_files = { [path] = true }
 		result.known_files = state.known_files
 		state.level = 0
@@ -211,13 +305,23 @@ return function(repository, inside, files, read, has_facts)
 		local type, named_types = walk(result.file, chunk, names, found, check)
 		types.check_counts()
 		close(type, named_types, path)
-		result.type = type
+		report_names(result.file, own.errors, found.annotations)
+		result.is_checked = true
+		if #state.extended == 0 then
+			-- Nobody has to know that a file is there if it only says something of its own types.
+			result.known_files[path] = nil
+		end
+		if has_facts or result.keeps_all then
+			result.type = type
+		else
+			pack(result, path, type)
+		end
 		checking[#checking] = nil
+		lend(false)
 		state.level, state.site, state.known_files, state.open_counts, state.path = level, site, before, open_counts, outer
-		know(result.known_files)
-		report_names(result.file, errors, found.annotations)
+		state.compared, state.passed, state.lent, state.extended = compared, passed, lent, extended
+		lend(true)
 		checked[#checked + 1] = path
-		return result.type, result.file
 	end
 
 	return setmetatable({ facts = function(path)
@@ -235,6 +339,8 @@ return function(repository, inside, files, read, has_facts)
 		end)
 		return problems
 	end }, { __call = function(_, path)
-		return check(path)
+		if not results[path] then
+			check(path)
+		end
 	end })
 end

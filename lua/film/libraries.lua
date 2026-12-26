@@ -5,13 +5,14 @@
 --   libraries.fetch({ visitor, files, folder, architecture, address }, told) -> a Running: downloads the full one from `address` and puts it there, if it's the right one. Tells its path.
 --     visitor: a net.visiting's. Nobody calls it yet, as it hasn't been published anywhere
 --   Libraries: small, full() -> a library each as linux.lua takes it: a name, or NAME=PATH. small is nil where there is only the full one. full gives nil and what to tell the person if
---     there is none; it's looked for each time, so nothing has to be restarted after it was built
+--     there is none; broken(full, why) -> what to tell the person if that one doesn't work, or nil if that isn't why. why: of a film.film that couldn't be opened
+--     full is looked for each time, so nothing has to be restarted after it was built
 local addresses = require("net.addresses")
 local hash = require("web.hash")
 local on_disk = require("files.on_disk")
 local results = require("results")
 
---: Libraries = { small = Optional(String), full = Function({}, { Optional(String), Optional(String) }) }
+--: Libraries = { small = Optional(String), full = Function({}, { Optional(String), Optional(String) }), broken = Function({ String, String }, { Optional(String) }) }
 --: Options = { files = on_disk.Files, root = String, architecture = String, folder = Optional(String) }
 --: Visitor = { fetch = Function({ addresses.Address, Number, results.Told({ address = addresses.Address, content_type = String, content = String }) }, { results.Running }) }
 --: Fetching = { visitor = Visitor, files = on_disk.Files, folder = String, architecture = String, address = addresses.Address }
@@ -31,6 +32,8 @@ local function path_in(folder, build) return folder .. "/" .. build.sha256 .. ".
 function M.find(o)
 	--: is(o, Options)
 	local native = o.root .. "/native/linux-" .. o.architecture .. "/lib"
+	local function script() return o.files.shown((o.files.realpath(o.root) or o.root) .. "/tools/films.sh") end
+	--: is_function(script, {}, { String })
 	local function full()
 		local build, folder = BUILDS[o.architecture], o.folder
 		if build and folder then
@@ -39,13 +42,22 @@ function M.find(o)
 			local there = o.files.stat(path)
 			if there and there.size == build.size then return "ffmpeg=" .. path end
 		end
-		if o.files.kind(native .. "ffmpeg.so") then return "ffmpeg" end
-		return nil, "Films need FFmpeg, which isn't installed. To build it, run " .. o.files.shown((o.files.realpath(o.root) or o.root) .. "/tools/films.sh") .. ". That takes a few minutes."
+		if o.files.kind(native .. "ffmpeg.so") then return "ffmpeg=" .. native .. "ffmpeg.so" end
+		return nil, "Films need FFmpeg, which isn't installed. To build it, run " .. script() .. ". That takes a few minutes."
 	end
 	--: is_function(full, {}, { Optional(String), Optional(String) })
+	local function broken(library, why)
+		--: is(library, String); is(why, String)
+		local name = library:match("[^/]*$") or library
+		local at = why:find(name .. ": ", 1, true)
+		if at then return "Films need FFmpeg, but its library is damaged or from another version (" .. why:sub(at) .. "). To build it again, run " .. script() .. ". That takes a few minutes." end
+		local signal = why:match("^signal (%d+) ended it$")
+		return signal and "FFmpeg crashed (signal " .. signal .. "). The file may be damaged. If this happens with every film, FFmpeg is damaged: to build it again, run " .. script() .. "." or nil
+	end
+	--: is_function(broken, { String, String }, { Optional(String) })
 	local small = native .. "ffmpeg_small.so"
 	-- There is none for ARM yet.
-	return { small = o.files.kind(small) and "ffmpeg=" .. small or nil, full = full }
+	return { small = o.files.kind(small) and "ffmpeg=" .. small or nil, full = full, broken = broken }
 end
 --: is_function(M.find, { Options }, { Libraries })
 

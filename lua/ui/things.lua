@@ -50,7 +50,7 @@ local M = {}
 -- marks: items on the surface, by key, with looks of the kind "mark"; later ones are on top. list: which marks are selected. It must be the same list as that of a table with a row for each
 -- mark, because the marks themselves are only accessible with a pointer. Selecting a row scrolls its mark into view, and the other way round.
 -- What the user is drawing (plane:give()) is on top of the marks.
---: Plane = { kind = "plane", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, w = Number, h = Number, picture = Optional(String), plane = planes.Plane, marks = Optional(List(planes.Mark)), list = Optional(lists.ListBox) }
+--: Plane = { kind = "plane", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, w = Number, h = Number, picture = Optional(String), plane = planes.Plane, marks = Optional(List(planes.Mark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.Press }, {})) }
 --: extends(Plane, planes.On)
 -- A document from elsewhere, such as HTML, with its own styles and scrolling. As the page's main it fills the page; elsewhere it's as high as its content, up to 20.
 -- document: a name that the program resolves for ui.shown (pages.part) and ui.page (a frame address, pages.framed).
@@ -61,7 +61,7 @@ local M = {}
 --: Dialog = { kind = "dialog", key = String, look = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(Thing) }
 
 -- look: all rules, by name. top: always visible. main: scrolls if it's longer than the page; a multi-line field, a plane or a document fills the page. side: beside such a main, or below it
--- if the page is narrower than 48 text heights; it scrolls separately. menu(): actions for the whole page. Their shortcuts always work. The program that shows the page decides how the menu
+-- if the page is narrower than 48 text heights; it scrolls separately. If it only has a table, that fills it and scrolls by itself. menu(): actions for the whole page. Their shortcuts always work. The program that shows the page decides how the menu
 -- is opened.
 --: Page = { menu = Optional(Function({}, { List(Item) })), title = String, look = looks.Sheet, top = List(Thing), main = Thing, side = Optional(Group), dialogs = Optional(List(Dialog)) }
 

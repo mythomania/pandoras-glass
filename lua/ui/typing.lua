@@ -5,6 +5,7 @@
 --   typing.of(field) -> its text.editor; wear must have been called
 --   typing.bind(own): the user's key bindings for ui.text_commands, by id, which replace the defaults. typing.key_of(id) -> a readable name, or nil
 --   typing.actions(field) -> the commands with a label that are available in this field: id, label, run()
+--   typing.claims(field, e) -> whether this key is for the field's help, before anything else in the window gets it
 --   typing.edit(options): the `is` of the field's element; wear must have been called
 local bindings = require("ui.bindings")
 local changes_said = require("ui.changes_said")
@@ -13,18 +14,18 @@ local controls = require("ui.control")
 local edits = require("text.edit")
 local editor = require("text.editor")
 local field = require("ui.field")
+local field_help = require("ui.field_help")
 local layouts = require("text.layout")
 local text_commands = require("ui.text_commands")
 
 local M = {}
 
---: Worn = { style = layouts.Wanted, editor = editor.Editor }
-local worn = weak_map()
---: is(worn, Map(field.Field, Worn))
+--: extends(controls.Key, field_help.Key)
+--: extends(field_help.Help, editor.Marking)
 
 function M.of(one)
 	--: is(one, field.Field)
-	local known = worn[one]
+	local known = one.worn
 	if not known then error("nobody has said yet what this field looks like", 0) end
 	return known.editor
 end
@@ -33,13 +34,13 @@ end
 function M.wear(one, style)
 	--: is(one, field.Field)
 	--: is(style, layouts.Wanted)
-	local known = worn[one]
+	local known = one.worn
 	if not known then
 		local ed = editor.new(one.on, style)
 		ed:compare(one.comparison)
 		ed:fold_with(one.folding)
-		ed.coloring, ed.emphasis, ed.pairs = one.coloring, code_colors.emphasis, one.code ~= nil
-		worn[one] = { style = style, editor = ed }
+		ed.help, ed.coloring, ed.emphasis, ed.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil
+		one.worn = { style = style, editor = ed }
 		return ed
 	elseif known.style ~= style then
 		known.style = style
@@ -48,7 +49,7 @@ function M.wear(one, style)
 	end
 	known.editor:compare(one.comparison)
 	known.editor:fold_with(one.folding)
-	known.editor.coloring, known.editor.emphasis, known.editor.pairs = one.coloring, code_colors.emphasis, one.code ~= nil
+	known.editor.help, known.editor.coloring, known.editor.emphasis, known.editor.pairs = one.help, one.coloring, code_colors.emphasis, one.code ~= nil
 	return known.editor
 end
 --: is_function(M.wear, { field.Field, layouts.Wanted }, { editor.Editor })
@@ -74,7 +75,9 @@ end
 
 local function applies(command, of)
 	--: is(command, text_commands.Command); is(of, field.Field)
-	local on, comparison = of.on, of.comparison
+	local on, comparison, help = of.on, of.comparison, of.help
+	local helps = command.helps
+	if helps and not (help and help:can(helps)) then return false end
 	return (not command.swaps or comparison ~= nil and comparison.swap ~= nil) and (not command.changes or on.can_change) and (not command.lines or on.multiline) and (not command.code or of.code ~= nil) and (not command.compares or of.comparison ~= nil)
 end
 --: is_function(applies, { text_commands.Command, field.Field }, { Boolean })
@@ -90,6 +93,19 @@ local function command_key(ed, of, e)
 end
 --: is_function(command_key, { editor.Editor, field.Field, controls.Key }, { Boolean })
 
+function M.claims(of, e)
+	--: is(of, field.Field); is(e, controls.Key)
+	local help, press = of.help, bindings.of_key(e)
+	if not help then return false end
+	if help:takes(e) then return true end
+	for _, one in ipairs(press and bound.by_press["text " .. press] or {}) do
+		local command = by_id[one.id]
+		if command and command.helps and applies(command, of) then return true end
+	end
+	return false
+end
+--: is_function(M.claims, { field.Field, controls.Key }, { Boolean })
+
 --: Action = { id = String, label = String, run = Function({}, {}) }
 function M.actions(of)
 	--: is(of, field.Field)
@@ -99,7 +115,7 @@ function M.actions(of)
 		local label = command.label
 		if label and applies(command, of) then
 			out[#out + 1] = { id = command.id, label = label, run = function()
-				local known = worn[of]
+				local known = of.worn
 				if known and applies(command, of) and command.run(known.editor, of, nil) then of:touched() end
 			end }
 		end
@@ -137,6 +153,8 @@ function M.edit(o)
 		role = "textbox", name = o.name, value = (on.password or on.multiline) and "" or on:text(), focusable = true, edit = of, asks = of.asks,
 		focused = function(got)
 			of.asks = false
+			local help = of.help
+			if not got and help then help:close_popup() end
 			if not got then
 				ed:drop_preedit()
 				finish("left")
@@ -144,15 +162,31 @@ function M.edit(o)
 			of:touched()
 		end,
 		key = function(e)
+			local help = of.help
+			if help and help:key(e) then return true end
 			if command_key(ed, of, e) then of:touched() return true end
 			if done and e.key == "enter" and not on.multiline and not e.again then finish("enter")
 			elseif done and e.key == "escape" then finish("escape")
 			elseif not type_key(on, e) then return false end
 			of:touched()
+			local typed = e.text
+			if help and typed then help:typed(typed) end
 			return true
 		end,
 		inner = (of.comparison or of.folding) and function() return changes_said.of(ed, ed.width or 0) end or nil,
-		keeps = of.code and function(e) return e.key == "tab" and not e.ctrl and on.can_change end or nil,
+		keeps = (of.code or of.help) and function(e)
+			local help = of.help
+			return help ~= nil and help:takes(e) or of.code ~= nil and e.key == "tab" and not e.ctrl and on.can_change
+		end or nil,
+		says = of.help and of.help:says() or nil,
+		entered = of.help and function(at)
+			local help = of.help
+			if help then help:hover(ed:byte_under(at.in_x, at.in_y)) end
+		end or nil,
+		left = of.help and function()
+			local help = of.help
+			if help then help:hover(nil) end
+		end or nil,
 		copy = function(cut)
 			if cut and not on.can_change then return nil end
 			local text, is_in_base = ed:selected_text()

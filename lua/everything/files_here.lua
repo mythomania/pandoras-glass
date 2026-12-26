@@ -1,6 +1,6 @@
 -- everything.doing's Files, for what is on the disk of this computer.
 --
---   files_here(options) -> Files; options: reach. folder(path): the folder on disk. trash: files.trash' Trash
+--   files_here(options) -> Files; options: reach. folder(path): the folder on disk. copy(entry, place, told): of folders.on_disk. trash: files.trash' Trash
 local disk = require("everything.disk")
 local doing = require("everything.doing")
 local folders = require("folders.folder")
@@ -9,7 +9,7 @@ local results = require("results")
 local thing = require("everything.thing")
 local trashes = require("files.trash")
 
---: Options = { reach = reaching.Reach, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
+--: Options = { copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), reach = reaching.Reach, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
 
 local NOT_HERE = "Only files and folders on this computer can be moved to the trash."
 
@@ -36,16 +36,14 @@ return function(o)
 		local parent, own_name = path:match("^(.*)/([^/]+)/*$")
 		if not parent or not own_name then return nil end
 		local steps = results.steps_with_progress()
-		steps.now(folders.find_seen(o.folder(parent == "" and "/" or parent), own_name, thing.told_by(one), function(found)
-			if found.is ~= "done" then return told(results.why(found), {}) end
+		local seen = thing.told_by(one)
+		steps.now(folders.find_seen(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
+			if found.is ~= "done" then return told(results.why(found), {}, nil) end
 			local entry, place = found.value, { folder = o.folder(to), name = name } --: is(place, folders.NewPlace)
-			local running = nil --: is(running, Optional(results.Running))
-			if entry.is == "file" then
-				running = folders.add_copy(entry.file, place, function(copied) told(copied.is ~= "done" and results.why(copied) or nil, copied.is == "done" and copied.value.losses or {}) end)
-			elseif entry.is == "folder" then
-				if (to .. "/"):sub(1, #path + 1) == path .. "/" then return told("A folder can't be copied into itself.", {}) end
-				running = folders.copy_folder(entry, place, nil, function(copied) told(copied.is ~= "done" and results.why(copied) or nil, copied.is == "done" and copied.value.losses or {}) end)
-			else return told("Only files and folders can be copied.", {}) end
+			if entry.is ~= "folder" and entry.is ~= "file" then return told("Only files and folders can be copied.", {}, nil) end
+			if entry.is == "folder" and (to .. "/"):sub(1, #path + 1) == path .. "/" then return told("A folder can't be copied into itself.", {}, nil) end
+			local running = o.copy(entry, place, function(copied) told(copied.is ~= "done" and results.why(copied) or nil, copied.is == "done" and copied.value.losses or {}, entry.is == "folder" and name .. ".part" or nil) end)
+			if not running then return told("Can't be copied.", {}, nil) end
 			local follow = running.follow_progress
 			if follow then follow(steps.tell_progress) end
 			steps.now(running)

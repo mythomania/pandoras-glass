@@ -31,6 +31,8 @@ M.people = {
 	sort = { label = "Sort", words = "order arrange by", is_here = true },
 	find_in_files = { label = "Find and replace in files…", words = "search text folder grep substitute", is_here = true },
 	apply_changes = { label = "Replace matches", words = "apply", is_here = true },
+	index_folder = { label = "Index this folder", words = "search faster find index" },
+	indexed_folders = { label = "Indexed folders…", words = "search faster find index manage remove", is_here = true },
 	open_match = { label = "Open match", words = "show file place go to", is_here = true },
 	delete_matches = { label = "Delete matches…", words = "remove found text", is_here = true },
 	close_search = { label = "Close search", is_here = true },
@@ -68,6 +70,7 @@ M.people = {
 	as_text = { label = "Show as text", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
 	as_table = { label = "Show as table", is_here = true },
+	as_graph = { label = "Show as graph", is_here = true },
 	-- One list in a file that is seen as a tree, where Ctrl+T is for the text.
 	list_as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
@@ -120,6 +123,7 @@ M.people = {
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
 	delete_copy = { label = "Delete copy", words = "remove clipboard", only_chosen = true },
 	erase_copy = { label = "Delete copy permanently…", words = "erase remove clipboard history", only_chosen = true },
+	leave_out_program = { label = "Don't remember copies from this program…", words = "exclude ignore block application clipboard history", only_chosen = true },
 	look_desktop = { label = "Use system theme", is_here = true },
 	behind_nothing = { label = "Show picture without background", is_here = true },
 	behind_color = { label = "Show picture on solid color", is_here = true },
@@ -174,6 +178,7 @@ local WORDS = {
 	save_copy = "save as a new file duplicate",
 	as_structure = "structure",
 	as_table = "grid rows columns",
+	as_graph = "nodes links workflow comfyui",
 	list_as_table = "grid rows columns records",
 	change_value = "change the value",
 	change_name = "change the name",
@@ -232,6 +237,8 @@ M.bindings = {
 	-- The key that begins it is the first, as it also ends it where Enter has a use of its own.
 	{ id = "apply", scope = "thing", keys = { "ctrl+e", "enter" }, pointer = { "apply:click" } },
 	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, in_text = true },
+	-- Before as_text: in a tree with a graph, it's the next view.
+	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
@@ -279,10 +286,10 @@ M.bindings = {
 	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, pointer = { "ctrl+wheel:down" }, in_text = true },
 	-- On French keyboards, à is on the key that types 0 with Shift.
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
-	-- As in mpv, VLC and browsers, as far as they agree.
+	-- As in mpv, VLC and browsers, as far as they agree. Not bound to anything yet: "content:click" and "content:double", on a picture or film, and "wheel:up" and "wheel:down" over it.
 	{ id = "play_pause", scope = "thing", keys = { "space", "k" } },
-	{ id = "back", scope = "thing", keys = { "left" } },
-	{ id = "forward", scope = "thing", keys = { "right" } },
+	{ id = "back", scope = "thing", keys = { "left" }, pointer = { "timeline:wheel:down" } },
+	{ id = "forward", scope = "thing", keys = { "right" }, pointer = { "timeline:wheel:up" } },
 	{ id = "back_short", scope = "thing", keys = { "shift+left" } },
 	{ id = "forward_short", scope = "thing", keys = { "shift+right" } },
 	{ id = "back_long", scope = "thing", keys = { "j" } },
@@ -291,8 +298,8 @@ M.bindings = {
 	{ id = "previous_picture", scope = "thing", keys = { "," } },
 	{ id = "next_picture", scope = "thing", keys = { "." } },
 	{ id = "mute", scope = "thing", keys = { "m" } },
-	{ id = "louder", scope = "thing", keys = { "up" } },
-	{ id = "quieter", scope = "thing", keys = { "down" } },
+	{ id = "louder", scope = "thing", keys = { "up" }, pointer = { "volume:wheel:up" } },
+	{ id = "quieter", scope = "thing", keys = { "down" }, pointer = { "volume:wheel:down" } },
 	{ id = "faster", scope = "thing", keys = { "]", ">" } },
 	{ id = "slower", scope = "thing", keys = { "[", "<" } },
 	{ id = "usual_speed", scope = "thing", keys = { "backspace" } },

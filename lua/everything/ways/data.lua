@@ -6,6 +6,7 @@ local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local descriptions = require("data.description")
+local helping = require("data.helping")
 local fields = require("ui.field")
 local grid_actions = require("everything.grid_actions")
 local grid_choosers = require("everything.grid_choosers")
@@ -13,6 +14,8 @@ local grid_shown = require("ui.grid_shown")
 local grids = require("ui.grid")
 local invoking = require("actions.invoking")
 local json = require("web.json")
+local drawings = require("graphs.drawing")
+local graph_view = require("everything.graph_view")
 local language = require("data.language")
 local languages = require("data.languages")
 local looks = require("ui.looks")
@@ -24,12 +27,13 @@ local selections = require("window.selections")
 local settings = require("data.setting")
 local shown = require("ui.shown")
 local structures = require("data.structure")
+local text_help = require("everything.text_help")
 local things = require("ui.things")
 local values = require("web.values")
 local way = require("everything.way")
 
 --: local Entry = language.Entry
---: extends(grid_shown.Shown, shown.Shown)
+--: extends(grid_shown.Shown, shown.Shown); extends(grid_shown.Colors, drawings.Colors)
 -- known: data.schemas'. path_of(at): the path of the file on disk, or nil. These change the settings: choose(path, address): selects a schema for a file; address nil: removes that selection. allow(host): allows downloads from there. is_chosen(path): whether one is selected. follow(f) -> stop: calls f() after the settings have changed.
 --: Schemas = { known = schemas.Schemas, path_of = Function({ String }, { Optional(String) }), choose = Function({ String, Optional(String) }, { Optional(String) }), is_chosen = Function({ String }, { Boolean }), allow = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- The list that is shown as a table.
@@ -37,6 +41,7 @@ local way = require("everything.way")
 
 -- Logical pixels.
 local WIDE, LEAST_HIGH, MOST_HIGH, AROUND, LETTERS, MOST_WIDE = 640, 120, 640, 72, 14, 1000
+local GRAPH_WIDE = 1000
 -- In text heights: the indentation per level, the space before the names at the first level, and the width of the expand arrow before them.
 local LEVEL, BEFORE, MARK = 1.125, 0.5, 1
 local NONE = {} --: is(NONE, looks.Rule)
@@ -108,9 +113,9 @@ return function(tools, coloring, view_of, schemas_)
 			if not text then return told(nil) end
 			local noted, saved, scale = changes.new(), text.saved, 1
 			local chosen = nil --: is(chosen, Optional(String))
-			for _, one in ipairs({ "text", "tree", "table" }) do if saved.as == one then chosen = one end end
+			for _, one in ipairs({ "text", "tree", "table", "graph" }) do if saved.as == one then chosen = one end end
 			local wanted = chosen or view_of(format.id)
-			local is_large = wanted == nil and format.is_large(text.begun)
+			local is_large = wanted == nil and format.is_large(text.field:text())
 			local is_text = wanted == "text" or is_large
 			if type(saved.scale) == "number" then scale = saved.scale end
 			local opened = nil --: is(opened, Optional(List(String)))
@@ -251,20 +256,44 @@ return function(tools, coloring, view_of, schemas_)
 				end)
 			end
 			--: is_function(get, { List(String), Optional(String) }, {})
-			-- Which schema it goes by now. Only the tree has a use for it.
+			-- In the text view, a Helper reads the text. read: what it has read last. described: what the tree goes by.
+			local read, described, remove_helper = nil, nil, nil --: is(read, Optional(language.Doc)); is(described, Optional(descriptions.Description)); is(remove_helper, Optional(Function({}, {})))
+			local function help_with_text(so)
+				--: is(so, Boolean)
+				local remove = remove_helper
+				remove_helper, read = nil, nil
+				if remove then remove() end
+				if not so or around.is_derived then return end
+				remove_helper = text_help(around, tools, text.field, "data"):add(helping.new({ tools = tools, description = function(_, doc)
+					if read ~= doc then
+						read = doc
+						-- It may name another schema now.
+						if not around.applied then tools.wake(told_schema, tools.now_ms()) end
+					end
+					return around.applied and around.applied.description or found and found.description
+				end }))
+			end
+			--: is_function(help_with_text, { Boolean }, {})
+			-- Which schema it goes by now.
 			function told_schema()
-				if is_text or around.applied or around.is_derived then return end
-				local doc, named = structure.doc(), nil --: is(named, Optional(String))
+				if around.applied or around.is_derived then return end
+				local doc, named = is_text and read or not is_text and structure.doc() or nil, nil --: is(named, Optional(String))
+				if not doc then return end
 				local whole = doc.inside(language.WHOLE, "")
 				local top = whole.entry(1)
 				local inside = top and top.kind == "record" and doc.inside(top.value_from, top.key) or whole
 				for i = 1, math.min(FIRST, inside.count) do
 					local one = inside.entry(i)
-					if one and one.name == "$schema" and one.kind == "text" then named = structure.typed_of(one) end
+					if one and one.name == "$schema" and one.kind == "text" then named = spoken.typed_of(doc, one) end
 				end
-				local before, now = found, schemas_.known.find(format.id, here(), doc.between(0, math.min(BEGINS, #doc.whole())), named)
+				local before, now = found, schemas_.known.find(format.id, here(), doc.between(0, math.min(BEGINS, doc.content.bytes)), named)
 				found = now
-				if not before or before.description ~= now.description then structure.describe(now.description) end
+				if not is_text and described ~= now.description then
+					described = now.description
+					structure.describe(described)
+				end
+				local help = text.field.help
+				if help and (before and before.description) ~= now.description then help:ask_again() end
 				local all = {} --: is(all, List(String))
 				for _, one in ipairs(now.needs) do if schemas_.known.is_always(one) and not tried[one] then tried[one], all[#all + 1] = true, one end end
 				if #all > 0 then get(all, nil) end
@@ -347,9 +376,11 @@ return function(tools, coloring, view_of, schemas_)
 				now.grid:give_up()
 				return true
 			end } --: is(cells, way.Tool)
+			-- What is shown as a graph: its entry's key, and the text that it was read from.
+			local graph, graph_key, graph_of = nil, "", nil --: is(graph, Optional(graph_view.GraphView)); is(graph_of, Optional(String))
 			local tree_tools, table_tools = { tool }, { cells } --: is(tree_tools, List(way.Tool)); is(table_tools, List(way.Tool))
 			local function tools_now()
-				if is_text or around.is_derived then return nil end
+				if is_text or graph or around.is_derived then return nil end
 				return seen and table_tools or tree_tools
 			end
 			--: is_function(tools_now, {}, { Optional(List(way.Tool)) })
@@ -381,6 +412,32 @@ return function(tools, coloring, view_of, schemas_)
 			local history = { text = "typing", can = text.history.can, step = text.history.step } --: is(history, way.History)
 			local view = nil --: is(view, Optional(way.View))
 			local show
+			-- Not in the browser, which can't draw it.
+			local function graph_here()
+				if format.id ~= "json" or around.link_to then return nil end
+				local doc, one, chain = structure.doc(), structure.active(), {} --: is(chain, List(language.Entry))
+				local key = one and one.key or ""
+				while key ~= "" do
+					chain[#chain + 1] = structure.entry_of(key)
+					key = key:match("^(.*)/") or ""
+				end
+				return graph_view.find(doc, chain)
+			end
+			--: is_function(graph_here, {}, { Optional(language.Entry) })
+			local function open_graph(one)
+				--: is(one, language.Entry)
+				local doc = structure.doc()
+				local new, why = graph_view.read(doc, one)
+				if not new then
+					around.say("Can't show the graph: " .. (why or "it can't be read"))
+					return false
+				end
+				graph_key, graph_of = one.key, doc.between(one.value_from, one.value_to)
+				graph = graph_view.new({ around = around, graph = new, name = around.thing.name, wrote = function() noted:wrote("page") end })
+				graph.ask()
+				return true
+			end
+			--: is_function(open_graph, { language.Entry }, { Boolean })
 			local is_ours = false
 			-- key: that of the list. grid: the grid's saved state.
 			local function open_list(key, grid_was)
@@ -408,7 +465,7 @@ return function(tools, coloring, view_of, schemas_)
 				return true
 			end
 			--: is_function(open_list, { String, Optional(json.Json) }, { Boolean })
-			-- as: "text", "tree" or "table".
+			-- as: "text", "tree", "table" or "graph".
 			show = function(as)
 				--: is(as, String)
 				local now, was = view, seen
@@ -416,8 +473,11 @@ return function(tools, coloring, view_of, schemas_)
 				if was then was.grid:end_cut(nil) end
 				local key = as == "table" and list_here() or nil
 				if as == "table" and not key then return end
-				if as ~= "tree" or was then around.edited(false) end
+				local drawn = as == "graph" and graph_here() or nil
+				if as == "graph" and not (drawn and open_graph(drawn)) then return end
+				if as ~= "tree" or was or graph then around.edited(false) end
 				seen, searched = nil, nil
+				if as ~= "graph" then graph = nil end
 				if key then
 					structure.give_up()
 					if not open_list(key, nil) then return end
@@ -430,6 +490,7 @@ return function(tools, coloring, view_of, schemas_)
 				end
 				local was_text = is_text
 				is_text, is_large, chosen = as == "text", false, as
+				if is_text ~= was_text then help_with_text(is_text) end
 				if now then now.tools = tools_now() end
 				if as == "tree" then
 					if was_text then structure.from_text() else list:ask() end
@@ -446,6 +507,13 @@ return function(tools, coloring, view_of, schemas_)
 				tools.wake(function()
 					is_coming = false
 					local now = seen
+					if graph then
+						structure.from_text()
+						local one, doc = structure.entry_of(graph_key), structure.doc()
+						if one and doc.between(one.value_from, one.value_to) == graph_of then return end
+						if one and open_graph(one) then return noted:wrote("page") end
+						return show("tree")
+					end
 					if not now then return told_schema() end
 					if not is_others then return end
 					if now.records.is_there() then now.records.read_again() else show("tree") end
@@ -453,8 +521,13 @@ return function(tools, coloring, view_of, schemas_)
 			end)
 			local list_was = saved.list
 			if chosen == "table" and type(list_was) == "string" and open_list(list_was, saved.grid) then structure.go_to(list_was)
+			elseif chosen == "graph" then
+				structure.from_text()
+				local one = type(saved.graph) == "string" and structure.entry_of(saved.graph) or graph_here()
+				if not one or not open_graph(one) then chosen = "tree" end
 			elseif is_text then text.field:ask() else structure.from_text() end
 			structure.show_unset(shows_unset)
+			if is_text then help_with_text(true) end
 			told_schema()
 			local stop_following = schemas_.follow(told_schema)
 			history.can = function(is_forth)
@@ -488,9 +561,19 @@ return function(tools, coloring, view_of, schemas_)
 					top[#top + 1] = { kind = "text", key = "path", look = data_sheet.path, text = path == "" and "Whole file" or path }
 					return { title = around.thing.name, look = around.seen("table", around.thing).table(scale), top = top, main = { kind = "document", key = "cells", document = "table", label = around.thing.name } }
 				end
+				local drawn = graph
+				if drawn then
+					local sheet = around.seen("data", around.thing).data(scale)
+					return drawn.page(sheet, around.seen("table", around.thing).cells, text.top(sheet))
+				end
 				if not is_text then return structure_page() end
 				local sheet = around.seen("text", around.thing).text(scale)
-				return text.page(sheet, is_large and { { kind = "text", key = "large", look = sheet.trouble, text = "Opened as text, as changes in the tree are slow in a file this large." }, { kind = "button", key = "as_tree", look = sheet.choice, text = around.label("as_structure"), press = function() show("tree") end } } or {})
+				local above = schema_things(around.seen("data", around.thing).data(scale))
+				if is_large then
+					above[#above + 1] = { kind = "text", key = "large", look = sheet.trouble, text = "Opened as text, as changes in the tree are slow in a file this large." }
+					above[#above + 1] = { kind = "button", key = "as_tree", look = sheet.choice, text = around.label("as_structure"), press = function() show("tree") end }
+				end
+				return text.page(sheet, above)
 			end, documents = function()
 				local now = seen
 				if not now then error("there is no table", 0) end
@@ -506,6 +589,7 @@ return function(tools, coloring, view_of, schemas_)
 					local w, h = now.shown:natural()
 					return math.floor(math.max(WIDE, math.min(MOST_WIDE, w + AROUND))), math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, h + AROUND)))
 				end
+				if graph then return GRAPH_WIDE, MOST_HIGH end
 				local lines, source = 1, list.o.source
 				for i = 1, math.min(source.count(), 40) do
 					local key = source.key_at(i)
@@ -522,6 +606,7 @@ return function(tools, coloring, view_of, schemas_)
 					now.grid:end_cut(nil)
 				end
 				stop_following()
+				text.field:help_with(nil)
 				text.close(tell)
 			end, closing = text.closing, unsaved = text.unsaved, text = function()
 				if not is_text then structure.to_text() end
@@ -533,6 +618,7 @@ return function(tools, coloring, view_of, schemas_)
 				for i, key in ipairs(is_text and opened or structure.out()) do open_now[i] = key end
 				local fields_, now = { scale = scale, as = chosen, open = { is = "list", items = open_now } }, seen --: is(fields_, Map(String, json.Json))
 				if now then fields_.list, fields_.grid = now.key, now.grid:out() end
+				if graph then fields_.graph = graph_key end
 				if is_put_off then fields_.no_schema = true end
 				if shows_unset then fields_.unset = true end
 				return text.out(fields_)
@@ -556,30 +642,15 @@ return function(tools, coloring, view_of, schemas_)
 						end
 					end
 				end
-				if is_text or now then
-					add("as_structure", function() show("tree") end)
-					if now then grid_actions.add(out, now.grid, now.shown, around) end
-					return out
-				end
-				local one, can = structure.active(), structure.can_change()
-				add("as_text", function() show("text") end)
-				if list_here() then add("list_as_table", function() show("table") end) end
-				add("find_entry", search)
-				if structure.mistakes() ~= 0 or found and found.description then add("next_mistake", structure.next_mistake) end
-				local about, path = found, here()
-				if about and not around.applied then
-					if about.description then add(shows_unset and "hide_unset" or "show_unset", function()
-						shows_unset = not shows_unset
-						structure.show_unset(shows_unset)
-						around.keep()
-					end) end
+				local function add_schema_actions()
+					local about, path = found, here()
+					if not about or around.applied then return end
 					if #about.needs > 0 and (about.description or is_put_off) and not wants_more then add("more_schemas", function()
 						wants_more = true
 						noted:wrote("page")
 					end) end
 					if #about.uses > 0 then add("update_schema", function() get(about.uses, "Schema updated") end) end
-				end
-				if path and not around.applied then
+					if not path then return end
 					out[#out + 1] = { id = "choose_schema", needs = { { name = "text", wants = "text" } }, run = function(given, context)
 						local address = given.text
 						if type(address) == "string" and address:find("%S") then
@@ -594,6 +665,34 @@ return function(tools, coloring, view_of, schemas_)
 						if why then around.say(why) end
 					end) end
 				end
+				if is_text then add_schema_actions() end
+				if is_text or now then
+					add("as_structure", function() show("tree") end)
+					if now then grid_actions.add(out, now.grid, now.shown, around) end
+					return out
+				end
+				local drawn = graph
+				if drawn then
+					add("as_text", function() show("text") end)
+					add("as_structure", function() show("tree") end)
+					add("find_entry", drawn.search)
+					add("copy_value", drawn.copy_value)
+					return out
+				end
+				local one, can = structure.active(), structure.can_change()
+				if graph_here() then add("as_graph", function() show("graph") end) end
+				add("as_text", function() show("text") end)
+				if list_here() then add("list_as_table", function() show("table") end) end
+				add("find_entry", search)
+				if structure.mistakes() ~= 0 or found and found.description then add("next_mistake", structure.next_mistake) end
+				if found and found.description and not around.applied then
+					add(shows_unset and "hide_unset" or "show_unset", function()
+						shows_unset = not shows_unset
+						structure.show_unset(shows_unset)
+						around.keep()
+					end)
+				end
+				add_schema_actions()
 				if one and one.kind ~= "comment" then add("copy_value", function()
 					around.copy(selections.text(structure.value_of(one)))
 					around.say("Copied: " .. structure.title(one))
@@ -602,7 +701,20 @@ return function(tools, coloring, view_of, schemas_)
 					around.copy(selections.text(structure.path()))
 					around.say("Copied: " .. structure.path())
 				end) end
-				if not can then return out end
+				local begin = around.begin_edit
+				if not can then
+					if begin and tools_now() then
+						add("add_entry", function()
+							begin()
+							structure.add()
+						end)
+						if structure.removing() then add("remove_entry", function()
+							begin()
+							structure.remove()
+						end) end
+					end
+					return out
+				end
 				add("add_entry", structure.add)
 				if structure.removing() then add("remove_entry", structure.remove) end
 				if not one or one.kind == "comment" then return out end
@@ -622,7 +734,11 @@ return function(tools, coloring, view_of, schemas_)
 				local now = seen
 				if now then return grid_actions.label(id, now.grid) end
 				return id == "remove_entry" and structure.removing() or nil
-			end, tools = tools_now(), history = history, zoom = function(by)
+			end, tools = tools_now(), history = history, large = function() return graph and graph.large() end, cancel = function() return graph ~= nil and graph.end_search() end, zoom = function(by)
+				if graph then
+					if by then graph.plane:by(by) else graph.plane:be_original() end
+					return
+				end
 				scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 				if seen then seen.shown:resize(LETTERS * scale) end
 				noted:wrote("page")

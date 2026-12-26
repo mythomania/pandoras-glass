@@ -9,10 +9,10 @@
 --     is_small: 1 if this process has the small FFmpeg. If the full one may do better, lacks isn't 0, and nothing is written: 1: this can't
 --     read such a file, 2: it can't decode what is in it
 --   "piece" number, x, y, w, h, to_w, to_h, how. This part of the picture (the first is 0) will be asked for in this size.
---     x, y, w and h are for the whole size, whatever it was decoded in. how: 1 if no colors are to be converted, and 2
---     more if each pixel is to be the mean of those that it covers, and not made from its neighbors, too
+--     x, y, w and h are for the whole size, whatever it was decoded in. how: 1 if no colors are to be converted, 2
+--     more if each pixel is to be the mean of those that it covers, and not made from its neighbors, too, and 4 more for 16 bits per color
 --   "rows" from, count, is_alpha -> bytes. Written: these rows of the piece, 4 bytes for a pixel: blue, green, red, alpha; or
---     with is_alpha 1 byte, of the picture that has the alpha for this one
+--     with is_alpha 1 byte, of the picture that has the alpha for this one. With 16 bits per color: red, green, blue, alpha, little-endian
 local ffmpeg = require("c.ffmpeg")
 local heif = require("picture.heif")
 local memories = require("bind.memory")
@@ -636,6 +636,28 @@ return function(sys)
 		end
 		--: is_function(halvings, { Number, Number, Number, Number }, { Number })
 
+		-- The colors that it has besides an ICC profile, if they aren't treated as sRGB: the numbers of its primaries and its curve (ITU-T H.273), for the cICP of PNG. "": sRGB, or not known.
+		local function color_numbers(frame)
+			--: is(frame, ffmpeg.AVFrame)
+			local primaries, trc = f.AVFrame_color_primaries(frame), f.AVFrame_color_trc(frame)
+			local is_usual = primaries == f.AVCOL_PRI_UNSPECIFIED or primaries == f.AVCOL_PRI_BT709
+			if primaries > f.AVCOL_PRI_SMPTE432 and primaries < f.AVCOL_PRI_JEDEC_P22 or is_usual and is_like_srgb(f, trc) then return "" end
+			return ("%d %d"):format(is_usual and f.AVCOL_PRI_BT709 or primaries, is_like_srgb(f, trc) and f.AVCOL_TRC_IEC61966_2_1 or trc)
+		end
+		--: is_function(color_numbers, { ffmpeg.AVFrame }, { String })
+
+		-- Bits per color, and whether it only has gray. Numbers with a point count as 32.
+		local function depth_of(kind)
+			--: is(kind, Optional(ffmpeg.AVPixFmtDescriptor))
+			if not kind then return 8, false end
+			local flags = f.AVPixFmtDescriptor_flags(kind)
+			if flags % (2 * f.AV_PIX_FMT_FLAG_PAL) >= f.AV_PIX_FMT_FLAG_PAL then return 8, false end
+			local is_gray = f.AVPixFmtDescriptor_nb_components(kind) <= 2
+			if flags % (2 * f.AV_PIX_FMT_FLAG_FLOAT) >= f.AV_PIX_FMT_FLAG_FLOAT then return 32, is_gray end
+			return f.AVPixFmtDescriptor_comp_depth(kind, 0), is_gray
+		end
+		--: is_function(depth_of, { Optional(ffmpeg.AVPixFmtDescriptor) }, { Number, Boolean })
+
 		local function about(numbers)
 			--: is(numbers, List(Number))
 			local wide, high = numbers[1] or 0, numbers[2] or 0
@@ -678,8 +700,9 @@ return function(sys)
 				or flags % (2 * f.AV_PIX_FMT_FLAG_PAL) >= f.AV_PIX_FMT_FLAG_PAL
 			local profile = profile_of(decoder, frame)
 			if profile and profile:size() > MOST_PROFILE then profile = nil end
+			local bits, is_gray = depth_of(kind)
 			local text = table.concat({ ("%d"):format(w), ("%d"):format(h), ("%d"):format(turned(decoder, frame)), has_alpha and "1" or "0", alpha_source and "1" or "0",
-				f.avcodec_get_name(id), why or tiles and tiles.problem or "", table.concat(list, " ") }, "\0") .. "\0"
+				f.avcodec_get_name(id), why or tiles and tiles.problem or "", table.concat(list, " "), ("%d"):format(bits), is_gray and "1" or "0", bits < 32 and color_numbers(frame) or "" }, "\0") .. "\0"
 			local bytes = memory.Bytes(#text)
 			bytes:put(0, text)
 			write(bytes, 0)
@@ -747,6 +770,8 @@ return function(sys)
 		end
 		--: is_function(decoded, { Optional(Decoder), Source, Number, Number }, { Decoder, Optional(Past) })
 
+		local function is_deep(format) return format == f.AV_PIX_FMT_RGBA64LE or format == f.AV_PIX_FMT_GRAY16LE end
+		--: is_function(is_deep, { Number }, { Boolean })
 		-- What FFmpeg makes of the colors by itself: those of files that name them by number, to sRGB. Others it leaves alone.
 		local function convert(frame, w, h, format, is_stored, is_mean)
 			--: is(is_stored, Boolean)
@@ -756,7 +781,7 @@ return function(sys)
 			--: is(h, Number)
 			--: is(format, Number)
 			local target = frame_of()
-			f.SwsContext_set_flags(scaler, is_mean and f.SWS_AREA or f.SWS_BICUBIC)
+			f.SwsContext_set_flags(scaler, is_mean and f.SWS_AREA or is_deep(format) and f.SWS_BICUBIC + f.SWS_ACCURATE_RND + f.SWS_FULL_CHR_H_INT or f.SWS_BICUBIC)
 			f.AVFrame_set_flags(frame, 0)
 			local primaries, trc = f.AVFrame_color_primaries(frame), f.AVFrame_color_trc(frame)
 			-- Whoever stores numbers with a point means light, as Radiance's HDR does, and FFmpeg says so only for EXR.
@@ -765,10 +790,12 @@ return function(sys)
 				trc = f.AVCOL_TRC_LINEAR
 				f.AVFrame_set_color_trc(frame, trc)
 			end
+			-- Values above 1 can't be stored in whole numbers, so these are always converted.
+			if trc == f.AVCOL_TRC_LINEAR and kind and f.AVPixFmtDescriptor_flags(kind) % (2 * f.AV_PIX_FMT_FLAG_FLOAT) >= f.AV_PIX_FMT_FLAG_FLOAT then is_stored = false end
 			local is_plain = is_like_srgb(f, trc) and (primaries == f.AVCOL_PRI_UNSPECIFIED or primaries == f.AVCOL_PRI_BT709)
 				-- Nobody has given these a meaning yet, and FFmpeg 9.1 ends the process at them.
 				or primaries > f.AVCOL_PRI_SMPTE432 and primaries < f.AVCOL_PRI_JEDEC_P22
-				or beside(frame, f.AV_FRAME_DATA_ICC_PROFILE) ~= nil or format == f.AV_PIX_FMT_GRAY8 or is_stored
+				or beside(frame, f.AV_FRAME_DATA_ICC_PROFILE) ~= nil or format == f.AV_PIX_FMT_GRAY8 or format == f.AV_PIX_FMT_GRAY16LE or is_stored
 			local function try(plain)
 				--: is(plain, Boolean)
 				f.av_frame_unref(target)
@@ -796,7 +823,7 @@ return function(sys)
 		end
 		--: is_function(convert, { ffmpeg.AVFrame, Number, Number, Number, Boolean, Boolean }, { ffmpeg.AVFrame })
 
-		--: Piece = { number = Number, x = Number, y = Number, w = Number, h = Number, to_w = Number, to_h = Number, is_stored = Boolean, is_mean = Boolean }
+		--: Piece = { number = Number, x = Number, y = Number, w = Number, h = Number, to_w = Number, to_h = Number, is_stored = Boolean, is_mean = Boolean, is_deep = Boolean }
 		local piece, scaled, scaled_alpha = nil, nil, nil
 		--: is(piece, Optional(Piece))
 		--: is(scaled, Optional(ffmpeg.AVFrame))
@@ -808,7 +835,7 @@ return function(sys)
 				to_w = numbers[6] or 0, to_h = numbers[7] or 0,
 				-- FFmpeg doesn't look for a profile outside of the frame.
 				is_stored = (numbers[8] or 0) % 2 == 1 or picture ~= nil and picture.profile ~= nil,
-				is_mean = (numbers[8] or 0) >= 2 }
+				is_mean = math.floor((numbers[8] or 0) / 2) % 2 == 1, is_deep = (numbers[8] or 0) >= 4 }
 			--: is(one, Piece)
 			piece = one
 			if scaled then f.av_frame_free(scaled) end
@@ -870,7 +897,7 @@ return function(sys)
 				picture = decoder
 			end
 			--: is(decoder, Decoder); is(past, Optional(Past))
-			local frame, format = assert(past and past.frame or decoder.frame), is_alpha and f.AV_PIX_FMT_GRAY8 or f.AV_PIX_FMT_BGRA
+			local frame, format = assert(past and past.frame or decoder.frame), one.is_deep and (is_alpha and f.AV_PIX_FMT_GRAY16LE or f.AV_PIX_FMT_RGBA64LE) or is_alpha and f.AV_PIX_FMT_GRAY8 or f.AV_PIX_FMT_BGRA
 			local w, h, scale = f.AVFrame_width(frame), f.AVFrame_height(frame), 2 ^ decoder.lowres
 			if math.ceil(all.w / scale) ~= w or math.ceil(all.h / scale) ~= h then error("the pictures of it have different sizes", 0) end
 			-- A pixel that is only a bit can't be where a part begins.
@@ -889,7 +916,7 @@ return function(sys)
 				if is_alpha then scaled_alpha = large else scaled = large end
 				target = part_of(large, 0, from, one.to_w, count)
 			end
-			local bytes = memory.Bytes(one.to_w * count * (is_alpha and 1 or 4))
+			local bytes = memory.Bytes(one.to_w * count * (is_alpha and 1 or 4) * (one.is_deep and 2 or 1))
 			local ok, reason = f.av_image_copy_to_buffer(bytes, target, 1)
 			check(ok, "the picture can't be shown", reason)
 			f.av_frame_free(target)

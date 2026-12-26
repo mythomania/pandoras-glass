@@ -4,7 +4,7 @@
 --     folder, path: what is shared. history: of this device, M.history(), so that it stays when the page is loaded again
 --     change: nil: the device can only read. Otherwise:
 --       only_saves: files can only be saved over, as when a single one is shared (folders.single)
---       trash: files.trash'. at(path) -> a folder.Folder
+--       trash: files.trash'. at(path) -> a folder.Folder. copy(entry, place, told): of folders.on_disk
 --       keep(path, content, told): keeps the content that a file had before the device wrote to it; told(why): why it can't, or nil. nil: that isn't wanted
 --   Shared: folder. files: everything.remote_files', removed: the folder with what it has moved to the trash; both nil if files can only be saved
 --
@@ -22,7 +22,8 @@ local M = {}
 --: local Running = results.Running
 --: Thrown = { path = String, told_by = String }
 --: History = { written = Map(String, String), thrown = Map(String, Thrown), count = Number }
---: Change = { only_saves = Boolean, trash = trashes.Trash, at = Function({ String }, { folders.Folder }), keep = Optional(Function({ String, String, Function({ Optional(String) }, {}) }, {})) }
+--: Copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(Running) })
+--: Change = { copy = Copy, only_saves = Boolean, trash = trashes.Trash, at = Function({ String }, { folders.Folder }), keep = Optional(Function({ String, String, Function({ Optional(String) }, {}) }, {})) }
 --: Options = { folder = folders.Folder, path = String, history = History, tools = results.Tools, change = Optional(Change) }
 --: Shared = { folder = folders.Folder, files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder) }
 --: Place = { folder = folders.Folder, path = String }
@@ -259,27 +260,21 @@ function M.new(o)
 		steps.now(folders.find_seen(from.folder, what.name, what.told_by ~= "" and what.told_by or nil, function(found)
 			if found.is ~= "done" then return told(found) end
 			local one, place = found.value, { folder = to.folder, name = what.to_name } --: is(place, folders.NewPlace)
-			local running = nil --: is(running, Optional(Running))
-			local function ended(losses)
-				--: is(losses, List(results.Loss))
-				local copied = { losses = losses } --: is(copied, remote_files.Copied)
-				told(results.done(copied))
-			end
-			--: is_function(ended, { List(results.Loss) }, {})
-			if one.is == "file" then
-				running = folders.add_copy(one.file, place, function(copied)
-					if copied.is ~= "done" then return told(copied) end
-					local new = copied.value.value
+			if one.is ~= "folder" and one.is ~= "file" then return told(results.failed("Only files and folders can be copied.")) end
+			if one.is == "folder" and (to.path .. "/"):sub(1, #below(from.path, what.name) + 1) == below(from.path, what.name) .. "/" then return told(results.failed("A folder can't be copied into itself.")) end
+			local running = change.copy(one, place, function(result)
+				if result.is ~= "done" then return told(result) end
+				local copied = { losses = result.value.losses } --: is(copied, remote_files.Copied)
+				if one.is == "folder" then return told(results.done(copied)) end
+				-- Its content is from this device, so nothing has to be kept if that saves over it.
+				to.folder.find_one(what.to_name, function(there)
+					local new = there.is == "done" and there.value
+					if not new or new.is ~= "file" then return told(results.done(copied)) end
 					history.written[below(to.path, new.name)] = new.file.version
-					ended(copied.value.losses)
+					told(results.done(copied))
 				end)
-			elseif one.is == "folder" then
-				if (to.path .. "/"):sub(1, #below(from.path, what.name) + 1) == below(from.path, what.name) .. "/" then return told(results.failed("A folder can't be copied into itself.")) end
-				running = folders.copy_folder(one, place, nil, function(copied)
-					if copied.is ~= "done" then return told(copied) end
-					ended(copied.value.losses)
-				end)
-			else return told(results.failed("Only files and folders can be copied.")) end
+			end)
+			if not running then return told(results.failed("Can't be copied.")) end
 			local follow = running.follow_progress
 			if follow then follow(steps.tell_progress) end
 			steps.now(running)

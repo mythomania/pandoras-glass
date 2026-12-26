@@ -29,7 +29,7 @@
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
 --     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
---     open_clipboard(can_start_x11) -> clipboard.system_clipboard's SystemClipboard, or nil if this desktop has none for programs without focus. can_start_x11: XWayland may be started for it
+--     clipboards: linux.clipboards': open(can_start_x11) -> clipboard.system_clipboard's SystemClipboard, or nil if this desktop has none for programs without focus. can_start_x11: XWayland may be started for it
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
@@ -66,7 +66,8 @@
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
 --     staying(path) -> files.staying's Staying: which disks stay, as the person says, kept in that file
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
---     disk_folders() -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
+--     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
+--     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     random(n) -> n random bytes
 --     launch_token() -> what the program that started this one gave it, so that its window may come to the front (xdg_activation_v1); nil if nothing
@@ -74,6 +75,7 @@
 --     accessibility_bus() -> a connection (input.dbus) to the bus of screen
 --       readers, for the caller to close; nil if there is none
 local addresses = require("linux.addresses")
+local capacities = require("linux.capacities")
 local cards = require("linux.card")
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
@@ -424,6 +426,7 @@ return function(opts)
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
+	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })
 	local index = indexes({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
 	local place_of = index_places(on_disk)
@@ -440,7 +443,7 @@ return function(opts)
 		stands = desktops.stands,
 		replace_file = file.replace_file,
 		open_store = open_store,
-		open_clipboard = clipboards({ connection = connections(opts.c, memory, socket), connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.wake, now_ms = process.now_ms }),
+		clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.wake, now_ms = process.now_ms }),
 		open_index = index.open,
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		place_of = place_of,
@@ -496,10 +499,14 @@ return function(opts)
 			return thumbnails.new({ files = on_disk, place_of = place_of, staying = o.staying, memory = memory, tools = { now_ms = process.now_ms, wake = socket.wake }, unix_time = process.unix_time, root = path.join(base("cache"), "thumbnails"), own = own .. "/small looks",
 				name = opts.app_id, most_bytes = o.most_bytes, log = log })
 		end,
-		disk_folders = function()
+		power = capacity.power,
+		room = capacity.room,
+		most_followed = capacity.most_followed,
+		disk_folders = function(is_low)
+			--: is(is_low, Optional(Boolean))
 			local watch = watching({ c = opts.c, memory = memory, socket = socket })
-			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file })
-			return { at = disk.at, close = function()
+			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
+			return { at = disk.at, copy = disk.copy, close = function()
 				disk.close()
 				watch.close()
 			end }

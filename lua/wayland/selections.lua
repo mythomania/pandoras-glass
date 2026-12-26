@@ -13,8 +13,8 @@
 --   selections:set(which, text, serial), selections:get(which, fn): the same for text. fn(text or nil), from within poll
 --   selections:drag(offered, serial, from, icon) -> whether it started. from: the wl_surface that was pressed; icon: a wl_surface to show
 --     at the pointer, or nil. Calls offered.ended at the end
---   selections.of_desktop(conn, seat, pipes, later) -> clipboard.system_clipboard's SystemClipboard, through data control, or nil if the compositor doesn't have that. The connection has to
---     be one of its own, which stays
+--   selections.of_desktop(conn, seat, pipes, later, in_front) -> clipboard.system_clipboard's SystemClipboard, through data control, or nil if the compositor doesn't have that. The connection has to
+--     be one of its own, which stays. in_front() -> the find_program of a Change; called as soon as something is copied
 --   selections:hear(on_drag): on_drag(what, given, on, x, y) is called when something is dragged over our surfaces, by any program. what: "enter",
 --     "move", "leave", "drop"; on: the wl_surface; x, y: in it. After "drop", given.done() has to be called once
 local descriptors = require("linux.descriptors")
@@ -319,8 +319,8 @@ function M.new(conn, seat, pipes, later)
 	return self
 end
 
-function M.of_desktop(conn, seat, pipes, later)
-	--: is(conn, Connection); is(seat, Number); is(pipes, descriptors.M); is(later, Function({ Function({}, {}) }, {}))
+function M.of_desktop(conn, seat, pipes, later, in_front)
+	--: is(conn, Connection); is(seat, Number); is(pipes, descriptors.M); is(later, Function({ Function({}, {}) }, {})); is(in_front, Function({}, { Function({ Function({ Optional(String), Boolean }, {}) }, {}) }))
 	local all = {} --: is(all, Map(String, Selection))
 	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, on_drag = function() end }, Selections)
 	--: is(self.over, Optional(Over)); is(self.on_drag, Function({ String, Given, Number, Number, Number }, {}))
@@ -329,10 +329,13 @@ function M.of_desktop(conn, seat, pipes, later)
 	local own = sel
 	if not own then return nil end
 	return { follow = function(hear)
-		own.changed = function() later(function() hear({ given = self:given("clipboard"), program = nil }) end) end
+		own.changed = function()
+			local program = in_front()
+			later(function() hear({ given = self:given("clipboard"), find_program = program }) end)
+		end
 	end, offer = function(offered) self:offer("clipboard", offered, 0) end, close = function() own.changed = nil end }
 end
---: is_function(M.of_desktop, { Connection, Number, descriptors.M, Function({ Function({}, {}) }, {}) }, { Optional(system_clipboard.SystemClipboard) })
+--: is_function(M.of_desktop, { Connection, Number, descriptors.M, Function({ Function({}, {}) }, {}), Function({}, { Function({ Function({ Optional(String), Boolean }, {}) }, {}) }) }, { Optional(system_clipboard.SystemClipboard) })
 
 M.Selections = Selections
 

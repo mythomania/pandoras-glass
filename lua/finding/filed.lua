@@ -1,7 +1,8 @@
 -- The index file for the things of one source, for finding matches without checking all of them. docs/finding.md explains the design and how it scales. This runs inside the indexing process
 -- (finding.filing); to search, use finding.indexed.
 --
---   filed.open({ library, memory, path, now_ms }) -> a File, or nil and why. library: c.rows. Anyone who can read the file can read its content, so only the user may have access
+--   filed.open({ library, memory, path, now_ms, is_only_read }) -> a File, or nil and why. library: c.rows. Anyone who can read the file can read its content, so only the user may have access
+--     is_only_read: for searching while another process writes. The file has to exist, in this version
 --     file:begin_pass() -> the last token of the source, and whether there has been a complete pass. From here on, it records what still exists
 --     file:stamps(keys) -> the stamp of each, "" if it isn't indexed
 --     file:put(list): Things. properties: nil: it exists, but isn't of the type that this index is for. unread: the names of its texts that haven't been read yet
@@ -10,7 +11,8 @@
 --     file:end_pass(token, is_all, looked_at): looked_at: when the pass began (unix seconds). is_all: removes everything that was neither put nor kept
 --     file:unread() -> for each property name, how many texts are unread, and how many failed. file:list_unread(count) -> keys of things with unread texts
 --     file:give_up(key): marks its unread texts as failed
---     file:search(conditions) -> a Search: go_on(count, ms) -> { { key, stamp } }, and whether that was all. The order is arbitrary
+--     file:search(conditions, below) -> a Search: go_on(count, ms) -> { { key, stamp } }, and whether that was all. The order is arbitrary. below: only things whose keys begin with this; "": all
+--     file:count(names) -> the number of things, and for each name how many have this yes or no with yes
 --     file:tidy(): also removes deleted data from the write-ahead log. file:close()
 local by_value = require("finding.by_value")
 local c_rows = require("c.rows")
@@ -24,7 +26,7 @@ local M = {}
 --: Unread = { name = String, count = Number, count_failed = Number }
 --: Found = { key = String, stamp = String }
 --: Search = { go_on = Function({ Number, Number }, { List(Found), Boolean }) }
---: Options = { library = c_rows.Library, memory = memories.Memory, path = String, now_ms = Function({}, { Number }) }
+--: Options = { library = c_rows.Library, memory = memories.Memory, path = String, now_ms = Function({}, { Number }), is_only_read = Boolean }
 
 -- Files of other versions are created again, since the content can always be read from the source.
 local VERSION = 2
@@ -52,6 +54,8 @@ local SQL = {
 	below = "select n, key from things where key >= ? and key < ? and key > ? order by key limit 200",
 	add = "insert into things (key, stamp) values (?, ?) returning n",
 	restamp = "update things set stamp = ? where n = ?",
+	count = "select count(*) from things",
+	key_below = "select 1 from things where n = ? and key >= ? and key < ?",
 	remove = "delete from things where n = ?",
 	name = "select n from names where name = ?",
 	add_name = "insert into names (name) values (?) returning n",
@@ -92,7 +96,8 @@ File.__index = File
 
 function M.open(options)
 	--: is(options, Options)
-	local database, why = rows.open(options.library, options.memory, options.path)
+	local open = options.is_only_read and rows.open_to_read or rows.open
+	local database, why = open(options.library, options.memory, options.path)
 	if not database then return nil, why end
 	local queries = {}
 	--: is(queries, Map(String, rows.Query))
@@ -116,6 +121,10 @@ function M.open(options)
 		local has = database:query("select count(*) from sqlite_master where name = 'about'")
 		has:one({})
 		local is_there = has:number(1) == 1
+		if options.is_only_read then
+			if not is_there or self:said("version") ~= tostring(VERSION) then error("it isn't ready", 0) end
+			return true
+		end
 		if is_there and self:said("version") ~= tostring(VERSION) then
 			-- Dropping the fts5 table also drops the tables that belong to it.
 			local own, names = database:query("select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name not like 'postings_%'"), {}
@@ -343,15 +352,41 @@ function File:all_names()
 end
 --: is_function(File.all_names, { File }, { List(Number) })
 
-function File:search(conditions)
-	--: is(conditions, List(property.Condition))
+function File:count(names)
+	--: is(names, List(String))
+	local own, counts = self:query("count"), {}
+	--: is(counts, List(Number))
+	own:one({})
+	for i, name in ipairs(names) do
+		local n = self:name(name, false)
+		counts[i] = n and self.values:count(n) or 0
+	end
+	return own:number(1) or 0, counts
+end
+--: is_function(File.count, { File, List(String) }, { Number, List(Number) })
+
+function File:search(conditions, below)
+	--: is(conditions, List(property.Condition)); is(below, String)
+	local within = nil --: is(within, Optional(by_value.Within))
+	if below ~= "" then
+		local after, own, one = "", self:query("below"), self:query("key_below")
+		within = { lead = { next = function()
+			local some = {}
+			--: is(some, List(Number))
+			through(own, { rows.bytes(below), rows.bytes(behind(below)), rows.bytes(after) }, function()
+				some[#some + 1] = own:number(1)
+				after = own:text(2) or after
+			end)
+			return some, #some == 0, false
+		end }, has = function(n) return one:one({ n, rows.bytes(below), rows.bytes(behind(below)) }) end }
+	end
 	local numbers, about = self.values:search(conditions, function(n)
 		--: is(n, Number)
 		local unread, names = {}, self:unread_of(n)
 		--: is(unread, List(property.UnreadText))
 		for _, name in ipairs(names) do unread[#unread + 1] = self:unread_text(name) end
 		return unread
-	end), self:query("key")
+	end, within), self:query("key")
 	return { go_on = function(count, ms)
 		local some, is_end = numbers.go_on(count, ms)
 		local found = {}
@@ -360,7 +395,7 @@ function File:search(conditions)
 		return found, is_end
 	end }
 end
---: is_function(File.search, { File, List(property.Condition) }, { Search })
+--: is_function(File.search, { File, List(property.Condition), String }, { Search })
 
 function File:unread_text(name)
 	--: is(name, Number)

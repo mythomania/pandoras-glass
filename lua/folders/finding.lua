@@ -4,8 +4,10 @@
 --     Found: entry: a folders.Entry. folder_names: the folders that lead to it, outermost first
 --     Properties: "title": its name. "is_folder". For files also "size_bytes", "changed_at", "is_program", "text", and those of the file
 --   finding.list_below(tools, folder) -> a function that returns everything in Parts: first the direct content of a folder by name, then that of its subfolders
+--   finding.asking(read_text, read_properties, wanted) -> a finding.sources AskFor(Found): gets the properties of one, for finding.by_asking
 --   finding.source({ tools, folder, read_text, read_properties }) -> a finding.sources Source(Found) for the index. A key is the path relative to the folder. Each subfolder is watched separately, as far
 --     as the system allows
+--     about(entry) (optional): what else is part of its version. Folders for which it isn't "" aren't followed. most_followed (optional): how many folders are followed at most
 --   finding.read_text_if(is_opened, read_text) -> read_text, or nil: whether the texts of a place's files are indexed
 --
 -- Links are found, but not followed. A subfolder that can't be listed is a loss.
@@ -23,7 +25,7 @@ local M = {}
 --: Found = { entry = folders.Entry, folder_names = List(String) }
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
 --: extends(Tools, results.Tools)
---: ToFind = { tools = Tools, folder = folders.Folder, read_text = Optional(file_finding.ReadText), read_properties = Optional(file_finding.ReadProperties) }
+--: ToFind = { about = Optional(Function({ folders.Entry }, { String })), most_followed = Optional(Number), tools = Tools, folder = folders.Folder, read_text = Optional(file_finding.ReadText), read_properties = Optional(file_finding.ReadProperties) }
 -- ms: how long a name isn't reported again. is_again: whether it changed again in that time
 --: Recent = { ms = Number, is_again = Boolean }
 --: List_ = Function({ results.Told(results.Part(folders.Entry)) }, { Running })
@@ -35,6 +37,10 @@ M.LOST_FOLDER = "the content of a folder"
 
 -- Files are read one at a time, so small parts give results early.
 local PIECE = 8
+-- How many files are asked for at the same time.
+local AT_ONCE = 64
+-- A folder that is looked up: folder: nil if there's none. waiting: until it's known
+--: Lookup = { folder = Optional(folders.Folder), trouble = Optional(results.Trouble), waiting = Optional(List(Function({ Lookup }, {}))) }
 
 function M.list_below(tools, folder)
 	--: is(tools, results.Tools); is(folder, folders.Folder)
@@ -117,6 +123,8 @@ local function asking(read_text, read_properties, wanted)
 end
 --: is_function(asking, { Optional(file_finding.ReadText), Optional(file_finding.ReadProperties), Optional(List(property.Condition)) }, { sources.AskFor(Found) })
 
+M.asking = asking
+
 function M.findable(tools, folder, read_text, read_properties)
 	--: is(read_properties, Optional(file_finding.ReadProperties))
 	--: is(tools, results.Tools); is(folder, folders.Folder); is(read_text, Optional(file_finding.ReadText))
@@ -151,10 +159,11 @@ function M.source(options)
 	local tell, followed, count_followed, are_some_left, is_waiting, recent = nil, {}, 0, false, false, {}
 	--: is(tell, Optional(sources.Tell)); is(followed, Map(String, Running)); is(are_some_left, Boolean); is(is_waiting, Boolean); is(recent, Map(String, Recent))
 
+	local about, most_followed = options.about or function() return "" end, options.most_followed or MOST_FOLLOWED
 	local function stamp_of(entry)
 		--: is(entry, folders.Entry)
-		if entry.is == "file" then return changes.stamp(entry.file, tools.unix_time()) end
-		return entry.is
+		local own = entry.is == "file" and changes.stamp(entry.file, tools.unix_time()) or entry.is ~= "file" and entry.is or ""
+		return own ~= "" and own .. about(entry) or ""
 	end
 	--: is_function(stamp_of, { folders.Entry }, { String })
 	local function path_of(found)
@@ -186,7 +195,7 @@ function M.source(options)
 			for i, one in ipairs(part.value.items) do
 				local entry = one.entry
 				keys[i] = in_it(path, path_of(one))
-				if entry.is == "folder" then follow_one(keys[i] or "", entry) else continue end
+				if entry.is == "folder" and about(entry) == "" then follow_one(keys[i] or "", entry) else continue end
 			end
 			if #keys > 0 then hear_keys(keys, false) end
 			if more then more(hear) end
@@ -226,7 +235,7 @@ function M.source(options)
 			if found.is ~= "done" or not tell then return end
 			local entry = found.value
 			if not entry then return unfollow(own) end
-			if entry.is ~= "folder" then return unfollow(own) end
+			if entry.is ~= "folder" or about(entry) ~= "" then return unfollow(own) end
 			if not followed[own] then follow_below(own, entry) end
 		end)
 	end
@@ -235,7 +244,7 @@ function M.source(options)
 		--: is(path, String); is(folder, folders.Folder)
 		local follow = folder.follow_changes
 		if not tell or followed[path] then return end
-		if not follow or count_followed >= MOST_FOLLOWED then
+		if not follow or count_followed >= most_followed then
 			are_some_left = true
 			return
 		end
@@ -272,7 +281,7 @@ function M.source(options)
 				for i, one in ipairs(part.value.items) do
 					local path, entry = path_of(one), one.entry
 					listed[i], by_key[path] = { key = path, stamp = stamp_of(one.entry) }, one
-					if entry.is == "folder" then
+					if entry.is == "folder" and about(entry) == "" then
 						there[path] = true
 						follow_one(path, entry)
 					else continue end
@@ -302,31 +311,61 @@ function M.source(options)
 		--: is_function(hear, { results.Told(changes.Changes(Found)) }, { results.Told(results.Part(Found)) })
 		steps.now(M.list_below(tools, outer)(hear(told)))
 		return steps.running
-	end, find_several = sources.one_by_one(function(key, told)
-		local steps, names = results.steps(), {}
-		--: is(names, List(String))
-		for name in key:gmatch("[^/]+") do names[#names + 1] = tostring(name) end
-		local function go(folder, at)
-			--: is(folder, folders.Folder); is(at, Number)
-			steps.now(folder.find_one(names[at] or "", function(found)
-				if found.is ~= "done" then return told(found) end
-				local entry = found.value
-				if not entry then return told(results.done(nil)) end
-				if at == #names then
-					local folder_names = {}
-					--: is(folder_names, List(String))
-					for i = 1, at - 1 do folder_names[i] = names[i] end
-					local own = { key = key, stamp = stamp_of(entry), thing = { entry = entry, folder_names = folder_names } } --: is(own, changes.Changed(Found))
-					return told(results.done(own))
+	end, find_several = function(keys, told_all)
+		-- Each folder is only looked up once for all that are in it.
+		local known, lookups = { [""] = { folder = outer, trouble = nil, waiting = nil } }, {} --: is(known, Map(String, Lookup)); is(lookups, List(Running))
+		local function find_folder(path, next_)
+			--: is(path, String); is(next_, Function({ Lookup }, {}))
+			local there = known[path]
+			if there then
+				local waiting = there.waiting
+				if waiting then waiting[#waiting + 1] = next_ else next_(there) end
+				return
+			end
+			local own = { folder = nil, trouble = nil, waiting = { next_ } } --: is(own, Lookup)
+			known[path] = own
+			local function finish()
+				local waiting = own.waiting
+				own.waiting = nil
+				for _, one in ipairs(waiting or {}) do one(own) end
+			end
+			find_folder(path:match("^(.*)/[^/]*$") or "", function(parent)
+				local folder = parent.folder
+				if not folder then
+					own.trouble = parent.trouble
+					return finish()
 				end
-				if entry.is == "folder" then return go(entry, at + 1) end
-				told(results.done(nil))
-			end))
+				lookups[#lookups + 1] = folder.find_one(path:match("[^/]*$") or "", function(found)
+					if found.is ~= "done" then own.trouble = found else
+						local entry = found.value
+						own.folder = entry and entry.is == "folder" and entry or nil
+					end
+					finish()
+				end)
+			end)
 		end
-		--: is_function(go, { folders.Folder, Number }, {})
-		go(outer, 1)
-		return steps.running
-	end), ask_for = asking(options.read_text, options.read_properties, nil), follow = can_follow and function(hear)
+		--: is_function(find_folder, { String, Function({ Lookup }, {}) }, {})
+		local running = sources.one_by_one(function(key, told)
+			local steps, path = results.steps(), key:match("^(.*)/[^/]*$") or ""
+			find_folder(path, function(own)
+				local folder = own.folder
+				if not folder then return told(own.trouble or results.done(nil)) end
+				steps.now(folder.find_one(key:match("[^/]*$") or "", function(found)
+					if found.is ~= "done" then return told(found) end
+					local entry, folder_names = found.value, {} --: is(folder_names, List(String))
+					if not entry then return told(results.done(nil)) end
+					for name in path:gmatch("[^/]+") do folder_names[#folder_names + 1] = tostring(name) end
+					local new = { key = key, stamp = stamp_of(entry), thing = { entry = entry, folder_names = folder_names } } --: is(new, changes.Changed(Found))
+					told(results.done(new))
+				end))
+			end)
+			return steps.running
+		end, AT_ONCE)(keys, told_all)
+		return { stop = function()
+			running.stop()
+			for _, one in ipairs(lookups) do one.stop() end
+		end }
+	end, ask_for = asking(options.read_text, options.read_properties, nil), follow = can_follow and function(hear)
 		tell = hear
 		return { stop = function()
 			tell = nil
@@ -336,7 +375,12 @@ function M.source(options)
 			end
 			count_followed = 0
 		end }
-	end or nil, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = (options.read_text and "texts 1" or "1") .. (options.read_properties and " " .. options.read_properties.version or "") }
+	end or nil, list_waiting = function()
+		local all = {}
+		--: is(all, List(String))
+		for path, one in pairs(recent) do if one.is_again then all[#all + 1] = path end end
+		return all
+	end, is_heard = function() return tell ~= nil and not are_some_left end, again_ms = sources.AGAIN_MS, is_tree = true, version = (options.read_text and "texts 1" or "1") .. (options.read_properties and " " .. options.read_properties.version or "") }
 end
 --: is_function(M.source, { ToFind }, { sources.Source(Found) })
 

@@ -35,6 +35,7 @@ local utf8 = require("unicode.utf8")
 local M = {}
 
 local floor, huge, max, min = math.floor, math.huge, math.max, math.min
+local byte = string.byte
 
 local LONG, CHUNK, SHORT = 6144, 4096, 1024
 -- Where a chunk is cut is looked for in this many bytes.
@@ -51,9 +52,25 @@ local KEPT = 4
 -- Of a text: how many paragraphs end in it, and for each of these widths in columns, how many lines are added by wrapping.
 local COLUMNS = { 32, 64, 128, 256, 512, 1024, 2048 }
 
-local sizes = pieces.measure(function(text)
+-- The last byte of a paragraph end that begins at byte i (1-based) and lies before `to`, or nil. The same ends as layout.paragraph_end's
+local function end_at(text, i, to)
+	--: is(text, String); is(i, Number); is(to, Number)
+	local one = byte(text, i) or 0
+	if one >= 10 and one <= 12 or one >= 28 and one <= 30 then return i end
+	if one == 13 then return i < to and byte(text, i + 1) == 10 and i + 1 or i end
+	if one == 0xC2 then return i < to and byte(text, i + 1) == 0x85 and i + 1 or nil end
+	if one == 0xE2 and i + 1 < to and byte(text, i + 1) == 0x80 then
+		local last = byte(text, i + 2)
+		if last == 0xA8 or last == 0xA9 then return i + 2 end
+	end
+	return nil
+end
+--: is_function(end_at, { String, Number, Number }, { Optional(Number) })
+
+local sizes = pieces.measure(function(text, first, to)
+	--: is(text, String); is(first, Number); is(to, Number)
 	local out = { 0, 0, 0, 0, 0, 0, 0, 0 } --: is(out, List(Number))
-	local from, breaks = 1, 0
+	local from, breaks = first + 1, 0
 	local function add(length)
 		--: is(length, Number)
 		for k, columns in ipairs(COLUMNS) do
@@ -61,21 +78,22 @@ local sizes = pieces.measure(function(text)
 			out[k + 1] = (out[k + 1] or 0) + floor((length - 1) / columns)
 		end
 	end
-	local last = layout.paragraph_end(text, 1)
-	while last do
-		add(last - from)
-		breaks, from = breaks + 1, last + 1
-		last = layout.paragraph_end(text, from)
+	local i = from
+	while i <= to do
+		local one = byte(text, i) or 0
+		-- Most bytes can't begin an end.
+		local last = (one < 32 or one == 0xC2 or one == 0xE2) and end_at(text, i, to) or nil
+		if last then
+			add(last - from)
+			breaks, from, i = breaks + 1, last + 1, last
+		end
+		i = i + 1
 	end
 	if breaks == 0 then
 		-- Part of a longer paragraph, where rounding down would add up.
-		for k, columns in ipairs(COLUMNS) do out[k + 1] = #text / columns end
-	else add(#text - from + 1) end
+		for k, columns in ipairs(COLUMNS) do out[k + 1] = (to - first) / columns end
+	else add(to - from + 1) end
 	out[1] = breaks
-	return out
-end, function(a, b)
-	local out = {} --: is(out, List(Number))
-	for k, one in ipairs(a) do out[k] = one + (b[k] or 0) end
 	return out
 end)
 

@@ -104,23 +104,27 @@ function M.new(o)
 	local function copy(things, folder_at, from, told)
 		--: is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
 		o.busy(1)
-		local files, is_over = 0, false
-		local name = doing.called("Copying", things)
+		local files, percent, is_over = 0, nil, false --: is(percent, Optional(Number))
+		local name, is_said = doing.called("Copying", things), false
 		local running = work.copy(things, folder_at, function(change, why)
 			is_over = true
 			o.busy(-1)
 			for i, one in ipairs(copying) do if one.told == told then table.remove(copying, i) break end end
-			if files > 0 and why == "" and from then from.say("") end
+			if is_said and why == "" and from then from.say("") end
 			told(change, why)
 		end)
 		if is_over then return end
 		copying[#copying + 1] = { from = from, running = running, told = told }
 		local follow = running.follow_progress
-		if follow then follow(function(progress) files = progress.unit == "files" and progress.done or files end) end
+		if follow then follow(function(progress)
+			local total = progress.total
+			if progress.unit == "files" then files = progress.done elseif total and total > 0 then percent = math.floor(math.min(progress.done / total, 1) * 100) end
+		end) end
 		local function show()
 			if is_over or not from then return end
+			is_said = true
 			local key = o.cancel_key()
-			from.say(name .. (files > 0 and ": " .. files .. (files == 1 and " file" or " files") or "") .. "…" .. (key and " To stop, press " .. key .. "." or ""))
+			from.say(name .. (files > 0 and ": " .. files .. (files == 1 and " file" or " files") or percent and ": " .. percent .. "%" or "") .. "…" .. (key and " To stop, press " .. key .. "." or ""))
 			o.wake(show, o.now_ms() + PROGRESS_MS)
 		end
 		o.wake(show, o.now_ms() + PROGRESS_MS)

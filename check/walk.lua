@@ -528,6 +528,7 @@ return function(state, types, annotations, library)
 			if not object or object.kind ~= "table" then
 				return nil
 			elseif key ~= nil and object.fields[key] then
+				object.fields[key].is_unread = nil
 				return object.fields[key].set
 			end
 			return object.index and (object.index.value.set or object.index.value.get)
@@ -644,7 +645,7 @@ return function(state, types, annotations, library)
 				if not entry then
 					local slot = var()
 					slot.of = { table = result, key = key }
-					entry = { get = slot, set = slot }
+					entry = { get = slot, set = slot, is_unread = true }
 					result.fields[key] = entry
 				end
 				entry.tag = item.value.type == "String" and item.value.value or nil
@@ -1974,6 +1975,15 @@ return function(state, types, annotations, library)
 			return list
 		end
 
+		-- Those that are found by their names, but that no message proposes.
+		function file.other_names()
+			local list = {}
+			for name, type in in_order(own_types) do
+				list[#list + 1] = not type.instances and name or nil
+			end
+			return list
+		end
+
 		function file.type_named(name)
 			for name_node in in_order(found.declared_types) do
 				if name_node.name == name then
@@ -2019,6 +2029,7 @@ return function(state, types, annotations, library)
 				if not object then
 					type = env[declaration]
 				elseif entry and object.open then
+					entry.is_unread = nil
 					type = entry.own or entry.value or entry.get
 				end
 				-- It holds for all that is ever assigned, and not only for what is there now.
@@ -2081,16 +2092,18 @@ return function(state, types, annotations, library)
 				return
 			end
 			-- It counts in itself, too, as a method of A can give an A where B has one that gives a B.
+			local extended, parent = lower.constructor or lower, lower.args and types.with_params(upper, params) or upper
 			if lower.args then
-				local is_finite, use = types.add_parent(lower.constructor, types.with_params(upper, params), file.path)
+				local is_finite, use = types.add_parent(extended, parent, file.path)
 				if not is_finite then
 					report(node, messages.growing_type(lower.name, show(use)))
 					return
 				end
 			else
-				lower.parents, lower.parents_from = lower.parents or {}, lower.parents_from or {}
-				table.insert(lower.parents, upper)
-				table.insert(lower.parents_from, file.path)
+				types.extend(lower, upper, file.path)
+			end
+			if extended.file ~= file.path then
+				state.extended[#state.extended + 1] = { type = extended, parent = parent }
 			end
 			if upper.kind == "function" then
 				local reason = reason_of(types.unnamed(lower), upper)

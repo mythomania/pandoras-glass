@@ -46,6 +46,7 @@
 --     stays: undo doesn't end the tool, because each use of it is one step
 local arranging = require("everything.arranging")
 local choosers = require("ui.chooser")
+local confirms = require("everything.confirm")
 local controls = require("ui.control")
 local fields = require("ui.field")
 local looks = require("ui.looks")
@@ -87,7 +88,8 @@ local M = {}
 --: Given = { name = String, type = String, write = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- What a View gets from its window:
 --   frame: the window, for planes that resize it when zooming; nil: the view doesn't control the size
---   begins: the first BEGINS bytes of the file, to check whether the Way supports it. read: the whole content, read once for all callers. read_again: the current content
+--   begins: the first BEGINS bytes of the file, to check whether the Way supports it. read: the whole content, read once for all Ways that are asked. read_again: the current content
+--   version(): which version of the file was read or written last; nil: nobody knows. is_still(version, hear): whether the file is that one. Then it needn't be read again
 --   replace: writes new content, but only if the file still has the content that was last read or written
 --   note(): saves the current out() immediately, even if the program ends right after
 --   label(id), key(id): an action's label, and its shortcut as shown to the user, or nil. at(): the current address of the thing
@@ -96,8 +98,10 @@ local M = {}
 --   add(name, content, said): creates a file next to this one. said: a message for the user about it, or nil. put_in_trash(content, told): as if the file had been deleted with this content; told(nil), or told(why)
 --   small: a preview, nil until it's ready; whoever asks while drawing is notified. small_again: discards these previews
 --   seen(id, thing): the look for the Way with this id
+--   confirm(asked): asks the user before something that loses data (everything.confirm); nil: this can't be asked here
 --   did(change): registers a change for undo. edited(so): turns editing on or off, as if the user had done it
 --   copy(offered): to the clipboard. copied(hear): the clipboard's content or nil, once the window has the keyboard focus
+--   click(p): the content was clicked where nothing else takes it; runs what is bound to "content:click" or "content:double"
 --   keep(): out() has changed. sized(): size() has changed
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
 -- change_look(f): f changes what look.json says of this thing. look_for_folders(what): what it says of that ("sort" or "filter") holds for all folders from now on. nil: nothing can be written here. clock(): nil: nobody knows it
@@ -112,9 +116,13 @@ local M = {}
 --: Applying = { held = Optional(String), changed = Function({}, {}), save = Function({ String }, { Boolean, String }), close = Function({ Boolean }, { Boolean }) }
 --: Applied = { description = descriptions.Description, problem = Function({}, { Optional(String) }), copied = Function({ String, String }, { Optional(selections.Offered), List(String) }), open = Function({ Shown }, { Applying }) }
 -- is_cut(thing): it was cut and hasn't been pasted yet
---: Around = { is_derived = Optional(Boolean), timers = timers.Timers, files = Optional(Files), is_cut = Optional(Function({ thing.Thing }, { Boolean })), change_look = Optional(Function({ Function({ arranging.Arranged }, {}) }, {})), look_for_folders = Optional(Function({ OneOf("sort", "filter") }, {})), clock = Optional(Function({}, { arranging.Clock })), opens = Function({ controls.Press }, { Boolean }), link_to = Optional(Function({ thing.Thing }, { String })), frame = Optional(planes.Frame), applied = Optional(Applied), thing = thing.Thing, part = thing.Thing, saved = Optional(Json), reach = reaching.Reach, types = described.Types, person = elements.Person, kept = keeping.Kept, now_ms = Function({}, { Number }), log = Function({ String }, {}), say = Function({ String }, {}), begins = Function({ results.Told(String) }, {}), read = Function({ results.Told(String) }, {}), read_again = Function({ results.Told(String) }, {}), replace = Function({ String, results.Told(Boolean) }, {}), note = Function({}, {}), label = Function({ String }, { String }), key = Function({ String }, { Optional(String) }), at = Function({}, { String }), follow = Function({ String, Optional(String), Function({}, {}) }, {}), add = Function({ String, String, Optional(String) }, {}), put_in_trash = Function({ String, Function({ Optional(String) }, {}) }, {}), seen = Function({ String, thing.Thing }, { seens.Seen }), small = Function({ thing.Thing }, { Optional(Small) }), small_again = Function({ List(thing.Thing) }, {}), did = Function({ Change }, {}), keep = Function({}, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), edited = Function({ Boolean }, {}), run = Function({ String, List(thing.Thing) }, {}) }
+--: Around = { confirm = Optional(Function({ confirms.Asked }, {})), version = Optional(Function({}, { Optional(String) })), is_still = Optional(Function({ String, Function({ Boolean }, {}) }, {})), begin_edit = Optional(Function({}, {})), click = Function({ controls.Press }, {}), is_derived = Optional(Boolean), timers = timers.Timers, files = Optional(Files), is_cut = Optional(Function({ thing.Thing }, { Boolean })), change_look = Optional(Function({ Function({ arranging.Arranged }, {}) }, {})), look_for_folders = Optional(Function({ OneOf("sort", "filter") }, {})), clock = Optional(Function({}, { arranging.Clock })), opens = Function({ controls.Press }, { Boolean }), link_to = Optional(Function({ thing.Thing }, { String })), frame = Optional(planes.Frame), applied = Optional(Applied), thing = thing.Thing, part = thing.Thing, saved = Optional(Json), reach = reaching.Reach, types = described.Types, person = elements.Person, kept = keeping.Kept, now_ms = Function({}, { Number }), log = Function({ String }, {}), say = Function({ String }, {}), begins = Function({ results.Told(String) }, {}), read = Function({ results.Told(String) }, {}), read_again = Function({ results.Told(String) }, {}), replace = Function({ String, results.Told(Boolean) }, {}), note = Function({}, {}), label = Function({ String }, { String }), key = Function({ String }, { Optional(String) }), at = Function({}, { String }), follow = Function({ String, Optional(String), Function({}, {}) }, {}), add = Function({ String, String, Optional(String) }, {}), put_in_trash = Function({ String, Function({ Optional(String) }, {}) }, {}), seen = Function({ String, thing.Thing }, { seens.Seen }), small = Function({ thing.Thing }, { Optional(Small) }), small_again = Function({ List(thing.Thing) }, {}), did = Function({ Change }, {}), keep = Function({}, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), edited = Function({ Boolean }, {}), run = Function({ String, List(thing.Thing) }, {}) }
 -- texts: those of several files at once (everything.texts_at), and path: of the thing. open(path, place): opens this file in its own window, and shows the place if its View has a `text`. nil: it isn't on a disk that this program can reach
---: Files = { path = String, texts = texts_at.Texts, open = Function({ String, fields.Place }, {}) }
+-- indexing: of this folder or any other; nil: not supported here. can_add(): it isn't indexed yet, and could be. add(): asks first if somebody has to agree. searched(): files were read to search in it; indexes it if somebody has set that. info(): how far the index is, in words, or nil without one. open(): the window with all
+--   recheck(done): asks for all changes that the index doesn't know yet, and then calls done()
+--: IndexInfo = { said = String, is_done = Boolean }
+--: Indexing = { can_add = Function({}, { Boolean }), add = Function({}, {}), searched = Function({}, {}), info = Function({}, { Optional(IndexInfo) }), open = Function({}, {}), recheck = Function({ Function({}, {}) }, {}) }
+--: Files = { indexing = Optional(Indexing), path = String, texts = texts_at.Texts, open = Function({ String, fields.Place }, {}) }
 -- Something that a folder's window shows in place of its items (everything.finding_in_files). ask(): it gets the keyboard. again(): the files or texts have changed
 --: Searching = { page = Function({ looks.Sheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
 --: Tool = { stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }

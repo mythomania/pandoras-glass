@@ -1,6 +1,7 @@
 -- Metadata in JPEG (ITU-T T.81): segments before the image data, and data after its end.
 --
 --   read(bytes, found), without(bytes, way): as a Container (metadata.containers)
+--   segments(bytes) -> all of them up to the end of the image. Raises an error if it's cut off. is_frame(marker): whether this one begins a frame, which has the size (SOF)
 local bytes = require("picture.metadata.bytes")
 local founds = require("picture.metadata.found")
 local tiffs = require("picture.metadata.tiff")
@@ -54,7 +55,14 @@ local function segments(s, failed)
 end
 --: is_function(segments, { String, Optional(Function({ String }, {})) }, { List(Segment), Number })
 
-local function is_frame(marker) return marker >= 0xC0 and marker <= 0xCF and marker ~= 0xC4 and marker ~= 0xC8 and marker ~= 0xCC end
+function M.segments(s)
+	--: is(s, String)
+	return (segments(s, nil))
+end
+--: is_function(M.segments, { String }, { List(Segment) })
+
+function M.is_frame(marker) return marker >= 0xC0 and marker <= 0xCF and marker ~= 0xC4 and marker ~= 0xC8 and marker ~= 0xCC end
+--: is_function(M.is_frame, { Number }, { Boolean })
 
 local function label_of(marker, data)
 	--: is(marker, Number); is(data, String)
@@ -74,7 +82,7 @@ function M.read(s, found)
 	--: is(extended, Map(String, List(bytes.Patch))); is(sizes, Map(String, Number)); is(profiles, List(String)); is(resources, List(String))
 	for _, one in ipairs(all) do
 		local marker = one.marker
-		if is_frame(marker) and not found.width then
+		if M.is_frame(marker) and not found.width then
 			founds.attempt_part(found, "Dimensions", function() found.bits, found.height, found.width = number(s, one.from, 1, false), number(s, one.from + 1, 2, false), number(s, one.from + 3, 2, false) end)
 		end
 		if marker ~= COM and (marker < APP0 or marker > APP15) then continue end

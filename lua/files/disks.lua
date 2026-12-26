@@ -1,7 +1,7 @@
 -- Asynchronous disk access: a separate process does all blocking operations (files.disk_work), one at a time, so that a disk that must spin up, or an unreachable network drive, never
 -- blocks the program.
 --
---   disks({ start, wake, now_ms }) -> disk() -> a Disk, for one folder, so that a slow one only delays itself. start: of companions.lua
+--   disks({ start, wake, now_ms, is_low }) -> disk() -> a Disk, for one folder, so that a slow one only delays itself. start: of companions.lua. is_low: the processes have low priority
 --   Disk: ask(name, given, done): done(values, why): values: nil if it failed. why: nil if the process ended before it answered, so that the outcome is unknown
 --     The process starts with the first request, and ends after IDLE_MS without any, unless a file is being written: hold(), let_go()
 --     close()
@@ -12,7 +12,7 @@ local streams = require("net.streams")
 local IDLE_MS = 10000
 
 --: local Value = apart_values.Value
---: Options = { start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: Options = { start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), is_low = Optional(Boolean) }
 --: Disk = { ask = Function({ String, List(Value), Function({ Optional(List(Value)), Optional(String) }, {}) }, {}), hold = Function({}, {}), let_go = Function({}, {}), close = Function({}, {}) }
 
 return function(opts)
@@ -35,7 +35,7 @@ return function(opts)
 		local function rest() opts.wake(idle, count == 0 and held == 0 and opts.now_ms() + IDLE_MS or nil) end
 
 		local function start()
-			local stream, why = opts.start("files/disk_start.lua", {})
+			local stream, why = opts.start("files/disk_start.lua", opts.is_low and { "low" } or {})
 			if not stream then return nil, why end
 			local read = apart_values.reader()
 			local own = streams.link(stream, { got = function(data)

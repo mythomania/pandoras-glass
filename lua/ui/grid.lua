@@ -1320,7 +1320,9 @@ function Grid:key(e)
 		self:press(0, 0, { is_more = false, is_further = false })
 	elseif (key == "space" or e.text == " ") and e.shift ~= e.ctrl then whole(self, e.shift, e.ctrl)
 	elseif key == "escape" and self:waiting() then self:cancel()
-	elseif key == "escape" and self.cut then self:end_cut(nil)
+	elseif key == "escape" and self.cut then
+		self:end_cut(nil)
+		self:tell_hint("Cut canceled")
 	elseif key == "escape" and #self.areas > 0 then
 		local active = self.active
 		self.areas = active and { area_of(active, active, false, false) } or {}

@@ -1,9 +1,9 @@
--- Manages the index files (finding.filed), with one process that does the work for all of them (finding.filing).
+-- Manages the index files (finding.filed), with two processes that do the work for all of them (finding.filing): one writes, and one searches.
 --
 --   indexes({ start, wake, now_ms, log }) -> { open, close }; start: from companions.lua
 --   open(path) -> a finding.filing Filed. The file is created when something is indexed, but its directory has to exist. Anyone who can read the file can read its content, so the directory should only be accessible to the user. It doesn't
 --     need backups
---   close(): ends the process. If it ends by itself, it's restarted for the next question
+--   close(): ends the processes. If one ends by itself, it's restarted for the next question
 local companions = require("companions")
 local filing = require("finding.filing")
 local results = require("results")
@@ -16,8 +16,8 @@ local AGAIN_MS = 5000
 --: Options = { start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 --: Question = { text = String, told = results.Told(List(String)), is_over = Boolean }
 
-return function(opts)
-	--: is(opts, Options)
+local function process(opts, how)
+	--: is(opts, Options); is(how, String)
 	local urgent, waiting, asked, connection, is_closed, ended_at = {}, {}, nil, nil, false, nil
 	--: is(urgent, List(Question)); is(waiting, List(Question)); is(asked, Optional(Question)); is(connection, Optional(streams.Link)); is(ended_at, Optional(Number)); is(is_closed, Boolean)
 	local next_one
@@ -39,7 +39,7 @@ return function(opts)
 	--: is_function(ended, {}, {})
 
 	local function start()
-		local stream, why = opts.start("finding/filing_start.lua", {})
+		local stream, why = opts.start("finding/filing_start.lua", { how })
 		if not stream then return why or "it can't be started" end
 		local read = telling.reader()
 		connection = streams.link(stream, { got = function(data)
@@ -88,11 +88,22 @@ return function(opts)
 		return { stop = function() if one ~= asked then tell(one, { is = "stopped" }) end end }
 	end
 	--: is(ask, filing.Ask)
-	return { open = function(path)
-		--: is(path, String)
-		return filing.file(ask, path)
-	end, close = function()
+	return ask, function()
 		is_closed = true
 		ended()
+	end
+end
+--: is_function(process, { Options, String }, { filing.Ask, Function({}, {}) })
+
+return function(opts)
+	--: is(opts, Options)
+	local write, end_writing = process(opts, "write")
+	local search, end_searching = process(opts, "search")
+	return { open = function(path)
+		--: is(path, String)
+		return filing.file(write, path, search)
+	end, close = function()
+		end_writing()
+		end_searching()
 	end }
 end

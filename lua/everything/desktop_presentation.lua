@@ -15,6 +15,7 @@ local desktop_palette = require("everything.desktop_palette")
 local edged = require("ui.edged")
 local elements = require("ui.elements")
 local filled = require("draw.filled")
+local help_popups = require("ui.help_popup")
 local json = require("web.json")
 local keeping = require("ui.kept")
 local lists = require("draw.list")
@@ -271,7 +272,8 @@ local function open_window(o, options)
 	end
 	--: is_function(panel_near, { String }, { elements.Element })
 	-- over_x: where the pointer is on it, from the left edge of the window (logical pixels). tip_of: what a slider says about the place under the pointer
-	local over_x, tip_of = 0, nil --: is(tip_of, Optional(Function({}, { toolbars.Tip })))
+	-- turn_wheel(part): the wheel was turned over this part of the toolbar
+	local over_x, tip_of, turn_wheel = 0, nil, nil --: is(tip_of, Optional(Function({}, { toolbars.Tip }))); is(turn_wheel, Optional(Function({ String }, {})))
 	local function toolbar_near(id)
 		--: is(id, String)
 		local known = chooser_nears[id]
@@ -283,7 +285,7 @@ local function open_window(o, options)
 			return toolbars.shown(bar, { person = person, colors = colors_now(), wide = math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, over = function(new)
 				tip_of = new
 				noted:wrote("tip")
-			end })
+			end, wheel = function(part) if turn_wheel then turn_wheel(part) end end })
 		end
 		--: is_function(make, { String }, { elements.Element })
 		chooser_nears[id] = make
@@ -332,7 +334,7 @@ local function open_window(o, options)
 			--: is(root, Function({ String }, { elements.Element }))
 			--: is(place, nears.Place)
 			--: is(pointer, Optional(nears.Pointer))
-			local near, why = nears.open({ win = win, person = person, now_ms = given.now_ms, kept = beside_kept:under("near " .. tostring(root)), root = root, place = place, cursor = given.cursor, pointer = pointer })
+			local near, why = nears.open({ win = win, copy_text = given.copy_text, person = person, now_ms = given.now_ms, kept = beside_kept:under("near " .. tostring(root)), root = root, place = place, cursor = given.cursor, pointer = pointer })
 			if why and why ~= "what it belongs to isn't shown yet" then o.log(why) end
 			return near
 		end
@@ -468,6 +470,7 @@ local function open_window(o, options)
 			win:takes(rects)
 		end
 		--: is_function(take_pointer, {}, {})
+		local helps = help_popups.new({ person = person, colors = function() return options.seen().marking end, scale = function() return win.scale end, open = open_near })
 		local size = ""
 		local function key_event(e)
 			--: is(e, windows.Key)
@@ -496,35 +499,46 @@ local function open_window(o, options)
 				if not near:key(key) and name then options.press(name, true, event) end
 				return true
 			end
-			if not given.input:field() and given.input:uses(key) then return false end
+			local typed_in = given.input:field()
+			if typed_in and typing.claims(typed_in, key) then return false end
+			if not typed_in and given.input:uses(key) then return false end
 			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.ctrl and not bar_now() then shown_now:hide() end
 			local is_in_text = given.input:field() ~= nil
 			return name ~= nil and options.press(name, is_in_text, event) or by_text ~= nil and options.press(by_text, is_in_text, event)
 		end
 		--: is_function(key_event, { windows.Key }, { Boolean })
-		-- Scrolling with a modifier counts as one press per step. Touchpads send many small steps, which are added up to this distance (logical pixels).
-		local WHEEL_STEP, turned = 60, 0
-		local function wheel_event(e)
-			--: is(e, windows.Scroll)
+		-- Scrolling counts as one press per step where that's bound to something. Touchpads send many small steps, which are added up to this distance (logical pixels).
+		local WHEEL_STEP, turned, turned_on, is_taken_here = 60, 0, "", true
+		-- on: the part of the toolbar, or nil: over the content, where it scrolls if nothing handles the press.
+		local function wheel_event(e, on)
+			--: is(e, windows.Scroll); is(on, Optional(String))
 			local shift, ctrl, alt, super = win:modifiers()
 			local x, y, steps = e.x / win.scale, e.y / win.scale, e.steps_y
-			if not (ctrl or alt or super) or given.input:zooms(x, y) then
+			if not on and ctrl and given.input:zooms(x, y) then
 				turned = 0
 				return false
 			end
-			turned = turned + (steps or e.dy / win.scale / WHEEL_STEP)
-			local name = bindings.of_key({ key = turned < 0 and "wheel:up" or "wheel:down", text = nil, shift = shift, ctrl = ctrl, alt = alt, super = super, again = false, time = 0 })
-			if not name or #(o.bindings.by_press["thing " .. name] or {}) == 0 then return false end
-			local event = { x = x, y = y, is_held = false, on = nil } --: is(event, bindings.Event)
+			local by = steps or e.dy / win.scale / WHEEL_STEP
+			if turned_on ~= (on or "") or turned * by < 0 then turned, turned_on = 0, on or "" end
+			turned = turned + by
+			local name = bindings.of_key({ key = (on and on .. ":" or "") .. (turned < 0 and "wheel:up" or "wheel:down"), text = nil, shift = shift, ctrl = ctrl, alt = alt, super = super, again = false, time = 0 })
+			if not name or #(o.bindings.by_press["thing " .. name] or {}) == 0 then
+				turned = 0
+				return false
+			end
+			local event = { x = x, y = y, is_held = false, on = on } --: is(event, bindings.Event)
 			while math.abs(turned) >= 1 do
 				turned = turned - (turned < 0 and -1 or 1)
-				options.press(name, given.input:field() ~= nil, event)
+				is_taken_here = options.press(name, given.input:field() ~= nil, event)
 			end
-			return true
+			return is_taken_here or ctrl or alt or super
 		end
-		--: is_function(wheel_event, { windows.Scroll }, { Boolean })
+		--: is_function(wheel_event, { windows.Scroll, Optional(String) }, { Boolean })
+		local scrolled = nil --: is(scrolled, Optional(windows.Scroll))
+		turn_wheel = function(part) if scrolled then wheel_event(scrolled, part) end end
 		return { event = function(e)
+			scrolled = e.type == "scroll" and e or nil
 			if e.type == "resize" and not e.popup then
 				local now = ("%d %d"):format(e.w, e.h)
 				if now ~= size then
@@ -535,7 +549,7 @@ local function open_window(o, options)
 				end
 				return false
 			elseif e.type == "key" then return key_event(e)
-			elseif e.type == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e)
+			elseif e.type == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e, nil)
 			elseif e.type == "focus" then
 				if e.focused then
 					options.came_forward()
@@ -578,6 +592,7 @@ local function open_window(o, options)
 				if near.gone then marks:close() end
 				return true
 			end
+			if helps:event(e) then return true end
 			local open_panel = panel
 			if open_panel and open_panel:event(e) then
 				if open_panel.gone then open_chooser(nil) end
@@ -596,13 +611,15 @@ local function open_window(o, options)
 			shown_now:show()
 			show_tip()
 			show_panel()
+			local field, x, y = given.input:field()
+			helps:show(field, x, y, win.w / win.scale, win.h / win.scale)
 			take_pointer()
 		end, is_drawn = function()
 			local near = marks.near
-			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and shown_now:is_drawn()
+			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and helps:is_drawn() and shown_now:is_drawn()
 		end, next_ms = function()
 			local least = nil --: is(least, Optional(Number))
-			for _, one in ipairs({ marks:next_ms() or math.huge, shown_now:next_ms() or math.huge, marks.near and marks.near:next_ms() or math.huge, panel and panel:next_ms() or math.huge, tip and tip:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
+			for _, one in ipairs({ marks:next_ms() or math.huge, shown_now:next_ms() or math.huge, marks.near and marks.near:next_ms() or math.huge, panel and panel:next_ms() or math.huge, tip and tip:next_ms() or math.huge, helps:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
 				if one < (least or math.huge) then least = one end
 			end
 			return least
@@ -610,6 +627,7 @@ local function open_window(o, options)
 			marks:close()
 			if panel then panel:close() end
 			if tip then tip:close() end
+			helps:close()
 			shown_now:close()
 		end, field = function()
 			local near = panel or control("typed") and shown_now:near("typed")

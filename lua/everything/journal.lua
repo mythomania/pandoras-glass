@@ -5,13 +5,14 @@
 --       begin(name) -> writer, or nil and why: creates the file or empties it. writer.add(text) -> whether it worked, and why not; writer.close(). remove(name). list() -> all names
 --   journal:load() -> the saved state as JSON, or nil
 --   journal:keep(state): saves it. A JSON object
---   journal:begin(of, name, saved) -> number, or nil and why: starts the file of a text. of: the thing. name: the field in it
+--   journal:begin(of, name, state) -> number, or nil and why: starts the file of a text. state: as text.edit's on:state() has it. of: the thing. name: the field in it
 --     Also returns go_on for a long text, of which only the beginning is written at first. go_on() writes the next part -> whether it worked, why not, and whether that was all. Until then, nothing can be added and the text can't be read
 --   journal:add(number, step) -> whether it worked, and why not: appends an edit
 --   journal:text(number) -> Written, or nil: the text with all edits applied. journal:forget(number): deletes the file
 --   journal:others(known) -> the texts that aren't in `known`, for example because the program ended right after creating one
 local edits = require("text.edit")
 local json = require("web.json")
+local pieces = require("text.pieces")
 local kept_json = require("ui.kept_json")
 local values = require("web.values")
 
@@ -33,8 +34,8 @@ local M = {}
 --: GoOn = Function({}, { Boolean, Optional(String), Boolean })
 
 local PREFIX = "written."
--- How much of a text is written at once: takes about a millisecond.
-local PART = 131072
+-- How much of a text is written at once: takes about 2 ms. Of more than 128 KB, as in text.pieces.
+local PART = 262144
 
 local Journal = {}
 Journal.__index = Journal
@@ -93,40 +94,37 @@ end
 
 -- Edited texts ---------------------------------------------------------------------------------------
 
-function Journal:begin(of, name, saved)
-	--: is(of, String); is(name, String); is(saved, edits.Saved)
+function Journal:begin(of, name, state)
+	--: is(of, String); is(name, String); is(state, edits.State)
 	local number = self.last + 1
-	-- A long text comes before the rest, in parts.
-	local long = #saved.text > PART and saved.text or nil
+	-- A long text comes after the rest, as it is: as JSON, reading it would make many times its size of small strings.
+	local content = state.content
+	local is_long = content.bytes > PART
 	local text = attempt(function()
-		return json.write_any(object({ of = of, name = name, text = not long and saved.text or nil, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = kept_json.write_edits(saved.done), undone = kept_json.write_edits(saved.undone) })) .. "\n"
+		return json.write_any(object({ of = of, name = name, text = not is_long and pieces.whole(content) or nil, bytes = is_long and content.bytes or nil, anchor = state.anchor, caret = state.caret, affinity = state.affinity, done = kept_json.write_edits(state.done), undone = kept_json.write_edits(state.undone) })) .. "\n"
 	end)
 	if not text then return nil, "it can't be written as JSON" end
 	local writer, why = self.disk.begin(PREFIX .. number)
 	if not writer then return nil, why end
-	local ok, trouble = writer.add(long and '{"text":"' or text)
+	local ok, trouble = writer.add(text)
 	if not ok then
 		writer.close()
 		self.disk.remove(PREFIX .. number)
 		return nil, trouble
 	end
 	self.last, self.writers[number] = number, writer
-	if not long then return number, nil end
-	local at, rest = 1, text
+	if not is_long then return number, nil end
+	local at = 0
 	return number, nil, function()
-		local last = math.min(#long, at + PART - 1)
-		-- Not within a character.
-		for _ = 1, 3 do
-			local next_byte = long:byte(last + 1) or 0
-			if next_byte >= 128 and next_byte < 192 then last = last - 1 end
-		end
-		local is_last = last == #long
-		local is_added, why_not = writer.add(json.any_text(long:sub(at, last)):sub(2, is_last and -1 or -2) .. (is_last and "," .. rest:sub(2) or ""))
-		at = last + 1
+		local last = math.min(content.bytes, at + PART)
+		local is_last = last == content.bytes
+		local is_added, why_not = writer.add(pieces.between(content, at, last))
+		if is_added and is_last then is_added, why_not = writer.add("\n") end
+		at = last
 		return is_added, why_not, is_last
 	end
 end
---: is_function(Journal.begin, { Journal, String, String, edits.Saved }, { Optional(Number), Optional(String), Optional(GoOn) })
+--: is_function(Journal.begin, { Journal, String, String, edits.State }, { Optional(Number), Optional(String), Optional(GoOn) })
 
 function Journal:add(number, step)
 	--: is(number, Number); is(step, Step)
@@ -165,16 +163,34 @@ local function do_again(on, step)
 end
 --: is_function(do_again, { edits.Text, Step }, {})
 
+-- The first line, and where what follows it begins; nil if the program ended before it and the long text after it were written.
+local function first_line(all)
+	--: is(all, String)
+	local ends = all:find("\n", 1, true)
+	if not ends then return "", nil end
+	local first = all:sub(1, ends - 1)
+	-- Only that of a long text says so.
+	local bytes = first:match('"bytes":(%d+)')
+	if bytes then
+		local f = values.fields(attempt(function() return json.read_any(first) end))
+		if f.bytes and all:sub(ends + 1 + values.number(f.bytes), ends + 1 + values.number(f.bytes)) ~= "\n" then return first, nil end
+	end
+	return first, ends + 1
+end
+--: is_function(first_line, { String }, { String, Optional(Number) })
+
 function Journal:text(number)
 	--: is(number, Number)
 	local all = self.disk.read(PREFIX .. number)
 	if not all then return nil end
-	local first, at = all:match("^([^\n]*)\n()")
+	local first, at = first_line(all)
+	-- The program ended while the text was written.
+	if not at then return nil end
 	return (attempt(function()
 		local f = values.fields(json.read_any(first or ""))
-		local on = edits.new({ multiline = true, now_ms = function() return 0 end, saved = { text = values.text(f.text), anchor = values.number(f.anchor), caret = values.number(f.caret), affinity = values.text(f.affinity), done = kept_json.read_edits(f.done), undone = kept_json.read_edits(f.undone) } })
+		local on = edits.new({ multiline = true, now_ms = function() return 0 end, saved = { text = f.bytes and all:sub(at, at + values.number(f.bytes) - 1) or values.text(f.text), anchor = values.number(f.anchor), caret = values.number(f.caret), affinity = values.text(f.affinity), done = kept_json.read_edits(f.done), undone = kept_json.read_edits(f.undone) } })
 		-- The last line is incomplete if the program ended while writing it. Stop at the first invalid line, because later edits apply to a text that includes it.
-		for line in all:sub(tonumber(at) or 1):gmatch("([^\n]*)\n") do
+		for line in all:sub(f.bytes and at + values.number(f.bytes) + 1 or at):gmatch("([^\n]*)\n") do
 			if not attempt(function()
 				do_again(on, read_step(line))
 				return true
@@ -205,7 +221,10 @@ function Journal:others(known)
 			local one = self:text(number)
 			if one then out[#out + 1] = { of = one.of, name = one.name, number = number }
 			-- The program ended while it was begun, and what it was to replace is still there.
-			elseif not (self.disk.read(name) or "\n"):find("\n", 1, true) then self.disk.remove(name) end
+			else
+				local _, at = first_line(self.disk.read(name) or "\n")
+				if not at then self.disk.remove(name) end
+			end
 		end
 	end
 	return out

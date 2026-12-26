@@ -237,7 +237,7 @@ That settings are data with a description of what is allowed, and so need no edi
 ### What one sees and does
 
 **A data file opens as what is in it:** a line for each entry, its name on the left and its value on the right, further in for each level. Lists and records open and close; a closed one shows how it begins and how many are in it. Comments stand
-where they are in the file, pale. A list of records can be shown as a table ("Show as table"). "Show as text" and "Show as tree" (Ctrl+T) change to the other in the same window, at the same entry. Both can also be open side by side.
+where they are in the file, pale. A list of records can be shown as a table ("Show as table"). "Show as text" and "Show as tree" (Ctrl+T) change to the other in the same window, at the same entry. A ComfyUI workflow can also be shown as a graph (docs/metadata.md). Both can also be open side by side.
 
 **While it's edited** ("Edit", as everywhere), each value is changed in its place, by what it is: yes or no by a press, one of several by picking, a number, a text or a color by typing. What is typed stays the kind that it was, if it can be read
 as that; "Change to text" and "Change to number" change the kind. Entries are added, renamed, moved, copied and removed, one or several, and all of it is an action like any other. What is pasted is read as this file's language, else as JSON, YAML or TOML, and written as this file writes it; into INI and its like only what is written so.
@@ -276,6 +276,8 @@ JSON is read where it's looked at. The others are read into a tree that `data/tr
 - **YAML is read as 1.2,** so `no` is a text. Readers of 1.1 take it for false and `22:22` for 1342 ([R](https://ruuda.nl/2023/the-yaml-document-from-hell)), and a file doesn't say who will read it. So a new text that either would take for something else
   gets quotes, and one that is there already is marked as a doubt.
 - **A mistake** takes only the entry that it's in, which shows its source and can be typed right there. All else can be used. A bracket or a quote that is missing can reach to the end of the file; then it's shown at the one that was never closed.
+
+**Tables refuse what they can't write safely,** with the reason: a value that other places share (`&name`) is edited in the tree, as each of them would change; so is a row that takes entries from another (`<<`), whose cells for those are empty. New lines end as the others in the file do, and a file without a line end at its end stays so.
 
 **One reader of YAML instead of three** (`data/yaml_read.lua`). Before, `net/yaml.lua` gave values without places, and makes 1 of `1.0` and 1.2345678901234567e+19 of `12345678901234567890` [T]. `kernel/yaml.lua` joins the lines of a text after `|` into one, and of a key that is
 there twice it takes the second [T]. `notes/front.lua` looks for lines by itself. The new one knows places and sources; it gives the first two their values and the third its places. `web/json.lua` stays: it's for what comes from strangers, and refuses on
@@ -343,7 +345,9 @@ Built, in the tree (`data/schemas.lua`, `schema_names.lua`, `description.lua`):
 
 **In the text** the same is a Helper (`data/helping.lua`, for `writing/helper.lua`, as language servers are): problems, with the choices as fixes; names and choices that can be there; and what they are for. To complete, it puts a word in that isn't in the text and reads that, so it works with a bracket, a value or a colon missing, the same way for each format. What the description finds is a doubt, what can't be read is a mistake.
 
-*Missing:* showing it, as the text view has no place for a Helper yet; offering the names and values that other items of a list have; schemas written in YAML.
+It's shown as everything that a Helper says, see “What is shown of a server's help”; the schema to download is offered above the text.
+
+*Missing:* offering the names and values that other items of a list have; schemas written in YAML.
 
 - **It's a Helper** (`writing.helper`: problems, completing, explaining), so the text control has all of it, too, with the same words.
 
@@ -437,7 +441,27 @@ Before, 3.9 MB took 2.2 s to open, 17.5 ms per keystroke and 1.3 GB.
 - The draft that a CSV table reads (`everything/drafted.lua`) was part of the saved session, which is written again at every change of a window. Now it's written down as typed text is.
 - What a change is given was written into an address that nobody used, as JSON, so saving took 6 s for 94 MB.
 
-A file of 94 MB opens in 2 s and is saved in 1, and the window doesn't react meanwhile. It costs memory: the program has 0.45 to 0.8 GB with such a file open, and 1 to 1.3 GB once it was changed and saved. Longer files aren't opened as text. *Not built:* searching in files still skips those above 4 MB.
+A file of 94 MB opens in 2 s and is saved in 1, and the window doesn't react meanwhile. Longer files aren't opened as text. *Not built:* searching in files still skips those above 4 MB.
+
+**A long text is in memory once.** Everything that needs it shares the one string that was read: `text/pieces.lua` is a tree of ranges of it, with what was typed as small pieces between them. What the file has, what is being saved, each undo step and what is still to be written down are such trees, too. With each comes an index: for every 2 KB, how many lines, characters and wrapped lines come before. It takes about 13 % of the size of the text. The memory of the whole program, in MB, in a private compositor with a second small window [T]; in brackets the highest since the step before:
+
+| | 1 MB | 10 MB | 97 MB | 97 MB before |
+|---|---|---|---|---|
+| before, with the small window | 43 | 43 | 43 | 47 |
+| opened | 62 | 78 (110) | 165 (448) | 587 |
+| at the end | 59 | 79 | 166 | 488 (601) |
+| one letter typed | 62 | 77 | 170 (220) | 948 |
+| saved | 71 | 69 (135) | 170 (654) | 922 (1110) |
+| closed | 63 | 68 | 64 | 923 |
+
+What had held the rest:
+
+- The text itself up to three times: as read, as pieces of 1 KB, and as the string that was last put together from them. The pieces with their measures were 400,000 tables, 120 MB.
+- After closing, everything. A closed window's parts were still told of changes to what outlives it, the window list remembered the window that was used last, and the editor of a field was in a weak table whose value led back to its key, which Lua never collects. LuaJIT's compiled code also keeps the functions that it was made for, and all that these hold; so when a window closes and much is left, that code is dropped.
+- Garbage, because LuaJIT only collects while it allocates, so a program that waits for a person keeps it. Now it's collected before waiting if there are more than 32 MB.
+- Holes. LuaJIT gives strings of more than 128 KB back to the system, but not the pages of small ones as long as anything on them is alive. So a long text is read, compared, hashed and written down in larger parts, and the file of a typed text has it as it is and not as JSON, whose escapes made millions of small strings.
+
+*Not built:* reading and saving in parts. Both still put the text together as one string, which with its parts and LuaJIT's buffer is what the brackets show. The file is also not mapped: if another program shortens a mapped file, the next look at the missing part ends the program with SIGBUS, and if it writes into the file, the text changes under the edits that refer to places in it. A copy of our own can't be changed by anybody. What is deleted from a text, or replaced by another program's version, stays in memory for undoing until the window is closed. That a file was changed is noticed by its version; only then is it read again.
 
 **The font is a choice, and nothing relies on a fixed width:** code uses the system's monospace font by default (`letters = "fixed"`), and even there Japanese, emoji and glyphs from fallback fonts are wider. So positions are
 measured, never counted. A tab goes to the next stop from the beginning of its line, also after wrapping; stops are 8 or `tab` spaces apart, as measured in the font, and one that is nearer than half a digit is skipped, as in CSS Text 3.
@@ -590,14 +614,16 @@ The Helpers that exist (`writing.helper`) stay the interface. It's changed in tw
 
 | | how it's seen |
 |---|---|
-| problems | a wavy line below, in the color of its kind. The message stands at the place when the pointer rests there, or after "next problem". They move along, and are pale while the text is newer than they are |
-| completing | a list at the caret, which comes by itself while code is typed. Up, Down and Tab are its keys; Enter only once something in it was chosen with them. What is typed narrows the list here, without asking, unless the server says it isn't complete |
-| what something is | at the pointer or the caret, by an action |
+| problems | a wavy line below, in the color of its kind. The message stands at the place when the pointer rests there, or after "next problem". They move along. A mistake has a wavy line, a doubt a dashed one, a hint a dotted one, so color isn't needed to tell. If the place is folded, the line is below the mark of the fold, and "next problem" opens it |
+| completing | a list at the caret, which comes by itself while code is typed. Nothing in it is chosen then: Enter and Tab do what they always do until Up or Down has chosen something. After Ctrl+Space the first is chosen. What is typed narrows the list here, without asking, unless the server says it isn't complete |
+| what something is | where the pointer rests, or at the caret by an action, with the problem there and its fixes |
 | definition | its window opens there, or the text goes there if it's the same one |
 | uses | the palette, with the line of each |
 | renaming | the name is typed in its place. All places are shown before anything happens. The new names are in the texts, but in no file until all are saved, by one action; until then the files that aren't open count as unsaved too, and one sees which they are |
 
 Each is an action like all others, with an id, and says what it needs: a text, a place, a new name.
+
+*Built* for problems, fixes, completing and explaining (`writing/helped.lua` asks, `ui/field_help.lua` has the state and the keys, `ui/help_popup.lua` shows it); definitions, uses and renaming can ask by `helped:ask`. A Helper gets what was typed after a pause of 250 ms, as edits; one that fails three times isn't asked again. `help` in the settings turns problems, the list that comes by itself and the explanations at the pointer off, for all, a type or a thing; the actions stay. *Missing:* turning them off for one place in a text; showing them in a page.
 
 **A change over many files** is a list of edits by file, applied with one step in each text's history and one Change that takes all back. If one of the files has changed meanwhile, nothing is applied.
 
