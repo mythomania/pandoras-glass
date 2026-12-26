@@ -161,7 +161,7 @@ function M.decoded(bytes, said)
 	--: is(charset, Optional(String))
 	if said and said ~= "" then
 		charset = charset_of(said)
-		if not charset then return nil, "There is no charset called " .. said .. "." end
+		if not charset then return nil, "Unknown character encoding “" .. said .. "”." end
 	else
 		charset = charset_of(label_in(bytes) or "windows-1252")
 		-- Whoever could read that it says so has read single bytes.
@@ -172,7 +172,7 @@ function M.decoded(bytes, said)
 	if charset == "utf-16le" or charset == "utf-16be" then return from_utf16(bytes, charset == "utf-16be") end
 	local letters = charsets.bytes[charset or ""]
 	if letters then return from_single(bytes, letters) end
-	return nil, "Texts in the charset " .. (charset or "") .. " can't be read yet."
+	return nil, "The character encoding " .. (charset or "") .. " isn't supported yet."
 end
 --: is_function(M.decoded, { String, Optional(String) }, { Optional(String), Optional(String) })
 

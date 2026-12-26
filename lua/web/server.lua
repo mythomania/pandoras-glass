@@ -90,7 +90,7 @@ local ENTRY = [[<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Not connected</title>
-<p id="says">This device isn't connected. Open a new link from the computer.</p>
+<p id="says">This device isn't connected. Create a new link on the computer and open it here.</p>
 <script src="/enter.js"></script>
 </html>
 ]]
@@ -105,12 +105,12 @@ const enter = async () => {
 	// One that is connected already isn't connected a second time.
 	if (kept && (await fetch(kept, { method: "HEAD" })).ok) return location.replace(kept);
 	const answer = await fetch("/enter", { method: "POST", body: word });
-	if (!answer.ok) return says.textContent = "This link was used already or is too old. Open a new one from the computer.";
+	if (!answer.ok) return says.textContent = "This link has expired or was already used. Create a new one on the computer.";
 	const path = await answer.text();
 	keep(path);
 	location.replace(path);
 };
-if (word) enter().catch(() => { says.textContent = "The computer can't be reached."; });
+if (word) enter().catch(() => { says.textContent = "Can't reach the computer."; });
 else if (kept && here === "/") location.replace(kept);
 else if (kept && here.startsWith(kept)) keep(null);
 ]]
@@ -294,7 +294,7 @@ local function open_line(self, request, device, connect)
 	local key = headers["sec-websocket-key"] or ""
 	if request.method ~= "GET" or (headers.upgrade or ""):lower() ~= "websocket" or not (headers.connection or ""):lower():find("upgrade", 1, true)
 		or headers["sec-websocket-version"] ~= "13" or #key ~= 24 or not key:find("^[%w+/]+==$") then
-		return plain(self, 400, "This is only for the page.")
+		return plain(self, 400, "Not a valid WebSocket request.")
 	end
 	self.state, self.is_line = "line", true
 	local upgrade = { { "Upgrade", "websocket" }, { "Connection", "Upgrade" }, { "Sec-WebSocket-Accept", hash.base64(hash.sha1(key .. HANDSHAKE)) } }
@@ -385,7 +385,7 @@ local function reach(self, request, device, path)
 	--: is(path, String)
 	local headers, is_change = request.headers, request.method == "POST"
 	local calls = calls_of(self.handing, device)
-	if not calls then return plain(self, 404, "There is nothing here.") end
+	if not calls then return plain(self, 404, "Not found.") end
 	local at, name = path:match("^/to/([^/]+)/?([%w_]*)$")
 	local key, stop = path:match("^/calls/(%x+)(.*)$")
 	local is_patient = not (headers.prefer or ""):find("respond-async", 1, true)
@@ -404,15 +404,15 @@ local function reach(self, request, device, path)
 			self.leave = nil
 			if self.state == "asked" then give_reached(self, request, heard, false) end
 		end)
-	elseif not at or not name then return plain(self, 404, "There is nothing here.")
+	elseif not at or not name then return plain(self, 404, "Not found.")
 	elseif is_change then
 		local change_key, given, wrong = headers["idempotency-key"], nil, nil
 		--: is(given, Optional(json.Json))
-		if change_key and not (change_key:find("^%x+$") and #change_key == 32) then return plain(self, 400, "This isn't a key.") end
+		if change_key and not (change_key:find("^%x+$") and #change_key == 32) then return plain(self, 400, "Invalid key.") end
 		-- A text that is all of what a function takes comes as it is.
 		if headers["content-type"] == "application/octet-stream" then given = request.body
 		elseif request.body ~= "" then given, wrong = json.read_any(request.body) end
-		if wrong then return plain(self, 400, "This isn't JSON.") end
+		if wrong then return plain(self, 400, "Invalid JSON.") end
 		leave = calls:change(change_key or hash.hex(self.handing.random(16)), http.decoded(at), name, given, is_patient, hear)
 	else leave = calls:read(http.decoded(at), name, request.query, is_patient, hear) end
 	if self.state == "asked" then self.leave = leave end
@@ -439,24 +439,24 @@ local function respond(self, request)
 	--: is(request, http.Request)
 	local handing, headers = self.handing, request.headers
 	-- Any web page can give a name of its own this machine's address, and would then count as this page (DNS rebinding).
-	if not has(handing.hosts, headers.host) then return plain(self, 421, "There is nothing of this name here.") end
+	if not has(handing.hosts, headers.host) then return plain(self, 421, "Unknown host name.") end
 	local is_own = has(handing.origins, headers.origin) and (headers.origin or ""):match("//(.*)$") == headers.host
-	if headers.origin and not is_own then return plain(self, 403, "This is only for its own page.") end
+	if headers.origin and not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
 	local device, own, path = device_of(self, request)
 	self.device = device
 	if path == "/line" then
-		if not is_own then return plain(self, 403, "This is only for its own page.") end
+		if not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
 		return open_line(self, request, device, function(id, wire) return handing.line:connect(id, wire) end)
 	end
 	if path == "/told" then
-		if not is_own then return plain(self, 403, "This is only for its own page.") end
+		if not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
 		return open_line(self, request, device, function(id, wire) return handing.telling:connect(id, wire) end)
 	end
 	if request.path == "/enter" then
-		if not is_own then return plain(self, 403, "This is only for its own page.") end
-		if request.method ~= "POST" then return plain(self, 405, "This is only for the page.") end
+		if not is_own then return plain(self, 403, "Requests from other sites aren't allowed.") end
+		if request.method ~= "POST" then return plain(self, 405, "Only POST is allowed.") end
 		local way, key = handing.devices:enter(request.body, headers["user-agent"] or "")
-		if not way or not key then return plain(self, 403, "This link was used already or is too old.") end
+		if not way or not key then return plain(self, 403, "This link has expired or was already used.") end
 		local is_secure = (headers.origin or ""):sub(1, 6) == "https:"
 		way = "/" .. way .. "/"
 		local more = { { "Content-Type", "text/plain; charset=utf-8" },
@@ -465,7 +465,7 @@ local function respond(self, request)
 		return answer(self, 200, more, way)
 	end
 	if device and (path:find("^/to/") or path:find("^/calls/")) and (request.method == "GET" or request.method == "POST" and is_own) then return reach(self, request, device, path) end
-	if request.method ~= "GET" and request.method ~= "HEAD" then return plain(self, 405, "This can only be read.") end
+	if request.method ~= "GET" and request.method ~= "HEAD" then return plain(self, 405, "Only GET and HEAD are allowed.") end
 	local without_body = request.method == "HEAD"
 	local function give(status, kind, body, keep, own)
 		--: is(status, Number)
@@ -499,7 +499,7 @@ local function respond(self, request)
 	local content = handing.content(path, id, function(asked) return handing.line:first(id, asked) end)
 	-- What gave it may have ended the device.
 	if self.state == "over" then return end
-	if not content then return plain(self, 404, "There is nothing here.") end
+	if not content then return plain(self, 404, "Not found.") end
 	give(content.status or 200, content.type, content.body, content.keep, content.headers)
 end
 
@@ -562,7 +562,7 @@ function Visitor:ready()
 		end)
 		--: is(request, Optional(http.Request))
 		if not ok then reason = problem or "nonsense" end
-		if reason then return plain(self, 400, "This isn't a request.") end
+		if reason then return plain(self, 400, "Invalid request.") end
 		local whole = request
 		if whole and missing and missing > 0 then
 			local coming = { request = whole, parts = { whole.body }, missing = missing } --: is(coming, Coming)

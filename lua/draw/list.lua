@@ -36,9 +36,11 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Fill = { kind = "fill", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, color = Number }
 --: RoundRect = { kind = "round_rect", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, r = Number, fill = Optional(Number), bw = Number, border = Optional(Number) }
 --: Stroke = { kind = "stroke", x0 = Number, y0 = Number, x1 = Number, y1 = Number, points = List(Number), t = Number, color = Number }
---: Text = { kind = "text", x0 = Number, y0 = Number, x1 = Number, y1 = Number, layout = Layout, x = Number, y = Number, color = Number, over = Optional(Over) }
+--: Text = { kind = "text", x0 = Number, y0 = Number, x1 = Number, y1 = Number, layout = Layout, x = Number, y = Number, color = Number, over = Optional(Over), halo = Optional(Halo) }
+-- What is around letters, so that they can be read over anything: wide: how far it goes, in parts of their size.
+--: Halo = { color = Number, wide = Number }
 -- size: its layout's.
---: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Drawn, x = Number, y = Number, color = Number, over = Optional(Over), colors = Optional(List(Colored)) }
+--: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.Drawn, x = Number, y = Number, color = Number, over = Optional(Over), colors = Optional(List(Colored)), halo = Optional(Halo) }
 --: Picture = { kind = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = raster.Image, x = Number, y = Number }
 --: local Affine = harfbuzz.Affine
 --: local Painter = painters.Painter
@@ -153,17 +155,25 @@ function DisplayList:stroke(points, t, color)
 		points = points, t = t, color = color })
 end
 
+-- How far a halo goes at most, in logical pixels; at a small scale one is wider than it says.
+local function beyond(halo, size)
+	--: is(halo, Optional(Halo)); is(size, Number)
+	return halo and halo.wide * size * 1.5 + 2 or 0
+end
+--: is_function(beyond, { Optional(Halo), Number }, { Number })
+
 -- A text layout (text.layout) with its top-left at (x, y). over (or nil):
 -- { color, rects = { { x, y, w, h }, ... } in the layout's coordinates, as
 -- its selection_rects gives them }: where the text is drawn in that color
--- instead, as selected text is.
-function DisplayList:text(layout, x, y, color, over)
+-- instead, as selected text is. halo (or nil): what is around the letters; not while they are turned or skewed.
+function DisplayList:text(layout, x, y, color, over, halo)
 	--: is(layout, Layout)
 	--: is(over, Optional(Over))
-	local ink = layout:ink()
+	--: is(halo, Optional(Halo))
+	local ink, more = layout:ink(), beyond(halo, layout.size)
 	if ink.x0 > ink.x1 then return end
-	add(self, { kind = "text", x0 = x + ink.x0, y0 = y + ink.y0, x1 = x + ink.x1, y1 = y + ink.y1,
-		layout = layout, x = x, y = y, color = color, over = over })
+	add(self, { kind = "text", x0 = x + ink.x0 - more, y0 = y + ink.y0 - more, x1 = x + ink.x1 + more, y1 = y + ink.y1 + more,
+		layout = layout, x = x, y = y, color = color, over = over, halo = halo })
 end
 
 -- One line of a text layout with its origin (line.x, line.top in the
@@ -171,15 +181,16 @@ end
 -- colors: stretches of it that have another color, in the order of the text,
 -- none in another. A glyph has the color of the place that its cluster begins
 -- at. What over covers is in the color of that all the same.
-function DisplayList:text_line(layout, line, x, y, color, over, colors)
+function DisplayList:text_line(layout, line, x, y, color, over, colors, halo)
 	--: is(layout, Sized)
 	--: is(line, layouts.Drawn)
 	--: is(over, Optional(Over))
 	--: is(colors, Optional(List(Colored)))
-	local ink = layouts.line_ink(line, layout.size)
+	--: is(halo, Optional(Halo))
+	local ink, more = layouts.line_ink(line, layout.size), beyond(halo, layout.size)
 	if ink.x0 > ink.x1 then return end
-	add(self, { kind = "line", x0 = x + ink.x0, y0 = y + ink.y0, x1 = x + ink.x1, y1 = y + ink.y1,
-		size = layout.size, line = line, x = x, y = y, color = color, over = over, colors = colors })
+	add(self, { kind = "line", x0 = x + ink.x0 - more, y0 = y + ink.y0 - more, x1 = x + ink.x1 + more, y1 = y + ink.y1 + more,
+		size = layout.size, line = line, x = x, y = y, color = color, over = over, colors = colors, halo = halo })
 end
 
 -- An image { px, w, h } of premultiplied pixels drawn one image pixel per
@@ -291,15 +302,16 @@ end
 --: is_function(color_at, { List(Colored), Number }, { Optional(Number) })
 
 -- The glyphs of a layout line at px pixels per em, its origin at logical
--- (x, y).
-local function draw_line(on, glyphs, line, px, x, y, scale, usual, colors)
+-- (x, y). far: nil, or how many device pixels around them are drawn instead of them.
+local function draw_line(on, glyphs, line, px, x, y, scale, usual, colors, far)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(line, layouts.Drawn)
 	--: is(usual, Number)
 	--: is(colors, Optional(List(Colored)))
-	local ink = layouts.line_ink(line, px / scale)
-	if (y + ink.y0) * scale - 1 >= on.y1 or (y + ink.y1) * scale + 1 <= on.y0 then return end
+	--: is(far, Optional(Number))
+	local ink, more = layouts.line_ink(line, px / scale), far and far * 1.5 + 2 or 0
+	if (y + ink.y0) * scale - 1 - more >= on.y1 or (y + ink.y1) * scale + 1 + more <= on.y0 then return end
 	local by = round((y + line.ascent) * scale)
 	for _, run in ipairs(line.runs) do
 		local pen, unit = run.x, px / run.face.units
@@ -307,9 +319,10 @@ local function draw_line(on, glyphs, line, px, x, y, scale, usual, colors)
 			local box, shift = layouts.glyph_ink(run.face, g.gid), g.shift
 			local at = (x + (shift and pen + shift.x or pen)) * scale
 			-- Two pixels more than the outline for the image's own margins.
-			if at + box.x0 * unit - 2 < on.x1 and at + box.x1 * unit + 2 > on.x0 then
+			if at + box.x0 * unit - 2 - more < on.x1 and at + box.x1 * unit + 2 + more > on.x0 then
 				local color = colors and color_at(colors, run.base + g.cp) or usual
 				local m, whole = glyphs.get(run.face, g.gid, px, at, color)
+				if far then m = glyphs.around(m, far) end
 				local left, top = whole + m.left, by + (shift and round(shift.y * scale) or 0) - m.top
 				if m.px then
 					on:image(m.px, m.w, m.h, left, top)
@@ -323,17 +336,19 @@ local function draw_line(on, glyphs, line, px, x, y, scale, usual, colors)
 end
 
 -- Draws one line of a layout at (x, y), or all of them.
-local function draw_lines(on, glyphs, op, x, y, scale, color, is_over)
+-- wide: nil, or a halo's width, which is drawn instead of the letters.
+local function draw_lines(on, glyphs, op, x, y, scale, color, is_over, wide)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(op, OneOf(Text, TextLine))
+	--: is(wide, Optional(Number))
 	if op.kind == "line" then
-		draw_line(on, glyphs, op.line, op.size * scale, x, y, scale, color, not is_over and op.colors or nil)
+		draw_line(on, glyphs, op.line, op.size * scale, x, y, scale, color, not is_over and op.colors or nil, wide and wide * op.size * scale)
 		return
 	end
 	local layout = op.layout
 	for _, line in ipairs(layout.lines) do
-		draw_line(on, glyphs, line, layout.size * scale, x + line.x, y + line.top, scale, color, nil)
+		draw_line(on, glyphs, line, layout.size * scale, x + line.x, y + line.top, scale, color, nil, wide and wide * layout.size * scale)
 	end
 end
 
@@ -342,7 +357,9 @@ local function draw_text(on, glyphs, op, ox, oy, scale)
 	--: is(on, Painter)
 	--: is(glyphs, Glyphs)
 	--: is(op, OneOf(Text, TextLine))
-	local over = op.over
+	local over, halo = op.over, op.halo
+	-- All halos first, as they would cover the letters beside them.
+	if halo then draw_lines(on, glyphs, op, ox, oy, scale, halo.color, true, halo.wide) end
 	draw_lines(on, glyphs, op, ox, oy, scale, op.color, false)
 	if not over then return end
 	local a, b, c, d = on.x0, on.y0, on.x1, on.y1

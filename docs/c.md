@@ -144,7 +144,7 @@ Other claims are checked before the call as well: `is_only_for(x, f, v)` (`f(x)`
 | memory | `Bytes`, `Floats` and so on |
 | struct | memory with accessors for each field: `infos:get_codepoint(i)` |
 | output parameter | another result |
-| object | a handle, with `is_open` |
+| object | a handle, with `is_open`, and `get_number` if it is a number such as a file descriptor (for paths like `/proc/self/fd/7`; no function accepts it as the handle) |
 | failure or NULL | `nil`; with `sets_errno`, the number is the second result. `Boolean` if a function only returns success or failure |
 
 - Memory is zeroed and bounds-checked, and can't be closed: it's freed when neither Lua nor C needs it. While C holds it, Lua can't write to it.

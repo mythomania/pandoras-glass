@@ -15,6 +15,7 @@ local recognizing = require("media.recognizing")
 local results = require("results")
 local seens = require("everything.seen")
 local shown = require("ui.shown")
+local solids = require("picture.solid")
 local sources = require("film.source")
 local values = require("web.values")
 local way = require("everything.way")
@@ -28,6 +29,8 @@ local way = require("everything.way")
 -- How small a window of one can be, so that it can still be had with the pointer, and how large it is at most where nobody says how large the screen is (logical pixels). INSET: which part of each
 -- side is off when somebody begins to crop, so that all edges can be had.
 local LEAST, USUAL_W, USUAL_H, INSET = 24, 1200, 800, 1 / 8
+-- How near to something in a picture a press is one on it (logical pixels).
+local NEAR = 4
 
 -- What a PNG file (PNG, third edition, 5) can have in it so that draw.png_file writes the same again; anything else would be lost.
 local KEPT = { IHDR = true, PLTE = true, tRNS = true, IDAT = true, IEND = true, sRGB = true } --: is(KEPT, Set(String))
@@ -112,6 +115,7 @@ return function(o)
 				--: is_function(step_of, { Optional(Json) }, { Optional(Json) })
 				local part, large, is_cropping = part_of(step_of(around.saved)), nil, false
 				--: is(part, pictures.Part); is(large, Optional(larges.Large)); is(is_cropping, Boolean)
+				local solid, solid_number = nil, 0 --: is(solid, Optional(solids.Solid))
 				local plane = kept:plane("picture")
 				if plane.fits == "whole" then plane:fit("all") end
 				local function is_cropped() return part.width ~= whole.width or part.height ~= whole.height end
@@ -120,7 +124,12 @@ return function(o)
 					--: is(new, pictures.Part)
 					local before = large
 					part = new
-					large = is_cropped() and larges.new(croppeds.new(picture, part), kept:timers()) or larges.new(picture, kept:timers())
+					local source = is_cropped() and croppeds.new(picture, part) or picture --: is(source, larges.Source)
+					large = larges.new(source, kept:timers())
+					local old = solid
+					if old then old:stop() end
+					solid, solid_number = nil, solid_number + 1
+					if picture.has_alpha and picture.count > 1 then solid = solids.new(source, function() noted:wrote("") end) end
 					if before then before:stop() end
 					noted:wrote("")
 				end
@@ -149,7 +158,7 @@ return function(o)
 					local before = part
 					if new.x == before.x and new.y == before.y and new.width == before.width and new.height == before.height then return end
 					show(new)
-					around.did(change_of(is_cropped() and "crop" or "show all of it", before, new))
+					around.did(change_of(is_cropped() and "crop" or "remove crop", before, new))
 				end
 				local function again(data)
 					local f = values.fields(data)
@@ -172,7 +181,7 @@ return function(o)
 						local mine = token
 						o.open({ bytes = read }, function(new)
 							-- One that is still being written can't be opened yet, and is told of again.
-							if not new then return done("It can't be read.") end
+							if not new then return done("Can't read the picture.") end
 							if mine ~= token then
 								new:close()
 								return done(nil)
@@ -201,7 +210,7 @@ return function(o)
 					around.replace(to, function(result)
 						if result.is ~= "done" then return done(results.why(result)) end
 						o.open({ bytes = to }, function(new)
-							if not new then return done("It can't be read.") end
+							if not new then return done("Can't read the picture.") end
 							local before = picture
 							picture, bytes, whole = new, to, { x = 0, y = 0, width = new.width, height = new.height }
 							look_at(new_part)
@@ -214,15 +223,15 @@ return function(o)
 				--: is_function(write, { String, pictures.Part, Function({ Optional(String) }, {}) }, {})
 				local function save()
 					cropped_png(function(png)
-						if not png then return around.say("It can't be read.") end
+						if not png then return around.say("Can't read the picture.") end
 						local old, old_part = bytes, part
 						local new_part = { x = 0, y = 0, width = part.width, height = part.height } --: is(new_part, pictures.Part)
 						-- However this window ends, what was there before can be had back.
 						around.put_in_trash(old, function(why)
-							if why then return around.say("Not saved, as the old picture can't be kept in the trash: " .. why) end
+							if why then return around.say("Not saved, because the original can't be moved to the trash: " .. why) end
 							write(png, new_part, function(trouble)
 								if trouble then return around.say("Not saved: " .. trouble) end
-								around.say("Saved. The picture as it was is in the trash.")
+								around.say("Saved. The original is in the trash.")
 								around.did({ text = "save", back = function(done) write(old, old_part, done) end, forth = function(done) write(png, new_part, done) end })
 							end)
 						end)
@@ -252,7 +261,7 @@ return function(o)
 					return is_cropping and picture.has_alpha and wanted == "nothing" and "checkerboard" or wanted
 				end
 				--: is_function(behind, {}, { String })
-				local crops = { id = "crop", says = "Pull the edges to what is to stay.", begin = function()
+				local crops = { id = "crop", says = "Drag the edges to crop", begin = function()
 					before_crop = part
 					ask_area()
 					is_cropping = true
@@ -284,6 +293,7 @@ return function(o)
 						token = token + 1
 						local last = large
 						if last then last:stop() end
+						if solid then solid:stop() end
 						picture:close()
 						done()
 					end, says = function()
@@ -315,6 +325,14 @@ return function(o)
 						-- Many have it said that they could, and are seen everywhere all the same.
 						local small = around.small(around.thing)
 						return not small or small.is_shaped ~= false
+					end, takes = function(w, h)
+						noted:read("")
+						local all = solid
+						if is_cropping or not picture.has_alpha or behind() ~= "nothing" then return nil end
+						-- Animated pictures use the union of all frames.
+						if not all then return {} end
+						local x, y, scale = plane.left, plane.top, plane:shows()
+						return { says = ("%d %s %g %g %g %g %g"):format(solid_number, tostring(all.is_known), x, y, scale, w, h), rects = function() return all:rects(x, y, scale, NEAR, w, h) end }
 					end,
 					actions = function()
 						if not is_cropped() then return {} end
@@ -323,7 +341,7 @@ return function(o)
 							context.finish()
 						end }, { id = "save_copy", needs = {}, run = function(_, context)
 							cropped_png(function(png)
-								if png then around.add(cropped_name(), png) else around.say("It can't be read.") end
+								if png then around.add(cropped_name(), png) else around.say("Can't read the picture.") end
 								context.finish()
 							end)
 						end } } --: is(out, List(invoking.Action))

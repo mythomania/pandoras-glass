@@ -131,6 +131,7 @@ SQLite was chosen for its reliability after power failures, changes without a sy
 - Use `VACUUM INTO` for copies. Copying the open file can produce a damaged copy, and opening and closing it with other functions drops SQLite's locks on Linux ([How to corrupt a database](https://www.sqlite.org/howtocorrupt.html)).
 - Several processes can open the same store, but it must be on a local disk. `change` takes the write lock before it reads.
 - `lua/things/rows.lua` gives full access to a database, and the library can open any file, so programs get neither. An unfinished `each` must be closed: an open query keeps the log from being emptied.
+- Other programs' databases (`lua/tables/sqlite_apart.lua`) are opened in a sandboxed process with `rows_open_to_read`, which can't write at all. `query_only` would still write the log back into the file.
 - Integers from 2^53 on are stored as doubles, as they are in Lua.
 
 ## Format on disk

@@ -60,7 +60,7 @@ Scripts without spaces, and words over 24 bytes, are indexed as character pairs 
 
 - The index contains nearly all indexed text. Only its user can read the file, and the log never says what is in it.
 - Deleted content is overwritten (SQLite `secure_delete`): at once if the program deletes it through `take_out`, otherwise when the index learns of it.
-- Things on encrypted or removable disks, behind a password, or on a disk with unknown properties are only indexed if the user agrees; otherwise `indexed.new` refuses. `sys.place_of` returns the properties of a folder's disk.
+- Things on encrypted or removable disks, behind a password, or on a disk with unknown properties are only indexed if the user agrees; otherwise `indexed.new` refuses. `sys.place_of` returns the properties of a folder's disk, and the user can mark a disk as staying with the computer (`sys.staying`).
 - If the user withdraws that consent, or says that a disk no longer stays with the computer, the caller must call `give_up`, which deletes the file.
 - Passwords are never indexed.
 - By default, file content is only indexed in places that the user has opened as a source (`read_text_if` in `lua/folders/finding.lua`).

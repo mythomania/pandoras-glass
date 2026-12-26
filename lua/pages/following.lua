@@ -32,7 +32,7 @@ function M.html(tools)
 	return function(content, told)
 		--: is(content, String); is(told, results.Told(Read))
 		local text, why = html.decoded(content, nil)
-		if not text then return results.later(tools, told, results.failed(why or "nobody knows how its letters are written")) end
+		if not text then return results.later(tools, told, results.failed(why or "its character encoding is unknown")) end
 		local read = { source = { is = "page", html = text }, losses = {} }
 		--: is(read, Read)
 		return results.later(tools, told, results.done(read))
@@ -60,7 +60,7 @@ local function read_at_most(file, most_bytes, told)
 	--: is(file, files.File); is(most_bytes, Number); is(told, results.Told(results.Content(String)))
 	return file.read_part({ from_byte = 0, count_bytes = most_bytes + 1 }, function(result)
 		--: is(result, results.Result(results.Content(String)))
-		if result.is == "done" then if #result.value > most_bytes then return told(results.failed("it is too large to be shown")) end else end
+		if result.is == "done" then if #result.value > most_bytes then return told(results.failed("it's too large to show")) end else end
 		told(result)
 	end)
 end
@@ -162,7 +162,7 @@ function M.beside(tools, folder, most_bytes)
 		end
 		--: is_function(never, { String }, { results.Running })
 		local address = wanted.address:gsub("[?#].*$", "")
-		if address:find("^[%w+.-]+:") or address:find("^[/\\]") then return never(wanted.address .. " isn't beside the document") end
+		if address:find("^[%w+.-]+:") or address:find("^[/\\]") then return never(wanted.address .. " isn't in the document's folder") end
 		address = address:gsub("%%(%x%x)", function(digits)
 			--: is(digits, String)
 			return string.char(tonumber(digits, 16) or 0)
@@ -171,11 +171,11 @@ function M.beside(tools, folder, most_bytes)
 		--: is(names, List(String))
 		for name in address:gmatch("[^/]+") do
 			if name ~= "." then
-				if folders.problem_of_name(name) or name:find("\\", 1, true) then return never(wanted.address .. " isn't beside the document") end
+				if folders.problem_of_name(name) or name:find("\\", 1, true) then return never(wanted.address .. " isn't in the document's folder") end
 				names[#names + 1] = name
 			end
 		end
-		if #names == 0 then return never("there is nothing at this address") end
+		if #names == 0 then return never("nothing was found at this address") end
 		local steps = results.steps()
 		local function go(place, i)
 			--: is(place, folders.Folder); is(i, Number)

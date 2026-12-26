@@ -292,13 +292,13 @@ return function(options)
 		asked = program
 		tools.wake(function()
 			if own.is_shown() or own.is_over() then return end
-			own.ended("Chromium has drawn nothing")
+			own.ended("Chromium didn't draw the page")
 			program.stop()
 		end, tools.now_ms() + PATIENCE_MS)
 
 		local function failed(reason)
 			--: is(reason, Optional(String))
-			own.ended("Chromium doesn't do what is needed: " .. (reason or ""))
+			own.ended("Chromium lacks a required feature: " .. (reason or ""))
 			program.stop()
 		end
 		program.ask("Browser.setDownloadBehavior", { behavior = "deny" }, {}, nothing)

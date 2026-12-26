@@ -1,0 +1,95 @@
+-- files.trash on Windows: the Recycle Bin.
+--
+--   trash({ at, c, memory, turns, files }) -> a Trash; at(path) -> a folder.Folder; c: c.win; turns: windows.turns'; files: files.on_disk's Files
+local folder = require("folders.folder")
+local memories = require("bind.memory")
+local moving = require("files.moving")
+local on_disk = require("files.on_disk")
+local paths = require("path")
+local results = require("results")
+local texts = require("windows.texts")
+local trashes = require("files.trash")
+local turns_of = require("windows.turns")
+local win = require("c.win")
+
+--: Options = { at = Function({ String }, { folder.Folder }), c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.Files }
+
+local function trash(o)
+	--: is(o, Options)
+	local c, files, text = o.c, o.files, texts(o.c, o.memory)
+
+	local move = moving({ at = o.at, files = files })
+	local function name_of(path) return path:match("[^/]*$") or path end
+	--: is_function(name_of, { String }, { String })
+
+	local function put_there(path, told)
+		--: is(path, String)
+		--: is(told, trashes.Put)
+		local own, code = c.win_trash(path)
+		if not own then return told(nil, text.why(code)) end
+		local trashing, now, trouble = own, nil, nil --: is(now, Optional(String)); is(trouble, Optional(Number))
+		local stop = nil --: is(stop, Optional(Function({}, {})))
+		stop = o.turns.watch(function()
+			now, trouble = text.take(function(room) return c.win_trash_result(trashing, room) end)
+			return now ~= nil or trouble ~= c.WIN_NOT_YET
+		end, function()
+			if stop then stop() end
+			c.win_trash_close(trashing)
+			told(now, not now and name_of(path) .. " can't go to the Recycle Bin: " .. text.why(trouble) or "")
+		end)
+	end
+	--: is_function(put_there, { String, trashes.Put }, {})
+
+	-- What Windows has noted of a "$R…" is in the "$I…" beside it. Microsoft doesn't say so, and what is left without the other isn't shown.
+	local function forget(path)
+		--: is(path, String)
+		local place, name = path:match("^(.*/)%$R([^/]+)$")
+		if place and name then files.remove(place .. "$I" .. name) end
+	end
+
+	return { put = function(path, seen, told)
+		folder.find_seen(o.at(paths.dirname(path)), name_of(path), seen, function(found)
+			if found.is ~= "done" then return told(nil, results.why(found)) end
+			put_there(path, function(now, why)
+				local there = now
+				if not there or not seen then return told(there, why) end
+				-- Windows takes what has the path by then, so what it took is looked at, too.
+				folder.find_seen(o.at(paths.dirname(there)), name_of(there), seen, function(after)
+					if after.is == "done" then return told(there, "") end
+					move(there, path, nil, function(trouble)
+						if not trouble then forget(there) end
+						told(nil, name_of(path) .. " was changed since" .. (trouble and ", and what is there by now went to the Recycle Bin" or ""))
+					end)
+				end)
+			end)
+		end)
+	end, put_back = function(path, to, seen, told)
+		move(path, to, seen, function(why)
+			if not why then forget(path) end
+			told(why)
+		end)
+	end, add = function(path, content, told)
+		-- Windows only takes what lies somewhere, and notes that as its place: so it's a moment beside the other.
+		local stem, ending = path:match("^(.+)(%.[^./]+)$")
+		local number, free = 1, path
+		while not files.is_free(free) do
+			number = number + 1
+			free = (stem or path) .. " " .. number .. (ending or "")
+		end
+		local ok, why = files.replace_file(free, content)
+		if not ok then return told(why or "it can't be written") end
+		put_there(free, function(there, trouble)
+			if not there then files.remove(free) end
+			told(not there and trouble or nil)
+		end)
+	end, delete = function(path, seen, told)
+		return folder.remove_at(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
+			if gone.is ~= "done" then return told(results.why(gone)) end
+			forget(path)
+			told(nil)
+		end)
+	end, is_in = function(path) return path:upper():find("/$RECYCLE.BIN/", 1, true) ~= nil end }
+end
+--: is_function(trash, { Options }, { trashes.Trash })
+
+return trash

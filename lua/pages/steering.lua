@@ -273,7 +273,7 @@ function M.view(options, told)
 		--: is(value, json.Json)
 		--: is(hear, results.Told(T))
 		--: is(read, Function({ String }, { Optional(T) }))
-		if is_over then return results.later(tools, hear, results.failed("it isn't shown any more")) end
+		if is_over then return results.later(tools, hear, results.failed("the page is no longer open")) end
 		local is_told = false
 		local function tell(result)
 			--: is(result, results.Result(T))
@@ -316,7 +316,7 @@ function M.view(options, told)
 			copy = function(hear) return telling("copy", "", hear, function(text) return text end) end,
 			select_all = function() ask("select_all", "", nothing) end,
 			read = function(hear)
-				if is_over then return results.later(tools, hear, results.failed("it isn't shown any more")) end
+				if is_over then return results.later(tools, hear, results.failed("the page is no longer open")) end
 				local is_told = false
 				local function tell(result)
 					if is_told then return end

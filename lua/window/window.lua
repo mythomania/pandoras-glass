@@ -49,9 +49,15 @@
 --   resize(w, h) -> whether it did: false while the window is maximized,
 --     fullscreen or tiled. Logical pixels.
 --   set_title(title): what it's called from now on
---   begin_move(), begin_resize(edge): the pointer, whose button was just
+--   begin_move(), begin_resize(edge, shape): the pointer, whose button was just
 --     pressed, moves the window or its edge: "n", "ne", "e", "se", "s",
---     "sw", "w" or "nw".
+--     "sw", "w" or "nw". begin_move() -> whether the system has the pointer from then on. If not, its events still come here until the button is released, and what was pressed
+--     has to stay until then. shape: how many times as wide as high it stays, for a system that doesn't ask `fit`
+--   takes(rects): only there it gets the pointer, touch and what is dropped; elsewhere what lies behind it does. Logical pixels, whole numbers; nil: everywhere. What stands beside it isn't concerned
+--   edgeless(whether): the system draws nothing around it either, no border, shadow or round corners, where it can be asked for that. It counts once the window is shown, so it's
+--     said again with each drawing
+--   keep_shape(whether): where the size is the system's to say and `fit` isn't asked, it's told to keep the window as wide for its height as it is; said again with each drawing, too
+--   own_edges: its edges can be pulled although the system draws something around it, as nothing else there can be
 --   maximize(whether): fills the room there is, or is again as it was before
 --   show_menu(x, y): what the system lets one do with any window, as its own title
 --     bar has it at the right button, which was just pressed there. It does
@@ -123,7 +129,9 @@
 --   { type = "scale", scale }: a resize follows
 --   { type = "frame" }: ready() may have become true
 --   { type = "close" }: the person asked to close the window, or the
---     connection ended, for the reason in the window's `dead`
+--     connection ended, for the reason in the window's `dead`. When the
+--     compositor restarts, the window reconnects instead: focus is lost,
+--     popups are closed, and "decoration", "scale" and "resize" follow
 --   { type = "decoration", csd }: csd, constrained or can_blur is another one
 --   { type = "focus", focused }: the window gained or lost the keyboard
 --   { type = "drag", what, given, x, y }: something is dragged over the window or
@@ -210,6 +218,6 @@ local text_input = require("window.text_input")
 --: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
 
 
---: Window = { w = Number, h = Number, scale = Number, csd = Boolean, constrained = Boolean, can_blur = Boolean, maximized = Boolean, blur = Method({ Optional(Number), Number, Number }, { Boolean }), where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), show = Method({ lists.DisplayList, List(Drawn) }, {}), room = Method({}, { Optional(Number), Optional(Number) }), own_size = Method({}, { Number, Number }), forget = Method({}, {}), ask_to_show = Method({}, { Optional(String) }), come_forward = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, {}), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
+--: Window = { w = Number, h = Number, scale = Number, csd = Boolean, own_edges = Boolean, takes = Method({ Optional(List(Rect)) }, {}), edgeless = Method({ Boolean }, {}), keep_shape = Method({ Boolean }, {}), constrained = Boolean, can_blur = Boolean, maximized = Boolean, blur = Method({ Optional(Number), Number, Number }, { Boolean }), where = Where, is_waiting = Boolean, dead = Optional(String), put = Method({ Where }, { Boolean, Optional(String) }), problem_with = Method({ Where }, { Optional(String) }), poll = Method({ Number }, { List(Event) }), ready = Method({}, { Boolean }), show = Method({ lists.DisplayList, List(Drawn) }, {}), room = Method({}, { Optional(Number), Optional(Number) }), own_size = Method({}, { Number, Number }), forget = Method({}, {}), ask_to_show = Method({}, { Optional(String) }), come_forward = Method({ String }, {}), resize = Method({ Number, Number }, { Boolean }), set_title = Method({ String }, {}), begin_move = Method({}, { Boolean }), maximize = Method({ Boolean }, {}), show_menu = Method({ Number, Number }, {}), begin_resize = Method({ String, Optional(Number) }, {}), set_cursor = Method({ String }, {}), hide_cursor = Method({}, {}), set_text_input = Method({ Optional(Field) }, {}), set_clipboard = Method({ String, Optional(String) }, {}), get_clipboard = Method({ String, Function({ Optional(String) }, {}) }, {}), offer = Method({ String, Optional(Offered) }, {}), given = Method({ String }, { Optional(Given) }), modifiers = Method({}, { Boolean, Boolean, Boolean, Boolean }), deadline = Method({}, { Optional(Number) }), drag = Method({ Offered, Optional(Icon), Optional(Popup) }, { Boolean }), open_popup = Method({ popups.Place }, { Optional(Popup), Optional(String) }), close = Method({}, {}) }
 
 return {}

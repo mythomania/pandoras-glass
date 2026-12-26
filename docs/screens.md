@@ -858,7 +858,7 @@ What is typed lives in our process, with its undo and its saving. No key waits f
 | a frame isn't finished within a second | a pause of a second, then the same | the process is ended |
 | all of the card hangs | everything stands still, other programs too, until the kernel has reset it | our process goes on and saves. A program can't do more |
 | the card is unplugged, or the driver was updated | as with a crash | drivers are looked for again |
-| **the compositor ends or is restarted** | the windows go, and come back with it | today, our windows are closed then. Instead they stay, with all that is in them, wait for the compositor, and get new surfaces, as when one is pinned. Qt does this too, since [6.6](https://planet.kde.org/david-edmundson-2023-09-11-qtwayland-6-6-brings-robustness-through-compositor-handoffs) [R]. They're only in their old places if the compositor remembers them (`xdg_session_manager_v1`) |
+| **the compositor ends or is restarted** | the windows go, and come back with it | our process keeps running, reconnects, and opens its windows again with the same contents (`lua/wayland/lasting.lua`). Popups are closed. Qt does this too, since [6.6](https://planet.kde.org/david-edmundson-2023-09-11-qtwayland-6-6-brings-robustness-through-compositor-handoffs) [R]. They're only in their old places if the compositor remembers them (`xdg_session_manager_v1`) |
 | a mistake in our shader or records | something wrong in the picture | reading beyond a buffer does no harm with `robustBufferAccess` |
 
 **What stays possible:** any program that uses the card can make the whole desktop stop, through a mistake in the driver. To make that less likely, no loop in a shader is without a fixed end, and large work goes in pieces.
@@ -899,7 +899,7 @@ A page of text of 720x640 that turns and zooms, with a driver that calculates on
 |---|---|---|
 | our process, for each frame | 24.9 ms | 0.5 ms |
 | from frame to frame | 26 ms | 16.4 ms |
-| the first frame at rest | 25 ms | 50 to 100 ms |
+| the first frame at rest | 25 ms | 0.3 ms, then about 40 steps of mostly 1 to 4 ms until the sharp picture replaces the one shown while moving |
 
 A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the processor and 0.4 with the card's painter.
 
@@ -911,16 +911,28 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 | `lua/linux/card.lua` | our side of the card's process: starts it, sends orders, notices when it's gone |
 | `lua/gpu/start.lua` | that process |
 | `lua/wayland/buffers.lua` | who draws a window's picture, and hands it to the compositor |
+| `lua/wayland/dmabuf.lua` | passes buffers that lie on the card to the compositor (`zwp_linux_dmabuf_v1`) |
+| `lua/wayland/lasting.lua` | reconnects a window after a compositor restart |
 | `lua/gpu/interface.lua` | what a record consists of. The shaders get it from there, and `lua/gpu/spirv.lua` compares the compiled ones with it |
 | `lua/gpu/orders.lua` | what our process tells that of the card, as bytes |
 | `lua/gpu/card.lua` | calls Vulkan |
 
+**Turning it on:** `DRAWS_ON=card` in the environment of any program here, or `DRAWS_ON=software` for a software Vulkan driver. Without it, the processor draws.
+
+**Passing the picture to the compositor:** the finished picture stays on the card. The compositor's buffers are dma-bufs, and only the rectangles that changed are copied into them. If the compositor uses another card, or doesn't accept the buffer, the picture is read back and goes through shared memory. [T] with weston and a software driver.
+
+**After a compositor restart** a window tries to reconnect every 250 ms for 10 s, then closes. It doesn't reconnect after a protocol error, or if the compositor ends again within 5 s of a reconnect. What was copied in the window is lost. [T] with sway and weston, killed and started again.
+
+**Not tested yet:**
+
+- any real graphics card, and with that tiled buffers (format modifiers other than linear) and version 4 of `zwp_linux_dmabuf_v1`, which names the compositor's card
+- restarting Hyprland. A new Hyprland has another instance signature, and what we ask of it over its own socket still goes to the old one
+- a compositor that keeps its socket open during the restart, as KWin does: connecting works at once, but the program waits for the answer until the compositor is up
+
 Simpler than designed above, for now:
 
-- **The finished picture is read back** and given to the compositor through shared memory, as the processor's is. Handing it over as it lies on the card (`zwp_linux_dmabuf_v1`) can be tried without a real card: weston takes it with a driver in software. [T] sway without a screen draws with the processor here.
 - Only what is in a `movable` is written down once. All else is so anew for each frame, as far as it changed. Of two movables in each other only the outer one stays, and one with a `blend` doesn't.
 - A group with round corners is drawn on a picture of its own.
-- Windows are closed when the compositor ends.
 - Letters on another quarter of a pixel are made by the processor and not found by the card.
 
 ### Windows and macOS

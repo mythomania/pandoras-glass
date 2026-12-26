@@ -1,26 +1,30 @@
 -- picture.looks by freedesktop.org's Thumbnail Managing Standard, 0.9.0 (specifications.freedesktop.org/thumbnail/latest), which GNOME's and KDE's file managers follow. So
 -- each has what the others made. Where file managers have something else, it takes a folder of our own.
 --
---   thumbnails.new({ files, may_keep, memory, tools, unix_time, root, own, name, most_bytes, log }) -> a Looks
---     may_keep(path, root): whether something of the file there may stay behind in root, which needn't be there yet
+--   thumbnails.new({ files, memory, tools, unix_time, place_of, staying, root, own, name, most_bytes, log }) -> a Looks
 --     root: $XDG_CACHE_HOME/thumbnails; with any other folder it's only ours. own: a folder that only this program has, for the list of what it made. name: what this program is called there.
+--     place_of: finding.indexed's PlaceOf. Nothing is left behind of what is encrypted, can be taken away, or of which nobody knows that. staying: which disks stay, as the person says (files.staying)
 --     most_bytes(): of what this program made, above which goes what nobody has looked at for the longest
 --
 -- The files are small, so they're read and written at once.
+local changes = require("things.changes")
 local hash = require("web.hash")
+local indexed = require("finding.indexed")
 local inflates = require("inflate")
 local looks = require("picture.looks")
 local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
+local pictures = require("picture.picture")
 local png_file = require("draw.png_file")
 local raster = require("draw.raster")
 local results = require("results")
+local staying = require("files.staying")
 
 local M = {}
 
---: Options = { files = on_disk.Files, may_keep = Function({ String, String }, { Boolean }), memory = memories.Memory, tools = results.Tools, unix_time = Function({}, { Number }), root = String, own = String, name = String, most_bytes = Function({}, { Number }), log = Function({ String }, {}) }
--- seen_at: when it was last looked at (Unix seconds), as noted once a day.
---: Own = { bytes = Number, seen_at = Number }
+--: Options = { files = on_disk.Files, memory = memories.Memory, tools = results.Tools, unix_time = Function({}, { Number }), place_of = indexed.PlaceOf, staying = staying.Staying, root = String, own = String, name = String, most_bytes = Function({}, { Number }), log = Function({ String }, {}) }
+-- seen_at: when it was last looked at (Unix seconds), as noted once a day. disk: what it goes with, once the person takes back that this disk stays, or "-".
+--: Own = { bytes = Number, seen_at = Number, disk = String }
 
 local SIZES = { { name = "normal", side = 128 }, { name = "large", side = 256 }, { name = "x-large", side = 512 }, { name = "xx-large", side = 1024 } }
 -- One is enough with so much of what is asked for.
@@ -35,6 +39,8 @@ local MOST_TEXT, MOST_BEFORE = 16384, 65536
 local LEFT = 0.9
 -- In seconds.
 local A_DAY = 86400
+-- What a program adds of its own begins with X- (the standard, 5.2): width, height, how many pictures, and whether it has alpha.
+local OF_PICTURE = "X-Picture::Known"
 
 local function four(bytes, at)
 	--: is(bytes, String)
@@ -93,16 +99,16 @@ function M.new(o)
 	local function line(name, own)
 		--: is(name, String)
 		--: is(own, Own)
-		return ("%s %d %d\n"):format(name, own.bytes, own.seen_at)
+		return ("%s %d %d %s\n"):format(name, own.bytes, own.seen_at, own.disk)
 	end
 	local function all()
 		local there = owned
 		if there then return there end
 		local out, lines = {}, {}
 		--: is(out, Map(String, Own)); is(lines, List(String))
-		for name, bytes, seen_at in (files.read_file(o.own .. "/made") or ""):gmatch("(%S+) (%d+) (%d+)\n") do
+		for name, bytes, seen_at, disk in (files.read_file(o.own .. "/made") or ""):gmatch("(%S+) (%d+) (%d+) (%S+)\n") do
 			local count, when = tonumber(bytes), tonumber(seen_at)
-			if name and count and when then out[name] = count > 0 and { bytes = count, seen_at = when } or nil end
+			if name and count and when and disk then out[name] = count > 0 and { bytes = count, seen_at = when, disk = disk } or nil end
 		end
 		for name, own in pairs(out) do
 			total = total + own.bytes
@@ -130,7 +136,7 @@ function M.new(o)
 		local known = all()
 		local before = known[name]
 		known[name], total = own, total - (before and before.bytes or 0) + (own and own.bytes or 0)
-		if list then list:write(o.memory.view(line(name, own or { bytes = 0, seen_at = 0 }))) end
+		if list then list:write(o.memory.view(line(name, own or { bytes = 0, seen_at = 0, disk = "-" }))) end
 	end
 	-- Another program may have put its own there since.
 	local function is_ours(name)
@@ -139,6 +145,11 @@ function M.new(o)
 		local begins = file and file:read(MOST_BEFORE)
 		if file then file:close() end
 		return begins ~= nil and texts_of(begins).Software == o.name
+	end
+	local function remove(name)
+		--: is(name, String)
+		if is_ours(name) then files.remove(root .. "/" .. name) end
+		note(name, nil)
 	end
 	local function make_room(made)
 		--: is(made, String)
@@ -152,20 +163,50 @@ function M.new(o)
 		end)
 		for _, name in ipairs(names) do
 			if total <= most * LEFT then return end
-			if name ~= made then
-				if is_ours(name) then files.remove(root .. "/" .. name) end
-				note(name, nil)
-			end
+			if name ~= made then remove(name) end
 		end
+	end
+
+	-- Where nothing may be left behind ------------------------------------------------------------
+
+	-- Nil if nothing may be. Else the disk that it's from, if the person's word about that disk may be why, or "-".
+	local function kept_from(path)
+		--: is(path, String)
+		local directory = root
+		while directory ~= "" and not files.kind(directory) do directory = directory:match("^(.*)/") or "" end
+		local place = o.place_of(path, directory == "" and "/" or directory, o.staying)
+		if place.is_encrypted ~= false or place.is_removable ~= false or place.needs_password ~= false then return nil end
+		local disk = place.disk
+		return disk and o.staying.has(disk) and disk or "-"
+	end
+	--: is_function(kept_from, { String }, { Optional(String) })
+
+	-- A person has taken back that a disk stays: at once, or before this program ended.
+	local reader = nil --: is(reader, Optional(changes.Reader))
+	local function look_at_disks()
+		local stays = {} --: is(stays, Map(String, Boolean))
+		local now = reader or changes.reader(function() look_at_disks() end)
+		reader = now
+		changes.reading(now, function()
+			for _, one in ipairs(o.staying.list()) do stays[one.disk] = true end
+			return true
+		end)
+		local names = {} --: is(names, List(String))
+		for name, own in pairs(all()) do if own.disk ~= "-" and not stays[own.disk] then names[#names + 1] = name end end
+		for _, name in ipairs(names) do remove(name) end
 	end
 
 	-- The looks -----------------------------------------------------------------------------------
 
 	local count = 0
-	local function put(folder, name, bytes)
+	local function put(folder, name, bytes, path)
 		--: is(folder, String)
 		--: is(name, String)
 		--: is(bytes, String)
+		--: is(path, String)
+		-- Asked again, as making it took a while.
+		local disk = kept_from(path)
+		if not disk then return end
 		count = count + 1
 		-- Each of them, as the standard asks for: what make_private makes on the way there others can look into.
 		local ok, why = files.make_private(root)
@@ -184,7 +225,7 @@ function M.new(o)
 			if not ok then files.remove(new) end
 		end
 		if not file or not ok then return o.log("cannot keep a small look: " .. tostring(why)) end
-		note(folder .. "/" .. name, { bytes = #bytes, seen_at = o.unix_time() })
+		note(folder .. "/" .. name, { bytes = #bytes, seen_at = o.unix_time(), disk = disk })
 		make_room(folder .. "/" .. name)
 	end
 
@@ -200,9 +241,10 @@ function M.new(o)
 		local folder, own_side = size and size.name or "xx-large", size and size.side or 1024
 		local status = files.stat(path)
 		-- The standard: of what is in these folders, none are made.
-		if not status or path:sub(1, #root + 1) == root .. "/" or path:sub(1, 1) ~= "/" then return told({ bytes = nil, has_failed = false, side = own_side, keep = nil }) end
+		if not status or path:sub(1, #root + 1) == root .. "/" or path:sub(1, 1) ~= "/" then return told({ bytes = nil, known = nil, has_failed = false, side = own_side, keep = nil }) end
 		local address, changed_at, bytes_count = M.address(path), ("%d"):format(status.mtime), ("%d"):format(status.size)
 		local name = hash.hex(hash.md5(address)) .. ".png"
+		local known_of = nil --: is(known_of, Optional(pictures.Known))
 		local function at(where)
 			--: is(where, String)
 			local bytes = files.read_file(root .. "/" .. where .. "/" .. name)
@@ -211,26 +253,32 @@ function M.new(o)
 			if says["Thumb::URI"] ~= address or says["Thumb::MTime"] ~= changed_at or (says["Thumb::Size"] or bytes_count) ~= bytes_count then return nil end
 			if says.Software == o.name then
 				local known = all()[where .. "/" .. name]
-				if not known or o.unix_time() - known.seen_at >= A_DAY then note(where .. "/" .. name, { bytes = #bytes, seen_at = o.unix_time() }) end
+				if not known or o.unix_time() - known.seen_at >= A_DAY then note(where .. "/" .. name, { bytes = #bytes, seen_at = o.unix_time(), disk = known and known.disk or kept_from(path) or "-" }) end
 			end
+			local w, h, count, alpha = (says[OF_PICTURE] or ""):match("^(%d+) (%d+) (%d+) ([01])$")
+			local width, height, pictures_count = tonumber(w), tonumber(h), tonumber(count)
+			known_of = nil
+			if width and height and pictures_count and width > 0 and height > 0 and pictures_count > 0 then known_of = { width = width, height = height, count = pictures_count, has_alpha = alpha == "1" } end
 			return bytes
 		end
 		--: is_function(at, { String }, { Optional(String) })
 		local bytes = nil --: is(bytes, Optional(String))
 		for _, one in ipairs(SIZES) do if one.side >= side * SHARE then bytes = bytes or at(one.name) end end
-		if not bytes and at(failed_in) then return told({ bytes = nil, has_failed = true, side = own_side, keep = nil }) end
-		if not o.may_keep(path, root) then return told({ bytes = bytes, has_failed = false, side = own_side, keep = nil }) end
+		if not bytes and at(failed_in) then return told({ bytes = nil, known = nil, has_failed = true, side = own_side, keep = nil }) end
+		if not kept_from(path) then return told({ bytes = bytes, known = known_of, has_failed = false, side = own_side, keep = nil }) end
 		local texts = { "Software\0" .. o.name, "Thumb::URI\0" .. address, "Thumb::MTime\0" .. changed_at, "Thumb::Size\0" .. bytes_count } --: is(texts, List(String))
-		local function keep(image, kept)
+		local function keep(image, known, kept)
 			--: is(image, Optional(raster.Image))
+			--: is(known, Optional(pictures.Known))
 			--: is(kept, Function({ Optional(String) }, {}))
 			if not image then
 				local pixels = o.memory.UInt32s(1)
 				pixels:set(0, 0)
 				local nothing = { px = pixels, w = 1, h = 1 } --: is(nothing, raster.Image)
-				put(failed_in, name, write(nothing, nil, texts))
+				put(failed_in, name, write(nothing, nil, texts), path)
 				return kept(nil)
 			end
+			if known then texts[#texts + 1] = ("%s\0%d %d %d %d"):format(OF_PICTURE, known.width, known.height, known.count, known.has_alpha and 1 or 0) end
 			local bytes_of = ""
 			local go_on = in_pieces(function(pause) bytes_of = write(image, pause, texts) end)
 			local function some()
@@ -238,14 +286,14 @@ function M.new(o)
 				while not go_on() do
 					if o.tools.now_ms() >= until_ then return o.tools.wake(some, 0) end
 				end
-				put(folder, name, bytes_of)
+				put(folder, name, bytes_of, path)
 				kept(bytes_of)
 			end
 			some()
 		end
 		--: is(keep, looks.Keep)
 		-- With bytes as well, as they may be damaged.
-		told({ bytes = bytes, has_failed = false, side = own_side, keep = keep })
+		told({ bytes = bytes, known = known_of, has_failed = false, side = own_side, keep = keep })
 	end
 
 	local function forget(path)
@@ -259,6 +307,7 @@ function M.new(o)
 			if all()[own] then note(own, nil) end
 		end
 	end
+	look_at_disks()
 	return { find = find, forget = forget }
 end
 --: is_function(M.new, { Options }, { looks.Looks })
