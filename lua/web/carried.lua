@@ -109,13 +109,15 @@ end
 --: is_function(M.optional, { Carried(T) }, { Carried(Optional(T)) })
 
 M.loss = { write = function(value)
-	local content = value.content
-	return '{"what":' .. json.any_text(value.what) .. ',"why":' .. json.any_text(value.why) .. (content and ',"content":' .. write_content(content) or "") .. "}"
+	local content, since = value.content, value.since_unix_seconds
+	return '{"what":' .. json.any_text(value.what) .. ',"why":' .. json.any_text(value.why) .. (content and ',"content":' .. write_content(content) or "") .. (since and (',"since_unix_seconds":%.0f'):format(since) or "") .. "}"
 end, read = function(value)
 	local f = values.fields(value)
 	local content = nil --: is(content, Optional(String))
 	if not values.is_nil(f.content) then content = values.text(f.content) end
-	return { what = values.text(f.what), content = content, why = values.text(f.why) }
+	local since = nil --: is(since, Optional(Number))
+	if not values.is_nil(f.since_unix_seconds) then since = values.number(f.since_unix_seconds) end
+	return { what = values.text(f.what), content = content, why = values.text(f.why), since_unix_seconds = since }
 end, key = no_key, version = "" } --: is(M.loss, Carried(results.Loss))
 
 function M.list(kind, side)

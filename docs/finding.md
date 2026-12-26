@@ -82,6 +82,9 @@ feeds, accounts and sessions give one. Whoever has a thing gets no more by it th
 **Before it's filled,** `find` tells what is filed that fits, and in the losses one line for each source: how many things weren't looked at yet, or that nobody knows how many. The same goes for texts that aren't read yet, as names and other small things are filed first, then the
 texts. It goes on after a new start where it was. It works in pieces and in another process, as our store's helper does, so nothing waits for it.
 
+**What may be missing** has a time. Where nothing says what changes, such as a feed, an account or a folder on a server, the source is only asked every 15 minutes, a calendar more often. So each search there has a loss with `since_unix_seconds`: what is new or was changed since then may not be found. It's the same
+after a start until everything was compared, and while a server is away. `look_again` is what "Reload" does: it asks at once.
+
 **Is it the one of our store?** Parts of it: `c.rows`, the folding, the pairs, the helper, and a list of what isn't filed yet. Not the rest:
 - `lua/things/kept.lua` keeps who said what and how it was before. For things of others that would be a second past.
 - It has no values by name, only the order of a kind by a field that a list was sorted by.
@@ -129,6 +132,7 @@ more, not measured. So beside photos and films it's nothing, beside a notebook a
 it's in the cache directory and in no backup.
 
 **Private:** whoever has the file can read nearly all of the texts, as the words are in it in their order. So only its user may read it, it's as private as the things themselves, and a log says nothing of what is in it. What is deleted is overwritten in it (`secure_delete` of SQLite, and that of its index of words),
-but only once the index hears of it. What is on an encrypted or removable disk, or needs a password, isn't filed elsewhere unless the user wants it. Passwords are never filed.
+at once when the program itself deletes something (`take_out`), else once the index hears of it. What is on an encrypted or removable disk, or needs a password, isn't filed elsewhere unless the user wants it: without having been told that they do,
+`indexed.new` gives no index for such a place, nor for one of which nobody knows. `sys.place_of` says what a folder is on. If a whole disk is encrypted and the index is on it as well, nothing leaves it. Passwords are never filed.
 
 **Up to the user:** which places are filed with the texts of their files. Until they say, only those that they have opened as a source (`read_text_if` in `lua/folders/finding.lua`).

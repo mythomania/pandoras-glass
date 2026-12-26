@@ -7,7 +7,7 @@
 --     file:put(list): each a Thing. properties: nil: it's there, but nothing that anybody could find here. unread: the names of its texts that aren't read yet
 --     file:keep(keys), file:keep_below(starts): they are still there; keep_below: all whose key begins so
 --     file:take_out(keys, is_tree): is_tree: and what is in them: whose key goes on with "/"
---     file:end_pass(token, is_all): is_all: what was neither put nor kept is taken out
+--     file:end_pass(token, is_all, looked_at): looked_at: when it began (unix seconds). is_all: what was neither put nor kept is taken out
 --     file:unread() -> for each name how many texts aren't read yet, and how many couldn't be. file:list_unread(count) -> keys of things with unread texts
 --     file:give_up(key): its unread texts can't be read
 --     file:search(conditions) -> a Search: go_on(count, ms) -> { { key, stamp } }, and whether that was all. In no order that means something
@@ -528,8 +528,8 @@ function File:take_out(keys, is_tree)
 end
 --: is_function(File.take_out, { File, List(String), Boolean }, {})
 
-function File:end_pass(token, is_all)
-	--: is(token, String); is(is_all, Boolean)
+function File:end_pass(token, is_all, looked_at)
+	--: is(token, String); is(is_all, Boolean); is(looked_at, Number)
 	if is_all then
 		local after, own = 0, self:query("not_there")
 		while true do
@@ -544,10 +544,11 @@ function File:end_pass(token, is_all)
 	self:change(function()
 		self:query("say"):run({ "token", rows.bytes(token) })
 		self:query("say"):run({ "is whole", rows.bytes("yes") })
+		self:query("say"):run({ "looked at", rows.bytes(("%.0f"):format(looked_at)) })
 	end)
 	self:query("clear_there"):run({})
 end
---: is_function(File.end_pass, { File, String, Boolean }, {})
+--: is_function(File.end_pass, { File, String, Boolean, Number }, {})
 
 function File:unread()
 	local all, own = {}, self:query("count_unread")

@@ -4,8 +4,9 @@
 --     wait(ms) -> the questions since, each a packed list (finding.telling), or nil once nobody is there; ms: at most so long, -1 for any time. say(text): the answer; one for each question, in their order
 --     remove(path): of a file that can't be read
 --   filing.file(ask, path) -> a Filed: the file with this path, as the program sees it: the functions of finding.filed's File, each with a Told
+--     take_out: at once, before what else waits, and what was in it is overwritten. delete(told): the whole file
 --     ask(question, is_urgent, told): is_urgent: somebody waits for it. The process may be another one by now, so whatever it had open can be gone: then it's "not now"
---     search(conditions, told): is_whole: whether all things were ever gone through. go_on: nil after the last
+--     search(conditions, told): looked_at_unix_seconds: when all things were gone through last, nil if they never were. go_on: nil after the last
 local c_rows = require("c.rows")
 local filed = require("finding.filed")
 local memories = require("bind.memory")
@@ -19,12 +20,12 @@ local M = {}
 --: Options = { library = c_rows.Library, memory = memories.Memory, now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(List(String)) }), say = Function({ String }, {}), remove = Function({ String }, {}) }
 --: Ask = Function({ List(String), Boolean, results.Told(List(String)) }, { Running })
 --: Begun = { token = String, is_whole = Boolean }
---: Answer = { found = List(filed.Found), is_whole = Boolean, unread = List(filed.Unread), go_on = Optional(Function({ results.Told(Answer) }, { Running })) }
+--: Answer = { found = List(filed.Found), looked_at_unix_seconds = Optional(Number), unread = List(filed.Unread), go_on = Optional(Function({ results.Told(Answer) }, { Running })) }
 --: local Nothing = results.Nothing
 --: Filed = { begin_pass = Function({ results.Told(Begun) }, { Running }), stamps = Function({ List(String), results.Told(List(String)) }, { Running }), put = Function({ List(filed.Thing), results.Told(Nothing) }, { Running }),
 --:     keep = Function({ List(String), results.Told(Nothing) }, { Running }), keep_below = Function({ List(String), results.Told(Nothing) }, { Running }), take_out = Function({ List(String), Boolean, results.Told(Nothing) }, { Running }),
---:     end_pass = Function({ String, Boolean, results.Told(Nothing) }, { Running }), list_unread = Function({ Number, results.Told(List(String)) }, { Running }), give_up = Function({ String, results.Told(Nothing) }, { Running }),
---:     search = Function({ List(property.Condition), results.Told(Answer) }, { Running }), close = Function({}, {}) }
+--:     end_pass = Function({ String, Boolean, Number, results.Told(Nothing) }, { Running }), list_unread = Function({ Number, results.Told(List(String)) }, { Running }), give_up = Function({ String, results.Told(Nothing) }, { Running }),
+--:     search = Function({ List(property.Condition), results.Told(Answer) }, { Running }), close = Function({}, {}), delete = Function({ results.Told(Nothing) }, { Running }) }
 
 -- So much of an answer is told at once: as many things, and after so long whatever there is by then.
 local COUNT, MS = 16, 30
@@ -57,8 +58,7 @@ function M.serve(options)
 		local own = searches[id]
 		if not own then error(AGAIN, 0) end
 		local found, is_end = own.go_on(COUNT, MS)
-		local _, is_whole = file:said("token"), file:said("is whole") ~= ""
-		out[#out + 1], out[#out + 2] = is_end and "yes" or "no", is_whole and "yes" or "no"
+		out[#out + 1], out[#out + 2] = is_end and "yes" or "no", file:said("looked at")
 		if is_end then searches[id] = nil end
 		local unread = is_end and file:unread() or {}
 		out[#out + 1] = tostring(#unread)
@@ -70,10 +70,11 @@ function M.serve(options)
 		--: is(question, List(String))
 		local out, rest, path, what = { "done" }, {}, question[1] or "", question[2]
 		--: is(rest, List(String))
-		if what == "close" then
+		if what == "close" or what == "delete" then
 			local own = files[path]
 			files[path], dirty[path] = nil, nil
 			if own then own:close() end
+			if what == "delete" then options.remove(path) end
 			return out
 		end
 		local file = open(path)
@@ -116,8 +117,11 @@ function M.serve(options)
 		else
 			dirty[path] = true
 			local first = table.remove(rest, 1) or ""
-			if what == "take out" then file:take_out(rest, first == "tree")
-			elseif what == "end" then file:end_pass(first, rest[1] == "all")
+			if what == "take out" then
+				file:take_out(rest, first == "tree")
+				-- What was deleted isn't to be read here any more, and the log still has it.
+				file:tidy()
+			elseif what == "end" then file:end_pass(first, rest[1] == "all", tonumber(rest[2]) or 0)
 			elseif what == "give up" then file:give_up(first)
 			else error("an unknown question", 0) end
 		end
@@ -187,7 +191,7 @@ function M.file(ask, path)
 			--: is(answer, results.Result(List(String)))
 			if answer.is ~= "done" then return told(answer) end
 			local taker = telling.taker(answer.value, 2)
-			local is_end, is_whole, unread, found = taker.text() == "yes", taker.text() == "yes", {}, {}
+			local is_end, looked_at, unread, found = taker.text() == "yes", tonumber(taker.text()), {}, {}
 			--: is(unread, List(filed.Unread)); is(found, List(filed.Found))
 			local count = taker.number()
 			for i = 1, count do
@@ -196,7 +200,7 @@ function M.file(ask, path)
 				unread[i] = { name = name, count = still, count_failed = taker.number() }
 			end
 			for i = 2 + 3 + count * 3, #answer.value, 2 do found[#found + 1] = { key = answer.value[i] or "", stamp = answer.value[i + 1] or "" } end
-			local own = { found = found, is_whole = is_whole, unread = unread, go_on = nil } --: is(own, Answer)
+			local own = { found = found, looked_at_unix_seconds = looked_at, unread = unread, go_on = nil } --: is(own, Answer)
 			if not is_end then own.go_on = function(told_more) return send("go on", { id }, true, hear(id, told_more)) end end
 			told(results.done(own))
 		end
@@ -223,8 +227,8 @@ function M.file(ask, path)
 		take_out = function(keys, is_tree, told)
 			local rest = { is_tree and "tree" or "" }
 			for i, key in ipairs(keys) do rest[i + 1] = key end
-			return nothing("take out", rest, told)
-		end, end_pass = function(token, is_all, told) return nothing("end", { token, is_all and "all" or "" }, told) end,
+			return send("take out", rest, true, function(answer) if answer.is == "done" then told(results.nothing) else told(answer) end end)
+		end, end_pass = function(token, is_all, looked_at, told) return nothing("end", { token, is_all and "all" or "", ("%.0f"):format(looked_at) }, told) end,
 		list_unread = function(count, told) return send("unread", { tostring(count) }, false, list(told)) end, give_up = function(key, told) return nothing("give up", { key }, told) end,
 		search = function(conditions, told)
 			count_searches = count_searches + 1
@@ -232,7 +236,7 @@ function M.file(ask, path)
 			local rest = { id }
 			telling.put_conditions(rest, conditions)
 			return send("search", rest, true, hear(id, told))
-		end, close = function() send("close", {}, false, function() end) end }
+		end, close = function() send("close", {}, false, function() end) end, delete = function(told) return nothing("delete", {}, told) end }
 end
 --: is_function(M.file, { Ask, String }, { Filed })
 
