@@ -21,9 +21,12 @@
 --     show that transformed. what: identifies the group; equal for equal contents.
 --     now: from the group's coordinates to device pixels; rest: its place, or
 --     nil while it's moving; x0 to y1: its bounds, in its own coordinates
+--   on:bent(bend, is_coarse, contents): draws a distorted group (draw.bend) within the clip. contents(painter, level) draws one of the bend's levels, whose first pixel is 0, 0 there. is_coarse: one result for two by two pixels is enough
+--   on.is_slow: whether distorting many pixels takes too long for each frame
 --   on.is_going_on, on.is_bending: whether the current content is inside a movable
 --     for which this is true (draw.movable)
 --   on.cover: creates sources (draw.cover)
+local bends = require("draw.bend")
 local covers = require("draw.cover")
 local memory = require("bind.memory")
 local harfbuzz = require("text.harfbuzz")
@@ -40,7 +43,7 @@ local paints = require("draw.paint")
 --: What = { is = "what" }
 --: Contents = Function({ Painter, Place }, {})
 --: As = { source = Optional(covers.Source), solid = Number, blend = String, alone = Boolean, open = Boolean, depth = Number }
---: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, w = Number, cover = covers.Cover, is_going_on = Boolean, is_bending = Boolean,
+--: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, w = Number, cover = covers.Cover, is_slow = Boolean, is_going_on = Boolean, is_bending = Boolean,
 --:     clip = Method({ Number, Number, Number, Number }, {}),
 --:     fill = Method({ Number, Number, Number, Number, Number }, {}),
 --:     round_rect = Method({ Number, Number, Number, Number, Number, Optional(Number), Number, Optional(Number) }, {}),
@@ -50,6 +53,7 @@ local paints = require("draw.paint")
 --:     color = Method({ covers.Source, Number }, {}),
 --:     paint = Method({ covers.Source, paints.Paint, Affine }, {}),
 --:     whole = Method({ As, Function({ Painter }, {}) }, {}),
+--:     bent = Method({ bends.Bend, Boolean, Function({ Painter, bends.Level }, {}) }, {}),
 --:     moving = Method({ movables.Movable, What, Affine, Optional(Place), Number, Number, Number, Number, Contents }, {}) }
 
 return {}

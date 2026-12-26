@@ -8,6 +8,7 @@
 -- All that a look can say (docs/screens.md, "What the window draws today") comes from
 -- two of its operations: a shape filled with a paint, and a group, another list that
 -- is turned, cut, let through or blended as a whole.
+local bends = require("draw.bend")
 local blends = require("draw.blend")
 local boxes = require("draw.boxes")
 local fonts = require("text.fonts")
@@ -48,8 +49,11 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: Shape = { kind = "shape", x0 = Number, y0 = Number, x1 = Number, y1 = Number, shape = shapes.Shape, paint = Paint }
 -- map: nil: identity. movable: x0 and so on are then the bounds that it can't leave.
 --: Group = { kind = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, own = Contents, blends = Boolean, is_open = Boolean, x = Number, y = Number, map = Optional(Affine), movable = Optional(movables.Movable), solid = Number, blend = String, cut = Optional(shapes.Shape), what = painters.What }
---: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group)
---: extends(Fill, boxes.Box); extends(RoundRect, boxes.Box); extends(Stroke, boxes.Box); extends(Text, boxes.Box); extends(TextLine, boxes.Box); extends(Picture, boxes.Box); extends(Shape, boxes.Box); extends(Group, boxes.Box)
+-- at: as draw.bend has it, in logical pixels
+--: At = Function({ Number, Number }, { Number, Number })
+--: Bent = { kind = "bent", x0 = Number, y0 = Number, x1 = Number, y1 = Number, own = Contents, at = At, is_moving = Boolean }
+--: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group, Bent)
+--: extends(Fill, boxes.Box); extends(RoundRect, boxes.Box); extends(Stroke, boxes.Box); extends(Text, boxes.Box); extends(TextLine, boxes.Box); extends(Picture, boxes.Box); extends(Shape, boxes.Box); extends(Group, boxes.Box); extends(Bent, boxes.Box)
 -- The content of a list, shared by all lists that contain it. is_closed: nothing can be added. what: identity for painters that cache its rendering. tree: over the operations, once there
 -- are many.
 --: Contents = { ops = List(Op), x0 = Number, y0 = Number, x1 = Number, y1 = Number, is_closed = Boolean, what = painters.What, tree = Optional(boxes.Tree) }
@@ -65,6 +69,8 @@ local pictures = weak_map()
 
 -- Bounds for unlimited content, larger than any screen.
 local FAR = 1e7
+-- From so many device pixels on, a distorted group that is moving is drawn at half resolution by painters that are slow at it.
+local LARGE = 400 * 400
 -- The number of operations from which a list gets a tree.
 local MANY = 48
 
@@ -261,6 +267,13 @@ function DisplayList:group(list, as)
 	if blend ~= "normal" or is_open and list.blends then self.blends = true end
 	add(self, { kind = "group", x0 = x0 + x, y0 = y0 + y, x1 = x1 + x, y1 = y1 + y, own = close(list), blends = list.blends, is_open = is_open, x = x, y = y, map = map,
 		movable = movable, solid = solid, blend = blend, cut = cut, what = (cut or solid < 1) and { is = "what" } or list.contents.what })
+end
+
+-- Draws a list distorted, within a box. at(x, y) -> u, v: the point of the list that is shown at x, y (draw.bend). is_moving: it changes with each frame, so it may be less sharp
+function DisplayList:bend(list, box, at, is_moving)
+	--: is(list, DisplayList); is(box, Rect); is(at, At); is(is_moving, Boolean)
+	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
+	add(self, { kind = "bent", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, own = close(list), at = at, is_moving = is_moving })
 end
 
 -- Device pixels that what is drawn within a logical box at origin (ox, oy)
@@ -518,6 +531,32 @@ local function draw_group(on, op, place, glyphs, depth)
 	end)
 end
 
+local function draw_distorted(on, op, place, glyphs, depth)
+	--: is(on, Painter)
+	--: is(op, Bent)
+	--: is(place, painters.Place)
+	--: is(glyphs, Glyphs)
+	local own, by, snap, back = op.own, place.by, place.snap, shapes.inverse(place.by)
+	if not back then return end
+	local x0, y0, x1, y1 = box_at(place, op.x0, op.y0, op.x1, op.y1)
+	local a, b, c, d = box_at(place, own.x0, own.y0, own.x1, own.y1)
+	local is_coarse = op.is_moving and on.is_slow and (x1 - x0) * (y1 - y0) > LARGE
+	local bend = bends(function(x, y)
+		local u, v = op.at(back.a * x + back.c * y + back.e, back.b * x + back.d * y + back.f)
+		return by.a * u + by.c * v + by.e, by.b * u + by.d * v + by.f
+	end, { x0 = a, y0 = b, x1 = c, y1 = d }, max(x0, on.x0), max(y0, on.y0), min(x1, on.x1), min(y1, on.y1), is_coarse)
+	if not bend then return end
+	on:bent(bend, is_coarse, function(on, level)
+		--: is(on, Painter); is(level, bends.Level)
+		local large, there = level.by, nil --: is(there, Optional(painters.Place))
+		if snap then there = shapes.place(snap.ox - level.x / (snap.scale * large), snap.oy - level.y / (snap.scale * large), snap.scale * large) end
+		local is_going_on, is_bending = on.is_going_on, on.is_bending
+		on.is_going_on, on.is_bending = is_going_on or op.is_moving, is_bending or op.is_moving
+		draw.contents(on, own, there or { by = shapes.times({ a = large, b = 0, c = 0, d = large, e = -level.x, f = -level.y }, by), snap = nil }, glyphs, depth + 1)
+		on.is_going_on, on.is_bending = is_going_on, is_bending
+	end)
+end
+
 -- draw_op for places that aren't just an origin and a scale.
 local function draw_bent(on, op, place, glyphs, depth)
 	--: is(on, Painter)
@@ -573,6 +612,8 @@ local function draw_bent(on, op, place, glyphs, depth)
 		shapes.draw(on, { x = op.x, y = op.y, w = w, h = h }, { kind = "picture", image = op.image, x = op.x, y = op.y, w = w, h = h }, place)
 	elseif op.kind == "shape" then
 		shapes.draw(on, op.shape, op.paint, place)
+	elseif op.kind == "bent" then
+		draw_distorted(on, op, place, glyphs, depth)
 	else
 		draw_group(on, op, place, glyphs, depth)
 	end
@@ -600,6 +641,8 @@ local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 		on:image(op.image.px, op.image.w, op.image.h, round((ox + op.x) * scale), round((oy + op.y) * scale))
 	elseif op.kind == "shape" then
 		shapes.draw(on, op.shape, op.paint, place or shapes.place(ox, oy, scale))
+	elseif op.kind == "bent" then
+		draw_distorted(on, op, place or shapes.place(ox, oy, scale), glyphs, depth)
 	else
 		draw_group(on, op, place or shapes.place(ox, oy, scale), glyphs, depth)
 	end
