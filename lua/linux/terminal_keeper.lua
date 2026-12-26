@@ -22,7 +22,7 @@ local watchings = require("linux.watching")
 
 --: Options = { c = libc.Library, memory = memories.Memory, directory = String, history_bytes = Number, leave_ms = Number, say = Function({ String }, {}) }
 
---: extends(connections.Connection, streams.Stream); extends(terminal_programs.Program, kept.Program)
+--: extends(connections.Connection, streams.Stream); extends(terminal_programs.Program, kept.Started)
 
 -- A picture that unpacks to more isn't shown (bytes), and so much of it is unpacked before it's looked at again.
 local MOST_UNPACKED, PIECE = 32 * 1048576, 1024
