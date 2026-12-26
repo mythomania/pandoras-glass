@@ -3,10 +3,12 @@
 --   data(tools, coloring, view_of, schemas) -> a Way. coloring: as for open_text.open. view_of(format): "tree" or "text", as set by the user for files of that format; nil: as a tree, unless the file is too large to edit quickly that way. The view
 --     that was selected for a file is stored with its window
 local changes = require("things.changes")
+local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local descriptions = require("data.description")
 local fields = require("ui.field")
 local grid_actions = require("everything.grid_actions")
+local grid_choosers = require("everything.grid_choosers")
 local grid_shown = require("ui.grid_shown")
 local grids = require("ui.grid")
 local invoking = require("actions.invoking")
@@ -31,7 +33,7 @@ local way = require("everything.way")
 -- known: data.schemas'. path_of(at): the path of the file on disk, or nil. These change the settings: choose(path, address): selects a schema for a file; address nil: removes that selection. allow(host): allows downloads from there. is_chosen(path): whether one is selected. follow(f) -> stop: calls f() after the settings have changed.
 --: Schemas = { known = schemas.Schemas, path_of = Function({ String }, { Optional(String) }), choose = Function({ String, Optional(String) }, { Optional(String) }), is_chosen = Function({ String }, { Boolean }), allow = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- The list that is shown as a table.
---: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.Shown }
+--: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.Shown, choosers = Function({}, { List(choosers.Chooser) }) }
 
 -- Logical pixels.
 local WIDE, LEAST_HIGH, MOST_HIGH, AROUND, LETTERS, MOST_WIDE = 640, 120, 640, 72, 14, 1000
@@ -401,7 +403,7 @@ return function(tools, coloring, view_of, schemas_)
 				grid = new
 				new:let_change(structure.can_change())
 				new.asks = true
-				seen = { key = key, records = own, grid = new, shown = grid_shown.new(new, { person = around.person, kept = around.kept, name = around.thing.name, size = LETTERS * scale, colors = function() return around.seen("table", around.thing).cells end }) }
+				seen = { key = key, records = own, grid = new, choosers = grid_choosers.new(new, around), shown = grid_shown.new(new, { person = around.person, kept = around.kept, name = around.thing.name, size = LETTERS * scale, colors = function() return around.seen("table", around.thing).cells end }) }
 				new:start()
 				return true
 			end
@@ -411,6 +413,7 @@ return function(tools, coloring, view_of, schemas_)
 				--: is(as, String)
 				local now, was = view, seen
 				if was and not was.shown:end_typing() then return end
+				if was then was.grid:end_cut(nil) end
 				local key = as == "table" and list_here() or nil
 				if as == "table" and not key then return end
 				if as ~= "tree" or was then around.edited(false) end
@@ -514,7 +517,10 @@ return function(tools, coloring, view_of, schemas_)
 				return WIDE, math.floor(math.max(LEAST_HIGH, math.min(MOST_HIGH, high)))
 			end, close = function(tell)
 				local now = seen
-				if now then now.shown:end_typing() end
+				if now then
+					now.shown:end_typing()
+					now.grid:end_cut(nil)
+				end
 				stop_following()
 				text.close(tell)
 			end, closing = text.closing, unsaved = text.unsaved, text = function()
@@ -605,6 +611,9 @@ return function(tools, coloring, view_of, schemas_)
 				add("entry_up", function() structure.move(-1) end)
 				add("entry_down", function() structure.move(1) end)
 				return out
+			end, choosers = function()
+				noted:read("page")
+				return seen and seen.choosers() or {}
 			end, label = function(id)
 				local now = seen
 				if now then return grid_actions.label(id, now.grid) end

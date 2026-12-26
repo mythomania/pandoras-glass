@@ -28,6 +28,10 @@ local pieces = require("text.pieces")
 
 local M = {}
 
+-- LONG: replacements of more bytes than this are compared line by line. MANY: how many lines are compared per step. MOST_PARTS: with more differences than this, it's a single replacement.
+local LONG, MANY, MOST_PARTS = 4096, 100000, 10000
+local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
+
 -- A snapshot of a text. It shares its pieces with the text where possible, so comparing them is fast. Opaque for users of this module.
 --: local Version = pieces.Pieces
 
@@ -94,6 +98,18 @@ end
 function Field:selection() return self.on.anchor, self.on.caret end
 --: is_function(Field.selection, { Field }, { Number, Number })
 
+-- What differs within a long part: whoever has changed two lines far from each other hasn't changed all between them, which would be kept for undoing and written down. nil: it's no less.
+local function by_lines(from, old, new)
+	--: is(from, Number); is(old, String); is(new, String)
+	local work = difference.new(pieces.of(old), pieces.of(new), EXACT)
+	while not work:step(MANY) do end
+	if #work.regions > MOST_PARTS then return nil end
+	local out = {} --: is(out, List(edits.Part))
+	for i, one in ipairs(work.regions) do out[i] = { pos = from + one.from_before, removed = old:sub(one.from_before + 1, one.to_before), inserted = new:sub(one.from_after + 1, one.to_after) } end
+	return out
+end
+--: is_function(by_lines, { Number, String, String }, { Optional(List(edits.Part)) })
+
 function Field:replace_with(text)
 	--: is(text, String)
 	local on = self.on
@@ -105,13 +121,20 @@ function Field:replace_with(text)
 	local after = 0
 	while after < most - from and old:byte(#old - after) == text:byte(#text - after) do after = after + 1 end
 	while after > 0 and is_middle(old, #old - after) do after = after - 1 end
-	local to, by = #old - after, #text - #old
+	local removed, inserted = old:sub(from + 1, #old - after), text:sub(from + 1, #text - after)
+	local parts = #removed > LONG and #inserted > LONG and by_lines(from, removed, inserted) or { { pos = from, removed = removed, inserted = inserted } }
+	--: is(parts, List(edits.Part))
 	local function moved(at)
 		--: is(at, Number)
-		if at <= from then return at end
-		return at >= to and at + by or from
+		local by = 0
+		for _, one in ipairs(parts) do
+			if at <= one.pos then break end
+			if at < one.pos + #one.removed then return one.pos + by end
+			by = by + #one.inserted - #one.removed
+		end
+		return at + by
 	end
-	on:replace(from, to, text:sub(from + 1, #text - after), "set", moved(on.anchor), moved(on.caret))
+	on:change(parts, "set", { { anchor = moved(on.anchor), caret = moved(on.caret) } })
 	self:touched()
 end
 

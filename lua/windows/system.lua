@@ -208,12 +208,14 @@ return function(opts)
 	end
 	--: is(place_of, indexed.PlaceOf)
 
+	local locale = files.about(c.WIN_LANGUAGE) or "C"
 	return {
 		now_ms = now_ms,
 		unix_time = unix_time,
 		memory = memory,
-		fonts = fonts({ hb = hb, files = { open = open_font }, locale = files.about(c.WIN_LANGUAGE) or "C", system = fonts_of_system }),
+		fonts = fonts({ hb = hb, files = { open = open_font }, locale = locale, system = fonts_of_system }),
 		glyphs = images_of_glyphs,
+		locale = locale,
 		decode_png = images.decode,
 		open_window = open_window,
 		problem_with_window = problem_with_window,

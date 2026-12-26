@@ -1,6 +1,6 @@
 -- Cells on the clipboard, besides as text (tables.pasted): in this program's own format, which keeps the type of each value, and as an HTML table for other programs.
 --
---   copied.OWN: the MIME type of the own format. copied.write(rows), copied.read(text) -> rows, or nil if it isn't one. rows: a list of rows, each a list of values
+--   copied.OWN: the MIME type of the own format. copied.write(rows, cut), copied.read(text) -> rows and cut, or nil if it isn't one. cut: identifies the cut whose cells are moved by pasting this, or nil. rows: a list of rows, each a list of values
 --   copied.html(rows): numbers as numbers, and texts marked as such, so that "007" stays a text
 --   copied.to_json(value), copied.from_json(json): one value. The result of a formula isn't kept
 local json = require("web.json")
@@ -48,24 +48,27 @@ local function from_json(value)
 end
 --: is_function(from_json, { Optional(Json) }, { Value })
 
-function M.write(rows)
-	--: is(rows, List(List(Value)))
+function M.write(rows, cut)
+	--: is(rows, List(List(Value))); is(cut, Optional(String))
 	local all = {} --: is(all, List(Json))
 	for i, row in ipairs(rows) do
 		local cells = {} --: is(cells, List(Json))
 		for k, value in ipairs(row) do cells[k] = to_json(value) end
 		all[i] = { is = "list", items = cells }
 	end
-	return json.write_any({ is = "object", fields = { rows = { is = "list", items = all } } })
+	return json.write_any({ is = "object", fields = { rows = { is = "list", items = all }, cut = cut } })
 end
---: is_function(M.write, { List(List(Value)) }, { String })
+--: is_function(M.write, { List(List(Value)), Optional(String) }, { String })
 
 function M.read(text)
 	--: is(text, String)
+	local id = nil --: is(id, Optional(String))
 	local found = attempt(function()
-		local rows, wide = {}, nil
+		local rows, wide, all = {}, nil, values.fields(json.read_any(text))
 		--: is(rows, List(List(Value))); is(wide, Optional(Number))
-		for i, row in ipairs(values.items(values.fields(json.read_any(text)).rows)) do
+		local cut = all.cut
+		if type(cut) == "string" then id = cut end
+		for i, row in ipairs(values.items(all.rows)) do
 			local cells = {} --: is(cells, List(Value))
 			for k, value in ipairs(values.items(row)) do cells[k] = from_json(value) end
 			if #cells == 0 or wide and wide ~= #cells then error("not a rectangle", 0) end
@@ -74,9 +77,9 @@ function M.read(text)
 		if #rows == 0 then error("no cells", 0) end
 		return rows
 	end)
-	return found
+	return found, id
 end
---: is_function(M.read, { String }, { Optional(List(List(Value))) })
+--: is_function(M.read, { String }, { Optional(List(List(Value))), Optional(String) })
 
 local ESCAPED = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" } --: is(ESCAPED, Map(String, String))
 -- sdval and sdnum are what LibreOffice writes and reads, mso-number-format is what Excel does. "@" is the format for text, 1033 is English (US), whose point the numbers here have.

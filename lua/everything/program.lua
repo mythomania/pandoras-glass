@@ -268,7 +268,8 @@ function M.new(o)
 		end
 		return out
 	end })
-	local program, is_starting = nil, false --: is(program, Optional(thing_windows.Program)); is(is_starting, Boolean)
+	-- Until all windows of the last run are open again. What is asked for before start() waits, too.
+	local program, is_starting = nil, true --: is(program, Optional(thing_windows.Program)); is(is_starting, Boolean)
 	local function notice(text, clicked)
 		--: is(text, String); is(clicked, Optional(Function({}, {})))
 		local close, why = notices.open({ seen = function() return o.look.seen(nil, nil) end, bindings = bound, windows = o.windows, person = o.person, now_ms = o.now_ms, wake = o.wake, log = o.log }, text, clicked)

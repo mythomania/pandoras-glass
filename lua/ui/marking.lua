@@ -204,13 +204,25 @@ local function under(self, x, y)
 end
 --: is_function(under, { Menu, Number, Number }, { Optional(Number) })
 
+-- What a held button chooses. Without a stroke, nothing: at the edge of a screen, an entry can be where the button was pressed.
+local function held(shown, slot, x, y)
+	--: is(shown, Shown)
+	--: is(slot, Optional(Number))
+	--: is(x, Number)
+	--: is(y, Number)
+	local dx, dy = x - shown.x, y - shown.y
+	if sqrt(dx * dx + dy * dy) < DEAD then return nil end
+	return slot or slot_toward(dx, dy)
+end
+--: is_function(held, { Shown, Optional(Number), Number, Number }, { Optional(Number) })
+
 function Menu:move(x, y)
 	--: is(x, Number)
 	--: is(y, Number)
 	local shown = self.shown
 	if not shown then return end
-	local slot, dx, dy = under(self, x, y), x - shown.x, y - shown.y
-	if shown.is_held and not slot and sqrt(dx * dx + dy * dy) >= DEAD then slot = slot_toward(dx, dy) end
+	local slot = under(self, x, y)
+	if shown.is_held then slot = held(shown, slot, x, y) end
 	-- Otherwise keeps the entry that was activated by key.
 	if slot or shown.is_held then activate(self, slot) end
 end
@@ -244,10 +256,10 @@ function Menu:release(x, y)
 	if not shown then return end
 	local from, slot = shown.from, under(self, x, y)
 	if shown.is_held then
+		local chosen = held(shown, slot, x, y)
+		if chosen then return run(self, chosen) end
 		shown.is_held = false
 		self:move(x, y)
-		local dx, dy = x - shown.x, y - shown.y
-		if slot or sqrt(dx * dx + dy * dy) >= DEAD then return run(self, slot or slot_toward(dx, dy)) end
 		show(self)
 		return
 	end

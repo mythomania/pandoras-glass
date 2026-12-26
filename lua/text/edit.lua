@@ -18,12 +18,12 @@
 --   on:select(anchor, caret, affinity), on:select_all()
 --   on:type(text): replaces each selection with typed text; consecutive typing is undone a word at a time.
 --   on:paste(text): replaces each selection, undone on its own; if there are as many lines as selections, each gets one. on:compose(text): the same with what an input method gives
---   on:set_text(text): replaces it all, as one edit.
+--   on:set_text(text): replaces it all, as one edit. on:start_over(text): another text, of which nothing can be undone
 --   on:replace(a, b, s, kind, anchor, caret): bytes [a, b) by s. kind: "type", "delete_before" and "delete_after" are undone
 --     together with neighbors of their kind; any other stands alone. Without anchor and caret, the caret goes after s.
 --   on:change(parts, kind, after): several places as one edit, which is undone as one. parts: in the order of the text, which each speaks of as it is before the edit, and none overlaps another. after: the selections then
 --   on:undo(), on:redo()
---   on.heard(how, edit): what was done just now, for whoever writes that down; there can be one. "new": this edit; "more": the last one goes on, and is this by now; "undo", "redo": of this one
+--   on.heard(how, edit): what was done just now, for whoever writes that down; there can be one. "new": this edit; "more": the last one goes on, and is this by now; "undo", "redo": of this one; "anew": it started over, and the edit says nothing
 --   on:follow(hear) -> stop: hear(a, b, s) runs after each change, also an undo: the bytes from a to before b have just become s. For who keeps something about the text, whether it's shown or not; there can
 --     be several. An edit with several parts tells of the last one first, when on.content has all of them already
 --   on:again(edit): does one that was told so some time ago
@@ -456,6 +456,15 @@ function Text:compose(text) insert(self, text, "ime") end
 function Text:set_text(text)
 	if not self.multiline then text = one_line(text) end
 	self:replace(0, self:length(), text, "set")
+end
+
+function Text:start_over(text)
+	--: is(text, String)
+	self:set_text(text)
+	self:select(0, 0)
+	local last = self.done[#self.done]
+	self.done, self.undone, self.closed = {}, {}, true
+	if last then tell(self, "anew", last) end
 end
 
 function Text:undo()

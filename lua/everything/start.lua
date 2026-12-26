@@ -244,7 +244,7 @@ sys.hear_stillness(function(is_still)
 	person.still = is_still
 	look.redress()
 end)
-local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end) }
+local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale }
 -- Which schemas data files have. Those that were downloaded are kept in the cache.
 local schema_files = require("data.schemas")
 local schema_list, schemas_kept = nil, (sys.own_path("cache") or state) .. "/schemas"
@@ -380,8 +380,9 @@ repeat
 	ok, was_shown = xpcall(function()
 		if not is_started then
 			is_started = true
-			program.start()
+			-- Before the start, so that the search window isn't opened beside it.
 			hear_asked(true)
+			program.start()
 		end
 		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 		repeat

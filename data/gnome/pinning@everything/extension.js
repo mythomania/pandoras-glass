@@ -114,7 +114,17 @@ class Placing {
 			for (let i = 0; i <= index; i++) Main.wm.keepWorkspaceAlive?.(manager.get_workspace_by_index(i), ALIVE_MS);
 			window.change_workspace(manager.get_workspace_by_index(index));
 		}
-		if (to.box) window.move_resize_frame(false, to.box.x, to.box.y, to.box.w, to.box.h);
+		if (to.box) {
+			const move = () => window.move_resize_frame(false, to.box.x, to.box.y, to.box.w, to.box.h);
+			move();
+			// When a window is shown for the first time, Mutter chooses a place for it, whatever it had before.
+			if (!window.mapped) {
+				const shown = window.connect('shown', () => {
+					window.disconnect(shown);
+					move();
+				});
+			}
+		}
 		return {};
 	}
 
