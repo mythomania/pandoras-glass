@@ -461,6 +461,27 @@ end
 
 local M = neighbors.each(support, IMPLS, CHECKS)
 
+-- The process that waits for the disk is the only one that can't answer: nobody else does, and the next question starts it again.
+function M.a_disk_whose_process_ends()
+	local world = neighbors.new(support)
+	local folder, eq = world.folder(world.directory().path), support.eq
+	local function kill()
+		local ok, printed = support.run(10, "sh", "-c", [[for p in /proc/[0-9]*; do if tr '\0' ' ' < $p/cmdline 2>/dev/null | grep -q "disk_start\.lua [^ ]* $1 $"; then kill -9 ${p#/proc/}; echo killed; fi; done]], "sh", ("%d"):format(support.libc.getpid()))
+		assert(ok and printed == "killed", printed)
+	end
+	add(world, folder, "a", "1")
+	local file = list(world, folder).a
+	local function while_it_ends(start) return world.ask(function(told)
+		local running = start(told)
+		kill()
+		return running
+	end) end
+	local result = while_it_ends(function(told) return file.replace(("x"):rep(50000000), told) end)
+	assert(result.is == "unclear" or result.is == "not now", result.is)
+	eq(read(world, list(world, folder).a), "1")
+	world.close()
+end
+
 function M.zip_and_other_programs()
 	local world = neighbors.new(support)
 	local own, eq = world.directory(), support.eq
