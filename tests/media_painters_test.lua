@@ -1,6 +1,7 @@
 -- The painters: the same tests for each impl of media.painting's Painter. What is meant is calculated here, or was calculated by hand; docs/making.md says why it is that.
 -- MAGICK, GM, FFMPEG and VIPS_LIBRARY say where the programs and the library are. With MEDIA_MEASURE=1 each fails and says how far off it is.
 local images = require("media.images")
+local libraries = require("apart.libraries")
 local neighbors = require("neighbors")
 local painting = require("media.painting")
 local pictures = require("media.pictures")
@@ -20,7 +21,24 @@ local function shop(world, name, variable)
 end
 function IMPLS.of_imagemagick(world) return require("media.magick_painter")(shop(world, "magick", "MAGICK"), memory) end
 
+function IMPLS.of_graphicsmagick(world) return require("media.gm_painter")(shop(world, "gm", "GM"), memory) end
 function IMPLS.of_ffmpeg(world) return require("media.ffmpeg_painter")(shop(world, "ffmpeg", "FFMPEG"), memory) end
+
+function IMPLS.of_libvips(world)
+	local path = support.program("VIPS_LIBRARY", "")
+	if not path then support.skip("there is no libvips (VIPS_LIBRARY)") end
+	local place = path:match("^(.*)/[^/]+$")
+	local sockets = world.sockets
+	local library = assert(libraries.libraries({ c = support.libc, memory = memory, architecture = support.architecture, root = assert(support.files.realpath(support.root)), socket = sockets, now_ms = support.now_ms, log = function() end })(
+		{ how = "gir", name = "Vips", version = "8.0", path = place .. "/girepository-1.0/Vips-8.0.typelib", directories = { place .. "/girepository-1.0" }, library = path, may = libraries.nothing(), more = {} }))
+	local close = world.close
+	function world.close()
+		library:close()
+		close()
+	end
+	world.run(function() return library:state() ~= "starting" end)
+	return require("media.vips_painter")(world.tools, memory, library)
+end
 
 local function frame(left, top, width, height) return { left_px = left, top_px = top, width_px = width, height_px = height } end
 -- An Image whose pixels are at(x, y) -> red, green, blue, opacity, from 0 to 1. x and y count from the corner.
@@ -173,7 +191,7 @@ end
 function CHECKS.resizing(world, painter)
 	for _, kernel in ipairs({ "triangle", "lanczos3" }) do
 		for _, mixing in ipairs({ "light", "sRGB" }) do
-			for _, size in ipairs({ { 20, 15 }, { 25, 19 }, { 150, 113 }, { 100, 20 }, { 1, 1 } }) do
+			for _, size in ipairs({ { 20, 15 }, { 25, 19 }, { 16, 32 }, { 150, 113 }, { 100, 20 }, { 1, 1 } }) do
 				compare(world, painter, ("%s to %dx%d of %s"):format(kernel, size[1], size[2], mixing), { is = "resized", picture = given(PATTERN), width_px = size[1], height_px = size[2], kernel = kernel, mixing = mixing },
 					summed(PATTERN, frame(0, 0, size[1], size[2]), resizing(kernel, 64, size[1]), resizing(kernel, 48, size[2]), mixing))
 			end
@@ -352,6 +370,17 @@ function CHECKS.drawn_with_SVG(world, painter)
 			return (1 - blue) * (1 - green), green, blue * (1 - green), 1
 		end), { most = 2 / 255 })
 	end
+end
+
+function CHECKS.stopping(world, painter)
+	local running
+	local picture = { is = "blurred", picture = { is = "resized", picture = given(PATTERN), width_px = 700, height_px = 500, kernel = "nearest" }, standard_deviation_px = 9, mixing = "sRGB" }
+	local result = world.ask(function(told)
+		running = painting.paint({ tools = world.tools, memory = memory, painter = painter }, { picture = picture, scale = 1, at_seconds = 0 }, told)
+		world.tools.wake(function() running.stop() end, world.tools.now_ms() + 20)
+	end)
+	support.eq(result.is, "stopped")
+	running.stop()
 end
 
 function CHECKS.what_needs_no_painter(world, painter)
