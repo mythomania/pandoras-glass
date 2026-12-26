@@ -237,8 +237,7 @@ function CHECKS.searching_and_free_times(world, own)
 	eq(table.concat(all, " "), "1-3 5-8")
 end
 
-function CHECKS.all_that_somebody_has(world, own)
-	if not own.connection then return end
+local function all_that_somebody_has(world, own, calendars_of, tasks_of, books_of)
 	local accounts = require("cards.accounts")
 	local zones_of = exchanged.zones_of(world, support)
 	local options = { tools = world.tools, connection = own.connection, path = "/", format = format, zones_of = zones_of, here = zones_of("Europe/Berlin"), poll_ms = 50, my_addresses = {} }
@@ -247,15 +246,28 @@ function CHECKS.all_that_somebody_has(world, own)
 		for _, one in ipairs(all) do found[one.name] = one end
 		return found
 	end
-	local calendar_account, task_account = accounts.calendars(options), accounts.tasks(options)
+	local calendar_account, task_account = calendars_of(accounts.calendars(options)), tasks_of(accounts.tasks(options))
 	add(world, { calendar = world.value(function(told) return calendar_account.add_calendar("Work", told) end) }, calendars.new("A", at(MONDAY)))
 	world.value(function(told) return task_account.add_task_list("To do", told) end)
 	local found, lists = names(world.value(calendar_account.list_calendars)), names(world.value(task_account.list_task_lists))
 	eq(#list(world, { calendar = found.Work }), 1)
 	assert(found["Mine ä"] and not found["To do"] and lists["To do"] and not lists.Work)
-	local books = accounts.address_books({ tools = world.tools, connection = own.connection, path = "/", format = exchanged.format(support, "contacts"), poll_ms = 50 })
+	local books = books_of(accounts.address_books({ tools = world.tools, connection = own.connection, path = "/", format = exchanged.format(support, "contacts"), poll_ms = 50 }))
 	world.value(function(told) return books.add_address_book("Friends", told) end)
 	assert(names(world.value(books.list_address_books)).Friends)
+end
+function CHECKS.all_that_somebody_has(world, own)
+	if not own.connection then return end
+	local function same(account) return account end
+	all_that_somebody_has(world, own, same, same, same)
+end
+function CHECKS.all_that_somebody_has_while_watched(world, own)
+	if not own.connection then return end
+	local function watched(wrap) return function(account) return wrap(account, world.watcher) end end
+	all_that_somebody_has(world, own, watched(require("calendars.calendar_watched").CalendarAccount), watched(require("tasks.task_watched").TaskAccount), watched(require("people.people_watched").AddressBookAccount))
+	local does = {}
+	for _, one in ipairs(world.log) do does[one.call.does] = true end
+	assert(does["calendar.Calendar.add_event"] and does["task.TaskAccount.list_task_lists"] and does["people.AddressBookAccount.add_address_book"])
 end
 
 function CHECKS.which_calendars_there_are(world, own)
@@ -317,7 +329,7 @@ function tests.what_a_page_announces()
 end
 
 -- Ann, whose calendar is a file, invites Bob, whose is a folder. What is sent is written as a mail and read as one, but goes through no server; tests/mails_test.lua does that.
-function tests.inviting_by_mail()
+local function inviting_by_mail(watch)
 	local message = require("mails.message")
 	local world = neighbors.new(support)
 	format = format or exchanged.format(support, "calendar")
@@ -326,13 +338,13 @@ function tests.inviting_by_mail()
 		local own, last = { calendar = nil }, nil
 		local options = { tools = world.tools, cards = place(world, support, "calendar", "VEVENT").cards, format = format, zones_of = zones_of, here = zones_of("Europe/Berlin"), name = address, poll_ms = 50, my_addresses = { address } }
 		own.calendar = kept.calendar(options)
-		own.invitations = require("calendars.invitations").of(options, { send_mail = function(mail, told)
+		own.invitations = watch(require("calendars.invitations").of(options, { send_mail = function(mail, told)
 			local bytes = message.write(mail, { name = "", address = address }, { unix_time = MONDAY, unique = "x", message_id = "<x@example.org>", shows_hidden = false })
 			assert(bytes:find("Content%-Type: text/calendar; method=%u+; charset=utf%-8"))
 			last = { to = mail.recipients[1].address, content = message.read(bytes) }
 			world.tools.wake(function() told({ is = "done", value = { not_sent_to = {} } }) end, world.tools.now_ms())
 			return { stop = function() end }
-		end })
+		end }), world)
 		own.sent = function(to)
 			eq(last.to, to)
 			return last.content
@@ -346,7 +358,7 @@ function tests.inviting_by_mail()
 	eq(event.organizer.is_me, true)
 	eq(#world.value(function(told) return ann.invitations.invite(event, told) end), 0)
 	local function received(own, content)
-		local all = own.invitations.read(content)
+		local all = world.value(function(told) return own.invitations.read(content, told) end).value
 		eq(#all, 1)
 		return all[1]
 	end
@@ -380,9 +392,14 @@ function tests.inviting_by_mail()
 	local states = {}
 	for i, one in ipairs(list(world, bob)) do states[i] = tostring(one.is_canceled) end
 	eq(table.concat(states, " "), "false true false")
-	eq(#bob.invitations.read({ attachments = { { name = "a.ics", content_type = "text/calendar", content = "nothing" }, { name = "b", content_type = "text/plain", content = "" } } }), 0)
+	local nothing = world.value(function(told) return bob.invitations.read({ attachments = { { name = "a.ics", content_type = "text/calendar", content = "nothing" }, { name = "b", content_type = "text/plain", content = "" } } }, told) end)
+	eq(#nothing.value, 0)
+	eq(#nothing.losses, 1)
+	eq(nothing.losses[1].what, "a.ics")
 	world.close()
 end
+function tests.inviting_by_mail() inviting_by_mail(function(invitations) return invitations end) end
+function tests.inviting_by_mail_while_watched() inviting_by_mail(function(invitations, world) return require("calendars.invitations_watched").Invitations(invitations, world.watcher) end) end
 
 -- What python-dateutil 2.9 makes of random rules: START|RULE|FROM|BEFORE|all times
 function tests.repeats_as_others_understand_them()

@@ -37,7 +37,7 @@ IMPLS.as_browsers_do = shelf_in(require("marks.netscape"), function(world)
 	return { name = "page", note = told_of(world, function(thing) return thing.address end), find = function(note, told) return async(world, { address = note })(told) end }
 end, "bookmarks.html")
 
-local function put(world, own, thing, properties) return world.value(function(told) return own.shelf.put_on(thing, properties, told) end) end
+local function put(world, own, thing, properties) return world.value(function(told) return own.shelf.put_on({ thing = thing, properties = properties }, told) end) end
 local function find(world, own, wanted) return world.value(function(told) return own.shelf.find(wanted, told) end).items end
 local function tagged(text) return { words = "", conditions = { { is = "text is", name = "tag", text = text } } } end
 
@@ -45,7 +45,7 @@ function CHECKS.one_page(world, own)
 	eq(#find(world, own, property.anything), 0)
 	local mark = put(world, own, PAGE, { property.title("A <b> & \"c\" ä"), property.tag("blue"), property.tag("to read"), property.note("one\ntwo &amp;"), { is = "time", name = "added_at", unix_seconds = 1772442000 } })
 	eq(world.value(mark.open).address, PAGE.address)
-	eq(world.ask(function(told) return own.shelf.put_on(PAGE, {}, told) end).is, "failed")
+	eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = {} }, told) end).is, "failed")
 	put(world, own, { address = "https://example.org/2" }, { property.title("Second"), property.tag("blue") })
 	local all = find(world, own, tagged("BLUE"))
 	eq(#all, 2)
@@ -70,9 +70,9 @@ end
 function CHECKS.what_not_everything_can_hold(world, own)
 	local rating = { is = "number", name = "rating", number = 4.5 }
 	if own.file_name == "bookmarks.html" then
-		eq(world.ask(function(told) return own.shelf.put_on(PAGE, { rating }, told) end).is, "failed")
-		eq(world.ask(function(told) return own.shelf.put_on(PAGE, { property.tag("a,b") }, told) end).is, "failed")
-		eq(world.ask(function(told) return own.shelf.put_on(GAMES[1], {}, told) end).is, "failed")
+		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { rating } }, told) end).is, "failed")
+		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { property.tag("a,b") } }, told) end).is, "failed")
+		eq(world.ask(function(told) return own.shelf.put_on({ thing = GAMES[1], properties = {} }, told) end).is, "failed")
 		eq(#find(world, own, property.anything), 0)
 		return
 	end
@@ -85,7 +85,7 @@ function CHECKS.what_not_everything_can_hold(world, own)
 	own.games[1] = nil
 	eq(world.ask(mark.open).is, "failed")
 	eq(#find(world, own, property.anything), 1)
-	eq(world.ask(function(told) return own.shelf.put_on({ neither = true }, {}, told) end).is, "failed")
+	eq(world.ask(function(told) return own.shelf.put_on({ thing = { neither = true }, properties = {} }, told) end).is, "failed")
 end
 
 -- What is on a shelf and can't be understood, as others have written it, is told beside what is found.

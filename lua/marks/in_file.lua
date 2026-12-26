@@ -63,12 +63,11 @@ local function in_file(options)
 		end)
 	end
 	--: is_function(list, { Function({ Entry }, { Boolean }), results.Told(results.WithLosses(List(marks.Mark(T)))) }, { Running })
-	return { name = options.name, put_on = function(thing, properties, told)
-		--: is(thing, T)
-		--: is(properties, List(property.Property))
+	return { name = options.name, put_on = function(new, told)
+		--: is(new, marks.NewMark(T))
 		--: is(told, results.Told(marks.Mark(T)))
-		local steps = results.steps()
-		steps.now(kind.note(thing, function(noted)
+		local steps, properties = results.steps(), new.properties
+		steps.now(kind.note(new.thing, function(noted)
 			if noted.is ~= "done" then return told(noted) end
 			local note = noted.value
 			local text, why = form.write(note, properties)

@@ -4,7 +4,6 @@ local finding = require("finding.finding")
 local json = require("web.json")
 local kinds = require("marks.kinds")
 local made_up_site = require("made_up_site")
-local marks = require("marks.mark")
 local neighbors = require("neighbors")
 local property = require("finding.property")
 local results = require("results")
@@ -39,8 +38,7 @@ end
 
 local tests = {}
 
-function tests.a_shelf_for_anything()
-	local world = neighbors.new(support)
+local function a_shelf_for_anything(world, watch)
 	local tools, own = world.tools, world.directory()
 	local site = made_up_site(world, function() return 200, { ["Content-Type"] = "text/html" }, "<title>About tea</title>" end)
 	local visitor = require("net.visiting")({ tools = tools, reach_of = function() return world.to(site.port) end, headers = {}, keeps_cookies = false })
@@ -54,21 +52,18 @@ function tests.a_shelf_for_anything()
 	local mail = world.value(function(told) return results.list_all(inbox.list_mails, told) end)[1]
 	local page = world.value(function(told) return web.open("http://tea.example/a?b=c", told) end)
 
-	-- Each thing says of what kind it is.
-	local function of(kind, is) return marks.part_of(tools, kind, function(thing) return thing.is == is and thing.own or nil end, function(thing) return { is = is, own = thing } end) end
-	local kind = marks.one_of(tools, { of(kinds.pages(tools, web), "page"), of(kinds.games(tools, { games }), "game"), of(kinds.mails(tools, { inbox }), "mail"), of(kinds.messages(tools, { { name = "tea room", chat = talk } }), "message"), of(kinds.files(folder), "file") })
-	local shelf = require("marks.in_file").open({ tools = tools, folder = world.folder(world.directory().path), file_name = "marks.jsonl", name = "Mine", kind = kind, form = require("marks.lines") })
-	local function put(is, thing) return world.ask(function(told) return shelf.put_on({ is = is, own = thing }, { property.tag("tea"), property.title(is) }, told) end) end
+	local kind = kinds.things(tools, { pages = kinds.pages(tools, web), games = kinds.games(tools, { games }), mails = kinds.mails(tools, { inbox }), messages = kinds.messages(tools, { { name = "tea room", chat = talk } }), files = kinds.files(folder) })
+	local shelf = watch(require("marks.in_file").open({ tools = tools, folder = world.folder(world.directory().path), file_name = "marks.jsonl", name = "Mine", kind = kind, form = require("marks.lines") }))
+	local function put(is, thing) return world.ask(function(told) return shelf.put_on({ thing = { is = is, [is] = thing }, properties = { property.tag("tea"), property.title("private " .. is) } }, told) end) end
 	for _, one in ipairs({ { "page", page }, { "game", entry }, { "mail", mail }, { "message", said[2] }, { "file", file } }) do eq(put(one[1], one[2]).is, "done") end
 	eq(put("file", file).is, "failed")
-	-- Two games with one title, and what is nothing of these.
+	-- Two games with one title.
 	eq(put("game", world.value(games.list_games).value[3]).is, "failed")
-	eq(put("song", {}).is, "failed")
 
 	local opened = {}
 	for _, one in ipairs(world.value(function(told) return shelf.find({ words = "", conditions = { { is = "text is", name = "tag", text = "tea" } } }, told) end).items) do
 		local thing = world.value(one.open)
-		opened[thing.is] = thing.own
+		opened[thing.is] = thing[thing.is]
 	end
 	eq(opened.page.title, "About tea")
 	eq(opened.game.about.title, "Tea Party")
@@ -81,6 +76,22 @@ function tests.a_shelf_for_anything()
 	local left = world.value(function(told) return shelf.find({ words = "file", conditions = {} }, told) end).items
 	eq(#left, 1)
 	eq(world.ask(left[1].open).is, "failed")
+	-- Without the files' own kind, files aren't taken.
+	eq(world.ask(function(told) return kinds.things(tools, {}).note({ is = "file", file = file }, told) end).is, "failed")
+end
+function tests.a_shelf_for_anything()
+	local world = neighbors.new(support)
+	a_shelf_for_anything(world, function(shelf) return shelf end)
+	world.close()
+end
+function tests.a_shelf_for_anything_while_watched()
+	local world = neighbors.new(support)
+	a_shelf_for_anything(world, function(shelf) return require("marks.things_watched").Shelf(shelf, world.watcher) end)
+	-- What is behind a mark is watched, too, and what is said there isn't in the log.
+	local does = {}
+	for _, one in ipairs(world.log) do does[one.call.does] = true end
+	assert(does["things.Shelf.put_on"] and does["things.Mark.open"] and does["file.File.read"])
+	assert(not world.texts_in_log():find("private ", 1, true))
 	world.close()
 end
 

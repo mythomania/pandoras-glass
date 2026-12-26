@@ -1,7 +1,7 @@
 -- What somebody says about things that can't hold it themselves: bookmarks, tags, notes. docs/finding.md has why.
 --
 --   Shelf(T): the things and what is said about them. It can be used as a finding.Findable
---     put_on(thing, properties, told): fails if the thing is there already
+--     put_on(new, told): new: the thing, and what is said about it. Fails if the thing is there already
 --     list_marks_of(thing, told): of exactly this thing: none, one, or several if others wrote them. Lost: as with find
 --     find(wanted, told): as in finding.finding. Lost is what is on the shelf, but can't be understood
 --   Mark(T): as it was when it was told
@@ -12,6 +12,7 @@
 --
 --   Kind(T): how one comes back to a thing, by who knows such things. name: which kind, for the shelf. note(thing, told): what to keep. Fails if
 --     it isn't such a thing, or can't be found again. The same thing always gives the same. find(note, told): the thing
+--   For the things that marks.kinds has there is one shelf for all, marks.things, whose calls can be watched (marks.things_watched)
 --   mark.one_of(tools, kinds) -> a Kind for things of all these; the first that takes one keeps it
 --   mark.part_of(tools, kind, take, give) -> a Kind for things of a wider type: take(thing) -> the one that the kind knows, or nil. give(own) -> the thing
 local finding = require("finding.finding")
@@ -22,7 +23,8 @@ local M = {}
 
 --: local Running = results.Running
 --: function Mark(T) return { properties = List(property.Property), open = Function({ results.Told(T) }, { Running }), change = Function({ List(property.Property), results.Told(Mark(T)) }, { Running }), take_out = Function({ results.Told(results.Nothing) }, { Running }) } end
---: function Shelf(T) return { name = String, put_on = Function({ T, List(property.Property), results.Told(Mark(T)) }, { Running }), list_marks_of = Function({ T, results.Told(results.WithLosses(List(Mark(T)))) }, { Running }), find = Function({ property.Wanted, results.Told(results.Part(Mark(T))) }, { Running }) } end
+--: function NewMark(T) return { thing = T, properties = List(property.Property) } end
+--: function Shelf(T) return { name = String, put_on = Function({ NewMark(T), results.Told(Mark(T)) }, { Running }), list_marks_of = Function({ T, results.Told(results.WithLosses(List(Mark(T)))) }, { Running }), find = Function({ property.Wanted, results.Told(results.Part(Mark(T))) }, { Running }) } end
 --: extends(Shelf(T), finding.Findable(Mark(T)))
 --: function Kind(T) return { name = String, note = Function({ T, results.Told(String) }, { Running }), find = Function({ String, results.Told(T) }, { Running }) } end
 

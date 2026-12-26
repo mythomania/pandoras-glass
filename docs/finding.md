@@ -19,7 +19,7 @@ ask for things by it, whether the thing is a file, a mail, a game or a person, a
 
 What each has to know: a shelf has to come back to the thing later. How that goes is the matter of whoever knows the kind of thing, who hands in
 two functions: `note(thing, told)`, a text to keep, and `find(note, told)`. No caller sees the text. `lua/marks/kinds.lua` has them for pages, games, mails, messages and files,
-and `marks.one_of` makes one shelf for all.
+and `kinds.things` makes one shelf for all of these (`lua/marks/things.lua`).
 
 A mailbox, a shelf and a collection of files are Findables by themselves. Games, people, events, tasks, entries of feeds, bookings and offers become one with `findable` of each
 interface, which lists all and looks at each. There is no other way to search in any of them.
