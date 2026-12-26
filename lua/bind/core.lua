@@ -597,8 +597,9 @@ return function(outside)
 		end
 	end
 	function tools.settle(memory, reads, has_worked)
-		--: is(memory, Memory); is(reads, Map(String, Boolean)); is(has_worked, Boolean)
-		return settle(memory, reads, has_worked, "")
+		--: is(memory, Optional(Memory)); is(reads, Map(String, Boolean)); is(has_worked, Boolean)
+		-- Nothing, where NULL went in.
+		if memory then settle(memory, reads, has_worked, "") end
 	end
 
 	-- Calls that call back ---------------------------------------------------------------------------------------------

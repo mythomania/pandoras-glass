@@ -180,7 +180,8 @@ return function(outside)
 		return value
 	end
 
-	-- Whether the library itself says why something failed: with a function that takes the object of the call, or the number that it returned.
+	-- Whether the library itself says why something failed: with a function that takes the object of the call, or the number that it returned, or that gives
+	-- a struct with the last error's text.
 	local tellers = {}
 	local function reason_of(plan, given, code)
 		local kinds = {}
@@ -197,6 +198,11 @@ return function(outside)
 				if teller.kind == one.kind and one.value then text = try(teller.name, one.value) end
 			end
 			if teller.kind == "" and code then text = try(teller.name, code) end
+			if teller.kind == "last" then
+				local own, field = function_of(teller.name), function_of(teller.field)
+				local error_ = not own.why and not field.why and own.call()
+				text = error_ and field.call(error_)
+			end
 			if text then return text, teller.name end
 		end
 	end
@@ -204,7 +210,14 @@ return function(outside)
 	local function find_tellers()
 		for _, name in ipairs(names) do
 			local low = name:lower()
-			if (low:find("err") and (low:find("str") or low:find("msg") or low:find("message") or low:find("text"))) and not low:find("16") then
+			if low:find("err") and low:find("last") then
+				local fn = bound.header.functions[name]
+				local result = expressions.resolve(fn.type.to)
+				local record = #(fn.type.params or {}) == 0 and result.to and expressions.resolve(result.to).record
+				for _, one in ipairs(record and record.fields or {}) do
+					if one.name == "message" or one.name == "msg" or one.name == "text" then tellers[#tellers + 1] = { name = name, kind = "last", field = (fn.type.to.to.name or record.tag:match("%S+$") or "") .. "." .. one.name } end
+				end
+			elseif (low:find("err") and (low:find("str") or low:find("msg") or low:find("message") or low:find("text"))) and not low:find("16") then
 				local fn = bound.header.functions[name]
 				local params = fn.type.params or {}
 				local result = expressions.resolve(fn.type.to)
@@ -240,6 +253,18 @@ return function(outside)
 		end,
 	}
 
+	-- The parameters that the wrapper has, as it takes them.
+	local function in_order(plan)
+		local list = {}
+		for _, param in ipairs(plan.params) do if param.index > 0 then list[#list + 1] = param end end
+		table.sort(list, function(one, two) return one.index < two.index end)
+		return list
+	end
+	-- Whether C only fills this in, so that nobody has to give it.
+	local function is_filled(param, own)
+		return param.how == "memory" and param.writes and not param.is_read and param.least <= 1 and own.layouts[param.memory] ~= nil
+	end
+
 	function library.call(_, name, given, done)
 		local word = WORDS[name]
 		if word then return done(word(given)) end
@@ -248,17 +273,21 @@ return function(outside)
 			fail(own.kind or (bound.header.functions[name] or name:find(".", 1, true)) and "impossible" or "wrong", name .. ": " .. own.why)
 		end
 		library.layouts = own.layouts
-		local arguments, count, back = {}, 0, {}
-		for _, plan in ipairs(own.plan.params) do
-			if plan.index > 0 then
-				local value = given[plan.index]
+		local arguments, count, back, taken = {}, 0, {}, 0
+		for _, plan in ipairs(in_order(own.plan)) do
+			local made, comes_back
+			if is_filled(plan, own) then
+				made, comes_back = own.new[plan.memory](1), true
+			else
+				taken = taken + 1
+				local value = given[taken]
 				if value == nil then value = NONE end
-				local made, comes_back = from_value(value, plan, own)
-				arguments[plan.index], count = made, math.max(count, plan.index)
-				if comes_back then back[#back + 1] = made end
+				made, comes_back = from_value(value, plan, own)
 			end
+			arguments[plan.index], count = made, math.max(count, plan.index)
+			if comes_back then back[#back + 1] = made end
 		end
-		if #given > count then wrong(("%s takes %d values, not %d"):format(name, count, #given)) end
+		if #given > taken then wrong(("%s takes %d values, not %d"):format(name, taken, #given)) end
 		local results = { pcall(own.call, unpack(arguments, 1, count)) }
 		if not results[1] then
 			local text = tostring(results[2])
@@ -289,10 +318,13 @@ return function(outside)
 		local derived = bound:derive({ name })
 		local plan, miss = derived.library.calls[name], derived.missing[1]
 		local takes, gives, guessed = {}, {}, {}
-		for _, param in ipairs(plan and plan.params or {}) do
-			if param.index > 0 then takes[param.index] = fields({ name = param.label, type = param.kind ~= "" and param.kind or param.memory ~= "" and param.memory or param.how, may_be_nil = param.nullable, is_written = param.how == "memory" and param.writes }) end
+		for _, param in ipairs(plan and in_order(plan) or {}) do
+			if not is_filled(param, derived.library) then takes[#takes + 1] = fields({ name = param.label, type = param.kind ~= "" and param.kind or param.memory ~= "" and param.memory or param.how, may_be_nil = param.nullable, is_written = param.how == "memory" and param.writes }) end
 		end
 		for index, result in ipairs(plan and plan.results or {}) do gives[index] = fields({ type = result.kind ~= "" and result.kind or result.memory ~= "" and result.memory or result.how, may_be_nil = result.nullable }) end
+		for _, param in ipairs(plan and in_order(plan) or {}) do
+			if param.how == "memory" and param.writes then gives[#gives + 1] = fields({ name = param.label, type = param.memory, may_be_nil = false }) end
+		end
 		for _, line in ipairs(library.guessed[name] or {}) do guessed[#guessed + 1] = line end
 		return fields({ takes = items(takes), gives = items(gives), guessed = items(guessed), can_fail = plan and plan.failure.how ~= "never" or false,
 			why_not = miss and miss.question or "" })

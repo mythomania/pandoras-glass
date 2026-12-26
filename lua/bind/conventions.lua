@@ -91,6 +91,22 @@ local function is_const(type)
 	return to ~= nil and (to.const or resolve(to).const)
 end
 
+-- Whether a type is all there, and has no address in it: then it can be copied.
+local function is_plain(type)
+	--: is(type, Type)
+	local target = resolve(type)
+	local record, to = target.record, target.to
+	if target.kind == "record" and record then
+		if not record.is_complete or #record.fields == 0 then return false end
+		for _, field in ipairs(record.fields) do
+			if not is_plain(field.type) then return false end
+		end
+		return true
+	elseif target.kind == "array" and to then return is_plain(to) end
+	return target.kind == "integer" or target.kind == "float" or target.kind == "boolean" or target.kind == "enum"
+end
+--: is_function(is_plain, { Type }, { Boolean })
+
 -- What a type of objects is called: the struct, or for a `void *` with a name of its own, that name. nil for what is no object.
 local function object_of(type)
 	--: is(type, Type)
@@ -185,7 +201,8 @@ return function(library)
 	local function first_object(fn, except)
 		--: is(fn, Function_); is(except, Number)
 		for index, param in ipairs(fn.params) do
-			if index ~= except and object_of(param.type) then return index end
+			local to = pointee(param.type)
+			if index ~= except and object_of(param.type) and not (to and is_plain(to) and not releaser(param.type)) then return index end
 		end
 		return nil
 	end
@@ -250,7 +267,8 @@ return function(library)
 			return "is_new(result)", "a function that makes something gives it away"
 		elseif question:find("what the result points to", 1, true) then
 			if is_text(fn.result) then return "is_string(result)", "char * is a text" end
-			local name = object_of(fn.result)
+			local name, target = object_of(fn.result), pointee(fn.result)
+			if target and target.record and is_plain(target) and not releaser(fn.result) then return "is_one(result)", "a struct without addresses is a value" end
 			return name and "is_handle(result, " .. name .. ")" or pointee(fn.result) and is_number(fn.result) and "is_one(result)" or nil,
 				"a pointer to a struct that a library gives is an object"
 		elseif question:find("how long the result is valid", 1, true) or question:find("who ends", 1, true) and subject == "result" then
@@ -303,7 +321,9 @@ return function(library)
 		elseif question:find("points to", 1, true) and to then
 			local own = handle(subject, param.type)
 			if own then return own, "what a library ends is an object" end
-			-- A place for an object, or for a text that the function makes.
+			-- A place for an object, or for a text that the function makes; but behind a number of them it's a list of objects, which isn't built.
+			local before = fn.params[index - 1]
+			if to.kind == "pointer" and before and resolve(before.type).kind == "integer" and has_word(before.name ?? "", { "count", "n", "num", "len" }) then return nil end
 			local inside = to.kind == "pointer" and to.to and resolve(to.to) or nil
 			if inside and inside.kind == "integer" and inside.size == 1 and not (resolve(param.type).to ?? to).const then
 				return "is_string_at(" .. subject .. ")", "char ** is a place for a text"
@@ -342,6 +362,66 @@ return function(library)
 	local known = #library.claims
 	local general, by_function = {}, {}
 	--: is(general, List(String)); is(by_function, Map(String, List(String)))
+	-- One function's claims as text.
+	local function block(name, lines)
+		--: is(name, String); is(lines, List(String))
+		local list, fn = {}, functions[name]
+		for number in ipairs(fn and fn.params or {}) do list[number] = "p" .. number end
+		return "--: function c." .. name .. "(" .. table.concat(list, ", ") .. ")\n" .. table.concat(lines, "\n") .. "\n--: end"
+	end
+	local function learn(texts)
+		--: is(texts, List(String))
+		local read, trouble = claims.read("conventions", table.concat(texts, "\n"))
+		if not read then error("a convention can't be read: " .. (trouble and trouble.message or ""), 0) end
+		for _, claim in ipairs(read) do library.claims[#library.claims + 1] = claim end
+	end
+	-- Nothing asks for this one, but most libraries have options that can be left out, and no header says which.
+	local looked_up = {}
+	--: is(looked_up, Set(String))
+	-- The objects that some function gives a pointer to.
+	local given = {}
+	--: is(given, Set(String))
+	for _, fn in pairs(functions) do
+		local tag = object_of(fn.result)
+		if tag then given[tag] = true end
+		for _, param in ipairs(fn.params) do
+			local to = pointee(param.type)
+			tag = to and object_of(to)
+			if tag then given[tag] = true end
+		end
+	end
+	for _, claim in ipairs(library.claims) do
+		if claim.name == "never_null" or claim.name == "may_be_null" then looked_up[claim.subject] = true end
+	end
+	for _, name in ipairs(names) do
+		local fn = functions[name]
+		for index, param in ipairs(fn and fn.params or {}) do
+			local to = pointee(param.type)
+			if fn and index > 1 and index ~= first_object(fn, 0) and to and (to.kind == "record" and object_of(param.type) or is_text(param.type) and is_const(param.type) and not length_of(fn, index))
+				and not looked_up[name] then
+				local own = by_function[name] ?? {}
+				own[#own + 1] = "--:   from(\"convention\", \"what comes after the object can be left out\")\n--:   may_be_null(p" .. index .. ")"
+				by_function[name] = own
+			end
+			-- git_index_write_tree(git_oid *out, git_index *index): a place for a value comes first, or is called so.
+			if fn and to and to.kind == "record" and is_plain(to) and not is_const(param.type) and not releaser(param.type) and not looked_up[name]
+				and (index == 1 and first_object(fn, 1) or has_word(param.name ?? "", { "out", "ret", "result" })) then
+				local own = by_function[name] ?? {}
+				own[#own + 1] = "--:   from(\"convention\", \"a value to fill in comes first\")\n--:   is_one(p" .. index .. ")\n--:   only_writes(p" .. index .. ")"
+				by_function[name] = own
+			end
+		end
+		-- git_diff_to_buf(git_buf *out, git_diff *diff): an object in a struct of the caller's, which only is one where nothing gives a pointer to one.
+		local place = fn and fn.params[1]
+		local target = place and pointee(place.type)
+		local tag, by = place and object_of(place.type), place and releaser(place.type)
+		if fn and place and target and target.record and target.record.is_complete and tag and by and not is_const(place.type) and not given[tag]
+			and first_object(fn, 1) and not looked_up[name] then
+			by_function[name] = { "--:   from(\"convention\", \"an object to fill in comes first\")\n--:   is_handle(p1, " .. tag .. ")\n--:   is_released_by(p1, " .. by .. ")\n--:   only_writes(p1)\n--:   is_new(p1)" }
+		end
+		local own = by_function[name]
+		if own then learn({ block(name, own) }) end
+	end
 	local open = names
 	-- An answer can lead to further questions, never in circles: each can only be given once.
 	for _ = 1, 200 do
@@ -371,20 +451,67 @@ return function(library)
 						local own = by_function[fn.name] ?? {}
 						own[#own + 1] = line
 						by_function[fn.name] = own
-						local list = {}
-						for number in ipairs(fn.params) do list[number] = "p" .. number end
-						fresh[#fresh + 1] = "--: function c." .. fn.name .. "(" .. table.concat(list, ", ") .. ")\n" .. line .. "\n--: end"
+						fresh[#fresh + 1] = block(fn.name, { line })
 					end
 				end
 			end
 		end
 		if #fresh == 0 then break end
-		local read, trouble = claims.read("conventions", table.concat(fresh, "\n"))
-		if not read then error("a convention can't be read: " .. (trouble and trouble.message or ""), 0) end
-		for _, claim in ipairs(read) do library.claims[#library.claims + 1] = claim end
+		learn(fresh)
 		local rest = {}
 		for name in pairs(asked) do rest[#rest + 1] = name end
 		table.sort(rest)
+		open = rest
+	end
+	-- What is in objects whose structs the header shows can be read.
+	local function type_of(name)
+		--: is(name, String)
+		local tag, path = name:match("^([%w_]+)%.([%w_]+)$")
+		local own = tag and (header:type(tag) or header:type("struct " .. tag))
+		local record = own and resolve(own).record
+		for _, field in ipairs(record and record.fields or {}) do
+			if field.name == path then return field.type end
+		end
+		return nil
+	end
+	open = library:derive({}).fields()
+	local listed = {}
+	--: is(listed, Set(String))
+	for _, name in ipairs(open) do listed[name] = true end
+	for _, claim in ipairs(library.claims) do
+		local tag = claim.name == "is_handle" and claim.arguments[2] and claim.arguments[2].text or ""
+		local own = tag ~= "" and (header:type(tag) or header:type("struct " .. tag))
+		local record = own and resolve(own).record
+		for _, field in ipairs(record and record.fields or {}) do
+			local name = tag .. "." .. (field.name ?? "")
+			if field.name and not listed[name] and resolve(field.type).kind == "pointer" then
+				listed[name] = true
+				open[#open + 1] = name
+			end
+		end
+	end
+	table.sort(open)
+	for _ = 1, 4 do
+		local fresh, rest = {}, {}
+		--: is(fresh, List(String))
+		for _, missing in ipairs(library:derive(open).missing) do
+			local name, claim = missing.name, nil
+			--: is(claim, Optional(String))
+			local type = type_of(name)
+			rest[#rest + 1] = name
+			if missing.question:find("can be used in any state", 1, true) then claim = missing.answers:match("takes_any_order%([%w_]+%)")
+			elseif type and missing.question:find("points to", 1, true) then
+				claim = is_text(type) and "is_string(" .. name .. ")" or pointee(type) and object_of(type) and "is_one(" .. name .. ")" or nil
+			end
+			if claim and not said[claim] then
+				said[claim] = true
+				local line = "--:   from(\"convention\", \"what an object shows can be read\")\n--:   " .. claim
+				general[#general + 1] = line
+				fresh[#fresh + 1] = line
+			end
+		end
+		if #fresh == 0 then break end
+		learn(fresh)
 		open = rest
 	end
 	while #library.claims > known do table.remove(library.claims) end
@@ -392,12 +519,8 @@ return function(library)
 	local out = { "-- Guessed from what C libraries usually do. Only for a process that may break. Made by lua/bind/conventions.lua" }
 	for _, line in ipairs(general) do out[#out + 1] = line end
 	for _, name in ipairs(names) do
-		local lines, fn = by_function[name], functions[name]
-		if lines and fn then
-			local list = {}
-			for number in ipairs(fn.params) do list[number] = "p" .. number end
-			out[#out + 1] = "--: function c." .. name .. "(" .. table.concat(list, ", ") .. ")\n" .. table.concat(lines, "\n") .. "\n--: end"
-		end
+		local lines = by_function[name]
+		if lines then out[#out + 1] = block(name, lines) end
 	end
 	return table.concat(out, "\n") .. "\n"
 end
