@@ -25,7 +25,7 @@ local M = {}
 
 local function gone(what)
 	--: is(what, String)
-	return results.failed(what .. " isn't there any more")
+	return results.failed(what .. " no longer exists")
 end
 --: is_function(gone, { String }, { results.Failed })
 
@@ -94,7 +94,7 @@ function M.mails(tools, mailboxes)
 	--: is(mailboxes, List(mails.Mailbox))
 	return { name = "mail", note = function(one)
 		local id = one.mail.reference and one.mail.reference.message_id
-		return id, not id and "nothing says which mail it is" or nil
+		return id, not id and "the mail has no identifier" or nil
 	end, find = function(note, told)
 		local steps, at = results.steps(), 0
 		local function next_mailbox()
@@ -123,7 +123,7 @@ function M.messages(tools, chats)
 	return { name = "message", note = function(one)
 		local chat, key = chats[one.chat_name], one.message.key
 		if not chat then return nil, "none of these chats has this message" end
-		if not chat.find_one or not key then return nil, "nobody keeps what is said there" end
+		if not chat.find_one or not key then return nil, "messages there aren't stored" end
 		return joined(one.chat_name, key), nil
 	end, find = function(note, told)
 		local name, key = split(note)

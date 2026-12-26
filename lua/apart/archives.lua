@@ -146,7 +146,7 @@ return function(outside)
 		if not call then fail("wrong", "there's no " .. name) end
 		done(call(unpack(given)))
 	end
-	function library.describe() fail("impossible", "nothing here is described") end
+	function library.describe() fail("impossible", "there are no descriptions for this library") end
 	function library.drop() end
 
 	ffi.cdef([[

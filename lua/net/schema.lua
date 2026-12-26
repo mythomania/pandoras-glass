@@ -2,13 +2,15 @@
 -- 4 to 2020-12, and what OpenAPI 2.0 and 3.0 made of it, are read alike, as no keyword means two different things in them but
 -- exclusiveMinimum, which is told apart by its value.
 --
---   schema.reader(document, gaps) -> reader; document: what "#/..." leads into; gaps: a list that what isn't understood is added to
+--   schema.reader(document, gaps, among) -> reader; document: what "#/..." leads into; gaps: a list that what isn't understood is added to
+--     among: for JSON Schema by itself, which can refer to other documents: address: that of this one. other(address) -> that document, or nil: it isn't there. unchecked: gets the keywords that say something which a Type can't
 --   reader.type(value, place) -> a Type. place: for gaps
 --   reader.names -> the Names that these types use, by the last part of a reference, or all of it if that is taken
 --   reader.finish(): reads what is only referred to. Before it, names isn't complete
 --   reader.follow(value) -> what a { "$ref" } leads to, for other parts of a document; value itself if it's none; or nil
 --   schema.at(document, pointer) -> what is there (RFC 6901), or nil
 local json = require("web.json")
+local addresses = require("net.addresses")
 local types = require("net.types")
 
 local M = {}
@@ -18,6 +20,7 @@ local M = {}
 --: local Field = types.Field
 --: Gap = { place = String, what = String }
 --: Fields = Map(String, Json)
+--: Among = { address = String, other = Function({ String }, { Optional(Json) }), unchecked = Set(String) }
 
 function M.fields(value)
 	--: is(value, Optional(Json))
@@ -75,9 +78,25 @@ function M.at(document, pointer)
 end
 --: is_function(M.at, { Json, String }, { Optional(Json) })
 
-function M.reader(document, gaps)
+-- As the text had them, if that is known (json.read_in_order).
+local function in_order(value)
+	--: is(value, Optional(Json))
+	if type(value) ~= "table" or value.is ~= "object" then return {} end
+	return value.order or M.sorted(value.fields)
+end
+--: is_function(in_order, { Optional(Json) }, { List(String) })
+
+-- What a Type doesn't have. Whoever checks by it alone finds less than there may be wrong.
+local UNCHECKED = { "if", "not", "contains", "multipleOf", "uniqueItems", "pattern", "propertyNames", "dependencies", "dependentRequired", "dependentSchemas", "minProperties", "maxProperties" }
+-- Beside "$ref", these say more than it does.
+local SAYS_MORE = { "type", "properties", "required", "additionalProperties", "patternProperties", "enum", "const", "items", "prefixItems", "allOf", "anyOf", "oneOf", "minimum", "maximum" }
+-- Within these is no schema.
+local VALUES = { default = true, enum = true, const = true, examples = true, example = true } --: is(VALUES, Set(String))
+
+function M.reader(document, gaps, among)
 	--: is(document, Json)
 	--: is(gaps, List(Gap))
+	--: is(among, Optional(Among))
 	local names, taken, waiting = {}, {}, {}
 	--: is(names, types.Names)
 	--: is(taken, Map(String, String))
@@ -94,12 +113,73 @@ function M.reader(document, gaps)
 		--: is(pointer, String)
 		local known = given[pointer]
 		if known then return known end
-		local short = pointer:match("([^/#]+)$") or pointer
+		-- With several documents, readers of others give names, too, which all have to differ.
+		local short = among and pointer or pointer:match("([^/#]+)$") or pointer
 		if taken[short] then short = pointer end
 		taken[short], given[pointer] = pointer, short
 		waiting[#waiting + 1] = pointer
 		return short
 	end
+
+	-- Several documents: what is at which address, by "$id" as well, what an anchor names, and which address relative ones in it go by.
+	local resources, anchors, base_of, found_at = {}, {}, {}, {}
+	--: is(resources, Map(String, Json)); is(anchors, Map(String, Json)); is(base_of, Map(Json, String)); is(found_at, Map(String, Json))
+	local function inside(base, text)
+		--: is(base, String); is(text, String)
+		local from = addresses.read(base)
+		local to = from and addresses.inside(from, text) or addresses.read(text)
+		if not to then return base, text:match("#(.*)$") or "" end
+		local fragment = to.fragment or ""
+		to.fragment = nil
+		return addresses.write(to), fragment
+	end
+	--: is_function(inside, { String, String }, { String, String })
+	local function index(value, base)
+		--: is(value, Json); is(base, String)
+		if type(value) ~= "table" then return end
+		if value.is == "list" then
+			for _, one in ipairs(value.items) do index(one, base) end
+			return
+		end
+		if value.is ~= "object" then return end
+		local own = value.fields
+		local id = text_of(own["$id"]) or text_of(own.id)
+		if id then
+			local at, fragment = inside(base, id)
+			if fragment ~= "" then anchors[at .. "#" .. fragment] = value
+			else base, resources[at] = at, value end
+		end
+		for _, word in ipairs({ "$anchor", "$dynamicAnchor" }) do
+			local name = text_of(own[word])
+			if name then anchors[base .. "#" .. name] = value end
+		end
+		base_of[value] = base
+		for name, one in pairs(own) do if not VALUES[name] then index(one, base) end end
+	end
+	--: is_function(index, { Json, String }, {})
+	if among then
+		resources[among.address] = document
+		index(document, among.address)
+	end
+	-- The name for what a reference in value leads to, or nil and where that would be.
+	local function lead(value, reference, all)
+		--: is(value, Json); is(reference, String); is(all, Among)
+		local at, fragment = inside(base_of[value] or all.address, reference)
+		local whole = resources[at]
+		if whole == nil then
+			whole = all.other(at)
+			if whole == nil then return nil, at end
+			resources[at] = whole
+			index(whole, at)
+		end
+		local there = nil --: is(there, Optional(Json))
+		if fragment == "" then there = whole elseif fragment:sub(1, 1) == "/" then there = M.at(whole, "#" .. fragment) else there = anchors[at .. "#" .. fragment] end
+		if there == nil then return nil, at .. "#" .. fragment end
+		local pointer = at .. "#" .. fragment
+		found_at[pointer] = there
+		return name_of(pointer), nil
+	end
+	--: is_function(lead, { Json, String, Among }, { Optional(String), Optional(String) })
 
 	local read
 
@@ -159,7 +239,7 @@ function M.reader(document, gaps)
 			if type(one) == "string" then required[one] = true end
 		end
 		local properties = fields_of(value.properties) or {}
-		for _, name in ipairs(M.sorted(properties)) do
+		for _, name in ipairs(in_order(value.properties)) do
 			local property = fields_of(properties[name]) or NONE
 			local marks = fields_of(property.xml)
 			-- Google and draft 3 say it at the field.
@@ -190,10 +270,23 @@ function M.reader(document, gaps)
 		end
 		local others = value.additionalProperties
 		if others == nil then others = value.unevaluatedProperties end
+		-- What it then is could have more.
+		if among and value.additionalProperties == nil and value["if"] ~= nil then others = nil end
 		local rest = nil
 		--: is(rest, Optional(Type))
 		if others == nil or others == true then rest = types.anything("other fields aren't ruled out")
 		elseif others ~= false then rest = read(others, place .. ".*") end
+		if among and value.patternProperties ~= nil then
+			-- Which pattern a name fits isn't told here, so each of them may be meant.
+			local each = {} --: is(each, List(Type))
+			for _, pattern in ipairs(in_order(value.patternProperties)) do
+				local inner = (fields_of(value.patternProperties) or NONE)[pattern]
+				if inner ~= nil then each[#each + 1] = read(inner, place .. "." .. pattern) end
+			end
+			if rest then each[#each + 1] = rest end
+			if #each > 1 then among.unchecked.patternProperties = true end
+			return { is = "record", fields = own, others = #each > 1 and { is = "either", types = each } or each[1] }
+		end
 		for _, pattern in ipairs(M.sorted(fields_of(value.patternProperties) or {})) do
 			local inner = (fields_of(value.patternProperties) or NONE)[pattern]
 			local is_open = not rest or rest.is == "anything"
@@ -261,6 +354,25 @@ function M.reader(document, gaps)
 		local parts = {}
 		--: is(parts, List(Type))
 		local reference = text_of(value["$ref"])
+		if among then
+			reference = reference or text_of(value["$dynamicRef"]) or text_of(value["$recursiveRef"])
+			for _, word in ipairs(UNCHECKED) do if value[word] ~= nil then among.unchecked[word] = true end end
+			if reference then
+				local name, where = lead(given_value, reference, among)
+				if not name then
+					gap(place, "a reference to what isn't there: " .. (where or reference))
+					return types.anything("it's described in " .. (where or reference))
+				end
+				local more, says_more = {}, false --: is(more, Fields)
+				for key, one in pairs(value) do if key ~= "$ref" and key ~= "$dynamicRef" and key ~= "$recursiveRef" then more[key] = one end end
+				for _, word in ipairs(SAYS_MORE) do says_more = says_more or more[word] ~= nil end
+				local named = { is = "named", name = name } --: is(named, Type)
+				if not says_more then return named end
+				local rest = { is = "object", fields = more } --: is(rest, Json)
+				base_of[rest] = base_of[given_value]
+				return { is = "all", types = { named, read(rest, place) } }
+			end
+		end
 		if reference then
 			-- Google's: only the name of another schema.
 			if not reference:find("[#/]") and not reference:find("%.%a+$") then reference = "#/schemas/" .. reference end
@@ -300,7 +412,7 @@ function M.reader(document, gaps)
 					-- { "required": [...] } alone only says which fields go together.
 					local own = fields_of(one)
 					local says_only_required = own and own.required ~= nil and own.properties == nil and own["$ref"] == nil and own.type == nil and own.allOf == nil
-					if not says_only_required then each[#each + 1] = read(one, place .. " (" .. i .. ")") end
+					if not says_only_required then each[#each + 1] = read(one, place .. " (" .. i .. ")") elseif among then among.unchecked[word] = true end
 				end
 				if #each == 1 then parts[#parts + 1] = each[1]
 				elseif #each > 0 then parts[#parts + 1] = { is = "either", types = each } end
@@ -329,7 +441,8 @@ function M.reader(document, gaps)
 	function R.finish()
 		while #waiting > 0 do
 			local pointer = table.remove(waiting) or ""
-			local value = M.at(document, pointer == "#/itself" and "#" or pointer)
+			local value = found_at[pointer]
+			if value == nil then value = M.at(document, pointer == "#/itself" and "#" or pointer) end
 			local name = given[pointer] or pointer
 			if value ~= nil then names[name] = read(value, name) end
 		end

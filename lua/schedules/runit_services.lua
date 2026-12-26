@@ -43,7 +43,7 @@ return function(options)
 				if ending.stopped then return fail({ is = "stopped" }) end
 				-- What nobody looks after now can be looked after later.
 				if text:find("runsv not running", 1, true) or text:find("unable to open supervise", 1, true) then return fail({ is = "not now", why = "runsv doesn't look after it", again_in_ms = nil }) end
-				fail(results.failed(text ~= "" and text or "sv says nothing"))
+				fail(results.failed(text ~= "" and text or "sv returned no message"))
 			end })
 		if not own then return fail(results.failed(why or "sv can't be started")) end
 		steps.now({ stop = function() own:stop() end })

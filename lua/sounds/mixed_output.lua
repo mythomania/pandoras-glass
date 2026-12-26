@@ -1,6 +1,6 @@
 -- mixed_output(options) -> a sounds.sound_output.SoundOutput over something that only takes one stream of samples: adds up what plays, and converts each sound to the line's rate and channels.
 --   options: lines: a sounds.sound_line.SoundLines for playing; tools; memory: bind.memory; log(message); channels: 1 or 2; delay_ms: how much is on its way. More of it bears longer pauses of
---   this program, and makes a sound begin later: 100 is without gaps in pauses of 36 ms (docs/media.md, 3). A sound that begins while others play
+--   this program, and makes a sound begin later: 100 is without gaps in pauses of 36 ms (docs/media.md, "Sound output"). A sound that begins while others play
 --   is heard after so much, so more than 50 is too late for one that answers a key while there is music
 --
 -- While nothing plays, nothing is on its way, so that the next sound is heard at once. The line is opened for the first sound and closed a while after the last, unless it is to be kept ready, as others

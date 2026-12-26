@@ -3,13 +3,14 @@
 --
 --   slots.new({ count, usage, state, changed }) -> Slots. state: plain data that is kept, {} at first; changed(): it's to be kept
 --     arrange(contexts, available, initial) -> by slot, from 1 on: the action there, or nil. The slots are those of the first context. One that can't be done now leaves its slot empty.
---       initial: by slot: what a context begins with
+--       initial: by slot: what a context begins with. If that is another than it was, it holds again, unless the person has placed something in that context
 --     place(context, id, slot): where the person wants it; it stays there, and what was there gets its old slot
 local usages = require("actions.usage")
 
 local M = {}
 
---: Own = { ids = Map(Number, String), placed = Set(String) }
+-- began: the initial slots that these come from, as text; nil: from before that was kept.
+--: Own = { ids = Map(Number, String), placed = Set(String), began = Optional(String) }
 --: State = Map(String, Own)
 --: Options = { count = Number, usage = usages.Usage, state = State, changed = Function({}, {}) }
 --: Slots = { arrange = Function({ List(String), List(String), Map(Number, String) }, { Map(Number, String) }), place = Function({ String, String, Number }, {}) }
@@ -23,14 +24,21 @@ function M.new(o)
 	local function own_of(context, initial)
 		--: is(context, String)
 		--: is(initial, Map(Number, String))
-		local own = state[context]
-		if own then return own end
-		local new = { ids = {}, placed = {} } --: is(new, Own)
+		local own, said = state[context], {} --: is(said, List(String))
+		for slot = 1, count do said[slot] = initial[slot] or "" end
+		local began = table.concat(said, " ")
+		if own and own.began == began then return own end
+		if own and next(own.placed) then
+			own.began = began
+			o.changed()
+			return own
+		end
+		local new = { ids = {}, placed = {}, began = began } --: is(new, Own)
 		for slot = 1, count do
 			local id = initial[slot]
 			if id then
 				new.ids[slot] = id
-				usage.use({ context }, id, PRIOR)
+				if not own then usage.use({ context }, id, PRIOR) end
 			end
 		end
 		state[context] = new
@@ -80,8 +88,9 @@ function M.new(o)
 			return out
 		end,
 		place = function(context, id, slot)
-			local own, from = own_of(context, {}), nil
+			local own, from = state[context], nil
 			--: is(from, Optional(Number))
+			if not own then return end
 			for i = 1, count do if own.ids[i] == id then from = i end end
 			if from then own.ids[from] = own.ids[slot] end
 			own.ids[slot], own.placed[id] = id, true

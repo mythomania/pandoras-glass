@@ -1,13 +1,13 @@
--- A surface that is pinned to the screen, by wlr-layer-shell (zwlr_layer_shell_v1, https://wayland.app/protocols/wlr-layer-shell-unstable-v1). The compositors of wlroots, KWin, Hyprland, niri and
--- COSMIC have it, and Mutter doesn't.
+-- A surface that is pinned to the screen with wlr-layer-shell (zwlr_layer_shell_v1, https://wayland.app/protocols/wlr-layer-shell-unstable-v1). Supported by wlroots-based compositors, KWin, Hyprland, niri and
+-- COSMIC, but not by Mutter.
 --
---   layer.problem(global, where) -> why a window can't be there, or nil. global: that of layer.INTERFACE, nil if there is none
+--   layer.problem(global, where) -> why a window can't be pinned there, or nil. global: that of layer.INTERFACE, nil if there is none
 --   layer.new({ conn, manager, version, surface, name, output }, pinned, w, h, heard) -> layer
---     manager: the bound global, at version. surface, output: their ids; output: nil for the one in use. name: what kind of thing it is, by which people have rules in their compositor
---     w, h: how large it should be, in logical pixels, where the edges don't say it. heard(w, h): with each configure; nothing is shown before the first. heard(nil, nil): it's over
---   layer:change(pinned, w, h) -> whether it can without a new surface; with the next commit, which is the caller's. The screen has to be the same
---   layer:adopt(popup): an xdg_popup without a parent belongs to it
---   layer:close(): before the surface is destroyed
+--     manager: the bound global, at version. surface, output: their ids; output: nil for the one in use. name: the namespace, which users can refer to in rules of their compositor
+--     w, h: the preferred size in logical pixels, where the edges don't determine it. heard(w, h): called for each configure. Nothing can be shown before the first. heard(nil, nil): the compositor closed it
+--   layer:change(pinned, w, h) -> whether it's possible without a new surface. Applies with the next commit, which the caller has to make. The screen can't be changed
+--   layer:adopt(popup): makes it the parent of an xdg_popup that was created without one
+--   layer:close(): has to be called before the surface is destroyed
 local connection = require("wayland.connection")
 local places = require("window.places")
 local wire = require("wayland.wire")
@@ -24,7 +24,7 @@ M.INTERFACE = "zwlr_layer_shell_v1"
 
 local LEVELS = { ["behind all"] = 0, ["behind windows"] = 1, ["above windows"] = 2, ["above all"] = 3 } --: is(LEVELS, Map(String, Number))
 local KEYBOARDS = { never = 0, all = 1, ["when clicked"] = 2 } --: is(KEYBOARDS, Map(String, Number))
--- Since when there is keyboard interactivity on demand, and since when the level can change.
+-- The versions that introduced on-demand keyboard interactivity and set_layer.
 local ON_DEMAND, LEVEL_CHANGES = 4, 2
 
 local Layer = {}
@@ -40,13 +40,13 @@ function M.problem(global, where)
 end
 --: is_function(M.problem, { Optional(wire.Global), places.Where }, { Optional(String) })
 
--- Tells all but the level, which is different at the beginning.
+-- Sends everything except the level, which is set differently at creation.
 local function tell(self, where, w, h)
 	--: is(self, Layer)
 	--: is(where, places.Pinned)
 	--: is(w, Number); is(h, Number)
 	local conn, id, edges, gaps, room = self.place.conn, self.id, where.edges, where.gaps, where.room
-	-- 0: as long as there is room, which is only allowed between two edges.
+	-- 0 means to fill the available space, which is only allowed between two opposite edges.
 	local wide = edges.left and edges.right and 0 or max(1, ceil(w))
 	local high = edges.top and edges.bottom and 0 or max(1, ceil(h))
 	local zone = 0

@@ -35,7 +35,10 @@ function M.new(o)
 			if work.is_stopped() then return end
 			local param = action.needs[i]
 			if not param then return action.run(args, { trigger = trigger, work = work, finish = work.done }) end
-			if args[param.name] ~= nil then return go_on(i + 1) end
+			if args[param.name] ~= nil then
+				go_on(i + 1)
+				return
+			end
 			local is_got = false
 			local is_asked = o.ask(param, { action = action, given = args, trigger = trigger, work = work }, function(value)
 				if is_got then return end

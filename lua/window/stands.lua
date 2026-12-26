@@ -1,15 +1,15 @@
--- Where the windows of all programs are now, on desktops that tell. Wayland itself has no word for it.
+-- The current positions of the windows of all programs, on desktops that provide them. Wayland itself doesn't.
 --
 --   Stands:
---     look(told): told(standing); nil: it couldn't be read
---     focus(tag, x, y): that window gets the keyboard. x, y: where the pointer is, which stays there
---     pointer(told): told(x, y), where the pointer is; nil: it couldn't be read. nil where the desktop has no answer to that
---     keeps_press: while a button is held, positions of the pointer count from where the surface was when it was pressed, and not from where it is now
---     popups_above: popups of windows lie over what is pinned "above all"
---   Standing: screens; windows: those that are visible, from back to front
---   Stand: tag: as window.window has it; nil: another program's, or one without. x, y, w, h: its content, without borders of the desktop's
+--     look(told): told(standing), or told(nil) if it couldn't be read
+--     focus(tag, x, y): gives that window the keyboard focus. x, y: the current position of the pointer, which must not change
+--     pointer(told): told(x, y): the position of the pointer, or nil if it couldn't be read. The function is nil if the desktop doesn't provide it
+--     keeps_press: while a button is held, pointer positions are relative to where the surface was when it was pressed, not to its current position
+--     popups_above: windows' popups are above surfaces that are pinned "above all"
+--   Standing: screens; windows: the visible ones, from back to front
+--   Stand: tag: as in window.window; nil: it belongs to another program or has none. x, y, w, h: its content, without the desktop's borders
 --
--- All in logical pixels, in the space that all screens share.
+-- All in logical pixels, in the coordinate space shared by all screens.
 
 --: Screen = { name = String, x = Number, y = Number, w = Number, h = Number }
 --: Stand = { tag = Optional(String), x = Number, y = Number, w = Number, h = Number }

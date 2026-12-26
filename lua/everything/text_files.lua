@@ -1,14 +1,16 @@
--- What a text file has in it besides its text, and what of a file is a text. In a page, page/everything/text_files.js replaces this file, as texts have no bytes there.
+-- Reads and writes text files. Web pages use page/everything/text_files.js instead, because strings there don't consist of bytes.
 --
---   text_files.recognized(bytes, language, most) -> the id of its encoding (unicode.encodings), and whether that is only a guess; or nil if it's no text. bytes: all, or its first `most` ones; nil: all. language: as encodings.guessed has it
---   text_files.encodings: those that there are. text_files.decoded(bytes, id) -> the same content in UTF-8, with its byte order mark and line ends, and what is to be known to write it (Written). text_files.encoded(content, written) -> its
---     bytes; or nil, the character that can't be written, and in which line it is, or nothing more if it's something else. text_files.unwritten(id) -> a Written for another encoding. text_files.sample(bytes) -> some of it, to see what other encodings make of it
---   All of these are about content in UTF-8:
---   text_files.is_text(bytes): UTF-8 without control characters that no text has. text_files.whole_letters(begins, most): the first `most` bytes of a file, or all if it has fewer, without a
---     character that is cut off at the end
---   text_files.read(bytes) -> its text with "\n" at the ends of lines, and its Form. text_files.read_as(bytes, form) -> its text, if it's known already how it's written. text_files.write(text, form) -> bytes
---     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end so, else "\n"
---   text_files.digest(text) -> a hash, to know the same text again. text_files.is_digest_of(said, text): whether it was made of this text, also by an earlier version
+--   text_files.recognized(bytes, language, most) -> the id of the encoding (unicode.encodings), and whether it's a guess; or nil if it isn't a text. bytes: the first `most` bytes, or the whole file if nil. language: as in encodings.guessed
+--   text_files.encodings: all encodings. text_files.label(id) -> its name
+--   text_files.decoded(bytes, id) -> the content in UTF-8, with its byte order mark and line endings, and a Written, which is needed for encoding it again
+--   text_files.encoded(content, written) -> bytes; or nil, the character that can't be encoded, and its line. Only nil if the result couldn't be decoded to the same content
+--   text_files.unwritten(id) -> a Written for another encoding. text_files.sample(bytes) -> a short part, for comparing how encodings decode it
+--   The following functions take content in UTF-8:
+--   text_files.is_text(bytes): whether it's UTF-8 without control characters that don't occur in texts. text_files.whole_letters(begins, most): the first `most` bytes of a file, or all if it has fewer, without
+--     an incomplete character at the end
+--   text_files.read(bytes) -> its text with "\n" as line endings, and its Form. text_files.read_as(bytes, form) -> its text for a known Form. text_files.write(text, form) -> bytes
+--     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end with it, otherwise "\n"
+--   text_files.digest(text) -> a hash, to recognize the same text. text_files.is_digest_of(said, text): whether it was made from this text, also by an earlier version
 local bit = require("bit")
 local encodings = require("unicode.encodings")
 local hash = require("web.hash")
@@ -162,7 +164,7 @@ end
 
 local digested, digest_of_it = "", nil
 --: is(digest_of_it, Optional(String))
--- The same text is asked for again and again.
+-- Cached, because it's often called for the same text.
 function M.digest(text)
 	--: is(text, String)
 	local known = digest_of_it

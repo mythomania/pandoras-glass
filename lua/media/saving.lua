@@ -99,7 +99,7 @@ function M.problem_of_film(how, formats)
 	if quality.is == "exact" and not format.can_be_exact then return format.name .. " can't be exact" end
 	if quality.is == "bits per second" and not format.can_be_smaller then return format.name .. " is always exact" end
 	if quality.is == "alike" and not (film.picture and format.has_picture) then return "how alike two sounds are can't be measured here" end
-	if film.picture and format.has_picture and not (how.pictures_per_second or film.pictures_per_second) then return "nobody says how many pictures a second it needs" end
+	if film.picture and format.has_picture and not (how.pictures_per_second or film.pictures_per_second) then return "its frame rate is missing" end
 	if not (film.picture and format.has_picture) and #film.sounds == 0 then return "there's nothing to save" end
 	return nil
 end

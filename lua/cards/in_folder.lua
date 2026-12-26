@@ -25,7 +25,7 @@ local function make(tools, placed, file, text)
 		end)
 	end, remove = remove and function(told)
 		-- The place goes on with what was made of its file, but this card is the text it was read with.
-		if is_replaced then return results.later(tools, told, results.failed(placed.name .. " was changed since")) end
+		if is_replaced then return results.later(tools, told, results.failed(placed.name .. " has changed since it was loaded")) end
 		return remove(told)
 	end }
 end

@@ -1,10 +1,11 @@
--- A file as somebody has rewritten it, but not saved it: whoever reads the file gets the draft, and whoever replaces it writes the real file, if that is still the one that the draft was made of.
+-- A file with unsaved changes: reading returns the draft, and replacing writes the actual file, but only if that still has the content that the draft is based on.
 --
---   drafted.new({ tools, look, field }) -> Drafted. look: the real file, as everything.file_at has it. field: where the draft is, so that it's written down as what is typed is; it's never seen
---     look: the same with the draft. text(): the draft, or nil. set(text, base): text instead of base, the content of the real file; the same one twice: no draft -> back: as it was before that. clear()
---     compare(told): tells what the real file has now: "base"; "draft": what is in the draft is in the file, too; "other"
---     rebase(told): the draft holds for what the real file has now, whatever that is
---     out() -> JSON without the text, which the field has; or nil without a draft. back(saved): as it was then
+--   drafted.new({ tools, look, field }) -> Drafted. look: the actual file, as in everything.file_at. field: stores the text of the draft, so that it's saved in the journal. It's never shown
+--     look: the file with the draft
+--     text(): the draft, or nil. set(text, base): sets it. base: the content of the actual file. If both are equal, there's no draft. Returns a function that restores the previous draft. clear()
+--     compare(told): checks the actual file: "base": unchanged; "draft": it has the content of the draft; "other"
+--     rebase(told): bases the draft on the current content of the actual file
+--     out() -> JSON without the text, or nil without a draft. back(saved): restores it
 local file_at = require("everything.file_at")
 local fields = require("ui.field")
 local files = require("files.file")
@@ -14,7 +15,7 @@ local text_files = require("everything.text_files")
 
 local M = {}
 
--- base: the digest of the content that it's instead of
+-- base: the digest of the content that the draft is based on
 --: Draft = { text = String, base = String }
 --: Options = { tools = results.Tools, look = file_at.Look, field = fields.Field }
 --: Drafted = { look = file_at.Look, text = Function({}, { Optional(String) }), set = Function({ String, String }, { Function({}, {}) }), clear = Function({}, {}), compare = Function({ results.Told(String) }, { results.Running }), rebase = Function({ results.Told(Boolean) }, { results.Running }), out = Function({}, { Optional(json.Json) }), back = Function({ Optional(json.Json) }, {}) }

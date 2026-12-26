@@ -1,7 +1,7 @@
 -- Connections (TCP) to other machines, and to this one.
 --
 --   dialing(opts) -> to; opts: { c, memory, socket, now_ms, read_file, random }: as linux.system has them; socket: linux.sockets
---   to(host, port) -> a Reach (net.streams) to that place alone. host: a name, or an address that is written out. Nothing happens
+--   to(host, port, is_allowed) -> a Reach (net.streams) to that place alone. is_allowed(address): whether it may go to these 4 or 16 bytes, which is asked for each that the host turns out to have; nil: to all. host: a name, or an address that is written out. Nothing happens
 --     until it's opened
 --
 -- It asks the name servers of resolv.conf itself, as getaddrinfo would let everything else wait. So names that only another
@@ -24,6 +24,7 @@ local DNS_PORT = 53
 
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random = Function({ Number }, { String }) }
 --: extends(connections.Connection, streams.Stream)
+--: Allowed = Optional(Function({ String }, { Boolean }))
 
 return function(opts)
 	--: is(opts, Options)
@@ -144,9 +145,10 @@ return function(opts)
 	end
 	--: is_function(look_up, { String, Found }, { Function({}, {}) })
 
-	local function open(host, port, done)
+	local function open(host, port, is_allowed, done)
 		--: is(host, String)
 		--: is(port, Number)
+		--: is(is_allowed, Allowed)
 		--: is(done, streams.Opened)
 		local tried, is_done, at, going, addresses = {}, false, 0, 0, {}
 		--: is(tried, List(connections.Connection))
@@ -203,7 +205,10 @@ return function(opts)
 		local function begin()
 			stop_looking = look_up(host, function(found, trouble)
 				if not found then return finish(nil, trouble or "no address") end
-				addresses = found
+				if is_allowed then
+					for _, one in ipairs(found) do if is_allowed(one) then addresses[#addresses + 1] = one end end
+					if #addresses == 0 then return finish(nil, "it's an address on this computer or the local network") end
+				else addresses = found end
 				next_one()
 			end)
 		end
@@ -215,14 +220,15 @@ return function(opts)
 			finish(nil)
 		end
 	end
-	--: is_function(open, { String, Number, streams.Opened }, { Function({}, {}) })
+	--: is_function(open, { String, Number, Allowed, streams.Opened }, { Function({}, {}) })
 
-	local function to(host, port)
+	local function to(host, port, is_allowed)
 		--: is(host, String)
 		--: is(port, Number)
+		--: is(is_allowed, Allowed)
 		assert(port > 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
-		return { name = host .. ":" .. port, open = function(done) return open(host, port, done) end }
+		return { name = host .. ":" .. port, open = function(done) return open(host, port, is_allowed, done) end }
 	end
-	--: is_function(to, { String, Number }, { streams.Reach })
+	--: is_function(to, { String, Number, Allowed }, { streams.Reach })
 	return to
 end

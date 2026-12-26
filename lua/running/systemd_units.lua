@@ -32,7 +32,7 @@ local PATH = "/org/freedesktop/systemd1"
 local OPTIONS = { within = bus_outcomes.WITHIN_MS }
 --: is(OPTIONS, services.Options)
 -- org.freedesktop.systemd1(5), JobRemoved
-local WHY = { canceled = "somebody else wanted something else of it", timeout = "it took too long", dependency = "something that it needs failed", skipped = "it doesn't apply here", failed = "it failed" }
+local WHY = { canceled = "it was canceled by another request", timeout = "it took too long", dependency = "one of its dependencies failed", skipped = "it doesn't apply here", failed = "it failed" }
 --: is(WHY, Map(String, String))
 -- UINT64_MAX stands for none, and 0 for a time that wasn't yet.
 local NONE = 2 ^ 63
@@ -235,12 +235,12 @@ function M.new(tools, service)
 					if one and other then tell({ unit = one, service = other }, nil) end
 				end
 				local first = unit_made.follow(object_of_unit, OPTIONS, function(all, problem)
-					if not all then return fail(problem and problem.text or "it's gone") end
+					if not all then return fail(problem and problem.text or "it no longer exists") end
 					unit = all
 					both()
 				end)
 				local second = service_made.follow(object_of_unit, OPTIONS, function(all, problem)
-					if not all then return fail(problem and problem.text or "it's gone") end
+					if not all then return fail(problem and problem.text or "it no longer exists") end
 					about = all
 					both()
 				end)

@@ -1,9 +1,9 @@
--- Values in Wayland messages: 32-bit words in native (here little-endian)
--- order, strings with their length and a zero byte padded to words. Offsets
--- are in bytes, from 0.
+-- Reads and writes the values of Wayland messages: 32-bit words in native byte
+-- order (here little-endian); strings with their length and a terminating zero,
+-- padded to whole words. Offsets are in bytes, from 0.
 local M = {}
 
--- What the registry has announced. name: a number, which stands for it.
+-- A global that the registry has announced. name: its number.
 --: Global = { name = Number, interface = String, version = Number }
 
 local floor = math.floor
@@ -19,7 +19,7 @@ function M.string(s)
 	return M.u32(n) .. s .. "\0" .. string.rep("\0", (4 - n % 4) % 4)
 end
 
--- Fails if s ends before.
+-- Fails if the string ends before that.
 function M.read_u32(s, o)
 	--: is(s, String)
 	local a, b, c, d = s:byte(o + 1, o + 4)
@@ -35,7 +35,7 @@ end
 -- A signed 24.8 fixed-point number.
 function M.read_fixed(s, o) return M.read_i32(s, o) / 256 end
 
--- The string at o and the offset after it.
+-- The string at o, and the offset after it.
 function M.read_string(s, o)
 	--: is(s, String)
 	local n = M.read_u32(s, o)

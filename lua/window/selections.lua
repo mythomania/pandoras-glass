@@ -6,7 +6,7 @@
 local latin1 = require("window.latin1")
 
 -- Offered by this program. types: MIME types, the best first. write(type, give): must call give(bytes) once, now or later; nil if the data isn't available
--- after all. ended(is_taken): only for drags: it was dropped, and whether anything accepted it.
+-- after all. ended(is_taken): of a drag: it was dropped, and whether anything accepted it. On the clipboard: something else is there now.
 --: Offered = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), ended = Optional(Function({ Boolean }, {})) }
 -- Received from any program. read(type, fn): fn(bytes or nil) from within poll.
 -- Only for drags: take(type): it would be accepted here, as that type; nil: it wouldn't. done(): everything needed has been read.

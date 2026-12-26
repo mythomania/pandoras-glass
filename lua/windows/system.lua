@@ -256,6 +256,8 @@ return function(opts)
 			--: is(at, Function({ String }, { folder.Folder }))
 			return trash({ at = at, c = c, memory = memory, turns = turns, files = disk })
 		end,
+		-- TODO: SPI_GETCLIENTAREAANIMATION
+		hear_stillness = function() return function() end end,
 		hear_shade = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			local known = nil --: is(known, Optional(Number))

@@ -1,18 +1,18 @@
--- A text is what is written in it (everything.open_text).
+-- Shows a text (everything.open_text).
 --
---   text(coloring) -> a Way; coloring: as open_text.open has it
+--   text(coloring) -> a Way. coloring: as for open_text.open
 local changes = require("things.changes")
 local open_text = require("everything.open_text")
 local text_files = require("everything.text_files")
 local texts = require("unicode.texts")
 local way = require("everything.way")
 
--- Logical pixels, and about how many letters are in a line of that width.
+-- Logical pixels. LETTERS: the approximate number of letters per line at that width.
 local WIDE, LEAST_HIGH, MOST_HIGH, LETTERS, AROUND = 520, 96, 640, 62, 40
 local SMALL_LETTERS = 220
--- What its size is estimated from, in bytes.
+-- The number of bytes from which its height is estimated.
 local BEGINS = 65536
--- How much higher it is while it says what is wrong.
+-- The additional height while an error message is visible.
 local TROUBLE = 96
 
 return function(coloring)

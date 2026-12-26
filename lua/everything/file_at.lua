@@ -1,8 +1,8 @@
--- The file of a thing, as a files.file.File, for what reads files by themselves in parts, such as lua/tables. It works through everything.reach alone.
+-- The file of a thing as a files.file.File, for code that reads parts of files, such as lua/tables. It only uses everything.reach.
 --
---   file_at.new({ reach, types, shows, at }) -> At. shows: the type of the file, as way.Way's. at(): the address where the thing is now
---     At: look(told): tells the File, as it is now. A File only reads and replaces the content that it was told with, and fails once that is another
---       sign(told): tells what differs for another content, without reading it
+--   file_at.new({ reach, types, shows, at }) -> At. shows: the file's type, as in way.Way. at(): the current address of the thing
+--     At: look(told): tells the current File. A File only reads and replaces the version it was made for, and fails if the content has changed
+--       sign(told): tells an identifier for the current content, without reading it
 local reaching = require("everything.reach")
 local described = require("web.described")
 local files = require("files.file")

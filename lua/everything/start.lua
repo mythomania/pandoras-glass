@@ -14,7 +14,7 @@ local function log(message)
 	if message:sub(-#INTERRUPTED) == INTERRUPTED then error(INTERRUPTED, 0) end
 	io.stderr:write(message, "\n")
 end
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls" } })
 local home = sys.home
 local state, on_web
 local named, is_path = {}, false
@@ -110,6 +110,11 @@ local function own() return made(assert(sys.own_path("data")) .. "/things") end
 
 local clock = sys.zone()
 local zone = clock and zones.read("here", clock) or zones.utc
+local function clock_now()
+	local now = sys.unix_time()
+	local _, hour, minute, second = days.parts(zones.clock(zone, now))
+	return { now = now, midnight = now - (hour * 3600 + minute * 60 + second) }
+end
 local function date_text()
 	local day, hour, minute, second = days.parts(zones.clock(zone, sys.unix_time()))
 	return ("%04d-%02d-%02dT%02d:%02d:%02d"):format(day.year, day.month, day.day, hour, minute, second)
@@ -204,9 +209,24 @@ local function look_file()
 	-- What is opened is never a link.
 	return sys.files.realpath(look_path) or look_path, ""
 end
+-- look.json can be a link, and other programs change the file that it leads to.
+local target, stop_target
+local function follow_target()
+	local now = sys.files.realpath(look_path)
+	if now == target then return end
+	if stop_target then stop_target() end
+	target, stop_target = now, nil
+	if now and now ~= look_path then stop_target = follow(on_disk.at_of(reach, (now:match("^(.*)/"))), now:match("[^/]+$"), look.again) end
+end
 -- The folder may not be there yet.
 local function follow_look()
-	if sys.files.kind(settings) == "dir" then return follow(on_disk.at_of(reach, settings), "look.json", look.again) end
+	if sys.files.kind(settings) == "dir" then
+		follow_target()
+		return follow(on_disk.at_of(reach, settings), "look.json", function()
+			look.again()
+			follow_target()
+		end)
+	end
 	local stop
 	stop = follow(on_disk.at_of(reach, (settings:match("^(.*)/"))), "everything", function()
 		if not stop or sys.files.kind(settings) ~= "dir" then return end
@@ -218,7 +238,41 @@ local function follow_look()
 end
 follow_look()
 sys.hear_shade(look.by_desktop)
+sys.hear_stillness(function(is_still)
+	person.still = is_still
+	look.redress()
+end)
 local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale }
+-- Which schemas data files have. Those that were downloaded are kept in the cache.
+local schema_files = require("data.schemas")
+local schema_list, schemas_kept = nil, (sys.own_path("cache") or state) .. "/schemas"
+local function kept_schema(address) return schemas_kept .. "/" .. hash.hex(hash.sha256(address)) .. ".json" end
+local function read_local_schema(path)
+	-- Never a device or a pipe, which a file from somebody else could name.
+	local held, why = sys.files.hold(path, true)
+	if not held then return nil, why end
+	local about, text = held.status(), nil
+	if not about or about.kind ~= "file" then why = "it isn't an ordinary file" elseif about.size > schema_files.MOST_BYTES then why = "it's too large" else text, why = sys.files.read_file(held.path) end
+	held.close()
+	return text, why
+end
+local fetch_schema = sys.network and require("data.schema_fetching")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = schema_files.MOST_BYTES })
+	or function(_, _, _, told) told(nil, "downloading isn't supported on this system") end
+local known_schemas = schema_files.new({ settings = look.schemas, home = home, read_local = read_local_schema, fetch = fetch_schema, list = function()
+	if not schema_list then
+		local packed = sys.files.read_file(root .. "/data/schemas/schemastore.txt.gz")
+		schema_list = packed and require("inflate")(sys.memory).decompress(packed)
+	end
+	return schema_list
+end, kept = function(address) return (sys.files.read_file(kept_schema(address))) end, keep = function(address, text)
+	local ok, why = sys.files.make_private(schemas_kept)
+	if ok then ok, why = sys.replace_file(kept_schema(address), text) end
+	return not ok and "Can't keep the schema: " .. tostring(why) or nil
+end })
+local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = look.allow_site, choose = function(path, address) return look.set_schema(schema_files.pattern_of(path), address) end, is_chosen = function(path)
+	for _, one in ipairs(look.schemas().files) do if one.pattern == schema_files.pattern_of(path) then return true end end
+	return false
+end }
 local ways = {
 	require("everything.ways.folder")({ blank = blank, draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -226,13 +280,13 @@ local ways = {
 	end }),
 	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory) }) }),
 	require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
-	require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view),
+	require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas),
 	require("everything.ways.text")(coloring),
 	require("everything.ways.unknown")(),
 }
 
 -- Another lens (lens.lens) is another line here.
-local lenses = { require("lens.kinds.magnifier") }
+local lenses = { require("lens.kinds.magnifier"), require("lens.kinds.fisheye"), require("lens.kinds.glass"), require("lens.kinds.gravity") }
 local people, tools = {}, {}
 for id, one in pairs(shipped.people) do people[id] = one end
 for i, kind in ipairs(lenses) do
@@ -250,7 +304,7 @@ for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = ending
 
 program = require("everything.program").new({ open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, journal = journal, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
-		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = function(list, w, h, scale)
+		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = function(list, w, h, scale)
 			local surface = require("draw.raster").new(sys.memory, w, h)
 			list:replay(surface, 0, 0, scale, sys.glyphs)
 			return surface
@@ -258,7 +312,7 @@ program = require("everything.program").new({ open_with = sys.open_with and sys.
 	end,
 	smalls = require("everything.smalls")({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow }),
 	shipped = { people = people, bindings = keys, slots = shipped.slots, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
-	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
+	trash = sys.trash(disk.at), shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
 	folder = disk.at, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots }) end })
 
 local page

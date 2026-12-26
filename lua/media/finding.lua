@@ -68,8 +68,8 @@ end
 function M.problem_of_loudness(source)
 	--: is(source, sounds.SoundSource)
 	if source.samples_per_second ~= M.LOUDNESS_RATE then return "loudness is defined for 48000 samples a second: mix it to that first" end
-	if source.channels > 2 then return "for more than 2 channels nobody says here where each is heard: mix it to 2 first" end
-	if not source.seconds then return "nobody says how long it is" end
+	if source.channels > 2 then return "the positions of more than 2 channels aren't known: mix it to 2 channels first" end
+	if not source.seconds then return "its duration is unknown" end
 	return nil
 end
 --: is_function(M.problem_of_loudness, { sounds.SoundSource }, { Optional(String) })

@@ -138,6 +138,19 @@ function T.unchanged_lines_are_folded()
 	ed:compare(nil) ed:show(0, 2000) eq(ed:visible(0, 2000).changes, nil)
 end
 
+function T.removed_lines_wrap_at_the_new_width()
+	local on, own = compared(("word "):rep(40) .. "\nb\n", "b\n")
+	local ed = editor.new(on, style)
+	local function height()
+		ed:show(0, 2000)
+		return ed.parts:rows_between(-10, 2000)[1].row.height
+	end
+	ed:set_width(200) ed:compare(own)
+	local narrow = height()
+	ed:set_width(5000)
+	assert(height() < narrow / 2, "wrapped as before")
+end
+
 function T.long_removed_parts()
 	local before = table.concat(numbered(20000))
 	local on, own = compared(before, "line 1\nline 20000\n")

@@ -1,13 +1,11 @@
--- Fingers on a touchscreen (wl_touch). docs/screens.md, "Fingers, and popups",
--- has the reasons.
+-- Touches (wl_touch). docs/screens.md, "Fingers, and popups", has the reasons.
 --
 --   touch(find, modifiers, emit) -> touch
---     find(surface) -> the wayland.surface of a wl_surface and its popup, nil for
---       the window; or nothing if it is none of the program's
+--     find(surface) -> the wayland.surface of a wl_surface, and its popup, or nil for the window; nothing if it doesn't belong to the program
 --     modifiers() -> shift, ctrl, alt, super
---     emit(event): takes the window's touch events
---   touch:event(opcode, payload): of the wl_touch
---   touch:cancel(): no more events come for the fingers there are
+--     emit(event): receives the window's touch events
+--   touch:event(opcode, payload): an event of the wl_touch
+--   touch:cancel(): ends all current touches
 local popups = require("wayland.popup")
 local surfaces = require("wayland.surface")
 local windows = require("window.window")
@@ -22,15 +20,15 @@ local read_u32, read_i32, read_fixed = wire.read_u32, wire.read_i32, wire.read_f
 --: local Move = windows.Move
 --: local Cancel = windows.Cancel
 --: Event = OneOf(Down, Up, Move, Cancel)
--- x, y: logical pixels of its surface; told: whether its touch_down was emitted;
--- up: whether it is gone, which may not have been emitted yet.
+-- x, y: logical pixels in its surface; told: whether its touch_down was emitted;
+-- up: whether it has been lifted, which may not have been emitted yet.
 --: Finger = { id = Number, surface = Surface, popup = Optional(Popup), x = Number, y = Number, told = Boolean, up = Boolean }
 --: Waiting = { finger = Finger, event = Event }
 
 local Touch = {}
 Touch.__index = Touch
 
--- wl_touch's milliseconds go around after 2^32; these don't.
+-- wl_touch's milliseconds wrap around after 2^32; these don't.
 function Touch:at(time)
 	local last = self.last
 	self.last = last and last + (time - last + 2 ^ 31) % 2 ^ 32 - 2 ^ 31 or time
@@ -50,7 +48,7 @@ function Touch:wait(finger, event)
 	self.waiting[#self.waiting + 1] = waiting
 end
 
--- Emits what belongs together.
+-- Emits the events of one frame.
 function Touch:frame()
 	local waiting = self.waiting
 	self.waiting = {}
@@ -81,7 +79,7 @@ end
 function Touch:event(opcode, m)
 	if opcode == 0 then -- down
 		local id, time = read_i32(m, 12), self:at(read_u32(m, 4))
-		-- The number of a finger that went may be used again within the group.
+		-- The id of a lifted finger can be reused within the same frame.
 		if self.fingers[id] then
 			self:frame()
 			self.fingers[id] = nil
@@ -103,7 +101,7 @@ function Touch:event(opcode, m)
 		local shift, ctrl, alt, super = self.modifiers()
 		self:wait(finger, { type = "touch_up", id = finger.id, x = finger.x * scale, y = finger.y * scale, time = time,
 			shift = shift, ctrl = ctrl, alt = alt, super = super, popup = finger.popup })
-		-- After the last, some compositors send no frame.
+		-- Some compositors send no frame after the last finger was lifted.
 		for _, other in pairs(self.fingers) do
 			if not other.up and not gone(other) then return end
 		end

@@ -129,7 +129,7 @@ return function(options)
 		end end
 		local volume = { label = label, format = format, size_bytes = size, folder = at and options.folder_at(at) or nil, find_space = at and function(told)
 			local room, why = options.room_at(at)
-			if not room then return results.later(tools, told, results.failed(why or "nobody knows")) end
+			if not room then return results.later(tools, told, results.failed(why or "unknown error")) end
 			local space = { total_bytes = room.size, free_bytes = room.available } --: is(space, disks.Space)
 			return results.later(tools, told, results.done(space))
 		end or nil, open = open, close = (at or is_unlocked) and function(told)
@@ -282,7 +282,7 @@ return function(options)
 					return told(results.done(whole))
 				end
 				bus_outcomes.ask(steps, false, function(done) return manager_made.call.CanFormat(manager, format, bus_objects.OPTIONS, done) end, told, function(answer)
-					if not answer.available.item1 then return told(results.failed(("nothing here can make %s%s"):format(format, answer.available.item2 ~= "" and ": there is no " .. answer.available.item2 or ""))) end
+					if not answer.available.item1 then return told(results.failed(("creating %s isn't supported%s"):format(format, answer.available.item2 ~= "" and ": there is no " .. answer.available.item2 or ""))) end
 					next_one()
 				end)
 			end
@@ -299,7 +299,7 @@ return function(options)
 			local steps = results.steps()
 			-- As it is by now, since volumes can have been opened after this was told.
 			bus_objects.find(steps, root, told, function(objects_now)
-				if not objects_now[path] then return told(results.failed("it isn't there any more")) end
+				if not objects_now[path] then return told(results.failed("it no longer exists")) end
 				local current = places_of(objects_now, path)
 				close_all(steps, current.mounted, current.unlocked, told, function()
 					if is_loop then return bus_outcomes.ask(steps, true, function(done) return loop_made.call.Delete(service.object(path), NONE, LONG, done) end, told, function() told(results.nothing) end) end

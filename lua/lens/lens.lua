@@ -6,11 +6,13 @@
 --   id, label, words: as an action in the command palette (everything.shipped's Person)
 --   at(x, y, r, amount) -> x, y: the point of the content that is shown at x, y. Both from the center of the lens. r: its radius. amount: how strong it is
 --   plain(amount) -> how much larger everything in it is, if `at` does nothing else; nil: `at` distorts
+--   draw(on, x, y, r, amount): what lies over the content, such as a reflection; nil: nothing
 --   amount: { first, least, most }
 --   clicks: what the pointer hits inside it: "shown": what is shown there, "through": what is there without the lens, "none": nothing
 --
 --   lens.new(kind, x, y, r) -> Lens, with its center at x, y
 --   lens:part_at(x, y) -> "inside", "rim", "close", "larger", "smaller", or nil: beside it
+--   lens:hold(whether): while it's held, it moves, and may be less sharp
 --   lens:content_at(x, y) -> the point of the content there. Also beside the lens, as if it went on
 --   lens:box() -> x0, y0, x1, y1: all that is drawn of it
 --   lens:box_of(x0, y0, x1, y1) -> where that part of the content is shown in it, as a box, or nil
@@ -21,15 +23,16 @@
 --   lens.SCROLLED: so much of a touchpad's scrolling is one step, logical pixels
 --   lens.count: another number after each change
 local display = require("draw.list")
+local paints = require("draw.paint")
 local shapes = require("draw.shape")
 local windows = require("window.window")
 
 local M = {}
 
-local cos, max, min, rad, sin = math.cos, math.max, math.min, math.rad, math.sin
+local cos, exp, floor, max, min, rad, sin = math.cos, math.exp, math.floor, math.max, math.min, math.rad, math.sin
 
 --: Amount = { first = Number, least = Number, most = Number }
---: Kind = { id = String, label = String, words = String, clicks = String, amount = Amount, plain = Optional(Function({ Number }, { Number })), at = Function({ Number, Number, Number, Number }, { Number, Number }) }
+--: Kind = { id = String, label = String, words = String, clicks = String, amount = Amount, plain = Optional(Function({ Number }, { Number })), draw = Optional(Function({ display.DisplayList, Number, Number, Number, Number }, {})), at = Function({ Number, Number, Number, Number }, { Number, Number }) }
 --: Button = { name = String, angle = Number }
 
 -- How wide the ring is that it's held by, the buttons on that, and how far the shadow goes.
@@ -47,13 +50,20 @@ Lens.__index = Lens
 
 function M.new(kind, x, y, r)
 	--: is(kind, Kind); is(x, Number); is(y, Number); is(r, Number)
-	return setmetatable({ kind = kind, x = x, y = y, r = r, amount = kind.amount.first, count = 0 }, Lens)
+	return setmetatable({ kind = kind, x = x, y = y, r = r, amount = kind.amount.first, is_held = false, count = 0 }, Lens)
 end
 
 function Lens:move(x, y)
 	--: is(x, Number); is(y, Number)
 	if x == self.x and y == self.y then return end
 	self.x, self.y, self.count = x, y, self.count + 1
+end
+
+function Lens:hold(whether)
+	--: is(whether, Boolean)
+	if whether == self.is_held then return end
+	self.is_held = whether
+	if not self.kind.plain then self.count = self.count + 1 end
 end
 
 -- steps: of the wheel, more than 0 for larger
@@ -124,12 +134,27 @@ end
 -- Two surfaces are never sure to change in the same frame. Near the inner edge of the ring, the hole can be behind by almost the whole width of that before it shows outside.
 function Lens:covers() return self.r + 2 end
 
+-- The shadow of a disk, as if it was blurred by SHADOW. Drawing a blurred shape takes several ms for each frame on the processor; a gradient less than 1.
+local function shadow_of(x, y, r)
+	--: is(x, Number); is(y, Number); is(r, Number)
+	local far, stops = r + SHADOW * 2, {} --: is(stops, paints.Stops)
+	for i = -4, 8 do
+		local at = i * SHADOW / 4
+		-- Close to the integral of a Gaussian with a deviation of half of that.
+		stops[#stops + 1] = { (r + at) / far, floor(DARK / 2 ^ 24 / (1 + exp(3.4 * at / SHADOW)) + 0.5) * 2 ^ 24 }
+	end
+	return { kind = "radial", x = x, y = y, rx = far, ry = far, stops = stops }
+end
+--: is_function(shadow_of, { Number, Number, Number }, { paints.Paint })
+
 -- The ring and what is on it.
 function Lens:draw_frame(on)
 	--: is(on, display.DisplayList)
 	local x, y, r = self.x, self.y, self.r
 	local out = r + RIM
-	on:shape({ x = x - out, y = y - out + 2, w = 2 * out, h = 2 * out, round = out, blur = SHADOW, hole = circle(x, y, out - 1) }, DARK)
+	local shadow = circle(x, y + 2, out + SHADOW * 2)
+	shadow.hole = circle(x, y, out - 1)
+	on:shape(shadow, shadow_of(x, y + 2, out))
 	on:shape({ x = x - out, y = y - out, w = 2 * out, h = 2 * out, round = out, border = RIM }, RING)
 	on:shape({ x = x - out, y = y - out, w = 2 * out, h = 2 * out, round = out, border = 1 }, EDGE)
 	on:shape({ x = x - r - 1, y = y - r - 1, w = 2 * r + 2, h = 2 * r + 2, round = r + 1, border = 1 }, EDGE)
@@ -149,11 +174,20 @@ end
 
 function Lens:draw_through(on, content)
 	--: is(on, display.DisplayList); is(content, display.DisplayList)
-	local x, y, r, plain = self.x, self.y, self.r, self.kind.plain
+	local x, y, r, kind, amount = self.x, self.y, self.r, self.kind, self.amount
+	local plain, own = kind.plain, kind.draw
 	if plain then
 		local by = plain(self.amount)
 		on:group(content, { map = { by, 0, 0, by, x - by * x, y - by * y }, cut = circle(x, y, r / by) })
+	else
+		local bent = display.new()
+		bent:bend(content, { x = x - r, y = y - r, w = 2 * r, h = 2 * r }, function(px, py)
+			local u, v = kind.at(px - x, py - y, r, amount)
+			return x + u, y + v
+		end, self.is_held)
+		on:group(bent, { cut = circle(x, y, r) })
 	end
+	if own then own(on, x, y, r, amount) end
 end
 
 function Lens:draw(on, content, w, h)

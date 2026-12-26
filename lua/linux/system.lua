@@ -60,6 +60,7 @@
 --     home: the path of the person's own directory
 --     trash(at) -> files.trash' Trash. at: as disk_folders has it
 --     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
+--     hear_stillness(told) -> stop. told(is_still): whether the desktop is set to show fewer animations, after each change; false before the first call
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
 --     staying(path) -> files.staying's Staying: which disks stay, as the person says, kept in that file
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
@@ -128,6 +129,7 @@ local thumbnails = require("picture.thumbnails")
 local trash = require("linux.trash")
 local zones = require("times.zones")
 local desktop_shade = require("ui.desktop_shade")
+local desktop_stillness = require("ui.desktop_stillness")
 local folder = require("folders.folder")
 local places = require("window.places")
 local tagged = require("wayland.tagged")
@@ -504,6 +506,10 @@ return function(opts)
 		hear_shade = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+		end,
+		hear_stillness = function(told)
+			--: is(told, Function({ Boolean }, {}))
+			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
 		zone = zone,
 		small_looks = function(o)

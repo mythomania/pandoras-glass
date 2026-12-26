@@ -1,16 +1,15 @@
--- What the program is to have again after a new start, however it ended: which things are open and how, in one small file, and apart from it what was written in things, each in a file of its own that only
--- grows by what was done.
+-- Saves the program's state so that it can be restored however the program ends: the open windows in one small file, and each edited text in its own append-only file.
 --
 --   journal.new(disk, log) -> journal
---     disk: of one directory, by the names in it: read(name) -> bytes or nil. replace(name, bytes) -> whether it could, and why not: there is always the old one or the new one.
---       begin(name) -> writer, or nil and why: a new file, whatever was there; writer.add(text) -> whether it could, and why not; writer.close(). remove(name). list() -> all names
---   journal:load() -> what was kept, as JSON; nil: nothing
---   journal:keep(state): this from now on, as JSON with an object outside
---   journal:begin(of, name, saved) -> number, or nil and why: writes down a text that is typed in: of which thing, and in which field of it
---     And go_on, for a long one, of which only the beginning is written yet: go_on() writes the next part -> whether it could, and why not, and whether that was all. Nothing can be added before, and until then it's no text
---   journal:add(number, step) -> whether it could, and why not: what was done to that text then
---   journal:text(number) -> Written, or nil: a text with all that was done to it since. journal:forget(number): nobody needs it any more
---   journal:others(known) -> the texts that aren't among the known, such as when the program ended just after it had begun one
+--     disk: the files in one directory. read(name) -> bytes or nil. replace(name, bytes) -> whether it worked, and why not. It's atomic
+--       begin(name) -> writer, or nil and why: creates the file or empties it. writer.add(text) -> whether it worked, and why not; writer.close(). remove(name). list() -> all names
+--   journal:load() -> the saved state as JSON, or nil
+--   journal:keep(state): saves it. A JSON object
+--   journal:begin(of, name, saved) -> number, or nil and why: starts the file of a text. of: the thing. name: the field in it
+--     Also returns go_on for a long text, of which only the beginning is written at first. go_on() writes the next part -> whether it worked, why not, and whether that was all. Until then, nothing can be added and the text can't be read
+--   journal:add(number, step) -> whether it worked, and why not: appends an edit
+--   journal:text(number) -> Written, or nil: the text with all edits applied. journal:forget(number): deletes the file
+--   journal:others(known) -> the texts that aren't in `known`, for example because the program ended right after creating one
 local edits = require("text.edit")
 local json = require("web.json")
 local kept_json = require("ui.kept_json")
@@ -21,7 +20,7 @@ local M = {}
 --: local Json = json.Json
 --: Writer = { add = Function({ String }, { Boolean, Optional(String) }), close = Function({}, {}) }
 --: Disk = { read = Function({ String }, { Optional(String) }), replace = Function({ String, String }, { Boolean, Optional(String) }), begin = Function({ String }, { Optional(Writer), Optional(String) }), remove = Function({ String }, {}), list = Function({}, { List(String) }) }
--- "new": it was done after the ones before it. "more": it takes the place of the last one, which it goes on from. The last one is taken back, or done again.
+-- "new": a new undo step. "more": replaces the last step, which it extends. "undo" and "redo": of the last step.
 --: New = { is = "new", edit = edits.Edit }
 --: More = { is = "more", edit = edits.Edit }
 --: Undo = { is = "undo" }
@@ -67,7 +66,7 @@ function Journal:load()
 	if not text then return nil end
 	local state = json.read_any(text)
 	if type(state) == "table" and state.is == "object" then return state end
-	-- It isn't written over, as somebody may want what is in it.
+	-- Don't overwrite it, as its content may still be needed.
 	local new = "open.new.json"
 	if self.name ~= new and self.disk.read(new) then
 		self.name = new
@@ -86,13 +85,13 @@ function Journal:keep(state)
 	local ok, why = false, wrong --: is(ok, Boolean); is(why, Optional(String))
 	if new then ok, why = self.disk.replace(self.name, new) end
 	if ok and new then self.before = new
-	-- Once, and not each time.
+	-- Only log the first failure.
 	elseif not self.is_failing then self.log("Can't save the session: " .. (why or "")) end
 	self.is_failing = not ok
 end
 --: is_function(Journal.keep, { Journal, Json }, {})
 
--- What was written in things ---------------------------------------------------------------------------
+-- Edited texts ---------------------------------------------------------------------------------------
 
 function Journal:begin(of, name, saved)
 	--: is(of, String); is(name, String); is(saved, edits.Saved)
@@ -174,7 +173,7 @@ function Journal:text(number)
 	return (attempt(function()
 		local f = values.fields(json.read_any(first or ""))
 		local on = edits.new({ multiline = true, now_ms = function() return 0 end, saved = { text = values.text(f.text), anchor = values.number(f.anchor), caret = values.number(f.caret), affinity = values.text(f.affinity), done = kept_json.read_edits(f.done), undone = kept_json.read_edits(f.undone) } })
-		-- The last line isn't whole if the program ended in the middle of it. What comes after one that can't be read was done to another text than this.
+		-- The last line is incomplete if the program ended while writing it. Stop at the first invalid line, because later edits apply to a text that includes it.
 		for line in all:sub(tonumber(at) or 1):gmatch("([^\n]*)\n") do
 			if not attempt(function()
 				do_again(on, read_step(line))

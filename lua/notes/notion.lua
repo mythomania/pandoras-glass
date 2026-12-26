@@ -47,7 +47,7 @@ local ROUNDED_SECONDS = 120
 local TRIES = 6
 -- The most bytes in one piece of a text; Notion counts 2000 characters.
 local PIECE = 1900
-local CHANGED, GONE = "it was changed since", "it isn't there any more"
+local CHANGED, GONE = "it has changed since it was loaded", "it no longer exists"
 -- What a page says that Notion told only a part of.
 local PARTIAL = "only a part"
 local TAG = property.names.tag
@@ -337,7 +337,7 @@ function M.open(options, told)
 			-- Told with what Notion made of it.
 			local function finish(key)
 				--: is(key, String)
-				look_at(own, key, function(trouble) heard({ is = "unclear", why = "it was written, but then: " .. results.why(trouble) }) end, function(_, content) 					local wrote = { key = key, content = content } --: is(wrote, keepings.Wrote)
+				look_at(own, key, function(trouble) heard({ is = "unclear", why = "it was written, but then an error occurred: " .. results.why(trouble) }) end, function(_, content) 					local wrote = { key = key, content = content } --: is(wrote, keepings.Wrote)
 					heard(results.done(wrote))
 				end)
 			end
@@ -355,13 +355,13 @@ function M.open(options, told)
 				if not page then return heard(results.failed(GONE)) end
 				if before and page.in_trash then return heard(results.failed(GONE)) end
 				if before and before ~= content then return heard(results.failed(CHANGED)) end
-				if not before and not page.in_trash then return heard(results.failed("there is one already")) end
+				if not before and not page.in_trash then return heard(results.failed("it already exists")) end
 				if not after then return ask(own, true, heard, function(done) return service.change_page(connection, { page_id = key, body = { in_trash = true } }, done) end, function() heard(results.done(keepings.wrote(""))) end) end
 				local was = header.read(content)
-				for _, one in ipairs(was) do if one.name == PARTIAL then return heard(results.failed("Notion told only a part of this page, so it can't be changed here")) end end
+				for _, one in ipairs(was) do if one.name == PARTIAL then return heard(results.failed("Notion only returned a part of this page, so it can't be changed here")) end end
 				local function unclear(trouble)
 					--: is(trouble, results.Trouble)
-					heard({ is = "unclear", why = "a part of it was written, but then: " .. results.why(trouble) })
+					heard({ is = "unclear", why = "a part of it was written, but then an error occurred: " .. results.why(trouble) })
 				end
 				local function put_properties(fail)
 					--: is(fail, Function({ results.Trouble }, {}))
@@ -405,14 +405,14 @@ function M.open(options, told)
 		told(results.done(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = nil, has_parts = false, can_have = function(one)
 			local column = column_of[one.name]
 			local kind = column and KINDS[columns[column] or ""]
-			if not column or not kind then return "these pages have no column " .. one.name end
+			if not column or not kind then return "these pages don't have the column " .. one.name end
 			if kind == "text or time" then
 				if one.is == "time" then return nil end
 				if one.is ~= "text" or not is_day(one.text) then return one.name .. " is a day there, such as \"2026-12-26\", or a time" end
 				return nil
 			end
 			if one.is ~= kind then return ("%s is a %s there"):format(one.name, kind) end
-			if one.is == "text" and one.text == "" then return "there is no empty " .. one.name end
+			if one.is == "text" and one.text == "" then return one.name .. " can't be empty there" end
 			if one.is == "text" and (columns[column] == "select" or columns[column] == "multi_select" or columns[column] == "status") and one.text:find(",", 1, true) then return "a choice in Notion can't have a comma" end
 			return nil
 		end, only_one = only_one, always = {}, shows_notes = false, has_days = false, to_dos = false }) })))
