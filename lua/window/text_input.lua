@@ -1,4 +1,4 @@
--- What an input method is told of a text field, and what it says: window.window's set_text_input and "ime" event.
+-- The state of a text field for an input method, and the input method's updates: window.window's set_text_input and "ime" event.
 local input_methods = require("input.input_method")
 
 -- rect: of the caret, in logical pixels from the window's top-left
