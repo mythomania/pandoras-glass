@@ -7,8 +7,10 @@
 --   cards:picture(id, w, h): a new one. id: a number of the caller's below
 --     FIRST. All of it has to be drawn first
 --   cards:let_go(id): it isn't needed any more
---   cards:start(id, w, x0, y0, x1, y1) -> a painter for this part of the
---     picture, which is w wide. The part is cleared and drawn anew
+--   cards:start(id, w, x0, y0, x1, y1, later) -> a painter for this part of the
+--     picture, which is w wide. The part is cleared and drawn anew. later: gets
+--       what takes longer (draw.scaled's Later), which is seen softer until all
+--       of it is made and drawn; nil: all is made at once
 --   cards:read(id, x, y, w, h, at): asks for these pixels of it. at: as
 --     gpu.orders has it
 --   cards:copy(id, into, x, y, w, h): puts these pixels of it into another
@@ -47,10 +49,15 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 --: Place = { page = Page, x = Number, y = Number, w = Number, h = Number }
 -- A picture with a page of its own.
 --: Large = { px = Pixels, used = Number }
+-- What a group is drawn with: from where in the records of this number its items begin, and draws as orders.code.draw has them
+--: Piece = { id = Number, items = Number, draws = List(Number) }
 -- What was drawn of a movable group, at `place`, as far as it lies in x0 to y1 of the group's coordinates. what: the list, or the group with it.
--- maps, draws: as orders.code.draw has them. layers: the pictures of groups in it. nested: movables in it, and how often they had been put.
--- looked: what pictures in steps are in it, and their version. stands_in: something is only seen until it's at rest. epoch: when
---: Scene = { id = Number, what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, items = Number, draws = List(Number), layers = List(Number), nested = Map(movables.Movable, Number), looked = Map(changes.Changes, Number), stands_in = Boolean, epoch = Number, used = Number }
+-- layers: the pictures of groups in it. nested: movables in it, and how often they had been put.
+-- looked: what pictures in steps are in it, and their version. stands_in: something is only seen until it's at rest. is_moving: that is how it was drawn last. epoch: when
+--: Scene = { pieces = List(Piece), what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, layers = List(Number), nested = Map(movables.Movable, Number), looked = Map(changes.Changes, Number), stands_in = Boolean, is_moving = Boolean, epoch = Number, used = Number }
+-- A group that has come to rest, which is drawn as it is there row by row, from top on. Until all of it is there, what was seen while it moved is.
+-- made: by number, so many rows each
+--: Pending = { what = painters.What, place = painters.Place, x0 = Number, y0 = Number, x1 = Number, y1 = Number, top = Number, count = Number, made = Map(Number, Scene), used = Number }
 -- What an item takes besides its records.
 --: Taken = { masks = Number, picture = Number, behind = Number, replaces = Boolean }
 
@@ -69,6 +76,8 @@ local COVERS, PAINTS, ITEM = interface.covers, interface.paints, interface.ITEM
 local FIELDS = 7
 -- A scene that goes on moving serves until it's so much larger or smaller than it was drawn, and has more than is seen on each side, by so much of that.
 local ZOOM, MARGIN = 2, 0.5
+-- So many rows of a group at rest are drawn at a time (device pixels). That takes a few ms where a page of letters is turned.
+local ROWS = 32
 
 local MODES = {}
 --: is(MODES, Map(String, Number))
@@ -115,9 +124,10 @@ function M.new(memory)
 	--: is(pages, Map(String, List(Page)))
 	local scenes, words = {}, new_words(memory, 65536)
 	--: is(scenes, Map(movables.Movable, List(Scene)))
+	local pending = weak_map() --: is(pending, Map(movables.Movable, Pending))
 	-- words: what is copied to pictures, and the records that are only for this order. records, items: those written now, a scene's or this order's.
 	-- epoch: counts how often something was given up that scenes may need
-	return setmetatable({ memory = memory, scenes = scenes, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
+	return setmetatable({ memory = memory, scenes = scenes, pending = pending, epoch = 0, reals = memory.Floats(#interface.reals), bits = memory.UInt32s(#interface.reals), paints = paints.new(memory), masks = masks, pictures = pictures, pages = pages, large = large, tables = tables, taps = taps,
 		words = words, records = words, items = new_words(memory, 256 * ITEM), before = {}, steps = {}, next_id = M.FIRST, order = 1, cover = nil,
 		draws = {}, gone = {}, across = 0, high = {} }, Cards)
 end
@@ -236,9 +246,9 @@ local function new_target(cards, id, left, top, w, h, into_x, into_y, across, co
 	local draws = {}
 	--: is(draws, List(Number))
 	local self = setmetatable({ cards = cards, id = id, left = left, top = top, into_x = into_x, into_y = into_y, scene = nil, maps = {}, own_map = nil, wide = w, high = h, x0 = left, y0 = top, x1 = left + w, y1 = top + h, w = across,
-		cover = cover, draws = draws, is_new = true, taken = nil, at = 0, count = 0, is_going_on = false, is_bending = false,
+		cover = cover, draws = draws, is_new = true, taken = nil, at = 0, count = 0, is_going_on = false, is_bending = false, later = nil,
 		all_x0 = left, all_y0 = top, all_x1 = left + w, all_y1 = top + h }, Target)
-	--: is(self.maps, List(Number)); is(self.scene, Optional(Scene)); is(self.own_map, Optional(Number))
+	--: is(self.maps, List(Number)); is(self.scene, Optional(Scene)); is(self.later, Optional(List(scaled.Later))); is(self.own_map, Optional(Number))
 	return self
 end
 --: is_function(new_target, { Cards, Number, Number, Number, Number, Number, Number, Number, Number, covers.Cover }, { Target })
@@ -266,9 +276,10 @@ function Cards:let_go(id)
 	orders.code.gone(self.before, id)
 end
 
-function Cards:start(id, w, x0, y0, x1, y1)
-	--: is(id, Number); is(w, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+function Cards:start(id, w, x0, y0, x1, y1, later)
+	--: is(id, Number); is(w, Number); is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number); is(later, Optional(List(scaled.Later)))
 	local target = new_target(self, id, x0, y0, x1 - x0, y1 - y0, 0, 0, w, self:cover_for(w))
+	target.later = later
 	target.all_x0, target.all_y0, target.all_x1, target.all_y1 = 0, 0, w, self.high[id] or y1
 	self.draws[#self.draws + 1] = target
 	return target
@@ -330,12 +341,14 @@ function Cards:finish()
 		for index = #list, 1, -1 do
 			local scene = list[index]
 			if scene and self.order - scene.used > STAYS then
-				for _, id in ipairs(scene.layers) do orders.code.gone(self.before, id) end
-				orders.code.gone(self.before, scene.id)
+				self:drop_scene(scene)
 				table.remove(list, index)
 			end
 		end
 		if #list == 0 then self.scenes[movable] = nil end
+	end
+	for movable, one in pairs(self.pending) do
+		if self.order - one.used > STAYS then self:drop_pending(movable) end
 	end
 	return order
 end
@@ -385,7 +398,8 @@ function Target:end_draw()
 			-- Each item is cut to the clip itself.
 			local x0, y0, x1, y1 = self.x0, self.y0, self.x1, self.y1
 			self:clip(self.left, self.top, self.left + self.wide, self.top + self.high)
-			map = self:map(scene and scene.id or 0, scene and -scene.id - 0.5 or huge, AS_IT_IS, AS_IT_IS, 0)
+			local piece = scene and scene.pieces[1]
+			map = self:map(piece and piece.id or 0, piece and -piece.id - 0.5 or huge, AS_IT_IS, AS_IT_IS, 0)
 			self.own_map = map
 			self:clip(x0, y0, x1, y1)
 		end
@@ -833,19 +847,65 @@ end
 function Cards:drop_scene(scene)
 	--: is(scene, Scene)
 	for _, id in ipairs(scene.layers) do self.gone[#self.gone + 1] = id end
-	self.gone[#self.gone + 1] = scene.id
+	for _, piece in ipairs(scene.pieces) do self.gone[#self.gone + 1] = piece.id end
 end
 
--- Writes down what lies in x0 to y1 of the group, at place.
-function Cards:new_scene(what, place, x0, y0, x1, y1, contents)
+function Cards:drop_pending(movable)
+	--: is(movable, movables.Movable)
+	local one = self.pending[movable]
+	if not one then return end
+	self.pending[movable] = nil
+	for _, scene in pairs(one.made) do self:drop_scene(scene) end
+end
+
+-- What of a scene is still as it was drawn.
+function Cards:holds(scene)
+	--: is(scene, Scene)
+	if scene.epoch ~= self.epoch then return false end
+	for nested, count in pairs(scene.nested) do
+		if nested.count ~= count then return false end
+	end
+	for looked, version in pairs(scene.looked) do
+		if looked.version ~= version then return false end
+	end
+	return true
+end
+
+-- All rows as one scene, or nil if one isn't there yet or something has changed since.
+function Cards:whole_scene(one)
+	--: is(one, Pending)
+	local pieces, layers, nested, looked, stands_in = {}, {}, {}, {}, false
+	--: is(pieces, List(Piece)); is(layers, List(Number)); is(nested, Map(movables.Movable, Number)); is(looked, Map(changes.Changes, Number))
+	for index = 1, one.count do
+		local scene = one.made[index]
+		if not scene or not self:holds(scene) then return nil end
+		for _, piece in ipairs(scene.pieces) do pieces[#pieces + 1] = piece end
+		for _, id in ipairs(scene.layers) do layers[#layers + 1] = id end
+		for key, count in pairs(scene.nested) do nested[key] = count end
+		for key, version in pairs(scene.looked) do looked[key] = version end
+		stands_in = stands_in or scene.stands_in
+	end
+	local scene = { pieces = pieces, what = one.what, place = one.place, x0 = one.x0, y0 = one.y0, x1 = one.x1, y1 = one.y1, layers = layers, nested = nested, looked = looked,
+		stands_in = stands_in, is_moving = false, epoch = self.epoch, used = self.order }
+	--: is(scene, Scene)
+	return scene
+end
+--: is_function(Cards.whole_scene, { Cards, Pending }, { Optional(Scene) })
+
+-- Writes down what lies in x0 to y1 of the group, at place. top, bottom: only these rows of pixels, or nil
+function Cards:new_scene(what, place, x0, y0, x1, y1, top, bottom, contents)
 	--: is(what, painters.What); is(place, painters.Place)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: is(top, Optional(Number)); is(bottom, Optional(Number))
 	--: is(contents, painters.Contents)
-	local scene = { id = self:new_id(), what = what, place = place, x0 = x0, y0 = y0, x1 = x1, y1 = y1, items = 0, draws = {}, layers = {}, nested = {}, looked = {}, stands_in = false, epoch = self.epoch,
+	local piece = { id = self:new_id(), items = 0, draws = {} }
+	--: is(piece, Piece)
+	local scene = { pieces = { piece }, what = what, place = place, x0 = x0, y0 = y0, x1 = x1, y1 = y1, layers = {}, nested = {}, looked = {}, stands_in = false, is_moving = false, epoch = self.epoch,
 		used = self.order }
 	--: is(scene, Scene)
 	local a, b, c, d = shapes.around(place.by, x0, y0, x1, y1)
 	a, b, c, d = floor(a) - 1, floor(b) - 1, ceil(c) + 1, ceil(d) + 1
+	if top and bottom then b, d = max(b, top), max(min(d, bottom), max(b, top)) end
 	local words, records, items, tables, taps = self.words, self.records, self.items, self.tables, self.taps
 	self.records, self.items, self.tables, self.taps = new_words(self.memory, 4096), new_words(self.memory, 256 * ITEM), weak_map(), weak_map()
 	local own, own_items = self.records, self.items
@@ -854,20 +914,62 @@ function Cards:new_scene(what, place, x0, y0, x1, y1, contents)
 	contents(target, place)
 	target:end_draw()
 	self.records, self.items, self.tables, self.taps = records, items, tables, taps
-	scene.draws, scene.items = target.draws, own.count
+	piece.draws, piece.items = target.draws, own.count
 	local count = own.count + own_items.count
 	if count == 0 then count = 1 end
 	local at = words:room(count)
 	words.own:copy(at, own.own, 0, own.count)
 	words.own:copy(at + own.count, own_items.own, 0, own_items.count)
-	orders.code.records(self.before, scene.id, at, count)
+	orders.code.records(self.before, piece.id, at, count)
 	-- Its groups were drawn with items whose beginning wasn't known then.
 	for index, value in ipairs(self.steps) do
-		if value == -scene.id - 0.5 then self.steps[index] = scene.items end
+		if value == -piece.id - 0.5 then self.steps[index] = piece.items end
 	end
 	return scene
 end
---: is_function(Cards.new_scene, { Cards, painters.What, painters.Place, Number, Number, Number, Number, painters.Contents }, { Scene })
+--: is_function(Cards.new_scene, { Cards, painters.What, painters.Place, Number, Number, Number, Number, Optional(Number), Optional(Number), painters.Contents }, { Scene })
+
+-- Whether what a movable group showed while it moved is seen for now, as what it is at rest isn't drawn yet. Then that is asked for.
+function Target:waits(movable, what, old, rest, x0, y0, x1, y1, contents)
+	--: is(movable, movables.Movable); is(what, painters.What); is(old, Scene); is(rest, painters.Place)
+	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
+	--: is(contents, painters.Contents)
+	local cards, later, inverse = self.cards, self.later, shapes.inverse(rest.by)
+	if not later or not old.is_moving or not inverse or not cards:holds(old) then return false end
+	local one = cards.pending[movable]
+	if not one or one.what ~= what then
+		cards:drop_pending(movable)
+		-- All that is seen of it, and not only what is drawn now.
+		local a, b, c, d = shapes.around(inverse, self.all_x0 - 1, self.all_y0 - 1, self.all_x1 + 1, self.all_y1 + 1)
+		a, b, c, d = max(a, x0), max(b, y0), min(c, x1), min(d, y1)
+		if a >= c or b >= d or a < old.x0 or b < old.y0 or c > old.x1 or d > old.y1 then return false end
+		local _, top, _, bottom = shapes.around(rest.by, a, b, c, d)
+		top, bottom = floor(top) - 1, ceil(bottom) + 1
+		local new = { what = what, place = rest, x0 = a, y0 = b, x1 = c, y1 = d, top = top, count = ceil((bottom - top) / ROWS), made = {}, used = cards.order }
+		--: is(new, Pending)
+		one = new
+		cards.pending[movable] = new
+	end
+	one.used = cards.order
+	local asked = one
+	for index = 1, one.count do
+		local before = one.made[index]
+		if before and not cards:holds(before) then
+			cards:drop_scene(before)
+			one.made[index] = nil
+		end
+		if not one.made[index] then
+			local top = one.top + (index - 1) * ROWS
+			local rows = { x0 = self.all_x0, y0 = top, x1 = self.all_x1, y1 = top + ROWS, make = function()
+				if cards.pending[movable] ~= asked or asked.made[index] or movable.is_going_on then return end
+				asked.made[index] = cards:new_scene(what, asked.place, asked.x0, asked.y0, asked.x1, asked.y1, top, top + ROWS, contents)
+			end }
+			--: is(rows, scaled.Later)
+			later[#later + 1] = rows
+		end
+	end
+	return true
+end
 
 function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	--: is(movable, movables.Movable)
@@ -894,13 +996,22 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	for index, one in ipairs(list) do
 		if one.what == what then scene, where = one, index end
 	end
+	-- What it is at rest is there row by row: it takes the place of the other once it's whole.
+	local pending = cards.pending[movable]
+	if pending and pending.what == what then
+		local new = rest and whole_step(pending.place, rest) and cards:whole_scene(pending)
+		if new and scene then
+			cards:drop_scene(scene)
+			list[where], scene, cards.pending[movable] = new, new, nil
+		elseif not rest or not whole_step(pending.place, rest) then
+			cards:drop_pending(movable)
+		end
+	end
 	local zoom, old = zoom_of(now), scene
 	local is_there, step_x, step_y = false, nil, 0
 	--: is(step_x, Optional(Number))
 	if old then
-		is_there = old.epoch == cards.epoch
-		for nested, count in pairs(old.nested) do is_there = is_there and nested.count == count end
-		for looked, version in pairs(old.looked) do is_there = is_there and looked.version == version end
+		is_there = cards:holds(old)
 		if not movable.is_bending then is_there = is_there and not old.stands_in end
 		if rest then
 			step_x, step_y = whole_step(old.place, rest)
@@ -910,7 +1021,9 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 			is_there = is_there and times <= ZOOM and times >= 1 / ZOOM
 		end
 	end
-	if not old or not is_there or s0 < old.x0 or t0 < old.y0 or s1 > old.x1 or t1 > old.y1 then
+	if rest and old and not is_there and self:waits(movable, what, old, rest, x0, y0, x1, y1, contents) then
+		rest = nil
+	elseif not old or not is_there or s0 < old.x0 or t0 < old.y0 or s1 > old.x1 or t1 > old.y1 then
 		local place = rest
 		--: is(place, Optional(painters.Place))
 		if rest then
@@ -928,14 +1041,14 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 			place = shapes.place((e - floor(zoom * s0)) / zoom, (f - floor(zoom * t0)) / zoom, zoom)
 		end
 		if not place then return end
-		local new = cards:new_scene(what, place, s0, t0, s1, t1, contents)
+		local new = cards:new_scene(what, place, s0, t0, s1, t1, nil, nil, contents)
+		cards:drop_pending(movable)
 		if old then cards:drop_scene(old) else where = #list + 1 end
 		list[where], scene = new, new
 		if rest then step_x, step_y = whole_step(place, rest) end
 	end
 	if not scene then return end
-	scene.used = cards.order
-	if #scene.draws == 0 then return end
+	scene.used, scene.is_moving = cards.order, not rest
 	self:end_draw()
 	local forth, unit = AS_IT_IS, 0
 	if rest then
@@ -949,14 +1062,17 @@ function Target:moving(movable, what, now, rest, x0, y0, x1, y1, contents)
 	end
 	local back = shapes.inverse(forth)
 	if not back then return end
-	local map, draws = self:map(scene.id, scene.items, forth, back, unit), self.draws
-	for index, value in ipairs(scene.draws) do
-		local field = index % FIELDS
-		if field == 4 then
-			local own = cards.large[value]
-			if own then own.used = cards.order end
+	local draws = self.draws
+	for _, piece in ipairs(scene.pieces) do
+		local map = #piece.draws > 0 and self:map(piece.id, piece.items, forth, back, unit) or 0
+		for index, value in ipairs(piece.draws) do
+			local field = index % FIELDS
+			if field == 4 then
+				local own = cards.large[value]
+				if own then own.used = cards.order end
+			end
+			draws[#draws + 1] = field == 0 and map or value
 		end
-		draws[#draws + 1] = field == 0 and map or value
 	end
 end
 

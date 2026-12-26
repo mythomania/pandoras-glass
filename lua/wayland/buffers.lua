@@ -173,7 +173,8 @@ function Pool:draw_on_card(card, writer, b, list, changed, scale, done)
 		writer:picture(on.id, w, h)
 		rects = region.within({ { 0, 0, w, h } }, w, h)
 	end
-	for _, r in ipairs(rects) do list:draw(writer:start(on.id, w, r[1], r[2], r[3], r[4]), 0, 0, scale, self.glyphs) end
+	if self.takes_time then self:forget_later(rects, w, h) end
+	for _, r in ipairs(rects) do list:draw(writer:start(on.id, w, r[1], r[2], r[3], r[4], self.takes_time and self.later or nil), 0, 0, scale, self.glyphs) end
 	for _, other in ipairs(self.list) do region.add_all(other.stale, rects) end
 	local own, place = b.memory, b.place
 	for _, r in ipairs(b.stale) do
