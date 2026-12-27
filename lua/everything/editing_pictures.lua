@@ -62,7 +62,7 @@ function M.new(o)
 		end
 	end
 	--: is_function(hold, { Content, String }, {})
-	local GONE = results.failed("The program on the computer was restarted, so this edit isn't known anymore. Originals of saved pictures are in the trash.")
+	local GONE = results.failed("The app on the computer was restarted: this edit is lost. Originals of saved pictures are in the trash.")
 	local PNG = "\137PNG\r\n\26\n"
 
 	-- Calls run with the open picture and its content, unless it's stopped before. run has to close it.
@@ -120,9 +120,9 @@ function M.new(o)
 			else end
 			if what.is == "text" or what.is == "shape" or what.is == "line" then text = what.text elseif what.is == "stroke" then else is_good = false end
 			letters = letters + #(text or "")
-			if not is_good then return nil, "This drawing can't be read." end
+			if not is_good then return nil, "Can't read this drawing." end
 		end
-		if #shapes > MOST_SHAPES or points > MOST_POINTS or letters > MOST_LETTERS then return nil, "There is too much drawn on it." end
+		if #shapes > MOST_SHAPES or points > MOST_POINTS or letters > MOST_LETTERS then return nil, "The drawing is too large." end
 		return function(area) return o.pixels(shapes, area) end, nil
 	end
 	--: is_function(over_of, { Optional(List(boards.Item)) }, { Optional(crop_files.Over), Optional(String) })
@@ -155,7 +155,7 @@ function M.new(o)
 			end
 			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = x, y = y, width = w, height = h }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { step = wanted.step, most_bytes = wanted.most_bytes, number = wanted.number }, is_bare = false, over = over }, function(new, why)
 				picture:close()
-				if not new then return told(results.failed("Not made" .. (why and ": " .. why or "."))) end
+				if not new then return told(results.failed("Can't apply the edit" .. (why and ": " .. why or "."))) end
 				local out = { bytes = new.bytes, is_png = new.is_png, format = new.format, said = new.lost, from = text_files.digest(bytes) } --: is(out, Rendered)
 				told(results.done(out))
 			end)
@@ -190,7 +190,7 @@ function M.new(o)
 		if not wanted then return results.later(tools, told, GONE) end
 		return render(wanted, file or wanted.file, function(result)
 			if result.is ~= "done" then return told(result) end
-			if result.value.from ~= one.from then return told(results.failed("The file has been changed since then.")) end
+			if result.value.from ~= one.from then return told(results.failed("The file has changed since.")) end
 			one.digest = text_files.digest(result.value.bytes)
 			hold(one, result.value.bytes)
 			told(results.done(result.value.bytes))

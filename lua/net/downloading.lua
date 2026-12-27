@@ -21,7 +21,7 @@ function M.new(o)
 		--: is(address, String); is(told, Told)
 		local goal, no = addresses.read(address), nil --: is(no, Optional(String))
 		if not goal or goal.scheme ~= "http" and goal.scheme ~= "https" then
-			told(nil, "only http and https addresses can be downloaded")
+			told(nil, "only http and https URLs can be downloaded")
 			return { stop = function() end }
 		end
 		local is_public_so_far = false
@@ -43,7 +43,7 @@ function M.new(o)
 			return o.to(host, port, allowed)
 		end, follows = function(other)
 			if other.scheme == "https" or other.scheme == "http" and goal.scheme == "http" then return true end
-			no = "it leads to an address without encryption"
+			no = "it redirects to an unencrypted URL"
 			return false
 		end })
 		local function ended(result)

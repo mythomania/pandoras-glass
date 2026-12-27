@@ -18,7 +18,7 @@ local memories = require("bind.memory")
 
 -- How many numbers, and how many bytes, are written at once.
 local NUMBERS, BYTES = 2 ^ 16, 2 ^ 20
-local TOO_LARGE = "Can't read this model: its description is too large."
+local TOO_LARGE = "Can't read this model: its JSON is too large."
 
 return function(sys)
 	--: is(sys, System)

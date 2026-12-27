@@ -2,6 +2,8 @@
 --
 --   typed_search(text) -> conditions, List(String): the texts to look for, for showing where they are
 --     taken: a year, month or day, or two of them with ".." between, one of which can be left out. It means the local time where the picture was taken
+--     length, width, height, fps: of a film (film.facts): a number, two with ".." between, one of which can be left out, or one behind > or <. length:10min.. length:<90s length:1:30..2:00 width:1920 fps:>50
+--       A length is in seconds, with "min" or "h" behind it in these, or as on a clock. codec: of its pictures or its sound
 --     Without a value, such as "camera:", it finds all files that have the property. Anything else with a colon is a normal word
 local days = require("times.days")
 local property = require("finding.property")
@@ -10,6 +12,48 @@ local property = require("finding.property")
 local NAMES = { camera = "camera", lens = "lens", prompt = "prompt", model = "model", author = "author", keyword = "keywords", keywords = "keywords", description = "description", software = "software", taken = "taken_at" } --: is(NAMES, Map(String, String))
 
 local DAY = 86400
+
+-- Numbers of film.facts. slack: how far from a single typed number it may be.
+local NUMBERS = { length = { name = "length_seconds", slack = 0.5 }, width = { name = "width_px", slack = 0 }, height = { name = "height_px", slack = 0 }, fps = { name = "frames_per_second", slack = 0.5 } } --: is(NUMBERS, Map(String, { name = String, slack = Number }))
+local UNITS = { [""] = 1, s = 1, sec = 1, min = 60, m = 60, h = 3600 } --: is(UNITS, Map(String, Number))
+
+-- "90", "90s", "10min", "1.5h", "1:30", "1:02:03" -> seconds; without a unit, the number as it is.
+local function amount(text)
+	--: is(text, String)
+	local hours, minutes, seconds = text:match("^(%d+):(%d%d):(%d%d)$")
+	if hours then return (tonumber(hours) or 0) * 3600 + (tonumber(minutes) or 0) * 60 + (tonumber(seconds) or 0) end
+	minutes, seconds = text:match("^(%d+):(%d%d)$")
+	if minutes then return (tonumber(minutes) or 0) * 60 + (tonumber(seconds) or 0) end
+	local number, unit = text:match("^(%d+%.?%d*)(%a*)$")
+	local times = UNITS[(unit or ""):lower()]
+	local n = tonumber(number or "")
+	return n and times and n * times or nil
+end
+--: is_function(amount, { String }, { Optional(Number) })
+
+local function measured(key, value)
+	--: is(key, String); is(value, String)
+	local known = NUMBERS[key]
+	if not known then return nil end
+	local from, to = nil, nil --: is(from, Optional(Number)); is(to, Optional(Number))
+	local first, last = value:match("^(.-)%.%.(.*)$")
+	local sign, rest = value:match("^([<>]=?)(.+)$")
+	if first and last then
+		from, to = amount(first), amount(last)
+		if first ~= "" and not from or last ~= "" and not to then return nil end
+	elseif sign and rest then
+		local n = amount(rest)
+		if not n then return nil end
+		if sign:sub(1, 1) == ">" then from = n else to = n end
+	else
+		local n = amount(value)
+		if not n then return nil end
+		from, to = n - known.slack, n + known.slack
+	end
+	if not from and not to then return nil end
+	return { is = "number from to", name = known.name, from = from, to = to }
+end
+--: is_function(measured, { String, String }, { Optional(property.Condition) })
 
 -- "2024", "2024-07" or "2024-07-04" -> its first second, and the first one after it, as Clocks; or nil.
 local function span(text)
@@ -47,7 +91,8 @@ return function(text)
 		local from = text:find("%S", at)
 		if not from then return out, said end
 		local typed_name, after = text:match("^(%a+):()", from)
-		local name = type(typed_name) == "string" and NAMES[typed_name:lower()] or nil
+		local key = type(typed_name) == "string" and typed_name:lower() or ""
+		local name = NAMES[key] or NUMBERS[key] and NUMBERS[key].name or key == "codec" and "video_codec" or nil
 		local begins = name and type(after) == "number" and after or from
 		-- Quotes keep words together. The last one can be missing while it's typed.
 		local value, stop = text:match('^"([^"]*)"?()', begins)
@@ -57,6 +102,9 @@ return function(text)
 		local own = nil --: is(own, Optional(property.Condition))
 		if name and wanted == "" then own = { is = "has", name = name }
 		elseif name == NAMES.taken then own = taken(wanted)
+		elseif NUMBERS[key] then own = measured(key, wanted)
+		elseif key == "codec" then
+			own, said[#said + 1] = { is = "any of", conditions = { { is = "text has", name = "video_codec", text = wanted }, { is = "text has", name = "audio_codec", text = wanted } } }, wanted
 		elseif name then own, said[#said + 1] = { is = "text has", name = name, text = wanted }, wanted end
 		if own then out[#out + 1] = own
 		else

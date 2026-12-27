@@ -35,7 +35,7 @@ local function json_inline(node)
 	elseif node.kind == "yes or no" then return node.value:lower(), nil
 	elseif node.kind == "same" then
 		local other = node.same
-		if not other then return nil, "JSON has nothing like *" .. node.value .. "." end
+		if not other then return nil, "JSON has no aliases: *" .. node.value .. "." end
 		return json_inline(other)
 	elseif node.kind == "number" then
 		local source = node.value:gsub("_", ""):gsub("^%+", "")

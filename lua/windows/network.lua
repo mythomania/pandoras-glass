@@ -51,10 +51,10 @@ return function(opts)
 			if this then c.win_stream_close(this) end
 			done(nil, why)
 		end
-		function give_up() finish("nothing answered within " .. GIVE_UP_MS / 1000 .. " s") end
+		function give_up() finish("no response within " .. GIVE_UP_MS / 1000 .. " s") end
 		-- From the next turn on, so that done never runs before this has returned.
 		local function begin()
-			if host:find("%z") then return finish("that is no name of a host") end
+			if host:find("%z") then return finish("invalid host name") end
 			own, code = c.win_connect(host, port)
 			local this = own
 			if not this then return finish(why_of(code)) end
@@ -83,12 +83,12 @@ return function(opts)
 	--: is(trusted, Optional(tls.Trust))
 	local function trust()
 		local library = opts.tls
-		if not library then return nil, "this program was started without TLS" end
+		if not library then return nil, "this app was started without TLS" end
 		if trusted then return trusted, nil end
 		local pem = opts.certificates()
 		if pem and pem ~= "" then trusted = tls.trust(library, opts.memory, pem) end
 		if trusted then return trusted, nil end
-		return nil, "this system has no certificates to trust"
+		return nil, "this system has no trusted root certificates"
 	end
 	--: is_function(trust, {}, { Optional(tls.Trust), Optional(String) })
 
@@ -161,7 +161,7 @@ return function(opts)
 		--: is(place, Optional(String))
 		--: is(port, Number); is(on_connection, Function({ web.Connection }, {}))
 		assert(port >= 0 and port <= 65535 and port % 1 == 0, "a port is a whole number up to 65535")
-		if place and place ~= "localhost" then return nil, "On Windows, only programs on this computer can connect so far." end
+		if place and place ~= "localhost" then return nil, "On Windows, only apps on this computer can connect." end
 		local own, code = c.win_listen(port)
 		if not own then return nil, "cannot take connections: " .. why_of(code) end
 		local came = nil

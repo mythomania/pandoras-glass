@@ -1,7 +1,7 @@
 -- Shows a 3D model as pictures of it for where it's looked at from (model.camera). Dragging turns it, and the view can be moved and zoomed.
 --
 --   ways.new({ now_ms, opener }) -> a Way
---   Opener: everything.opening_models for windows, page/everything/opening_models.js for web pages
+--   Opener: everything.opening_models for windows, in_page.opening_models for web pages
 --     open(around, told): told(opened); told(nil, why) if the model can't be read, told(nil) if there's no way to it
 --     small(side, told, of): as Way's
 --   Opened: cameras: those of the file that one can stand at, with the matrix and the field of view. lacks: what isn't shown of it
@@ -55,7 +55,7 @@ local FLIES = { ["fly forward"] = { 0, 0, 1 }, ["fly back"] = { 0, 0, -1 }, ["fl
 -- with "fly faster" held. FLY_MS: between two moves. LONGEST_MS: a move counts as no longer than this, if the program was busy.
 local FLY, FASTER, FLY_MS, LONGEST_MS = 0.4, 3, 16, 100
 -- Said above a picture that stands for the model (Shown.load), with the button that loads it.
-local STILL = "This model is large for this device, so this is a picture of it."
+local STILL = "Large model: shown as a picture."
 
 local function is_model(name)
 	--: is(name, String)

@@ -166,15 +166,15 @@ function M.read(text, is_html, is_xhtml)
 		--: is(stop, Optional(Number))
 		if text:sub(start, start + 3) == "<!--" then
 			local _, ends = text:find("-->", start + 4, true)
-			if not ends and not is_html then return nil, "a comment has no end" end
+			if not ends and not is_html then return nil, "unclosed comment" end
 			stop = ends or #text
 			say(begun, start - 1)
 		elseif not is_html and text:sub(start, start + 8) == "<![CDATA[" then
-			return nil, "CDATA isn't read here"
+			return nil, "CDATA sections aren't supported"
 		elseif follows == "!" or follows == "?" then
 			local ends = text:find(">", start, true)
 			-- Declarations could define names for texts, as lua/net/xml.lua says.
-			if not is_html and text:find("^<!DOCTYPE[^>]*%[", start) then return nil, "a document type with declarations" end
+			if not is_html and text:find("^<!DOCTYPE[^>]*%[", start) then return nil, "a DOCTYPE with an internal subset isn't supported" end
 			stop = ends or #text
 			say(begun, start - 1)
 		elseif follows == "/" then
@@ -187,11 +187,11 @@ function M.read(text, is_html, is_xhtml)
 				for i = #open, 2, -1 do
 					local one = open[i]
 					if one and one.name == own_name then depth = i break end
-					if not is_html then return nil, "an end without its beginning: " .. name end
+					if not is_html then return nil, "unmatched closing tag: " .. name end
 				end
-				if depth then close(depth, start - 1, after - 1) elseif not is_html then return nil, "an end without its beginning: " .. name end
+				if depth then close(depth, start - 1, after - 1) elseif not is_html then return nil, "unmatched closing tag: " .. name end
 				stop = after - 1
-			elseif not is_html then return nil, "an end that isn't one" end
+			elseif not is_html then return nil, "malformed closing tag" end
 		else
 			local own = tag(text, start, is_html)
 			if own then
@@ -218,7 +218,7 @@ function M.read(text, is_html, is_xhtml)
 						if depth then close(depth, start - 1, start - 1) end
 					end
 				end
-				if #open > DEEPEST then return nil, "too much is in one another" end
+				if #open > DEEPEST then return nil, "elements are nested too deep" end
 				local element = new_element(name, prefix or "", own.attributes, start - 1, own.after - 1)
 				add(element)
 				if is_html and VOID[name] or own.is_single and (is_xhtml or not is_html) then element.is_single = true
@@ -238,7 +238,7 @@ function M.read(text, is_html, is_xhtml)
 	end
 	say(begun, #text)
 	if #open > 1 then
-		if not is_html then return nil, "no end of " .. (open[#open] or top).name end
+		if not is_html then return nil, "unclosed element: " .. (open[#open] or top).name end
 		close(2, #text, #text)
 	end
 	return top

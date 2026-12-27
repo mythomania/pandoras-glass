@@ -12,6 +12,7 @@ local changes_said = require("ui.changes_said")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local edits = require("text.edit")
+local foldings = require("text.folding")
 local editor = require("text.editor")
 local field = require("ui.field")
 local field_help = require("ui.field_help")
@@ -141,6 +142,23 @@ local function type_key(on, e)
 end
 --: is_function(type_key, { edits.Text, controls.Key }, { Boolean })
 
+-- The first of the lines that are folded, as Markdown, without the indentation that all of them have.
+local MOST_LINES, MOST_BYTES = 12, 1000
+local function hidden_text(on, fold)
+	--: is(on, edits.Text); is(fold, foldings.Fold)
+	local text, lines, least = on:between(fold.from, math.min(fold.to, fold.from + MOST_BYTES)), {}, nil --: is(lines, List(String)); is(least, Optional(String))
+	for line in (text:gsub("\r\n?", "\n") .. "\n"):gmatch("([^\n]*)\n") do
+		local indent = line:match("^([ \t]*)%S")
+		if indent and (not least or #indent < #least) then least = indent end
+		if #lines < MOST_LINES then lines[#lines + 1] = line end
+	end
+	while lines[#lines] and not (lines[#lines] or ""):find("%S") do lines[#lines] = nil end
+	for i, line in ipairs(lines) do lines[i] = line:sub(#(least or "") + 1) end
+	if fold.lines > #lines then lines[#lines + 1] = "…" end
+	return "~~~~~~\n" .. table.concat(lines, "\n") .. "\n~~~~~~"
+end
+--: is_function(hidden_text, { edits.Text, foldings.Fold }, { String })
+
 function M.edit(o)
 	--: is(o, FieldOptions)
 	local of, done = o.field, o.done
@@ -179,18 +197,23 @@ function M.edit(o)
 			return true
 		end,
 		inner = (of.comparison or of.folding) and function() return changes_said.of(ed, ed.width or 0) end or nil,
+		cursor_at = (of.comparison or of.folding) and function(x, y) return ed:is_on_control(x, y) and "pointer" or nil end or nil,
 		keeps = (of.code or of.help) and function(e)
 			local help = of.help
 			return help ~= nil and help:takes(e) or of.code ~= nil and e.key == "tab" and not e.ctrl and on.can_change
 		end or nil,
 		says = of.help and of.help:says() or nil,
-		entered = of.help and function(at)
-			local help = of.help
-			if help then help:hover(ed:byte_under(at.in_x, at.in_y)) end
+		entered = (of.help or of.folding) and function(at)
+			local help, is_new, fold = of.help, ed:point(at.in_x, at.in_y)
+			if is_new then of:touched() end
+			-- What is hidden has no place, so it is told of the end of the line above.
+			if help and fold then help:hover(fold.from - (on:between(fold.from - 2, fold.from) == "\r\n" and 2 or 1), hidden_text(on, fold))
+			elseif help then help:hover(ed:byte_under(at.in_x, at.in_y), nil) end
 		end or nil,
-		left = of.help and function()
+		left = (of.help or of.folding) and function()
 			local help = of.help
-			if help then help:hover(nil) end
+			if ed:point(nil, nil) then of:touched() end
+			if help then help:hover(nil, nil) end
 		end or nil,
 		copy = function(cut)
 			if cut and not on.can_change then return nil end

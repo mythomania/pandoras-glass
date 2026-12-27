@@ -41,14 +41,14 @@ local function desktop_entries(options)
 		if own.Type ~= "Application" or own.NoDisplay == "true" or own.Hidden == "true" or own.Terminal == "true" then return nil, nil end
 		if own.OnlyShowIn and not has_any(own.OnlyShowIn, options.desktops) or has_any(own.NotShowIn, options.desktops) then return nil, nil end
 		local title, exec = said("Name"), own.Exec
-		if not title or not exec then return nil, "it has no name, or nothing to run" end
+		if not title or not exec then return nil, "it has no Name or no Exec key" end
 		local words = entries.arguments(exec, { files = {}, name = title, icon = own.Icon, location = location })
 		local first = words and words[1]
-		if not words or not first then return nil, "what it runs can't be understood" end
+		if not words or not first then return nil, "its Exec key can't be parsed" end
 		local needed = own.TryExec
 		if needed and not options.find_program(needed) then return nil, nil end
 		local path = options.find_program(first)
-		if not path then return nil, first .. " isn't there" end
+		if not path then return nil, first .. " not found" end
 		local rest, more = {}, {} --: is(rest, List(String)); is(more, List(String))
 		for i = 2, #words do rest[i - 1] = words[i] or "" end
 		for one in (said("Keywords") or ""):gmatch("[^;]+") do more[#more + 1] = one end
@@ -70,7 +70,7 @@ local function desktop_entries(options)
 			steps.now(results.list_all(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
 				if listed.is ~= "done" then
-					losses[#losses + 1] = { what = "a folder of applications", why = results.why(listed) }
+					losses[#losses + 1] = { what = "an applications folder", why = results.why(listed) }
 					return next_folder()
 				end
 				local files = {} --: is(files, List(folders.PlacedFile))

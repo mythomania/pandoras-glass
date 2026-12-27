@@ -99,6 +99,9 @@ end, place = function(children, room)
 	return w, h
 end } --: is(WRAPPED, elements.Arrange)
 
+-- The controls above a small window can be this wide together, although it's narrower; and what is left for the last one, after a row of buttons. Logical pixels.
+local LEAST_ROW, AFTER_ROW = 480, 40
+
 local function wide(least)
 	--: is(least, Number)
 	return { widths = function() return least, least end, place = function(children, room)
@@ -109,8 +112,6 @@ local function wide(least)
 end
 --: is_function(wide, { Number }, { elements.Arrange })
 local WIDE, WIDE_PATH = wide(260), wide(560)
--- The controls above a small window can be this wide together, although it's narrower; and what is left for the last one, after a row of buttons. Logical pixels.
-local LEAST_ROW, AFTER_ROW = 480, 40
 --: Fitting = { sign = String, count = Number }
 
 -- In a square of 16: two sheets, one behind the other, or a tick.
@@ -194,12 +195,9 @@ local function open_window(o, options)
 	end
 	--: is_function(text_near, { String, controls.Is }, { elements.Element })
 	local function handle()
-		noted:read("on")
 		local now, colors = control("handle"), colors_now()
 		if not now then return nothing() end
-		local dotted = { kind = "drawing", w = 26, h = 30, draw = dots, args = { colors.fill, colors.line, colors.pale, colors.active, colors.round, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "grab" } } --: is(dotted, elements.Element)
-		if on_control ~= "handle" then return dotted end
-		return { kind = "group", arrange = arranges.row(4), children = { dotted, text_near(hint_of("handle"), { role = "tooltip", name = hint_of("handle") }) } }
+		return { kind = "drawing", w = 26, h = 30, draw = dots, args = { colors.fill, colors.line, colors.pale, colors.active, colors.round, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "grab" } }
 	end
 	--: is_function(handle, { String }, { elements.Element })
 	local function name_near()
@@ -364,6 +362,26 @@ local function open_window(o, options)
 		return make
 	end
 	--: is_function(buttons_near, { String }, { Function({ String }, { elements.Element }) })
+	-- What the handle does.
+	local function say_hint(is_said)
+		--: is(is_said, Boolean)
+		if is_said then tip_of, tip_on = function() return { text = hint_of("handle"), picture = nil } end, "handle"
+		elseif tip_on == "handle" then tip_of = nil end
+		noted:wrote("tip")
+	end
+	-- What another program asks about the thing: who asks, its question, and the buttons that answer, if anybody still waits.
+	local function ask_near()
+		local now, colors = control("ask"), colors_now()
+		if not now then return nothing() end
+		local lines = { { kind = "text", text = now.label, style = person.style(12), color = colors.pale, halo = colors.halo, whole = true } } --: is(lines, List(elements.Element))
+		for _, text in ipairs(now.lines) do lines[#lines + 1] = { kind = "group", arrange = WRAPPED, children = { { kind = "text", text = text, style = person.style(14), color = colors.ink, halo = colors.halo } } } end
+		local all = { { kind = "group", arrange = PADDED, is = { role = "status", name = now.label .. (now.lines[1] and ": " .. now.lines[1] or "") }, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = arranges.column(2), children = lines } } } } --: is(all, List(elements.Element))
+		local list = now.buttons
+		if list and #list() > 0 then all[2] = buttons_near("ask")("ask") end
+		return { kind = "group", arrange = arranges.row(GAP), children = all }
+	end
+	--: is_function(ask_near, { String }, { elements.Element })
+	STANDS.ask = { raw = false, make = ask_near }
 	local function tip_near()
 		noted:read("tip")
 		local ask, colors = tip_of, colors_now()
@@ -416,7 +434,7 @@ local function open_window(o, options)
 			return open_near(root, { rect = { x = x * win.scale, y = y * win.scale, w = 1, h = 1 }, anchor = "center", gravity = "center", adjust = { "slide_x", "slide_y" } }, pointer, function(all) return all.marking end)
 		end })
 		menu = marks
-		local shown_now = besides.new({ controls = stand, now_ms = given.now_ms, is_open = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, place = function(control, before, above, no_room)
+		local shown_now = besides.new({ gap = GAP, controls = stand, now_ms = given.now_ms, is_open = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, place = function(control, before, above, no_room)
 			local at, box, scale = SIDES[control.side] or {}, control.at, win.scale
 			local anchor, gravity, dx, dy = at[1] or "bottom", at[2] or "bottom", 0, 0
 			if before and box then
@@ -446,10 +464,12 @@ local function open_window(o, options)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
 				if what == "enter" then on_control = key elseif on_control == key then on_control = nil end
+				if key == "handle" then say_hint(what == "enter") end
 				return noted:wrote("on")
 			end
 			if what == "over" then over_x = x end
 			local event = { x = x, y = y, is_held = false, on = key } --: is(event, bindings.Event)
+			if key == "handle" and what == "drag" then say_hint(false) end
 			if what == "click" or what == "drag" then
 				local is_taken = options.press(word .. ":" .. what, false, event)
 				-- From here on, the compositor has the pointer. If the window is moved in another way instead, the pressed element has to stay, because removing it would count as releasing the button.
@@ -488,16 +508,20 @@ local function open_window(o, options)
 				tip = nil
 				return
 			end
-			local x = over_x * win.scale
+			local x = id == "handle" and box.x or over_x * win.scale
 			local at = math.max(0, math.min(win.w - 1, x))
 			local place = { rect = { x = at, y = 0, w = 1, h = win.h }, anchor = "bottom", gravity = "top", dx = x - at, dy = box.y - win.h - GAP * win.scale, adjust = { "slide_x", "slide_y" } } --: is(place, nears.Place)
 			-- At the top of the screen it would cover its own button. Then it is as far below the edge of the window as it would be above it.
 			if box.y < 0 then place = { rect = { x = at, y = 0, w = 1, h = 1 }, anchor = "top", gravity = "top", dx = 0, dy = box.y - GAP * win.scale, adjust = { "flip_y", "slide_x", "slide_y" } } end
+			-- Below the handle, so that neither covers the other, whichever edge of the screen is near.
+			if id == "handle" then place = { rect = { x = win.w - 1, y = 0, w = 1, h = 1 }, anchor = "top_left", gravity = "bottom_right", dx = box.x - win.w + 1, dy = box.y + box.h + GAP * win.scale, adjust = { "slide_x", "slide_y" } } end
 			if tip and tip.gone then tip = nil end
 			if not tip then tip = open_near(tip_near, place, nil, function(all) return all.menu end) elseif tip_x ~= x then tip:put(place) end
 			tip_x = x
 			if tip then tip:show() end
 		end
+		-- Whether they rest because nothing was done, and not because of typing.
+		local rests_idle = false
 		local function rests_in()
 			if not shown_now.are_shown or not shown_now.is_over or shown_now.on or shown_now.pressed or open_id then return nil end
 			local _, bar = bar_now()
@@ -603,7 +627,7 @@ local function open_window(o, options)
 			if typed_in and typing.claims(typed_in, key) then return false end
 			if not typed_in and given.input:uses(key) then return false end
 			-- Typing hides the controls, so that they don't cover the text.
-			if key.text and not key.ctrl and not bar_now() then shown_now:hide() end
+			if key.text and not key.ctrl and not bar_now() then shown_now:rest() end
 			local is_in_text = given.input:field() ~= nil
 			for _, press in ipairs(bindings.presses(key)) do if options.press(press, is_in_text, event) then return true end end
 			return false
@@ -734,10 +758,14 @@ local function open_window(o, options)
 			marks:wait()
 			local near = marks.near
 			if near then near:show() end
-			if rests_in() == 0 then shown_now:rest() elseif shown_now.is_resting then
+			if rests_in() == 0 then
+				shown_now:rest()
+				rests_idle = true
+			elseif rests_idle and shown_now.is_resting then
 				-- For example, playing has stopped.
 				local _, bar = bar_now()
 				if not bar or not bar.is_idle_hidden() then shown_now:over(shown_now.is_over) end
+				rests_idle = shown_now.is_resting
 			end
 			shown_now:show()
 			show_tip()

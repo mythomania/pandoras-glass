@@ -12,12 +12,12 @@
 -- A picture is drawn into a frame of the module's own and copied to the canvas, as the canvas's own depth has 24 bits and no choice.
 -- Depth: where the browser has EXT_clip_control, as on the computer's card (model.camera): 32-bit floats, 1 at the nearest toward 0 far away, with no far end.
 -- Elsewhere the usual one of WebGL, from a near and a far distance around the scene; the nearest thousandth of the far distance isn't drawn then.
+local asking = require("in_page.asking")
 local browsers = require("web.browser")
 local cameras = require("model.camera")
 local controls = require("ui.control")
 local files = require("files.file")
 local folds = require("model.fold")
-local in_page = require("in_page.parts")
 local model_views = require("everything.model_views")
 local model_way = require("everything.ways.model")
 local paints = require("draw.paint")
@@ -42,7 +42,7 @@ local HIDDEN_MS = 5000
 -- The nearest that is drawn, as a part of the farthest.
 local NEAREST = 1e-3
 
---: Options = { browser = browsers.Window, models = Function({ Function({ model_views.ModelViews }, {}) }, {}), buffers = in_page.Buffers, file_of = Function({ thing.Thing }, { files.File }),
+--: Options = { browser = browsers.Window, models = Function({ Function({ model_views.ModelViews }, {}) }, {}), buffers = asking.Buffers, file_of = Function({ thing.Thing }, { files.File }),
 --:     canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { shown.Shown }),
 --:     picture_at = Function({ String, Number, Number }, { paints.Image }) }
 -- What the program's uniforms are called there.
@@ -232,7 +232,7 @@ return function(o)
 	local function program_of(gl, vertex_text, fragment_text)
 		--: is(gl, browsers.WebGL2RenderingContext); is(vertex_text, String); is(fragment_text, String)
 		local program, vertex, fragment = gl.createProgram(), gl.createShader(gl.VERTEX_SHADER), gl.createShader(gl.FRAGMENT_SHADER)
-		if not program or not vertex or not fragment then return nil, "the browser's graphics gave nothing" end
+		if not program or not vertex or not fragment then return nil, "WebGL couldn't create the shader program" end
 		gl.shaderSource(vertex, vertex_text)
 		gl.compileShader(vertex)
 		gl.shaderSource(fragment, fragment_text)
@@ -241,7 +241,7 @@ return function(o)
 		gl.attachShader(program, fragment)
 		gl.linkProgram(program)
 		if not gl.getProgramParameter(program, gl.LINK_STATUS) then
-			return nil, "its shaders can't be used here: " .. (gl.getProgramInfoLog(program) or "") .. (gl.getShaderInfoLog(vertex) or "") .. (gl.getShaderInfoLog(fragment) or "")
+			return nil, "the shaders didn't compile: " .. (gl.getProgramInfoLog(program) or "") .. (gl.getShaderInfoLog(vertex) or "") .. (gl.getShaderInfoLog(fragment) or "")
 		end
 		return program, ""
 	end
@@ -252,7 +252,7 @@ return function(o)
 		local program, why = program_of(gl, VERTEX, FRAGMENT)
 		local vertices, indices = gl.createBuffer(), gl.createBuffer()
 		if not program then return nil, why end
-		if not vertices or not indices then return nil, "the browser's graphics gave nothing" end
+		if not vertices or not indices then return nil, "WebGL couldn't create the buffers" end
 		local uniforms = {} --: is(uniforms, Uniforms)
 		for _, name in ipairs(UNIFORMS) do
 			local at = gl.getUniformLocation(program, name)
@@ -375,7 +375,7 @@ return function(o)
 							local function finish()
 								if waits > 0 then return end
 								if missing > 0 then
-									lacks[#lacks + 1] = { text = missing == 1 and "One picture on it can't be read or is too large, so its plain color is shown." or missing .. " pictures on it can't be read or are too large, so their plain colors are shown.", is_minor = false }
+									lacks[#lacks + 1] = { text = missing == 1 and "1 texture can't be loaded." or missing .. " textures can't be loaded.", is_minor = false }
 								end
 								tell()
 								sharpen(mine, all)
@@ -420,7 +420,7 @@ return function(o)
 							if mine ~= round or is_closed or not now then return end
 							local buffer = there.is == "done" and o.buffers.take(there.value) or nil
 							if not buffer then
-								trouble = there.is == "stopped" and "it was stopped" or "its bytes didn't arrive"
+								trouble = there.is == "stopped" and "loading was canceled" or "its geometry couldn't be downloaded"
 								return tell()
 							end
 							local gl = now.gl
@@ -492,7 +492,7 @@ return function(o)
 						is_started = true
 						local gl = on.getContext("webgl2", { alpha = true, antialias = false, depth = false, premultipliedAlpha = true })
 						if not gl then
-							trouble = "this browser has no WebGL 2"
+							trouble = "this browser doesn't support WebGL 2"
 							return
 						end
 						-- A browser has few contexts for all its pages. One that isn't seen for a while is given back, and what it had is asked for again
@@ -597,7 +597,7 @@ return function(o)
 						if on.width ~= w then on.width = w end
 						if on.height ~= h then on.height = h end
 						local frame = frame_of(now, w, h, projection.smooth or 2)
-						if not frame then return done(false, "the browser's graphics gave nothing to draw into") end
+						if not frame then return done(false, "WebGL couldn't create the framebuffer") end
 						if clip then clip.clipControlEXT(clip.LOWER_LEFT_EXT, clip.ZERO_TO_ONE_EXT) end
 						gl.viewport(0, 0, w, h)
 						gl.clearColor(0, 0, 0, 0)

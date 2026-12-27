@@ -110,7 +110,7 @@ return function(tools, coloring, view_of, schemas_, families_of)
 			local first = twice[1]
 			if not first then return both, nil end
 			local piece, name = first.piece, "“" .. table.concat(first.names, ".") .. "”"
-			return nil, "Another program also changed " .. name .. (piece and #piece < 80 and " (" .. piece:gsub("%s+$", "") .. ")" or "") .. ". Your changes aren't saved."
+			return nil, "Another app also changed " .. name .. (piece and #piece < 80 and " (" .. piece:gsub("%s+$", "") .. ")" or "") .. ". Your changes aren't saved."
 		end
 		--: is(join, open_text.Join)
 		open_text.open(around, coloring, join, function(text)
@@ -366,7 +366,7 @@ return function(tools, coloring, view_of, schemas_, families_of)
 					if why then around.say(why) end
 					get(now.needs, nil)
 				end) end
-				button("schema_everything", "Always load anything from the web", function()
+				button("schema_everything", "Always load everything from the web", function()
 					local why = schemas_.allow(nil)
 					if why then around.say(why) end
 					get(now.needs, nil)
@@ -620,7 +620,7 @@ return function(tools, coloring, view_of, schemas_, families_of)
 				local sheet = around.seen("text", around.thing).text(scale)
 				local above = schema_things(around.seen("data", around.thing).data(scale))
 				if is_large then
-					above[#above + 1] = { kind = "text", key = "large", look = sheet.trouble, text = "Opened as text, as changes in the tree are slow in a file this large." }
+					above[#above + 1] = { kind = "text", key = "large", look = sheet.trouble, text = "Large file: opened as text." }
 					above[#above + 1] = { kind = "button", key = "as_tree", look = sheet.choice, text = around.label("as_structure"), press = function() show("tree") end }
 				end
 				return text.page(sheet, above)
@@ -713,7 +713,7 @@ return function(tools, coloring, view_of, schemas_, families_of)
 						if type(address) == "string" and address:find("%S") then
 							local why, now_ = schemas_.choose(path, (address:gsub("^%s+", ""):gsub("%s+$", ""))), found
 							is_put_off = false
-							if why then around.say(why) elseif now_ and now_.origin == "file" then around.say("The schema named in the file comes first.") end
+							if why then around.say(why) elseif now_ and now_.origin == "file" then around.say("The schema named in the file takes precedence.") end
 						end
 						context.finish()
 					end }

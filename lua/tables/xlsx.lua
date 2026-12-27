@@ -43,7 +43,7 @@ local BLOCK, PIECE = 64, 2 ^ 18
 local GUESSED_BY = 64
 -- 18.8.27 and the most that Excel can have.
 local MOST_ROWS = 1048576
-local ELSEWHERE = "the same as in another cell"
+local ELSEWHERE = "shared formula"
 
 local function column_of(reference)
 	--: is(reference, String)
@@ -395,7 +395,7 @@ local function open(options, steps, fail, next_)
 				--: is(main, Optional(String))
 				for _, one in ipairs(links and tags.children(links, nil) or {}) do if (tags.attribute(one, "Type") or ""):find("/officeDocument$") then main = path_from("", tags.attribute(one, "Target") or "") end end
 				local path = main
-				if not path then return fail(results.failed("this isn't a spreadsheet of Excel")) end
+				if not path then return fail(results.failed("it isn't an Excel workbook")) end
 				local folder = path:match("^(.*/)") or ""
 				read(folder .. "_rels/" .. (path:match("[^/]*$") or "") .. ".rels", function(own_links)
 					local targets, styles, strings, theme = {}, "", "", ""
@@ -407,7 +407,7 @@ local function open(options, steps, fail, next_)
 					end
 					read(path, function(workbook)
 						local sheets = workbook and tags.child(workbook, "sheets")
-						if not workbook or not sheets then return fail(results.failed("this isn't a spreadsheet of Excel")) end
+						if not workbook or not sheets then return fail(results.failed("it isn't an Excel workbook")) end
 						parts.main = path
 						local about, views = tags.child(workbook, "workbookPr"), tags.child(workbook, "bookViews")
 						local since, view = about and tags.attribute(about, "date1904"), views and tags.child(views, "workbookView")
@@ -562,7 +562,7 @@ end
 --: is_function(read_between, { results.Tools, Book, Held, Number, Number, results.Told(Optional(List(tables.Row))) }, { results.Running })
 
 -- What a sheet has besides, by the names of its parts (18.3.1.99).
-local LEFT_OUT = { { "conditionalFormatting", "colors and icons that depend on what is in a cell" }, { "drawing", "pictures and charts" }, { "legacyDrawing", "notes on cells" }, { "dataValidation", "what is allowed in a cell" }, { "sheetProtection", "which cells are protected" }, { "hyperlink", "links" }, { "autoFilter", "a filter" } }
+local LEFT_OUT = { { "conditionalFormatting", "conditional formatting" }, { "drawing", "pictures and charts" }, { "legacyDrawing", "cell notes" }, { "dataValidation", "data validation" }, { "sheetProtection", "sheet protection" }, { "hyperlink", "links" }, { "autoFilter", "a filter" } }
 --: is(LEFT_OUT, List(List(String)))
 local function shape_of(held)
 	--: is(held, Held)
@@ -684,7 +684,7 @@ local function cell_written(book, column, number, look, value)
 	elseif type(value) == "boolean" then return start .. ' t="b"><v>' .. (value and 1 or 0) .. "</v></c>", nil
 	elseif value.is == "nothing" then return start .. "/>", nil
 	elseif value.is == "formula" then
-		if value.source == "the same as in another cell" then return nil, "the text of this formula isn't known" end
+		if value.source == "shared formula" then return nil, "this cell shares another cell's formula" end
 		return start .. "><f>" .. tags.escaped(value.source) .. "</f></c>", nil
 	elseif value.is == "moment" then
 		local serial = serial_of(value.text, book.starts_1904)
@@ -699,7 +699,7 @@ local function cell_written(book, column, number, look, value)
 				found = book.new_looks[format]
 				if not found then
 					local styles = book.parts[book.styles]
-					if styles and not styles:find("</[%w_]*:?cellXfs>") then return nil, "this file has no date format, so the date would be shown as a number" end
+					if styles and not styles:find("</[%w_]*:?cellXfs>") then return nil, "this file has no date format: the date would show as a number" end
 					-- The first look is that of all cells without one.
 					found = 1
 					for i in pairs(book.looks) do found = math.max(found, i + 1) end
@@ -748,7 +748,7 @@ local function add_looks(book, texts, steps, fail, next_)
 		local own, linked = book.parts[links] or "", 0
 		texts[types] = read.value:gsub("</([%w_]*:?)Types>", '<%1Override PartName="/' .. path .. '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></%1Types>', 1)
 		texts[links], linked = own:gsub("</([%w_]*:?)Relationships>", '<%1Relationship Id="looks" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></%1Relationships>', 1)
-		if linked == 0 or book.archive.files[path] then return fail(results.failed("this file has no date format, so the date would be shown as a number")) end
+		if linked == 0 or book.archive.files[path] then return fail(results.failed("this file has no date format: the date would show as a number")) end
 		texts[path] = styles_with(book)
 		next_()
 	end))
@@ -817,7 +817,7 @@ local OLD = "a row has changed since it was loaded"
 -- The text of a sheet with these changes. next_(text, cells that are no formula any more, as "B2", the numbers of the new rows)
 local function change_sheet(tools, steps, book, sheet, text, changes, fail, next_)
 	--: is(tools, results.Tools); is(steps, results.Steps); is(book, Book); is(sheet, Sheet); is(text, String); is(changes, tables.Changes); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ String, Set(String), List(String) }, {}))
-	if #changes.removed > 0 then return fail(results.failed("rows of a sheet can't be removed here")) end
+	if #changes.removed > 0 then return fail(results.failed("rows of a sheet can't be deleted here")) end
 	-- With another name for its elements, what is written here would be something else.
 	local work, wanted, gone, added = {}, {}, {}, {}
 	--: is(work, Map(Number, Work)); is(wanted, List(Number)); is(gone, Set(String)); is(added, List(String))
@@ -914,7 +914,7 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 				local value = own.new[cell.column]
 				if value ~= nil and columns[next_column] == cell.column then
 					local name = tables.letters(cell.column) .. ("%d"):format(line.number)
-					if cell.is_shared then problem = problem or "other cells have the formula of " .. name .. ", too" end
+					if cell.is_shared then problem = problem or "other cells share the formula of " .. name .. ", too" end
 					if tables.kind(cell.value) == "formula" and tables.kind(value) ~= "formula" then gone[name] = true end
 					out[#out + 1] = written(line.number, cell.column, cell.look > 0 and ("%d"):format(cell.look) or "", value)
 					from, next_column = cell.to + 1, next_column + 1
@@ -1107,7 +1107,7 @@ function M.tables(options)
 					if not sheet then
 						local losses = {}
 						--: is(losses, List(results.Loss))
-						if count > 0 then losses[1] = { what = count == 1 and "the result of the formula" or ("the results of all %d formulas"):format(count), content = nil, why = "they may be wrong once something else is in a cell. The next program that opens the file and can calculate does it again" } end
+						if count > 0 then losses[1] = { what = count == 1 and "the result of the formula" or ("the results of all %d formulas"):format(count), content = nil, why = "they may be outdated after an edit. An app that calculates formulas restores them" } end
 						return told(results.done(losses))
 					end
 					steps.now(book.archive.read(sheet.path, function(read)

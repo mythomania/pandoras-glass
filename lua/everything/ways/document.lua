@@ -153,7 +153,7 @@ function M.new(o)
 					add("web_everything", "Always from anywhere", "everything")
 				end
 				choices[#choices + 1] = { kind = "button", key = "web_not", look = sheet.choice, text = "Cancel", press = function() ask_about(nil) end }
-				out[#out + 1] = { kind = "text", key = "web", look = sheet.path, text = "Load pictures from the web? Their servers learn when you open this file, and your network address." }
+				out[#out + 1] = { kind = "text", key = "web", look = sheet.path, text = "Load pictures from the web? Their servers see your IP address and when you open this file." }
 				out[#out + 1] = { kind = "group", key = "web ways", look = sheet.both, children = choices }
 				return out
 			end
@@ -206,7 +206,7 @@ function M.new(o)
 					if is_large then
 						local top = {} --: is(top, List(things.Thing))
 						for i, one in ipairs(page.top) do top[i] = one end
-						top[#top + 1] = { kind = "text", key = "large", look = page.look.trouble, text = "Opened as text, as formatting a file this large takes a while." }
+						top[#top + 1] = { kind = "text", key = "large", look = page.look.trouble, text = "Large file: opened as text." }
 						top[#top + 1] = { kind = "group", key = "large ways", look = page.look.both, children = { { kind = "button", key = "as_formatted", look = page.look.choice, text = around.label("as_formatted"), press = function() show("formatted") end } } }
 						return { title = page.title, look = page.look, top = top, main = page.main }
 					end

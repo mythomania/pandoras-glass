@@ -56,7 +56,7 @@ local function trash(o)
 		local place = { things = trash .. "/files", notes = trash .. "/info", top = top or "" } --: is(place, Place)
 		for _, one in ipairs({ place.things, place.notes }) do
 			local ok, why = files.make_private(one)
-			if not ok then return nil, one .. " can't be made: " .. tostring(why) end
+			if not ok then return nil, one .. " can't be created: " .. tostring(why) end
 		end
 		return place, nil
 	end
@@ -81,7 +81,7 @@ local function trash(o)
 		if not place then return told(nil, why or "") end
 		local there, notes, name = place, o.at(place.notes), name_of(path)
 		local add, stem, ending = notes.add_file, name:match("^(.+)(%.[^.]+)$")
-		if not add then return told(nil, "nothing can be written into " .. there.notes) end
+		if not add then return told(nil, "can't write to " .. there.notes) end
 		local function try(number)
 			--: is(number, Number)
 			local free = number == 1 and name or (stem or name) .. " " .. number .. (ending or "")
@@ -131,7 +131,7 @@ local function trash(o)
 		take_name(path, function(place, name)
 			if not place then return told(nil, name) end
 			local add = o.at(place.things).add_file
-			if not add then return told(nil, "nothing can be written into " .. place.things) end
+			if not add then return told(nil, "can't write to " .. place.things) end
 			add({ name = name, content = content }, function(added)
 				local new_path = place.things .. "/" .. name
 				if added.is == "done" then return told(new_path, "") end

@@ -1,4 +1,4 @@
--- Opens models for everything.ways.model in a window. page/everything/opening_models.js is the one for a web page, which gets the frames from the computer.
+-- Opens models for everything.ways.model in a window. in_page.opening_models is the one for a web page, which gets the frames from the computer.
 --
 --   opening_models({ path_of, opening }) -> an Opener. path_of(at): everything.disk's. opening: model.opening's
 local bars = require("ui.bar")

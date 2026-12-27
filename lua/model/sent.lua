@@ -141,7 +141,7 @@ function M.new(o)
 		local bytes, most_bytes = 0, o.most_bytes()
 		for _, buffer in ipairs(scene.buffers) do bytes = bytes + buffer.size end
 		if bytes > most_bytes then
-			return told(nil, ("its geometry has %.0f MB, and up to %.0f MB are shown"):format(bytes / 1e6, most_bytes / 1e6))
+			return told(nil, ("its geometry is %.0f MiB, and the limit is %.0f MiB"):format(bytes / 2 ^ 20, most_bytes / 2 ^ 20))
 		end
 		local views, lacks, is_closed = {}, {}, false
 		--: is(views, Map(Number, memories.View)); is(lacks, List(scenes.Lack))
@@ -155,7 +155,7 @@ function M.new(o)
 		local function describe(has)
 			--: is(has, checking.Has)
 			local least, most = on_card.bound(scene, has)
-			if not least or not most then return told(nil, "it has no triangles that can be shown") end
+			if not least or not most then return told(nil, "it has no triangles") end
 			local fold, world = on_card.fold(least, most), scenes.calculate_world_matrices(scene)
 			-- What is drawn: each primitive once, by "mesh/number", with the largest that a node makes it.
 			local importance, order, refused = {}, {}, {}
@@ -185,7 +185,7 @@ function M.new(o)
 					end
 				end
 			end)
-			lack("browser", #refused == 1 and "One part isn't shown in a web page: a browser can't draw it as it is stored." or #refused .. " parts aren't shown in a web page: a browser can't draw them as they are stored.", refused)
+			lack("browser", #refused == 1 and "1 primitive skipped: its vertex layout isn't supported in a browser." or #refused .. " primitives skipped: their vertex layout isn't supported in a browser.", refused)
 
 			local vertices, indices_of = {}, {}
 			--: is(vertices, List(Range)); is(indices_of, List(Range))
@@ -295,7 +295,7 @@ function M.new(o)
 				end
 			end)
 			for _, draw in ipairs(blended) do opaque[#opaque + 1] = draw end
-			if #opaque == 0 then return told(nil, "it has no triangles that a browser can show") end
+			if #opaque == 0 then return told(nil, "it has no triangles that a browser can draw") end
 
 			local description = { least = least, most = most, scale = fold.scale, center = fold.center, vertex_bytes = vertex_bytes, index_bytes = index_bytes,
 				parts = parts, draws = opaque, images = images, lacks = lacks }
@@ -341,9 +341,9 @@ function M.new(o)
 			local buffer = scene.buffers[at]
 			if is_closed then return end
 			if not buffer then
-				lack("outside", #unread == 1 and "One file that belongs to it can't be read, so a part is left out." or #unread .. " files that belong to it can't be read, so parts are left out.", unread)
+				lack("outside", #unread == 1 and "1 buffer file can't be read: part of the model is missing." or #unread .. " buffer files can't be read: parts of the model are missing.", unread)
 				return checking.run({ wake = o.wake, now_ms = o.now_ms }, scene, views, function() return is_closed end, function(has, damaged)
-					lack("damaged", #damaged == 1 and "One part is damaged and left out." or #damaged .. " parts are damaged and left out.", damaged)
+					lack("damaged", #damaged == 1 and "1 primitive skipped: invalid data." or #damaged .. " primitives skipped: invalid data.", damaged)
 					describe(has)
 				end)
 			end

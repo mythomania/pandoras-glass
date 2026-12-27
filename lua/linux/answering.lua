@@ -48,6 +48,10 @@ function M.answering(c, memory, socket, log)
 			local one, line, heard, is_over = socket.socket(new), "", nil, false
 			--: is(heard, Optional(Function({}, {})))
 			local process = nil --: is(process, Optional(Number))
+			-- A struct ucred: three numbers of 32 bits, the lowest byte first on what this runs on; the first is the process. 0: it's in a namespace that this one doesn't see.
+			local credentials = memory.Bytes(12)
+			if c.getsockopt_SO_PEERCRED(new, c.SOL_SOCKET, credentials) then process = credentials:get(0) + credentials:get(1) * 256 + credentials:get(2) * 65536 + credentials:get(3) * 16777216 end
+			if process == 0 then process = nil end
 			local waiter = { process = process, answer = function(text)
 				if is_over then return end
 				is_over = true

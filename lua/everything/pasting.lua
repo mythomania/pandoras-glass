@@ -299,7 +299,7 @@ function M.new(o)
 						return ask(i + 1)
 					end
 					local called = "“" .. (name or "It") .. "”"
-					lost[#lost + 1] = other.is == "done" and called .. " was changed or replaced after it was cut, so it wasn't moved." or called .. " no longer exists."
+					lost[#lost + 1] = other.is == "done" and called .. " has changed since it was cut: not moved." or called .. " no longer exists."
 					ask(i + 1)
 				end)
 			end)

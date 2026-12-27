@@ -206,10 +206,10 @@ return function(tools)
 				elseif other and other.is == "link" then
 					-- GNU tar writes one that it comes to again like this, too.
 					item.is, item.leads_to, entry.leads_to = "link", other.leads_to, other.leads_to
-				else problems[#problems + 1] = path .. " is the same file as " .. leads_to .. ", which isn't there before it" end
+				else problems[#problems + 1] = path .. " is a hard link to " .. leads_to .. ", which isn't earlier in the archive" end
 			elseif kind == FILE or kind == "\0" or kind == "7" or kind == "S" then
 				item.is, item.size_bytes, item.is_program, item.file_id = "file", size, math.floor(mode / 64) % 2 == 1, tostring(#items + 1)
-				if kind == "S" or records["GNU.sparse.major"] or records["GNU.sparse.map"] then entry.problem, item.size_bytes = "it's packed without its holes, which can't be read here", nil end
+				if kind == "S" or records["GNU.sparse.major"] or records["GNU.sparse.map"] then entry.problem, item.size_bytes = "it's a sparse file, which isn't supported", nil end
 			end
 			items[#items + 1], known[item], by_path[clean] = item, entry, item
 			blocks[#blocks + 1] = { item = item, at = begins_at, count_bytes = 0 }

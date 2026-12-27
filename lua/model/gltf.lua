@@ -47,8 +47,8 @@ local byte, floor = string.byte, math.floor
 local MOST_MADE = 2 ^ 28
 local MOST_WHOLE = 2 ^ 53
 
-local NOT_GLTF = "Can't read this model: the file isn't valid glTF."
-local INCOMPLETE = "Can't read this model: the file is incomplete."
+local NOT_GLTF = "Can't read this model: not a valid glTF file."
+local INCOMPLETE = "Can't read this model: the file is truncated."
 
 local EMPTY = {}
 --: is(EMPTY, Map(String, Json))
@@ -202,7 +202,7 @@ local function open(source)
 	if version ~= 2 then
 		-- A text that happens to begin with these four letters has no version that anybody would recognize.
 		if version == 0 or version > 99 then return nil, NOT_GLTF end
-		return nil, ("Can't show this model: it's glTF version %d, and only version 2 is supported."):format(version)
+		return nil, ("Can't show this model: glTF version %d isn't supported, only version 2."):format(version)
 	end
 	if length > size or length < 20 then return nil, INCOMPLETE end
 	local first = source.read(12, 8)
@@ -311,18 +311,18 @@ end
 
 -- The texts for `lacks`: for one part, and for several, after their number.
 local TEXTS = {
-	damaged = { "1 part of this model is damaged and isn't shown.", " parts of this model are damaged and aren't shown." },
-	outside = { "1 part of this model isn't shown: its data is outside of this file's folder.",
-		" parts of this model aren't shown: their data is outside of this file's folder." },
-	texture_outside = { "1 texture isn't shown: it's outside of this file's folder.", " textures aren't shown: they're outside of this file's folder." },
-	draco = { "1 part of this model isn't shown: it's compressed with Draco, which isn't supported.",
-		" parts of this model aren't shown: they're compressed with Draco, which isn't supported." },
-	meshopt = { "1 part of this model isn't shown: it's compressed with meshopt, which isn't supported.",
-		" parts of this model aren't shown: they're compressed with meshopt, which isn't supported." },
-	ktx2 = { "1 texture isn't shown: KTX2 isn't supported.", " textures aren't shown: KTX2 isn't supported." },
-	separate = { "1 part of this model isn't shown: it's stored in a way that isn't supported for data in a separate file.",
-		" parts of this model aren't shown: they're stored in a way that isn't supported for data in a separate file." },
-	large = { "1 part of this model isn't shown: it's too large.", " parts of this model aren't shown: they're too large." },
+	damaged = { "1 part skipped: invalid data.", " parts skipped: invalid data." },
+	outside = { "1 part skipped: its data is outside the file's folder.",
+		" parts skipped: their data is outside the file's folder." },
+	texture_outside = { "1 texture not loaded: outside the file's folder.", " textures not loaded: outside the file's folder." },
+	draco = { "1 primitive skipped: Draco compression isn't supported.",
+		" primitives skipped: Draco compression isn't supported." },
+	meshopt = { "1 primitive skipped: meshopt compression isn't supported.",
+		" primitives skipped: meshopt compression isn't supported." },
+	ktx2 = { "1 texture not loaded: KTX2 isn't supported.", " textures not loaded: KTX2 isn't supported." },
+	separate = { "1 part skipped: sparse or unaligned accessors in external buffers aren't supported.",
+		" parts skipped: sparse or unaligned accessors in external buffers aren't supported." },
+	large = { "1 part skipped: too large.", " parts skipped: too large." },
 }
 --: is(TEXTS, Map(String, List(String)))
 
@@ -334,11 +334,11 @@ local SAID_BY_PART = { KHR_draco_mesh_compression = true, EXT_meshopt_compressio
 	EXT_texture_avif = true }
 --: is(SAID_BY_PART, Map(String, Boolean))
 local SAID = {
-	KHR_materials_pbrSpecularGlossiness = "Shown with simplified materials.",
-	EXT_mesh_gpu_instancing = "Some copies of meshes aren't shown.",
+	KHR_materials_pbrSpecularGlossiness = "Specular-glossiness materials are approximated.",
+	EXT_mesh_gpu_instancing = "Instanced meshes aren't shown.",
 }
 --: is(SAID, Map(String, String))
-local SAID_MINOR = { KHR_lights_punctual = "The file's lights aren't used." }
+local SAID_MINOR = { KHR_lights_punctual = "The file's lights are ignored." }
 --: is(SAID_MINOR, Map(String, String))
 
 -- A name from the file, for a message: without control characters and not longer than a line.
@@ -1163,7 +1163,7 @@ local function build(root, source, bin, most_made)
 		local name = text_of(raw)
 		if name and not READ[name] and not SAID_BY_PART[name] then
 			local said = SAID[name]
-			local text = said or SAID_MINOR[name] or quote(name) .. " isn't supported, so parts of this model may look different."
+			local text = said or SAID_MINOR[name] or quote(name) .. " isn't supported."
 			lacks[#lacks + 1] = { kind = "extension", text = text, count = 1, is_minor = said == nil, details = { name } }
 		end
 	end
@@ -1191,7 +1191,7 @@ local function refuse(name, root, has_bin)
 					local position = index_of(attributes and attributes.POSITION or nil, #accessors)
 					local accessor = fields_of(position and accessors[position] or nil)
 					if not accessor or accessor.bufferView == nil then
-						return "Can't show this model: it's compressed with Draco, which isn't supported."
+						return "Can't show this model: Draco compression isn't supported."
 					end
 				end
 			end
@@ -1208,13 +1208,13 @@ local function refuse(name, root, has_bin)
 				local position = index_of(fields.buffer, #buffers)
 				local buffer = fields_of(position and buffers[position] or nil)
 				if not buffer or (buffer.uri == nil and not (position == 1 and has_bin)) then
-					return "Can't show this model: it's compressed with meshopt, which isn't supported."
+					return "Can't show this model: meshopt compression isn't supported."
 				end
 			end
 		end
 		return nil
 	end
-	return "Can't show this model: it needs " .. quote(name) .. ", which isn't supported."
+	return "Can't show this model: the required extension " .. quote(name) .. " isn't supported."
 end
 --: is_function(refuse, { String, Map(String, Json), Boolean }, { Optional(String) })
 
@@ -1241,10 +1241,10 @@ function M.read(source, most_made)
 	local version, least = text_of(asset.version), text_of(asset.minVersion)
 	if not version or not version:find("^%d+%.%d+$") then return nil, NOT_GLTF end
 	if not version:find("^2%.") then
-		return nil, ("Can't show this model: it's glTF version %s, and only version 2 is supported."):format(version)
+		return nil, ("Can't show this model: glTF version %s isn't supported, only version 2."):format(version)
 	end
 	if least and least ~= "2.0" then
-		return nil, "Can't show this model: it needs a newer version of glTF than 2.0, which isn't supported."
+		return nil, "Can't show this model: it needs a glTF version newer than 2.0."
 	end
 	for _, raw in ipairs(items_of(root.extensionsRequired) or NONE) do
 		local refusal = refuse(text_of(raw) or "", root, bin ~= nil)

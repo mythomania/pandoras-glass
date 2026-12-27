@@ -120,7 +120,7 @@ return function(tools)
 				--: is(from_byte, Number); is(count_bytes, Number)
 				--: is(properties, List(property.Property))
 				if from_byte + count_bytes <= size then listing.parts[#listing.parts + 1] = { from_byte = from_byte, count_bytes = count_bytes, properties = properties }
-				else listing.problems[#listing.problems + 1] = "a part of it is missing" end
+				else listing.problems[#listing.problems + 1] = "it's truncated" end
 			end
 			-- The COFF head has 20 bytes behind the four of the signature. 0x20b: 64 bits, where the head behind that is longer
 			local count, options_bytes = number(head, 6, 2), number(head, 20, 2)

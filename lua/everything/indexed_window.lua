@@ -27,7 +27,7 @@ function M.open(o, pending)
 		noted:read("folders")
 		local look = o.seen().sharing
 		local children = { { kind = "heading", key = "title", look = look.heading, text = "Indexed folders" },
-			{ kind = "text", key = "about", look = look.about, text = "Searching an indexed folder doesn't read all its files again. The index is a copy of their texts that only you can read." } } --: is(children, List(things.Thing))
+			{ kind = "text", key = "about", look = look.about, text = "An index makes searching a folder's text fast. It's a copy of the text that only you can read." } } --: is(children, List(things.Thing))
 		local function button(key, text, press)
 			--: is(key, String); is(text, String); is(press, Function({}, {}))
 			return { kind = "button", key = key, look = look.button, text = text, press = press }
@@ -55,7 +55,7 @@ function M.open(o, pending)
 			local path = one.path
 			local own = { { kind = "text", key = "name", text = o.shown(path) }, { kind = "text", key = "state", look = look.about, text = one.said .. (one.bytes > 0 and " · " .. o.bytes(one.bytes) or ""), live = "status" } } --: is(own, List(things.Thing))
 			if one.private > 0 then
-				own[#own + 1] = { kind = "text", key = "private", look = look.about, text = one.private == 1 and "1 file that may contain a password or key isn't in the index. It's read for each search." or one.private .. " files that may contain passwords or keys aren't in the index. They're read for each search." }
+				own[#own + 1] = { kind = "text", key = "private", look = look.about, text = one.private == 1 and "1 file that may contain a password or key isn't indexed. It's read on each search." or one.private .. " files that may contain passwords or keys aren't indexed. They're read on each search." }
 			end
 			if #one.replaced > 0 then
 				local names = {} --: is(names, List(String))
@@ -70,7 +70,7 @@ function M.open(o, pending)
 			own[#own + 1] = { kind = "group", key = "actions", look = look.actions, children = actions }
 			children[#children + 1] = { kind = "group", key = "folder " .. path, look = look.device, children = own }
 		end
-		if #all == 0 and not offer then children[#children + 1] = { kind = "text", key = "none", text = "No folders are indexed. To add one, open it and choose “Index this folder” in its menu." } end
+		if #all == 0 and not offer then children[#children + 1] = { kind = "text", key = "none", text = "No indexed folders. To add one, open it and choose “Index this folder”." } end
 		children[#children + 1] = { kind = "check", key = "automatic", text = "Index a folder after the first search in its files", checked = folders.is_automatic() and "true" or "false", set = folders.set_automatic }
 		children[#children + 1] = { kind = "group", key = "more", look = look.actions, children = { button("settings", "Settings file", o.open_settings) } }
 		return { title = "Indexed folders", look = look, top = {}, main = { kind = "group", key = "all", look = look.everything, children = children } }
