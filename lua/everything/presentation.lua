@@ -7,6 +7,7 @@
 --     PaletteWindow: close(). copy(offered): to the clipboard; also works while one of its items runs. pass_on(): the next window can come to the front because of what was just pressed
 --   presentation.preview_beside(beside) -> the Options for open with a preview of what is chosen in the window; nil: not supported
 --     Beside: options: those without it. side: whether and how it's shown. things: of the View. window(): the window, once it's open. close(): something in the preview closes the window
+--       actions(): what can be done with the chosen things, as the menu offers it for them, in its order. run(id): does one of those
 --       open(thing, presentation, told): shows the thing in that presentation. told(is_open, why)
 --   presentation.nest_in(inside) -> the Options for open with things nested in parts of the view, and nest(thing, told): what way.Around has as `nest`; nil: not supported
 --     NestIn: options, person, window(), close(): as Beside's. open(thing, presentation, told): shows the thing in that presentation. told(is_open, why, focus): focus(): gives it the focus; nil: nothing in it takes it
@@ -95,7 +96,13 @@ local M = {}
 --:   at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), List(markings.Item), markings.Chosen }, {}), hide_controls = Function({}, { Boolean }), pan = Optional(Function({ Boolean }, { Boolean })), move = Function({}, { Boolean }), maximize = Optional(Function({}, {})), drag = Function({ selections.Offered, Optional(String) }, { Boolean }), tools = List(Tool) }
 --: PaletteOptions = { title = String, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = bindings.Commands, hear = Optional(Function({ controls.Key }, { Boolean })), seen = Function({}, { seens.Seen }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given }, {}), closed = Function({ Optional(String) }, {}) }
 --: PaletteWindow = { close = Function({}, {}), copy = Function({ selections.Offered }, {}), pass_on = Function({}, {}) }
---: Beside = { options = Options, side = way.SidePreview, things = way.Things, window = Function({}, { Optional(Window) }), person = elements.Person, close = Function({}, {}), open = Function({ thing.Thing, Presentation, Function({ Boolean, String }, {}) }, {}) }
+-- An action that is offered for something: is_destructive: as shipped's Person says it.
+--: Offer = {
+--:   id = String,
+--:   label = String,
+--:   is_destructive = Boolean,
+--: }
+--: Beside = { actions = Function({}, { List(Offer) }), run = Function({ String }, {}), options = Options, side = way.SidePreview, things = way.Things, window = Function({}, { Optional(Window) }), person = elements.Person, close = Function({}, {}), open = Function({ thing.Thing, Presentation, Function({ Boolean, String }, {}) }, {}) }
 --: NestIn = {
 --:   options = Options,
 --:   person = elements.Person,

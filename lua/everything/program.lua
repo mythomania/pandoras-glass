@@ -13,6 +13,7 @@
 --     find: creates an everything.looking for some roots. folder(path): the folder there
 --     given_place(key) -> the path of a folder of the program's own for files that are made for other programs, which is there then, or nil
 --     open_inside: everything.opener's, and room(path): how many bytes can still be written there, or nil; both for everything.files_here
+--     packing: files.packing's, for "Compress…"; nil: no archives are made here
 --     anywhere: for calling up the search window while another program has the keyboard. keys(): keys.keys' Keys, or nil where the system has none. hint: what to tell a person who has to set the key
 --       themselves, with the command for it. nil: that can't be done here
 --     sources: what the search window searches besides the actions, the recently opened things and the files (everything.sources); nil: nothing
@@ -43,6 +44,7 @@ local deleting = require("everything.deleting")
 local disk = require("everything.disk")
 local doing = require("everything.doing")
 local files_here = require("everything.files_here")
+local packings = require("files.packing")
 local elements = require("ui.elements")
 local finders = require("everything.finder")
 local folders = require("folders.folder")
@@ -171,6 +173,7 @@ local M = {}
 --:   given_place = Function({ String }, { Optional(String) }),
 --:   open_inside = Function({ opener.Inside, results.Told(folders.Folder) }, { results.Running }),
 --:   room = Function({ String }, { Optional(Number) }),
+--:   packing = Optional(packings.Packing),
 --:   list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   file_system_of = Function({ String }, { Optional(Number) }),
@@ -500,7 +503,7 @@ function M.new(o)
 		return path:sub(1, #from + 1) == from .. "/" and to .. path:sub(#from + 1) or nil
 	end
 	--: is_function(after, { String, String, String }, { Optional(String) })
-	local here = files_here({ copy = o.copy, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms })
+	local here = files_here({ copy = o.copy, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
 	-- Files for other programs with what things in an archive are, which have no path (docs/archives.md): each is unpacked once for the version of the archive that it's in.
 	local function files_of(things, told)
 		--: is(things, List(Thing)); is(told, Function({ Optional(List(String)) }, {}))
@@ -751,8 +754,11 @@ function M.new(o)
 	local places = require("everything.folder_steps").places({ list = function(at, before, told) o.list(at, before, told) end, clock = o.clock, follow = o.follow, at_of = function(path) return disk.at_of(reach, path) end, seen = function(id, path) return o.look.seen(id, o.shown(path)) end })
 	-- into: the presentation that shows it, instead of a window of its own (Own.again_here)
 	-- onto: the window it was dropped on. The end of a drag gives no window the keyboard: one that shows it already only comes forward, and nothing happens if that is `onto` itself.
+	-- wanted.apart: with `into`: only what is shown as a place (Own.is_place) is shown there. Anything else opens as without `before`, `is_again` and `into`: a window that shows it already comes forward;
+	--   otherwise it's shown in apart.into, or in a window of its own, and apart.opened(its window) is called. apart.saved is filled in here.
 	local function open_at(at, name, before, told, as, spot, is_again, into, onto, wanted)
 		--: is(wanted, Optional(thing_windows.Wanted))
+		local apart = wanted and wanted.apart
 		--: is(onto, Optional(Own))
 		--: is(into, Optional(presentations.Presentation))
 		--: is(is_again, Optional(Boolean))
@@ -768,7 +774,7 @@ function M.new(o)
 		local path = disk.path_of(at)
 		local through = asked_path ~= path and asked_path or nil
 		for _, one in ipairs(all) do
-			if path and not is_again and not before and one.as == as and not one.against and disk.path_of(one.thing.at) == path then
+			if path and (apart and not one.is_place() or not is_again and not before) and one.as == as and not one.against and disk.path_of(one.thing.at) == path then
 				one.through = through
 				if onto then
 					if one ~= onto then one.come_forward() end
@@ -790,18 +796,21 @@ function M.new(o)
 			end
 			return told(nil, "")
 		end
-		-- Restore its state from the last run if it couldn't be opened at the start, or from when its window was closed.
-		local was, is_put_away = before, false --: is(was, Optional(Json)); is(is_put_away, Boolean)
-		if was == nil then
+		-- Its state from the last run if it couldn't be opened at the start, or from when its window was closed, and whether it's the latter.
+		local function kept_state()
 			for _, one in ipairs(not_shown) do
 				local there = attempt(function() return values.text(values.fields(one).at) end)
-				if path and there and values.fields(one).as == as and values.fields(one).against == nil and disk.path_of(there) == path then was = one break end
+				if path and there and values.fields(one).as == as and values.fields(one).against == nil and disk.path_of(there) == path then return one, false end
 			end
-			if was == nil and not as then
-				was = done_in.before(key_of(at))
-				is_put_away = was ~= nil
-			end
+			if as then return nil, false end
+			local put_away = done_in.before(key_of(at))
+			return put_away, put_away ~= nil
 		end
+		--: is_function(kept_state, {}, { Optional(Json), Boolean })
+		local was, is_put_away = before, false --: is(was, Optional(Json)); is(is_put_away, Boolean)
+		if was == nil then was, is_put_away = kept_state() end
+		local own_was, own_put_away = nil, false --: is(own_was, Optional(Json)); is(own_put_away, Boolean)
+		if apart then own_was, own_put_away = kept_state() end
 		opening = opening + 1
 		local loaded = loading(name)
 		local function finish(own, why)
@@ -809,17 +818,22 @@ function M.new(o)
 			opening = opening - 1
 			loaded()
 			if own then
-				local from = before and values.fields(before).steps
-				if before then own.visits = visits.new(values.fields(before).visits) end
+				local is_apart = apart ~= nil and not own.is_place()
+				local given, had = before, was
+				if is_apart then given, had, is_put_away = nil, own_was, own_put_away end
+				local from = given and values.fields(given).steps
+				if given then own.visits = visits.new(values.fields(given).visits) end
 				if from ~= nil then own.hand(places.read(from)) end
-				if through then own.through = through elseif was then own.through = through_of(was) end
+				if through then own.through = through elseif had then own.through = through_of(had) end
 				if is_put_away then done_in.took(key_of(at)) end
-				if not before and not as then closed.returned(at) end
+				if not given and not as then closed.returned(at) end
 				all[#all + 1] = own
 				opened_count = opened_count + 1
-				for i, one in ipairs(not_shown) do if one == was then table.remove(not_shown, i) break end end
+				for i, one in ipairs(not_shown) do if one == had then table.remove(not_shown, i) break end end
 				save()
 				remember(own.thing.at, own.folder() ~= nil)
+				local opened = apart and apart.opened
+				if is_apart and opened then opened(own) end
 			else o.log(why) end
 			told(own, why)
 		end
@@ -827,7 +841,9 @@ function M.new(o)
 		find_thing(at, name, function(one, why)
 			local now = program
 			if not one or not now then return finish(nil, why) end
-			thing_windows.open(now, one, was, finish, as, spot, nil, into, wanted)
+			local asked = wanted --: is(asked, Optional(thing_windows.Wanted))
+			if wanted and apart then asked = { view = wanted.view, views = wanted.views, apart = { saved = own_was, into = apart.into, opened = nil } } end
+			thing_windows.open(now, one, was, finish, as, spot, nil, into, asked)
 		end)
 	end
 	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean), Optional(presentations.Presentation), Optional(Own), Optional(thing_windows.Wanted) }, {})
@@ -839,18 +855,23 @@ function M.new(o)
 			for _, one in ipairs(all) do if one.id == id then return one end end
 			return nil
 		end, takes = function(given) return take_as(given) end, take = function(given, onto) take_tabs(given, onto) end,
-		quietly = function(own) is_passing[own.id] = true end, changed = save, now_ms = o.now_ms, opens_in = function(one)
+		quietly = function(own) is_passing[own.id] = true end, changed = save, now_ms = o.now_ms, opens_in = function(one, as_place)
 			local now = o.settings.now().tabs
-			return thing.part(o.types, one, KIND) and now.open_folder_in.value or now.open_file_in.value
+			return (as_place or thing.part(o.types, one, KIND)) and now.open_folder_in.value or now.open_file_in.value
 		end })
 	tab_state, end_tabs = tab_groups.state, tab_groups.ending
 	local travel = travels.new({ reach = reach, types = o.types, open = function(at, name, state, into, told, from, wanted)
 		-- It takes the place among the tabs that the one before it has.
 		local slot = tab_groups.hold(from)
+		local apart, asked = wanted and wanted.apart, wanted --: is(asked, Optional(thing_windows.Wanted))
+		if wanted and apart then
+			local beside = apart.into
+			asked = { view = wanted.view, views = wanted.views, apart = { saved = nil, into = beside, opened = function(new) if beside then tab_groups.join(new, from, nil) end end } }
+		end
 		open_at(at, name, state, function(new, why)
-			if new then tab_groups.take(slot, new) end
+			if new and not (apart and not new.is_place()) then tab_groups.take(slot, new) end
 			told(new, why)
-		end, nil, nil, true, into, nil, wanted)
+		end, nil, nil, true, into, nil, asked)
 	end, before = function(at) return done_in.before(key_of(at)) end, took = function(at) done_in.took(key_of(at)) end, quietly = function(own, is_quiet) is_passing[own.id] = is_quiet or nil end, steps_of = places.read, is_alone = function(own) return tab_groups.tabbing.list(own) == nil end })
 
 	-- Opens a closed window again, as it was.
@@ -1596,18 +1617,40 @@ function M.new(o)
 		-- among: the stepping through what was listed, for what was picked there; nil: a path was typed, and that names a folder.
 		local function open_found(at, name, among)
 			--: is(among, Optional(stepping.Stepping))
-			-- "Go to location": the window goes to the folder. A file opens a window of its own.
 			local path = disk.path_of(at)
-			if selects and from and path and o.kind(path) == "dir" then
+			-- A folder is a place itself.
+			local steps = (not path or o.kind(path) ~= "dir") and (among or path and places.named(path)) or nil
+			-- "Go to location": the window goes to the folder, or to what is shown as one. Any other file opens a window of its own.
+			if selects and from and path then
 				find_thing(at, name, function(one, trouble)
 					if not one then return from.say(trouble) end
-					if not travel.into(one, from) then open_at(at, name, nil, function(_, why) if why ~= "" then from.say(why) end end) end
+					if travel.into(one, from, false, steps) then return end
+					open_at(at, name, nil, function(new, why)
+						if new and steps then new.hand(steps) end
+						if why ~= "" then from.say(why) end
+					end)
 				end)
 				return
 			end
-			-- A folder is a place itself.
-			local steps = (not path or o.kind(path) ~= "dir") and (among or path and places.named(path)) or nil
 			if wants == "tab" and from then return tab_groups.open_at(at, name, from, steps) end
+			-- What the search finds opens from the window that asked as from a folder: a place goes on there, if the settings say so. One that has a window is gone to instead.
+			local is_shown = false
+			for _, one in ipairs(all) do is_shown = is_shown or path ~= nil and not one.as and not one.against and disk.path_of(one.thing.at) == path end
+			if from and not list and not is_shown then
+				local asked = from
+				find_thing(at, name, function(one, trouble)
+					if not one then return asked.say(trouble) end
+					local where = tab_groups.tabbing.opens_in(one, false)
+					local goes = where == "same_tab" or tab_groups.tabbing.opens_in(one, true) == "same_tab"
+					if goes and travel.into(one, asked, where == "same_tab", steps, nil, where == "new_tab") then return end
+					if where == "new_tab" then return tab_groups.open_at(at, name, asked, steps) end
+					open_at(at, name, nil, function(new, why)
+						if new and steps then new.hand(steps) end
+						if why ~= "" then asked.say(why) end
+					end)
+				end)
+				return
+			end
 			open_at(at, name, nil, function(new, trouble)
 				if new and steps then new.hand(steps) end
 				if trouble ~= "" and from then from.say(trouble) end
@@ -1655,7 +1698,7 @@ function M.new(o)
 					local general = {} --: is(general, List(palettes.Item))
 					for _, one in ipairs(general_actions()) do
 						local person = o.shipped.people[one.id]
-						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.is_destructive, is_last = person.is_last, label = (one.label or person.label) .. (one.of and " “" .. one.of .. "”" or ""), words = person.words, note = person.about or "", hint = bindings.shown(bound, one.id), run = one.run } end
+						if person then general[#general + 1] = { key = "do " .. one.id, is_destructive = person.shows_danger, is_last = person.is_last, label = (one.label or person.label) .. (one.of and " “" .. one.of .. "”" or ""), words = person.words, note = person.about or "", hint = bindings.shown(bound, one.id), run = one.run } end
 					end
 					all = general
 				end
@@ -1735,7 +1778,7 @@ function M.new(o)
 				local function offer(id, run)
 					--: is(id, String); is(run, Function({}, {}))
 					local person = o.shipped.people[id]
-					if person and (typed ~= "" or not from) and finders.begins(person.label .. " " .. (person.words or ""), typed) then out[#out + 1] = { item = { is_first = typed == "" or nil, is_destructive = person.is_destructive, key = "do " .. id, label = person.label, words = person.words, note = "", run = run }, fit = nil } end
+					if person and (typed ~= "" or not from) and finders.begins(person.label .. " " .. (person.words or ""), typed) then out[#out + 1] = { item = { is_first = typed == "" or nil, is_destructive = person.shows_danger, key = "do " .. id, label = person.label, words = person.words, note = "", run = run }, fit = nil } end
 				end
 				--: is_function(offer, { String, Function({}, {}) }, {})
 				if o.anywhere then offer(has_key and "no_key_anywhere" or "key_anywhere", function() set_key(not has_key) end) end
@@ -1903,7 +1946,7 @@ function M.new(o)
 		for _, one in ipairs(o.copies.actions_of(all_of_them, tell)) do out[#out + 1] = one end
 		for _, one in ipairs(o.shelf.actions_of(all_of_them, tell, whole)) do out[#out + 1] = one end
 		return out
-	end, unpack = work.unpack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
+	end, unpack = work.unpack, pack = work.pack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
 
 	local change_files = { copy = function(one, folder, told)
 		local function done(change, why) told(change, why) end
@@ -2102,7 +2145,7 @@ function M.new(o)
 					if trouble ~= "" and front then front.say(trouble) end
 				end)
 			end } or nil
-		end, cut = pasted.cut, move = pasted.move, unpack = pasted.unpack, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
+		end, cut = pasted.cut, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.formats or nil, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
 			local path = disk.path_of(at)
 			return path and o.origin_of and o.origin_of(path) or nil
 		end, open_link = o.open_link, follow_link = function(from, address, say)

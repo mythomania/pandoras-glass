@@ -390,6 +390,13 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **The strip is always there** while a window has more than one tab, also without the pointer over it; the other controls still come with the pointer. Taken: that, as otherwise nothing says that there are tabs.
 - **In a window with several tabs no tab sets the size or shape:** a picture is shown inside the window as it is, and zooming it scrolls instead of resizing the window. With one tab left, the window follows that again from its next zoom or resize.
 - **A plain open of a file** gets a window of its own (`open_file_in`, `new_window` by default); the same tab is for going into places, folders and what is gone through like one (`open_folder_in`, `same_tab`). The user: "wtf, it was about opening folders no??? who made it about everything", "its about folders and folder-like things bc what if you wanted to open something 7 levels deep". For a day the default for files was the same tab, by a wrong reading. On a new tab by mouse the user: "???? new tab should be ctrl+click no?", "possibly both yes. whatever's intuitive right?". Taken: Ctrl+double click and middle click for a new tab, Shift+double click for a new window, as Ctrl+click and Shift+click choose. In the squares view the two double clicks with a modifier aren't bound yet.
+- **What counts as a place** is what is shown as one, not a list of file endings: a folder, a link to a folder, and a file whose view is its contents. The user on files that are both: ".kra are both images and folders no? not sure how to open as image vs poen as folder". Taken: a plain open shows such a file as itself, in a window of its own; shown as an archive ("Show as archive" in its window, "Open as…" from a folder) it's a place from then on. No gesture of its own. Open:
+  - **`.jar` and `.apk` open as their contents** today, as no other Way shows them, so a plain open goes into them like into a ZIP. The "Open as…" default per kind decides this once it's there.
+  - **A window that was left showing a file as an archive** opens that way again (its state is kept), and then a plain open goes into it in the same tab. Whether that should stick is the user's "should depend on what users are actually doing", and nothing measures it yet.
+  - **What the search finds, asked from a folder's window,** goes on in that window if it's a place and has no window yet. Before, it always got a window of its own. Is that wanted, or is the search for jumping elsewhere?
+  - **With `open_folder_in` other than `same_tab`,** an archive opens where `open_file_in` says, as it isn't known to be a place before it's opened.
+  - **In a web page** (another device) a folder still opens a window of its own: the page has no Back yet (`travel = nil` in `in_page/program.lua`).
+  - **The trash and a list of disks** have no view of their own in the app; as plain folders they go in the same tab.
 - **With `open_file_in = "same_tab"`, a file in a folder's place keeps the folder's window size:** an image is shown inside it. Taking the image's shape and returning to the folder's size and place on Back comes with "Next item".
 - **What is dropped on a window that doesn't take it as a file to put somewhere only opens.** Taken: if a window shows it already, that window comes forward as the desktop allows and gets no keyboard focus from the app; dropped on its own window, nothing happens. Going to a window from the search still focuses it, and the pointer stays where it is.
 - **A tab that isn't shown** still follows changes of its file or folder. Decoding, drawing and timers stop.
@@ -521,3 +528,23 @@ Taken without asking; each is one line to change.
 - **The setting is `button_content`** (`icon`, `label`, `icon_and_label`) in `appearance`. The player's bar always shows signs, as its labels change with what plays.
 - **The search window (Ctrl+K) shows no signs yet:** its first cell takes pictures, not drawn shapes. The marking menu has them.
 - **In the page** the signs are pictures made from the same shapes in the colors of the settings, as its other signs already were, not shapes in the text's own color.
+
+## Several selected, and "Compress…"
+Taken by the agent that built them, not settled by the user.
+
+- **Two to four previews** are laid out in a grid that fits the pane (two beside each other, four as two by two), not always in one row.
+- **"Read all" in the side preview** reads the selected files that weren't read, not the whole folder.
+- **Texts of a column** are only said when all selected share one; numbers and dates as "from – to".
+- **In the squares layout and in search results** the side preview only says how many are selected. Open: the grid and the sums there too.
+- **Formats of "Compress…":** ZIP, tar.gz, and tar.zst through the system's libarchive. 7z isn't offered, as the app can't write it. tar.xz and tar.bz2 would come with the same libarchive; left out, as nobody asked.
+- **tar.zst is only offered where libarchive can be loaded,** which is asked once, when the formats are first listed. No tar.zst has been written in a trial: the trial box (NixOS, no `LD_LIBRARY_PATH`) can't load libarchive, so there the format isn't in the list; the tar stream is the one that tar.gz writes, and the packer is the one `files/formats/packed.lua` already used.
+- **The proposed name:** one item gives its name without the ending ("clip.mp4" gives "clip.zip"), several give the name of their folder. Open: the ending kept ("clip.mp4.zip").
+- **Two questions,** the format and then the name. Open: one question with both.
+- **Everything is packed with "deflate",** also films and pictures that don't get smaller. Taken: simple; about 8 MB a second here.
+- **Owners and exact modes aren't kept,** only whether a file is a program; links are stored as links; special files are left out and counted in what is said afterwards.
+- **Where the archive goes** when the selection is from several folders (search results): beside the first. Two items of the same name stop it with a message.
+
+## What is drawn as dangerous (December 27, 2026)
+The user: "also idk why 'move to trash' isnt marked as destructive", and "clearly for normal people its basically delete right?". The coordinator decided: "Move to trash" is drawn in the danger color and still doesn't ask. In `shipped.people`, `shows_danger` is the color and `question` is the asking, apart from each other.
+- **Also drawn so, taken by the agent that built it:** "Delete item" of the clipboard history (it reads as deleting, though Undo brings the item back), "Uninstall…" of a font (its file goes to the trash), and "End" of a running program (it can't be undone, and the program may lose what it had).
+- **Not drawn so:** Cut; deleting items, rows or matches inside a document (an edit with Undo, and nothing is written before Save); "Remove from shelf" and "Clear shelf" (the items stay in the clipboard history); the "Disconnect" actions and "Forget this connection" of sound (connecting again brings all of it back); "Stop" of a run in its own window (closing the window does the same); Close and Quit (unsaved changes are kept).

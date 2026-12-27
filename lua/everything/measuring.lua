@@ -279,7 +279,10 @@ function M.supply(supply, measured, written)
 		if not bytes then return "" end
 		local text = written and written("contained_bytes", bytes) or tostring(bytes)
 		return use and use.unknown > 0 and "≥ " .. text or text
-	end, want = supply.want, there = supply.there, reading = supply.reading } --: is(own, arranging.Supply)
+	end, want = supply.want, there = supply.there, reading = supply.reading, is_read = supply.is_read, is_least = function(key, part)
+		local use = is_measured(part) and measured.use(key) or nil
+		return use ~= nil and use.unknown > 0
+	end } --: is(own, arranging.Supply)
 	return own
 end
 --: is_function(M.supply, { arranging.Supply, Measured, Optional(arranging.Written) }, { arranging.Supply })
