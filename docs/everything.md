@@ -223,6 +223,7 @@ The user went through docs/questions.md. Their words, by entry:
 - And on drawing such cursors: "for cursors we'd possibly want to be able to draw them as separate windows so not clipped by windows right? so might need clickthrough and/or window resize + move depending on observed latency".
 - An idea: "hmm the mouse could carry its own inventory- ahem i mean marking menu. its trigger condition would probably need to be slightly different vs standard ones to avoid conflict and idk what could use it. temp clipboard?"
 - Its reference: "warframe gear wheel/emote wheel...".
+- On the pointer's own menu and the gear wheel: "well the gear wheel is a slightly different concept". On the old settings files: "migrate them for me and remove the back compat?". On one opacity line per surface: "cascade? hierarchy? general settings should maybe still exist"; "plus points if the entire settings file is statically typed in our app". On the page: "also hopefully we mostly omit e.g. virtualization on browser if it makes sense, like play to the browsers' strengths".
 
 ## Status, December 27, 2026
 
