@@ -35,7 +35,7 @@ local BLURRED = 4
 local function of_lens(lens)
 	--: is(lens, lenses.Kind)
 	local amount = lens.amount
-	local kind = { id = lens.id, label = lens.label, methods = nil, values = { { name = "amount", least = amount.least, most = amount.most, first = amount.first, is_whole = false, about = lens.label .. ": how strong it is." } },
+	local kind = { id = lens.id, label = lens.label, methods = nil, values = { { name = "amount", least = amount.least, most = amount.most, first = amount.first, is_whole = false, about = lens.label .. ": strength." } },
 		reach = function(_) return math.huge end, lens = lens, draw = nil, css = nil } --: is(kind, Kind)
 	return kind
 end
@@ -108,7 +108,7 @@ local function type_of_all()
 			if before and old and old.is == "number" then
 				-- Several kinds have a value of this name.
 				before.type = { is = "number", is_whole = one.is_whole, least = math.min(old.least or one.least, one.least), most = math.max(old.most or one.most, one.most) }
-				before.about = "Strength of noise and lenses. Not set: the usual one of the effect."
+				before.about = "Strength of noise and lenses. Default: the effect's own."
 			else
 				values[#values + 1] = { name = one.name, type = { is = "number", is_whole = one.is_whole, least = one.least, most = one.most }, is_required = false, about = one.about }
 				by_name[one.name] = #values
@@ -116,7 +116,7 @@ local function type_of_all()
 		end
 	end
 	local fields = { { name = "kind", type = { is = "text", choices = ids }, is_required = false, about = "Type of effect." },
-		{ name = "method", type = { is = "text", choices = methods }, is_required = false, about = "Blur: how it's calculated. gaussian: smooth. dual: faster for a large radius." } } --: is(fields, List(types.Field))
+		{ name = "method", type = { is = "text", choices = methods }, is_required = false, about = "Blur algorithm. gaussian: smooth. dual: faster for a large radius." } } --: is(fields, List(types.Field))
 	for _, one in ipairs(values) do fields[#fields + 1] = one end
 	return { is = "record", fields = fields }
 end

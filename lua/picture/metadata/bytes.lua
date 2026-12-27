@@ -19,7 +19,7 @@ local M = {}
 --: Patch = { at = Number, bytes = String }
 --: Inflate = Function({ String, Number }, { String })
 
-local CUT_OFF = "the data ends too early"
+local CUT_OFF = "the data is truncated"
 
 function M.number(s, at, size, is_little)
 	--: is(s, String); is(at, Number); is(size, Number); is(is_little, Boolean)

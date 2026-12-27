@@ -249,7 +249,7 @@ local function on_speaker(self, name)
 	self.is_on_dummy = name == DUMMY
 	if not self.is_on_dummy then return end
 	self.since = self.since or self.output.opts.now_ms()
-	self.problem = "there's no speaker"
+	self.problem = "there's no audio output device"
 end
 
 -- Has the server show how long a sound would take, by one that nobody hears.
@@ -411,7 +411,7 @@ local function step(output)
 			if not playing.since and (playing.refused or now >= playing.waits_until) then playing.since = now end
 			-- PipeWire doesn't as long as nothing decides which speaker it goes to, which is WirePlumber's part.
 			if conn and not playing.stream and playing.started_on == conn and not playing.refused and now >= playing.waits_until then
-				playing.problem, output.is_stuck = "the sound server hasn't begun with it yet", true
+				playing.problem, output.is_stuck = "the sound server hasn't started playback", true
 			end
 			local count = playing.sound.count
 			if count and position(playing) >= count then finish(playing) end

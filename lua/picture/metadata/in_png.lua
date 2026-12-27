@@ -30,7 +30,7 @@ function M.chunks(s, at, failed)
 		local size = at + 11 <= #s and number(s, at, 4, false) or 0
 		local kind = s:sub(at + 4, at + 7)
 		if at + 11 + size > #s then
-			local why = "the file ends inside of a part (" .. bytes.text(kind) .. ")"
+			local why = "the file is truncated in a chunk (" .. bytes.text(kind) .. ")"
 			if not failed then error(why, 0) end
 			failed(why)
 			break
