@@ -265,7 +265,7 @@ local M = {}
 --:   edited = Function({ Own, String, String, edits.Edit, fields.Field }, {}),
 --:   texts = Function({ String }, { Map(String, fields.Saved) }),
 --:   adopt = Function({ String, String, fields.Saved }, {}),
---:   buttons = { signs = Map(String, List(List(Number))), most = Number, changes = List(String), offers = List(String), groups = List(offered.Group), keeps_more = Optional(Boolean) },
+--:   buttons = { most = Number, changes = List(String), offers = List(String), groups = List(offered.Group), keeps_more = Optional(Boolean) },
 --:   first_slots = Map(String, List(String)),
 --:   layout = arounds.Layout,
 --:   look = Look,
@@ -1418,6 +1418,14 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return what and label .. " " .. what or label
 	end
 	--: is_function(label_of, { String }, { String })
+	-- The sign that an action is known by. One that the view words itself has none: the sign belongs to the usual label.
+	local function sign_of(id)
+		--: is(id, String)
+		local person, own_label = people[id], view and view.label
+		if own_label and own_label(id) then return nil end
+		return person and person.sign
+	end
+	--: is_function(sign_of, { String }, { Optional(String) })
 
 	-- Which habits these belong to: those of what shows them, and those of all.
 	local function contexts_of(what)
@@ -1599,11 +1607,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local actions, order = actions_for(what)
 		local contexts, items = contexts_of(what), {} --: is(items, Map(Number, markings.Item))
 		local arranged = in_slots(what, order)
-		for slot, one in pairs(arranged) do if actions[one] then items[slot] = { id = one, label = label_of(one), hint = key_of(one), is_destructive = is_destructive(one) } end end
+		for slot, one in pairs(arranged) do if actions[one] then items[slot] = { id = one, label = label_of(one), sign = sign_of(one), hint = key_of(one), is_destructive = is_destructive(one) } end end
 		local others = {} --: is(others, List(markings.Item))
 		local is_in_slot = {} --: is(is_in_slot, Set(String))
 		for _, one in pairs(items) do is_in_slot[one.id] = true end
-		for _, one in ipairs(order) do if not is_in_slot[one] then others[#others + 1] = { id = one, label = label_of(one), hint = key_of(one), is_destructive = is_destructive(one) } end end
+		for _, one in ipairs(order) do if not is_in_slot[one] then others[#others + 1] = { id = one, label = label_of(one), sign = sign_of(one), hint = key_of(one), is_destructive = is_destructive(one) } end end
 		local w, h = window.size()
 		local x, y = event.x or w / 2, event.y or h / 2
 		window.open_menu(x, y, event.is_held, items, others, function(how, chosen_id, slot)
@@ -1787,7 +1795,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(out, List(presentations.Control))
 		local function button(id, is_on)
 			--: is(id, String); is(is_on, Optional(Boolean))
-			return { id = id, label = label_of(id), about = people[id] and people[id].about, hint = key_of(id), is_on = is_on, is_destructive = is_destructive(id) }
+			return { id = id, label = label_of(id), sign = sign_of(id), about = people[id] and people[id].about, hint = key_of(id), is_on = is_on, is_destructive = is_destructive(id) }
 		end
 		--: is_function(button, { String, Optional(Boolean) }, { rows.Button })
 		local function press_one(id)
@@ -1804,11 +1812,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			add("tools", "Tools", true, function()
 				local all = {} --: is(all, List(rows.Button))
 				for _, tool in ipairs(now_view.tools or {}) do
-					if people[tool.id] then
-						local new = button(tool.id, tool == editing)
-						new.sign = program.buttons.signs[tool.id]
-						all[#all + 1] = new
-					end
+					if people[tool.id] then all[#all + 1] = button(tool.id, tool == editing) end
 				end
 				all[#all + 1] = button("apply", nil)
 				return all
@@ -1851,9 +1855,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local everything = { id = "more", label = people.all_actions and people.all_actions.label or "", is_brief = true, says = function() return nil end, is_kept = function() return false end, groups = function()
 			local ids = {} --: is(ids, List(String))
 			for i, one in ipairs(offered_now()) do ids[i] = one.id end
-			return offered.groups(ids, program.buttons.groups, function(id) return { id = id, label = label_of(id), note = key_of(id), is_on = false, is_destructive = is_destructive(id) } end)
+			return offered.groups(ids, program.buttons.groups, function(id) return { id = id, label = label_of(id), sign = sign_of(id), note = key_of(id), is_on = false, is_destructive = is_destructive(id) } end)
 		end, pick = press_one } --: is(everything, choosers.Chooser)
-		out[#out + 1] = { id = "more", label = everything.label, lines = {}, is_kept = false, chooser = everything }
+		out[#out + 1] = { id = "more", label = everything.label, sign = sign_of("all_actions"), lines = {}, is_kept = false, chooser = everything }
 	end
 	--: is_function(add_buttons, { List(presentations.Control) }, {})
 
@@ -1933,7 +1937,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 		end
 		for _, one in ipairs(choosers_now()) do
-			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = one.is_kept(), chooser = one }
+			out[#out + 1] = { id = one.id, label = one.label, sign = sign_of(one.id), lines = {}, is_kept = one.is_kept(), chooser = one }
 		end
 		for _, one in ipairs(view and view.toolbars and view.toolbars() or {}) do
 			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = false, toolbar = one, run = function(id) run(id, { mine }, { via = "control", at = nil }, nil) end }
@@ -2001,6 +2005,23 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end)
 	end
 
+	-- What the search window lists for this window: all that can be done now.
+	local function palette_items()
+		local all, scores, out = offered_now(), {}, {} --: is(scores, Map(String, Number)); is(out, List(palettes.Item))
+		-- What is done often comes first, and else the order stays.
+		for i, one in ipairs(all) do scores[one.id] = program.usage.score((contexts_of(one.what)), one.id) - i * 1e-6 end
+		table.sort(all, function(a, b) return (scores[a.id] or 0) > (scores[b.id] or 0) end)
+		for _, each in ipairs(all) do
+			local id, what = each.id, each.what
+			if id == "find" then continue end
+			local one = what[1]
+			out[#out + 1] = { key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), words = people[id] and people[id].words, note = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", hint = key_of(id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
+		end
+		local places = view and view.places
+		for _, one in ipairs(places and places() or {}) do out[#out + 1] = { key = "go " .. one.key, label = one.label, words = one.words, note = one.note, run = one.go } end
+		return out
+	end
+	--: is_function(palette_items, {}, { List(palettes.Item) })
 	local function begin_editing(new)
 		--: is(new, way.View)
 		local tools = tools_here() or {}
@@ -2032,22 +2053,6 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		again("undone", undone)
 		local remembered = {} --: is(remembered, Map(String, Json))
 		for _, name in ipairs(program.windows.REMEMBERED) do remembered[name] = own_fields[name] end
-		local function items()
-			local all, scores, out = offered_now(), {}, {} --: is(scores, Map(String, Number)); is(out, List(palettes.Item))
-			-- What is done often comes first, and else the order stays.
-			for i, one in ipairs(all) do scores[one.id] = program.usage.score((contexts_of(one.what)), one.id) - i * 1e-6 end
-			table.sort(all, function(a, b) return (scores[a.id] or 0) > (scores[b.id] or 0) end)
-			for _, each in ipairs(all) do
-				local id, what = each.id, each.what
-				if id == "find" then continue end
-				local one = what[1]
-				out[#out + 1] = { key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), words = people[id] and people[id].words, note = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", hint = key_of(id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
-			end
-			local places = view and view.places
-			for _, one in ipairs(places and places() or {}) do out[#out + 1] = { key = "go " .. one.key, label = one.label, words = one.words, note = one.note, run = one.go } end
-			return out
-		end
-		--: is_function(items, {}, { List(palettes.Item) })
 		count = count + 1
 		local stop_following = nil --: is(stop_following, Optional(Function({}, {})))
 		-- What is there under its name can be another one by now.
@@ -2139,7 +2144,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end, say = say, say_until = function(text)
 			say(text)
 			return function() if said == text then say("") end end
-		end, did = did, actions = items, visits = nil, steps = nil, hand = function(steps)
+		end, did = did, actions = palette_items, visits = nil, steps = nil, hand = function(steps)
 			if own then own.steps = steps end
 			noted:wrote("name")
 			program.save()
@@ -2207,7 +2212,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			dropping = text
 			noted:wrote("dropping")
 		end
-		local options = { spot = spot, person = person_here, title = title_of(mine.name), kept = kept, view = new, first = first_size, page = function() return program.layout(new.page(), items) end, seen = seen_now, controls = controls, press = press,
+		local options = { spot = spot, person = person_here, title = title_of(mine.name), kept = kept, view = new, first = first_size, page = function() return program.layout(new.page(), palette_items) end, seen = seen_now, controls = controls, press = press,
 			remembered = remembered, remember = function(name, one)
 				remembered[name] = one
 				program.save()
@@ -2636,7 +2641,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					hear(results.done(true))
 				end)
 			end,
-			replace_parts = part.can.replace_in_pieces and part.value.is_size_needed_first ~= true and replace_parts or nil, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, label = function(id)
+			replace_parts = part.can.replace_in_pieces and part.value.is_size_needed_first ~= true and replace_parts or nil, note = function() if own then program.kept_at_once(own) end end, key = function(id) return bindings.shown(program.bindings, id) end, sign = function(id)
+				local one = people[id]
+				return one and one.sign
+			end, label = function(id)
 				local one = people[id]
 				return one and one.label or id
 			end, at = function() return mine.at end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.add(name, bytes, (thing.place_of(mine.at)), own, said) end,

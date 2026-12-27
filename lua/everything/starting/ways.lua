@@ -216,7 +216,13 @@ return function(o)
 		require("everything.ways.row")({ id = "program", shows = "running.program_rows.Row", kind = require("everything.list_kinds").programs, gone = "no longer running", data = data_way, leaves_out = { "title" }, parent = { property = "parent_key", label = "Started by", opens = "Open the program that started it" } }),
 		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "services", shows = "schedules.service_rows.Listing", row = "schedules.service_rows.Row", kind = require("everything.list_kinds").services, labels = shipped.list_labels.services or {} }),
 		require("everything.ways.row")({ id = "service", shows = "schedules.service_rows.Row", kind = require("everything.list_kinds").services, gone = "no longer exists", data = data_way, leaves_out = { "title" }, parent = nil }),
-		require("everything.ways.sound_connections")(require("everything.starting.sound_connections").said(sys)),
+		require("everything.ways.sound_connections")(require("everything.starting.sound_connections").said(sys), nil),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "sounds", shows = "everything.sound_rows.Listing", row = "everything.sound_rows.Row", kind = require("everything.list_kinds").sounds, labels = shipped.list_labels.sounds or {} }),
+		-- A row of that list, opened: the view with the row's thing chosen.
+		require("everything.ways.sound_connections")(require("everything.starting.sound_connections").said(sys), { id = "sound_row", shows = "everything.sound_rows.Row", at = require("everything.starting.sound_connections").AT, thing_key = function(at)
+			local _, key = require("everything.thing").place_of(at)
+			return key and require("everything.listed_sounds").thing_key(key) or nil
+		end }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
