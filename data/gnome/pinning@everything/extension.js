@@ -88,7 +88,7 @@ class Placing {
 		Gio.DBus.session.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'GetConnectionUnixProcessID', new GLib.Variant('(s)', [invocation.get_sender()]), null, Gio.DBusCallFlags.NONE, -1, null, (bus, done) => {
 			try {
 				const [pid] = bus.call_finish(done).deepUnpack(), asked = JSON.parse(request);
-				answer({look: () => this.look(pid), put: () => this.put(pid, asked), focus: () => this.focus(pid, asked)}[asked.do]());
+				answer({look: () => this.look(pid), put: () => this.put(pid, asked), focus: () => this.focus(pid, asked), hide: () => this.hide(pid), show: () => this.show(pid, asked)}[asked.do]());
 			} catch (problem) {
 				answer({problem: String(problem)});
 			}
@@ -144,6 +144,22 @@ class Placing {
 
 	focus(pid, {id}) {
 		Main.activateWindow(this.own(pid, id));
+		return {};
+	}
+
+	// last: the one with the keyboard, else the frontmost.
+	hide(pid) {
+		const list = this.windows().filter(window => window.get_pid() === pid && !window.minimized), used = global.display.focus_window;
+		for (const window of list) window.minimize();
+		const last = used && list.includes(used) ? used : list.at(-1);
+		return {hidden: {ids: list.map(window => String(window.get_id())), last: last ? String(last.get_id()) : null}};
+	}
+
+	show(pid, {hidden}) {
+		const all = this.windows().filter(window => window.get_pid() === pid), of = id => all.find(window => String(window.get_id()) === id);
+		for (const id of hidden.ids) of(id)?.unminimize();
+		const last = hidden.last && of(hidden.last);
+		if (last && (last.is_on_all_workspaces() || last.get_workspace() === global.workspace_manager.get_active_workspace())) last.activate(global.get_current_time());
 		return {};
 	}
 }

@@ -4,6 +4,8 @@
 --     hyprland(again) -> wayland.hyprland, or nil. again: the compositor has been restarted
 --     other() -> another one, by wayland.placing, or nil
 --     stands() -> window.stands' Stands of the one that runs, or nil
+--     set_hidden(is_hidden, done): as window.stands' set_hidden, on every desktop that has a way: Hyprland, sway, KWin, and GNOME with the extension. done(false, why) where there is none; why: for a person,
+--       as the end of "Can't hide windows: "; nil: it's possible here and failed
 --     windows(told): told(the windows of all programs, as wayland.other_windows has them), or told(nil) where the desktop doesn't say them: only sway and Hyprland do
 local connections = require("linux.connections")
 local path = require("path")
@@ -25,7 +27,7 @@ local wire = require("wayland.wire")
 --: extends(connections.Connection, streams.Stream); extends(Files, kwin_desktop.Files)
 --: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
---: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.Stands) }) }
+--: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.Stands) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
 
 -- What is read of an answer at most.
 local MOST = 4 * 1024 * 1024
@@ -166,6 +168,12 @@ local function desktops(o)
 	end, stands = function()
 		if signature and desktop then return desktop.stands end
 		return other_stands
+	end, set_hidden = function(so, done)
+		local set = signature and desktop and desktop.stands.set_hidden or other and other.set_hidden
+		if not set then return done(false, "not supported on this desktop") end
+		-- GNOME itself has no way to bring a window back; the extension has.
+		local needs = other and other.name == "GNOME" and "needs the app's GNOME Shell extension" or nil
+		set(so, function(ok) done(ok, not ok and needs or nil) end)
 	end }
 end
 --: is_function(desktops, { Options }, { Desktops })

@@ -241,5 +241,5 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	return { list = ways, peaks_of = sound_peaks.of, spectrograms = { tiles = spectrogram_tiles, look = spectrogram_look }, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, stage = stage, peaks_of = sound_peaks.of, spectrograms = { tiles = spectrogram_tiles, look = spectrogram_look }, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end

@@ -10,6 +10,7 @@
 --       which plays beside whatever else does. Told.changed(is_seek): something about it is different; is_seek: its position jumped. Told.leave(): it's gone
 --     remote() -> the one that such controls are about: the one that was announced or began to play last; nil: none
 --     watch(heard): heard(is_seek) whenever remote() gives another one, or something about it changed
+--     pause_all() -> resume: pauses every announced one that plays. resume() plays those of them that are still there and don't play
 --   Holder: at: the address of what it plays. state(): where it is. stop(): also called when it's paused or over, and does nothing then
 --   Remote: at, name: the file's. state(): as a Holder's. length(): seconds, 0: unknown. about(): what the file says of itself, by lower-case names such as "title" and "artist"
 --     play(), pause(), go(seconds), set_volume(from 0 to 1), stop(). step(by) -> whether there was a file to go to, 1: the next, -1: the one before; nil: there are no others
@@ -52,6 +53,7 @@ local M = {}
 --:   announce = Function({ Remote }, { Told }),
 --:   remote = Function({}, { Optional(Remote) }),
 --:   watch = Function({ Function({ Boolean }, {}) }, {}),
+--:   pause_all = Function({}, { Function({}, {}) }),
 --: }
 
 function M.new()
@@ -106,7 +108,14 @@ function M.new()
 			if take_out(one) and was_last then tell(false) end
 		end } --: is(told, Told)
 		return told
-	end, remote = function() return remotes[#remotes] end, watch = function(heard) watchers[#watchers + 1] = heard end } --: is(own, Stage)
+	end, remote = function() return remotes[#remotes] end, watch = function(heard) watchers[#watchers + 1] = heard end, pause_all = function()
+		local paused = {} --: is(paused, List(Remote))
+		for _, one in ipairs(remotes) do if one.state().is_playing then paused[#paused + 1] = one end end
+		for _, one in ipairs(paused) do one.pause() end
+		return function()
+			for _, one in ipairs(paused) do if plays[one] ~= nil and not one.state().is_playing then one.play() end end
+		end
+	end } --: is(own, Stage)
 	return own
 end
 --: is_function(M.new, {}, { Stage })

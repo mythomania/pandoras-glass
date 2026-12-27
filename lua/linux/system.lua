@@ -24,6 +24,7 @@
 --     locale: the person's, such as "ja_JP.UTF-8", or on Windows "ja-JP"
 --     decode_png(data) -> a surface (draw.raster), or nil and why (draw.png)
 --     stands() -> window.stands' Stands, or nil where the desktop doesn't tell where windows are
+--     set_windows_hidden(is_hidden, done): linux.desktops' set_hidden
 --     problem_with_window(where) -> why no window can be there, by window.places, or nil
 --     open_window(opts, where) -> window.window, or nil and why; where: as window.window takes it, nil: an ordinary one; opts: { title,
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
@@ -523,6 +524,7 @@ return function(opts)
 		open_window = open_window,
 		problem_with_window = problem_with_window,
 		stands = desktops.stands,
+		set_windows_hidden = desktops.set_hidden,
 		windows = desktops.windows,
 		replace_file = file.replace_file,
 		open_store = open_store,
