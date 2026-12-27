@@ -94,12 +94,11 @@ function M.new(o)
 		return browser.URL.createObjectURL(blob_of(content))
 	end
 	--: is_function(address_of, { String }, { String })
-	-- Browsers see by the content which kind of picture it is; the computer only says itself that it's one of those that they know.
-	local function address_at(file)
-		--: is(file, File)
-		return contents.address_of(browser, side, file, "image/png")
+	local function address_at(file, look)
+		--: is(file, File); is(look, tiles_of.Look)
+		return contents.address_of(browser, side, file, look.media_type)
 	end
-	--: is_function(address_at, { File }, { String })
+	--: is_function(address_at, { File, tiles_of.Look }, { String })
 
 	-- What can't be reached now is tried again, until it's stopped.
 	local function patiently(call, told)
@@ -139,9 +138,9 @@ function M.new(o)
 	end
 	--: is_function(read_tile, { File, Tile, Function({ Optional(String), Optional(String) }, {}) }, { Stop })
 
-	local function whole(file, told)
-		--: is(file, File); is(told, ToldAddress)
-		local address, wait, left, is_over, timer = address_at(file), AGAIN_MS, TRIES, false, nil --: is(timer, Optional(browsers.Timer))
+	local function whole(file, look, told)
+		--: is(file, File); is(look, tiles_of.Look); is(told, ToldAddress)
+		local address, wait, left, is_over, timer = address_at(file, look), AGAIN_MS, TRIES, false, nil --: is(timer, Optional(browsers.Timer))
 		local go = function() end --: is(go, Function({}, {}))
 		go = function()
 			M.load(browser, address, function(image, why)
@@ -159,7 +158,7 @@ function M.new(o)
 			browser.clearTimeout(timer)
 		end
 	end
-	--: is_function(whole, { File, ToldAddress }, { Stop })
+	--: is_function(whole, { File, tiles_of.Look, ToldAddress }, { Stop })
 
 	return { small = small, open = function(file, told)
 		local stop = function() end --: is(stop, Stop)
@@ -168,14 +167,14 @@ function M.new(o)
 			if not look then return told(nil, why) end
 			local width, height, count, has_alpha = look.width, look.height, look.count, look.has_alpha
 			if look.is_small then
-				stop = whole(file, function(address, trouble)
+				stop = whole(file, look, function(address, trouble)
 					if not address then return told(nil, trouble) end
 					told({ width = width, height = height, count = count, has_alpha = has_alpha, address = address, tiles = nil, close = function() end }, nil)
 				end)
 				return
 			end
 			local last = steps.last(width, height)
-			local of = stepped.new({ room = room, at_once = AT_ONCE, source = { width = width, height = height, count = count, has_alpha = has_alpha, get = function(tile, done)
+			local of = stepped.new({ room = room, at_once = AT_ONCE, source = { width = width, height = height, count = count, has_alpha = has_alpha, finest = look.finest, get = function(tile, done)
 				-- The one that lists have, too.
 				if tile.step == last and tile.number == 0 then return small(file, done) end
 				return read_tile(file, tile, function(content, trouble)
@@ -194,7 +193,7 @@ function M.new(o)
 			--: is(look, Optional(tiles_of.Look))
 			if not look then return told(nil, why) end
 			local width, height = look.width, look.height
-			if look.is_small then return told({ address = address_at(file), width = width }, nil) end
+			if look.is_small then return told({ address = address_at(file, look), width = width }, nil) end
 			local last = steps.last(width, height)
 			local step = steps.enough(last, math.min(1, wide / width), 1)
 			while step < last and steps.size(width, step) * steps.size(height, step) > MOST_PIXELS do step = step + 1 end
