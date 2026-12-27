@@ -298,12 +298,20 @@ In look.json, for all, per type (`types.model`), or per file (`things`), like th
 | the limits above | as listed |
 | whether an animation plays at opening (step 3) | no |
 
-## In a web page: the browser draws the model (design, not built)
+## In a web page: the browser draws the model
 
 The first version drew every view on the computer and sent a picture for each turn. That went in as a taken default, and the user overturned it when
 they saw it: "bandwidth AND latency????????", then "consider downscaling textures + progressive streaming idk". They had settled long before that
 the page is a thin client that is "not fucking vnc". So in a page the browser draws the model, and turning it costs no round trip. What follows is the
-design; `lua/everything/drawing_models.lua` and `page/everything/opening_models.js` still do it the old way until it's built.
+design. **Built:** `lua/model/sent.lua` (the two runs of bytes and the description), `lua/everything/drawing_models.lua` (the computer's answers, by the
+file), `lua/in_page/opening_models.lua` (the page's side, WebGL 2, Lua compiled for the page) and `lua/model/shading.lua` (the shading text that the
+card's `solid.frag` and the browser's shader share). Seen in headless Chrome and Firefox with made-up models: a textured scene with a translucent
+part, and a torus of a million triangles (24 MB in six pieces). **Not built yet:** the still picture with "Load anyway" for a model that is too heavy
+(the limits are only named in questions.md); a hidden window letting go of its context; depth turned around with `EXT_clip_control` (the page uses
+WebGL's usual depth between a near and a far distance around the scene, and doesn't draw the nearest thousandth of the far distance, so surfaces that
+lie very close together can fight again when zoomed far in); textures over the total are asked for smaller, with a fixed total of 64 MiB.
+What a browser can't take as stored is left out and said: a stride above 255, indices that aren't one after the other, and indices that could have the
+value that restarts a strip.
 
 **What the device gets.** "What a device may see it may keep" is settled, so the model's data is sent. Three kinds of answer, all reads, addressed
 by the file and its hash so that a browser keeps them and nothing stays open on the computer:

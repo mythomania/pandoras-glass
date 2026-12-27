@@ -5,7 +5,6 @@ import { sheets } from "../sheets.js";
 import { FILES, given_files, given_of } from "../window/transfer.js";
 import { buffers, side } from "../web/asking.js";
 import { dragged, downloading } from "./downloading.js";
-import opening_models from "./opening_models.js";
 import opening_pictures from "./opening_pictures.js";
 import { put as put_backdrop } from "./backdrop.js";
 import { uploading } from "./uploading.js";
@@ -55,6 +54,7 @@ const parts = {
 		} };
 	},
 	opening_pictures: (/** @type {any} */ o) => opening_pictures({ ...o, edits: o.edits && new Promise(o.edits) }),
-	opening_models: (/** @type {any} */ o) => opening_models({ ...o, models: new Promise(o.models) }),
+	canvas_shown: (/** @type {() => unknown} */ is, /** @type {(w: number, h: number) => void} */ wants, /** @type {(node: HTMLCanvasElement) => void} */ put) => ({ is, put, wants }),
+	picture_at: (/** @type {string} */ address, /** @type {number} */ w, /** @type {number} */ h) => ({ address, w, h }),
 };
 start(/** @type {any} */ (window), /** @type {Parts} */ (parts));

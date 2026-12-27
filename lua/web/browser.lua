@@ -80,6 +80,40 @@
 -- new(buffer, byteOffset, length)
 --: TypedArrays = { new = Function({ ArrayBuffer, Optional(Number), Optional(Number) }, { TypedArray }), from = Function({ List(Number) }, { TypedArray }) }
 
+-- WebGL 2 (https://registry.khronos.org/webgl/specs/latest/2.0/), as far as models are drawn with it. The words in capitals are its numbers.
+-- bufferData(target, size, usage): of so many bytes, all 0. texImage2D(target, level, internalformat, format, type, source).
+--: WebGLBuffer = {}
+--: WebGLTexture = {}
+--: WebGLShader = {}
+--: WebGLProgram = {}
+--: WebGLUniformLocation = {}
+--: WebGL2RenderingContext = { ARRAY_BUFFER = Number, ELEMENT_ARRAY_BUFFER = Number, STATIC_DRAW = Number, BYTE = Number, UNSIGNED_BYTE = Number, SHORT = Number, UNSIGNED_SHORT = Number, UNSIGNED_INT = Number, FLOAT = Number,
+--:   TRIANGLES = Number, TRIANGLE_STRIP = Number, TRIANGLE_FAN = Number, DEPTH_TEST = Number, BLEND = Number, ONE = Number, ONE_MINUS_SRC_ALPHA = Number, LESS = Number, COLOR_BUFFER_BIT = Number, DEPTH_BUFFER_BIT = Number,
+--:   VERTEX_SHADER = Number, FRAGMENT_SHADER = Number, COMPILE_STATUS = Number, LINK_STATUS = Number, TEXTURE_2D = Number, TEXTURE0 = Number, RGBA = Number, SRGB8_ALPHA8 = Number,
+--:   TEXTURE_WRAP_S = Number, TEXTURE_WRAP_T = Number, TEXTURE_MIN_FILTER = Number, TEXTURE_MAG_FILTER = Number, REPEAT = Number, MIRRORED_REPEAT = Number, CLAMP_TO_EDGE = Number,
+--:   NEAREST = Number, LINEAR = Number, NEAREST_MIPMAP_NEAREST = Number, LINEAR_MIPMAP_NEAREST = Number, NEAREST_MIPMAP_LINEAR = Number, LINEAR_MIPMAP_LINEAR = Number, MAX_TEXTURE_SIZE = Number,
+--:   UNPACK_PREMULTIPLY_ALPHA_WEBGL = Number, UNPACK_COLORSPACE_CONVERSION_WEBGL = Number, NONE = Number,
+--:   createBuffer = Function({}, { Optional(WebGLBuffer) }), bindBuffer = Function({ Number, Optional(WebGLBuffer) }, {}), deleteBuffer = Function({ Optional(WebGLBuffer) }, {}),
+--:   bufferData = Function({ Number, Number, Number }, {}), bufferSubData = Function({ Number, Number, ArrayBufferView }, {}),
+--:   createShader = Function({ Number }, { Optional(WebGLShader) }), shaderSource = Function({ WebGLShader, String }, {}), compileShader = Function({ WebGLShader }, {}),
+--:   getShaderParameter = Function({ WebGLShader, Number }, { Boolean }), getShaderInfoLog = Function({ WebGLShader }, { Optional(String) }),
+--:   createProgram = Function({}, { Optional(WebGLProgram) }), attachShader = Function({ WebGLProgram, WebGLShader }, {}), bindAttribLocation = Function({ WebGLProgram, Number, String }, {}), linkProgram = Function({ WebGLProgram }, {}),
+--:   getProgramParameter = Function({ WebGLProgram, Number }, { Boolean }), getProgramInfoLog = Function({ WebGLProgram }, { Optional(String) }), useProgram = Function({ Optional(WebGLProgram) }, {}),
+--:   getUniformLocation = Function({ WebGLProgram, String }, { Optional(WebGLUniformLocation) }), uniformMatrix4fv = Function({ Optional(WebGLUniformLocation), Boolean, List(Number) }, {}),
+--:   uniform1f = Function({ Optional(WebGLUniformLocation), Number }, {}), uniform1i = Function({ Optional(WebGLUniformLocation), Number }, {}),
+--:   uniform3f = Function({ Optional(WebGLUniformLocation), Number, Number, Number }, {}), uniform4f = Function({ Optional(WebGLUniformLocation), Number, Number, Number, Number }, {}),
+--:   enableVertexAttribArray = Function({ Number }, {}), disableVertexAttribArray = Function({ Number }, {}), vertexAttribPointer = Function({ Number, Number, Number, Boolean, Number, Number }, {}),
+--:   vertexAttrib4f = Function({ Number, Number, Number, Number, Number }, {}), drawElements = Function({ Number, Number, Number, Number }, {}), drawArrays = Function({ Number, Number, Number }, {}),
+--:   viewport = Function({ Number, Number, Number, Number }, {}), clearColor = Function({ Number, Number, Number, Number }, {}), clear = Function({ Number }, {}), enable = Function({ Number }, {}), disable = Function({ Number }, {}),
+--:   blendFunc = Function({ Number, Number }, {}), depthFunc = Function({ Number }, {}), depthMask = Function({ Boolean }, {}),
+--:   createTexture = Function({}, { Optional(WebGLTexture) }), bindTexture = Function({ Number, Optional(WebGLTexture) }, {}), deleteTexture = Function({ Optional(WebGLTexture) }, {}), activeTexture = Function({ Number }, {}),
+--:   texImage2D = Function({ Number, Number, Number, Number, Number, ImageBitmap }, {}), texParameteri = Function({ Number, Number, Number }, {}), generateMipmap = Function({ Number }, {}),
+--:   pixelStorei = Function({ Number, Number }, {}), getParameter = Function({ Number }, { Number }), isContextLost = Function({}, { Boolean }) }
+--: WebGLOptions = { alpha = Optional(Boolean), antialias = Optional(Boolean), depth = Optional(Boolean), premultipliedAlpha = Optional(Boolean) }
+--: CanvasEvents = { webglcontextlost = Function({ Function({ Event }, {}), Optional(Listening) }, {}), webglcontextrestored = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
+-- getContext("webgl2", options): nil where there is none.
+--: HTMLCanvasElement = { width = Number, height = Number, getContext = Function({ String, Optional(WebGLOptions) }, { Optional(WebGL2RenderingContext) }), listen = CanvasEvents }
+
 -- Months count from 0.
 --: Date = { getTime = Function({}, { Number }), getFullYear = Function({}, { Number }), getMonth = Function({}, { Number }), getDate = Function({}, { Number }), getHours = Function({}, { Number }), getMinutes = Function({}, { Number }), getSeconds = Function({}, { Number }) }
 -- One of now without arguments.
