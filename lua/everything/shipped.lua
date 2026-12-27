@@ -273,6 +273,7 @@ M.people = {
 	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
 	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
 	usual_speed = { label = "Normal speed", words = "playback rate reset 1", is_here = true },
+	go_to_location = { label = "Go to location…", words = "path address folder type paste open directory", is_here = true },
 	go_to_page = { label = "Go to page…", words = "pdf number jump", is_here = true },
 	reset_view = { label = "Reset view", words = "model camera home frame all fit", is_here = true },
 	camera = { label = "Camera", words = "model view viewpoint", is_here = true },
@@ -519,6 +520,7 @@ M.bindings = {
 	{ id = "model_load_anyway", scope = "thing" },
 	{ id = "reset_view", scope = "thing", keys = { "home" } },
 	{ id = "go_to_page", scope = "thing", keys = { "ctrl+l" } },
+	{ id = "go_to_location", scope = "thing", keys = { "ctrl+l" } },
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
@@ -705,6 +707,7 @@ M.groups = {
 	]] },
 	{ label = "View", ids = [[
 		go_to_page
+		go_to_location
 		as_formatted
 		as_text
 		as_board
