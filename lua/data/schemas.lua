@@ -1,6 +1,7 @@
 -- The JSON Schemas that files with data go by, as data.description takes them. Nothing here goes to the network but when somebody calls `get`, with the addresses that the person has seen and agreed to.
 --
---   schemas.new({ settings, list, home, read_local, kept, keep, fetch }) -> Schemas
+--   schemas.new({ settings, may, list, home, read_local, kept, keep, fetch }) -> Schemas
+--     may(address): whether it's downloaded without asking
 --     settings() -> data.schema_settings' Settings, another table once they change. list() -> the list that ships (data.schema_names), or nil. read_local(path) -> the text of an ordinary file, or nil and why
 --     kept(address) -> the text that was downloaded from there, or nil. keep(address, text) -> why it can't be kept, or nil
 --     fetch(address, is_entered, follows, told): told(text), or told(nil, why, leads_to). is_entered: the person wrote this address themselves, so that it may be on this computer or the local network. follows(address): whether it may go on
@@ -9,7 +10,7 @@
 --   find(format, path, text, named) -> a Found; path: where the file is, or nil. text, named: as names.in_file has them
 --     description: nil: there is none, or not yet. needs: what has to be downloaded for it, or for the rest of it, as whole addresses. uses: what was downloaded for it. origin: whether the "file" names it, the "settings", or the "list"
 --     why: what is wrong with it. unchecked: rules in it that nobody checks here
---   get(all, told): downloads these; told(nil), or told(why). is_always(address): whether the person has agreed to all from that site. site(address) -> its host
+--   get(all, told): downloads these; told(nil), or told(why). is_always(address): whether it's downloaded without asking. site(address) -> its host
 local addresses = require("net.addresses")
 local descriptions = require("data.description")
 local dns = require("net.dns")
@@ -26,7 +27,7 @@ local M = {}
 --: local Json = json.Json
 --: local Settings = schema_settings.Settings
 --: Fetched = Function({ Optional(String), Optional(String), Optional(String) }, {})
---: Options = { settings = Function({}, { Settings }), list = Function({}, { Optional(String) }), home = String, read_local = Function({ String }, { Optional(String), Optional(String) }), kept = Function({ String }, { Optional(String) }), keep = Function({ String, String }, { Optional(String) }), fetch = Function({ String, Boolean, Function({ String }, { Boolean }), Fetched }, {}) }
+--: Options = { settings = Function({}, { Settings }), may = Function({ String }, { Boolean }), list = Function({}, { Optional(String) }), home = String, read_local = Function({ String }, { Optional(String), Optional(String) }), kept = Function({ String }, { Optional(String) }), keep = Function({ String, String }, { Optional(String) }), fetch = Function({ String, Boolean, Function({ String }, { Boolean }), Fetched }, {}) }
 --: Origin = OneOf("file", "settings", "list")
 --: Found = { origin = Optional(Origin), description = Optional(descriptions.Description), needs = List(String), uses = List(String), why = Optional(String), unchecked = List(String) }
 --: Schemas = { find = Function({ String, Optional(String), String, Optional(String) }, { Found }), get = Function({ List(String), Function({ Optional(String) }, {}) }, {}), is_always = Function({ String }, { Boolean }), site = Function({ String }, { String }) }
@@ -200,7 +201,7 @@ function M.new(o)
 		return read and read.host or address
 	end
 	--: is_function(site, { String }, { String })
-	local function is_always(address) return o.settings().sites[site(address)] == true and not is_near(site(address)) end
+	local function is_always(address) return o.may(address) and not is_near(site(address)) end
 	--: is_function(is_always, { String }, { Boolean })
 	return { find = find, site = site, is_always = is_always, get = function(all, told)
 		--: is(all, List(String)); is(told, Function({ Optional(String) }, {}))

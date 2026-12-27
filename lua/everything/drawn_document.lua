@@ -2,7 +2,8 @@
 --
 --   drawn_document({ tools, colorer, languages, read_picture, path_of, screen }) -> draw(around) -> a Drawn
 --     colorer: colors the code. languages(): writing.languages'. read_picture(path, fit, done): done(image, why). path_of(at): of a thing, or nil. screen(): its size in logical pixels, and its density
--- Pictures come from files beside the document. From the network nothing is loaded: what is said instead of the picture stands there.
+--     web: nil: nothing is loaded from the web. may(path, address): whether the document at `path` may load a picture. read(address, path, is_once, fit, done) -> a Running: does so. is_once: the person wants it, whatever the rules say
+-- Pictures come from files beside the document, or from the web. Where one may not be loaded, a link stands there.
 local code_colors = require("ui.code_colors")
 local colorers = require("writing.colorer")
 local documents = require("documents.document")
@@ -22,8 +23,10 @@ local way = require("everything.way")
 local document_way = require("everything.ways.document")
 
 --: extends(parts.Part, shown.Shown)
+--: extends(links.Offer, from_document.Offer)
 --: Fit = { width = Number, height = Number }
---: Options = { tools = results.Tools, colorer = colorers.Colorer, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
+--: Web = { may = Function({ Optional(String), String }, { Boolean }), read = Function({ String, Optional(String), Boolean, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, { results.Running }) }
+--: Options = { tools = results.Tools, colorer = colorers.Colorer, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}), web = Optional(Web), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
 
 -- The size of usual text, in logical pixels, and what from_document has as the widest column, in heights of the text.
 local TEXT, COLUMN = 16, 46
@@ -53,8 +56,9 @@ end
 return function(o)
 	--: is(o, Options)
 	local reader = markdown.reader(o.tools, nil)
-	return function(around)
-		--: is(around, way.Around)
+	return function(around, offer)
+		--: is(around, way.Around); is(offer, Function({ String }, {}))
+		local is_once = false
 		local person = around.person
 		local function style_of(letters)
 			--: is(letters, String)
@@ -91,10 +95,15 @@ return function(o)
 		end
 		local function image(address, told)
 			--: is(address, String); is(told, results.Told(paints.Image))
-			local own = o.path_of(around.at())
+			local own, remote, from_web = o.path_of(around.at()), links.loaded(address), o.web
 			local path, steps = own and links.path(own, address), results.steps()
-			if not path then return results.later(o.tools, told, results.failed("It isn't a file.")) end
 			local wide = math.ceil(COLUMN * TEXT * scale * math.max(1, o.screen().density))
+			if remote and from_web then
+				return from_web.read(remote, own, is_once, { width = wide, height = wide * 4 }, function(found, why)
+					if found then told(results.done(found)) else told(results.failed(why or "It can't be read.")) end
+				end)
+			end
+			if not path then return results.later(o.tools, told, results.failed("It isn't a file.")) end
 			o.read_picture(path, { width = wide, height = wide * 4 }, function(found, why)
 				if steps.is_stopped() then return end
 				if found then told(results.done(found)) else told(results.failed(why or "It can't be read.")) end
@@ -109,7 +118,14 @@ return function(o)
 			end }, halo = function()
 				local halo = worn and worn.halo
 				return halo and { color = halo.color, wide = halo.wide } or nil
-			end, is_clear = true, colored = function() return nil end, follow = function(address)
+			end, is_clear = true, colored = function() return nil end, instead = function(address)
+				local remote, from_web = links.loaded(address), o.web
+				if not remote or not from_web or is_once or from_web.may(o.path_of(around.at()), remote) then return nil end
+				local offer_of = links.offer(remote) --: is(offer_of, Optional(from_document.Offer))
+				return offer_of
+			end, follow = function(address)
+				local offered = links.offered(address)
+				if offered then return offer(offered) end
 				local follow = around.follow_link
 				if follow then follow(address) end
 			end })
@@ -162,6 +178,10 @@ return function(o)
 					told({ from_byte = span.from_byte, to_byte = span.from_byte, text = "" })
 				else end
 			end)
+		end, load = function(once)
+			is_once = is_once or once
+			let_go()
+			viewing:restyle()
 		end, close = function()
 			is_closed = true
 			let_go()

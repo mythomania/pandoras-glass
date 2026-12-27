@@ -1,13 +1,16 @@
 -- Shows a Markdown file as the document that it is, or as its text. The text, its undo steps and saving are those of the Way for texts, whose View this one wraps.
 --
---   document({ text, draw, view_of }) -> a Way. text: everything.ways.text's Way. view_of("markdown"): "formatted" or "text", as set by the user; nil: formatted, unless the file is large. What was selected for a
+--   document({ text, draw, view_of, web }) -> a Way.
+--     web: what may be loaded from the web (everything.web_access), by the thing at an address; nil: nothing is. has_file(at): whether something can be remembered for it alone. is_general: whether also for all files.
+--       allow(at, scope, address, done), forget(at, done): done(why). has_own(at) text: everything.ways.text's Way. view_of("markdown"): "formatted" or "text", as set by the user; nil: formatted, unless the file is large. What was selected for a
 --     file is stored with its window
---     draw(wanted) -> a Drawn: everything.drawn_document in windows, page/everything/drawn_document.js in a page. wanted: around, scale: a factor for the size of the letters
+--     draw(around, offer) -> a Drawn: everything.drawn_document in windows, page/everything/drawing_documents.js in a page. offer(address): somebody pressed what stands instead of a picture on the web
 --   Drawn:
 --     shown: the content of the `document` element. show(text, ready): this is the document now. What is read and what is selected stay where they are. ready() runs later, once it can be seen or has failed, unless another one is shown first
 --     wear(document, scale): how it looks (everything.seen). ask(): it wants the keyboard
 --     high(wide): about how high the document is, at most `most`, in logical pixels; nil: not known
 --     headings(), go(id). place(told): told(the part of the text that is read now), or never
+--     load(is_once): what may be loaded has changed. is_once: all pictures may, as long as this is open
 --     close()
 local seens = require("everything.seen")
 local shown = require("ui.shown")
@@ -20,12 +23,15 @@ local texts = require("unicode.texts")
 local typing = require("ui.typing")
 local changes = require("things.changes")
 local way = require("everything.way")
+local looks = require("ui.looks")
+local scopes = require("everything.web_scopes")
 
 local M = {}
 
 --: Heading = { level = Number, name = String, id = String }
---: Drawn = { shown = shown.Shown, show = Function({ String, Function({}, {}) }, {}), wear = Function({ seens.Document, Number }, {}), ask = Function({}, {}), high = Function({ Number, Number }, { Optional(Number) }), headings = Function({}, { List(Heading) }), go = Function({ String }, {}), place = Function({ Function({ fields.Place }, {}) }, {}), close = Function({}, {}) }
---: Options = { text = way.Way, draw = Function({ way.Around }, { Drawn }), view_of = Function({ String }, { Optional(String) }) }
+--: Drawn = { shown = shown.Shown, show = Function({ String, Function({}, {}) }, {}), wear = Function({ seens.Document, Number }, {}), ask = Function({}, {}), high = Function({ Number, Number }, { Optional(Number) }), headings = Function({}, { List(Heading) }), go = Function({ String }, {}), place = Function({ Function({ fields.Place }, {}) }, {}), load = Function({ Boolean }, {}), close = Function({}, {}) }
+--: Web = { has_file = Function({ String }, { Boolean }), is_general = Boolean, allow = Function({ String, scopes.Scope, String, scopes.Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, scopes.Done }, {}) }
+--: Options = { text = way.Way, draw = Function({ way.Around, Function({ String }, {}) }, { Drawn }), view_of = Function({ String }, { Optional(String) }), web = Optional(Web) }
 
 local ENDINGS = { md = true, markdown = true, mdown = true, mkd = true, mkdn = true } --: is(ENDINGS, Set(String))
 -- In bytes. Up to here it's shown within about half a second, which grows with the length.
@@ -56,13 +62,61 @@ function M.new(o)
 			-- version: what is drawn; worn: how. is_due: it's drawn anew as soon as the page has been described.
 			local drawn, version, worn, worn_scale, is_due = nil, nil, nil, 1, false
 			--: is(drawn, Optional(Drawn)); is(version, Optional(pieces.Pieces)); is(worn, Optional(seens.Document)); is(worn_scale, Number); is(is_due, Boolean)
+			-- The address of the picture that is asked about.
+			local asked, web = nil, o.web --: is(asked, Optional(String))
+			local function ask_about(address)
+				--: is(address, Optional(String))
+				asked = address
+				noted:wrote("as")
+			end
+			--: is_function(ask_about, { Optional(String) }, {})
+			local function said(why)
+				if why then around.say(why) end
+			end
+			--: is(said, scopes.Done)
+			local function asking(sheet)
+				--: is(sheet, looks.Sheet)
+				local address, out, choices = asked, {}, {} --: is(out, List(things.Thing)); is(choices, List(things.Thing))
+				if not address or not web then return out end
+				local host = address:match("^[^/]*//([^/?#]*)") or address
+				local function add(key, text_, scope)
+					--: is(key, String); is(text_, String); is(scope, Optional(scopes.Scope))
+					choices[#choices + 1] = { kind = "button", key = key, look = sheet.choice, text = text_, press = function()
+						ask_about(nil)
+						local one = drawn
+						if not scope then
+							if one then one.load(true) end
+							return
+						end
+						web.allow(around.at(), scope, address, function(why)
+							said(why)
+							if not why and one then one.load(false) end
+						end)
+					end }
+				end
+				--: is_function(add, { String, String, Optional(scopes.Scope) }, {})
+				add("web_once", "Load once", nil)
+				if web.has_file(around.at()) then
+					add("web_file", "Always in this file", "file")
+					if web.is_general then add("web_folder", "Always in this folder", "folder") end
+				end
+				if web.is_general then
+					add("web_host", "Always from " .. host, "host")
+					add("web_everything", "Always from anywhere", "everything")
+				end
+				choices[#choices + 1] = { kind = "button", key = "web_not", look = sheet.choice, text = "Cancel", press = function() ask_about(nil) end }
+				out[#out + 1] = { kind = "text", key = "web", look = sheet.path, text = "Load pictures from the web? Their servers learn when you open this file, and your network address." }
+				out[#out + 1] = { kind = "group", key = "web ways", look = sheet.both, children = choices }
+				return out
+			end
+			--: is_function(asking, { looks.Sheet }, { List(things.Thing) })
 			local function is_current(document)
 				--: is(document, seens.Document)
 				return version ~= nil and field:is_at(version) and worn == document and worn_scale == scale
 			end
 			local function draw(document, ready)
 				--: is(document, seens.Document); is(ready, Optional(Function({}, {})))
-				local one = drawn or o.draw(around)
+				local one = drawn or o.draw(around, ask_about)
 				drawn = one
 				if worn ~= document or worn_scale ~= scale then
 					worn, worn_scale = document, scale
@@ -110,7 +164,10 @@ function M.new(o)
 						if not is_text then draw(look()) end
 					end)
 				end
-				return { title = page.title, look = document.sheet, top = page.top, main = { kind = "document", key = "document", document = "document", label = around.thing.name } }
+				local top = {} --: is(top, List(things.Thing))
+				for i, one in ipairs(page.top) do top[i] = one end
+				for _, one in ipairs(asking(page.look)) do top[#top + 1] = one end
+				return { title = page.title, look = document.sheet, top = top, main = { kind = "document", key = "document", document = "document", label = around.thing.name } }
 			end, documents = function() return draw(look()).shown end, size = function()
 				if is_text then return text.size() end
 				local high = draw(look()).high(WIDE, MOST_HIGH)
@@ -144,6 +201,16 @@ function M.new(o)
 					--: is(id, String); is(as, String)
 					out[#out + 1] = { id = id, needs = {}, run = function(_, context)
 						show(as)
+						context.finish()
+					end }
+				end
+				if not is_text and web and web.has_own(around.at()) then
+					out[#out + 1] = { id = "web_ask_again", needs = {}, run = function(_, context)
+						web.forget(around.at(), function(why)
+							said(why)
+							local one = drawn
+							if one then one.load(false) end
+						end)
 						context.finish()
 					end }
 				end
