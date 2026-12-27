@@ -6,6 +6,7 @@
 --   chain(left, right): "left and right" as left?.right, or nil. position(node): the index from 0 for one from 1
 --   argument_list(nodes, count?), short_arrow(params, make), maker_at(callee) -> the class if it makes an object of one
 --   and what library.lua needs: arguments, by_number, order, template
+local add_browser = require("javascript.browser")
 local new_library = require("javascript.library")
 local names = require("javascript.names")
 local nodes = require("javascript.nodes")
@@ -19,6 +20,7 @@ return function(c)
 	local facts, plan, source = c.facts, c.plan, c.facts.source
 	local declarations = facts.declarations
 	c.library = new_library(c)
+	add_browser(c)
 
 	-- Whether some of a value can be false in JavaScript without being false in Lua.
 	function c.is_tricky(kinds)
@@ -196,6 +198,8 @@ return function(c)
 		else
 			local made = c.maker_at(node.callee)
 			local count = func and not func.params.rest and #func.params
+			js = c.browser_call(node, function() return c.argument_list(node.args, count) end, mode)
+			if js then return mode == "all" and array({ js }) or js end
 			if made then
 				return { k = "new", f = made, args = c.argument_list(node.args, count), at = node.from }
 			end
@@ -328,6 +332,10 @@ return function(c)
 		end
 		return js.k == "binary" and tree.IS_COMPARISON[js.op] or js.k == "unary" and js.op == "!" or js.k == "boolean"
 	end
+	-- Of browser.lua: before another "??", which takes null as well.
+	local function or_null(js)
+		return js.k == "logical" and js.op == "??" and js.right == UNDEFINED and js.left or js
+	end
 	-- a or b or c: from the index-th on. A part "x and y" with a y that holds is a choice.
 	function c.one_of(parts, index)
 		local node = strip(parts[index])
@@ -367,7 +375,7 @@ return function(c)
 					local right = c.maybe(c.value, node.right)
 					return gives_boolean(condition) and both(condition, right) or choose(condition, right, FALSE, node.from)
 				end
-				local yes = { k = "logical", op = of_right["false"] and "||" or "??", left = c.maybe(c.value, node.right), right = c.value(parts[#parts]) }
+				local yes = { k = "logical", op = of_right["false"] and "||" or "??", left = or_null(c.maybe(c.value, node.right)), right = c.value(parts[#parts]) }
 				return choose(condition, yes, c.value(parts[#parts]), node.from)
 			elseif not (of_right["false"] or of_right.any) then
 				local found = choose(c.test(node.left), c.maybe(c.value, node.right), UNDEFINED, node.from)
@@ -378,7 +386,7 @@ return function(c)
 			if is_nil then
 				return c.value(node)
 			end
-			return { k = "logical", op = "??", left = c.value(node), right = c.maybe(c.one_of, parts, index + 1), at = node.from }
+			return { k = "logical", op = "??", left = or_null(c.value(node)), right = c.maybe(c.one_of, parts, index + 1), at = node.from }
 		elseif not c.is_tricky(kinds) then
 			return { k = "logical", op = "||", left = c.value(node), right = c.maybe(c.one_of, parts, index + 1), at = node.from }
 		end
@@ -663,6 +671,8 @@ return function(c)
 				end
 			end
 		end
+		local of_browser = c.browser_field(node)
+		if of_browser then return of_browser end
 		local shape, why = c.shape_of(node.object)
 		if key.type == "String" and shape == "record" then
 			local kinds = c.kinds_of(node)

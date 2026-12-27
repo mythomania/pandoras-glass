@@ -112,6 +112,9 @@ end
 function refusals.method_value(name)
 	return "a method used as a value without its object", "wrap it in a function with the same parameters: function() return object:" .. name .. "() end"
 end
+function refusals.browser_function(name)
+	return "a function of the browser used as a value without its object", "wrap it in a function: function(...) return object." .. name .. "(...) end"
+end
 function refusals.self_set()
 	return "assignment to 'self'", "use a local with another name"
 end
