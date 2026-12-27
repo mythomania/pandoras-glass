@@ -113,9 +113,31 @@ export default function drawing_documents({ documents, color, language_of, pictu
 		/** @type {Parameters<ColoredTexts["update"]>[0]} */
 		let codes = [];
 
+		/** What is done with these once they're seen, or nearly. @type {Map<Element, () => void>} */
+		const waits = new Map();
+		/** @type {IntersectionObserver | undefined} */
+		let near;
+		/** @param {Element} one @param {() => void} run */
+		function once_near(one, run) {
+			waits.set(one, run);
+			near?.observe(one);
+		}
+		/** The margin only counts for the root itself, and `node` is what scrolls. */
+		function watch() {
+			near?.disconnect();
+			near = new IntersectionObserver((entries) => { for (const { target, isIntersecting } of entries) if (isIntersecting) {
+				const run = waits.get(target);
+				waits.delete(target);
+				near?.unobserve(target);
+				run?.();
+			} }, { root: node ?? null, rootMargin: AHEAD });
+			for (const one of waits.keys()) near.observe(one);
+		}
 		function let_go() {
 			for (const stop of stops) stop();
 			stops = [];
+			waits.clear();
+			near?.disconnect();
 			codes = [];
 			colored.update(codes);
 		}
@@ -177,9 +199,15 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			codes.push({ node: code, coloring: { ask: (text, told) => color({ language, around: undefined, text }, told) } });
 			colored.update(codes);
 		}
-		/** @param {string} html */
-		function put(html) {
+		/** @param {string} html @param {string | undefined} after where the next piece begins, if this isn't all */
+		function put(html, after) {
 			let_go();
+			inside.replaceChildren();
+			add(html, after);
+			if (node) node.scrollTop = down;
+		}
+		/** Puts a piece below what is there. @param {string} html @param {string | undefined} after */
+		function add(html, after) {
 			// Nothing in a template is loaded or run.
 			const template = document.createElement("template");
 			template.innerHTML = html;
@@ -190,26 +218,43 @@ export default function drawing_documents({ documents, color, language_of, pictu
 				// Where a file is in the app isn't where a browser would look for it.
 				else if (!to.startsWith("#")) link.href = "#";
 			}
-			inside.replaceChildren(template.content);
-			const seen = new IntersectionObserver((entries) => { for (const { target, isIntersecting } of entries) if (isIntersecting) {
-				seen.unobserve(target);
-				if (target instanceof HTMLImageElement) load(target);
-				else if (target instanceof HTMLElement) color_code(target);
-			} }, { root: node ?? null, rootMargin: AHEAD });
-			stops.push(() => seen.disconnect());
-			for (const one of inside.querySelectorAll("img[data-src], pre > code")) seen.observe(one);
-			if (node) node.scrollTop = down;
+			for (const one of template.content.querySelectorAll("img[data-src], pre > code")) {
+				if (one instanceof HTMLImageElement) once_near(one, () => load(one));
+				else if (one instanceof HTMLElement) once_near(one, () => color_code(one));
+			}
+			inside.append(template.content);
+			if (after === undefined) return;
+			const end = inside.appendChild(document.createElement("p"));
+			once_near(end, () => read_on(end, after));
+		}
+		/** @param {Element} end where the next piece goes @param {string} from */
+		function read_on(end, from) {
+			end.textContent = "Loading…";
+			documents((there) => {
+				if (is_closed || !end.isConnected) return;
+				running = there.read({ format: format_now, text: text_now, file: own_file, is_once, from }, (result) => {
+					if (is_closed || result.is === "stopped" || !end.isConnected) return;
+					if (result.is === "done") {
+						end.remove();
+						return add(result.value.html, result.value.next);
+					}
+					const again = document.createElement("button");
+					again.textContent = "Try again";
+					again.addEventListener("click", () => read_on(end, from), { once: true });
+					end.replaceChildren(`Can't load the rest: ${result.why} `, again);
+				});
+			});
 		}
 		/** @param {(why?: string) => void} ready */
 		function read(ready) {
 			running?.stop();
 			documents((there) => {
 				if (is_closed) return;
-				running = there.read({ format: format_now, text: text_now, file: own_file, is_once }, (result) => {
+				running = there.read({ format: format_now, text: text_now, file: own_file, is_once, from: undefined }, (result) => {
 					if (is_closed || result.is === "stopped") return;
 					if (result.is === "done") {
 						if (result.value.css !== css_now) looked.replaceSync(css_now = result.value.css);
-						put(result.value.html);
+						put(result.value.html, result.value.next);
 					}
 					ready(result.is === "done" ? undefined : result.why);
 				});
@@ -243,6 +288,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 				const root = one.shadowRoot ?? one.attachShadow({ mode: "open" });
 				root.adoptedStyleSheets = [looked, OWN, SHEET];
 				root.replaceChildren(host);
+				watch();
 				one.scrollTop = down;
 				one.addEventListener("scroll", () => { if (one === node && one.isConnected) down = one.scrollTop; }, { passive: true });
 			},

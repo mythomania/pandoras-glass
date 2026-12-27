@@ -314,6 +314,9 @@ function M.new(browser, bridge, shared)
 		end, menu = function(x, y)
 			local own_x, own_y = inside(x, y)
 			options.press("right:down", false, { x = own_x, y = own_y, is_held = false })
+		end, keep_still = function(is_still)
+			local keep = view.keep_still
+			if keep then keep(is_still) end
 		end })
 		entry.keep = shown.keep
 		settled = shown.settle
