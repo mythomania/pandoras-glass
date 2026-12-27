@@ -42,7 +42,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, {})), collect_for = Optional(Function({ Number }, { Boolean })) }
+--: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) })), collect_for = Optional(Function({ Number }, { Boolean })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
@@ -704,6 +704,8 @@ function Windows:freed() self.has_freed = true end
 function Windows:run()
 	-- used_ms: when something last happened. clean_ms: when memory was last given back. is_clean: whether memory was given back since.
 	-- again_ms: memory is given back a second time then, as what a closed window has begun only ends at its next turn, and keeps what it needs until then.
+	-- giving: gives back memory, a step at each turn that has nothing else to do.
+	local giving = nil --: is(giving, Optional(Function({ Number }, { Boolean })))
 	local has_closed, used_ms, clean_ms, is_clean, again_ms = false, self.system.now_ms(), self.system.now_ms(), true, nil --: is(again_ms, Optional(Number))
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
@@ -741,10 +743,13 @@ function Windows:run()
 			local rest = max(0, ceil(clean_at - now))
 			if rest == 0 then
 				local is_again = again_ms ~= nil and now >= again_ms
-				before_waiting(has_closed or is_again)
+				giving = before_waiting(has_closed or is_again)
 				if has_closed then again_ms = now + CLOSED_MS elseif is_again then again_ms = nil end
 				has_closed, clean_ms, is_clean = false, now, true
 			else wait = wait < 0 and rest or min(wait, rest) end
+		end
+		if giving and wait ~= 0 then
+			if giving(STEP_MS) then giving = nil else wait = 0 end
 		end
 		-- ipairs also comes to those that are opened meanwhile.
 		local left = {}
