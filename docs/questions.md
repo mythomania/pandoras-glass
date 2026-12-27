@@ -502,6 +502,13 @@ From public sources, nothing run against a real client. The official client's pa
 - **The search finds a row by its name only,** as it does a running program: "Level 1" is found, its app "Trial Game" isn't, unless the name has it.
 - **A window title that changes** shows in the list with the next change of the sound server, not by itself: the view asks for titles every 2 s while it's drawn, the list asks nothing between changes.
 
+## Sound connections: not in the page (December 27, 2026)
+Decided by the coordinator of this work, not by the user.
+
+- **The page is what a device gets from "Share with a device…":** one folder, and nothing of the computer outside it (`lua/everything/web_page.lua`, its `begins`). A device with a link was handed that folder. What plays and records on the computer, and connecting it, isn't part of that, and `can_change` of a share is about the folder's files. Taken: the sound view and the list "Audio apps and devices" are not in the page until sharing can hand over something other than a folder. The same holds for running programs and services, which aren't there either.
+- **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/sounds/sound_graph_carried.lua`, `connection_keeper_carried.lua`), and the view's Way only uses `reach`.
+- **Still to do then:** a line in the share's `begins`; the Way in `lua/in_page/views.lua`, with icons served to the page and no window titles; an action in the page's search; a trial in a browser.
+
 ## Signs on controls (December 27, 2026)
 Taken without asking; each is one line to change.
 - **Which actions have a sign** is in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.
