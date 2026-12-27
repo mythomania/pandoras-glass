@@ -3,6 +3,7 @@
 --   languages.of(name) -> the Format of such a file, or nil if nothing here can read it. languages.formats: all of them
 --     Format: id; label: what people call it; language: a Language (data.language); is_large(content): whether opening it as a tree or a change there would take long: a quarter of a second or more
 local language = require("data.language")
+local format_names = require("data.format_names")
 local new_ini = require("data.ini")
 local new_json = require("data.json")
 local parts = require("data.parts")
@@ -77,8 +78,10 @@ local MOST = 4 * 2 ^ 20
 local formats = {} --: is(formats, List(Format))
 local by_ending, by_name = {}, {}
 --: is(by_ending, Map(String, Format)); is(by_name, Map(String, Format))
-local function add(id, label, most_bytes, language_, endings, names)
-	--: is(id, String); is(label, String); is(most_bytes, Number); is(language_, Language); is(endings, String); is(names, String)
+local function add(id, most_bytes, language_, endings, names)
+	--: is(id, String); is(most_bytes, Number); is(language_, Language); is(endings, String); is(names, String)
+	local label = id
+	for _, one in ipairs(format_names.all) do if one.id == id then label = one.label end end
 	local own = { id = id, label = label, language = language_, is_large = function(content)
 		local size = content.bytes
 		return size > most_bytes and (size > MOST or not split.is_cut(language_, pieces.whole(content)))
@@ -91,21 +94,21 @@ end
 -- Measured with lists of small records on a Ryzen 9 9900X, reading, changing one value and reading again. JSON is only read where it's looked at: a change takes 2 ms in 57 MB, but 0.3 s in 4 MB with 70,000 names in one record.
 local JSON, YAML, TOML, INI = MOST, 4.5e5, 3.5e5, 7.5e5
 
-add("json", "JSON", JSON, open_to_others(new_json({ has_lines = false, is_loose = false }), json_inline), "json geojson topojson jsonld webmanifest ipynb har gltf webapp avsc", "flake.lock")
+add("json", JSON, open_to_others(new_json({ has_lines = false, is_loose = false }), json_inline), "json geojson topojson jsonld webmanifest ipynb har gltf webapp avsc", "flake.lock")
 -- JSON Lines: https://jsonlines.org
-add("jsonl", "JSON Lines", JSON, open_to_others(new_json({ has_lines = true, is_loose = false }), json_inline), "jsonl ndjson", "")
-add("jsonc", "JSON with comments", JSON, open_to_others(new_json({ has_lines = false, is_loose = true }), json_inline), "jsonc code-workspace", "")
-add("yaml", "YAML", YAML, open_to_others(yaml.language, yaml.inline), "yaml yml", ".clang-format .clang-tidy")
-add("toml", "TOML", TOML, open_to_others(toml.language, toml.inline), "toml", "cargo.lock poetry.lock uv.lock pdm.lock")
+add("jsonl", JSON, open_to_others(new_json({ has_lines = true, is_loose = false }), json_inline), "jsonl ndjson", "")
+add("jsonc", JSON, open_to_others(new_json({ has_lines = false, is_loose = true }), json_inline), "jsonc code-workspace", "")
+add("yaml", YAML, open_to_others(yaml.language, yaml.inline), "yaml yml", ".clang-format .clang-tidy")
+add("toml", TOML, open_to_others(toml.language, toml.inline), "toml", "cargo.lock poetry.lock uv.lock pdm.lock")
 
 local ini = new_ini({ comments = "#;", sections = true, equals = " = ", separators = "=:", is_shell = false, continues = false, is_indented = true })
-add("ini", "INI", INI, ini, "ini cfg", ".editorconfig .gitmodules .gitconfig .npmrc")
+add("ini", INI, ini, "ini cfg", ".editorconfig .gitmodules .gitconfig .npmrc")
 -- https://specifications.freedesktop.org/desktop-entry-spec/latest/
-add("desktop", "Desktop entry", INI, new_ini({ comments = "#", sections = true, equals = "=", separators = "=", is_shell = false, continues = false, is_indented = false }), "desktop directory theme", "")
+add("desktop", INI, new_ini({ comments = "#", sections = true, equals = "=", separators = "=", is_shell = false, continues = false, is_indented = false }), "desktop directory theme", "")
 -- systemd.syntax(7)
-add("unit", "systemd unit", INI, new_ini({ comments = "#;", sections = true, equals = "=", separators = "=", is_shell = false, continues = true, is_indented = false }), "service socket timer mount automount swap target path slice scope network netdev link nspawn", "")
-add("properties", "Properties", INI, new_ini({ comments = "#!", sections = false, equals = "=", separators = "=:", is_shell = false, continues = true, is_indented = false }), "properties", "")
-local env = add("env", ".env", INI, new_ini({ comments = "#", sections = false, equals = "=", separators = "=", is_shell = true, continues = false, is_indented = false }), "env", "")
+add("unit", INI, new_ini({ comments = "#;", sections = true, equals = "=", separators = "=", is_shell = false, continues = true, is_indented = false }), "service socket timer mount automount swap target path slice scope network netdev link nspawn", "")
+add("properties", INI, new_ini({ comments = "#!", sections = false, equals = "=", separators = "=:", is_shell = false, continues = true, is_indented = false }), "properties", "")
+local env = add("env", INI, new_ini({ comments = "#", sections = false, equals = "=", separators = "=", is_shell = true, continues = false, is_indented = false }), "env", "")
 
 function M.of(name)
 	--: is(name, String)

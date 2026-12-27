@@ -61,6 +61,8 @@ local looks = require("ui.looks")
 local texts_at = require("everything.texts_at")
 local timers = require("ui.timer")
 local described = require("web.described")
+local declared = require("data.declared")
+local declared_settings = require("everything.declared_settings")
 local descriptions = require("data.description")
 
 local elements = require("ui.elements")
@@ -128,8 +130,8 @@ M.STOPPED = "It was stopped."
 --   keep(): out() has changed. sized(): size() has changed
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
--- set_model(name, value): what the settings say of this thing under "model". nil: nothing can be written here.
--- change_look(f): f changes what the settings say of this thing. look_for_folders(what): what it says of that ("sort", "filter" or "layout") holds for all folders from now on. nil: nothing can be written here. clock(): nil: nobody knows it
+-- change_model(f): f(its settings for models) -> the Change of one. nil: nothing can be written here.
+-- arrange(arranged): what the settings say of this folder; what is nil in it stays. look_for_folders(what): what it says of that ("sort", "filter" or "layout") holds for all folders from now on. nil: nothing can be written here. clock(): nil: nobody knows it
 -- A file that the program itself uses, such as its settings. While a window shows it, the text in the window applies, even if it isn't saved yet.
 --   description: the allowed content
 --   problem(): why it can't be written, or nil
@@ -167,8 +169,8 @@ M.STOPPED = "It was stopped."
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
 --:   is_cut = Optional(Function({ String }, { Boolean })),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(thing.Thing) })),
---:   change_look = Optional(Function({ Function({ arranging.Arranged }, {}) }, {})),
---:   set_model = Optional(Function({ String, Number }, {})),
+--:   arrange = Optional(Function({ arranging.Arranged }, {})),
+--:   change_model = Optional(Function({ Function({ declared_settings.Model }, { declared.Change }) }, {})),
 --:   look_for_folders = Optional(Function({ OneOf("sort", "filter", "layout") }, {})),
 --:   clock = Optional(Function({}, { arranging.Clock })),
 --:   written = Optional(arranging.Written),

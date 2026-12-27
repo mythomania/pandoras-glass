@@ -5,6 +5,8 @@
 local bindings = require("ui.bindings")
 local connecting = require("web.connecting")
 local controls = require("ui.control")
+local declared = require("data.declared")
+local declared_settings = require("everything.declared_settings")
 local elements = require("ui.elements")
 local edged = require("ui.edged")
 local keeping = require("ui.kept")
@@ -48,14 +50,11 @@ function M.open(o, path)
 	--: is(base, Optional(String)); is(view, Optional(connecting.Connecting)); is(made_for, Optional(String)); is(trouble, Optional(String)); is(opened, Optional(ui_windows.Opened))
 	local noted = sharing.changes
 	local function change(with)
-		--: is(with, Function({ sharings.Settings }, {}))
-		local now = sharing.settings()
-		local new = { is_on = now.is_on, listen = now.listen, port = now.port, addresses = now.addresses, changes_without_encryption = now.changes_without_encryption, keeps_versions = now.keeps_versions } --: is(new, sharings.Settings)
-		with(new)
-		trouble = sharing.set(new)
+		--: is(with, Function({ declared_settings.Sharing }, { declared.Change }))
+		trouble = sharing.change(with)
 		noted:wrote("sharing")
 	end
-	--: is_function(change, { Function({ sharings.Settings }, {}) }, {})
+	--: is_function(change, { Function({ declared_settings.Sharing }, { declared.Change }) }, {})
 	local function view_now(bases)
 		--: is(bases, List(String))
 		local handing = sharing.handing()
@@ -89,7 +88,7 @@ function M.open(o, path)
 			{ kind = "heading", key = "title", look = look.heading, text = "Share “" .. name .. "”" },
 			{ kind = "text", key = "who", text = "Who can connect:" },
 			{ kind = "one_of", key = "place", label = "Who can connect", look = look.choice, source = source(places, names), value = place, set = function(to)
-				if to ~= OTHER then change(function(new) new.listen = { to } end) end
+				if to ~= OTHER then change(function(own) return own.listen_addresses.to({ to }) end) end
 			end },
 		} --: is(children, List(things.Thing))
 		local function say(key, text) children[#children + 1] = { kind = "text", key = key, look = look.about, text = text } end
@@ -105,7 +104,7 @@ function M.open(o, path)
 		local handing = sharing.handing()
 		for i, one in ipairs(handing and handing.troubles or {}) do children[#children + 1] = { kind = "text", key = "trouble " .. i, text = one } end
 		children[#children + 1] = { kind = "group", key = "switch", look = look.actions, children = {
-			{ kind = "button", key = "on", look = look.button, text = settings.is_on and "Turn off sharing" or "Turn on sharing", press = function() change(function(new) new.is_on = not new.is_on end) end },
+			{ kind = "button", key = "on", look = look.button, text = settings.is_on and "Turn off sharing" or "Turn on sharing", press = function() change(function(own) return own.enabled.to(not own.enabled.value) end) end },
 			{ kind = "button", key = "settings", look = look.button, text = "Settings file", press = o.open_settings },
 		} }
 		say("about on", settings.is_on and "Sharing stays on until you turn it off: the app keeps running without windows, and sharing is on again when the app is restarted." or "Sharing is off, so nobody can connect.")
@@ -137,7 +136,7 @@ function M.open(o, path)
 				end
 				if not sharings.is_private(base or "") or settings.changes_without_encryption then
 					children[#children + 1] = { kind = "group", key = "open or not", look = look.actions, children = { { kind = "button", key = "allow", look = look.button, text = settings.changes_without_encryption and "Don't allow changes without encryption" or "Allow changes without encryption", press = function()
-						change(function(new) new.changes_without_encryption = not new.changes_without_encryption end)
+						change(function(own) return own.allow_changes_without_encryption.to(not own.allow_changes_without_encryption.value) end)
 					end } } }
 				end
 				local has_https = false
@@ -145,7 +144,7 @@ function M.open(o, path)
 				if not has_https then say("about https", "For an encrypted address, use a proxy with HTTPS on this computer, such as “tailscale serve” or Caddy, and enter its address in the settings file.") end
 				say("about versions", settings.keeps_versions and "When a device saves over a file, the previous version goes to the trash." or "When a device saves over a file, the previous version is lost.")
 				children[#children + 1] = { kind = "group", key = "versions", look = look.actions, children = { { kind = "button", key = "keep", look = look.button, text = settings.keeps_versions and "Don't keep previous versions" or "Keep previous versions", press = function()
-					change(function(new) new.keeps_versions = not new.keeps_versions end)
+					change(function(own) return own.keep_previous_versions.to(not own.keep_previous_versions.value) end)
 				end } } }
 			end
 			children[#children + 1] = { kind = "group", key = "connecting", look = look.everything, children = own:things(look) }

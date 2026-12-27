@@ -1,8 +1,8 @@
 -- Which schemas data files have, and what of the web may be loaded.
 --
---   schemas({ sys, root, log, state, look, saving, home, path_of }) -> data: for everything.ways.data. list(), kept(address): for everything.device_helpers. loading: everything.web_loading, or nil without a network
+--   schemas({ sys, root, log, state, look, settings, saving, home, path_of }) -> data: for everything.ways.data. settings(), list(), kept(address): for everything.device_helpers. loading: everything.web_loading, or nil without a network
 return function(o)
-	local sys, root, log, state, look, saving, home = o.sys, o.root, o.log, o.state, o.look, o.saving, o.home
+	local sys, root, log, state, look, settings, saving, home = o.sys, o.root, o.log, o.state, o.look, o.settings, o.saving, o.home
 	local on_disk, hash = { path_of = o.path_of }, require("web.hash")
 	-- Which schemas data files have. Those that were downloaded are kept in the cache.
 	local schema_files = require("data.schemas")
@@ -27,16 +27,36 @@ return function(o)
 		return schema_list
 	end
 	local function read_kept_schema(address) return saving.read(kept_schema(address)) end
-	local loading = sys.network and require("everything.web_loading").new({ network = sys.network, settings = function() return look.own().web_access end, change = look.change_web_access, files = sys.files, saving = saving, unix_time = sys.unix_time, log = log, state = state, cache = sys.own_path("cache"),
+	local function web_rules()
+		local access = settings.now().web_access
+		return { allow = access.allow.value, block = access.block.value }
+	end
+	local function allow(rule)
+		local setting, all = settings.now().web_access.allow, { rule }
+		for i, one in ipairs(setting.value) do all[i], all[i + 1] = one, rule end
+		return settings.change({ setting.to(all) })
+	end
+	-- What the settings say of schemas, as data.schema_settings has it: the same table until they change, which data.schemas needs.
+	local read_of, schema_settings
+	local function schemas_now()
+		local now = settings.now()
+		if read_of ~= now then
+			read_of, schema_settings = now, { off = {}, files = {} }
+			for format, is_on in pairs(now.json_schemas.enabled_by_format) do if not is_on.value then schema_settings.off[format] = true end end
+			for pattern, address in pairs(now.json_schemas.by_file_name.value) do schema_settings.files[#schema_settings.files + 1] = { pattern = pattern, address = address } end
+			table.sort(schema_settings.files, function(a, b) return a.pattern < b.pattern end)
+		end
+		return schema_settings
+	end
+	local loading = sys.network and require("everything.web_loading").new({ network = sys.network, settings = web_rules, allow = allow, files = sys.files, saving = saving, unix_time = sys.unix_time, log = log, state = state, cache = sys.own_path("cache"),
 		path_of = on_disk.path_of, place_of = sys.place_of, read_picture = sys.read_picture })
-	local known_schemas = schema_files.new({ settings = look.schemas, may = loading and loading.may_schema or function() return false end, home = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, kept = read_kept_schema, keep = function(address, text)
+	local known_schemas = schema_files.new({ settings = schemas_now, may = loading and loading.may_schema or function() return false end, home = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, kept = read_kept_schema, keep = function(address, text)
 		local ok, why = sys.files.make_private(schemas_kept)
 		if not ok then return "Can't keep the schema: " .. tostring(why) end
 		saving.replace(kept_schema(address), text, function(_, trouble) if trouble then log("Can't keep the schema: " .. trouble) end end)
 	end })
-	local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = loading and loading.allow_schema or function() return "This program was started without the network." end, choose = function(path, address) return look.set_schema(schema_files.pattern_of(path), address) end, is_chosen = function(path)
-		for _, one in ipairs(look.schemas().files) do if one.pattern == schema_files.pattern_of(path) then return true end end
-		return false
+	local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = loading and loading.allow_schema or function() return "This program was started without the network." end, choose = function(path, address) return settings.change({ settings.now().json_schemas.by_file_name.to(schema_files.pattern_of(path), address) }) end, is_chosen = function(path)
+		return settings.now().json_schemas.by_file_name.value[schema_files.pattern_of(path)] ~= nil
 	end }
-	return { data = data_schemas, list = listed_schemas, kept = read_kept_schema, loading = loading }
+	return { data = data_schemas, settings = schemas_now, list = listed_schemas, kept = read_kept_schema, loading = loading }
 end
