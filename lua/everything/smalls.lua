@@ -8,7 +8,7 @@
 --     side(): the maximum size of a picture, in device pixels. most_bytes: only the beginning of larger files is read
 --     target_of(at): as in everything.program: a link looks like what it leads to
 --     glance: of everything.listed_here; nil: folders are listed
---   Folders aren't watched for their previews: the address of a folder has its date, so there is a new preview once the list with it was read again.
+--   Folders aren't watched for their previews: there is a new preview once the list with a folder was read again and its date is another one.
 local changes = require("things.changes")
 local described = require("web.described")
 local json = require("web.json")
@@ -23,7 +23,7 @@ local way = require("everything.way")
 --: Options = { glance = Optional(Function({ String, Number, Function({ Optional(listed.Glance) }, {}) }, {})), reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, target_of = Function({ String }, { String }),
 --:     looked = Function({ thing.Thing }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- looked(one): the settings that its preview depends on, as a text; "" for none. follow_look(hear): hear() when settings changed.
---: One = { small = Optional(way.Small), number = Number, ask = Optional(Function({}, {})) }
+--: One = { at = String, small = Optional(way.Small), number = Number, ask = Optional(Function({}, {})) }
 --: Smalls = { of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
 
 local KEPT, AT_ONCE = 600, 4
@@ -117,12 +117,16 @@ return function(o)
 	-- Changed content needs a new preview.
 	local function key_of(one)
 		--: is(one, thing.Thing)
-		local own = thing.part(o.types, one, "files.file.File") or thing.part(o.types, one, "folders.folder.Folder")
+		local folder = thing.part(o.types, one, "folders.folder.Folder")
+		local own = thing.part(o.types, one, "files.file.File") or folder
 		if not own then return nil end
 		local told_by = thing.told_by(one)
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
 		local key = one.at --: is(key, String)
-		if told_by then key = key .. " " .. told_by else
+		if told_by then key = key .. " " .. told_by end
+		-- For a folder, told_by doesn't tell whether its content has changed.
+		if folder then changed = one.value.changed_at_unix_seconds end
+		if not told_by or folder then
 			if type(changed) == "number" then key = key .. " " .. changed end
 			if type(size) == "number" then key = key .. " " .. size .. " B" end
 		end
@@ -134,6 +138,8 @@ return function(o)
 		return key
 	end
 	--: is_function(key_of, { thing.Thing }, { Optional(String) })
+	-- By address: the key of the preview that was made last.
+	local latest = {} --: is(latest, Map(String, String))
 	local leads = {} --: is(leads, Map(String, String))
 	local small_at
 	local function small_of(one)
@@ -152,7 +158,10 @@ return function(o)
 			there.number = last
 			return there.small
 		end
-		local new = { small = nil, number = last, ask = nil } --: is(new, One)
+		-- What it looked like before is shown until the new one is there.
+		local before = known[latest[one.at] or ""]
+		latest[one.at] = key
+		local new = { at = one.at, small = before and before.small, number = last, ask = nil } --: is(new, One)
 		known[key], count = new, count + 1
 		if count > KEPT then
 			local all = {} --: is(all, List(Number))
@@ -162,6 +171,7 @@ return function(o)
 			for name, each in pairs(known) do
 				if each.number < least then
 					known[name], count = nil, count - 1
+					if latest[each.at] == name then latest[each.at] = nil end
 				end
 			end
 		end
@@ -179,7 +189,7 @@ return function(o)
 		--: is_function(ask, {}, {})
 		new.ask = ask
 		ask()
-		return nil
+		return new.small
 	end
 	--: is_function(small_of, { thing.Thing }, { Optional(way.Small) })
 	local by_at, asked = {}, {} --: is(by_at, Map(String, thing.Thing)); is(asked, Set(String))
@@ -188,14 +198,11 @@ return function(o)
 		if asked[at] then return end
 		asked[at] = true
 		reach.find(at, function(found)
+			-- One that isn't there isn't asked for again at each frame.
+			if found.is ~= "done" then return end
+			local own, seen = thing.read(o.types, found.value.type, found.value.value), found.value.at
+			if not own then return end
 			asked[at] = nil
-			local own, seen = nil, "" --: is(own, Optional(thing.Thing))
-			if found.is == "done" then own, seen = thing.read(o.types, found.value.type, found.value.value), found.value.at end
-			if not own then
-				-- Not asked for again at each frame.
-				asked[at] = true
-				return
-			end
 			by_at[at] = { at = at, seen = seen, type = own.type, name = own.name, value = own.value, can = own.can }
 			noted:wrote("at " .. at)
 		end)
