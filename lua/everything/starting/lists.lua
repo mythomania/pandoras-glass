@@ -2,7 +2,7 @@
 -- its listing (finding.listing), and an action that opens it. Its Way is in everything.starting.ways, what it shows in everything.list_kinds, and its types are among those of everything.start.
 --
 --   lists({ sys, sounds, software, folder, interval_ms, open, reach, shipped, written, say, notify, notifies_drives }) -> { begins, tools, sources, history, named, mount_image, watch_drives }. history: the record of the windows' steps (everything.history).
---     named(places) -> places, with what the window of each list is called added by its address (everything.program's `places`) folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
+--     named(places) -> places, with what the window of each list is called, and what it shows when it's empty (shipped.list_empty), added by its address (everything.program's `places`) folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
 --     say(text): tells the person something. notify(text, clicked): the same in a notice of its own, which does clicked() when it's pressed. notifies_drives(): whether the settings want a notice for a connected drive
 --     mount_image(path, told): shows a disk image file as a drive and mounts it: told(the path of its folder), or told(nil, why). nil: not on this computer
 --     watch_drives(): from then on, a drive that is connected gets a notice that opens it. nil: not on this computer
@@ -158,7 +158,7 @@ return function(o)
 		end
 	end
 	return { begins = begins, tools = tools, sources = sources, history = history, mount_image = mount_image, watch_drives = watch_drives, named = function(places)
-		for at, title in pairs(titles) do places[at] = { name = title, empty = nil } end
+		for at, title in pairs(titles) do places[at] = { name = title, empty = o.shipped.list_empty[at] } end
 		return places
 	end }
 end

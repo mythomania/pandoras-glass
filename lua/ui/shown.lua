@@ -80,6 +80,8 @@ local GAP = 0.5
 local BOX = 1.125
 -- How high a slider is.
 local RANGE = 1.5
+-- How thick the bar of a meter is, in the room of a slider.
+local METER = 0.375
 
 local NONE = {}
 --: is(NONE, looks.Rule)
@@ -722,6 +724,40 @@ function M.new(o)
 		return box(worn, mask, may, ink, { key = el.key, is = is, names = NO_NAMES, middle = true, own = { size * FIELD_LEAST, size * FIELD }, children = { { kind = "group", arrange = arranged, children = { drawing } } } })
 	end
 	--: is_function(range_of, { Dress, Around, things.Range }, { elements.Element })
+
+	-- args: the value, its color, that of the rest, that of the outline or 0, and how thick the bar is.
+	local function draw_meter(list, w, h, args)
+		local value, color, line, outline, thick = args[1] or 0, args[2] or 0, args[3] or 0, args[4] or 0, args[5] or 0
+		local y, filled = h / 2 - thick / 2, w * max(0, min(1, value))
+		if outline ~= 0 then list:round_rect(-1.5, y - 1.5, w + 3, thick + 3, thick / 2 + 1.5, outline) end
+		list:round_rect(0, y, w, thick, thick / 2, line)
+		-- A share too small for round ends is still seen as one.
+		if filled > 0 then list:round_rect(rtl and w - max(thick, filled) or 0, y, max(thick, filled), thick, thick / 2, color) end
+	end
+	--: is(draw_meter, elements.Draw)
+	-- As a slider's room, so that a line with one or the other is as high. Nothing of it can be pressed, and the keys don't go there.
+	local function meter_of(dress, around, el)
+		--: is(dress, Dress); is(around, Around); is(el, things.Meter)
+		local path = around.path .. "/" .. tree.step(el.key)
+		local worn = wear(dress, "meter", el.look)
+		local mask, may = met(worn, near_of("meter", el.look, around, path, false, el.states))
+		local ink = inked(around.ink, rule_of(worn, mask))
+		local size, color = ink.size * em, ink.color.value
+		local arranged = range_sizes[size]
+		if not arranged then
+			local made = { widths = function() return FIELD_LEAST * size, FIELD * size end, place = function(children, room)
+				local h = RANGE * size
+				children.at(1):measure(room.w, h)
+				children.at(1):put(0, 0)
+				return room.w, h
+			end } --: is(made, elements.Arrange)
+			arranged, range_sizes[size] = made, made
+		end
+		local is = { role = "meter", name = el.label, value = tostring(max(0, min(1, el.value))) } --: is(is, controls.Is)
+		local drawing = { kind = "drawing", w = 0, h = 0, draw = draw_meter, args = { el.value, color, dresses.thin(color, 0.3), ink.halo and ink.halo.color or 0, METER * size } } --: is(drawing, elements.Element)
+		return box(worn, mask, may, ink, { key = el.key, is = is, names = NO_NAMES, middle = true, own = { size * FIELD_LEAST, size * FIELD }, children = { { kind = "group", arrange = arranged, children = { drawing } } } })
+	end
+	--: is_function(meter_of, { Dress, Around, things.Meter }, { elements.Element })
 
 	-- Text and mark: the text gets all the room but that for the mark, and what doesn't fit isn't seen.
 	local shut = {}
@@ -1413,6 +1449,8 @@ function M.new(o)
 			return choose_of(dress, around, el)
 		elseif el.kind == "range" then
 			return range_of(dress, around, el)
+		elseif el.kind == "meter" then
+			return meter_of(dress, around, el)
 		elseif el.kind == "unfold" then
 			return unfold_of(dress, around, el)
 		elseif el.kind == "group" then

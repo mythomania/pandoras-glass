@@ -494,7 +494,7 @@ function M.new(o, around, feed)
 			-- A share of something is a bar that nobody can move, and says the share as text to who can't see it.
 			local share = part.bar and is_there(key) and has.supply.value(key, part.id) or nil
 			if type(share) == "number" then
-				cells[#cells + 1] = { look = rule("part_" .. i), thing = { kind = "range", key = "bar_" .. part.id, look = rule("meter"), label = part.label, value = math.max(0, math.min(1, share)), text = text_of(part, key, small), set = function() end, off = true } }
+				cells[#cells + 1] = { look = rule("part_" .. i), thing = { kind = "meter", key = "bar_" .. part.id, label = part.label, value = math.max(0, math.min(1, share)), text = text_of(part, key, small) } }
 			else cells[#cells + 1] = { look = rule("part_" .. i), text = text_of(part, key, small) } end
 		end
 		if parts[1] and is_missing(key) then cells[3] = { look = rule("part_1"), text = "Missing" } end
