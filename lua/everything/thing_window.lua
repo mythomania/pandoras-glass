@@ -193,7 +193,8 @@ local M = {}
 --   which is only known once it has a view; otherwise it gets a window of its own as by Program.open, or a tab of that window with as_tab. is_any: whatever it is, it goes there. steps: of the place that it's opened from; a place gets none. view: as Wanted has it. back(own), forward(own), up(own) -> what goes there, or nil if there is nothing
 --   beside(own, by) -> what shows the next thing (1) of the window's stepping there instead, or the one before (-1); nil: it has none. show(own, to): shows that neighbor there. known(own): what its stepping knows the shown thing as
 -- The tabs of a window (everything.tabs). list(own) -> those of its window, for a strip; nil: it has no other. show(own): its window shows it. closes(own): it's about to be closed
---   carries(own, offered) -> what is offered when the thing of that window is dragged, with the window itself as a tab among it. takes(given), joins(given), take(given, own, index): of what is dragged onto its strip or controls
+--   carries(own, offered) -> what is offered when the thing of that window is dragged, with the window itself as a tab among it. let_go(own, offered): what was dragged from that window was let go where
+--   nothing is: each opens in a window of its own, where the pointer is if the desktop tells that. takes(given), joins(given), take(given, own, index): of what is dragged onto its strip or controls
 --   actions(own) -> what can be done with the tabs there. open(thing, own, steps, view): opens it as a new tab of that window, with the stepping of the place that it's opened from, in that view (Wanted) if one is given. opens_in(thing, as_place) -> where it opens from another window: "same_tab", "new_tab" or "new_window". as_place: if it turns out to be gone through like a folder
 --: TabAction = { id = String, run = Function({}, {}) }
 --: Tabbing = {
@@ -206,6 +207,7 @@ local M = {}
 --:   takes = Function({ selections.Given }, { Optional(String) }),
 --:   joins = Function({ selections.Given }, { Boolean }),
 --:   carries = Function({ Own, selections.Offered }, { selections.Offered }),
+--:   let_go = Function({ Own, selections.Offered }, {}),
 --:   take = Function({ selections.Given, Own, Optional(Number) }, {}),
 --: }
 -- What the program does with the trash (everything.trash_place's, for a window).
@@ -865,6 +867,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local given = ask and #what == 1 and what[1] == mine and verb ~= "take" and ask() or nil
 		local file_with = program.file_with
 		local tabbing, as_tab = program.tabs, own
+		if verb == "carry" and tabbing and as_tab then
+			local carried = offered
+			offered.ended = function(_, is_let_go) if is_let_go then tabbing.let_go(as_tab, carried) end end
+		end
 		-- The window's own thing, dragged: on the tabs or controls of another window it's this window that goes there, not a second one of the same file.
 		if verb == "carry" and tabbing and as_tab and not inside and #what == 1 and what[1] == mine then
 			if given and file_with then offered = handed.instead(offered, given, file_with) end

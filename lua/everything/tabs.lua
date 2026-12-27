@@ -7,6 +7,7 @@
 --     find(own): asks the person what to open as a new tab of that window. opens_in(thing, as_place): what the settings say about where it opens from another window; as_place: if it turns out to be gone through like a folder
 --     own_of(id): the window with that id, if it's open. takes(given), take(given, own): whether files that are dragged can be opened, and opens them as tabs of that window
 --     quietly(own): its tab closes next without the person closing it, as it goes elsewhere
+--     put_out(text, own, spot): what was dragged from that window, as everything.handed wrote it, opens in windows of its own, there; nil: where new windows go
 --     changed(): something is different that is to be there after a new start
 --   Tabs: tabbing: what thing_window's Program has as `tabs`. open_at(at, name, own, steps): opens what is there as a new tab of that window, with the stepping of the place that it's opened from
 --     join(new, with, index): `new`, opened in the window of `with` (Own.tab_here), is its tab from now on, at that place; nil: after `with`
@@ -16,6 +17,7 @@
 --     restoring(state, open), restored(state, own, is_in): at a start, or when a closed tab is opened again: open(into) is called once it's known whether the window that it was in is there (then `into` shows it there); is_in: it was opened in there
 --   What is kept with a tab (`tabs` in its state): group: which window, the same for all its tabs. index: its place there. is_shown: it's the one that the window shows
 local changes = require("things.changes")
+local handed = require("everything.handed")
 local json = require("web.json")
 local presentations = require("everything.presentation")
 local selections = require("window.selections")
@@ -48,6 +50,7 @@ local M = {}
 --:   stands = Function({}, { Optional(stands.Stands) }),
 --:   find = Function({ Own }, {}),
 --:   quietly = Function({ Own }, {}),
+--:   put_out = Function({ String, Own, Optional(presentations.Spot) }, {}),
 --:   own_of = Function({ Number }, { Optional(Own) }),
 --:   takes = Function({ selections.Given }, { Optional(String) }),
 --:   take = Function({ selections.Given, Own }, {}),
@@ -279,6 +282,8 @@ function M.new(o)
 		local types = { TAB } --: is(types, List(String))
 		for _, one in ipairs(offered.types) do types[#types + 1] = one end
 		return { types = types, write = function(type_, give) if type_ == TAB then give(tostring(own.id)) else offered.write(type_, give) end end, ended = offered.ended, can_move = offered.can_move, keeps = offered.keeps }
+	end, let_go = function(own, offered)
+		find_pointer(function(spot) offered.write(handed.OWN, function(text) if text then o.put_out(text, own, spot) end end) end)
 	end, take = function(given, onto, index)
 		if not given.types[TAB] then return o.take(given, onto) end
 		given.read(TAB, function(text)

@@ -99,7 +99,7 @@ function M.new(browser, bridge, shared)
 		local before = copied
 		copied = offered
 		local ended = before and before.ended
-		if ended then ended(false) end
+		if ended then ended(false, false) end
 	end
 	document.listen.copy(function() set_copied(nil) end)
 	document.listen.cut(function() set_copied(nil) end)

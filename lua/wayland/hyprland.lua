@@ -8,6 +8,7 @@
 --       tiled(): called instead if the window is tiled, because then Hyprland determines the size. Needed because Hyprland's own option for keeping the aspect ratio uses the larger of both sizes, so that dragging a side inward has no effect
 --     own.let_through(x, y, is_had, done) -> Carry: the pointer is at x, y (logical pixels in the window), where the window doesn't want it. Passes it to the window behind until step() finds it where
 --       is_had(x, y) is true, then calls done(). Also ends if the window moves, is hidden or can't be found. Call step() regularly: Hyprland has no event for cursor motion outside the window. Needed because Hyprland finds a floating window by its box and ignores its input region (ViewHitTester.cpp, windowAtInternal), so no window gets the pointer there
+--     own.find_pointer(told): told(x, y): where the pointer is, in logical pixels from the corner of the window's content, also if it is elsewhere; told(nil, 0): that can't be read
 --     own.keep_shape(whether): keeps the aspect ratio however it's resized, including by Hyprland's own shortcuts
 --     own.bare(whether): removes Hyprland's border, shadow, blur and rounded corners
 --     own.place(told): told(place): the current position (window.placed); nil: it can't be read, or the window is fullscreen
@@ -45,7 +46,7 @@ local abs, floor, max = math.abs, math.floor, math.max
 --: Shape = { shape = Number, least_w = Number, least_h = Number }
 -- Cursor position, and the window's position once its animation has ended.
 --: Glance = { x = Number, y = Number, left = Number, top = Number, workspace = String, floats = Boolean }
---: Own = { carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(placed.Box) }, {}) }, {}) }
+--: Own = { find_pointer = Function({ Function({ Optional(Number), Number }, {}) }, {}), carry = Function({}, { Carry }), let_through = Function({ Number, Number, Function({ Number, Number }, { Boolean }), Function({}, {}) }, { Carry }), pull = Function({ String, Shape, Function({}, {}) }, { Carry }), keep_shape = Function({ Boolean }, {}), bare = Function({ Boolean }, {}), place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}), around = Function({ Function({ Optional(placed.Box) }, {}) }, {}) }
 -- on: the names of the workspaces, as used in commands, with the name of the monitor that each is on.
 -- seen: those that are visible on a monitor.
 --: Layout = { screens = List(Screen), by_id = Map(Number, Screen), on = Map(String, String), seen = Set(String) }
@@ -164,6 +165,28 @@ function M.new(o)
 		end)
 	end
 	--: is_function(point, { Function({ Optional(Number), Number }, {}) }, {})
+
+	-- The pointer, counted from the corner of the window's content. Both are read in one batch, so that they are from the same moment.
+	local function point_in(tag, told)
+		--: is(tag, String); is(told, Function({ Optional(Number), Number }, {}))
+		o.ask("[[BATCH]]j/cursorpos;j/clients", function(answer)
+			--: is(answer, Optional(String))
+			-- Strings are escaped, so the answers contain no empty lines.
+			local first, second = (answer or ""):match("^(.-)\n\n\n(.*)$")
+			local pointer, clients = first and json.is_utf8(first) and json.read(first) or nil, second and json.is_utf8(second) and json.read((second:gsub("%s+$", ""))) or nil
+			local x, y = nil, 0 --: is(x, Optional(Number))
+			attempt(function()
+				local at = values.fields(pointer)
+				for _, each in ipairs(values.items(clients)) do
+					local own = found_in(each, tag)
+					if own then x, y = values.number(at.x) - own.x, values.number(at.y) - own.y end
+				end
+			end)
+			if not x then complain("where the pointer is in a window can't be read") end
+			told(x, y)
+		end)
+	end
+	--: is_function(point_in, { String, Function({ Optional(Number), Number }, {}) }, {})
 
 	-- old: the name before 0.53, if it was different.
 	local function set(found, prop, value, old, done)
@@ -749,7 +772,7 @@ function M.new(o)
 			end
 			--: is_function(go_on, {}, {})
 			if is_reading then waiting = go_on else go_on() end
-		end, let_through = function(x, y, is_had, done) return let_through(tag, x, y, is_had, done) end, carry = function() return carry(tag, nil, nil, nil) end, pull = function(side, how, tiled) return carry(tag, side, how, tiled) end, keep_shape = function(whether) keep_shape(tag, whether) end, bare = function(whether) bare(tag, whether) end }
+		end, let_through = function(x, y, is_had, done) return let_through(tag, x, y, is_had, done) end, find_pointer = function(told) point_in(tag, told) end, carry = function() return carry(tag, nil, nil, nil) end, pull = function(side, how, tiled) return carry(tag, side, how, tiled) end, keep_shape = function(whether) keep_shape(tag, whether) end, bare = function(whether) bare(tag, whether) end }
 	end }
 end
 --: is_function(M.new, { Options }, { Hyprland })
