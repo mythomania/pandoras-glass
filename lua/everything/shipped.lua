@@ -106,6 +106,10 @@ M.people = {
 	draw_ellipse = { label = "Ellipse", words = "draw shape circle", is_here = true },
 	draw_arrow = { label = "Arrow", words = "draw shape line", is_here = true },
 	draw_text = { label = "Text", words = "draw write letters", is_here = true },
+	next_tool = { label = "Next tool", words = "edit draw switch", is_here = true },
+	previous_tool = { label = "Previous tool", words = "edit draw switch", is_here = true },
+	thicker = { label = "Thicker lines", words = "draw size width larger stroke", is_here = true },
+	thinner = { label = "Thinner lines", words = "draw size width smaller stroke", is_here = true },
 	stroke_color = { label = "Color", words = "drawing stroke line", is_here = true },
 	fill_color = { label = "Fill", words = "drawing background color", is_here = true },
 	stroke_size = { label = "Size", words = "drawing width thickness line font", is_here = true },
@@ -419,6 +423,11 @@ M.bindings = {
 	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, pointer = { "ctrl+wheel:down" }, in_text = true },
 	-- On French keyboards, à is on the key that types 0 with Shift.
 	{ id = "next_mode", scope = "thing", keys = { "s" } },
+	-- While a drawing tool is in use, as in qti's screenshot editor. With Ctrl the wheel still zooms ("larger", "smaller").
+	{ id = "thicker", scope = "thing", pointer = { "wheel:up" } },
+	{ id = "thinner", scope = "thing", pointer = { "wheel:down" } },
+	{ id = "next_tool", scope = "thing", keys = { "]" } },
+	{ id = "previous_tool", scope = "thing", keys = { "[" } },
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
 	-- As in mpv, VLC and browsers, as far as they agree. A click on the film plays or pauses and the wheel over it moves through it, as the user said. Not bound to anything yet: "content:double".
 	{ id = "play_pause", scope = "thing", keys = { "space", "k" }, pointer = { "content:click" } },
@@ -544,6 +553,10 @@ M.groups = {
 		draw_arrow
 		draw_text
 		draw_erase
+		next_tool
+		previous_tool
+		thicker
+		thinner
 		stroke_color
 		fill_color
 		stroke_size

@@ -984,6 +984,20 @@ function M.open(program, first, saved, told, as, spot)
 		if is_self and view and view.tools then
 			if editing then add("apply", now(function() edit(false, nil) end)) else add("edit", now(function() edit(true, nil) end)) end
 			for _, tool in ipairs(view and view.tools or {}) do if people[tool.id] and tool ~= editing then add(tool.id, now(function() edit(true, tool) end)) end end
+			local in_hand, all_tools = editing, view and view.tools or {}
+			if in_hand and #all_tools > 1 then
+				local function step(by)
+					--: is(by, Number)
+					return now(function()
+						local at = 1
+						for i, tool in ipairs(all_tools) do if tool == in_hand then at = i end end
+						edit(true, all_tools[(at - 1 + by) % #all_tools + 1])
+					end)
+				end
+				--: is_function(step, { Number }, { Function({ invoking.Context }, {}) })
+				add("next_tool", step(1))
+				add("previous_tool", step(-1))
+			end
 		end
 		local reload = is_self and view and view.reload or nil
 		if reload then add("reload", now(function()
