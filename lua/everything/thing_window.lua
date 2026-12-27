@@ -73,7 +73,7 @@ local M = {}
 --: Placing = { label = String, name = String, got = Function({ Optional(Json) }, {}) }
 -- now: what is asked. changed(): it's another. show(at): opens the folder to begin in, for the thing there. add(name, content, folder_at, from, opens, told): as Program.add, and told(whether it's there)
 -- opens: it gets a window
--- drop(at): the draft there has a place now
+-- drop(at): the draft there has a place now: its window closes, and nothing of it is kept
 --: Places = { now = Optional(Placing), changed = Function({}, {}), show = Function({ String }, {}), add = Function({ String, doing.Content, String, Optional(Own), Boolean, Function({ Boolean }, {}) }, {}), drop = Function({ String }, {}) }
 -- way(): the id of the Way that shows it.
 -- is_shared(): its changes are also in the other windows of the same file (way.View)
@@ -567,7 +567,13 @@ function M.open(program, first, saved, told, as, spot)
 			return true
 		end
 		--: is_function(over, {}, { Boolean })
-		new.got = function(value) if over() then got(value) end end
+		new.got = function(value)
+			if not over() then return end
+			-- Given up in a folder window: back to what asked.
+			local mine_now = own
+			if value == nil and mine_now then mine_now.come_forward() end
+			got(value)
+		end
 		asking.work.when_stopped(function() over() end)
 		all.now = new
 		all.changed()
@@ -1950,8 +1956,8 @@ function M.open(program, first, saved, told, as, spot)
 				return one and one.label or id
 			end, at = function() return mine.at end, follow = function(folder_at, name, hear) stops[#stops + 1] = program.follow(folder_at, name, function() hear() end) end, add = function(name, bytes, said) program.add(name, bytes, (thing.place_of(mine.at)), own, said) end,
 			add_to = program.places and function(name, bytes, folder_at, opens, told) if program.places then program.places.add(name, bytes, folder_at, own, opens, told) end end or nil, leave = program.places and function()
+				-- Its window closes with it.
 				if program.places then program.places.drop(mine.at) end
-				if opened then opened.close() end
 			end or nil,
 			put_in_trash = function(bytes, hear) program.doing.put_in_trash(mine.at, bytes, function(why) hear(why) end) end,
 			small = program.small, small_again = program.small_again, run = function(id, what) run(id, what, { via = "key", at = nil }, nil) end, begins = function(hear)
