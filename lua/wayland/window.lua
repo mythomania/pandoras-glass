@@ -514,6 +514,10 @@ function Window:reshape(within, cannot)
 		return own.reshape(function(room)
 			local box = within(room)
 			if box then self.free = { w = box.w, h = box.h } end
+			-- The pointer stands still while the window's corner moves, and the compositor only says where it is in the window now once it moves or enters something: until then
+			-- the next turn of the wheel, which zooms around the pointer, would count from where it was.
+			local on = self:pointed()
+			if box and on and not on.popup then self.pointer_x, self.pointer_y = self.pointer_x - box.x, self.pointer_y - box.y end
 			return box
 		end, cannot)
 	end

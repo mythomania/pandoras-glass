@@ -2,7 +2,11 @@
 -- screen, they are placed over the edge instead. They appear when the pointer is over the content or when requested, and stay while the pointer moves to them or is on them (WCAG 1.4.13).
 --
 --   beside.new({ controls, place, open, told, is_open }) -> beside. is_open(): whether something that was opened from a control is open, such as a menu; as long as it is, all controls stay that are there. controls(): the current ones, in order: those on the same side stand next to each other
---     place(control, before, above, no_room) -> its ui.near Place. before: the box of the one before it on that side, or in the same box `at`, as near:box() has it. above: for a corner at the bottom, that of the one on the side "bottom", which is between it and the window. no_room: below that one there was none, so the compositor has put it on that one
+--     place(control, before, above, no_room, past, is_back) -> its ui.near Place. before: the box of the one before it on that side, or in the same box `at`, as near:box() has it. above: for a corner at the bottom, the box around those on the side "bottom", which are between it and the window. no_room: below those there was none, so the compositor has put it on them
+--       past: it begins a line of its own, and this is the box around all that are before it on its side: it goes beyond that, away from the window. is_back: to the other side of that box instead, as beyond it there was no room either
+--     inside(control) -> the row that is between this control's and the window, as "tabs", or nil: its box is `above` then, as for the bottom
+--   No two on a side cover each other, and none covers the row between it and the window: where the compositor has put one onto those, as the screen ends there, it begins a new line (`past`), and what begins a row goes to the other side of the row between (`no_room`). That is found out before it's drawn first, and
+--     one that was drawn isn't moved to another line while the pointer is in its row. Those with a box `at` are outside of this: they stand in a column anyway
 --     gap: between two in a row (logical pixels)
 --     open(control, place, pointer) -> a ui.near for it, or nil
 --     told(what, key, x, y): pointer events on a control: "enter", "over" when it moves and "leave"; for `raw` controls also "press", then "drag" when it has moved far enough and "move" from then on, and at the end "drop", or "click" if it hasn't been dragged
@@ -31,11 +35,12 @@ local THAW_MS = 400
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: Control = { key = String, side = String, at = Optional(Box), make = Function({ String }, { elements.Element }), raw = Boolean, is_kept = Boolean }
 --: Told = Function({ String, String, Number, Number }, {})
---: PlaceOf = Function({ Control, Optional(popups.Rect), Optional(popups.Rect), Boolean }, { nears.Place })
+--: PlaceOf = Function({ Control, Optional(popups.Rect), Optional(popups.Rect), Boolean, Optional(popups.Rect), Boolean }, { nears.Place })
 --: Open = Function({ Control, nears.Place, nears.Pointer }, { Optional(nears.Near) })
---: Options = { gap = Number, controls = Function({}, { List(Control) }), place = PlaceOf, open = Open, told = Told, now_ms = Function({}, { Number }), is_open = Function({}, { Boolean }) }
--- no_room: the one that it stands below leaves no room for it; above_y: where that was then.
---: One = { above_y = Optional(Number), no_room = Boolean, near = nears.Near, side = String, dx = Number, dy = Number }
+--: Options = { gap = Number, controls = Function({}, { List(Control) }), place = PlaceOf, inside = Function({ Control }, { Optional(String) }), open = Open, told = Told, now_ms = Function({}, { Number }), is_open = Function({}, { Boolean }) }
+-- no_room: those that it stands below leave no room for it; above_y, above_h: where they were then. line: it begins a line: "after" those before it, or "back" on their other side.
+-- is_fit: it's where it can stay, so it's drawn. is_seen: it has been drawn.
+--: One = { above_y = Optional(Number), above_h = Optional(Number), no_room = Boolean, line = Optional(String), is_fit = Boolean, is_seen = Boolean, near = nears.Near, side = String, dx = Number, dy = Number, gravity = String }
 --: Pressed = { key = String, x = Number, y = Number, is_dragged = Boolean }
 -- The row that the pointer is in. keys: its controls in their order, with those that are no longer asked for. was: each as it was asked for last. away_ms: since when the pointer isn't in it.
 --: Frozen = { row = String, keys = List(String), was = Map(String, Control), away_ms = Optional(Number) }
@@ -46,12 +51,48 @@ local FRESH_MS = 16
 -- The rows that begin at the left.
 local FROM_LEFT = { top_left = true, bottom_left = true } --: is(FROM_LEFT, Set(String))
 
+-- An unfitted one is looked at again after this time, as a compositor may never say where a moved one is (ms).
+local UNFIT_MS = 100
+
 local Beside = {}
 Beside.__index = Beside
 
+-- Whether one lies on the other, by more than the pixel that rounding can give.
+local function covers(a, b)
+	--: is(a, popups.Rect); is(b, popups.Rect)
+	return a.x + 1 < b.x + b.w and b.x + 1 < a.x + a.w and a.y + 1 < b.y + b.h and b.y + 1 < a.y + a.h
+end
+--: is_function(covers, { popups.Rect, popups.Rect }, { Boolean })
+
+-- The box around both.
+local function joined(a, b)
+	--: is(a, Optional(popups.Rect)); is(b, popups.Rect)
+	if not a then return b end
+	local x, y = min(a.x, b.x), min(a.y, b.y)
+	return { x = x, y = y, w = max(a.x + a.w, b.x + b.w) - x, h = max(a.y + a.h, b.y + b.h) - y }
+end
+--: is_function(joined, { Optional(popups.Rect), popups.Rect }, { popups.Rect })
+
+-- how: as One's line. span: the box around those before it on its side.
+local function place_of(self, control, before, above, span, how, no_room)
+	--: is(self, Beside); is(control, Control); is(before, Optional(popups.Rect)); is(above, Optional(popups.Rect)); is(span, Optional(popups.Rect)); is(how, Optional(String)); is(no_room, Boolean)
+	if not how or not span then return self.o.place(control, before, above, no_room, nil, false) end
+	-- Back from all that is on that side of the window.
+	return self.o.place(control, nil, above, no_room, how == "back" and above and joined(above, span) or span, how == "back")
+end
+--: is_function(place_of, { Beside, Control, Optional(popups.Rect), Optional(popups.Rect), Optional(popups.Rect), Optional(String), Boolean }, { nears.Place })
+
+local function differs(one, place)
+	--: is(one, One); is(place, nears.Place)
+	return one.dx ~= (place.dx or 0) or one.dy ~= (place.dy or 0) or one.gravity ~= place.gravity
+end
+--: is_function(differs, { One, nears.Place }, { Boolean })
+
 function M.new(o)
 	--: is(o, Options)
-	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false, was_open = false, controls = {}, placed = {}, frozen = nil, fresh_until = 0, is_due = false }, Beside)
+	local self = setmetatable({ o = o, all = {}, is_over = false, on = nil, since = 0, is_called = false, is_hidden = false, pressed = nil, are_shown = false, is_resting = false, was_open = false, controls = {}, placed = {}, spans = {}, waited = {}, frozen = nil, fresh_until = 0, is_due = false }, Beside)
+	-- spans, waited: as run() left its `spans` and `waits`.
+	--: is(self.spans, Map(String, popups.Rect)); is(self.waited, Set(String))
 	--: is(self.controls, List(Control)); is(self.placed, List(Control)); is(self.frozen, Optional(Frozen)); is(self.fresh_until, Number)
 	--: is(self.all, Map(String, One)); is(self.on, Optional(String)); is(self.since, Number); is(self.pressed, Optional(Pressed))
 	return self
@@ -220,7 +261,7 @@ end
 
 function Beside:moved()
 	for _, one in pairs(self.all) do one.near:close() end
-	self.all, self.frozen = {}, nil
+	self.all, self.frozen, self.spans, self.waited = {}, nil, {}, {}
 end
 
 function Beside:run()
@@ -230,8 +271,13 @@ function Beside:run()
 	self.was_open = is_open
 	local wanted, waited = wants(self), self.o.now_ms() - self.since
 	if wanted ~= self.are_shown and waited >= (wanted and COME_MS or GO_MS) then self.are_shown = wanted end
-	local still, last = {}, {} --: is(still, Set(String)); is(last, Map(String, nears.Near))
+	local still, last = {}, {} --: is(still, Set(String)); is(last, Map(String, One))
 	local is_new = {} --: is(is_new, Set(String))
+	-- Of each row, as far as the loop has come. spans: the box around all of it; lines: around its last line. moves: one of it isn't where it stays yet, so nothing is known of what
+	-- follows it. waits: not all of it is drawn, so what stands beyond the row waits.
+	local spans, lines = {}, {} --: is(spans, Map(String, popups.Rect)); is(lines, Map(String, popups.Rect))
+	local moves, waits = {}, {} --: is(moves, Set(String)); is(waits, Set(String))
+	local was_spans, was_waited = self.spans, self.waited --: is(was_spans, Map(String, popups.Rect)); is(was_waited, Set(String))
 	local now = self.o.now_ms()
 	if now >= self.fresh_until then
 		self.controls, self.fresh_until, self.is_due = self.o.controls(), now + FRESH_MS, false
@@ -261,32 +307,89 @@ function Beside:run()
 			end
 			local before, box = last[row], nil --: is(box, Optional(popups.Rect))
 			if before then
-				box = before:box()
-				-- It goes next to where the other one really is, as the screen's edge can have moved that.
-				if not box then continue end
+				box = before.near:box()
+				-- It goes next to where the other one really is, as the screen's edge can have moved that: so once that one is drawn.
+				if not box or not at and not before.is_seen then
+					waits[row] = true
+					continue
+				end
 			end
-			local bottom, above = control.side ~= "bottom" and control.side:find("^bottom") and not control.at and last.bottom or nil, nil --: is(above, Optional(popups.Rect))
-			if bottom then
-				above = bottom:box()
-				if not above then continue end
+			local above = nil --: is(above, Optional(popups.Rect))
+			if control.side ~= "bottom" and control.side:find("^bottom") and not at then
+				-- As the run before this one left them if this one hasn't come to them: the row that the pointer is in comes first.
+				local is_reached = last.bottom ~= nil or waits.bottom
+				if waits.bottom or not is_reached and was_waited.bottom then
+					waits[row] = true
+					continue
+				end
+				above = is_reached and spans.bottom or was_spans.bottom
+			elseif not at then
+				-- A row that is between its own and the window, as the tab strip: as the run before this one left it, since it may come later in the order.
+				local inner = self.o.inside(control)
+				if inner and was_waited[inner] then
+					waits[row] = true
+					continue
+				end
+				above = inner and was_spans[inner] or nil
 			end
-			local own = there and above and there.near:box()
-			if there and above and there.above_y ~= above.y then there.above_y, there.no_room = above.y, false end
-			if there and above and own and own.y < above.y + above.h and own.y + own.h > above.y and own.x < above.x + above.w and own.x + own.w > above.x then there.no_room = true end
-			local place = self.o.place(control, box, above, there ~= nil and there.no_room)
-			if there and (there.dx ~= (place.dx or 0) or there.dy ~= (place.dy or 0)) then
-				there.dx, there.dy = place.dx or 0, place.dy or 0
-				there.near:put(place)
-			elseif not there then
+			if there and above and (there.above_y ~= above.y or there.above_h ~= above.h) then there.above_y, there.above_h, there.no_room = above.y, above.h, false end
+			local span, line = spans[row], lines[row]
+			local how, no_room = nil, false --: is(how, Optional(String))
+			if there then how, no_room = there.line, there.no_room end
+			-- What follows another one in its line is on the same side of the rows between as that one.
+			if before and not at and not how then no_room = before.no_room end
+			local place = place_of(self, control, box, above, span, how, no_room)
+			local is_other = there ~= nil and differs(there, place)
+			if there and at then there.is_fit = true
+			elseif there and not is_other and not moves[row] and there.near:is_placed() then
+				local own = there.near:box()
+				-- One that was drawn stays in its line while the pointer is in the row.
+				if own and not (frozen and frozen.row == row and there.is_seen) then
+					local against = how and span or line
+					local is_on_above = above ~= nil and not no_room and covers(own, above)
+					-- What begins its row or a line goes to the other side of the rows between it and the window; another one begins a line first.
+					if is_on_above and (how or not box) then no_room = true
+					elseif how ~= "back" and (is_on_above or against and covers(own, against)) then how = how and "back" or "after" end
+				end
+				if no_room ~= there.no_room or how ~= there.line then
+					there.no_room, there.line = no_room, how
+					place = place_of(self, control, box, above, span, how, no_room)
+					is_other = differs(there, place)
+				elseif own then there.is_fit = true end
+			end
+			if there and is_other then
+				moves[row] = true
+				if there.is_seen then
+					there.dx, there.dy, there.gravity = place.dx or 0, place.dy or 0, place.gravity
+					there.near:put(place)
+				else
+					-- A popup that wasn't drawn yet can't be moved (xdg_popup.reposition), and needn't be: it's opened where it belongs.
+					there.near:close()
+					self.all[control.key], there = nil, nil
+					if self.on == control.key then self.on = nil end
+				end
+			end
+			if not there then
 				local near = self.o.open(control, place, pointer_of(self, control.key))
 				if near then
 					is_new[row] = true
-					local new = { above_y = above and above.y, no_room = false, near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0 } --: is(new, One)
+					local new = { above_y = above and above.y, above_h = above and above.h, no_room = no_room, line = how, is_fit = false, is_seen = false, near = near, side = control.side, dx = place.dx or 0, dy = place.dy or 0, gravity = place.gravity } --: is(new, One)
 					there = new
 					self.all[control.key] = there
 				end
 			end
-			if there then last[row] = there.near end
+			if not (there and there.is_seen) then waits[row] = true end
+			if there then
+				last[row] = there
+				local own = there.near:box()
+				if not there.is_fit or not there.near:is_placed() then moves[row] = true end
+				-- While its size changes it has no box, and what stands beyond its row keeps its place.
+				if not own then waits[row] = true end
+				if own and not at then
+					spans[row] = joined(span, own)
+					lines[row] = how and own or joined(line, own)
+				end
+			end
 		end
 	end
 	if frozen then
@@ -303,6 +406,7 @@ function Beside:run()
 			if self.on == key then self.on = nil end
 		end
 	end
+	self.spans, self.waited = spans, waits
 	-- The edge of the screen has to move a whole row, instead of one control onto the other.
 	local taken = {} --: is(taken, Map(String, Number))
 	for i = #self.placed, 1, -1 do
@@ -310,19 +414,25 @@ function Beside:run()
 		local one = control and self.all[control.key]
 		if control and one and FROM_LEFT[control.side] and not control.at then
 			local by = taken[control.side] or 0
-			one.near:lead(by)
-			taken[control.side] = by + one.near.w + self.o.gap
+			if one.is_seen then one.near:lead(by) end
+			-- What begins a line has its own room, and leaves the line before it alone.
+			taken[control.side] = one.line and 0 or by + one.near.w + self.o.gap
 		end
 	end
 end
 
 function Beside:show()
 	self:run()
-	for _, one in pairs(self.all) do one.near:show() end
+	for _, one in pairs(self.all) do
+		if one.is_fit then
+			one.near:show()
+			if not one.is_seen and one.near:box() then one.is_seen = true end
+		end
+	end
 end
 
 function Beside:is_drawn()
-	for _, one in pairs(self.all) do if not one.near:is_drawn() then return false end end
+	for _, one in pairs(self.all) do if one.is_fit and not one.near:is_drawn() then return false end end
 	return true
 end
 
@@ -336,6 +446,7 @@ function Beside:next_ms()
 	if away_ms then least = min(least or THAW_MS, max(0, away_ms + THAW_MS - self.o.now_ms())) end
 	for _, one in pairs(self.all) do
 		local other = one.near:next_ms()
+		if not one.is_fit then other = min(other or UNFIT_MS, UNFIT_MS) end
 		if other then least = min(least or other, other) end
 	end
 	return least
