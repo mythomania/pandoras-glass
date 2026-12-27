@@ -387,6 +387,13 @@ The user went through docs/questions.md. Their words, by entry:
   file"
 - "maybe size could have logarithmic bars on their columns?"
 
+- What it would be like if it weren't all over the place: "well. i'd have an thing i want to do. and i could just assemble the
+  pieces which would be right there. and then it gets done". On "assemble": "im describing writing a program". On "right there"
+  not meaning every piece: "right. it means 'what i mean'." On finding pieces by their types: "types are... they're *okay* but
+  what about something that'd need 3 conversions but on paper be more intuitive". Then: "maybe we should first think about what a
+  mind is. how concepts are related in a mind". On concepts being linked more strongly the more often they occurred together:
+  "'shortcuts' between multiple concepts", and: "'shortcut' = 'composition' = 'function definition'"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
