@@ -25,6 +25,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **How smooth a model's edges are** is `smooth` under `"model"` (1, 2 or 3 times the size in each direction, drawn and made smaller on the card). Taken by the agent that built it: the name, 2 as usual, that it's left out while a slow picture is drawn smaller during turning, that the page gets what the computer's setting says, and that a picture too large for it (more than 2^25 pixels when enlarged, which is 256 MiB on the card; a 3840 x 2160 window still gets 2) gets the next smaller factor without a note.
 
 ## Fonts and look
+- **The system's default font** is what fontconfig has for `sans-serif` and `monospace`. GNOME also has a font setting of its own (`org.gnome.desktop.interface`), which GTK apps follow and which can differ. Taken: fontconfig only.
 - **The page blurs only if `blur` is on.** Taken: yes.
 
 ## Sharing and devices

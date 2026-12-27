@@ -25,7 +25,7 @@ local function why(reason)
 	--: is(reason, fonts.Reason)
 	if reason.by == "none" then return "No installed font has this character." end
 	if reason.by == "own" then return ("Chosen by your settings: font %d in your order."):format(reason.n) end
-	if reason.by == "program" then return "The default font of this app." end
+	if reason.by == "program" then return "It's included with this app." end
 	local rules = reason.rules
 	-- The style only decides between the fonts of a family.
 	local rule = #rules > 1 and rules[#rules] == "style" and rules[#rules - 1] or rules[#rules]
