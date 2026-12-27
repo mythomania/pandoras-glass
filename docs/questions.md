@@ -397,7 +397,7 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 ## Sound connections: the sound server
 - **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/sounds/pipewire_native.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
 - **"Plug the game into the voice chat" is plain connections.** PipeWire mixes everything that is connected to an input, so nothing is put between: the game is connected to the voice chat beside the microphone. Taken: no virtual microphone. A voice chat that cancels noise or echo may treat the game as noise; not tried with a real one.
-- **A connection made here stays after the app quits,** until one of its two ends goes away. Taken: that, as a person asked for it, and quitting shouldn't cut a call. It isn't made again when the game or the voice chat is restarted: nothing remembers it.
+- **A connection made here stays after the app quits,** until one of its two ends goes away. Taken: that, as a person asked for it, and quitting shouldn't cut a call. It's made again when the game or the voice chat is restarted only while the app runs (see "Remembered connections" below).
 - **What the desktop connected by itself and a person removed here stays removed** while both ends live (seen with WirePlumber 0.5.18; other versions and pipewire-media-session not tried). It comes back when the program starts its audio again.
 - **Which connections count as the person's.** Taken: every one that the session manager (WirePlumber, pipewire-media-session) didn't make: from here, `pw-link`, qpwgraph, or a module of the server.
 - **A level meter listens.** Each meter is a recording stream of this app on the thing it shows, so a desktop that shows who records may show the app while the view is open. Taken: meters only on what is shown, only while the view is visible, and they don't keep a device awake.
@@ -419,6 +419,21 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Movement:** stripes in the meters' blue run along a line, wider and faster the louder it is (by dB); a silent line is a thin still line; each tile has a meter. Taken: wider, not denser, as stripes that change their spacing jump. Pulses may read better.
 - **Lines are chosen with the pointer only;** arrow keys go through tiles and lines in one order, and nothing shows which line the keyboard is on.
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
+
+## Sound connections: remembered connections (December 27, 2026)
+
+The coordinator ordered remembering; the user has said nothing on it. What was taken:
+
+- **Every connection made in the view is remembered,** without asking and with no switch. Is that wanted, or should remembering be chosen per connection ("Remember this connection")?
+- **Only while the app runs.** Nothing makes a connection again when the app isn't running; the app has no part that starts with the session.
+- **Disconnect leaves it remembered;** only "Forget this connection" ends it. A disconnected, remembered line stays in the view as a dashed line, so that it can be forgotten.
+- **The end of a line dragged onto another tile** forgets the old connection and remembers the new one. Dragged off into nothing is a plain disconnect.
+- **Two instances of a program** both get the connection as givers; as takers, one stream per process does (the keeper's rule).
+- **By application id, and with it every stream of the program** unless the program had several of that direction when it was remembered: a game remembered while it played one stream is connected with all its later streams.
+- **A dot at each end** marks a remembered line that is connected. Taken as cheap; whether it reads as "this stays" is open.
+- **Kept in `sound_connections.json` in the state folder,** beside `devices.json`, written at once, and not in `open.json` with the recently closed windows: that file is written by `program.lua` a second after a change and only it knows its fields.
+- **A tile that isn't there can't be connected to.** Dragging onto it could mean "remember this for when it's back"; not built.
+- **Other windows of the view** learn of a change to what is remembered at once; a second app process (another device's page) doesn't have the view.
 
 ## Sound connections: Discord's stream (read, not tried)
 From public sources, nothing run against a real client. The official client's parts have no public source: they are others' reverse engineering and users' reports.

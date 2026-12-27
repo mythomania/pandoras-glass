@@ -13,6 +13,8 @@ silent line is thin and still, and a line that the session manager made is faint
 - **Select** a tile or a line: everything that isn't on its path is dimmed.
 - **Plugging a program into another** is one drag. PipeWire mixes everything linked to an input, so the other lines stay. With that line selected, the search also offers to
   disconnect the giver from output devices and input devices from the taker, each named ("Disconnect “Trial Game” from “Trial Speakers”").
+- **Remembered:** a connection made in this view is remembered and made again whenever both its ends are there, with or without the view open; see below.
+- **"Forget this connection"**, with a remembered line selected, ends that. Disconnect doesn't: the connection comes back when one of its programs starts its audio again.
 - **"Show idle audio" / "Hide idle audio"** shows everything, including monitors and apps' level meters. The choice is kept with the window.
 
 ## What a tile says
@@ -29,6 +31,22 @@ silent line is thin and still, and a line that the session manager made is faint
   is "Microphone" if a device gives to it, else "Recording", or "Playback" on the left. Places of one program and side that say the same are one tile; a drag onto it
   connects to the first, its line stands for all. One program is one process number; without one, one application id, else one program file, else one name.
 
+## Remembered connections
+
+`sounds.remembered_connections` keeps them, by what the two ends are and not by which stream it was: the kind, the direction, the program's application id (else its
+name, else its program file; a device's name), and what the stream says that it is ("game capture") if the program had several of that direction then. One keeper is
+made when the app starts (`starting/sound_connections.lua`), not when the view opens. It follows the sound server only while something is remembered, so an app with
+nothing remembered doesn't connect to PipeWire for this. The list is `sound_connections.json` in the app's state folder, written at each change.
+
+- **What is remembered:** a drag from tile to tile, and the end of a line dragged onto another tile (the connection it had before is forgotten). Not what other
+  programs or the session manager connected.
+- **Two instances of a program:** every giver that fits is connected, so both instances of a game are. Of the takers that fit, one per process: a program with
+  several streams for one recording (Discord has a "game capture" per thing it shares) gets it once.
+- **Disconnect** on a remembered line leaves it remembered: it stays disconnected while both ends live and comes back when one of them is new.
+- **In the view:** a remembered line that is connected has a dot at each end. One that isn't connected now is a dashed, pale, still line; an end that isn't there
+  is a pale tile with the icon and name that the same lookup as for other tiles finds, from what was remembered of it (application id, program file, icon name, what
+  it said). An end of a program whose other streams are there is shown as one of that program's places. Nothing can be dragged onto a tile that isn't there.
+
 ## What is shown
 
 `sound_connections.shown` (`lua/everything/sound_connections.lua`) is the one place that decides it. Without "Show idle audio":
@@ -37,18 +55,20 @@ silent line is thin and still, and a line that the session manager made is faint
 2. everything at a line that a person made;
 3. what is at the other end of a busy line of one of those (a monitor that a recorder listens to);
 4. what was disconnected in this view, while it's open: a recorder with nothing connected isn't busy and would vanish;
-5. never a "made here" thing (level meters) or a line to one.
+5. both ends of every remembered connection, there or not;
+6. never a "made here" thing (level meters) or a line to one.
 
 A line is shown if both its ends are.
 
 ## Parts
 
-- `lua/everything/sound_views.lua`: `SoundGraph` in a shape that can be carried to a view (one value per call, kinds as texts, levels as a thing that is followed). It
-  exists because `sounds.sound_graph` can't be carried as it is; it goes when that can.
+- `lua/everything/sound_views.lua`: `SoundGraph` in a shape that can be carried to a view (one value per call, kinds as texts, levels as a thing that is followed), and
+  what the view needs of the keeper: `remember`, `forget`, and the remembered connections in what `look` tells, each with the keys of the things that fit its ends
+  now. It exists because `sounds.sound_graph` can't be carried as it is; it goes when that can.
 - `lua/everything/sound_connections.lua`: what is shown, where (columns; a tile keeps its row while the view is open), which things are one tile, the path of a selection, the curve of a line.
 - `lua/everything/ways/sound_connections.lua`: the Way. A plane with a mark per tile, the lines and meters drawn over it, and the plane's Hand for the pointer. The
   selection is a `ui.choice` with a `ui.list`, as in the squares.
-- `lua/everything/starting/sound_connections.lua`: the address, the action, `sys.sound_graph`, and what the Way gets of the computer: icons, desktop entries' names, windows. On a system without one the view says "Can't show sound connections: PipeWire is required."
+- `lua/everything/starting/sound_connections.lua`: the address, the action, `sys.sound_graph`, the keeper and its file, and what the Way gets of the computer: icons, desktop entries' names, windows. On a system without one the view says "Can't show sound connections: PipeWire is required."
 
 ## Levels
 

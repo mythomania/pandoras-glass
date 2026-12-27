@@ -10,6 +10,8 @@
 --   Identity: gives, kind: as the thing's. application: of a program its application id, else its name, else the file it was started from; of a device its name.
 --     about: what the thing said that it plays or records, kept only when the program had several things of that direction at that time ("Voice" and "Stream" of one
 --       program); nil: any thing of the program
+--     program_file, icon_name, said: the thing's program_file, icon_name and about, for showing it while it isn't there. Not compared: two that differ only in these
+--       are the same
 --
 -- It follows the graph only while something is remembered. Every giver that fits is connected, so with two instances of a program both are. Of the takers that
 -- fit, one for each process gets it: a program can have several streams for the same recording (Discord has one "game capture" for each thing it shares), which it
@@ -24,6 +26,9 @@ local sound_graph = require("sounds.sound_graph")
 --:   kind = String,
 --:   application = String,
 --:   about = Optional(String),
+--:   program_file = Optional(String),
+--:   icon_name = Optional(String),
+--:   said = Optional(String),
 --: }
 --: Remembered = {
 --:   from = Identity,
@@ -56,7 +61,7 @@ function M.identity_of(thing, graph)
 	for _, other in ipairs(graph.things) do
 		if other.key ~= thing.key and other.gives == thing.gives and other.kind == thing.kind and application_of(other) == application then has_others = true end
 	end
-	local identity = { gives = thing.gives, kind = thing.kind, application = application, about = has_others and thing.about or nil } --: is(identity, Identity)
+	local identity = { gives = thing.gives, kind = thing.kind, application = application, about = has_others and thing.about or nil, program_file = thing.program_file, icon_name = thing.icon_name, said = thing.about } --: is(identity, Identity)
 	return identity
 end
 --: is_function(M.identity_of, { Thing, sound_graph.Graph }, { Identity })
