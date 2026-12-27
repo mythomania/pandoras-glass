@@ -1,7 +1,7 @@
 -- The lists that aren't folders (docs/lists.md): this and everything.starting.ways are the places that know which there are. Each has an address, a line in `begins` that hands out
 -- its listing (finding.listing), and an action that opens it. Its Way is in everything.starting.ways, what it shows in everything.list_kinds, and its types are among those of everything.start.
 --
---   lists({ sys, sounds, folder, interval_ms, open, reach, shipped, written }) -> { begins, tools, sources }. folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
+--   lists({ sys, sounds, folder, interval_ms, open, reach, shipped, written }) -> { begins, tools, sources, history }. history: the record of the windows' steps (everything.history). folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
 --     sounds: nil, or everything.starting.sound_connections' `listed`: what gives and takes sound as a list
 --     open(at, title): shows what is at an address. shipped: everything.shipped. written(name, value): as everything.words writes a value
 --     begins: by address, as web.reaching has them. tools: actions that need no window, by the ids that everything.shipped has
@@ -14,6 +14,7 @@
 local PROGRAMS = "programs"
 local SERVICES = "services"
 local SOUNDS = "sounds"
+local HISTORY = require("everything.history").AT
 -- org.freedesktop.systemd1(5): the methods of the manager that polkit decides about, of those that schedules.systemd_service calls.
 local ASKS = { StartUnit = true, StopUnit = true, RestartUnit = true, EnableUnitFiles = true, DisableUnitFiles = true, Reload = true }
 -- sd_booted(3): systemd is the init system where this folder is.
@@ -91,5 +92,10 @@ return function(o)
 		tools[#tools + 1] = { id = "sounds", run = function() o.open(SOUNDS, "Audio apps and devices") end }
 		add_source(SOUNDS, require("everything.list_kinds").sounds, "Audio", { "app" }, function(told) return sounds.listing().list(told) end)
 	end
-	return { begins = begins, tools = tools, sources = sources }
+	-- The steps of all windows. The windows are handed the same record (everything.program's `history`), which is why it's made here and given back.
+	local history = require("everything.history").new({ tools = { now_ms = o.sys.now_ms, wake = o.sys.wake }, unix_time = o.sys.unix_time })
+	begins[HISTORY] = function(side) return require("everything.history_rows_carried").Listing(side).write(history.listing(), HISTORY) end
+	tools[#tools + 1] = { id = "history", run = function() o.open(HISTORY, require("everything.history").TITLE) end }
+	add_source(HISTORY, require("everything.list_kinds").history, "Step", { "thing", "state" }, function(told) return history.listing().list(told) end)
+	return { begins = begins, tools = tools, sources = sources, history = history }
 end

@@ -23,7 +23,8 @@
 --     again(data): restores a change from Change.kept, after a restart
 --     tools: editing tools, the first one is the default; nil: it's read-only, or always editable, like a text
 --     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to). hover(paths): what is shown beside the pointer while it rests there; nil: nothing
---     history: only for views with their own undo, such as texts
+--     history: only for views with their own undo, such as texts. can(is_forth), step(is_forth) -> whether it was done, text: what the next step back is called
+--       steps() -> all its steps that are done, the oldest first, and all that are undone, the one that Redo does next last. nil: it can't list them
 --     behind(): the background for transparent parts, as in everything.look; nil: the thing isn't transparent
 --     mode(): how it fills its window (ui.filling), if that can be changed now; nil: it can't
 --     is_shaped(): it currently has its own shape, so its window has no rounded corners
@@ -71,6 +72,7 @@ local timers = require("ui.timer")
 local described = require("web.described")
 local declared = require("data.declared")
 local declared_settings = require("everything.declared_settings")
+local edits = require("text.edit")
 local descriptions = require("data.description")
 
 local elements = require("ui.elements")
@@ -286,7 +288,17 @@ M.STOPPED = "It was stopped."
 --: Things = { has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}), hover = Optional(Function({ List(String) }, { Optional(Hovered) })) }
 -- A preview beside the thing, of what is chosen in it. wide(): in logical pixels; nil: it's hidden. set_wide(wide): the user has changed it.
 --: SidePreview = { wide = Function({}, { Optional(Number) }), set_wide = Function({ Number }, {}) }
---: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, { Boolean }), text = String }
+-- of: what tells the step from every other one. text: what it did, as History.text names it.
+--: OwnStep = {
+--:   of = edits.Edit,
+--:   text = String,
+--: }
+--: History = {
+--:   can = Function({ Boolean }, { Boolean }),
+--:   step = Function({ Boolean }, { Boolean }),
+--:   text = String,
+--:   steps = Optional(Function({}, { List(OwnStep), List(OwnStep) })),
+--: }
 -- rects(): the area that takes the pointer, in whole logical pixels.
 -- says: a key that changes whenever rects would. is_part: instead, the boxes of the elements at these paths. If all are nil, the region is computed from what the window shows.
 --: Takes = { is_part = Optional(Function({ String }, { Boolean })), says = Optional(String), rects = Optional(Function({}, { Optional(List(popups.Rect)) })) }

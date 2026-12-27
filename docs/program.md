@@ -266,6 +266,8 @@ PanelWindow { // one per screen, such as an existing background window
 
 **Undo** is separate for each window, continues after a restart, and says what was undone. If a step can't be undone, the window says why, and "Skip step" removes it. A text's own undo comes first.
 
+**"History"** lists the steps of all open windows, and "Show history" those of one thing; a row goes back or forward to its step ([history.md](history.md)).
+
 ## Windows and starting
 
 **Maximizing.** "Maximize or restore" (Alt+F10) fills the screen with a window. The size and position it had before are what is kept for the next start. Hyprland tells every window that it is maximized, so whether it really is comes from its answer about the window's position there. In the page and in a side preview the action isn't offered.

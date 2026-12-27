@@ -62,7 +62,7 @@ So `by_type.picture.opacity.default` counts more than `default.opacity.window`: 
 
 ## Lists
 
-Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs, `services` for the services, `sounds` for the audio apps and devices. It holds the sort order, the filter and the view:
+Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs, `services` for the services, `sounds` for the audio apps and devices, `history` for the history. It holds the sort order, the filter and the view:
 
 ```toml
 [appearance.default.lists.folder]

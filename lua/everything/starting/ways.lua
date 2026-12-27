@@ -223,6 +223,8 @@ return function(o)
 			local _, key = require("everything.thing").place_of(at)
 			return key and require("everything.listed_sounds").thing_key(key) or nil
 		end }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "history", shows = "everything.history_rows.Listing", row = "everything.history_rows.Row", kind = require("everything.list_kinds").history, labels = shipped.list_labels.history or {} }),
+		require("everything.ways.row")({ id = "history_step", shows = "everything.history_rows.Row", kind = require("everything.list_kinds").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.

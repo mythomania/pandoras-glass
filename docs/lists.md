@@ -107,6 +107,10 @@ To check when building: whether `tools/carried` generates for a type function li
 - **In the search window** it's a source like the running programs ("Audio apps and devices", `audio NAME` or `sound NAME`): rows by their names, with the note "Audio · App NAME". It looks once per typed text and follows nothing.
 - **Tried** in a private PipeWire with a null sink, a made-up microphone and stand-ins for a game and a voice chat: the list, a row leaving when its app ended, "Disconnect from everything", the search, opening a row from the list and from the search. **Not tried:** a computer without PipeWire (the list isn't offered there), a row whose thing is gone when it's opened, a sound server that restarts while the list is open, many rows.
 
+## As built: history
+
+"History" (`everything do history`) lists the steps that Undo and Redo have, of every open window: [history.md](history.md). It is the first list whose rows come from the app's own windows: `everything/history.lua` makes the listing from what the windows tell it, reads them only when it's listed or followed, and tells the rows of the windows that changed. A row has "Go to this step" and "Undo this step and later ones"; opening it shows its properties. The search finds steps by name (`history WORDS`).
+
 ## As built: columns whose values are inside the files
 
 A film's length, a picture's dimensions and a film's frame rate are parts of folders like size and date, with one more field in their data (`of`, the kinds of file that have it; `lua/everything/arranging.lua`).

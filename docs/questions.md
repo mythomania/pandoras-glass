@@ -466,3 +466,20 @@ Taken without asking; each is one line to change.
 - **The setting is `button_content`** (`icon`, `label`, `icon_and_label`) in `appearance`. The player's bar always shows signs, as its labels change with what plays.
 - **The search window (Ctrl+K) shows no signs yet:** its first cell takes pictures, not drawn shapes. The marking menu has them.
 - **In the page** the signs are pictures made from the same shapes in the colors of the settings, as its other signs already were, not shapes in the text's own color.
+
+## History (December 27, 2026)
+
+The view of undo steps ([history.md](history.md)), after "btw no undo history view yet?". The outline came from the coordinator; the user's words on history are "history is just a graph of values", Undo "depends on ***INTENT***" and "ideally should be obvious what is being undone". Taken without asking:
+
+- **One list for everything, filtered for one thing.** "History" lists the steps of all open windows; "Show history" opens the same list with the thing's name in its filter. So a file of the same name elsewhere shows too, and the column "In" tells them apart. Open: whether a thing's history should be exact (by address), which needs the filter to take a condition on a property.
+- **"Show history" with one item selected in a folder** filters by that item's name, which finds the steps that name it ("Rename “a.txt”"), not the steps of its own window, such as typing in it, unless that window is open.
+- **Steps belong to windows, as before.** A step done in a folder's window is listed under the folder, not under the file it changed. A closed window's steps leave the list until "Reopen closed window". Open: whether history should stay with the thing rather than with the window. It would need steps kept by address, as texts already keep theirs.
+- **No branches:** a new step after undoing still discards what was undone, and the list shows nothing of it. history.md says what a graph would take. Open: whether to build that next, and for which things first.
+- **Sorted by time, while Undo goes by window:** in a window that has both typing and other steps (a setting changed between two edits), Undo takes all typing first. The list shows them as they happened, so "Go to this step" on the setting's row also undoes typing that the list shows below it. Open: whether Undo itself should go by time.
+- **Two actions on a row:** "Go to this step" (the state right after it) and "Undo this step and later ones" (the state before it). Enter opens the row's properties, as in the other lists, and doesn't go there. Open: whether Enter or a double click should go to the step.
+- **Taking a jump back** is "Go to this step" on the row marked "Current state before the last jump"; a jump isn't a step of its own. A jump is as many Undos or Redos as it spans, in the step's own window: each is said there, and one that fails ends the jump and is marked "failed" with the reason.
+- **No preview** of what a step looked like. The rows say which steps are done and undone; nothing shows the content at a step. A cheap one would be the comparison view on a text's earlier state.
+- **Typing from before the last start has no time,** and sorts before everything of this run. A text's edits keep a clock of their own that says nothing after a restart.
+- **Not in the list:** a table's cell edits and typing in a board's text (Undo works, the steps can't be listed yet), and what never was a step: "Delete permanently", "End", "Stop service", "Disconnect from everything", closing a window, copying. Open: whether those should be rows that say "can't be undone", which is the uniform log (program.md, "Planned") rather than this list.
+- **Nothing is written down beyond what Undo already kept** ("preserved history doesnt mean write everything all the time"): the list reads the windows. A window's steps now keep their time across restarts.
+- **Not in the page.**
