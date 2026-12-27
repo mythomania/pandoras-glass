@@ -522,3 +522,8 @@ Taken by the agent that built them, not settled by the user.
 - **Everything is packed with "deflate",** also films and pictures that don't get smaller. Taken: simple; about 8 MB a second here.
 - **Owners and exact modes aren't kept,** only whether a file is a program; links are stored as links; special files are left out and counted in what is said afterwards.
 - **Where the archive goes** when the selection is from several folders (search results): beside the first. Two items of the same name stop it with a message.
+
+## What is drawn as dangerous (December 27, 2026)
+The user: "also idk why 'move to trash' isnt marked as destructive", and "clearly for normal people its basically delete right?". The coordinator decided: "Move to trash" is drawn in the danger color and still doesn't ask. In `shipped.people`, `shows_danger` is the color and `question` is the asking, apart from each other.
+- **Also drawn so, taken by the agent that built it:** "Delete item" of the clipboard history (it reads as deleting, though Undo brings the item back), "Uninstall…" of a font (its file goes to the trash), and "End" of a running program (it can't be undone, and the program may lose what it had).
+- **Not drawn so:** Cut; deleting items, rows or matches inside a document (an edit with Undo, and nothing is written before Save); "Remove from shelf" and "Clear shelf" (the items stay in the clipboard history); the "Disconnect" actions and "Forget this connection" of sound (connecting again brings all of it back); "Stop" of a run in its own window (closing the window does the same); Close and Quit (unsaved changes are kept).
