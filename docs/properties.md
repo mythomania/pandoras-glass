@@ -293,3 +293,40 @@ one file writes `user.xdg.tags`; Undo and Redo; on five chosen things at once `f
 folder through the store; Undo and Redo of that as one step; the name's question offers what was set before; a tag added to a file that another program had given
 `user.xdg.tags="blue,green"` makes it `blue,green,red`; `for:harbor`, `tag:blue` and `comment:another` in the search find them, the store's among them; "Remove property…"
 takes one tag out of the list and removes `user.for`.
+
+## The faults of December 27, and the rule behind each
+
+Seven faults that the coordinator named, fixed by one agent; for each, the rule that made it wrong, as that agent found it.
+
+| Fault | The rule that was wrong | Now |
+|---|---|---|
+| A bookmark that can't be opened says nothing | `program.open` knew no web addresses, so a caller had a way of its own to open one, with a failure of its own (logged) | `program.open` opens web addresses where links open and says a failure in the window; nobody opens an address by itself |
+| An import doesn't tell saved searches | whoever changed kept properties had to remember to tell | the store's keeper tells of every change through it, with the keys |
+| Kept properties stay behind at a rename | they were kept under an address, which is no identity: a thing has several, and another after a move; and their keeper wasn't among those that hear `moved` | one key for each thing; `moved` carries them, also back |
+| A saved property search reads everything again at every change | a change was told without saying what changed, so everyone who heard read everything | changes come with their keys, folders with the name; a search can be about given things only; a folder's columns read only the changed things again |
+| Ranges don't work on files from the search window | what a kept text means was decided where it's read, so every reader would have to know the kinds | a reader gives what a text is written as; the kind decides what the search asks for |
+| `>` has its bound for a length and not for a set number | each kind of value had its own reading of comparisons | one reading (`property_kind.compared`) |
+| The filter shows "Repository status" with nothing under it in a folder that is in no repository | whoever made a chooser's groups had to leave out an empty one, and the list's groups of texts didn't | `ui.chooser` shows no group without choices, with or without a heading |
+
+Tried in a private box (Hyprland, a made-up home, with keys, seen in screenshots):
+
+- Files with `user.rating` 4, 3, 2 and `user.due` set with `setfattr`, `rating` declared a number and `due` a date in the app: in the search window `rating:>3` finds the 4,
+  `rating:>=3` the 4 and the 3, `rating:<3` the 2, `rating:2..3` two, `rating:4` one, `due:2026-01..2026-06` and `due:>2026-03` the right one each. The folder had no index.
+- A folder and a file that can't be written each get a property, which the store keeps. The folder is renamed with F2: the search finds it under its new name, and the
+  folder's filter finds the file in it by its property; Undo and Redo take both back and forth.
+- A saved search `tag:blue` that is shown: a file tagged with `setfattr`, a new tagged file, a deleted one and one that loses the tag appear and go; a folder tagged in
+  another window appears (the store's), follows a rename and its Undo; "Remove property…" on a row and Undo; a folder with a tagged file in it, moved in from outside.
+- With 4,000 other files in the folder, the processor time of the app's processes around one such change: on the version before, it grew by 73 and by 107 hundredths of a
+  second for two changes; on this one it didn't grow (helper processes ended meanwhile, so the sums are rough).
+- A bookmark imported from a made-up Firefox profile, Enter on it: the window says "Can't open the link: " and the reason (the box has no portal).
+- The filter's popup in a folder that is in no repository: no "Repository status".
+
+Against the modules, not with keys (`logic.lua`, `logic2.lua` of the trial): 37 comparisons, among them `length:>90s` against 90, 90.4 and 90.6 seconds; an import, taking
+it back and doing it again each tell the keys; a move carries a folder's and its files' properties and not those of `Subway` beside `Sub`; a key under another address
+of a thing is put under its one key at start.
+
+Not tried: an indexed folder (that an index reads its files again, and that ranges then find in it); a move between folders and to the trash; very many kept things;
+a change in a folder with very many entries; the page.
+
+Seen and not followed: while a folder is renamed in one window, a second window that shows that folder says "cannot find" its old path until the rename is undone;
+whether that was so before wasn't checked.
