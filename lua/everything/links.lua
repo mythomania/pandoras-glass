@@ -1,6 +1,7 @@
 -- Where links in a thing lead that a person presses, such as in a Markdown file.
 --
 --   links.is_web(address) -> whether a browser or a mail program opens it: http:, https:, mailto: and "//host"
+--   links.is_followed(address) -> whether it's one of these, or has no scheme: what runs something, such as javascript:, isn't
 --   links.names(address) -> the names on the way to a file, and whether it begins at the root; nil: the address has another scheme, or leads nowhere. ".." is one folder up. What is behind "?" or "#" is left out
 --   links.path(from, address) -> the path of the file, seen from the one with the path `from`, or nil
 local percent = require("web.percent")
@@ -13,6 +14,12 @@ function M.is_web(address)
 	local scheme = address:match("^(%a[%w+.-]*):")
 	scheme = scheme and texts.fold(scheme)
 	return scheme == "http" or scheme == "https" or scheme == "mailto" or texts.starts(address, "//")
+end
+
+function M.is_followed(address)
+	--: is(address, String)
+	-- Browsers leave out what can't be seen in a scheme, so nothing with it counts as having none.
+	return M.is_web(address) or not address:find("[%z\1-\32]") and not (address:match("^[^/?#]*") or ""):find(":", 1, true)
 end
 
 function M.names(address)

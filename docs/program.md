@@ -19,6 +19,14 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 
 **A Way** (`everything/way.lua`) shows one kind of thing. `start.lua` has the list, and the first one that supports a thing is used. A Way provides its own actions (`actions`), editing tools (`tools`) and the things it contains (`things`). It doesn't define shortcuts, gestures, menus or anything around the thing. Things without a Way are shown by name.
 
+**A Markdown file opens formatted** (`everything/ways/document.lua`). `lua/documents/markdown.lua` reads it. In a window, `lua/pages` draws it (`everything/drawn_document.lua`); in a web page the computer sends HTML made from the same tree (`everything/rendering_texts.lua`) and the browser lays it out (`page/everything/drawing_documents.js`).
+
+- **"Edit"** (Ctrl+E) shows the text at the place that was read, "Show formatted" goes back; in a web page the text begins at its start. Both show the same open text, so undo, saving and what isn't saved are those of the text. `views.markdown` in `look.json` is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.
+- **Links** (`everything/links.lua`): to a heading, to a file seen from this one (an address that begins with `/` begins at the root of the file system, in a web page at the shared folder), or on the web, which opens in the browser. Other schemes do nothing.
+- **Pictures** are files that the text names, read when they come into view. Nothing is loaded from the network: the picture's description stands there.
+- **Code** has the editor's colors if its language is given and known, up to 256 KB each.
+- **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
+
 **All actions have the same form,** `{ id, needs, run }`, based on ~/git/interact (`lua/actions/`). The actions of a thing come from the functions of its interface, and their parameters are what the action needs (`everything/doing.lua`). If something is missing, it's requested in a way that fits how the action was started: after a gesture, by clicking a folder; from the command palette, with a picker; for an area, on the picture itself.
 
 These present the actions, and can be replaced without changing things, Ways or actions:

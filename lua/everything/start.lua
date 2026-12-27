@@ -728,7 +728,7 @@ local function serve(now, bases, devices, keep)
 			return false
 		end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
 		return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
-	end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
+	end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools), documents = require("everything.rendering_texts")(tools),
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return read_settings(look_path) end })
 end

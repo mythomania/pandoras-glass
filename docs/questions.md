@@ -8,6 +8,10 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 
 ## Texts and code
+- **Pictures from the network in a Markdown file** aren't loaded, so their description is shown. Taken: no action loads them yet. Open: whether there should be "Load pictures" for a file or a site.
+- **HTML in a Markdown file** is shown as far as it can be read (tables, pictures, `<details>`, `<kbd>`), not as source text. Taken: sizes, alignment, sound, video and comments are left out without a message.
+- **A link in a Markdown file that begins with `/`** starts at the root of the file system, in a web page at the shared folder. Taken: yes, though on GitHub it starts at the repository.
+- **Markdown files over 1 MB** open as text, with a button to format them. Taken: yes.
 - **Typing help (errors, completion, explanations) can be turned off for everything, a type or a file,** not for a single place in a text. Taken: not built.
 
 ## Films and models

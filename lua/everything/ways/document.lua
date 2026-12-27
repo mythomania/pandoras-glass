@@ -16,6 +16,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local pieces = require("text.pieces")
 local things = require("ui.things")
+local texts = require("unicode.texts")
 local typing = require("ui.typing")
 local changes = require("things.changes")
 local way = require("everything.way")
@@ -39,7 +40,7 @@ function M.new(o)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		local ending = around.thing.name:match("%.([^.]+)$")
-		if not ending or not ENDINGS[ending:lower()] then return told(nil) end
+		if not ending or not ENDINGS[texts.fold(ending)] then return told(nil) end
 		o.text.open(around, function(view)
 			local get_text = view and view.text
 			local field = get_text and get_text()
@@ -96,8 +97,8 @@ function M.new(o)
 					if is_large then
 						local top = {} --: is(top, List(things.Thing))
 						for i, one in ipairs(page.top) do top[i] = one end
-						top[#top + 1] = { kind = "text", key = "large", look = document.sheet.trouble, text = "Opened as text, as formatting a file this large takes a while." }
-						top[#top + 1] = { kind = "button", key = "as_formatted", look = document.sheet.choice, text = around.label("as_formatted"), press = function() show("formatted") end }
+						top[#top + 1] = { kind = "text", key = "large", look = page.look.trouble, text = "Opened as text, as formatting a file this large takes a while." }
+						top[#top + 1] = { kind = "group", key = "large ways", look = page.look.both, children = { { kind = "button", key = "as_formatted", look = page.look.choice, text = around.label("as_formatted"), press = function() show("formatted") end } } }
 						return { title = page.title, look = page.look, top = top, main = page.main }
 					end
 					return page
