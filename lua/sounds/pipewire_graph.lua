@@ -372,23 +372,33 @@ return function(opts)
 	--: is_function(change, { String, String, Boolean, results.Told(results.Nothing) }, { results.Running })
 
 	local listen = opts.listen
+	local function follow_levels(keys, follower)
+		--: is(keys, List(String)); is(follower, results.Follower(sound_graph.Heard))
+		local taps = {} --: is(taps, List(pulse_levels.Tap))
+		if not listen then return { stop = function() end, follow_progress = nil } end
+		for _, key in ipairs(keys) do
+			local node, which = find(key)
+			local serial = node and tonumber(node.serial)
+			if node and serial and which ~= TAKES then
+				taps[#taps + 1] = { key = key, serial = serial, node_name = node.properties["node.name"] or "", of = which == MONITOR and "monitor" or (node.properties["media.class"] or ""):find("^Stream") and "program" or "device" }
+			end
+		end
+		return listen(taps, { started = follower.started, interrupted = follower.interrupted, heard = function(levels) follower.heard({ levels = levels }) end })
+	end
+	--: is_function(follow_levels, { List(String), results.Follower(sound_graph.Heard) }, { results.Running })
 	local graph = { look = look, follow = function(follower)
 		--: is(follower, results.Follower(sound_graph.SomethingChanged))
 		followers[follower] = true
 		if is_ready then tools.wake(function() if followers[follower] then follower.started({ can_have_missed_some = false }) end end, tools.now_ms()) else begin() end
 		return { stop = function() followers[follower] = nil end, follow_progress = nil }
-	end, connect = function(from, to, told) return change(from, to, true, told) end, disconnect = function(from, to, told) return change(from, to, false, told) end,
-		follow_levels = listen and function(keys, follower)
-			--: is(keys, List(String)); is(follower, results.Follower(List(sound_graph.Level)))
-			local taps = {} --: is(taps, List(pulse_levels.Tap))
-			for _, key in ipairs(keys) do
-				local node, which = find(key)
-				local serial = node and tonumber(node.serial)
-				if node and serial and which ~= TAKES then
-					taps[#taps + 1] = { key = key, serial = serial, node_name = node.properties["node.name"] or "", of = which == MONITOR and "monitor" or (node.properties["media.class"] or ""):find("^Stream") and "program" or "device" }
-				end
-			end
-			return listen(taps, follower)
+	end, connect = function(pair, told) return change(pair.from, pair.to, true, told) end, disconnect = function(pair, told) return change(pair.from, pair.to, false, told) end,
+		levels = listen and function(given, told)
+			--: is(given, sound_graph.Keys); is(told, results.Told(sound_graph.Levels))
+			local levels = { follow = function(follower)
+				--: is(follower, results.Follower(sound_graph.Heard))
+				return follow_levels(given.keys, follower)
+			end } --: is(levels, sound_graph.Levels)
+			return results.later(tools, told, results.done(levels))
 		end or nil } --: is(graph, sound_graph.SoundGraph)
 	return graph
 end

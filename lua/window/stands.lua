@@ -3,6 +3,8 @@
 --   Stands:
 --     look(told): told(standing), or told(nil) if it couldn't be read
 --     focus(tag, x, y): gives that window the keyboard focus. x, y: the current position of the pointer, which must not change
+--     changed(hear): hear() is called from then on whenever the desktop tells that windows opened, closed, changed their order or their workspace. It doesn't tell when one is moved or resized.
+--       The function is nil if the desktop doesn't tell
 --     pointer(told): told(x, y): the position of the pointer, or nil if it couldn't be read. The function is nil if the desktop doesn't provide it
 --     set_hidden(is_hidden, done): all windows of this program go away, or come back as they were: each on its workspace, at its place, the one used last with the keyboard.
 --       done(whether it worked). They stay open meanwhile. The function is nil if the desktop doesn't provide it
@@ -17,6 +19,6 @@
 --: Screen = { name = String, x = Number, y = Number, w = Number, h = Number }
 --: Stand = { tag = Optional(String), x = Number, y = Number, w = Number, h = Number }
 --: Standing = { screens = List(Screen), windows = List(Stand) }
---: Stands = { set_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})), pointer = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), look = Function({ Function({ Optional(Standing) }, {}) }, {}), focus = Function({ String, Number, Number }, {}), keeps_press = Boolean, popups_above = Boolean, animates_gaps = Boolean }
+--: Stands = { changed = Optional(Function({ Function({}, {}) }, {})), set_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})), pointer = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), look = Function({ Function({ Optional(Standing) }, {}) }, {}), focus = Function({ String, Number, Number }, {}), keeps_press = Boolean, popups_above = Boolean, animates_gaps = Boolean }
 
 return {}

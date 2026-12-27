@@ -5,6 +5,7 @@
 -- How much comes out isn't known, as the size at the end is only of the last part, and only up to 4 GB. The name and the time in it are properties of the content:
 -- "name", "comment", and changed_at_unix_seconds. They stay when the content is replaced, with the new time.
 local deflates = require("deflate")
+local gzip_packer = require("files.formats.gzip_packer")
 local files = require("files.file")
 local inflates = require("inflate")
 local memories = require("bind.memory")
@@ -17,16 +18,12 @@ local unpacked = require("files.unpacked")
 --: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
 --: extends(Tools, unpacked.Tools)
 --: extends(Tools, results.Tools)
+--: extends(Tools, gzip_packer.Tools)
 --: Head = { flags = Number, seconds = Number, name = Optional(String), comment = Optional(String) }
 
 -- A head is read as far as this: names and comments of strangers have no limit.
 local HEAD = 65536
 local HAS_EXTRA, HAS_NAME, HAS_COMMENT = 4, 8, 16
-
-local function four(value)
-	--: is(value, Number)
-	return string.char(value % 256, math.floor(value / 256) % 256, math.floor(value / 65536) % 256, math.floor(value / 2 ^ 24) % 256)
-end
 
 local function read_head(text)
 	--: is(text, String)
@@ -67,23 +64,7 @@ return function(tools)
 			local name, comment = head.name, head.comment
 			if name then properties[#properties + 1] = { is = "text", name = "name", text = name } end
 			if comment then properties[#properties + 1] = { is = "text", name = "comment", text = comment } end
-			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function()
-				local flags = (name and HAS_NAME or 0) + (comment and HAS_COMMENT or 0)
-				local crc, size, before = 0, 0, "\31\139\8" .. string.char(flags) .. four(math.floor(tools.unix_time())) .. "\0\255" .. (name and name .. "\0" or "") .. (comment and comment .. "\0" or "")
-				return { close = function() end, piece = function(text, told)
-					local own, parts = results.steps(), { before }
-					--: is(parts, List(String))
-					before, size = "", size + #text
-					tools.wake(function()
-						unpacked.slowly(tools, own, text, function(slice)
-							crc = inflate.crc32(crc, slice) % 2 ^ 32
-							parts[#parts + 1] = deflate.pack(slice, false)
-							return nil
-						end, function() if own.is_stopped() then told({ is = "stopped" }) else told(results.done(table.concat(parts))) end end)
-					end, tools.now_ms())
-					return own.running
-				end, finish = function(told) return results.later(tools, told, results.done(before .. deflate.pack("", true) .. four(crc) .. four(size % 2 ^ 32))) end }
-			end })
+			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function() return gzip_packer(tools, deflate.pack, inflate.crc32, name, comment) end })
 		end))
 	end
 

@@ -22,6 +22,7 @@ local languages = require("text.language")
 local lines_drawn = require("film.lines_drawn")
 local memories = require("bind.memory")
 local moving_levels = require("everything.moving_levels")
+local each_frame = require("everything.each_frame")
 local on_plane = require("everything.on_plane")
 local one_playing = require("everything.one_playing")
 local player_look = require("everything.player_look")
@@ -89,6 +90,8 @@ local MOST = 7680 * 4320
 local PLAIN_W, PLAIN_H = 360, 72
 -- An audio file without a cover that shows what moves with its sound (logical pixels), and the share of a cover's height that it takes at the bottom.
 local LEVELS_W, LEVELS_H, OVER_COVER = 480, 160, 0.3
+-- As everything.playing_here's.
+local FINEST = 2000
 -- The color of a waveform on a tile where nothing says the look's: a gray that is seen on light and on dark (0xAARRGGBB).
 local WAVE = 0xCC666C76
 
@@ -188,8 +191,29 @@ return function(o)
 			local seen_changes, state_text, kept_at, scale_now = changes.new(), "", 0, 1
 			-- What moves with the sound of a file without video: alone in the window (shows_levels), or over the lower part of its cover.
 			local look, shows_levels, display = nil, false, o.display --: is(look, Optional(Function({}, { Optional(moving_levels.Look) })))
-			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, look = function() return look and look() or nil end, sounds = function() return player ~= nil and player.is_playing end,
-				changed = function() seen_changes:wrote("") end }) or nil
+			-- Whether it played when hear() last looked: what moves is only made when it's drawn, so it's drawn when playing begins.
+			local was_playing = false
+			-- The same file may play elsewhere, as in the folder beside its side preview: then what moves here is of that sound. There it has another address.
+			local function is_this(at)
+				--: is(at, String)
+				local here = around.at()
+				if at == here then return true end
+				local path = o.path_of(at)
+				return path ~= nil and path == o.path_of(here)
+			end
+			--: is_function(is_this, { String }, { Boolean })
+			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, look = function()
+				local own = look
+				return own and own() or stage and stage.look(is_this) or nil
+			end, sounds = function() return player ~= nil and player.is_playing or stage ~= nil and stage.sounds(is_this) end, changed = function() seen_changes:wrote("") end }) or nil
+			-- Drawn when it begins or ends there, as nothing here says so.
+			local sounds_elsewhere = false
+			local stop_watching = stage and moving and stage.watch(function()
+				local sounds = stage.sounds(is_this)
+				if sounds == sounds_elsewhere then return end
+				sounds_elsewhere = sounds
+				seen_changes:wrote("")
+			end) or nil
 			-- As it's seen: the film's own size, turned.
 			local wide, high = 1, 1
 			-- Whether an audio file without a cover shows what moves, by the setting as it is now: the window is the small one with the name while the kind is none.
@@ -241,6 +265,10 @@ return function(o)
 				end
 				if waits_since and time - waits_since > HIDDEN then now:see(false) end
 				if not now.is_playing then drawn = { drawn[#drawn] } end
+				if now.is_playing ~= was_playing then
+					was_playing = now.is_playing
+					if shows_levels or own.has_cover then seen_changes:wrote("") end
+				end
 				local text = ("%s %s %d %s"):format(tostring(now.is_playing), tostring(now.is_over), floor(at * 4), now.problem or "")
 				if text ~= state_text then
 					state_text = text
@@ -264,6 +292,9 @@ return function(o)
 				hear()
 				noted:wrote("now")
 				around.keep()
+			end, look = function()
+				local own = look
+				return own and own() or nil
 			end } --: is(holder, one_playing.Holder)
 			local function play(now)
 				--: is(now, players.Player)
@@ -363,7 +394,8 @@ return function(o)
 				local own = film
 				if moving and display and own and not own.pictures and display().kind ~= "none" then
 					local colors, top = around.seen("film", around.thing).opaque, one and h * (1 - OVER_COVER) or 0
-					if one then list:fill(0, top, w, h - top, colors.fill) end
+					-- Also without a cover: alone in its window it would be the ink on whatever is behind the window, which can't be seen on something as dark.
+					list:fill(0, top, w, h - top, colors.fill)
 					toolbars.draw_levels(list, 8, top + 8, w - 16, h - top - 16, display().kind, colors.ink, colors.line, moving.values(), 0)
 				end
 				if #lines > 0 then lines_drawn.draw(list, lines, { x = max(0, seen.x), y = max(0, seen.y), w = min(w, seen.w), h = min(h, seen.h), style = function(letters) return around.person.style(letters) end }) end
@@ -560,12 +592,24 @@ return function(o)
 				return new
 			end
 			--: is_function(button, { String, String, Optional(Number) }, { toolbars.Button })
-			local timeline = { is = "slider", id = "timeline", label = "Position", value = function() return length() > 0 and min(1, position() / length()) or 0 end, text = function() return clock(position()) end,
+			-- As everything.playing_here's share_now.
+			local next_frame = each_frame.new(all, function() noted:wrote("position") end)
+			local function share_now()
+				noted:read("now")
+				noted:read("position")
+				local whole, now = length(), player
+				if whole <= 0 then return 0 end
+				if now and now.is_playing and not is_dragging then next_frame(whole * 1000 / FINEST) end
+				return min(1, position() / whole)
+			end
+			--: is_function(share_now, {}, { Number })
+			local timeline = { is = "slider", id = "timeline", label = "Position", live = share_now, value = function() return length() > 0 and min(1, position() / length()) or 0 end, text = function() return clock(position()) end,
 				set = function(value, is_dragged)
 					local now = player
 					if not now or length() <= 0 then return end
 					is_dragging = is_dragged
 					now:go(value * length(), is_dragged)
+					noted:wrote("position")
 					if is_dragged then hear() else changed() end
 				end, tip = tip, left = leave_tip, peaks = function()
 					-- Of an audio file: a video's timeline shows its frames.
@@ -682,7 +726,7 @@ return function(o)
 				if display and show and not own.pictures then add("next_visualization", function()
 					show(moving_levels.next_kind(display().kind))
 					settle_levels()
-				end, function() return "Visualization: " .. display().kind end) end
+				end, function() return "Visualization: " .. (moving_levels.NAMES[display().kind] or display().kind) end) end
 				add("slower", function() next_speed(false) end, speed_says)
 				if state.speed ~= 1 then add("usual_speed", function() set_speed(1) end, speed_says) end
 				if #own.sounds > 1 then add("next_sound_track", function() set_sound((state.sound + 1) % #own.sounds) end, function() return "Audio track: " .. sound_label(state.sound) end) end
@@ -820,6 +864,7 @@ return function(o)
 					local told = remote_told
 					remote_told = nil
 					if told then told.leave() end
+					if stop_watching then stop_watching() end
 					close_film()
 					if tip_film then tip_film:close() end
 					done()

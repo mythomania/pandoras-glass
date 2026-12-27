@@ -79,6 +79,8 @@ The context menu of a whole window opens in its own popup (`ui/popped.lua`) and 
 
 The UI is brought up to date before each event, so an event never acts on an outdated tree. A drag keeps calling the function it started with, even if the element is described again meanwhile.
 
+**Painting a value.** A press on a control that holds a yes or no (an `is` with `set`: every checkbox, and the entries of a chooser's group "any"), dragged on by 4 px, is a stroke. The pressed control gets the value a click would give it, and every control like it that the pointer then crosses is set to that value, not switched. The controls like it are those at the same place in a sibling of a keyed element around it: the other checkboxes of its group, or the same checkbox in the other rows of its list; the first one the pointer reaches settles which. The pointer needn't be on the control: its row counts. Escape puts everything back. `kept:stroke` tells the text fields where a stroke begins and ends, so that the edits it makes in a text are one undo step. Nothing else that can be painted has undo steps yet (a chooser's choices aren't undone at all), so nothing else is told. Controls showing "mixed" aren't painted, and neither are radio buttons or menu items. The view doesn't scroll when the pointer reaches its edge.
+
 Commands and their keys are data (`ui/bindings.lua`): code refers to commands, never to keys. The key `character` stands for any that types one. A binding with `if_unused` only applies to a key that neither what has the focus nor another binding has a use for.
 
 **Not supported:** touch in windows (the window reports it, but the layer ignores it), pinch gestures on touchpads (`zwp_pointer_gestures_v1`), and selecting text across several elements.

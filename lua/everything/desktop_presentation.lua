@@ -4,8 +4,10 @@
 --   new({ windows, person, bindings, hands, tools, blurs, picture_of, now_ms, log }) -> a Presentation
 --     hands: descriptions of the gestures on a control for users, by command id. tools: actions that work on the drawn window, such as a lens
 --     beside: what stands on which side of a window (everything.shipped). tabs_above(): whether the tab strip is above the controls that are above the window, and not between them and the window
+--     states: everything.window_states, which each window tells what it hears of the keyboard and of being moved, and which says where it's fainter under another one; nil: windows have no states
 --     blurs(can): whether the desktop can blur what is behind a window. picture_of(list, w, h, scale): draws a display list on the CPU, w by h device pixels
 local arranges = require("ui.arrange")
+local bars = require("ui.bar")
 local besides = require("ui.beside")
 local buttons = require("ui.buttons")
 local bindings = require("ui.bindings")
@@ -39,6 +41,7 @@ local toolbars = require("ui.toolbar")
 local typing = require("ui.typing")
 local ui_windows = require("ui.window")
 local way = require("everything.way")
+local window_states = require("everything.window_states")
 local windows = require("window.window")
 
 --: extends(planes.Within, windows.Within)
@@ -48,7 +51,7 @@ local windows = require("window.window")
 --: extends(presentations.Spot, placed.Spot)
 --: extends(ui_windows.Box, presentations.Box)
 --: Tool = { id = String, run = Function({ ui_windows.Inside, Optional(presentations.Point) }, {}) }
---: Options = { tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.Person, bindings = bindings.Bound, hands = Map(String, String), beside = List({ id = String, side = String }), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.Person, bindings = bindings.Bound, hands = Map(String, String), beside = List({ id = String, side = String }), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
 -- compositors add them one at a time, at a cost that grows with the number already there.
@@ -111,6 +114,8 @@ end } --: is(WRAPPED, elements.Arrange)
 
 -- The controls above a small window can be this wide together, although it's narrower; and what is left for the last one, after a row of buttons. Logical pixels.
 local LEAST_ROW, AFTER_ROW = 480, 40
+-- A panel of choices is at most this wide, and half as high as a window can be on its screen (PANEL_HIGH of it, or of ROOM_HIGH if the desktop doesn't say). Logical pixels.
+local PANEL_WIDE, PANEL_HIGH, ROOM_HIGH = 720, 0.5, 960
 
 local function wide(least)
 	--: is(least, Number)
@@ -170,6 +175,40 @@ local function open_window(o, options, over, is_added)
 	local inside, beside, menu, opened = nil, nil, nil, nil
 	--: is(inside, Optional(ui_windows.Inside)); is(beside, Optional(besides.Beside)); is(menu, Optional(markings.Menu)); is(opened, Optional(ui_windows.Opened))
 	local stays_here = false
+	-- What this content says of its window to o.states. is_pointed: the pointer is in the window. is_carried: the window is being moved since a press here.
+	local is_pointed, is_carried = false, false
+	local member = { covers = function()
+		local win, seen = inside and inside.win, options.seen()
+		local rects = {} --: is(rects, List(window_states.Rect))
+		if not win or not seen.readable then return { rects = rects, fade = 0 } end
+		local w, h, own = win.w / win.scale, win.h / win.scale, view.readable
+		if own then
+			for i, one in ipairs(own(w, h)) do rects[i] = { x = one.x, y = one.y, w = one.w, h = one.h } end
+		else rects[1] = { x = 0, y = 0, w = w, h = h } end
+		return { rects = rects, fade = seen.fade_below }
+	end } --: is(member, window_states.Member)
+	local function tell_states(e)
+		--: is(e, windows.Event)
+		local all, tag = o.states, inside and inside.win.tag
+		if not all or not tag then return end
+		if e.type == "focus" then
+			all.focus(tag, e.focused)
+		elseif e.type == "resize" then
+			all.look()
+		elseif e.type == "pointer_move" then
+			-- The desktop gives the pointer back when it has moved the window, and tells nothing of a move otherwise.
+			if is_carried then all.move() elseif not is_pointed then all.look() end
+			is_pointed = true
+		elseif e.type == "pointer_leave" and not e.popup then
+			-- A desktop that moves the window itself takes the pointer, and the button's release with it. It tells nothing else of that, so each time the pointer goes, windows are looked at
+			-- for a while.
+			is_pointed, is_carried = false, false
+			all.move()
+		elseif e.type == "pointer_button" and not e.down then
+			is_carried = false
+		else end
+	end
+	--: is_function(tell_states, { windows.Event }, {})
 	-- taken: what the current input region was computed from. wants_taken, wanted_since: the same for the next one, and since when it's unchanged. In a window that had another content, that one decided last what the window takes.
 	local taken, wants_taken, wanted_since = over and "\0" or "", "", 0
 	local places, had_edges = nil, false --: is(places, Optional(List(popups.Rect)))
@@ -282,8 +321,15 @@ local function open_window(o, options, over, is_added)
 	-- Settings of the content (ui.chooser): the one whose panel is shown, or is to be.
 	local open_id = nil --: is(open_id, Optional(String))
 	local panel, panel_of = nil, "" --: is(panel, Optional(nears.Near))
+	-- How far the open panel is scrolled.
+	local scrolled = { bar = bars.new() }
 	local function open_chooser(id)
 		--: is(id, Optional(String))
+		if open_id ~= id then
+			-- A panel opens at its top, as a menu does: where the one before it was scrolled to is kept with the window (ui.kept) and would be taken up again.
+			scrolled.bar = bars.new()
+			scrolled.bar:go(0)
+		end
 		open_id = id
 		if panel and panel_of ~= id then
 			panel:close()
@@ -343,7 +389,10 @@ local function open_window(o, options, over, is_added)
 		local now = open_id and control(open_id)
 		local chooser = now and now.chooser
 		if not chooser then return nothing() end
-		return choosers.panel(chooser, { person = person, colors = options.seen().panel, is_open = true, press = function() open_chooser(nil) end })
+		local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
+		if inside then room_w, room_h = inside.win:room() end
+		return choosers.panel(chooser, { person = person, colors = options.seen().panel, is_open = true, press = function() open_chooser(nil) end, bar = scrolled.bar,
+			most = { w = math.min(PANEL_WIDE, room_w or PANEL_WIDE), h = math.floor((room_h or ROOM_HIGH) * PANEL_HIGH) } })
 	end
 	--: is_function(panel_near, { String }, { elements.Element })
 	-- over_x: where the pointer is on it, from the left edge of the window (logical pixels). tip_of: what a slider says about the place under the pointer
@@ -786,7 +835,8 @@ local function open_window(o, options, over, is_added)
 			--: is(key, controls.Key)
 			local name = bindings.of_key(key)
 			local event = { x = nil, y = nil, is_held = false, on = nil, text = key.text, holding = holding, key = key.key, again = key.again } --: is(event, bindings.Event)
-			if key.key == "escape" and given.input:give_up_frame() then return true end
+			local over = panel
+			if key.key == "escape" and (given.input:give_up() or over ~= nil and over:give_up()) then return true end
 			if marks:is_open() then
 				if name then bindings.run(o.bindings, marks:commands(), "menu", name, false, event) end
 				return true
@@ -859,7 +909,11 @@ local function open_window(o, options, over, is_added)
 			local keep = options.view.keep_still
 			if keep then keep(now) end
 		end
-		return { event = function(e)
+		return { holes = function()
+			local all, tag = o.states, win.tag
+			return all and tag and all.of(tag).holes or {}
+		end, event = function(e)
+			tell_states(e)
 			if e.type == "drag" and e.popup then return drag_beside(e) end
 			if e.type == "drag" then
 				local drops = options.drop_beside
@@ -958,6 +1012,8 @@ local function open_window(o, options, over, is_added)
 				if options.press(press, given.input:types(key), { x = nil, y = nil, is_held = false, on = nil, text = e.text, is_unused = true }) then return end
 			end
 		end, show = function()
+			local all, tag = o.states, win.tag
+			if all and tag then all.join(tag, member) end
 			tell_still()
 			local ends = offer_ends
 			if ends then
@@ -1010,6 +1066,8 @@ local function open_window(o, options, over, is_added)
 			helps:close()
 			shown_now:close()
 		end, hide = function()
+			local all, tag = o.states, win.tag
+			if all and tag then all.leave(tag, member) end
 			marks:close()
 			open_chooser(nil)
 			if tip then tip:close() end
@@ -1063,6 +1121,8 @@ local function open_window(o, options, over, is_added)
 		end, frame = function(root) return root end, paused = options.used, used = options.used, log = o.log,
 		root = options.around and options.around.root(content) or content,
 		passing = passing, closed = function(lost)
+			local all, tag = o.states, inside and inside.win.tag
+			if all and tag then all.leave(tag, member) end
 			options.closed(lost ~= nil)
 			-- What it has read, such as the settings, outlives the window and would keep it.
 			is_closed, controls_kept = true, nil
@@ -1075,7 +1135,10 @@ local function open_window(o, options, over, is_added)
 	local under = window
 	local tools = {} --: is(tools, List(presentations.Tool))
 	for i, tool in ipairs(o.tools) do tools[i] = { id = tool.id, run = function(at) if inside then tool.run(inside, at) end end } end
-	return { replace = function(new) return open_window(o, new, under, false) end, add = function(new) return open_window(o, new, under, true) end, come = window.come, is_front = window.is_front, close = window.close, forget = window.forget, go_to = window.go_to, come_forward = window.come_forward, set_title = window.set_title, size = window.size, reshape = window.reshape, copy = window.copy, copied = window.copied,
+	return { state = function()
+		local all, tag = o.states, inside and inside.win.tag
+		return all and tag and all.of(tag) or window_states.NONE
+	end, replace = function(new) return open_window(o, new, under, false) end, add = function(new) return open_window(o, new, under, true) end, come = window.come, is_front = window.is_front, close = window.close, forget = window.forget, go_to = window.go_to, come_forward = window.come_forward, set_title = window.set_title, size = window.size, reshape = window.reshape, copy = window.copy, copied = window.copied,
 		clipboard = function() return inside and inside.win:given("clipboard") end, at = function(x, y) return inside and inside.at(x, y) or {} end, box = function(is_it) return inside and inside.box(is_it) end,
 		open_menu = function(x, y, is_held, items, _, chosen)
 			if beside then beside:hide() end
@@ -1095,6 +1158,11 @@ local function open_window(o, options, over, is_added)
 		end, move = function()
 			local win = inside and inside.win
 			stays_here = win ~= nil and not win:begin_move()
+			local all = o.states
+			if all and win then
+				is_carried = true
+				all.move()
+			end
 			return win ~= nil
 		end, maximize = function() if inside then inside.win:maximize(nil) end end, drag = function(offered, on)
 			local near = on and beside and beside:near(on)
