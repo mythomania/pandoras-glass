@@ -212,7 +212,10 @@ function M.new(around, voices, host, stage)
 			local position, is_playing = now.position, now.is_wanted
 			if voice then position, is_playing = voice.is_over() and 0 or voice.position(), voice.is_playing() end
 			return { position = position, volume = now.volume, is_muted = now.is_muted, speed = now.speed, is_playing = is_playing }
-		end, stop = stop } --: is(holder, one_playing.Holder)
+		end, stop = stop, look = function()
+			local voice = now.voice
+			return voice and voice.look() or nil
+		end } --: is(holder, one_playing.Holder)
 		now.holder = holder
 		current = now
 		stage.begin(holder)

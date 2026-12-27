@@ -188,8 +188,29 @@ return function(o)
 			local seen_changes, state_text, kept_at, scale_now = changes.new(), "", 0, 1
 			-- What moves with the sound of a file without video: alone in the window (shows_levels), or over the lower part of its cover.
 			local look, shows_levels, display = nil, false, o.display --: is(look, Optional(Function({}, { Optional(moving_levels.Look) })))
-			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, look = function() return look and look() or nil end, sounds = function() return player ~= nil and player.is_playing end,
-				changed = function() seen_changes:wrote("") end }) or nil
+			-- Whether it played when hear() last looked: what moves is only made when it's drawn, so it's drawn when playing begins.
+			local was_playing = false
+			-- The same file may play elsewhere, as in the folder beside its side preview: then what moves here is of that sound. There it has another address.
+			local function is_this(at)
+				--: is(at, String)
+				local here = around.at()
+				if at == here then return true end
+				local path = o.path_of(at)
+				return path ~= nil and path == o.path_of(here)
+			end
+			--: is_function(is_this, { String }, { Boolean })
+			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, look = function()
+				local own = look
+				return own and own() or stage and stage.look(is_this) or nil
+			end, sounds = function() return player ~= nil and player.is_playing or stage ~= nil and stage.sounds(is_this) end, changed = function() seen_changes:wrote("") end }) or nil
+			-- Drawn when it begins or ends there, as nothing here says so.
+			local sounds_elsewhere = false
+			local stop_watching = stage and moving and stage.watch(function()
+				local sounds = stage.sounds(is_this)
+				if sounds == sounds_elsewhere then return end
+				sounds_elsewhere = sounds
+				seen_changes:wrote("")
+			end) or nil
 			-- As it's seen: the film's own size, turned.
 			local wide, high = 1, 1
 			-- Whether an audio file without a cover shows what moves, by the setting as it is now: the window is the small one with the name while the kind is none.
@@ -241,6 +262,10 @@ return function(o)
 				end
 				if waits_since and time - waits_since > HIDDEN then now:see(false) end
 				if not now.is_playing then drawn = { drawn[#drawn] } end
+				if now.is_playing ~= was_playing then
+					was_playing = now.is_playing
+					if shows_levels or own.has_cover then seen_changes:wrote("") end
+				end
 				local text = ("%s %s %d %s"):format(tostring(now.is_playing), tostring(now.is_over), floor(at * 4), now.problem or "")
 				if text ~= state_text then
 					state_text = text
@@ -264,6 +289,9 @@ return function(o)
 				hear()
 				noted:wrote("now")
 				around.keep()
+			end, look = function()
+				local own = look
+				return own and own() or nil
 			end } --: is(holder, one_playing.Holder)
 			local function play(now)
 				--: is(now, players.Player)
@@ -363,7 +391,8 @@ return function(o)
 				local own = film
 				if moving and display and own and not own.pictures and display().kind ~= "none" then
 					local colors, top = around.seen("film", around.thing).opaque, one and h * (1 - OVER_COVER) or 0
-					if one then list:fill(0, top, w, h - top, colors.fill) end
+					-- Also without a cover: alone in its window it would be the ink on whatever is behind the window, which can't be seen on something as dark.
+					list:fill(0, top, w, h - top, colors.fill)
 					toolbars.draw_levels(list, 8, top + 8, w - 16, h - top - 16, display().kind, colors.ink, colors.line, moving.values(), 0)
 				end
 				if #lines > 0 then lines_drawn.draw(list, lines, { x = max(0, seen.x), y = max(0, seen.y), w = min(w, seen.w), h = min(h, seen.h), style = function(letters) return around.person.style(letters) end }) end
@@ -820,6 +849,7 @@ return function(o)
 					local told = remote_told
 					remote_told = nil
 					if told then told.leave() end
+					if stop_watching then stop_watching() end
 					close_film()
 					if tip_film then tip_film:close() end
 					done()

@@ -41,6 +41,8 @@ local floor, max = math.floor, math.max
 
 -- How long after it was drawn it says that it's different (ms): the screen's next frame is later than that, up to 250 a second. How many points an oscilloscope's line has.
 local FRAME, POINTS = 4, 96
+-- How long after it was drawn without samples of something that plays it says so (ms): they come once the output has begun, and nothing tells when.
+local WAIT = 50
 M.KINDS = { "spectrum", "oscilloscope", "none" }
 
 -- The kind after this one, for something that goes through them.
@@ -54,7 +56,7 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	local falling, moving, is_ticking, made_ms, goes_on = sound_bars.falling(), {}, false, nil, false --: is(moving, List(Number)); is(made_ms, Optional(Number))
+	local falling, moving, is_ticking, made_ms, goes_on, pace = sound_bars.falling(), {}, false, nil, false, FRAME --: is(moving, List(Number)); is(made_ms, Optional(Number))
 	local function make()
 		local display, time = o.display(), o.now_ms()
 		local ticked_ms = made_ms or time
@@ -80,7 +82,9 @@ function M.new(o)
 			local step = max(1, floor(half / POINTS))
 			for i = 1, POINTS do out[#out + 1] = wave[from + (i - 1) * step] or 0 end
 		end
-		made_ms, moving, goes_on = time, out, look ~= nil or moves
+		-- Something plays and its samples aren't there yet, as before the first ones are heard: drawn again until they are.
+		local waits = look == nil and not moves and display.kind ~= "none" and o.sounds()
+		made_ms, moving, goes_on, pace = time, out, look ~= nil or moves or waits, waits and WAIT or FRAME
 	end
 	local function tick()
 		is_ticking = false
@@ -105,7 +109,7 @@ function M.new(o)
 		end
 		if goes_on and not is_ticking then
 			is_ticking = true
-			o.timers:after(FRAME, tick)
+			o.timers:after(pace, tick)
 		end
 		return moving
 	end } --: is(own, Moving)
