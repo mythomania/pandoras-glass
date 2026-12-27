@@ -24,7 +24,7 @@ undo = ["ctrl+z"]
 
 | Table | |
 |---|---|
-| (top) | `graphics_card`, `color_notation`, `live_list_interval_seconds`, `max_drag_preview_megabytes`, `edited_jpeg_quality` |
+| (top) | `graphics_card`, `color_notation`, `live_list_interval_seconds`, `most_files_read_to_sort`, `max_drag_preview_megabytes`, `edited_jpeg_quality` |
 | `appearance` | `color_scheme`, and the same settings in five layers, where later ones override earlier ones: `default`, `light` or `dark`, `by_type`, `by_path` |
 | `model_limits` | memory and time for 3D models |
 | `default_view`, `json_schemas` | how files open, by format, and what is known of data files |
