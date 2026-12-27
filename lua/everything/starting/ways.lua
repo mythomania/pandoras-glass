@@ -35,7 +35,7 @@ return function(o)
 		return out
 	end
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
-	local properties = require("film.facts").found_by(metadata.properties)
+	local properties = require("everything.recognized").found_by(require("film.facts").found_by(metadata.properties))
 	-- What the columns of folders say of what is inside files: of folders on the disk, a few files at a time.
 	local read_values = require("files.read_values")
 	local values = read_values.named(read_values.new({ reader = properties, at_once = 4, most_kept = 100000 }), function(at, name, give)

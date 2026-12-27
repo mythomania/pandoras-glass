@@ -7,7 +7,7 @@ local entries = require("picture.metadata.entries")
 local interpreting = require("picture.metadata.interpreting")
 local json = require("web.json")
 local readings = require("picture.metadata.reading")
-local recognizing = require("media.recognizing")
+local recognized = require("everything.recognized")
 local results = require("results")
 local thing = require("everything.thing")
 local way = require("everything.way")
@@ -53,7 +53,7 @@ return function(o)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		around.begins(function(begins)
-			if begins.is ~= "done" or not recognizing.picture(begins.value) then return told(nil) end
+			if begins.is ~= "done" or not recognized.is(begins.value, "picture") then return told(nil) end
 			local sections = {} --: is(sections, List(Entry))
 			-- A long text of a card as the document that the card's own view has for it, with the length that view says.
 			local function render(names, text)

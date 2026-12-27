@@ -6,7 +6,7 @@
 --     open(around, told): told(view), or told(nil) if it can't show this thing, such as a file that isn't a picture. Then the next Way is tried
 --     small(begins, read, side, told, of): a preview for lists, at most `side` device pixels large. told(small), or told(nil). begins: the first BEGINS bytes. of: the file, for Ways that read it in another way. nil: there are no previews
 --     asked: for a Way that shows something about a thing instead of the thing itself, such as its metadata. It only opens when the user asks for it, with the action that has its id, in a separate window
---       fits(name, shown_by): whether this is offered for a thing with this name that the Way `shown_by` shows, or nil. title(name): the window's title
+--       fits(name, shown_by, formats): whether this is offered for a thing with this name that the Way `shown_by` shows, or nil. formats: the ids of the formats that its content was found to have (everything.recognized), by its beginning and its read properties; nil: its content isn't known here, so the name decides. title(name): the window's title
 --   View:
 --     page(): the content
 --     find_in_files(text): only of a folder: starts to search in its files, for this if it isn't nil
@@ -302,7 +302,7 @@ M.STOPPED = "It was stopped."
 --:   side_preview = Optional(SidePreview),
 --: }
 -- control: the id of the control beside the window that does the same (everything.shipped, `beside`); nil: none.
---: AskedFor = { control = Optional(String), action = String, fits = Function({ String, Optional(String) }, { Boolean }), title = Function({ String }, { String }) }
+--: AskedFor = { control = Optional(String), action = String, fits = Function({ String, Optional(String), Optional(Set(String)) }, { Boolean }), title = Function({ String }, { String }) }
 --: Way = { asked = Optional(AskedFor), id = String, shows = String, open = Function({ Around, Function({ Optional(View) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(Small) }, {}), SmallOf }, {})) }
 
 -- How many bytes are read to detect the type of a file.

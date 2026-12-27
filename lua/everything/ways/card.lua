@@ -5,6 +5,7 @@
 --     first: goes before the Ways for pictures and data, and takes a file with a card if view_of says so
 local as_document = require("character_cards.as_document")
 local cards = require("character_cards.card")
+local recognized = require("everything.recognized")
 local results = require("results")
 local thing = require("everything.thing")
 local way = require("everything.way")
@@ -23,7 +24,10 @@ return function(o)
 			--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 			if not is_asked and o.view_of("character_card") ~= "card" then return told(nil) end
 			around.begins(function(begins)
-				if begins.is ~= "done" or not cards.is_png(begins.value) and not cards.may_be_json(begins.value) then return told(nil) end
+				if begins.is ~= "done" or not recognized.is(begins.value, "png") and not recognized.is(begins.value, "character_card") then
+					if is_asked and begins.is == "done" then around.refuse("Can't show “" .. around.thing.name .. "” as a card: no character card.") end
+					return told(nil)
+				end
 				local function read_with(read, hear)
 					--: is(read, Function({ results.Told(String) }, {})); is(hear, results.Told(String))
 					read(function(content)
@@ -54,7 +58,8 @@ return function(o)
 		end
 	end
 	--: is_function(open_for, { Boolean }, { Function({ way.Around, Function({ Optional(way.View) }, {}) }, {}) })
-	local asked = { id = "card", shows = "files.file.File", open = open_for(true), asked = { action = "show_as_card", control = nil, fits = function(name)
+	local asked = { id = "card", shows = "files.file.File", open = open_for(true), asked = { action = "show_as_card", control = nil, fits = function(name, _, formats)
+		if formats then return formats.character_card == true end
 		return ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] == true
 	end, title = function(name) return "Character card of " .. name end } } --: is(asked, way.Way)
 	local first = { id = "card", shows = "files.file.File", open = open_for(false) } --: is(first, way.Way)
