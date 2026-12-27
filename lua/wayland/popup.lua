@@ -29,7 +29,7 @@ local surfaces = require("wayland.surface")
 local wire = require("wayland.wire")
 
 local floor, ceil, min, max = math.floor, math.ceil, math.min, math.max
-local u32, read_i32 = wire.u32, wire.read_i32
+local u32, read_i32, read_u32 = wire.u32, wire.read_i32, wire.read_u32
 
 --: local Surface = surfaces.Surface
 --: local Place = popups.Place
@@ -155,7 +155,10 @@ function Popups:open(parent, place)
 	-- was last sent; told_after: the place's room_after then. short: a place that didn't fit in what the parent showed.
 	local popup = setmetatable({ popups = self, parent = parent, surface = surface, xdg_surface = xdg_surface, id = id,
 		place = place, grab = place.grab or false, w = surface.w, h = surface.h, scale = surface.scale, x = 0, y = 0, configured = false,
-		closed = false, pending = nil, later = nil, short = is_cut and place or nil, around = around, margin = NONE, told_w = nil, told_h = nil, told_after = 0, blurred = nil }, Popup)
+		closed = false, pending = nil, later = nil, short = is_cut and place or nil, around = around, margin = NONE, told_w = nil, told_h = nil, told_after = 0, blurred = nil,
+		asked = 0, answering = nil, answered = 0 }, Popup)
+	-- asked: the token of the last reposition. answering: the one whose position comes with the next configure. answered: the one that x and y answer.
+	--: is(popup.answering, Optional(Number))
 	local function measure()
 		local scale = surface.scale
 		popup.w, popup.h, popup.scale = surface.w, surface.h, scale
@@ -183,6 +186,8 @@ function Popups:open(parent, place)
 			popup.pending = { x = read_i32(m, 0), y = read_i32(m, 4), w = read_i32(m, 8), h = read_i32(m, 12) }
 		elseif opcode == 1 then
 			popup:finish(true)
+		elseif opcode == 2 then -- repositioned
+			popup.answering = read_u32(m, 0)
 		end
 	end)
 	if place.grab and seat and serial then conn:send(id, 1, u32(seat) .. u32(serial)) end -- grab
@@ -268,6 +273,8 @@ function Popup:configure(m)
 	local surface, p, first = self.surface, self.pending, not self.configured
 	self.popups.shared.conn:send(self.xdg_surface, 4, m:sub(1, 4)) -- ack_configure
 	self.configured, self.pending = true, nil
+	local answering = self.answering
+	if answering then self.answered, self.answering = answering, nil end
 	local w, h = surface.logical_w, surface.logical_h
 	local is_elsewhere = p ~= nil and (p.x ~= self.x or p.y ~= self.y)
 	if is_elsewhere then self.popups:may_be_misplaced() end
@@ -326,6 +333,9 @@ end
 
 function Popup:ready() return self.configured and not self.closed and self.surface:ready() end
 
+function Popup:is_placed() return self.configured and not self.later and self.answered == self.asked end
+--: is_function(Popup.is_placed, { Popup }, { Boolean })
+
 function Popup:show(list, changed)
 	--: is(list, lists.DisplayList)
 	--: is(changed, List(region.Rect))
@@ -379,7 +389,8 @@ function Popup:move(place)
 	end
 	local positioner, is_cut = popups:positioner(parent and parent.surface or popups.surface, parent and parent.around or NONE, place)
 	self.short = is_cut and place or nil
-	popups.shared.conn:send(self.id, 2, u32(positioner) .. u32(0)) -- reposition
+	self.asked = self.asked + 1
+	popups.shared.conn:send(self.id, 2, u32(positioner) .. u32(self.asked)) -- reposition
 	popups.shared.conn:destroy(positioner, 0)
 	return true
 end
