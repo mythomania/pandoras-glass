@@ -16,6 +16,9 @@
 --       "monitor": what a device that plays is playing, to be recorded. "made here": what this program put there for its own use, such as its listeners for levels
 --     name: the program's or the device's, for people. about: what it says that it plays or records, such as a title; nil if it says nothing
 --     icon_name: of the desktop's icons, if the program says one. process_number: of the program, if the server knows
+--     application_id: what the program calls itself for the desktop, as in the name of its desktop entry ("org.mozilla.firefox"), if it says so.
+--       program_file: the name of the file that it was started from ("firefox"), if it says so. Both are the same for every instance of a program
+--     other_side: the key of the thing that is the same one seen from the other direction, for one that gives and takes (not its monitor); nil: it has one direction
 --     is_busy: whether sound goes through it now, silence too; a program that paused isn't
 --   Line: from, to: keys. is_busy: sound goes through it now. made_by: "system": the session's manager connected them by its rules, and can do so again.
 --     "person": somebody asked for it, here or with another program
@@ -32,6 +35,9 @@ local results = require("results")
 --:   about = Optional(String),
 --:   icon_name = Optional(String),
 --:   process_number = Optional(Number),
+--:   application_id = Optional(String),
+--:   program_file = Optional(String),
+--:   other_side = Optional(String),
 --:   is_busy = Boolean,
 --: }
 --: Line = {

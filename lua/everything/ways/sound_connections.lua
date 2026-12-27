@@ -9,14 +9,18 @@
 -- What is chosen dims all that isn't on its path.
 -- How loud: the things that give and are shown are followed (SoundViews.levels) while this is drawn, and not otherwise: each drawing notes its time, and a following
 --   that wasn't drawn for UNSEEN_MS ends. What takes has no level of its own: it shows the loudest of what comes in.
--- Stripes run along a line while sound flows, faster and stronger the louder it is; a silent line is still and faint. A line that the session manager made is fainter
---   than one that a person made.
+-- Stripes in the color of the meters run along a line while sound flows, wider and faster the louder it is as it's heard (in dB); a silent line is thin and still.
+--   A line that the session manager made is fainter than one that a person made.
 local changes = require("things.changes")
 local controls = require("ui.control")
+local icon_files = require("applications.icon_files")
 local invoking = require("actions.invoking")
+local display = require("draw.list")
 local json = require("web.json")
 local lists = require("ui.list")
 local looks = require("ui.looks")
+local other_windows = require("wayland.other_windows")
+local paints = require("draw.paint")
 local planes = require("ui.plane")
 local results = require("results")
 local seens = require("everything.seen")
@@ -28,7 +32,7 @@ local way = require("everything.way")
 
 --: local Json = json.Json
 --: local Tile = sound_connections.Tile
---: local Line = sound_views.Line
+--: local Line = sound_connections.Line
 -- What the pointer holds since it was pressed. key: of the tile or line. is_from: of a line, whether its giver's end is held. x, y: where it was pressed; now_x, now_y: where it is,
 -- in units of the plane. is_moved: it's a drag by now. over: the key of the tile that would take it.
 --: Held = {
@@ -42,6 +46,15 @@ local way = require("everything.way")
 --:   is_moved = Boolean,
 --:   over = Optional(String),
 --: }
+-- icon(names, told): told(the picture of the program's icon), or told(nil) if it has none; names: as applications.icon_files has them.
+-- windows(told): told(the windows of all programs), or told(nil) where the desktop doesn't say them.
+-- called(names) -> what the program's desktop entry calls it, or nil if it has none.
+
+--: Options = {
+--:   icon = Function({ icon_files.Names, Function({ Optional(paints.Image) }, {}) }, {}),
+--:   windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
+--:   called = Function({ icon_files.Names }, { Optional(String) }),
+--: }
 --: Rules = {
 --:   of = seens.Document,
 --:   sheet = looks.Sheet,
@@ -52,9 +65,13 @@ local NEAR, TINY = 7, 4
 -- Of a line's length from its end, a press there holds that end.
 local END = 0.2
 -- Units of the plane: the picture of a thing in its tile, and around it; the bar that shows how loud it is; how wide a line is, and a stripe on it; how long a stripe and the room after it are.
-local ICON, INSET, METER, THIN, WIDE, STRIPE, ROOM = 32, 10, 3, 2, 5, 14, 14
--- Units a second that stripes move at when silent, and what is added at full level.
-local SLOW, FAST = 24, 220
+local ICON, INSET, METER, THIN, STRIPE, ROOM = 32, 10, 3, 2, 14, 12
+-- Units of the plane: how wide a stripe is on a line that is just heard, and on one at full level.
+local NARROW, WIDE = 2.5, 9
+-- Units a second that stripes move at when just heard, and what is added at full level.
+local SLOW, FAST = 14, 150
+-- dB: what a meter and a line show as nothing.
+local SILENCE = -48
 -- A level falls by this much a second, so that a short peak is seen.
 local FALL = 1.6
 -- What is quieter counts as silence: -48 dB.
@@ -62,10 +79,23 @@ local QUIET = 0.004
 -- While something moves, it says so this long after it was drawn (ms): the screen's next frame is later than that (everything.moving_levels). While nothing moves, it's
 -- drawn again every IDLE_MS, so that a following nobody sees is noticed after UNSEEN_MS.
 local FRAME, IDLE_MS, UNSEEN_MS = 4, 1000, 2500
+-- How old the titles of windows may be while it's drawn (ms).
+local TITLES_MS = 2000
 local POINTS = 24
+-- Units of the plane, from a tile's top: where what it says small begins.
+local SMALL_AT = 25
+-- Units of the plane: the picture of a program above its places.
+local SMALL_ICON = 16
 local TARGET, DIM, BUSY = "target", "dim", "busy"
 
 local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
+
+-- A level as it's heard, from 0 at SILENCE dB and below to 1 at 0 dB.
+local function heard(level)
+	--: is(level, Number)
+	return level > 0 and max(0, min(1, 1 - math.log10(level) * 20 / SILENCE)) or 0
+end
+--: is_function(heard, { Number }, { Number })
 
 -- A color with its alpha multiplied.
 local function thin(color, by)
@@ -101,9 +131,10 @@ local function read_graph(value)
 		local f = type(one) == "table" and one.is == "object" and one.fields or nil
 		local key, gives, kind, name, is_busy = f and f.key, f and f.gives, f and f.kind, f and f.name, f and f.is_busy
 		if f and type(key) == "string" and type(gives) == "boolean" and type(kind) == "string" and type(name) == "string" and type(is_busy) == "boolean" then
-			local about, icon, process = f.about, f.icon_name, f.process_number
+			local about, icon, process, id, file, other = f.about, f.icon_name, f.process_number, f.application_id, f.program_file, f.other_side
 			graph.things[#graph.things + 1] = { key = key, gives = gives, kind = kind, name = name, about = type(about) == "string" and about or nil, icon_name = type(icon) == "string" and icon or nil,
-				process_number = type(process) == "number" and process or nil, is_busy = is_busy }
+				process_number = type(process) == "number" and process or nil, application_id = type(id) == "string" and id or nil, program_file = type(file) == "string" and file or nil,
+				other_side = type(other) == "string" and other or nil, is_busy = is_busy }
 		end
 	end
 	for _, one in ipairs(values.is_list(value.fields.lines) and values.items(value.fields.lines) or {}) do
@@ -117,7 +148,8 @@ local function read_graph(value)
 end
 --: is_function(read_graph, { Json }, { sound_views.Graph })
 
-return function()
+return function(o)
+	--: is(o, Options)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
@@ -125,7 +157,7 @@ return function()
 		local saved = around.saved
 		local shows_everything = type(saved) == "table" and saved.is == "object" and saved.fields.shows_everything == true
 		local graph, trouble, is_closed, is_told = nil, nil, false, false --: is(graph, Optional(sound_views.Graph)); is(trouble, Optional(String))
-		local laid = sound_connections.lay({ things = {}, lines = {} }, {})
+		local laid = sound_connections.lay({ things = {}, lines = {} }, {}, {})
 		local order = {} --: is(order, List(String))
 		local places = {} --: is(places, Map(String, Number))
 		local plane, choice = kept:plane("sounds"), kept:choice("sounds")
@@ -136,19 +168,28 @@ return function()
 		local peaks, levels, drawn_ms, seen_ms = {}, {}, nil, nil --: is(peaks, Map(String, Number)); is(levels, Map(String, Number)); is(drawn_ms, Optional(Number)); is(seen_ms, Optional(Number))
 		local followed, following_levels, is_ticking, frames = "", nil, false, 0 --: is(following_levels, Optional(results.Running))
 		local rules = nil --: is(rules, Optional(Rules))
+		-- flows: by the key of a line, how far its stripes have moved, in units of the plane. flowed_ms: when they last moved.
+		local flows, flowed_ms = {}, nil --: is(flows, Map(String, Number)); is(flowed_ms, Optional(Number))
+		-- windows: of all programs, as they were told last. asked_ms: when they were asked for. icons: by what a thing says of itself; icons_asked: those that were asked for.
+		local windows, asked_ms = {}, nil --: is(windows, List(other_windows.Window)); is(asked_ms, Optional(Number))
+		local icons, icons_asked = {}, {} --: is(icons, Map(String, paints.Image)); is(icons_asked, Set(String))
+		local lay_again = function() end
 
 		local function changed()
 			noted:wrote("")
 		end
 		local function name_of(key)
 			--: is(key, String)
-			local tile = laid.by_key[key]
-			return tile and tile.thing.name or key
+			local tile = laid.by_key[laid.of_thing[key] or ""]
+			if not tile then return key end
+			local group = nil --: is(group, Optional(sound_connections.Group))
+			for _, one in ipairs(laid.groups) do if one.key == tile.group then group = one end end
+			return group and group.title .. " · " .. tile.title or tile.thing.kind == "program" and tile.thing.name or tile.title
 		end
 		--: is_function(name_of, { String }, { String })
 		local function chosen_lines()
 			local out = {} --: is(out, List(Line))
-			for _, line in ipairs(laid.lines) do if choice:has(sound_connections.line_key(line)) then out[#out + 1] = line end end
+			for _, line in ipairs(laid.lines) do if choice:has(line.key) then out[#out + 1] = line end end
 			return out
 		end
 		--: is_function(chosen_lines, {}, { List(Line) })
@@ -161,7 +202,9 @@ return function()
 		-- Follows how loud the givers that are shown are, if those are others than before.
 		local function follow_levels()
 			local keys, names = {}, {} --: is(keys, List(Json)); is(names, List(String))
-			for _, tile in ipairs(laid.tiles) do if tile.thing.gives then keys[#keys + 1], names[#names + 1] = tile.key, tile.key end end
+			for _, tile in ipairs(laid.tiles) do
+				for _, key in ipairs(tile.gives_key and (tile.column == 2 and { tile.gives_key } or tile.members) or {}) do keys[#keys + 1], names[#names + 1] = key, key end
+			end
 			local sign = table.concat(names, "\n")
 			if sign == followed and following_levels then return end
 			stop_levels()
@@ -187,6 +230,7 @@ return function()
 			--: is(moves, Boolean)
 			seen_ms = around.now_ms()
 			follow_levels()
+			lay_again()
 			if is_ticking then return end
 			is_ticking = true
 			around.timers:after(moves and FRAME or IDLE_MS, tick)
@@ -203,45 +247,94 @@ return function()
 			is_ticking = true
 			around.timers:after(IDLE_MS, tick)
 		end
-		-- How loud each shown thing is now: a giver's own level, falling; a taker's is the loudest of what comes in over busy lines.
+		-- How loud each tile is now: what it gives, falling; one that only takes shows the loudest of what comes in over busy lines.
 		local function levels_now()
 			local time = around.now_ms()
 			local passed = (time - (drawn_ms or time)) / 1000
 			drawn_ms = time
 			local now, moves = {}, false --: is(now, Map(String, Number))
 			for _, tile in ipairs(laid.tiles) do
-				if tile.thing.gives then
-					local level = max(peaks[tile.key] or 0, (levels[tile.key] or 0) - FALL * passed)
+				if tile.gives_key then
+					local peak = 0
+					for _, key in ipairs(tile.members) do peak = max(peak, peaks[key] or 0) end
+					local level = max(peak, (levels[tile.key] or 0) - FALL * passed)
 					if level < QUIET then level = 0 end
 					now[tile.key], moves = level, moves or level > 0
 				end
 			end
-			for _, line in ipairs(laid.lines) do if line.is_busy then now[line.to] = max(now[line.to] or 0, now[line.from] or 0) end end
+			for _, line in ipairs(laid.lines) do
+				local to = laid.by_key[line.to]
+				if line.is_busy and to and not to.gives_key then now[line.to] = max(now[line.to] or 0, now[line.from] or 0) end
+			end
 			levels = now
 			return now, moves
 		end
 		--: is_function(levels_now, {}, { Map(String, Number), Boolean })
 
+		-- What a thing says of itself that leads to its desktop entry and icon, and that as one text.
+		local function icon_names(thing)
+			--: is(thing, sound_views.Thing)
+			local ids = {} --: is(ids, List(String))
+			for _, id in ipairs({ thing.application_id or "", thing.program_file or "", (thing.application_id or ""):lower(), (thing.program_file or ""):lower() }) do if id ~= "" then ids[#ids + 1] = id end end
+			local names = { icon = thing.icon_name, ids = ids } --: is(names, icon_files.Names)
+			return names, (thing.icon_name or "") .. "\n" .. table.concat(ids, "\n")
+		end
+		--: is_function(icon_names, { sound_views.Thing }, { icon_files.Names, String })
+		-- The graph with each program called as its desktop entry calls it: what a program calls its connection to the sound server needn't be its name.
+		local function named(new)
+			--: is(new, sound_views.Graph)
+			local out = { things = {}, lines = new.lines } --: is(out, sound_views.Graph)
+			for i, one in ipairs(new.things) do
+				local copy = { key = one.key, gives = one.gives, kind = one.kind, name = one.name, about = one.about, icon_name = one.icon_name, process_number = one.process_number, application_id = one.application_id, program_file = one.program_file, other_side = one.other_side, is_busy = one.is_busy } --: is(copy, sound_views.Thing)
+				if one.kind == "program" then copy.name = o.called((icon_names(copy))) or one.name end
+				out.things[i] = copy
+			end
+			return out
+		end
+		--: is_function(named, { sound_views.Graph }, { sound_views.Graph })
 		local function took(new)
 			--: is(new, sound_views.Graph)
 			graph, trouble = new, nil
 			local before = {} --: is(before, Map(String, Number))
 			for i, tile in ipairs(laid.tiles) do before[tile.key] = i end
-			laid = sound_connections.lay(sound_connections.shown(new, shows_everything, keeps), before)
+			laid = sound_connections.lay(sound_connections.shown(named(new), shows_everything, keeps), before, windows)
 			order, places = {}, {}
 			for _, tile in ipairs(laid.tiles) do order[#order + 1] = tile.key end
-			for _, line in ipairs(laid.lines) do order[#order + 1] = sound_connections.line_key(line) end
+			for _, line in ipairs(laid.lines) do order[#order + 1] = line.key end
 			for i, key in ipairs(order) do places[key] = i end
 			changed()
 		end
 		--: is_function(took, { sound_views.Graph }, {})
+		-- Asks for the icons that weren't asked for yet, and for the windows' titles if they're older than TITLES_MS: titles change without the graph changing.
+		lay_again = function()
+			for _, tile in ipairs(laid.tiles) do
+				local names, sign = icon_names(tile.thing)
+				if tile.thing.kind == "program" and not icons_asked[sign] then
+					icons_asked[sign] = true
+					o.icon(names, function(image)
+						if is_closed or not image then return end
+						icons[sign] = image
+						changed()
+					end)
+				end
+			end
+			local time = around.now_ms()
+			if asked_ms and time - asked_ms < TITLES_MS then return end
+			asked_ms = time
+			o.windows(function(all)
+				local now = graph
+				if is_closed or not all or not now then return end
+				windows = all
+				took(now)
+			end)
+		end
 		local view = nil --: is(view, Optional(way.View))
 		local function look()
 			reach.call(at, "look", nil, function(result)
 				if is_closed then return end
 				if result.is == "done" then took(read_graph(result.value.value)) else
 					graph, trouble = nil, results.why(result)
-					laid = sound_connections.lay({ things = {}, lines = {} }, {})
+					laid = sound_connections.lay({ things = {}, lines = {} }, {}, {})
 					order, places = {}, {}
 					stop_levels()
 					changed()
@@ -297,14 +390,18 @@ return function()
 			return best, best_along
 		end
 		--: is_function(line_at, { Number, Number, Number }, { Optional(Line), Number })
-		-- Whether a tile can take what is held: a tile takes one of the other side, the end of a line one of its own side.
+		-- Whether a tile can take what is held: a tile takes one that sound can go to or come from, the end of a line one that can be at that end.
 		local function takes(tile, now)
 			--: is(tile, Tile); is(now, Held)
 			if now.is == "tile" then
 				local from = laid.by_key[now.key]
-				return from ~= nil and from.thing.gives ~= tile.thing.gives
+				return from ~= nil and from ~= tile and (sound_connections.can_connect(from, tile) or sound_connections.can_connect(tile, from))
 			end
-			return tile.thing.gives == now.is_from
+			local line = laid.line_by_key[now.key]
+			local stays = line and laid.by_key[now.is_from and line.to or line.from]
+			if not stays then return false end
+			if now.is_from then return sound_connections.can_connect(tile, stays) end
+			return sound_connections.can_connect(stays, tile)
 		end
 		--: is_function(takes, { Tile, Held }, { Boolean })
 		local function point(at_)
@@ -324,7 +421,7 @@ return function()
 			local tile = tile_at(at_.x, at_.y)
 			local line, along = nil, 0 --: is(line, Optional(Line))
 			if not tile then line, along = line_at(at_.x, at_.y, NEAR * at_.unit) end
-			local key = tile and tile.key or line and sound_connections.line_key(line) or nil
+			local key = tile and tile.key or line and line.key or nil
 			if not key then
 				held = nil
 				choice:choose({})
@@ -347,17 +444,24 @@ return function()
 			if now.is == "tile" then
 				local from, to = laid.by_key[now.key], onto and laid.by_key[onto] or nil
 				if from and to then
-					local giver, taker = from.thing.gives and from or to, from.thing.gives and to or from
-					change("connect", giver.key, taker.key, function() choice:only({ sound_connections.line_key({ from = giver.key, to = taker.key, is_busy = false, made_by = "person" }) }) end)
+					local giver, taker = from, to
+					if not sound_connections.can_connect(from, to) then giver, taker = to, from end
+					local gives, takes_ = giver.gives_key, taker.takes_key
+					if gives and takes_ then change("connect", gives, takes_, function() choice:only({ "line\n" .. giver.key .. "\n" .. taker.key }) end) end
 				end
 			else
 				local line = laid.line_by_key[now.key]
-				local stays = line and (now.is_from and line.to or line.from)
+				local stays = line and laid.by_key[now.is_from and line.to or line.from]
 				local was = line and (now.is_from and line.from or line.to)
+				local other = onto and laid.by_key[onto] or nil
 				if line and stays and onto ~= was then
-					change("disconnect", line.from, line.to, onto and function()
-						if now.is_from then change("connect", onto, stays, nil) else change("connect", stays, onto, nil) end
-					end or nil)
+					-- Connected at its new end once, after the first of its connections is gone.
+					for i, pair in ipairs(line.pairs) do
+						change("disconnect", pair.from, pair.to, i == 1 and other and function()
+							local from, to = now.is_from and other.gives_key or stays.gives_key, now.is_from and stays.takes_key or other.takes_key
+							if from and to then change("connect", from, to, nil) end
+						end or nil)
+					end
 				end
 			end
 			changed()
@@ -384,8 +488,11 @@ return function()
 			if known and known.of == document then return known.sheet, document end
 			local ink, accent = looks.color("sound-ink", document.ink), looks.color("sound-accent", document.accent)
 			local sheet = looks.sheet({
-				sound_tile = { of = "mark", round = 8, size = 0.875, color = ink, before = (ICON + 2 * INSET) / 14, after = 0.5, top = 1.1, when = { { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent } } },
+				sound_small = { of = "mark", size = 0.75, color = looks.color("sound-pale", document.pale), before = (ICON + 2 * INSET) / 12 - 0.55, after = 0.5, when = { { state = DIM, solid = 0.35 } } },
+				sound_tile = { of = "mark", round = 8, size = 0.875, color = ink, before = (ICON + 2 * INSET) / 14, after = 0.5, top = 0.45, when = { { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent } } },
 				sound_head = { of = "mark", size = 0.8125, color = looks.color("sound-pale", document.pale) },
+				sound_program = { of = "mark", size = 0.8125, color = ink, before = (SMALL_ICON * 2) / 13 },
+				sound_place = { of = "mark", round = 8, size = 0.875, color = ink, before = INSET / 14, after = 0.5, top = 0.3, when = { { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent } } },
 			})
 			rules = { of = document, sheet = sheet }
 			return sheet, document
@@ -400,9 +507,11 @@ return function()
 			for key in pairs(choice:all()) do chosen[key] = true end
 			local path, holding = sound_connections.on_path(laid, chosen), held
 			if holding and not holding.is_moved then holding = nil end
-			local time = around.now_ms() / 1000
+			local time = around.now_ms()
+			local passed = min(0.1, (time - (flowed_ms or time)) / 1000)
+			flowed_ms = time
 			for _, line in ipairs(laid.lines) do
-				local key = sound_connections.line_key(line)
+				local key = line.key
 				local x0, y0, x1, y1 = ends_of(line)
 				if not (x0 and y0 and x1 and y1) then continue end
 				-- The end that is dragged is at the pointer.
@@ -410,38 +519,59 @@ return function()
 					if holding.is_from then x0, y0 = holding.now_x, holding.now_y else x1, y1 = holding.now_x, holding.now_y end
 				end
 				local points, long = sound_connections.curve(x0 * scale, y0 * scale, x1 * scale, y1 * scale, POINTS)
-				local level = line.is_busy and (now[line.from] or 0) or 0
-				local faint = (path and not path[key] and 0.25 or 1) * (line.made_by == "person" and 1 or 0.6)
-				local color = chosen[key] and document.accent or document.ink
-				list_:stroke(points, (chosen[key] and THIN + 1 or THIN) * scale, thin(color, (level > 0 and 0.5 or 0.3) * faint))
-				if level > 0 then
-					local step, shift = (STRIPE + ROOM) * scale, (time * (SLOW + FAST * level) * scale) % ((STRIPE + ROOM) * scale)
-					for from = shift - step, long, step do
+				local loud = line.is_busy and heard(now[line.from] or 0) or 0
+				local faint = path and not path[key] and 0.25 or 1
+				-- The line itself is still; one that the session manager made is fainter than one a person made.
+				list_:stroke(points, (chosen[key] and THIN + 1.5 or THIN) * scale, thin(chosen[key] and document.accent or document.ink, (chosen[key] and 1 or line.made_by == "person" and 0.45 or 0.3) * faint))
+				-- Stripes only while it sounds: they move by how loud it is since they were last drawn, so that a change of level doesn't make them jump.
+				local flowed = ((flows[key] or 0) + (SLOW + FAST * loud) * passed) % (STRIPE + ROOM)
+				flows[key] = flowed
+				if loud > 0 then
+					local step = (STRIPE + ROOM) * scale
+					for from = flowed * scale - step, long, step do
 						local stripe = part(points, max(0, from), min(long, from + STRIPE * scale))
-						if #stripe >= 4 then list_:stroke(stripe, WIDE * scale, thin(color, (0.45 + 0.55 * level) * faint)) end
+						if #stripe >= 4 then list_:stroke(stripe, (NARROW + (WIDE - NARROW) * loud) * scale, thin(document.accent, faint)) end
 					end
 				end
 			end
 			if holding and holding.is == "tile" then
 				local from = laid.by_key[holding.key]
 				if from then
-					local gives = from.thing.gives
+					-- Of one that gives and takes, the side that the pointer left it on says which.
+					local gives = from.gives_key ~= nil and (from.takes_key == nil or holding.now_x > from.x + from.w / 2)
 					local x0, y0 = (gives and from.x + from.w or holding.now_x) * scale, (gives and from.y + from.h / 2 or holding.now_y) * scale
 					local x1, y1 = (gives and holding.now_x or from.x) * scale, (gives and holding.now_y or from.y + from.h / 2) * scale
 					list_:stroke((sound_connections.curve(x0, y0, x1, y1, POINTS)), (THIN + 1) * scale, thin(document.accent, holding.over and 1 or 0.6))
 				end
 			end
+			-- The picture of a thing, or a plain square where it has none.
+			local function picture(thing, x, y, side, faint)
+				--: is(thing, sound_views.Thing); is(x, Number); is(y, Number); is(side, Number); is(faint, Number)
+				local _, sign = icon_names(thing)
+				local icon = icons[sign]
+				if icon then
+					local pictured = display.new()
+					pictured:shape({ x = x, y = y, w = side, h = side }, { kind = "picture", image = icon, x = x, y = y, w = side, h = side })
+					list_:group(pictured, { solid = faint })
+				else list_:round_rect(x, y, side, side, side / 5, thin(thing.kind == "program" and document.accent or document.pale, 0.35 * faint), 0, nil) end
+			end
+			--: is_function(picture, { sound_views.Thing, Number, Number, Number, Number }, {})
+			for _, group in ipairs(laid.groups) do
+				list_:round_rect(group.x * scale, group.y * scale, group.w * scale, group.h * scale, 10 * scale, thin(document.ink, 0.06), scale, thin(document.line, 0.8))
+				picture(group.thing, (group.x + SMALL_ICON / 2) * scale, (group.y + (sound_connections.NAMED - SMALL_ICON) / 2) * scale, SMALL_ICON * scale, 1)
+			end
 			for _, tile in ipairs(laid.tiles) do
 				local faint = path and not path[tile.key] and 0.35 or 1
 				local x, y, wide, high = tile.x * scale, tile.y * scale, tile.w * scale, tile.h * scale
 				list_:round_rect(x, y, wide, high, 8 * scale, thin(document.raised, faint), scale, thin(document.line, faint))
-				list_:round_rect(x + INSET * scale, y + (tile.h - ICON) / 2 * scale, ICON * scale, ICON * scale, 6 * scale, thin(tile.thing.kind == "program" and document.accent or document.pale, 0.35 * faint), 0, nil)
+				-- A place of a program has no picture: the program's is above it.
+				local pictured = tile.group and 0 or ICON + INSET
+				if not tile.group then picture(tile.thing, x + INSET * scale, y + (tile.h - ICON) / 2 * scale, ICON * scale, faint) end
 				local level = now[tile.key] or 0
-				local room = tile.w - ICON - 3 * INSET
-				local left, top = x + (ICON + 2 * INSET) * scale, y + (tile.h - INSET - METER) * scale
+				local room = tile.w - pictured - 2 * INSET
+				local left, top = x + (pictured + INSET) * scale, y + (tile.h - (tile.group and 7 or INSET) - METER) * scale
 				list_:round_rect(left, top, room * scale, METER * scale, METER / 2 * scale, thin(document.ink, 0.12 * faint), 0, nil)
-				-- By loudness as it's heard: the bar is full at 0 dB and empty at -48 dB.
-				local share = level > 0 and max(0, 1 + math.log10(level) * 20 / 48) or 0
+				local share = heard(level)
 				if share > 0 then list_:round_rect(left, top, room * share * scale, METER * scale, METER / 2 * scale, thin(document.accent, faint), 0, nil) end
 			end
 			saw(moves)
@@ -476,7 +606,7 @@ return function()
 		--: is_function(beside_chosen, {}, { sound_connections.Others })
 		local function disconnect_all(lines)
 			--: is(lines, List(Line))
-			for _, line in ipairs(lines) do change("disconnect", line.from, line.to, nil) end
+			for _, line in ipairs(lines) do for _, pair in ipairs(line.pairs) do change("disconnect", pair.from, pair.to, nil) end end
 		end
 		--: is_function(disconnect_all, { List(Line) }, {})
 
@@ -499,12 +629,15 @@ return function()
 			local edge, high = sound_connections.EDGE, sound_connections.HEAD
 			marks[1] = { key = "from", look = sheet.sound_head, x = edge, y = edge, w = sound_connections.WIDE, h = high, text = "Audio from" }
 			marks[2] = { key = "to", look = sheet.sound_head, x = edge + sound_connections.WIDE + sound_connections.BETWEEN, y = edge, w = sound_connections.WIDE, h = high, text = "Audio to" }
+			for _, group in ipairs(laid.groups) do marks[#marks + 1] = { key = group.key, look = sheet.sound_program, x = group.x, y = group.y, w = group.w, h = sound_connections.NAMED, text = group.title } end
 			for _, tile in ipairs(laid.tiles) do
 				local states = {} --: is(states, List(String))
 				if path and not path[tile.key] then states[#states + 1] = DIM end
 				if holding and takes(tile, holding) and tile.key ~= holding.key then states[#states + 1] = TARGET end
 				if tile.thing.is_busy then states[#states + 1] = BUSY end
-				marks[#marks + 1] = { key = tile.key, look = sheet.sound_tile, states = states, x = tile.x, y = tile.y, w = tile.w, h = tile.h, text = tile.title }
+				marks[#marks + 1] = { key = tile.key, look = tile.group and sheet.sound_place or sheet.sound_tile, states = states, x = tile.x, y = tile.y, w = tile.w, h = tile.h, text = tile.title }
+				local small = tile.small
+				if small then marks[#marks + 1] = { key = tile.key .. "\nsmall", look = sheet.sound_small, states = states, x = tile.x, y = tile.y + SMALL_AT, w = tile.w, h = tile.h - SMALL_AT - INSET, text = small } end
 			end
 			over.version = over.version + 1
 			local top = {} --: is(top, List(things.Thing))

@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "b85af669"
+local VERSION = "39b3453b"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Levels_of = weak.create() --: is(Levels_of, weak.Weak(carried.Entry, sound_views.Levels))
@@ -14,17 +14,18 @@ local Levels_at = weak.create() --: is(Levels_at, weak.Weak(sound_views.Levels, 
 local SoundViews_of = weak.create() --: is(SoundViews_of, weak.Weak(carried.Entry, sound_views.SoundViews))
 local SoundViews_at = weak.create() --: is(SoundViews_at, weak.Weak(sound_views.SoundViews, String))
 
-function M.Thing(_)
+function M.Thing(side)
+	--: is(side, carried.Side)
 	local function write(value, way)
 		--: is(value, sound_views.Thing)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("gives", carried.boolean.write(value.gives, way .. "/gives")), carried.field("kind", carried.text.write(value.kind, way .. "/kind")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("about", carried.optional(carried.text).write(value.about, way .. "/about")), carried.field("icon_name", carried.optional(carried.text).write(value.icon_name, way .. "/icon_name")), carried.field("process_number", carried.optional(carried.number).write(value.process_number, way .. "/process_number")), carried.field("is_busy", carried.boolean.write(value.is_busy, way .. "/is_busy")) }) .. "}"
+		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("gives", carried.boolean.write(value.gives, way .. "/gives")), carried.field("kind", carried.text.write(value.kind, way .. "/kind")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("about", carried.optional(carried.text).write(value.about, way .. "/about")), carried.field("icon_name", carried.optional(carried.text).write(value.icon_name, way .. "/icon_name")), carried.field("process_number", carried.optional(carried.number).write(value.process_number, way .. "/process_number")), carried.field("application_id", carried.optional(carried.text).write(value.application_id, way .. "/application_id")), carried.field("program_file", carried.optional(carried.text).write(value.program_file, way .. "/program_file")), carried.field("other_side", carried.optional(carried.text).write(value.other_side, way .. "/other_side")), carried.field("is_busy", carried.boolean.write(value.is_busy, way .. "/is_busy")) }) .. "}"
 	end
 	--: is_function(write, { sound_views.Thing, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { key = carried.text.read(f.key), gives = carried.boolean.read(f.gives), kind = carried.text.read(f.kind), name = carried.text.read(f.name), about = carried.optional(carried.text).read(f.about), icon_name = carried.optional(carried.text).read(f.icon_name), process_number = carried.optional(carried.number).read(f.process_number), is_busy = carried.boolean.read(f.is_busy) }
+		return { key = carried.text.read(f.key), gives = carried.boolean.read(f.gives), kind = carried.text.read(f.kind), name = carried.text.read(f.name), about = carried.optional(carried.text).read(f.about), icon_name = carried.optional(carried.text).read(f.icon_name), process_number = carried.optional(carried.number).read(f.process_number), application_id = carried.optional(carried.text).read(f.application_id), program_file = carried.optional(carried.text).read(f.program_file), other_side = carried.optional(carried.text).read(f.other_side), is_busy = carried.boolean.read(f.is_busy) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { sound_views.Thing })
 	local function key(value)
