@@ -23,6 +23,7 @@
 --     again(data): restores a change from Change.kept, after a restart
 --     tools: editing tools, the first one is the default; nil: it's read-only, or always editable, like a text
 --     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to). hover(paths): what is shown beside the pointer while it rests there; nil: nothing
+--     is_place: it shows what is in the thing as a folder is shown, so the thing is gone through like one: what is opened from it goes on in the same window (everything.travel)
 --     history: only for views with their own undo, such as texts
 --     behind(): the background for transparent parts, as in everything.look; nil: the thing isn't transparent
 --     mode(): how it fills its window (ui.filling), if that can be changed now; nil: it can't
@@ -326,6 +327,7 @@ M.STOPPED = "It was stopped."
 --:   again = Optional(Function({ Json }, { Optional(Change) })),
 --:   label = Optional(Function({ String }, { Optional(String) })),
 --:   things = Optional(Things),
+--:   is_place = Optional(Boolean),
 --:   history = Optional(History),
 --:   zoom = Optional(Function({ Optional(Number) }, {})),
 --:   behind = Optional(Function({}, { String })),

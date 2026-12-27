@@ -1,7 +1,8 @@
--- Goes from one folder to another in the same window, as file managers do, and back.
+-- Goes from one place to another in the same window, as file managers do, and back. A place is what is shown as one (Own.is_place): a folder, or a file as what is in it, such as an archive.
 --
---   travel.new(options) -> thing_window's Travel, for windows that show a folder or what is in an archive. From any other, such as the shelf, into() says false
---     open(at, name, state, into, told, from): opens the thing with this state in that presentation, in which `from` is shown until then; told(its window), or told(nil, why)
+--   travel.new(options) -> thing_window's Travel, for windows that show a place. From any other, and from the shelf, into() says false
+--     open(at, name, state, into, told, from, apart): opens the thing with this state in that presentation, in which `from` is shown until then; told(its window), or told(nil, why)
+--       apart: nil: whatever it is. "window", "tab": only if it's shown as a place. Anything else opens as it does by itself, in a window of its own or as a tab of `from`, and told() gets that one
 --     before(key at) -> the state of a thing that was closed, or nil; took(at): it's shown again
 --     quietly(own, is_quiet): the view of this window is closed without the person closing a window
 --   A place that is gone to has the selection and scroll position that it was left with: by Back and Forward the ones of that visit, else those of its last window.
@@ -17,7 +18,7 @@ local presentations = require("everything.presentation")
 
 local M = {}
 
-local KIND, ARCHIVE = "folders.folder.Folder", "archive"
+local KIND = "folders.folder.Folder"
 -- Of a window's state, what is the window's and not the shown thing's.
 local OF_WINDOW = { "session", "place", "w", "h" } --: is(OF_WINDOW, List(String))
 local NOT_KEPT = { visits = true, through = true, session = true, place = true, w = true, h = true } --: is(NOT_KEPT, Set(String))
@@ -27,7 +28,7 @@ local NOT_KEPT = { visits = true, through = true, session = true, place = true, 
 --: Options = {
 --:   reach = reaching.Reach,
 --:   types = described.Types,
---:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own }, {}),
+--:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own, Optional(String) }, {}),
 --:   before = Function({ String }, { Optional(Json) }),
 --:   took = Function({ String }, {}),
 --:   quietly = Function({ Own, Boolean }, {}),
@@ -51,7 +52,7 @@ function M.new(o)
 	local function is_place(own)
 		--: is(own, Own)
 		local at = own.thing.at
-		return (own.folder() ~= nil or own.way() == ARCHIVE) and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil)
+		return own.is_place() and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil)
 	end
 	--: is_function(is_place, { Own }, { Boolean })
 
@@ -70,9 +71,9 @@ function M.new(o)
 		for _, ask in ipairs(queue) do in_turn(now, ask) end
 	end
 
-	-- entry: what the place was left as, or nil. done(): after it's there, with its new window.
-	local function go(own, at, name, entry, done)
-		--: is(own, Own); is(at, String); is(name, String); is(entry, Optional(visits.Entry)); is(done, Function({ Own, visits.Entry }, {}))
+	-- entry: what the place was left as, or nil. done(): after it's there, with its new window. apart: as Options.open's.
+	local function go(own, at, name, entry, done, apart)
+		--: is(own, Own); is(at, String); is(name, String); is(entry, Optional(visits.Entry)); is(done, Function({ Own, visits.Entry }, {})); is(apart, Optional(String))
 		local into = own.again_here()
 		if not into then return false end
 		local now, state = fields_of(own.out()), {} --: is(state, Map(String, Json))
@@ -92,14 +93,19 @@ function M.new(o)
 				own.say(why)
 				return arrived(own, own)
 			end
+			-- It isn't a place and is shown elsewhere: nothing was left here.
+			if apart and not new.is_place() then
+				o.quietly(own, false)
+				return arrived(own, own)
+			end
 			o.took(new.thing.at)
 			new.visits = before
 			done(new, left)
 			arrived(own, new)
-		end, own)
+		end, own, apart)
 		return true
 	end
-	--: is_function(go, { Own, String, String, Optional(visits.Entry), Function({ Own, visits.Entry }, {}) }, { Boolean })
+	--: is_function(go, { Own, String, String, Optional(visits.Entry), Function({ Own, visits.Entry }, {}), Optional(String) }, { Boolean })
 	local function left_by(new, left) if new.visits then new.visits.left(left) end end
 	--: is_function(left_by, { Own, visits.Entry }, {})
 
@@ -140,11 +146,13 @@ function M.new(o)
 	end
 	--: is_function(step, { Own, Boolean }, { Optional(Function({}, {})) })
 
-	return { into = function(one, own, is_any)
-		if not is_place(own) or not is_any and not thing.part(o.types, one, KIND) then return false end
+	return { into = function(one, own, is_any, as_tab)
+		if not is_place(own) then return false end
 		-- Pressed again while the first press is still being followed: that was meant once.
 		if waiting[own.id] then return true end
-		return go(own, one.at, one.name, nil, left_by)
+		-- Whether a file or a link is shown as a place is only known once it has a view.
+		local is_sure = is_any or thing.part(o.types, one, KIND) ~= nil
+		return go(own, one.at, one.name, nil, left_by, not is_sure and (as_tab and "tab" or "window") or nil)
 	end, back = function(own) return step(own, false) end, forward = function(own) return step(own, true) end, up = function(own)
 		if not is_place(own) then return nil end
 		if not (parent_of(own.thing.at)) then return nil end

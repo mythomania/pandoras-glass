@@ -98,6 +98,7 @@ local M = {}
 -- again_here(): a presentation that shows the next thing in this window instead; nil: not here
 -- tab_here(): a presentation that shows the next thing as another tab of this window; nil: not here. show_tab(): its window shows it. is_shown_tab(): whether it does
 -- select(name): what has this name in it is selected
+-- is_place(): it's shown as a place now (way.View): a folder, or a file as what is in it
 --: Own = {
 --:   visits = Optional(visits.Visits),
 --:   again_here = Function({}, { Optional(presentations.Presentation) }),
@@ -106,6 +107,7 @@ local M = {}
 --:   drag_tab = Function({ selections.Offered }, {}),
 --:   is_shown_tab = Function({}, { Boolean }),
 --:   select = Function({ String }, {}),
+--:   is_place = Function({}, { Boolean }),
 --:   against = Optional(String),
 --:   write_out = Function({ Function({ Optional(String), Boolean }, {}) }, {}),
 --:   begin_typing = Function({}, {}),
@@ -171,9 +173,10 @@ local M = {}
 -- open_inside(thing, presentation, told): shows it in there, in a part of another window (everything.nested); told as by open. nil: not supported here
 -- asking(at): what another program asks about the thing there; nil: nothing, or nobody can ask here
 -- closing(own, is_lost, go_on): its window is gone, and go_on() is to be called once its view isn't needed for an answer any more
--- into(thing, own, is_any): shows it in that window instead -> whether it does; false: it opens in one of its own. is_any: also what isn't a folder. back(own), forward(own), up(own) -> what goes there, or nil if there is nothing
+-- into(thing, own, is_any, as_tab): shows it in that window instead -> whether that is taken care of; false: the caller opens it. A folder goes there. Anything else does if it turns out to be shown as a place (Own.is_place),
+--   which is only known once it has a view; otherwise it gets a window of its own as by Program.open, or a tab of that window with as_tab. is_any: whatever it is, it goes there. back(own), forward(own), up(own) -> what goes there, or nil if there is nothing
 -- The tabs of a window (everything.tabs). list(own) -> those of its window, for a strip; nil: it has no other. show(own): its window shows it. closes(own): it's about to be closed
---   actions(own) -> what can be done with the tabs there. open(thing, own): opens it as a new tab of that window. opens_in(thing) -> where it opens from another window: "same_tab", "new_tab" or "new_window"
+--   actions(own) -> what can be done with the tabs there. open(thing, own): opens it as a new tab of that window. opens_in(thing, as_place) -> where it opens from another window: "same_tab", "new_tab" or "new_window". as_place: if it turns out to be gone through like a folder
 --: TabAction = { id = String, run = Function({}, {}) }
 --: Tabbing = {
 --:   list = Function({ Own }, { Optional(List(presentations.Tab)) }),
@@ -181,12 +184,12 @@ local M = {}
 --:   closes = Function({ Own }, {}),
 --:   actions = Function({ Own }, { List(TabAction) }),
 --:   open = Function({ Thing, Own }, {}),
---:   opens_in = Function({ Thing }, { String }),
+--:   opens_in = Function({ Thing, Optional(Boolean) }, { String }),
 --:   takes = Function({ selections.Given }, { Optional(String) }),
 --:   joins = Function({ selections.Given }, { Boolean }),
 --:   take = Function({ selections.Given, Own, Optional(Number) }, {}),
 --: }
---: Travel = { into = Function({ Thing, Own, Optional(Boolean) }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
+--: Travel = { into = Function({ Thing, Own, Optional(Boolean), Optional(Boolean) }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
 --: Program = {
 --:   travel = Optional(Travel),
 --:   tabs = Optional(Tabbing),
@@ -340,7 +343,10 @@ end
 --: is_function(end_of, { String }, { String })
 
 -- into: shows it instead of the program's own presentation (Own.again_here).
-function M.open(program, first, saved, told, as, spot, inside, into)
+-- apart: with `into`: only what is shown as a place (way.View) is shown there. Anything else is shown in apart.into, or in the program's own presentation, with the state apart.saved instead of `saved`.
+--: Apart = { saved = Optional(Json), into = Optional(presentations.Presentation) }
+function M.open(program, first, saved, told, as, spot, inside, into, apart)
+	--: is(apart, Optional(Apart))
 	--: is(into, Optional(presentations.Presentation))
 	--: is(inside, Optional(Place))
 	--: is(spot, Optional(presentations.Spot))
@@ -362,6 +368,13 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 	local reach, types, people = program.reach, program.types, program.people
 	local mine, own_fields = first, type(saved) == "table" and saved.is == "object" and saved.fields or {}
 	--: is(mine, Thing); is(own_fields, Map(String, Json))
+	local function settle(new)
+		--: is(new, way.View)
+		if not apart or new.is_place then return end
+		local state = apart.saved
+		shows_in, own_fields = apart.into or place.windows, type(state) == "table" and state.is == "object" and state.fields or {}
+	end
+	--: is_function(settle, { way.View }, {})
 	-- Unsaved text is stored by address, so only the window of the thing itself restores it.
 	local typed_before, given = as and {} or program.texts(first.at), own_fields.kept --: is(typed_before, Map(String, fields.Saved))
 	-- The file that this one is compared with, by a window that only does that.
@@ -1056,9 +1069,11 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		local tabbing = not inside and program.tabs or nil
 		if not is_self then add("open", now(function()
 			local only = #what == 1 and what[1]
-			local where = only and tabbing and tabbing.opens_in(only) or nil
+			local where = only and tabbing and tabbing.opens_in(only, false) or nil
+			-- A file can turn out to be gone through like a folder (travel.into): then it goes on here, if folders do.
+			local goes = not tabbing or where == "same_tab" or only and tabbing.opens_in(only, true) == "same_tab"
+			if only and travel and here and not inside and goes and travel.into(only, here, where == "same_tab", where == "new_tab") then return end
 			if only and here and tabbing and where == "new_tab" then return tabbing.open(only, here) end
-			if only and travel and here and not inside and where ~= "new_window" and travel.into(only, here, where == "same_tab") then return end
 			each(program.open)
 		end)) end
 		if tabbing and here then
@@ -2051,7 +2066,7 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		end, is_shown_tab = function()
 			local is_front = opened and opened.is_front
 			return not is_front or is_front()
-		end, select = function(name) if new.things then new.things.came({ name }, nil) end end, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
+		end, select = function(name) if new.things then new.things.came({ name }, nil) end end, is_place = function() return new.is_place == true end, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
 		own = now_own
 		local over_paths, over_x, over_y = {}, 0, 0 --: is(over_paths, List(String)); is(over_x, Number); is(over_y, Number)
 		-- Where the pointer was when what it holds was given a place here. That moves other things, and one that comes to lie under the pointer isn't meant.
@@ -2513,6 +2528,7 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 				if new then
 					-- Only for the Ways that were asked: a view has the text in its own form, and this could be another long one.
 					content = nil
+					settle(new)
 					return show(new, by)
 				end
 				ask_way(i + 1)
@@ -2521,6 +2537,6 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 	--: is_function(ask_way, { Number }, {})
 	ask_way(1)
 end
---: is_function(M.open, { Program, Thing, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Place), Optional(presentations.Presentation) }, {})
+--: is_function(M.open, { Program, Thing, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Place), Optional(presentations.Presentation), Optional(Apart) }, {})
 
 return M
