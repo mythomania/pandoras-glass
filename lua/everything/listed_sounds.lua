@@ -1,10 +1,10 @@
--- listed_sounds.listing({ tools, views, windows, called }) -> the everything.sound_rows Listing of what gives and takes sound.
---   views: what gives and takes sound (everything.sound_views.SoundViews): its look, follow and disconnect are all that is used of it, and nothing else here knows it
+-- listed_sounds.listing({ tools, graph, windows, called }) -> the everything.sound_rows Listing of what gives and takes sound.
+--   graph: what gives and takes sound (sounds.sound_graph.SoundGraph): its look, follow and disconnect are all that is used of it
 --   windows(told): told(the windows of all programs), or told(nil) where the desktop doesn't say them
 --   called(names) -> what a program's desktop entry calls it, or nil; names: applications.icon_files'
--- listed_sounds.thing_key(key) -> the key that the row's first thing has in `views`, of a row's key
+-- listed_sounds.thing_key(key) -> the key that the row's first thing has in the graph, of a row's key
 --
--- It follows `views` only while it's followed itself, and then looks again whenever that says that something is different, and tells the rows that are others than
+-- It follows the graph only while it's followed itself, and then looks again whenever that says that something is different, and tells the rows that are others than
 -- before. Nothing is done between those times, so a window's title that changes shows with the next change.
 local icon_files = require("applications.icon_files")
 local other_windows = require("wayland.other_windows")
@@ -12,7 +12,7 @@ local property = require("finding.property")
 local results = require("results")
 local sound_connections = require("everything.sound_connections")
 local sound_rows = require("everything.sound_rows")
-local sound_views = require("everything.sound_views")
+local sound_graph = require("sounds.sound_graph")
 
 local M = {}
 
@@ -23,7 +23,7 @@ local M = {}
 --: local Listing = sound_rows.Listing
 --: Options = {
 --:   tools = results.Tools,
---:   views = sound_views.SoundViews,
+--:   graph = sound_graph.SoundGraph,
 --:   windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
 --:   called = Function({ icon_files.Names }, { Optional(String) }),
 --: }
@@ -59,19 +59,19 @@ end
 
 -- The graph without what an app put there for its own use, and without what is remembered: only what is there.
 local function others_of(graph)
-	--: is(graph, sound_views.Graph)
-	local out, has = { things = {}, lines = {}, remembered = {} }, {} --: is(out, sound_views.Graph); is(has, Set(String))
+	--: is(graph, sound_connections.Graph)
+	local out, has = { things = {}, lines = {}, remembered = {} }, {} --: is(out, sound_connections.Graph); is(has, Set(String))
 	for _, one in ipairs(graph.things) do
 		if one.kind ~= "made here" then out.things[#out.things + 1], has[one.key] = one, true end
 	end
 	for _, line in ipairs(graph.lines) do if has[line.from] and has[line.to] then out.lines[#out.lines + 1] = line end end
 	return out
 end
---: is_function(others_of, { sound_views.Graph }, { sound_views.Graph })
+--: is_function(others_of, { sound_connections.Graph }, { sound_connections.Graph })
 
 function M.listing(options)
 	--: is(options, Options)
-	local tools, views = options.tools, options.views
+	local tools, views = options.tools, options.graph
 	local known = {} --: is(known, Map(String, Known))
 	local is_listed = false
 	local followers = {} --: is(followers, List(results.Follower(Changes)))
@@ -93,7 +93,7 @@ function M.listing(options)
 					is_over = true
 					return fail(results.why(looked))
 				end
-				local lines = others_of(looked.value).lines
+				local lines = others_of(sound_connections.graph_of(looked.value)).lines
 				local at = 0
 				local go = function(_) end --: is(go, results.Told(Nothing))
 				go = function(result)
@@ -129,7 +129,7 @@ function M.listing(options)
 	--: is_function(disconnect, { Set(String), String }, { Function({ results.Told(Nothing) }, { Running }) })
 
 	local function rows_of(graph, windows)
-		--: is(graph, sound_views.Graph); is(windows, List(other_windows.Window))
+		--: is(graph, sound_connections.Graph); is(windows, List(other_windows.Window))
 		local laid = sound_connections.lay(sound_connections.shown(sound_connections.called(others_of(graph), options.called), true, {}), {}, windows)
 		local is_busy = {} --: is(is_busy, Map(String, Boolean))
 		for _, one in ipairs(graph.things) do is_busy[one.key] = one.is_busy end
@@ -170,7 +170,7 @@ function M.listing(options)
 		end
 		return found
 	end
-	--: is_function(rows_of, { sound_views.Graph, List(other_windows.Window) }, { List(Known) })
+	--: is_function(rows_of, { sound_connections.Graph, List(other_windows.Window) }, { List(Known) })
 
 	-- Looks at what there is now: done(the rows), or done(nil, why). Whoever asked, those that follow are told what is different from the last time.
 	local function look(done)
@@ -186,7 +186,7 @@ function M.listing(options)
 				if is_over then return end
 				is_over = true
 				local new, rows, changes = {}, {}, { rows = {}, gone = {} } --: is(new, Map(String, Known)); is(rows, List(Row)); is(changes, Changes)
-				for i, one in ipairs(rows_of(looked.value, windows or {})) do
+				for i, one in ipairs(rows_of(sound_connections.graph_of(looked.value), windows or {})) do
 					local before = known[one.row.key]
 					-- The row that was told stays the one that is found, so that its functions are the ones that were handed out.
 					if before and before.sign == one.sign then one = before else changes.rows[#changes.rows + 1] = one.row end

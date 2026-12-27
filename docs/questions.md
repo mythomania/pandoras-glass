@@ -400,14 +400,34 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **Ctrl+W closes the tab,** and the window with its last one; "Close window" closes all tabs and has no key.
 - **The strip is always there** while a window has more than one tab, also without the pointer over it; the other controls still come with the pointer. Taken: that, as otherwise nothing says that there are tabs.
 - **In a window with several tabs no tab sets the size or shape:** a picture is shown inside the window as it is, and zooming it scrolls instead of resizing the window. With one tab left, the window follows that again from its next zoom or resize.
-- **A plain open of a file** goes in the same tab, as a folder's (`open_file_in` and `open_folder_in`, both `same_tab` by default; the user: "???? new tab should be ctrl+click no?", "possibly both yes. whatever's intuitive right?"). Taken: Ctrl+double click and middle click for a new tab, Shift+double click for a new window, as Ctrl+click and Shift+click choose. In the squares view the two double clicks with a modifier aren't bound yet.
-- **A file in a folder's place keeps the folder's window size:** an image is shown inside it. Taking the image's shape and returning to the folder's size and place on Back comes with "Next item".
+- **A plain open of a file** gets a window of its own (`open_file_in`, `new_window` by default); the same tab is for going into places, folders and what is gone through like one (`open_folder_in`, `same_tab`). The user: "wtf, it was about opening folders no??? who made it about everything", "its about folders and folder-like things bc what if you wanted to open something 7 levels deep". For a day the default for files was the same tab, by a wrong reading. On a new tab by mouse the user: "???? new tab should be ctrl+click no?", "possibly both yes. whatever's intuitive right?". Taken: Ctrl+double click and middle click for a new tab, Shift+double click for a new window, as Ctrl+click and Shift+click choose. In the squares view the two double clicks with a modifier aren't bound yet.
+- **What counts as a place** is what is shown as one, not a list of file endings: a folder, a link to a folder, and a file whose view is its contents. The user on files that are both: ".kra are both images and folders no? not sure how to open as image vs poen as folder". Taken: a plain open shows such a file as itself, in a window of its own; shown as an archive ("Show as archive" in its window, "Open as…" from a folder) it's a place from then on. No gesture of its own. Open:
+  - **`.jar` and `.apk` open as their contents** today, as no other Way shows them, so a plain open goes into them like into a ZIP. The "Open as…" default per kind decides this once it's there.
+  - **A window that was left showing a file as an archive** opens that way again (its state is kept), and then a plain open goes into it in the same tab. Whether that should stick is the user's "should depend on what users are actually doing", and nothing measures it yet.
+  - **What the search finds, asked from a folder's window,** goes on in that window if it's a place and has no window yet. Before, it always got a window of its own. Is that wanted, or is the search for jumping elsewhere?
+  - **With `open_folder_in` other than `same_tab`,** an archive opens where `open_file_in` says, as it isn't known to be a place before it's opened.
+  - **In a web page** (another device) a folder still opens a window of its own: the page has no Back yet (`travel = nil` in `in_page/program.lua`).
+  - **The trash and a list of disks** have no view of their own in the app; as plain folders they go in the same tab.
+- **With `open_file_in = "same_tab"`, a file in a folder's place keeps the folder's window size:** an image is shown inside it. Taking the image's shape and returning to the folder's size and place on Back comes with "Next item".
 - **What is dropped on a window that doesn't take it as a file to put somewhere only opens.** Taken: if a window shows it already, that window comes forward as the desktop allows and gets no keyboard focus from the app; dropped on its own window, nothing happens. Going to a window from the search still focuses it, and the pointer stays where it is.
 - **A tab that isn't shown** still follows changes of its file or folder. Decoding, drawing and timers stop.
 - **A tab dragged out** becomes a window where new windows go, not at the pointer: Wayland doesn't say where a drag ended that nothing took. On Hyprland its socket could say it; not done.
 - **A window dragged by its handle onto another window** doesn't join it: there the desktop moves the window and the program hears nothing until it's over. "Move tab to new window" has no counterpart for joining yet; taken: a window with one tab has no strip to drag from, so joining two single windows goes by dragging a file or by "Open in new tab".
 - **What is seen while a tab is dragged** is a small picture of the window's content, as for a dragged file, not the tab.
 - **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.
+
+## Next item, previous item
+The user's words are in everything.md; these were taken while building and nobody has said anything on them.
+- **Keys:** Alt+Page Down and Alt+Page Up in every view; Right and Left where the view has no use for them.
+- **The order and filter are those of the moment of opening.** Sorting the folder's window otherwise afterwards doesn't change where an open image steps to; opening another one from it does.
+- **A folder that is opened from a list** is handed nothing, as it is a place itself: only files (archives among them) get "Next item". Stepping from a file still arrives at a folder that is its neighbor, and goes on from there.
+- **A file whose window exists already** and is opened again from another place steps through that place from then on.
+- **From the command line and a typed path** only files are handed the folder that their path names; a folder that is named is the place itself. The path is taken as it was typed, so a link steps through the folder that the link is in.
+- **After a restart and "Reopen closed window":** a folder's stepping is made again from its address, sort and filter; if the folder is gone, there is no next item. A search's results aren't kept.
+- **The slider opens the item when the drag ends,** not while it rests on one. Reason: the row with the slider belongs to the content of the window, and each step replaces that content and makes its controls anew, so a drag that opened something on the way would lose its slider. Opening while it rests needs the slider to live outside of the content.
+- **While the slider is dragged, only the name is shown,** no small picture: a folder that isn't shown has none loaded, and the app's previews read the file when asked.
+- **A count that grows:** the search window closes when something is picked and ends its search, so the count stays "at least" for that window. No place is followed while it still searches.
+- **The audio player's next and previous** weren't changed: they act on the folder's own window and skip what isn't audio.
 
 ## Sound connections: the sound server
 - **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/sounds/pipewire_native.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
@@ -434,6 +454,51 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Movement:** stripes in the meters' blue run along a line, wider and faster the louder it is (by dB); a silent line is a thin still line; each tile has a meter. Taken: wider, not denser, as stripes that change their spacing jump. Pulses may read better.
 - **Keys.** Before, no key chose anything in the view: a plane gives keys to its tool only. Taken: Right and Left follow the sound (tile, its line, the tile at the other end), Up and Down stay within a column or among the lines; Enter on a tile, the arrows and Enter again connect, as a drag's two ends chosen one after the other (ARIA has no pattern for connecting two things; its listbox keys are what moving and selecting follow). A ring or halo shows where the keys are only after a key was used, as browsers do. Is "Right goes onto the line" what a person expects, or should Right go to the next tile and lines be reached another way?
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
+
+## Windows in a state: unfocused, over another window (December 27, 2026)
+
+The user: "is it possible to make stacked windows non transparent", "not opaque just more opaque (configurable)", "also potentially configurable transparency or other effect(s) for unfocused windows", "also considering clipping windows below", "only if image counts as ui that would make things unreadable!", "every possible interpretation should be possible, and a lot of what we're implementing would be stepping stones to full generality". Built: [settings.md](settings.md), "Windows in a state".
+
+- **Defaults.** Taken: a window that shows text (a folder, a text, a table, a document) and lies over another window is halfway more opaque (0.75 becomes 0.875), and a window of the app under it is half as strong there. An image, video or model on top changes nothing. Nothing changes for unfocused windows unless the settings say so. Open: whether half and half is the right "mild".
+- **"Over" is any overlap,** even of a few pixels, with a window of any app that is lower in the desktop's order. Taken: that, without a setting for a least share. With a tiled window behind every floating one, each of the app's floating windows is always over one, so a folder there is always the more opaque one.
+- **Where the app knows it:** Hyprland and Sway. On KDE and GNOME the app can only ask where one of its own windows is by a script for each question, which is too slow to follow a move. Taken: no window is ever "over" there.
+- **How it follows.** Hyprland tells when windows open, close, change order or workspace, not when one is moved. Taken: the app looks then, when one of its windows gets or loses the keyboard, is resized or the pointer enters it, and about 30 times a second while one of its own windows is being moved, until all have been still for a second. A window of another app that is dragged with the desktop's own binding is only seen at the next of those. On Sway only the app's own events lead to a look; its `window` events (which do tell moves) aren't listened to yet.
+- **Not built, the further steps:**
+  - Regions. A view can say where in its window the text is (`readable(w, h)` of a View, which the states already take), so that only those parts count and only what is under them fades; no view says it yet, so it's the whole window. The gain in opacity is still for the whole window, as opacity is one number per window.
+  - Shapes. What fades under a window is its rectangle, also under a window with round corners or a shape of its own.
+  - Other states: the pointer over the window, hidden behind another, on a workspace that isn't shown, fullscreen, tiled or floating.
+  - Other effects for a state than the appearance settings: a transition instead of a jump, a tint, less color.
+  - The search window, menus and the controls beside a window are in no state.
+  - Several things in one window (a preview beside a list, nested parts): only the window's own thing takes the states.
+  - A web page has no states.
+
+## Painting a value (December 27, 2026)
+
+The user asked: "should e.g. drag on a list of checkbox controls toggle them all to whatever value the first one was? too ad-hoc?". Built on the coordinator's design (docs/ui.md, "Painting a value"); the user has said nothing on these.
+
+- **Which value.** Taken: the one the pressed checkbox gets from the press, so a drag that begins on an unchecked one checks. "whatever value the first one was" can also be read as the value it had before.
+- **Which checkboxes.** Taken: those at the same place in a sibling of a keyed element around the pressed one, so the other checkboxes of a group (also side by side, as the options of Find) or the same checkbox in the other rows of a list or table. Rows of a table with two checkboxes are painted along the row or down the column, whichever the pointer reaches first.
+- **A checkbox that shows "mixed"** isn't painted and doesn't start a stroke. Taken: this, as only undo could put it back, and not everything has undo.
+- **After Escape, redo brings a stroke in a text-backed tree (JSON, TOML, YAML) back.** Taken: left so.
+- **The list doesn't scroll** when the pointer reaches its edge during a stroke; the wheel works meanwhile. Taken: not built.
+- **Filters of a list where one choice excludes the others** (a group that isn't text) are painted like checkboxes, and the last one crossed stays on. Taken: left so.
+- **In a web page** checkboxes are the browser's, and nothing is painted.
+- **Columns and filters of a list aren't undone at all** (Ctrl+Z does nothing after choosing one, painted or clicked; that was so before). Taken: left so; a stroke there can only be taken back with Escape while it's made.
+
+## Open as… (December 27, 2026)
+
+The user asked "how can i open a kra as folder without opening preview". "Open as…" (Ctrl+Shift+Enter, the marking menu, the search) lists a file's views and opens it in the chosen one; in that list, Ctrl+Enter opens it in a new tab and Shift+Enter in a new window.
+
+- **A choice holds for that one open.** The coordinator's decision, from the user's "it should depend on what users are actually doing in those cases": a file that is also a place (`.kra`) opens as itself on a plain open, and "Open as…" is the way in. Taken: that; the window doesn't keep the chosen view for the next plain open.
+- **"Always open … files as…"** is the last line of the list. It opens a second list of the same views, and the one chosen there becomes the `default_view` for the kind; a choice in the first list still holds for one open only. Taken: two lists, since the line itself is the highlighted one when it's run, so there is no "highlighted view" to take. Open: whether a key on a view's line should set it at once.
+- **A kind names itself:** the view that can be a default says which `default_view` entry it is and what the kind is called ("layered image", "SVG", "audio", "JSON", "character card"). New entries: `layered_image` (image, archive), `svg` (image, text), `audio` (player, spectrogram). The entries themselves are still declared in one place (`declared_settings`), as every setting is. A file under two entries follows the more specific one: for a card in a JSON file, choosing the card sets `character_card`, and choosing the tree or the text sets the format's entry and turns the card off. The line then reads "Always open files of this kind as…", as the views name two kinds.
+- **The mark:** "✓" before the label of the view that the settings open such files in.
+- **"Close" isn't in a list item's menu anymore:** there it closed the folder's window, not anything of the item. "Open as…" stands next to "Open". A person's own arrangement is kept; one that had only adapted to use starts over.
+- **The action is offered for every file,** also for one with a single view, where choosing it says "“notes.txt” has only one view." Which views a file has is only known once a Way has opened it, and nothing is opened before the person chooses the action. Taken: that.
+- **The list names the views as the open window does** ("Show as archive", "Show as image"), the one that "Open" gives first. Open: whether the order should stay the same when the default changes.
+- **A file that a window shows already** comes forward in that window and changes to the chosen view there, where "Open" would only bring it forward. Taken: that.
+- **Only the keys** open the chosen view in a new tab or window; Ctrl+click and Shift+click on a line of the list do what a click does.
+- **The page** doesn't have the action.
 
 ## Sound connections: remembered connections (December 27, 2026)
 
@@ -468,6 +533,13 @@ From public sources, nothing run against a real client. The official client's pa
 - **The search finds a row by its name only,** as it does a running program: "Level 1" is found, its app "Trial Game" isn't, unless the name has it.
 - **A window title that changes** shows in the list with the next change of the sound server, not by itself: the view asks for titles every 2 s while it's drawn, the list asks nothing between changes.
 
+## Sound connections: not in the page (December 27, 2026)
+Decided by the coordinator of this work, not by the user.
+
+- **The page is what a device gets from "Share with a device…":** one folder, and nothing of the computer outside it (`lua/everything/web_page.lua`, its `begins`). A device with a link was handed that folder. What plays and records on the computer, and connecting it, isn't part of that, and `can_change` of a share is about the folder's files. Taken: the sound view and the list "Audio apps and devices" are not in the page until sharing can hand over something other than a folder. The same holds for running programs and services, which aren't there either.
+- **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/sounds/sound_graph_carried.lua`, `connection_keeper_carried.lua`), and the view's Way only uses `reach`.
+- **Still to do then:** a line in the share's `begins`; the Way in `lua/in_page/views.lua`, with icons served to the page and no window titles; an action in the page's search; a trial in a browser.
+
 ## Signs on controls (December 27, 2026)
 Taken without asking; each is one line to change.
 - **Which actions have a sign** is in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.
@@ -477,3 +549,45 @@ Taken without asking; each is one line to change.
 - **The setting is `button_content`** (`icon`, `label`, `icon_and_label`) in `appearance`. The player's bar always shows signs, as its labels change with what plays.
 - **The search window (Ctrl+K) shows no signs yet:** its first cell takes pictures, not drawn shapes. The marking menu has them.
 - **In the page** the signs are pictures made from the same shapes in the colors of the settings, as its other signs already were, not shapes in the text's own color.
+
+## Popups and the menu with all actions (December 27, 2026)
+- **How large a panel of choices can be.** The menu with all actions was larger than the screen (from a folder 1369 × 1350 logical pixels on 1920 × 1080). Taken: every panel is at most 720 wide and half as high as a window can be on its screen, and scrolls; groups that don't fit side by side continue below the others. Both numbers are constants, not settings.
+- **Group headings scroll away with their entries.** Taken: not kept in sight, as the groups stand in several rows of columns once the width is limited, so there is no single heading that belongs at the top.
+- **Typing doesn't narrow the menu with all actions.** Taken: not built. The search (Ctrl+K) lists the same actions and narrows them; what the menu itself becomes is undecided.
+
+## Several selected, and "Compress…"
+Taken by the agent that built them, not settled by the user.
+
+- **Two to four previews** are laid out in a grid that fits the pane (two beside each other, four as two by two), not always in one row.
+- **"Read all" in the side preview** reads the selected files that weren't read, not the whole folder.
+- **Texts of a column** are only said when all selected share one; numbers and dates as "from – to".
+- **In the squares layout and in search results** the side preview only says how many are selected. Open: the grid and the sums there too.
+- **Formats of "Compress…":** ZIP, tar.gz, and tar.zst through the system's libarchive. 7z isn't offered, as the app can't write it. tar.xz and tar.bz2 would come with the same libarchive; left out, as nobody asked.
+- **tar.zst is only offered where libarchive can be loaded,** which is asked once, when the formats are first listed. No tar.zst has been written in a trial: the trial box (NixOS, no `LD_LIBRARY_PATH`) can't load libarchive, so there the format isn't in the list; the tar stream is the one that tar.gz writes, and the packer is the one `files/formats/packed.lua` already used.
+- **The proposed name:** one item gives its name without the ending ("clip.mp4" gives "clip.zip"), several give the name of their folder. Open: the ending kept ("clip.mp4.zip").
+- **Two questions,** the format and then the name. Open: one question with both.
+- **Everything is packed with "deflate",** also films and pictures that don't get smaller. Taken: simple; about 8 MB a second here.
+- **Owners and exact modes aren't kept,** only whether a file is a program; links are stored as links; special files are left out and counted in what is said afterwards.
+- **Where the archive goes** when the selection is from several folders (search results): beside the first. Two items of the same name stop it with a message.
+
+## What is drawn as dangerous (December 27, 2026)
+The user: "also idk why 'move to trash' isnt marked as destructive", and "clearly for normal people its basically delete right?". The coordinator decided: "Move to trash" is drawn in the danger color and still doesn't ask. In `shipped.people`, `shows_danger` is the color and `question` is the asking, apart from each other.
+- **Also drawn so, taken by the agent that built it:** "Delete item" of the clipboard history (it reads as deleting, though Undo brings the item back), "Uninstall…" of a font (its file goes to the trash), and "End" of a running program (it can't be undone, and the program may lose what it had).
+- **Not drawn so:** Cut; deleting items, rows or matches inside a document (an edit with Undo, and nothing is written before Save); "Remove from shelf" and "Clear shelf" (the items stay in the clipboard history); the "Disconnect" actions and "Forget this connection" of sound (connecting again brings all of it back); "Stop" of a run in its own window (closing the window does the same); Close and Quit (unsaved changes are kept).
+
+## History (December 27, 2026)
+
+The view of undo steps ([history.md](history.md)), after "btw no undo history view yet?". The outline came from the coordinator; the user's words on history are "history is just a graph of values", Undo "depends on ***INTENT***" and "ideally should be obvious what is being undone". Taken without asking:
+
+- **One list for everything, filtered for one thing.** "History" lists the steps of all open windows; "Show history" opens the same list with the thing's name in its filter. So a file of the same name elsewhere shows too, and the column "In" tells them apart. Open: whether a thing's history should be exact (by address), which needs the filter to take a condition on a property.
+- **"Show history" with one item selected in a folder** filters by that item's name, which finds the steps that name it ("Rename “a.txt”"), not the steps of its own window, such as typing in it, unless that window is open.
+- **Steps belong to windows, as before.** A step done in a folder's window is listed under the folder, not under the file it changed. A closed window's steps leave the list until "Reopen closed window". Open: whether history should stay with the thing rather than with the window. It would need steps kept by address, as texts already keep theirs.
+- **No branches:** a new step after undoing still discards what was undone, and the list shows nothing of it. history.md says what a graph would take. Open: whether to build that next, and for which things first.
+- **Sorted by time, while Undo goes by window:** in a window that has both typing and other steps (a setting changed between two edits), Undo takes all typing first. The list shows them as they happened, so "Go to this step" on the setting's row also undoes typing that the list shows below it. Open: whether Undo itself should go by time.
+- **Two actions on a row:** "Go to this step" (the state right after it) and "Undo this step and later ones" (the state before it). Enter opens the row's properties, as in the other lists, and doesn't go there. Open: whether Enter or a double click should go to the step.
+- **Taking a jump back** is "Go to this step" on the row marked "Current state before the last jump"; a jump isn't a step of its own. A jump is as many Undos or Redos as it spans, in the step's own window: each is said there, and one that fails ends the jump and is marked "failed" with the reason.
+- **No preview** of what a step looked like. The rows say which steps are done and undone; nothing shows the content at a step. A cheap one would be the comparison view on a text's earlier state.
+- **Typing from before the last start has no time,** and sorts before everything of this run. A text's edits keep a clock of their own that says nothing after a restart.
+- **Not in the list:** a table's cell edits and typing in a board's text (Undo works, the steps can't be listed yet), and what never was a step: "Delete permanently", "End", "Stop service", "Disconnect from everything", closing a window, copying. Open: whether those should be rows that say "can't be undone", which is the uniform log (program.md, "Planned") rather than this list.
+- **Nothing is written down beyond what Undo already kept** ("preserved history doesnt mean write everything all the time"): the list reads the windows. A window's steps now keep their time across restarts.
+- **Not in the page.**
