@@ -172,6 +172,7 @@ local M = {}
 --:   room = Function({ String }, { Optional(Number) }),
 --:   list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
+--:   mount_image = Optional(Function({ String, Function({ Optional(String), String }, {}) }, {})),
 --:   file_system_of = Function({ String }, { Optional(Number) }),
 --:   versions = Optional(Versions),
 --:   stands = Function({}, { Optional(stands.Stands) }),
@@ -236,6 +237,7 @@ local M = {}
 --:   stays = Function({}, { Boolean }),
 --:   start = Function({}, {}),
 --:   say = Function({ String }, {}),
+--:   notify = Function({ String, Function({}, {}) }, {}),
 --:   asked = Function({ List(String), Optional(String) }, {}),
 --:   show_shelf = Function({ Optional(String) }, {}),
 --:   toggle_windows = Function({}, {}),
@@ -685,6 +687,50 @@ function M.new(o)
 		end)
 	end
 	--: is_function(find_thing, { String, String, Function({ Optional(Thing), String }, {}) }, {})
+	-- The folder at a path of this computer, as a thing to be shown.
+	local function find_folder(path, say, opened)
+		--: is(path, String); is(say, Function({ String }, {})); is(opened, Function({ Thing }, {}))
+		find_thing(disk.at_of(reach, path), path:match("([^/]+)/*$") or path, function(place, why)
+			if not place then return say(why) end
+			opened(place)
+		end)
+	end
+	--: is_function(find_folder, { String, Function({ String }, {}), Function({ Thing }, {}) }, {})
+	-- A thing that stands for a place, such as a drive (disks.drive_rows), is opened as that place -> whether it's such a thing. Its open_place tells the path of the folder,
+	-- after making it reachable; one that is locked has unlock_place, which takes the passphrase that ask(label, got) gets from the person (nil: nobody can be asked here).
+	-- opened(place): the folder, to be shown; say(why): it couldn't be.
+	local function lead(one, ask, say, opened)
+		--: is(one, Thing); is(ask, Optional(Function({ String, Function({ String }, {}) }, {}))); is(say, Function({ String }, {})); is(opened, Function({ Thing }, {}))
+		local can_open, can_unlock = one.can.open_place == true, one.can.unlock_place == true
+		if not can_open and not can_unlock then return false end
+		-- Without a version: what can be done with it is another thing after each step.
+		local at = thing.place(one.at)
+		local function open()
+			reach.call(at, "open_place", nil, function(result)
+				if result.is ~= "done" then return say(results.why(result)) end
+				local path = result.value.value
+				if type(path) ~= "string" then return say("Can't open “" .. one.name .. "”.") end
+				find_folder(path, say, opened)
+			end)
+		end
+		--: is_function(open, {}, {})
+		if can_open then
+			open()
+			return true
+		end
+		if not ask then
+			say("Can't open “" .. one.name .. "”: it's locked. Unlock it in “Drives”.")
+			return true
+		end
+		ask("Passphrase for “" .. one.name .. "”", function(secret)
+			reach.call(at, "unlock_place", secret, function(result)
+				if result.is ~= "done" then return say(results.why(result)) end
+				open()
+			end)
+		end)
+		return true
+	end
+	--: is_function(lead, { Thing, Optional(Function({ String, Function({ String }, {}) }, {})), Function({ String }, {}), Function({ Thing }, {}) }, { Boolean })
 	-- What was done in a view that is closed now. all: the windows without this one.
 	local function keep_closed(own, out, is_unsaved, is_wanted)
 		--: is(own, Own); is(out, Json); is(is_unsaved, Boolean); is(is_wanted, Boolean)
@@ -2071,7 +2117,10 @@ function M.new(o)
 					if trouble ~= "" and front then front.say(trouble) end
 				end)
 			end } or nil
-		end, cut = pasted.cut, move = pasted.move, unpack = pasted.unpack, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
+		end, cut = pasted.cut, move = pasted.move, unpack = pasted.unpack, lead = lead, mount_image = o.mount_image and function(path, say, opened)
+			local mount = o.mount_image
+			if mount then mount(path, function(place, why) if place then find_folder(place, say, opened) else say(why) end end) end
+		end or nil, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
 			local path = disk.path_of(at)
 			return path and o.origin_of and o.origin_of(path) or nil
 		end, open_link = o.open_link, follow_link = function(from, address, say)
@@ -2384,11 +2433,21 @@ function M.new(o)
 	end, dropped = function(given, spot)
 		if is_starting then dropped[#dropped + 1] = { given = given, spot = spot } else take(given, nil, nil, nil, spot) end
 	end, is_opening = function() return opening > 0 or acting > 0 end, open_list = function(list) return open_finder(nil, "all", "", function() end, list) end, open = function(at, name)
-		open_at(at, name, nil, function(_, trouble)
+		local function say(text)
+			--: is(text, String)
 			local own = all[#all]
-			if trouble ~= "" and own then own.say(trouble) end
-		end)
-	end, front = function()
+			if own then own.say(text) else notice(text, nil) end
+		end
+		--: is_function(say, { String }, {})
+		local function open(to, called)
+			--: is(to, String); is(called, String)
+			open_at(to, called, nil, function(_, trouble) if trouble ~= "" then say(trouble) end end)
+		end
+		--: is_function(open, { String, String }, {})
+		-- What is on a disk is itself. Anything else can stand for a place, such as a drive, and is opened as that place.
+		if disk.path_of(at) then return open(at, name) end
+		find_thing(at, name, function(one) if not one or not lead(one, nil, say, function(place) open(place.at, place.name) end) then open(at, name) end end)
+	end, notify = function(text, clicked) notice(text, clicked) end, front = function()
 		local own = all[#all]
 		return own and disk.path_of(own.thing.at) or nil
 	end, stays = function() return stays end, small = small_in_finder, confirm = confirm, finish = function()

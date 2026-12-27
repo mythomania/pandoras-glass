@@ -1,6 +1,7 @@
 -- Goes from one folder to another in the same window, as file managers do, and back.
 --
---   travel.new(options) -> thing_window's Travel, for windows that show a folder or what is in an archive. From any other, such as the shelf, into() says false
+--   travel.new(options) -> thing_window's Travel, for windows that show a folder, what is in an archive, or a list whose rows lead to folders, such as the drives
+--     (everything.list_kinds' places). From any other, such as the shelf, into() says false
 --     open(at, name, state, into, told, from): opens the thing with this state in that presentation, in which `from` is shown until then; told(its window), or told(nil, why)
 --     before(key at) -> the state of a thing that was closed, or nil; took(at): it's shown again
 --     quietly(own, is_quiet): the view of this window is closed without the person closing a window
@@ -8,6 +9,7 @@
 local described = require("web.described")
 local disk = require("everything.disk")
 local json = require("web.json")
+local list_kinds = require("everything.list_kinds")
 local reaching = require("everything.reach")
 local thing = require("everything.thing")
 local thing_window = require("everything.thing_window")
@@ -51,7 +53,7 @@ function M.new(o)
 	local function is_place(own)
 		--: is(own, Own)
 		local at = own.thing.at
-		return (own.folder() ~= nil or own.way() == ARCHIVE) and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil)
+		return (own.folder() ~= nil or own.way() == ARCHIVE) and (disk.path_of(at) ~= nil or disk.inside_of(at) ~= nil) or list_kinds.places[own.way() or ""] == true
 	end
 	--: is_function(is_place, { Own }, { Boolean })
 

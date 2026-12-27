@@ -298,6 +298,12 @@ M.people = {
 	pause = { label = "Pause", slot_group = "pausing", words = "stop suspend freeze", of_interface = true },
 	go_on = { label = "Continue", slot_group = "pausing", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
+	drives = { label = "Drives", words = "disks volumes usb stick sd card partitions devices storage mount eject removable", is_here = true },
+	mount_drive = { label = "Mount", words = "attach connect open volume", slot_group = "mounting", of_interface = true },
+	unmount_drive = { label = "Unmount", words = "detach disconnect close volume", slot_group = "mounting", of_interface = true },
+	unlock_place = { label = "Unlock…", asks = "Passphrase", words = "encrypted password passphrase luks bitlocker decrypt mount", slot_group = "mounting", of_interface = true },
+	eject_drive = { label = "Eject", words = "safely remove unplug take out power off detach", of_interface = true },
+	mount_disk_image = { label = "Mount", words = "disk image iso img attach open loop" },
 	services = { label = "Services", words = "systemd runit units daemons background init system manager", is_here = true },
 	start_service = { label = "Start service", words = "run launch", of_interface = true },
 	stop_service = { label = "Stop service…", question = { "Stop ", "?" }, about = "It ends now, and what uses it stops working until it's started again.", words = "end quit", is_destructive = true, of_interface = true },
@@ -415,6 +421,7 @@ end
 M.list_labels = {
 	programs = { layout_for_all = "Always use this view for running programs", sort_for_all = "Always use this order for running programs", filter_always = "Always open running programs with this filter" },
 	services = { layout_for_all = "Always use this view for services", sort_for_all = "Always use this order for services", filter_always = "Always open services with this filter" },
+	drives = { layout_for_all = "Always use this view for drives", sort_for_all = "Always use this order for drives", filter_always = "Always open drives with this filter" },
 	sounds = { layout_for_all = "Always use this view for audio apps and devices", sort_for_all = "Always use this order for audio apps and devices", filter_always = "Always open audio apps and devices with this filter" },
 }
 --: is(M.list_labels, Map(String, Map(String, String)))
@@ -722,6 +729,7 @@ M.slots = {
 	["running.program_rows.Row"] = { "copy_path", "rename", "pause", "close", "open", "end_now", "ask_to_end", "find" },
 	program = { "copy_path", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
 	["schedules.service_rows.Row"] = { "start_service", "enable_service", "restart_service", "close", "open", "disable_service", "stop_service", "find" },
+	["disks.drive_rows.Row"] = { "copy_path", "rename", "mount_drive", "close", "open", "remove", "eject_drive", "find" },
 	["everything.sound_rows.Row"] = { "copy_path", "rename", "disconnect_all_audio", "close", "open", "remove", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
@@ -1098,6 +1106,7 @@ M.sources = {
 	tasks = { label = "Tasks in notes", scope = { "task", "tasks", "todo" } },
 	programs = { label = "Running programs", scope = { "process", "processes" } },
 	sounds = { label = "Audio apps and devices", scope = { "audio", "sound" } },
+	drives = { label = "Drives", scope = { "drive", "drives", "disk", "disks" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
 } --: is(M.sources, Map(String, Source))
 

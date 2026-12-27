@@ -70,7 +70,7 @@ return function(options)
 			--: is(size, Number)
 			--: is(name, Optional(String))
 			--: is(about, Map(String, String))
-			local volume = { label = about.LABEL or name ~= "" and name or nil, format = about.TYPE, size_bytes = size, folder = nil, find_space = nil, open = nil, close = nil }
+			local volume = { id = about.UUID or tostring(number or 0), label = about.LABEL or name ~= "" and name or nil, format = about.TYPE, is_encrypted = about.TYPE == "crypto_LUKS", is_locked = about.TYPE == "crypto_LUKS", size_bytes = size, place = nil, folder = nil, find_space = nil, open = nil, close = nil }
 			--: is(volume, disks.Volume)
 			found[#found + 1] = { number = number, identity = ("%s %d %d %s %s"):format(number or "", offset, size, about.UUID or "", about.TYPE or ""), part = { volume = volume, offset_bytes = offset, size_bytes = size } }
 		end
@@ -226,7 +226,7 @@ return function(options)
 			local volumes, parts = {}, {}
 			--: is(volumes, List(disks.Volume)); is(parts, List(division.Part))
 			for i, one in ipairs(seen.found) do volumes[i], parts[i] = one.part.volume, one.part end
-			local disk = { name = options.name, size_bytes = options.size_bytes, is_removable = false, volumes = volumes, take_out = nil, plan_division = function(wanted, tell)
+			local disk = { id = image.path, name = options.name, kind = "image", size_bytes = options.size_bytes, is_removable = false, volumes = volumes, take_out = nil, plan_division = function(wanted, tell)
 				--: is(tell, results.Told(plans.Plan))
 				local own, why = division.of(options.size_bytes, parts, seen.is_divided, wanted)
 				if not own then return results.later(tools, tell, results.failed(why or "it can't be")) end
@@ -244,5 +244,5 @@ return function(options)
 			told(results.done({ disk }))
 		end)
 		return steps.running
-	end, follow = nil }
+	end, follow = nil, add_image = nil }
 end

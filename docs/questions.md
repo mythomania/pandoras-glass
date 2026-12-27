@@ -457,6 +457,24 @@ From public sources, nothing run against a real client. The official client's pa
 - **The search finds a row by its name only,** as it does a running program: "Level 1" is found, its app "Trial Game" isn't, unless the name has it.
 - **A window title that changes** shows in the list with the next change of the sound server, not by itself: the view asks for titles every 2 s while it's drawn, the list asks nothing between changes.
 
+## Drives (December 27, 2026)
+"Drives" (lists.md, "As built: drives") was ordered by the coordinator, not by the user, whose words near it are "task manager, disk usage, io usage?" as ideas for lists and that the same tab is for "folders and folder-like things". **Nothing of it was seen in the app:** the runs in the private box were refused by the permission check. What ran: the checks, loading the modules, and scripts below the windows against the real UDisks with a made-up 8 MB image (attach, mount, unmount while a file is open, unmount, mount, eject), and against made-up disks for the locked volume and the notice. Taken without asking:
+
+- **Dividing and formatting aren't offered.** They destroy data. Code for dividing exists (`plan_division`), was never run and is reached by nothing. Open: whether the app should have them at all, and with what in between ("Erase…" with the name typed?).
+- **Unmount and Eject ask nothing and aren't red.** They lose nothing that's saved; a program that still writes makes them fail with its name. Open: whether Eject should ask when files are open instead of failing.
+- **"Eject"** is the one word for a stick, a disc and an image; "Safely remove" isn't used. After it a removable drive says "“DRIVE” can be removed.".
+- **Images are attached read-only.** Open: whether a `.img` should be writable.
+- **Built-in volumes** that aren't mounted (another system's partition) are listed with "Mount", which makes the system ask for the administrator's password in its own dialog. Not tried. Open: whether they should be listed at all.
+- **Hidden rows:** recovery and system partitions, swap, other users' loop devices, built-in disks without volumes. Empty removable drives show as "no file system" with nothing to do.
+- **The notice** comes for removable and optical drives only, not for images a person mounted themselves, and only says "Click to open."; the setting is `notify_connected_drives` (on). Open: whether a drive should open by itself instead.
+- **The bar** shows the used share and is a range that can't be moved, as the app has no meter; "Free" is a column beside it. Its look wasn't seen.
+- **No Undo** for any of these, as in the other lists.
+- **Encrypted volumes** were never met for real: no tool here makes one without privileges. The asking and the wrong-passphrase text ran against made-up disks only.
+- **Phones** that offer their files as MTP aren't volumes of UDisks and aren't listed.
+- **Windows** has no implementation; the interface is `disks.disk`.
+- **"Drives" is offered where UDisks isn't running too;** the list then says why it can't be shown.
+- **A row's address** is the volume's UUID with the device's name, so it stays the same while the drive is plugged in, not across plugging it into another port.
+
 ## Signs on controls (December 27, 2026)
 Taken without asking; each is one line to change.
 - **Which actions have a sign** is in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.

@@ -203,6 +203,8 @@ local M = {}
 --:   many = Optional(way.Manys),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(Thing) })),
 --:   unpack = Optional(Function({ List(Thing), Optional(Own), doing.Done }, {})),
+--:   lead = Optional(Function({ Thing, Optional(Function({ String, Function({ String }, {}) }, {})), Function({ String }, {}), Function({ Thing }, {}) }, { Boolean })),
+--:   mount_image = Optional(Function({ String, Function({ String }, {}), Function({ Thing }, {}) }, {})),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   follow_link = Optional(Function({ String, String, Function({ String }, {}) }, {})),
@@ -304,6 +306,8 @@ local PATH = 80
 local COPIED_MS = 1500
 -- So many are opened at once.
 local MOST_WINDOWS = 50
+-- The endings of files that have all of a disk in them, which "Mount" shows as a drive.
+local DISK_IMAGES = { iso = true, img = true, ISO = true, IMG = true } --: is(DISK_IMAGES, Set(String))
 -- A longer file isn't read to compare another one with it.
 local MOST_COMPARED = 100 * 2 ^ 20
 -- Kinds of files (files.kinds) that aren't text, apart from the formats that are.
@@ -578,7 +582,7 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		--: is(param, invoking.Param)
 		--: is(asking, invoking.Asking)
 		--: is(got, Function({ Optional(Json) }, {}))
-		if param.wants ~= "text" then return false end
+		if param.wants ~= "text" and param.wants ~= "password" then return false end
 		local person, what = people[asking.action.id], asking.given.what
 		local first_one = nil --: is(first_one, Optional(Json))
 		if type(what) == "table" then
@@ -587,7 +591,7 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		local _, old_name = thing.place_of(type(first_one) == "string" and first_one or "")
 		local begins = person and person.begins_with == "name" and old_name or ""
 		beside_kept:forget("typed")
-		local field = beside_kept:field("typed", { text = begins, now_ms = program.now_ms })
+		local field = beside_kept:field("typed", { text = begins, now_ms = program.now_ms, password = param.wants == "password" or nil })
 		-- What comes after the last dot says what it is, and is rarely what somebody wants to change.
 		local stem = begins:match("^(.+)%.[^.]+$") or begins
 		field:select(0, texts.size(stem))
@@ -611,10 +615,10 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 	end
 	--: is(ask_text, invoking.Ask)
 	-- at: where in the window; nil: with the other controls.
-	local function ask_text_at(label, text, at, got, typing)
-		--: is(label, String); is(text, String); is(at, Optional(presentations.Box)); is(got, Function({ String }, {})); is(typing, Optional(Function({ Optional(String) }, {})))
+	local function ask_text_at(label, text, at, got, typing, is_secret)
+		--: is(label, String); is(text, String); is(at, Optional(presentations.Box)); is(got, Function({ String }, {})); is(typing, Optional(Function({ Optional(String) }, {}))); is(is_secret, Optional(Boolean))
 		beside_kept:forget("typed")
-		local field = beside_kept:field("typed", { text = text, now_ms = program.now_ms, changed = typing and function(read)
+		local field = beside_kept:field("typed", { text = text, now_ms = program.now_ms, password = is_secret or nil, changed = typing and function(read)
 			--: is(read, Function({}, { String }))
 			typing(read())
 		end or nil })
@@ -624,7 +628,10 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		typed = new
 		noted:wrote("typed")
 	end
-	--: is_function(ask_text_at, { String, String, Optional(presentations.Box), Function({ String }, {}), Optional(Function({ Optional(String) }, {})) }, {})
+	--: is_function(ask_text_at, { String, String, Optional(presentations.Box), Function({ String }, {}), Optional(Function({ Optional(String) }, {})), Optional(Boolean) }, {})
+	-- A text that isn't shown while it's typed, such as a passphrase.
+	local function ask_secret(label, got) ask_text_at(label, "", nil, got, nil, true) end
+	--: is_function(ask_secret, { String, Function({ String }, {}) }, {})
 	local function ask_line(label, text, got) ask_text_at(label, text, nil, got) end
 	--: is_function(ask_line, { String, String, Function({ String }, {}) }, {})
 	-- A text to be read, chosen and copied.
@@ -1054,11 +1061,27 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		--: is_function(each, { Function({ Thing }, {}) }, {})
 		local travel, here = program.travel, own
 		local tabbing = not inside and program.tabs or nil
-		if not is_self then add("open", now(function()
-			local only = #what == 1 and what[1]
+		-- Shows one thing where the settings and the window say -> whether it did; false: it gets a window of its own.
+		local function go_to(only)
+			--: is(only, Optional(Thing))
 			local where = only and tabbing and tabbing.opens_in(only) or nil
-			if only and here and tabbing and where == "new_tab" then return tabbing.open(only, here) end
-			if only and travel and here and not inside and where ~= "new_window" and travel.into(only, here, where == "same_tab") then return end
+			if only and here and tabbing and where == "new_tab" then
+				tabbing.open(only, here)
+				return true
+			end
+			return only ~= nil and travel ~= nil and here ~= nil and not inside and where ~= "new_window" and travel.into(only, here, where == "same_tab")
+		end
+		--: is_function(go_to, { Optional(Thing) }, { Boolean })
+		local function open_place(place)
+			--: is(place, Thing)
+			if not go_to(place) then program.open(place) end
+		end
+		--: is_function(open_place, { Thing }, {})
+		if not is_self then add("open", now(function()
+			local only, lead = #what == 1 and what[1] or nil, program.lead
+			-- What stands for a place, such as a drive, is opened as that place.
+			if only and lead and lead(only, ask_secret, say, open_place) then return end
+			if go_to(only) then return end
 			each(program.open)
 		end)) end
 		if tabbing and here then
@@ -1166,6 +1189,10 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 			are_archives = are_archives and thing.part(types, one, "files.file.File") ~= nil and thing.place_of(one.at) ~= nil and (kinds.of(one.name) == "archive" or one == mine and view_way ~= nil and view_way.id == "archive")
 		end
 		if unpack and are_archives then add("unpack", now(function() unpack(what, own, did) end)) end
+		-- A file that has a disk in it, by its name.
+		local mount_image, image = program.mount_image, #what == 1 and what[1] or nil
+		local image_path = image and thing.part(types, image, "files.file.File") ~= nil and DISK_IMAGES[image.name:match("%.(%w+)$") or ""] and program.path_of(image.at) or nil
+		if mount_image and image_path then add("mount_disk_image", now(function() mount_image(image_path, say, open_place) end)) end
 		if can_move then
 			add_for_all("remove", function(context) program.doing.remove(what, after(context)) end)
 		end

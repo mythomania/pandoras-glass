@@ -107,6 +107,22 @@ To check when building: whether `tools/carried` generates for a type function li
 - **In the search window** it's a source like the running programs ("Audio apps and devices", `audio NAME` or `sound NAME`): rows by their names, with the note "Audio · App NAME". It looks once per typed text and follows nothing.
 - **Tried** in a private PipeWire with a null sink, a made-up microphone and stand-ins for a game and a voice chat: the list, a row leaving when its app ended, "Disconnect from everything", the search, opening a row from the list and from the search. **Not tried:** a computer without PipeWire (the list isn't offered there), a row whose thing is gone when it's opened, a sound server that restarts while the list is open, many rows.
 
+## As built: drives
+
+Nothing of this was seen in the app: it passes the checks, its modules load, and the part below the windows was run by a script against UDisks with a made-up image file (questions.md, "Drives"). "Drives" (search window, `everything do drives`) lists the volumes a person would care about, a row each; a removable or optical drive, or an image, with no volume that can be shown gets one row of its own ("no file system").
+
+- **`lua/disks/disk.lua`** is the interface (`Disks`, `Disk`, `Volume`: tables with functions), **`lua/disks/udisks.lua`** its implementation over UDisks2 on the system's bus, **`lua/linux/drives.lua`** what this computer adds (who has files open below a folder, from `/proc`; the user id; opening an image file). Another system needs its own `Disks`; nothing above knows of UDisks.
+- **`lua/disks/listed_drives.lua`** turns that into a `Listing` of `lua/disks/drive_rows.lua` rows, with the texts a person reads. Shown by `ways.list` with the kind `drives` of `list_kinds`, as the other lists are.
+- **What isn't listed:** volumes that UDisks marks as not to be shown (`HintIgnore`: recovery and system partitions), what holds no file system and isn't encrypted (swap, reserved partitions), loop devices that another user set up, and built-in disks without any volume.
+- **Columns:** Name, Free, Used (a bar), Size, Mounted at, Type (internal, removable, optical, disk image); File system, Drive, State and Encrypted are there and hidden. Filters: Type and State. The bar is a `bar` part of the kind: the list view draws such a part as a range that can't be moved.
+- **Opening a row** asks the row for its folder (`open_place`: mounts when it isn't mounted) and goes into that folder in the same tab, as into a folder. A locked volume has `unlock_place` instead: "Passphrase for “NAME”" is asked in a password field, then it is opened. Any row of any list with these two functions is opened this way (`program.lead`).
+- **Actions:** Mount, Unmount, "Unlock…", Eject. What the system's volume ("/") can't do isn't offered. Unmount that fails because the volume is in use says by which programs: "Can't unmount “NAME”: in use by A, B." Eject unmounts all of the drive's volumes, then turns a removable drive off and says "“DRIVE” can be removed."; for an image it gives the loop device back, and the row goes.
+- **Changes** come from UDisks while a list is followed, and free space is looked at again every 10 s then.
+- **A disk image** (`.iso`, `.img`) in a folder has "Mount": the image is attached read-only, its first volume mounted, and the window goes into it. It's then a row of "Drives" until it's ejected there.
+- **A notice** "“NAME” connected. Click to open." (the program's notices, `everything/notice.lua`) appears when a removable or optical volume comes that can be opened; the setting `notify_connected_drives` turns it off. The bus is asked for this from 3 s after the start.
+- **In the search window** it's a source ("Drives", `drive NAME` or `disk NAME`).
+- **Not built:** dividing and formatting (`plan_division` in `udisks.lua` was written before and is still reached by nothing), phones (not volumes of UDisks), the web page (the rows are carried, the page doesn't list them).
+
 ## As built: columns whose values are inside the files
 
 A film's length, a picture's dimensions and a film's frame rate are parts of folders like size and date, with one more field in their data (`of`, the kinds of file that have it; `lua/everything/arranging.lua`).

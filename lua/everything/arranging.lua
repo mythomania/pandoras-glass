@@ -64,6 +64,7 @@ local M = {}
 --:   with = Optional(String),
 --:   is_count = Optional(Boolean),
 --:   measured = Optional(Boolean),
+--:   bar = Optional(Boolean),
 --: }
 --: Choice = {
 --:   id = String,

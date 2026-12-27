@@ -223,6 +223,9 @@ return function(o)
 			local _, key = require("everything.thing").place_of(at)
 			return key and require("everything.listed_sounds").thing_key(key) or nil
 		end }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "drives", shows = "disks.drive_rows.Listing", row = "disks.drive_rows.Row", kind = require("everything.list_kinds").drives, labels = shipped.list_labels.drives or {} }),
+		-- A row of that list is opened as its folder (everything.program's lead); this shows what is known of it where it's opened as itself, such as a window from the last run.
+		require("everything.ways.row")({ id = "drive", shows = "disks.drive_rows.Row", kind = require("everything.list_kinds").drives, gone = "no longer connected", data = data_way, leaves_out = { "title" }, parent = nil }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
