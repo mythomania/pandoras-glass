@@ -457,7 +457,7 @@ function M.new(around, voices, host, stage)
 		-- A click on what moves plays or pauses, as in the file's own window; the button beside it goes to the next kind, also from none.
 		local kind = voices.display().kind
 		if kind ~= "none" then
-			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", kind = kind, wide = WIDE, values = levels_now, least = 760 })
+			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", kind = kind, wide = WIDE, values = levels_now, least = 600 })
 		end
 		table.insert(out, #out - 1, button("next_visualization", "levels", around.label("next_visualization"), 560))
 		return out
