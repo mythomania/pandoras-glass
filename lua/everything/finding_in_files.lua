@@ -274,7 +274,7 @@ return function(o)
 					--: is(told, Function({ Optional(String) }, {}))
 					step(function(other, wrong_now)
 						if other then step = other end
-						told(not other and (wrong_now or "The texts have changed.") or nil)
+						told(not other and (wrong_now or "The text has changed since the search.") or nil)
 					end)
 				end
 				--: is_function(go, { Function({ Optional(String) }, {}) }, {})
@@ -354,7 +354,7 @@ return function(o)
 				below[#below + 1] = { kind = "text", key = "index_state", look = sheet.status, text = info.said }
 				button("indexed", around.label("indexed_folders"), false, indexing.open)
 			elseif indexing and not info and not is_searching and now and now.bytes > WORTH_INDEXING and indexing.can_add() then
-				below[#below + 1] = { kind = "text", key = "index_about", look = sheet.status, text = ("%.0f MB were read. An index makes this faster and takes about %.0f MB."):format(now.bytes / 1e6, now.bytes * INDEX_SIZE / 1e6) }
+				below[#below + 1] = { kind = "text", key = "index_about", look = sheet.status, text = ("Read %.0f MB. An index would take about %.0f MB."):format(now.bytes / 1e6, now.bytes * INDEX_SIZE / 1e6) }
 				button("index", around.label("index_folder"), false, indexing.add)
 			end
 			local top = { { kind = "group", key = "typed", look = sheet.typed, children = lines }, { kind = "group", key = "options", look = sheet.options, children = options },

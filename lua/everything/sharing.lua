@@ -34,7 +34,7 @@ M.HERE, M.NETWORK = "localhost", "0.0.0.0"
 local function read_settings(own)
 	--: is(own, declared_settings.Sharing)
 	for _, one in ipairs(own.public_addresses.value) do
-		if not servers.address(one) then error("“" .. one .. "” isn't an address such as https://example.org or https://example.org/files/", 0) end
+		if not servers.address(one) then error("“" .. one .. "” isn't a URL such as https://example.org or https://example.org/files/", 0) end
 	end
 	local settings = { is_on = own.enabled.value, listen = own.listen_addresses.value, port = own.port.value, addresses = own.public_addresses.value, changes_without_encryption = own.allow_changes_without_encryption.value, keeps_versions = own.keep_previous_versions.value } --: is(settings, Settings)
 	return settings
@@ -171,7 +171,7 @@ function M.new(o)
 		local was_wrong = is_wrong
 		is_wrong = now == nil
 		if not now then
-			problem = "The sharing settings can't be used: " .. (why or "")
+			problem = "Invalid sharing settings: " .. (why or "")
 			noted:wrote("sharing")
 			return { "sharing: " .. (why or "") }
 		end

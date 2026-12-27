@@ -115,7 +115,7 @@ function M.new(o)
 		--: is(to, encodings.Own); is(letter, Optional(String)); is(line, Optional(Number))
 		local name = text_files.label(to.id)
 		if not letter or letter == "" or not line then return "What was typed next to the bytes that " .. name .. " doesn't have can't be read again. Remove them, or save as UTF-8." end
-		return ("“%s” in line %d can't be written in %s. Save as UTF-8 to keep it."):format(letter, line, name)
+		return ("“%s” in line %d can't be encoded in %s. Save as UTF-8 to keep it."):format(letter, line, name)
 	end
 	--: is_function(why_not, { encodings.Own, Optional(String), Optional(Number) }, { String })
 	-- What goes into the file, and in which form it is then; or nil and why not.
@@ -206,7 +206,7 @@ function M.new(o)
 		end, read_in = read_in, packed = packed, ended = ended, is_plain = function() return id == "utf-8" and written.broken == 0 and not next_written end, reads_otherwise = function() if changed then changed() end end,
 		add = function(name, content)
 			local bytes = packed(content)
-			if not bytes then around.say("Copied as UTF-8, because " .. text_files.label(written.id) .. " doesn't have all of its characters.") end
+			if not bytes then around.say("Copied as UTF-8: " .. text_files.label(written.id) .. " can't encode all of its characters.") end
 			around.add(name, bytes or content)
 		end, on = function(changed_, is_unsaved_) changed, is_unsaved = changed_, is_unsaved_ end, top = function(rule)
 			noted:read("encoding")
