@@ -62,7 +62,7 @@ Use `unicode/texts` instead (`starts`, `fold`, `repeats`, `first`, `size`). `tab
 
 The page first arrives as HTML that the program rendered with `ui.markup`. The script then takes over the existing elements (hydration). Both use the same compiled `ui.markup`, so they can't disagree, and typed text, focus and scroll position are kept.
 
-`show.js` passes on events, `match.js` updates the DOM to match `ui.markup`, `rows.js` handles large tables, `planes.js` planes. `seen.js` works around a Firefox bug where the page isn't redrawn after a list gets shorter, and `still.js` keeps the scroll position when the header changes height.
+This part is in `lua/in_page`: `showing.lua` passes on events, `matching.lua` updates the DOM to match `ui.markup`, `rows.lua` handles large tables, `planes.lua` planes, `menus.lua` menus. `place_shown.lua` works around a Firefox bug where the page isn't redrawn after a list gets shorter, and `port.lua` keeps the scroll position when the header changes height. `page/native.js` has what Lua has no words for: positions in UTF-16, and functions that only some browsers have. Colored, numbered and completed text in fields (`colored.js`, `edited.js`, `helped.js`) is JavaScript, as it's all about such positions.
 
 In the page run the views, looks, selection, lists and menus. Data, files, history and sorting stay with the program. The song example is 188 KB with comments, 51 KB compressed.
 

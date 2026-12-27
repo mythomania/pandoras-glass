@@ -20,7 +20,7 @@ return function(tools, o)
 		local now = o.settings()
 		local own = without
 		if not own or known_of ~= now then
-			own = { is_on = now.is_on, off = now.off, files = {} } --: is(own, schema_settings.Settings)
+			own = { off = now.off, files = {} } --: is(own, schema_settings.Settings)
 			known_of, without = now, own
 		end
 		return own

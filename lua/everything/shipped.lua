@@ -1,9 +1,9 @@
 -- What the program begins with, as data, and the only place where any of it is said: what people can do and what that is called, by which keys and movements, where it is in the marking menu, and
 -- what is around a thing. All of it a person can have otherwise: what they have changed is kept beside it and lies over it.
 local bindings = require("ui.bindings")
-local looks = require("everything.look_layers")
-local schema_settings = require("data.schema_settings")
-local web_rules = require("everything.web_rules")
+local declared = require("data.declared")
+local json = require("web.json")
+local values = require("web.values")
 
 local M = {}
 
@@ -125,6 +125,7 @@ M.people = {
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
+	as_board = { label = "Show as board", words = "canvas excalidraw drawing", is_here = true },
 	as_formatted = { label = "Show formatted", is_here = true },
 	web_ask_again = { label = "Stop loading pictures from the web", words = "permission forget block remote images", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
@@ -366,6 +367,7 @@ M.bindings = {
 	-- Before as_text: in a tree with a graph, it's the next view.
 	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "as_board", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
@@ -499,6 +501,7 @@ M.slots = {
 	thing = { "copy_path", "rename", "close", "open", "show_metadata", "remove", "undo", "find" },
 	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
 	document = { "copy_path", "rename", "as_formatted", "close", "edit", "remove", "undo", "find" },
+	board = { "copy_path", "rename", "as_board", "close", "as_text", "remove", "undo", "find" },
 	link = { "copy_link", "rename", "download_link", "close", "open_link", "remove", "undo", "find" },
 	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
 	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
@@ -640,6 +643,7 @@ M.groups = {
 		go_to_page
 		as_formatted
 		as_text
+		as_board
 		as_structure
 		as_table
 		as_graph
@@ -778,38 +782,18 @@ M.groups = {
 }
 --: is(M.groups, List({ label = String, ids = String }))
 
--- How everything looks until the person has it otherwise (everything.look says what each word means).
-local none = looks.none
-local all, light, dark, picture = none(), none(), none(), none()
-all.opacity = { window = 0.75, finder = 0.8, menu = 0.9 }
-all.contrast = { plain = 4.5, blurred = 3 }
-all.sizes = { letters = 1, round = 1, space = 1 }
-all.colors = { mask = 0xff000000 }
-all.crop = { outside = 0.7, outline = 0 }
-all.behind = "color"
-light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, accent = 0xff2f6fde }
-dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 0xff3a404b, accent = 0xff5b93f5 }
-picture.behind = "nothing"
--- In a folder, a click on empty space ends the selection, and things are dropped there.
-all.through, picture.through = false, true
-M.look = { views = {}, web_access = web_rules.none(), schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture, film = picture, model = picture }, things = {} }
---: is(M.look, looks.Layers)
-
--- What counts for clipboard_history where settings.toml says nothing (clipboard.rules says what can be in it), as JSON. The first rule that matches a copy counts.
-M.clipboard = [[
+-- The appearance that is usual for a color scheme or a type of file, as in the table `appearance` of settings.toml. What is usual otherwise is in everything.declared_settings. In a folder, a click on empty space ends the selection, and things are dropped there.
+M.look = values.fields(json.read_any([[
 {
-	"enabled": true,
-	"rules": [
-		{ "when": { "secret": true }, "remember": "no" },
-		{ "when": { "origin": "this program", "encrypted_disk": true }, "remember": "until the program ends" },
-		{ "when": { "origin": "this program", "removable_disk": true }, "remember": "until the program ends" },
-		{ "when": {}, "remember": "on disk", "days": 30 }
-	],
-	"record_other_programs": true,
-	"max_format_mebibytes": 64,
-	"max_total_mebibytes": 2048
+	"dark": { "colors": { "background": "#15171c", "text": "#e6e9ef", "secondary_text": "#b4bcc9", "border": "#3a404b", "accent": "#5b93f5" } },
+	"by_type": {
+		"picture": { "transparent_picture_background": "nothing", "click_through_empty_space": true },
+		"film": { "transparent_picture_background": "nothing", "click_through_empty_space": true },
+		"model": { "transparent_picture_background": "nothing", "click_through_empty_space": true }
+	}
 }
-]]
+]]))
+--: is(M.look, declared.Fields)
 
 -- What the search window searches, by the source's id (everything.sources). label: what people call it. scope: the words that address a text to it, as in "calc 2^10"; in lower case
 --: Source = { label = String, scope = List(String) }

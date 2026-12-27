@@ -446,14 +446,14 @@ return function(o)
 			local now = searching
 			if now and text then now.set_text(text) end
 		end
-		local change_look, look_for_folders = around.change_look, around.look_for_folders
+		local arrange_here, look_for_folders = around.arrange, around.look_for_folders
 		local function sort_by(f)
 			--: is(f, Function({ Map(String, String) }, {}))
-			if not change_look then return end
+			if not arrange_here then return end
 			local new = {} --: is(new, Map(String, String))
 			for key, one in pairs(arranging.SORT) do new[key] = sort[key] or one end
 			f(new)
-			change_look(function(partial) partial.sort = new end)
+			arrange_here({ sort = new, filter = nil, layout = nil })
 			arrange(nil)
 		end
 		--: is_function(sort_by, { Function({ Map(String, String) }, {}) }, {})
@@ -476,11 +476,11 @@ return function(o)
 		--: is_function(said, { String }, { String })
 		local function change_layout(f)
 			--: is(f, Function({ Map(String, String) }, {}))
-			if not change_look then return end
+			if not arrange_here then return end
 			local new = {} --: is(new, Map(String, String))
 			for key, one in pairs(arranging.LAYOUT) do new[key] = layout and layout[key] or one end
 			f(new)
-			change_look(function(partial) partial.layout = new end)
+			arrange_here({ sort = nil, filter = nil, layout = new })
 			lay_out()
 			noted:wrote("page")
 			noted:wrote("all")
@@ -578,7 +578,7 @@ return function(o)
 			local out = { { label = "Type", is = "any", choices = of_kinds } } --: is(out, List(choosers.Group))
 			if around.clock then out[#out + 1] = { label = "Date modified", is = "any", choices = dates } end
 			out[#out + 1] = { label = "Size", is = "any", choices = sizes }
-			if change_look and not is_usual() then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "filter_always" }) } end
+			if arrange_here and not is_usual() then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "filter_always" }) } end
 			return out
 		end, pick = function(id)
 			local what, one = id:match("^(%a+) (.*)$")
@@ -613,7 +613,7 @@ return function(o)
 				return out
 			end
 			if files and begin_search then add("find_in_files", find_in_files) end
-			if change_look then
+			if arrange_here then
 				for _, one in ipairs(arranging.orders) do add("sort_by_" .. one.id, function() order_by(one.id) end) end
 				for _, id in ipairs({ "sort_ascending", "sort_descending", "names_natural", "names_plain", "folders_mixed", "folders_first", "sort_for_all" }) do
 					local says = SAYS[id]
@@ -625,7 +625,7 @@ return function(o)
 				if not is_usual() then
 					add("filter_always", function()
 						local own = copy_of(filter)
-						change_look(function(partial) partial.filter = own end)
+						arrange_here({ sort = nil, filter = own, layout = nil })
 						noted:wrote("all")
 						around.say(next(own) and "This folder will open with this filter" or "This folder will open without a filter")
 					end)
@@ -640,7 +640,7 @@ return function(o)
 			local function named(name, id, label)
 				--: is(name, String); is(id, String); is(label, String)
 				local is_by = said("by") == id
-				return { kind = "button", key = name, look = rule(name), text = label .. (is_by and (said("direction") == "descending" and " ↓" or " ↑") or ""), label = around.label("sort_by_" .. id), press = change_look and function() order_by(id) end or nil }
+				return { kind = "button", key = name, look = rule(name), text = label .. (is_by and (said("direction") == "descending" and " ↓" or " ↑") or ""), label = around.label("sort_by_" .. id), press = arrange_here and function() order_by(id) end or nil }
 			end
 			--: is_function(named, { String, String, String }, { things.Thing })
 			local all = { named("head_title", "name", "Name") } --: is(all, List(things.Thing))
@@ -686,7 +686,7 @@ return function(o)
 			actions = actions, choosers = function()
 				noted:read("page")
 				if searching then return {} end
-				if change_look then return { sorting, filtering, laying } end
+				if arrange_here then return { sorting, filtering, laying } end
 				return { filtering }
 			end, pictures = function(name)
 				local small = small_of(name)

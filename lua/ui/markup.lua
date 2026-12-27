@@ -217,7 +217,13 @@ end
 function M.plane_style(el, pictures)
 	--: is(el, things.Plane); is(pictures, Optional(filling_css.Pictures))
 	local plane, wide = el.plane, ""
-	if plane.fits == "wide" then wide = "; --wide: 100%"
+	local inner = plane.inner
+	if inner and plane.fits then
+		local across, down = ("100cqw * %d / %d"):format(el.w, math.max(1, math.floor(inner.w))), ("100cqh * %d / %d"):format(el.w, math.max(1, math.floor(inner.h)))
+		if plane.fits == "wide" then wide = "; --wide: calc(" .. across .. ")"
+		elseif plane.fits == "original" then wide = ("; --wide: %dpx"):format(el.w)
+		else wide = "; --wide: " .. (plane.fits == "cover" and "max(" or "min(") .. (plane.fits == "whole" and ("%dpx, "):format(el.w) or "") .. across .. ", " .. down .. ")" end
+	elseif plane.fits == "wide" then wide = "; --wide: 100%"
 	elseif plane.fits == "all" then wide = ("; --wide: min(100cqw, 100cqh * %d / %d)"):format(el.w, el.h)
 	elseif plane.fits == "cover" then wide = ("; scrollbar-width: none; --wide: max(100cqw, 100cqh * %d / %d)"):format(el.w, el.h)
 	elseif plane.fits == "original" then wide = ("; --wide: %dpx"):format(el.w)
@@ -261,7 +267,7 @@ local function plane_of(on, el, all, from, id)
 	local area = el.plane:area()
 	local is_stepped = on.options.is_stepped
 	if name and is_stepped and is_stepped(name) then inside[1] = element("picture", {}, {}) elseif name then inside[1] = picture_of(on, name, attributes(), "", nil) end
-	-- The script draws in it what lies over the picture (page/planes.js).
+	-- The script draws in it what lies over the picture (in_page.planes).
 	if el.over then inside[#inside + 1] = element("svg", { { "aria-hidden", "true" } }, {}) end
 	for _, mark in ipairs(el.marks or {}) do inside[#inside + 1] = mark_of(el, mark, id .. "/") end
 	if area then inside[#inside + 1] = element("b", attributes():add("style", place_on(el, area)).list, {}) end

@@ -11,7 +11,7 @@ import * as looks from "../ui/looks.js";
 /** @import { Drawn } from "./ways/document.js" */
 /** @import { Around, Drawing, Small, SmallOf } from "./way.js" */
 /** @import { Document } from "./seen.js" */
-/** @import { Surface } from "../drawn.js" */
+/** @import { Surface } from "../in_page/drawn.js" */
 /** @import { Running } from "../results.js" */
 /** @import { File } from "./rendered_texts.js" */
 

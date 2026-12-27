@@ -1,8 +1,8 @@
 -- Decides what may be loaded from the web by itself, such as the pictures of a document. docs/web_access.md has the design.
 --
 --   web_access.properties(address, kind) -> what conditions apply to; nil if it's no http: or https: address. web_access.fits(rule, properties) -> whether all conditions of an everything.web_rules' Rule match
---   web_access.new({ settings, change, files, saving, path, log }) -> an Access
---     settings() -> everything.web_rules' Settings for everything. change(f) -> why they can't be changed, or nil; f(settings) changes them. path: the file for those of single files and folders
+--   web_access.new({ settings, allow, files, saving, path, log }) -> an Access
+--     settings() -> everything.web_rules' Settings for everything. allow(rule) -> why it can't be added to them, or nil. path: the file for those of single files and folders
 --   Access:
 --     may(path, address, kind): path: the file that wants it, or nil: only the rules for everything apply
 --     allow(path, scope, address, done): scope: "file": everything in this file; "folder": the same for all files in its folder and below it; "host": this host for all files; "everything". done(why): why is nil once it's
@@ -30,7 +30,7 @@ local M = {}
 -- written_block: what `block` was in the file, which is written back, as it can have mistakes and nothing here changes it.
 --: Entry = { is_folder = Boolean, path = String, device = Number, number = Number, born = String, allow = List(Rule), block = List(Rule), written_block = Optional(Json) }
 --: Access = { may = Function({ Optional(String), String, Kind }, { Boolean }), allow = Function({ Optional(String), Scope, String, Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, Done }, {}), changes = changes.Changes }
---: Options = { settings = Function({}, { Settings }), change = Function({ Function({ Settings }, {}) }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, path = String, log = Function({ String }, {}) }
+--: Options = { settings = Function({}, { Settings }), allow = Function({ Rule }, { Optional(String) }), files = on_disk.Files, saving = savings.Saving, path = String, log = Function({ String }, {}) }
 
 function M.properties(text, kind)
 	--: is(text, String); is(kind, Kind)
@@ -167,7 +167,7 @@ function M.new(o)
 				if not read then return done("it isn't an address") end
 				rule.host = read.host
 			end
-			local why = o.change(function(settings) settings.allow[#settings.allow + 1] = rule end)
+			local why = o.allow(rule)
 			noted:wrote("*")
 			return done(why)
 		end

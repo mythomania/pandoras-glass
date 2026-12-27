@@ -353,7 +353,7 @@ It's shown as everything that a Helper says, see “What is shown of a server's 
 
 ### Settings
 
-**The program's own** are `settings.toml` with a description (`everything/settings_described.lua`). "Settings…" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
+**The program's own** are `settings.toml` with a description (from `everything/declared_settings.lua`). "Settings…" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
 
 - **Tried at once, and not written:** as long as something is in the text that isn't in the file, the program goes by the text. A value that isn't allowed is marked, and what held before stays for that one; the rest holds.
 - **Written once,** on Ctrl+S or when the settings are closed. Actions such as "Make window more transparent" change the same text by path, which is written 3 seconds after the last one, or when the program ends. Until then it's kept with

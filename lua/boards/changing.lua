@@ -6,6 +6,7 @@
 --   changing.reshaped(item, points, from, to) -> edits: a line with these points and ends, or a stroke. points: on the board, not from its place on
 --   changing.line(id, from, to, look, text) -> an Item: a line with an arrow from one item to another
 --   changing.boxed(points) -> the Place around them, and the points from its left upper corner on. changing.points(item) -> those of a line or a stroke, on the board
+--   changing.middle(item) -> where the text in it is, around what: the middle of a shape, or of a line along its points
 local boards = require("boards.board")
 
 local M = {}
@@ -36,6 +37,17 @@ function M.points(item)
 	return out
 end
 --: is_function(M.points, { Item }, { List(Point) })
+
+function M.middle(item)
+	--: is(item, Item)
+	local points, place = item.what.is == "line" and M.points(item) or {}, item.place
+	local half = math.floor(#points / 2)
+	local middle, before = points[half + 1], #points % 2 == 0 and points[half] or nil
+	if not middle then return place.x + place.width / 2, place.y + place.height / 2 end
+	if before then return (before.x + middle.x) / 2, (before.y + middle.y) / 2 end
+	return middle.x, middle.y
+end
+--: is_function(M.middle, { Item }, { Number, Number })
 
 local function turned(x, y, place, radians)
 	--: is(x, Number); is(y, Number); is(place, Place); is(radians, Number)
@@ -94,6 +106,13 @@ function M.reshaped(item, points, from, to)
 end
 --: is_function(M.reshaped, { Item, List(Point), Optional(boards.End), Optional(boards.End) }, { List(Edit) })
 
+local function set_last(points, new)
+	--: is(points, List(Point)); is(new, Point)
+	local count = #points
+	for i in ipairs(points) do if i == count then points[i] = new end end
+end
+--: is_function(set_last, { List(Point), Point }, {})
+
 function M.moved(board, places)
 	--: is(board, Board); is(places, Map(String, Place))
 	local out, numbers = {}, boards.numbers(board) --: is(out, List(Edit))
@@ -122,11 +141,11 @@ function M.moved(board, places)
 				if abs(to_now.x - to_item.place.x - dx) < 0.01 and abs(to_now.y - to_item.place.y - dy) < 0.01 then for i, one in ipairs(before) do points[i] = { x = one.x + dx, y = one.y + dy } end end
 			end
 			if from_item and from_now and from.thing then points[1] = carried(first, from_item.place, from_now) end
-			if to_item and to_now and to.thing then points[count] = carried(last, to_item.place, to_now) end
+			if to_item and to_now and to.thing then set_last(points, carried(last, to_item.place, to_now)) end
 			if count == 2 and from_item and to_item and (from.is_aimed or to.is_aimed) then
 				local start, stop = boards.ends(from_now or from_item.place, to_now or to_item.place)
 				if from.is_aimed then points[1] = start end
-				if to.is_aimed then points[2] = stop end
+				if to.is_aimed then set_last(points, stop) end
 			end
 			if what.is_square then square(points, before) end
 			for _, one in ipairs(M.reshaped(item, points, from, to)) do out[#out + 1] = one end

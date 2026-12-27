@@ -7,7 +7,10 @@
 --   A promise is heard with promise["then"](done, failed), as `then` is a word of Lua
 -- Only what is used is here. What browsers have, and where it can be null: the IDL of the standards (https://github.com/w3c/webref); which event is of which class is only in their prose.
 
---: Style = { background = String, colorScheme = String, getPropertyValue = Function({ String }, { String }), setProperty = Function({ String, String }, {}), removeProperty = Function({ String }, {}) }
+--: Style = { background = String, colorScheme = String, cssText = String, overflow = String, overflowAnchor = String, marginBlock = String, marginBlockStart = String, blockSize = String, lineHeight = String, whiteSpace = String, contentVisibility = String, containIntrinsicBlockSize = String,
+--:   scrollMarginBlockStart = String, display = String, cursor = String, touchAction = String, margin = String, left = String, top = String, getPropertyValue = Function({ String }, { String }), setProperty = Function({ String, String }, {}), removeProperty = Function({ String }, {}) }
+-- What applies to an element. Lengths are in CSS pixels, as "12.5px".
+--: ComputedStyle = { display = String, overflowY = String, paddingBottom = String, borderBottomWidth = String, gridTemplateColumns = String, rowGap = String }
 --: Listening = { capture = Optional(Boolean), once = Optional(Boolean), passive = Optional(Boolean), signal = Optional(AbortSignal) }
 --: function Listen(E) return Function({ Function({ E }, {}), Optional(Listening) }, {}) end
 --: AbortEvents = { abort = Listen(Event) }
@@ -16,26 +19,53 @@
 --: AbortControllers = { new = Function({}, { AbortController }) }
 --: Event = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}) }
 -- button: 0 is the main one. clientX, clientY: CSS pixels, relative to the visible part of the page.
---: MouseEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, clientX = Number, clientY = Number }
---: PointerEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, clientX = Number, clientY = Number, pointerId = Number }
+-- buttons: 0 if none is down. detail: how many clicks in a row, 0 for one without a pointer. timeStamp: in ms, as performance.now.
+--: MouseEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, buttons = Number, detail = Number, timeStamp = Number, clientX = Number, clientY = Number }
+-- pointerType: "mouse", "pen", "touch", or "" if it isn't known. Browsers whose click is only a MouseEvent have none.
+--: ClickEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, buttons = Number, detail = Number, timeStamp = Number, clientX = Number, clientY = Number, pointerType = Optional(String) }
+--: extends(ClickEvent, MouseEvent)
+--: PointerEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, buttons = Number, detail = Number, timeStamp = Number, clientX = Number, clientY = Number, pointerId = Number, pointerType = String, isPrimary = Boolean }
 --: extends(PointerEvent, MouseEvent)
---: KeyboardEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), isComposing = Boolean }
+-- deltaMode: 0 if the deltas are in CSS pixels, 1 in lines, 2 in pages.
+--: WheelEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, clientX = Number, clientY = Number, deltaX = Number, deltaY = Number, deltaMode = Number }
+--: Touch = { clientX = Number, clientY = Number }
+--: TouchList = { length = Number, item = Function({ Number }, { Optional(Touch) }) }
+--: TouchEvent = { target = Optional(EventTarget), cancelable = Boolean, preventDefault = Function({}, {}), touches = TouchList }
+-- key: what it types, or its name.
+--: KeyboardEvent = { key = String, ["repeat"] = Boolean, timeStamp = Number, ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, getModifierState = Function({ String }, { Boolean }), defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), isComposing = Boolean }
 -- The data can only be read and written while the event is handled.
 --: DataTransfer = { types = List(String), dropEffect = String, effectAllowed = String, setData = Function({ String, String }, {}) }
 --: DragEvent = { ctrlKey = Boolean, shiftKey = Boolean, altKey = Boolean, defaultPrevented = Boolean, target = Optional(EventTarget), relatedTarget = Optional(EventTarget), preventDefault = Function({}, {}), clientX = Number, clientY = Number, dataTransfer = Optional(DataTransfer) }
 --: ClipboardEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), clipboardData = Optional(DataTransfer) }
 --: EventTarget = {}
---: NodeEvents = { click = Listen(MouseEvent), dblclick = Listen(MouseEvent), pointerdown = Listen(PointerEvent), pointermove = Listen(PointerEvent), pointerup = Listen(PointerEvent), pointercancel = Listen(PointerEvent), keydown = Listen(KeyboardEvent), paste = Listen(ClipboardEvent), copy = Listen(ClipboardEvent), cut = Listen(ClipboardEvent), dragstart = Listen(DragEvent), dragover = Listen(DragEvent), dragleave = Listen(DragEvent), drop = Listen(DragEvent), close = Listen(Event) }
+--: NodeEvents = { click = Listen(ClickEvent), contextmenu = Listen(MouseEvent), mousedown = Listen(MouseEvent), mouseup = Listen(MouseEvent), wheel = Listen(WheelEvent), touchstart = Listen(TouchEvent), touchmove = Listen(TouchEvent), touchend = Listen(TouchEvent), touchcancel = Listen(TouchEvent),
+--:   scroll = Listen(Event), input = Listen(Event), change = Listen(Event), toggle = Listen(Event), cancel = Listen(Event), focusin = Listen(Event), focusout = Listen(Event), dblclick = Listen(MouseEvent), pointerdown = Listen(PointerEvent), pointermove = Listen(PointerEvent), pointerup = Listen(PointerEvent), pointercancel = Listen(PointerEvent), keydown = Listen(KeyboardEvent), paste = Listen(ClipboardEvent), copy = Listen(ClipboardEvent), cut = Listen(ClipboardEvent), dragstart = Listen(DragEvent), dragover = Listen(DragEvent), dragleave = Listen(DragEvent), drop = Listen(DragEvent), close = Listen(Event) }
 --: DOMRect = { left = Number, top = Number, right = Number, bottom = Number, width = Number, height = Number }
 --: DOMTokenList = { contains = Function({ String }, { Boolean }), toggle = Function({ String, Boolean }, {}) }
 -- Counted from 0. That of `children` follows what changes, that of querySelectorAll doesn't.
 --: NodeList = { length = Number, item = Function({ Number }, { Optional(Element) }) }
 --: FocusOptions = { preventScroll = Optional(Boolean) }
---: Element = { role = Optional(String), textContent = Optional(String), closest = Function({ String }, { Optional(Element) }), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), remove = Function({}, {}), replaceChildren = Function({ Rest(Element) }, {}), listen = NodeEvents,
+--: ViewOptions = { block = Optional(String) }
+--: ScrollOptions = { left = Optional(Number), top = Optional(Number), behavior = Optional(String) }
+--: PopoverOptions = { source = Optional(Element) }
+--: Element = { role = Optional(String), textContent = Optional(String), localName = String, isConnected = Boolean, closest = Function({ String }, { Optional(Element) }), matches = Function({ String }, { Boolean }), click = Function({}, {}), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), remove = Function({}, {}), replaceChildren = Function({ Rest(Element) }, {}), listen = NodeEvents,
 --:   id = String, className = String, classList = DOMTokenList, style = Style, hidden = Boolean, tabIndex = Number, parentElement = Optional(Element), children = NodeList, setAttribute = Function({ String, String }, {}), removeAttribute = Function({ String }, {}), contains = Function({ Optional(Element) }, { Boolean }), querySelector = Function({ String }, { Optional(Element) }), querySelectorAll = Function({ String }, { NodeList }),
---:   focus = Function({ FocusOptions }, {}), getBoundingClientRect = Function({}, { DOMRect }), setPointerCapture = Function({ Number }, {}), clientWidth = Number, offsetTop = Number, offsetHeight = Number, scrollTop = Number }
+--:   focus = Function({ FocusOptions }, {}), getBoundingClientRect = Function({}, { DOMRect }), setPointerCapture = Function({ Number }, {}), firstElementChild = Optional(Element), nextElementSibling = Optional(Element), previousElementSibling = Optional(Element), hasAttribute = Function({ String }, { Boolean }), getAttributeNames = Function({}, { List(String) }),
+--:   insertBefore = Function({ Element, Optional(Element) }, {}), scrollIntoView = Function({ ViewOptions }, {}), scrollTo = Function({ ScrollOptions }, {}), scrollBy = Function({ ScrollOptions }, {}), showPopover = Function({ PopoverOptions }, {}), hidePopover = Function({}, {}),
+--:   clientLeft = Number, clientTop = Number, clientWidth = Number, clientHeight = Number, offsetTop = Number, offsetWidth = Number, offsetHeight = Number, scrollLeft = Number, scrollTop = Number, scrollWidth = Number, scrollHeight = Number }
 --: extends(Element, EventTarget)
---: HTMLDialogElement = { showModal = Function({}, {}), close = Function({}, {}) }
+--: HTMLInputElement = { value = String, checked = Boolean, indeterminate = Boolean }
+--: Inputs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLInputElement) }) }
+-- Positions count UTF-16 units, from 0.
+--: HTMLTextAreaElement = { value = String, selectionStart = Number, selectionEnd = Number, selectionDirection = String, setSelectionRange = Function({ Number, Number, String }, {}) }
+--: TextAreas = { of = Function({ Optional(EventTarget) }, { Optional(HTMLTextAreaElement) }) }
+--: HTMLSelectElement = { value = String }
+--: Selects = { of = Function({ Optional(EventTarget) }, { Optional(HTMLSelectElement) }) }
+--: HTMLDetailsElement = { open = Boolean }
+--: DetailsElements = { of = Function({ Optional(EventTarget) }, { Optional(HTMLDetailsElement) }) }
+--: HTMLImageElement = { decode = Function({}, { Promise(Boolean) }) }
+--: Images = { of = Function({ Optional(EventTarget) }, { Optional(HTMLImageElement) }) }
+--: HTMLDialogElement = { open = Boolean, showModal = Function({}, {}), close = Function({}, {}) }
 --: Dialogs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLDialogElement) }) }
 -- href: the whole address, also of a relative one.
 --: HTMLAnchorElement = { href = String, download = String, click = Function({}, {}) }
@@ -45,14 +75,17 @@
 --: HTMLVideoElement = { src = String, controls = Boolean, preload = String, muted = Boolean, paused = Boolean, ended = Boolean, currentTime = Number, readyState = Number, videoWidth = Number, videoHeight = Number, error = Optional(MediaError), play = Function({}, { Promise(Boolean) }), pause = Function({}, {}), load = Function({}, {}), listen = PlayerEvents }
 --: MediaError = { code = Number }
 --: Videos = { of = Function({ Optional(EventTarget) }, { Optional(HTMLVideoElement) }) }
---: Selection = { isCollapsed = Boolean }
---: ResizeObserver = { observe = Function({ Element }, {}), disconnect = Function({}, {}) }
---: ResizeObservers = { new = Function({ Function({}, {}) }, { ResizeObserver }) }
+--: Selection = { isCollapsed = Boolean, removeAllRanges = Function({}, {}) }
+--: ResizeEntry = { target = Element }
+--: ResizeObserver = { observe = Function({ Element }, {}), unobserve = Function({ Element }, {}), disconnect = Function({}, {}) }
+--: ResizeObservers = { new = Function({ Function({ List(ResizeEntry) }, {}) }, { ResizeObserver }) }
 --: CSSStyleSheet = { replaceSync = Function({ String }, {}) }
 --: CSSStyleSheets = { new = Function({}, { CSSStyleSheet }) }
 --: AdoptedStyleSheets = { push = Function({ CSSStyleSheet }, {}) }
 --: Elements = { of = Function({ Optional(EventTarget) }, { Optional(Element) }) }
---: Document = { title = String, body = Element, documentElement = Element, activeElement = Optional(Element), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(Element) }), elementFromPoint = Function({ Number, Number }, { Optional(Element) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { Element }), listen = NodeEvents }
+--: DocumentEvents = { click = Listen(ClickEvent), mousedown = Listen(MouseEvent), pointerdown = Listen(PointerEvent), pointermove = Listen(PointerEvent), pointerup = Listen(PointerEvent), pointercancel = Listen(PointerEvent), keydown = Listen(KeyboardEvent), paste = Listen(ClipboardEvent), copy = Listen(ClipboardEvent), cut = Listen(ClipboardEvent), dragstart = Listen(DragEvent), dragover = Listen(DragEvent), dragleave = Listen(DragEvent), drop = Listen(DragEvent), scroll = Listen(Event), selectionchange = Listen(Event) }
+--: Documents = { of = Function({ Optional(EventTarget) }, { Optional(Document) }) }
+--: Document = { dir = String, visibilityState = String, hasFocus = Function({}, { Boolean }), createElementNS = Function({ String, String }, { Element }), title = String, body = Element, documentElement = Element, activeElement = Optional(Element), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(Element) }), elementFromPoint = Function({ Number, Number }, { Optional(Element) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { Element }), listen = DocumentEvents }
 
 --: Location = { search = String, pathname = String }
 --: History = { pushState = Function({ Optional(String), String, String }, {}), replaceState = Function({ Optional(String), String, String }, {}) }
@@ -133,11 +166,14 @@
 --: CanvasEvents = { webglcontextlost = Function({ Function({ Event }, {}), Optional(Listening) }, {}), webglcontextrestored = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
 -- getContext("webgl2", options): nil where there is none.
 --: HTMLCanvasElement = { width = Number, height = Number, getContext = Function({ String, Optional(WebGLOptions) }, { Optional(WebGL2RenderingContext) }), listen = CanvasEvents }
+--: extends(HTMLCanvasElement, EventTarget)
 
 -- Tells when an element begins and ends to be seen in the page. new(hear): hear(entries), of which the last one is how it is now.
---: IntersectionEntry = { isIntersecting = Boolean }
---: IntersectionObserver = { observe = Function({ HTMLCanvasElement }, {}), disconnect = Function({}, {}) }
---: IntersectionObservers = { new = Function({ Function({ List(IntersectionEntry) }, {}) }, { IntersectionObserver }) }
+-- rootMargin, scrollMargin: how far around what is seen still counts, as in CSS.
+--: IntersectionEntry = { target = Element, isIntersecting = Boolean, boundingClientRect = DOMRect }
+--: IntersectionOptions = { rootMargin = Optional(String), scrollMargin = Optional(String) }
+--: IntersectionObserver = { observe = Function({ Element }, {}), unobserve = Function({ Element }, {}), disconnect = Function({}, {}) }
+--: IntersectionObservers = { new = Function({ Function({ List(IntersectionEntry) }, {}), Optional(IntersectionOptions) }, { IntersectionObserver }) }
 
 -- Months count from 0.
 --: Date = { getTime = Function({}, { Number }), getFullYear = Function({}, { Number }), getMonth = Function({}, { Number }), getDate = Function({}, { Number }), getHours = Function({}, { Number }), getMinutes = Function({}, { Number }), getSeconds = Function({}, { Number }) }
@@ -150,13 +186,18 @@
 --: DateFormats = { new = Function({ Optional(String), Optional(DateOptions) }, { Format }) }
 --: Intl = { NumberFormat = Numbers, DateTimeFormat = DateFormats }
 
+--: ViewportEvents = { scroll = Listen(Event) }
+-- What is seen of the page once a person has enlarged it, or a keyboard covers some of it.
+--: VisualViewport = { scale = Number, height = Number, offsetTop = Number, listen = ViewportEvents }
+--: Css = { supports = Function({ String, String }, { Boolean }) }
+
 --: Timer = {}
 --: Console = { warn = Function({ String }, {}) }
 -- key: nil if all was removed.
 --: StorageEvent = { key = Optional(String) }
 --: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(Listening) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Listen(Event), resize = Listen(Event), copy = Listen(ClipboardEvent) }
---: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
---:   AbortController = AbortControllers, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, ResizeObserver = ResizeObservers,
+--: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
+--:   AbortController = AbortControllers, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),

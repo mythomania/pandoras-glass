@@ -1,7 +1,7 @@
 // Shows a PDF file with the browser's own viewer, in a frame, for lua/in_page/pdf.lua.
 //
 //   framed_pdf(address) -> a Framed; undefined if this browser has no viewer
-/** @import { Surface } from "../drawn.js" */
+/** @import { Surface } from "../in_page/drawn.js" */
 /** @import { Framed } from "../in_page/pdf.js" */
 
 /** @param {() => string} address @returns {Framed} */
@@ -13,7 +13,7 @@ function framed(address) {
 	/** @type {Surface} */
 	const surface = {
 		is: () => ({ role: "document" }),
-		// In a tree of its own, as page/show.js makes the other frames as high as what is in them. Taken out and put in again, a frame begins anew, so it stays where it is.
+		// In a tree of its own. Taken out and put in again, a frame begins anew, so it stays where it is.
 		put(node) {
 			const root = node.shadowRoot ?? node.attachShadow({ mode: "open" });
 			if (frame.parentNode !== root) root.replaceChildren(frame);

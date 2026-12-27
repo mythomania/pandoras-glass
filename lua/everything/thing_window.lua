@@ -28,7 +28,8 @@ local arranging = require("everything.arranging")
 local elements = require("ui.elements")
 local fields = require("ui.field")
 local filling = require("ui.filling")
-local look_settings = require("everything.look_settings")
+local declared = require("data.declared")
+local declared_settings = require("everything.declared_settings")
 local following = require("everything.following")
 local droppings = require("everything.dropping")
 local handed = require("everything.handed")
@@ -37,8 +38,8 @@ local json = require("web.json")
 local keeping = require("ui.kept")
 local listed = require("everything.listed")
 local kept_json = require("ui.kept_json")
-local everything_looks = require("everything.look")
-local look_layers = require("everything.look_layers")
+local everything_look = require("everything.look")
+local look_changes = require("everything.look_changes")
 local markings = require("ui.marking")
 local planes = require("ui.plane")
 local palettes = require("ui.palette")
@@ -126,20 +127,9 @@ local M = {}
 --: Look = {
 --:   seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }),
 --:   is_dark = Function({}, { Boolean }),
---:   by = Function({ Optional(String) }, { Optional(everything_looks.Step), String }),
---:   again_from = Function({ Json }, { Optional(everything_looks.Step) }),
---:   clearer = Function({ String, String, Number }, { Optional(everything_looks.Step), String }),
---:   set_editor = Optional(Function({ String, String, String, Boolean }, { Optional(everything_looks.Step), String })),
---:   has_own = Function({ String }, { Boolean }),
---:   said = Function({}, { Optional(String) }),
---:   change = Function({ String, Function({ look_layers.Partial }, {}) }, { Optional(everything_looks.Step), String }),
---:   change_all = Function({ Function({ look_layers.Partial }, {}) }, { Optional(everything_looks.Step), String }),
---:   for_type = Function({ String, String }, { Optional(everything_looks.Step), String }),
---:   for_all = Function({ String }, { Optional(everything_looks.Step), String }),
---:   usual = Function({ String }, { Optional(everything_looks.Step), String }),
---:   for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(everything_looks.Step), String }),
+--:   changes = look_changes.Changing,
 --: }
---: extends(everything_looks.Looks, Look)
+--: extends(everything_look.Looks, Look)
 --: Program = {
 --:   open_licenses = Optional(Function({ Own }, {})),
 --:   open_again = Optional(Function({ Thing, Optional(Own) }, {})),
@@ -665,22 +655,23 @@ function M.open(program, first, saved, told, as, spot)
 
 	-- What was changed of the look, which is another one for all windows.
 	local function look_change(text, step)
-		--: is(text, String); is(step, everything_looks.Step)
+		--: is(text, String); is(step, look_changes.Step)
 		return { text = text, kept = function() return step.kept(text) end, back = function(told) told(step.back()) end, forth = function(told) told(step.forth()) end }
 	end
-	--: is_function(look_change, { String, everything_looks.Step }, { Change })
+	--: is_function(look_change, { String, look_changes.Step }, { Change })
 	local function look_actions(add)
 		--: is(add, Function({ String, Function({ invoking.Context }, {}) }, {}))
 		local now_view, by = view, view_way
 		if not now_view or not by then return end
 		local look, key, id = program.look, look_key(mine.at), by.id
+		local changes = look.changes
 		local function plain_label(name)
 			--: is(name, String)
 			return ((people[name] and people[name].label or name):gsub("…$", ""))
 		end
 		--: is_function(plain_label, { String }, { String })
 		local function offer(name, change)
-			--: is(name, String); is(change, Function({}, { Optional(everything_looks.Step), String }))
+			--: is(name, String); is(change, Function({}, { Optional(look_changes.Step), String }))
 			add(name, function(context)
 				local step, why = change()
 				local label = people[name] and people[name].label or name
@@ -688,30 +679,42 @@ function M.open(program, first, saved, told, as, spot)
 				context.finish()
 			end)
 		end
-		--: is_function(offer, { String, Function({}, { Optional(everything_looks.Step), String }) }, {})
+		--: is_function(offer, { String, Function({}, { Optional(look_changes.Step), String }) }, {})
 		-- Only where the program draws the text itself.
-		local set_editor = look.set_editor --: is(set_editor, Optional(Function({ String, String, String, Boolean }, { Optional(everything_looks.Step), String })))
 		local own_text = now_view.text and now_view.text() or nil
-		if set_editor and own_text then
-			local change = set_editor --: is(change, Function({ String, String, String, Boolean }, { Optional(everything_looks.Step), String }))
-			local set, is_code = look.seen("text", key).editor, own_text.code ~= nil
-			for name, usual in pairs({ line_numbers = is_code, wrap = true, changed_lines = true, indent_guides = is_code, whitespace = false, same_word = true, position = is_code, position_always = false }) do
-				local so = set[name]
-				if so == nil then so = usual end
-				if name == "position_always" and (set.position == false or set.position == nil and not is_code) then continue end
-				offer((so and "hide_" or "show_") .. name, function() return change("text", key, name, not so) end)
+		if own_text then
+			local editor, is_code = look.seen("text", key).editor, own_text.code ~= nil
+			local function in_code(value)
+				--: is(value, Optional(Boolean))
+				if value == nil then return is_code end
+				return value
 			end
+			--: is_function(in_code, { Optional(Boolean) }, { Boolean })
+			local function shows(name, is_on, change)
+				--: is(name, String); is(is_on, Boolean); is(change, Function({ declared_settings.TextEditor }, { Boolean, declared.Change }))
+				offer((is_on and "hide_" or "show_") .. name, function() return changes.set_editor("text", key, change) end)
+			end
+			local numbers, wraps, marks, guides = not in_code(editor.line_numbers.value), not editor.wrap_lines.value, not editor.change_markers.value, not in_code(editor.indent_guides.value)
+			local spaces, same, place, stays = not editor.visible_whitespace.value, not editor.selection_match_highlights.value, not in_code(editor.cursor_position.value), not editor.cursor_position_always_visible.value
+			shows("line_numbers", not numbers, function(own) return own.line_numbers.own ~= nil, own.line_numbers.to(numbers) end)
+			shows("wrap", not wraps, function(own) return own.wrap_lines.own ~= nil, own.wrap_lines.to(wraps) end)
+			shows("changed_lines", not marks, function(own) return own.change_markers.own ~= nil, own.change_markers.to(marks) end)
+			shows("indent_guides", not guides, function(own) return own.indent_guides.own ~= nil, own.indent_guides.to(guides) end)
+			shows("whitespace", not spaces, function(own) return own.visible_whitespace.own ~= nil, own.visible_whitespace.to(spaces) end)
+			shows("same_word", not same, function(own) return own.selection_match_highlights.own ~= nil, own.selection_match_highlights.to(same) end)
+			shows("position", not place, function(own) return own.cursor_position.own ~= nil, own.cursor_position.to(place) end)
+			if not place then shows("position_always", not stays, function(own) return own.cursor_position_always_visible.own ~= nil, own.cursor_position_always_visible.to(stays) end) end
 		end
 		-- Also for a picture, as what is beside it and the menus are as clear as all else.
 		if seen_now().window > 0 then
-			offer("more_clear", function() return look.clearer(id, key, CLEARER) end)
-			offer("all_clear", function() return look.clearer(id, key, 1) end)
+			offer("more_clear", function() return changes.clearer(id, key, CLEARER) end)
+			offer("all_clear", function() return changes.clearer(id, key, 1) end)
 		end
-		if seen_now().window < 1 then offer("less_clear", function() return look.clearer(id, key, -CLEARER) end) end
+		if seen_now().window < 1 then offer("less_clear", function() return changes.clearer(id, key, -CLEARER) end) end
 		local now_behind = now_view.behind and now_view.behind()
 		if now_behind then
 			for _, one in ipairs({ "nothing", "color", "checkerboard" }) do
-				if one ~= now_behind then offer("behind_" .. one, function() return look.change(key, function(partial) partial.behind = one end) end) end
+				if one ~= now_behind then offer("behind_" .. one, function() return changes.change(key, function(layer) return { layer.transparent_picture_background.to(one) } end) end) end
 			end
 		end
 		if now_behind then add("behind_picture", function(context)
@@ -719,7 +722,7 @@ function M.open(program, first, saved, told, as, spot)
 			ask_line(people.behind_picture and people.behind_picture.asks or "", before and before.file or "", function(text)
 				local file = text:match("^%s*(.-)%s*$") or ""
 				if not texts.starts(file, "/") and not texts.starts(file, "~/") then return say("Enter a path that begins with / or ~/") end
-				local step, why = look.change(key, function(partial) partial.behind, partial.background.path = "picture", file end)
+				local step, why = changes.change(key, function(layer) return { layer.transparent_picture_background.to("picture"), layer.background_picture.path.to(file) } end)
 				did(step and look_change("“" .. plain_label("behind_picture") .. "”", step) or nil, why)
 			end)
 			context.finish()
@@ -728,17 +731,17 @@ function M.open(program, first, saved, told, as, spot)
 		local wide, high = 0, 0
 		if now_window then wide, high = now_window.size() end
 		if way.taken(now_view, seen_now(), wide, high) then
-			offer(clicks_through and "not_click_through" or "click_through", function() return look.change(key, function(partial) partial.through = not clicks_through end) end)
+			offer(clicks_through and "not_click_through" or "click_through", function() return changes.change(key, function(layer) return { layer.click_through_empty_space.to(not clicks_through) } end) end)
 		end
 		local now_mode = now_view.mode and now_view.mode()
 		if now_mode then
 			local next_mode = filling.MODES[1] or now_mode
 			for i, one in ipairs(filling.MODES) do
 				if one == now_mode then next_mode = filling.MODES[i + 1] or next_mode
-				else offer("mode_" .. one, function() return look.change(key, function(partial) partial.picture.mode = one end) end) end
+				else offer("mode_" .. one, function() return changes.change(key, function(layer) return { layer.picture.scaling_mode.to(one) } end) end) end
 			end
 			add("next_mode", function(context)
-				local step, why = look.change(key, function(partial) partial.picture.mode = next_mode end)
+				local step, why = changes.change(key, function(layer) return { layer.picture.scaling_mode.to(next_mode) } end)
 				local label = plain_label("mode_" .. next_mode)
 				did(step and look_change("“" .. label .. "”", step) or nil, why)
 				context.finish()
@@ -748,32 +751,35 @@ function M.open(program, first, saved, told, as, spot)
 					local all = {} --: is(all, List(Number))
 					local given = attempt(function() return json.read_any("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end) --: is(given, Optional(Json))
 					local items = type(given) == "table" and given.is == "list" and given.items or nil
-					for _, size in ipairs(items or {}) do if type(size) == "number" and size >= 0 and size <= look_settings.MOST_EDGE and size % 1 == 0 then all[#all + 1] = size end end
+					for _, size in ipairs(items or {}) do if type(size) == "number" and size >= 0 and size <= declared_settings.MOST_EDGE and size % 1 == 0 then all[#all + 1] = size end end
 					if not items or #all ~= #items or #all ~= 0 and #all ~= 1 and #all ~= 4 then return say("Enter one whole number, or four: top, right, bottom, left") end
 					local one = all[1]
 					if #all == 1 and one then all = { one, one, one, one } end
-					local step, why = look.change(key, function(partial) partial.edges.picture = #all == 4 and all or nil end)
+					local step, why = changes.change(key, function(layer) return { layer.picture.nine_patch_edges_pixels.to(#all == 4 and all or nil) } end)
 					did(step and look_change("“" .. plain_label("nine_patch_edges") .. "”", step) or nil, why)
 				end)
 				context.finish()
 			end) end
 		end
-		if look.has_own(key) then
-			offer("look_for_type", function() return look.for_type(id, key) end)
-			offer("look_for_all", function() return look.for_all(key) end)
-			offer("look_usual", function() return look.usual(key) end)
+		if changes.has_own(key) then
+			offer("look_for_type", function() return changes.for_type(id, key) end)
+			offer("look_for_all", function() return changes.for_all(key) end)
+			offer("look_usual", function() return changes.usual(key) end)
 		end
-		if look.is_dark() then offer("look_light", function() return look.by("light") end) else offer("look_dark", function() return look.by("dark") end) end
-		if look.said() then offer("look_desktop", function() return look.by(nil) end) end
-		local has_buttons = seen_now().controls.actions ~= false or seen_now().controls.more ~= false
+		if look.is_dark() then offer("look_light", function() return changes.by("light") end) else offer("look_dark", function() return changes.by("dark") end) end
+		if changes.said() then offer("look_desktop", function() return changes.by(nil) end) end
+		local has_buttons = not seen_now().hides("actions") or not seen_now().hides("more")
 		offer(has_buttons and "hide_buttons" or "show_buttons", function()
-			return look.change_all(function(partial) for _, id in ipairs({ "actions", "more", "tools", "changes" }) do partial.controls[id] = not has_buttons end end)
+			return changes.change_all(function(layer)
+				local to, so = layer.window_controls, not has_buttons
+				return { to.action_buttons.to(so), to.menu_button.to(so), to.editing_tools.to(so), to.unsaved_changes_buttons.to(so) }
+			end)
 		end)
 		add("marking_opacity", function(context)
 			ask_line(people.marking_opacity and people.marking_opacity.asks or "", tostring(math.floor(seen_now().marking_opacity * 1000 + 0.5) / 10), function(text)
 				local part = attempt(function() return json.read_any((text:gsub("[%s%%]+$", ""))) end)
 				if type(part) == "number" and part >= 0 and part <= 100 then
-					local step, why = look.change_all(function(partial) partial.opacity.marking = part / 100 end)
+					local step, why = changes.change_all(function(layer) return { layer.opacity.marking_menu.to(part / 100) } end)
 					did(step and look_change("“" .. (people.marking_opacity and people.marking_opacity.label or ""):gsub("…$", "") .. "”", step) or nil, why)
 				else say("Enter a number from 0 to 100") end
 			end)
@@ -1469,8 +1475,8 @@ function M.open(program, first, saved, told, as, spot)
 		end
 		out[#out + 1] = { id = "handle", label = mine.name, lines = {}, is_kept = false }
 		add_buttons(out)
-		local hides, left = seen_now().controls, {} --: is(left, List(presentations.Control))
-		for _, one in ipairs(out) do if hides[one.id] ~= false or one.id == "said" or one.id == "typed" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
+		local hides, left = seen_now().hides, {} --: is(left, List(presentations.Control))
+		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
 		return left
 	end
 	--: is_function(controls, {}, { List(presentations.Control) })
@@ -1520,7 +1526,7 @@ function M.open(program, first, saved, told, as, spot)
 			--: is(name, String); is(list, List(Change))
 			attempt(function()
 				for _, one in ipairs(values.items(own_fields[name])) do
-					local step = program.look.again_from(one)
+					local step = program.look.changes.again_from(one)
 				local change = step and look_change(text_of(one), step) or program.doing.again(one) or new.again and new.again(one)
 					if not change then return false end
 					list[#list + 1] = change
@@ -1572,7 +1578,7 @@ function M.open(program, first, saved, told, as, spot)
 			if not window then return 0, 0 end
 			return window.size()
 		end, is_over = function()
-			least_opacity = seens.READABLE
+			least_opacity = declared_settings.READABLE
 			noted:wrote("over")
 		end, as = as, text = function() return not as and new.text and new.text() or nil end, go_to_text = function()
 			if as then return nil end
@@ -1896,22 +1902,18 @@ function M.open(program, first, saved, told, as, spot)
 			if opened then opened.copied(hear) end
 		end
 		--: is_function(copied, { selections.Hear }, {})
-		local function change_look(f)
-			--: is(f, Function({ arranging.Arranged }, {}))
-			local _, why = program.look.change(look_key(mine.at), function(partial)
-				local own = { sort = partial.sort, filter = partial.filter, layout = partial.layout } --: is(own, arranging.Arranged)
-				f(own)
-				partial.sort, partial.filter, partial.layout = own.sort, own.filter, own.layout
-			end)
+		local function arrange(arranged)
+			--: is(arranged, arranging.Arranged)
+			local _, why = program.look.changes.arrange(look_key(mine.at), arranged)
 			if why ~= "" then say(why) end
 		end
-		--: is_function(change_look, { Function({ arranging.Arranged }, {}) }, {})
-		local function set_model(name, value)
-			--: is(name, String); is(value, Number)
-			local _, why = program.look.change(look_key(mine.at), function(partial) partial.model[name] = value end)
+		--: is_function(arrange, { arranging.Arranged }, {})
+		local function change_model(f)
+			--: is(f, Function({ declared_settings.Model }, { declared.Change }))
+			local _, why = program.look.changes.change(look_key(mine.at), function(layer) return { f(layer.model) } end)
 			if why ~= "" then say(why) end
 		end
-		--: is_function(set_model, { String, Number }, {})
+		--: is_function(change_model, { Function({ declared_settings.Model }, { declared.Change }) }, {})
 		-- A click waits to see whether it becomes a double click, but only if that does something else.
 		local click_timer = nil --: is(click_timer, Optional(timers.Timer))
 		local function click(p)
@@ -1941,8 +1943,8 @@ function M.open(program, first, saved, told, as, spot)
 			local bound = program.bindings.by_press["thing " .. input]
 			local first = bound and bound[1]
 			return first and first.id or nil
-		end, files = program.files_at(mine.at, say), change_look = change_look, set_model = set_model, look_for_folders = function(what)
-			local step, why = program.look.for_folders(look_key(mine.at), what)
+		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, look_for_folders = function(what)
+			local step, why = program.look.changes.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
 		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, clock = program.clock, written = program.written, list = program.list, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, applied = program.applied(mine.at), thing = mine, part = part, saved = own_fields.view, reach = reach, types = types, person = person_here, kept = kept, now_ms = program.now_ms, log = program.log, say = say, did = add_done, seen = function(id, one) return program.look.seen(id, look_key(one.at)) end, keep = program.save, edited = function(is_begun) edit(is_begun, nil) end, copied = copied, copy = function(offered) if opened then opened.copy(offered) end end,
 			read_again = read_again, version = function() return exact_at end, knows = function(version) exact_at, reads = version, true end, is_still = function(version, hear)

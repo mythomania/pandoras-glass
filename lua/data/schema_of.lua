@@ -1,0 +1,59 @@
+-- A Type (net.types) as a JSON Schema for other programs, of draft 7: https://json-schema.org/draft-07 is what Taplo reads (Even Better TOML in VS Code).
+--
+--   schema_of(type, title) -> the schema
+local json = require("web.json")
+local types = require("net.types")
+
+--: local Json = json.Json
+--: local Type = types.Type
+
+local function object(fields)
+	--: is(fields, Map(String, Json))
+	return { is = "object", fields = fields }
+end
+--: is_function(object, { Map(String, Json) }, { Json })
+
+local function of(type_)
+	--: is(type_, Type)
+	local out = {} --: is(out, Map(String, Json))
+	if type_.is == "text" then
+		out.type, out.pattern, out.minLength, out.maxLength = "string", type_.pattern, type_.least, type_.most
+		if type_.choices then
+			local items = {} --: is(items, List(Json))
+			for i, one in ipairs(type_.choices) do items[i] = one end
+			out.enum = { is = "list", items = items }
+		end
+	elseif type_.is == "number" then
+		out.type, out.minimum, out.maximum = type_.is_whole and "integer" or "number", type_.least, type_.most
+	elseif type_.is == "boolean" then out.type = "boolean"
+	elseif type_.is == "list" then
+		out.type, out.items, out.minItems, out.maxItems = "array", object(of(type_.of)), type_.least, type_.most
+	elseif type_.is == "either" then
+		local items = {} --: is(items, List(Json))
+		for i, one in ipairs(type_.types) do items[i] = object(of(one)) end
+		out.anyOf = { is = "list", items = items }
+	elseif type_.is == "record" then
+		local fields, required = {}, {} --: is(fields, Map(String, Json)); is(required, List(Json))
+		for _, one in ipairs(type_.fields) do
+			local own = of(one.type)
+			own.description = one.about
+			fields[one.name] = object(own)
+			if one.is_required then required[#required + 1] = one.name end
+		end
+		out.type, out.properties, out.additionalProperties = "object", object(fields), false
+		local others = type_.others
+		if others then out.additionalProperties = object(of(others)) end
+		if #required > 0 then out.required = { is = "list", items = required } end
+	else
+		-- Anything.
+	end
+	return out
+end
+--: is_function(of, { Type }, { Map(String, Json) })
+
+return function(type_, title)
+	--: is(type_, Type); is(title, String)
+	local out = of(type_)
+	out["$schema"], out.title = "http://json-schema.org/draft-07/schema#", title
+	return object(out)
+end
