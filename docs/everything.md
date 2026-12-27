@@ -313,6 +313,7 @@ The user went through docs/questions.md. Their words, by entry:
   that (filter)", "??? but what if i opened a picture but i want to move between items"; to "opening it any other way gives it
   none": "no"; to "the address it was opened by": "no", "it's completely semantically wrong", "it's trivially true that the image
   was opened from somewhere"; then: "but what if it's opened from somewhere the app doesnt know how to step through- hmm DIP"
+- With next and previous: "what about a scrubber and count"
 
 ## Status, December 27, 2026
 
