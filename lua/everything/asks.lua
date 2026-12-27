@@ -81,7 +81,7 @@ local SAVED_WITHIN_MS, LOOK_MS = 10000, 50
 function M.who_text(ask, place_text)
 	--: is(ask, Ask); is(place_text, Function({ String }, { String }))
 	local who = ask.asker.who()
-	if not who then return "Another program" end
+	if not who then return "Another app" end
 	local directory = who.directory
 	return who.name .. (directory and ", in " .. place_text(directory) .. "," or "")
 end
@@ -142,7 +142,7 @@ function M.new(o)
 	local function says(ask)
 		--: is(ask, Ask)
 		local who, has_who = M.who_text(ask, o.place_text), ask.asker.who() ~= nil
-		if ask.is_gone then return has_who and who .. " asked and is gone" or "The program that asked is gone" end
+		if ask.is_gone then return has_who and who .. " asked and has exited" or "The app that asked has exited" end
 		return who .. (ask.how.shows and " shows this" or " asks")
 	end
 	--: is_function(says, { Ask }, { String })
@@ -150,7 +150,7 @@ function M.new(o)
 		--: is(path, String); is(name, String); is(how, How); is(asker, Asker)
 		local before = by_path[path]
 		-- One that nobody waits for, or that only shows, gives way.
-		if before and not before.is_gone and not before.how.shows then return nil, "“" .. name .. "” is already asked about by another program." end
+		if before and not before.is_gone and not before.how.shows then return nil, "“" .. name .. "” is already being asked about by another app." end
 		if before then drop(before) end
 		local ask = { path = path, name = name, how = how, asker = asker, since = o.unix_time(), is_gone = false, is_settling = false, was_seen = false } --: is(ask, Ask)
 		by_path[path], order[#order + 1] = ask, ask

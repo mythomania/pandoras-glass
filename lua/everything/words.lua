@@ -16,7 +16,7 @@ local M = {}
 --: Words = { of = Function({ String, Optional(Json) }, { Optional(String) }) }
 
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
-local UNITS = { "bytes", "KB", "MB", "GB", "TB", "PB" }
+local UNITS = { "bytes", "kB", "MB", "GB", "TB", "PB" }
 -- Longer ones first.
 local ENDS = { "_bytes_per_second", "_unix_seconds", "_seconds", "_bytes", "_share", "_ms" }
 local LINE = 160

@@ -1,14 +1,14 @@
--- A Drawer (model.drawing) that draws on a graphics card, with the shaders for triangles (gpu.solid): the scene's
--- buffers go to the card once, as records (model.on_card), and each picture is one order whose pixels are read back.
+-- A Drawer (model.drawing) that draws on the GPU, with the shaders for triangles (gpu.solid): the scene's
+-- buffers go to the GPU once, as records (model.on_card), and each frame is one order whose pixels are read back.
 --
 --   card_drawer({ memory, card, wake, now_ms, most_bytes, longest_ms }) -> a Drawer
---     card: writer() -> where the next order for the card's process is written (model.card_writer), or nil while there
+--     card: writer() -> where the next order for the GPU process is written (model.card_writer), or nil while there
 --       is no such process. A new process has a new one, and knows nothing of what the old one was sent.
 --       send(pixels, done): sends what was written. pixels: how many pixels the order reads back, or nil.
 --       done(is_done, those pixels)
---     wake(f, at): calls f at this time (ms, as now_ms), after what else is waiting. most_bytes(): of geometry on the card. longest_ms(): one picture that isn't done after this is given up
+--     wake(f, at): calls f at this time (ms, as now_ms), after what else is waiting. most_bytes(): of geometry on the GPU. longest_ms(): a frame that isn't done after this is given up
 --
--- The bytes that go to the card are a copy that nobody else can change, and only what scene.check_primitive found
+-- The bytes that go to the GPU are a copy that nobody else can change, and only what scene.check_primitive found
 -- sound in that copy is drawn: the shaders read wherever indices and Views lead.
 local cameras = require("model.camera")
 local checking = require("model.checking")
@@ -251,7 +251,7 @@ return function(o)
 		local function draw(projection, w, h, done)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {}))
-			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "the window is too large") end
+			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "unsupported view size") end
 			local how = pieces.check(function(index) return draws[index] end, (on_card.folded(fold, projection.to_screen, projection.eye)), fold.scale)
 			if how == "large" then return done(nil, "its coordinates are too large for the GPU") end
 			if how == "small" then return done(nil, "its coordinates are too small for the GPU") end

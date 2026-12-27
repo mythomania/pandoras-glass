@@ -22,7 +22,7 @@ local SOF0, SOF1, SOF2, SOF9, SOF10, DHT, SOS, DQT, DRI = 0xC0, 0xC1, 0xC2, 0xC9
 local MOST_SCANS, MOST_VALUES = 200, 2 ^ 27
 -- The most blocks that a scan can have together (B.2.3).
 local MOST_TOGETHER = 10
-local DAMAGED = "the picture is damaged"
+local DAMAGED = "the image is damaged"
 
 --: local Component = writing.Component
 -- groups: blocks that belong together, counted from the first one of the area, by rows. values: their numbers; size: how many each has, by component, and then as in the file
@@ -145,7 +145,7 @@ return function(memory)
 			--: is(plane, Plane)
 			planes[i], room = plane, room + plane.w * plane.h * 64
 		end
-		if room > MOST_VALUES then error("the picture is too large", 0) end
+		if room > MOST_VALUES then error("the image is too large", 0) end
 		local values, unused = memory.Int16s(room + 64), room
 		local function place(plane, x, y)
 			--: is(plane, Plane); is(x, Number); is(y, Number)

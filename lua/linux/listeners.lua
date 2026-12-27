@@ -40,7 +40,7 @@ return function(c, memory, socket, log)
 	local function message(what, reason)
 		--: is(what, String)
 		--: is(reason, Optional(Number))
-		return what .. ": " .. (reason and c.strerror(reason) or "no reason given")
+		return what .. ": " .. (reason and c.strerror(reason) or "unknown error")
 	end
 
 	local connection = connections(c, memory, socket)

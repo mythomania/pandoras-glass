@@ -1,5 +1,5 @@
--- What shows a scene (model.scene) as pictures, for those who have a scene and those who can draw one: neither knows
--- the other. model.card_drawer is one that draws on a graphics card.
+-- What draws a scene (model.scene) as frames, for those who have a scene and those who can draw one: neither knows
+-- the other. model.card_drawer is one that draws on the GPU.
 --
 --   Drawer: show(scene, source, told): told(shown), or told(nil, why) if it can't show this scene. Until then it has
 --     taken what it needs from the source and checked it, in pieces that take a few milliseconds each
@@ -7,8 +7,8 @@
 --     nil if they are there. picture(image, done): done(the image of the scene decoded, colors not multiplied with
 --     alpha), or done(nil)
 --   Shown: least, most: the corners of the box around all that it draws. lacks: what of the scene it doesn't show.
---     draw(projection, w, h, done): done(a picture of w x h device pixels, colors multiplied with alpha), or done(nil, why);
---       one after the other. changed(hear): hear() whenever the same call would give another picture, as after a
+--     draw(projection, w, h, done): done(a frame of w x h device pixels, colors multiplied with alpha), or done(nil, why);
+--       one after the other. changed(hear): hear() whenever the same call would give another frame, as after a
 --       texture has arrived. is_whole(): no texture is still on its way. close()
 local cameras = require("model.camera")
 local memories = require("bind.memory")

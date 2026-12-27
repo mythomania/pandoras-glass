@@ -25,7 +25,7 @@ function M.new(o)
 		known[file] = "reading"
 		o.read({ path = file:sub(1, 2) == "~/" and o.home .. file:sub(2) or file }, { fit = { width = SIDE, height = SIDE } }, function(image, why)
 			known[file] = image and "read" or "told"
-			if not image and before ~= "told" then o.told("Can't read the background picture “" .. file .. "”.", why or "") end
+			if not image and before ~= "told" then o.told("Can't read the background image “" .. file .. "”.", why or "") end
 		end)
 	end
 	--: is_function(check, { String }, {})

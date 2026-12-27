@@ -94,7 +94,7 @@ function M.kept(read, w, h, way)
 		if is_one_of(name, STALE) or name == "" then return end
 		if is_one_of(name, PICTURES) then return leave(name:find("Maker") and "maker note" or "thumbnail") end
 		local new = without_pictures(name, text)
-		if new ~= text then leave("pictures in texts") end
+		if new ~= text then leave("images in texts") end
 		if new ~= "" then add("text", name, new) end
 	end
 	--: is_function(add_text, { String, String }, {})

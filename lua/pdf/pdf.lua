@@ -70,7 +70,7 @@ function M.reader(o)
 	local function begin(path, password, fonts, told)
 		--: is(path, String); is(password, Optional(String)); is(fonts, List(Font)); is(told, Function({ Optional(Started), Number, Optional(String), Boolean }, {}))
 		local library = o.library()
-		if not library then return told(nil, 0, "PDFium isn't installed", false) end
+		if not library then return told(nil, 0, "PDFium isn't available", false) end
 		local file, why = o.files.open(path)
 		if not file then return told(nil, 0, why or "it can't be read", false) end
 		local own = file

@@ -12,7 +12,7 @@ local M = {}
 
 M.all = {
 	{ id = "folder", label = "Folders", one = "folder" },
-	{ id = "image", label = "Pictures", one = "picture" },
+	{ id = "image", label = "Images", one = "image" },
 	{ id = "video", label = "Videos", one = "video" },
 	{ id = "audio", label = "Audio", one = "audio" },
 	{ id = "document", label = "Documents", one = "document" },

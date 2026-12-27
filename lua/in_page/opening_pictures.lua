@@ -139,7 +139,7 @@ return function(o)
 					end, { part = nil, is_mirrored = is_mirrored, is_named_nine = is_named_nine })
 				end, again = function(now_around, is_anew, hear)
 					now_of(now_around, part, function(now, trouble)
-						if not now then return hear({ opened = nil, gone = trouble or "The file was replaced by something else.", why = nil }) end
+						if not now then return hear({ opened = nil, gone = trouble or "The path no longer points to a file.", why = nil }) end
 						if now.seen == part.seen and not is_anew then return hear({ opened = nil, gone = nil, why = nil }) end
 						open(around, now, function(again, wrong) hear({ opened = again, gone = nil, why = wrong }) end)
 					end)

@@ -1,5 +1,5 @@
 -- A scene (model.scene) as what a browser draws it from with WebGL: a description, and two runs of bytes that it puts into
--- two buffers of its graphics card, one for vertices and one for indices. The runs are the ranges of the file's
+-- two buffers of its GPU, one for vertices and one for indices. The runs are the ranges of the file's
 -- buffers that the shown primitives use, as they are stored, one after the other: a View of the file is what
 -- vertexAttribPointer and drawElements take, so no number is converted. The ranges of the largest parts come first.
 --
@@ -9,8 +9,8 @@
 --   Sent: description; read(is_indices, at) -> at most PIECE bytes of that run from byte `at`, "" beyond its end;
 --     close()
 --
--- Only what scene.check_primitive found sound is described, as on the card. What a browser can't take as it is stored
--- is left out and said: a stride above 255, indices that don't lie one after the other, and indices that can have the
+-- Only what scene.check_primitive found sound is described, as on the GPU. What a browser can't take as it is stored
+-- is left out and reported: a stride above 255, indices that don't lie one after the other, and indices that can have the
 -- value that restarts a strip in WebGL 2 (the largest of their kind).
 local checking = require("model.checking")
 local drawing = require("model.drawing")
@@ -196,7 +196,7 @@ function M.new(o)
 				list[#list + 1] = { buffer = view.buffer, first = first - first % 4, last = last + (-last) % 4, importance = much, at = 0 }
 			end
 			--: is_function(want, { List(Range), scenes.View, Number }, {})
-			-- The attributes that a part is drawn with: what the card's shaders read, too.
+			-- The attributes that a part is drawn with: what the GPU's shaders read, too.
 			local function uses(primitive)
 				--: is(primitive, scenes.Primitive)
 				local material = primitive.material and scene.materials[primitive.material]
