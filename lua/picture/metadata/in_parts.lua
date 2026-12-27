@@ -1,8 +1,9 @@
 -- Reads the parts of an image file that contain metadata, without the pixels, which are most of it. For searching, where many files are read.
 --
 --   in_parts(file, told) -> a Running. told(bytes): a shorter file in the same format, which a Container (metadata.containers) can read, but no decoder. nil: another format, too large, or damaged at the beginning
---     The size of the image, previews and data after the image can be missing. A troubled read is told as it is
+--     It has the size of the image where the format says it before the pixels (PNG, JPEG, WebP). Previews and data after the image can be missing. A troubled read is told as it is
 local files = require("files.file")
+local in_jpeg = require("picture.metadata.in_jpeg")
 local in_png = require("picture.metadata.in_png")
 local bytes = require("picture.metadata.bytes")
 local recognizing = require("media.recognizing")
@@ -84,8 +85,8 @@ local function jpeg(size, need, finish)
 			if marker == 0xFF then return go(at + 1) end
 			-- SOS, or EOI. All segments with metadata come before the image data.
 			if marker == 0xDA or marker == 0xD9 or length < 2 or at + 2 + length > size then return done() end
-			-- EXIF and XMP, Photoshop resources with IPTC, and comments.
-			if marker ~= 0xE1 and marker ~= 0xED and marker ~= 0xFE then return go(at + 2 + length) end
+			-- EXIF and XMP, Photoshop resources with IPTC, comments, and the frame's head, which has the size.
+			if marker ~= 0xE1 and marker ~= 0xED and marker ~= 0xFE and not in_jpeg.is_frame(marker) then return go(at + 2 + length) end
 			kept = kept + length
 			if kept > MOST then return done() end
 			return need(at, 2 + length, function(segment)
@@ -98,6 +99,10 @@ local function jpeg(size, need, finish)
 	return go(2)
 end
 --: is_function(jpeg, { Number, Need, End }, {})
+
+-- Of the chunks with pixels, how many bytes at their beginning say the size (RFC 9649, 2.5 to 2.7): all of VP8X; of VP8 the frame tag, the start code and both sizes
+-- (RFC 6386, 9.1); of VP8L the signature and 4 bytes with both sizes.
+local WEBP_SIZED = { VP8X = 10, ["VP8 "] = 10, VP8L = 5 } --: is(WEBP_SIZED, Map(String, Number))
 
 local function webp(size, need, finish)
 	--: is(size, Number); is(need, Need); is(finish, End)
@@ -113,6 +118,16 @@ local function webp(size, need, finish)
 		return need(at, 8, function(head)
 			local kind, length = head:sub(1, 4), bytes.number(head, 5, 4, true)
 			local whole = 8 + length + length % 2
+			local sized = WEBP_SIZED[kind]
+			if sized then
+				-- A chunk of only those bytes: what reads the size looks at no more.
+				local count = math.min(sized, length)
+				if at + 8 + count > size then return done() end
+				return need(at + 8, count, function(begins)
+					out[#out + 1] = kind .. bytes.write(count, 4, true) .. begins .. (count % 2 == 1 and "\0" or "")
+					return go(at + whole)
+				end)
+			end
 			if kind ~= "EXIF" and kind ~= "XMP " and kind ~= "PNGC" then return go(at + whole) end
 			kept = kept + length
 			if kept > MOST or at + 8 + length > size then return done() end

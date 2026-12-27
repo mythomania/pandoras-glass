@@ -36,6 +36,9 @@ local C = ffi.C
 -- PR_SET_PDEATHSIG, SIGKILL: it ends with the program, whatever it does then.
 C.card_prctl(1, 9)
 if C.card_parent() ~= tonumber(parent) then return end
+-- PR_SET_NAME. The name is a local so that it's kept until the call has read it.
+local own_name = require("everything.starting.process_names").name("gpu/start")
+C.card_prctl(15, ffi.cast("uintptr_t", ffi.cast("const char *", own_name)))
 
 local SOCKET, EINTR, NO_SIGNAL, CLOSE_ON_EXEC = 3, 4, 0x4000, 0x40000000
 -- An order that takes longer has hung the card.

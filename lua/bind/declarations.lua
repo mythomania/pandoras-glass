@@ -833,7 +833,7 @@ function Header:type(name)
 	return nil, unread and unread.message or "the header doesn't have it"
 end
 
--- The type that a claim states for a parameter that the header doesn't declare: a name for `type`, an integer type of C, or a
+-- The type that a claim states for a parameter that the header doesn't declare: a name for `type`, an integer type of C or `char`, or a
 -- pointer to either, optionally `const`. Returns nil and why for anything else.
 local WHOLE = { int = 4, ["unsigned int"] = 4, ["long long"] = 8, ["unsigned long long"] = 8 }
 --: is(WHOLE, Map(String, Number))
@@ -847,6 +847,8 @@ function Header:named_type(text)
 	local type, why
 	if size then
 		type = new_type("integer", size, base:find("^unsigned") ~= nil)
+	elseif base == "char" then
+		type = self:basic_type({ char = 1 })
 	else
 		type, why = self:type(base)
 	end

@@ -5,5 +5,5 @@ local root, parent, path = ...
 
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, libraries = { "rows" }, companion_of = parent })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, libraries = { "rows" }, companion_of = parent, process_name = require("everything.starting.process_names").name("things/helping_start") })
 if sys then require("things.companion")({ sys = sys, library = sys.libraries.rows, path = path }) end
