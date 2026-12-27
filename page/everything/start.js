@@ -58,6 +58,25 @@ const parts = {
 	canvas_shown: (/** @type {() => unknown} */ is, /** @type {(w: number, h: number) => void} */ wants, /** @type {(node: HTMLCanvasElement) => void} */ put) => ({ is, put, wants }),
 	put_there: (/** @type {(node: HTMLElement) => void} */ put) => ({ is: () => ({ role: "document" }), put, wants() {} }),
 	picture_at: (/** @type {string} */ address, /** @type {number} */ w, /** @type {number} */ h) => ({ address, w, h }),
+	image_of(/** @type {string} */ address, /** @type {(image: { address: string, w: number, h: number } | undefined) => void} */ told) {
+		// The page's rules don't let it show a data: URL.
+		const [, type, content] = /^data:(image\/[^,;]+)[^,]*;base64,(.*)$/s.exec(address) ?? [];
+		if (type === undefined || content === undefined) return told(undefined);
+		/** @type {string} */
+		let own;
+		try {
+			own = URL.createObjectURL(new Blob([Uint8Array.from(atob(content), (one) => one.charCodeAt(0))], { type }));
+		} catch {
+			return told(undefined);
+		}
+		const image = new Image();
+		image.src = own;
+		image.decode().then(() => told({ address: own, w: image.naturalWidth || 300, h: image.naturalHeight || 150 }), () => {
+			URL.revokeObjectURL(own);
+			told(undefined);
+		}).catch(reportError);
+	},
+	let_go: (/** @type {{ address: string }} */ { address }) => URL.revokeObjectURL(address),
 	drawing_documents,
 	framed_pdf,
 };

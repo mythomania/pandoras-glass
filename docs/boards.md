@@ -1,9 +1,9 @@
 # Boards
 
-The model is built (stage 1), the rest is a design. The user asked for Excalidraw and tldraw files and "our own infinite and/or finite canvas". A format of our own is optional for now, so the app edits `.excalidraw` files and JSON Canvas (`.canvas`)
+The model and the view are built (stages 1 and 2), the rest is a design. The user asked for Excalidraw and tldraw files and "our own infinite and/or finite canvas". A format of our own is optional for now, so the app edits `.excalidraw` files and JSON Canvas (`.canvas`)
 in place. Collaboration isn't planned, but every change is data, so it could be sent elsewhere later.
 
-`lua/boards` reads and writes both formats today, without a view (see [notes](notes.md)).
+Both formats open as boards today, in windows and in the page. They can't be changed there yet, only as text (Ctrl+T).
 
 ## What it comes down to
 
@@ -27,13 +27,22 @@ in place. Collaboration isn't planned, but every change is data, so it could be 
 | 5,000 | 243 ms | 0.4 ms | 145 MB | 5 MB | 270 ms | 250 ms |
 | 20,000 | 881 ms | 1.7 ms | 581 MB | 21 MB | 1.1 s | 1.3 s |
 
-Known limits: how large a text is depends on the font, so the writer estimates it for a text in a shape or on a line. Reading and saving a very large file stops the window for as long as the table says.
+Known limits: how large a text is depends on the font, so the writer estimates it for a text in a shape or on a line. Saving a very large file will stop the window for as long as the table says; stage 3 has to divide it. Reading is divided already.
 
 ## The view
 
-The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel (Ctrl+wheel zooms), zoom keys and pinching work as in pictures. Only dragging differs, since on a board it selects.
+The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel (Ctrl+wheel zooms), zoom keys, pinching and dragging work as in pictures. With stage 3, dragging selects instead. A double-click opens a file or an address in its own window.
 
-- **No edge:** the plane is as large as everything on it, plus one screen on each side. When it grows to the left or top, the position moves along, so nothing jumps. It doesn't shrink during a drag. With a size, it has that size.
+- **Reading** never takes the window's turn for long: 20,000 elements take 1.2 s in 299 slices, the longest 11 ms (measured outside of the app). `opening_boards.lua` does it for windows. For the page, the computer reads (`reading_boards.lua`) and sends the board as JSON,
+  since the readers work with positions in bytes, which JavaScript's strings don't have.
+- **Drawing:** `boards/painting.lua` decides what an item looks like, for both. `boards/drawn.lua` makes display lists of it, `page/boards/drawn.js` SVG elements. Each item is kept until it changes. The first time that all 20,000 are drawn takes 116 ms at once, then 12 to 15 ms.
+- **Colors:** on a dark background, Excalidraw's colors are turned around as in its dark mode. The background color in the file isn't used.
+- **Files on it** are previews (`everything/board_files.lua`) and follow changes on the disk. In the page, a board in a folder or on a board has its text as its preview.
+
+- **No edge:** around everything on the board is as much space as that takes itself, and at least 4,000 units. Fitting it into the window goes by what is on it. When it grows to the left or top, the position moves along, so nothing jumps. During a drag it must not shrink (stage 3).
+
+Not built yet:
+
 - **Select:** click; Shift+click for several; dragging from empty space selects an area; Ctrl+A. Panning is Space+drag, the middle button or the wheel.
 - **Change:** drag to move, handles at the edges to resize and one above to turn. Double-click or Enter types into it, in place. Delete, copy, paste and duplicate; arrow keys move.
 - **Lines** hold on to things and follow them. Dragging an end onto a thing attaches it.
@@ -44,7 +53,7 @@ resizing, turning, lines that attach, and selecting several.
 
 **A picture and a board as two views of one thing:** possible in one direction without loss. "Save as Excalidraw drawing" makes a board from a picture and what is drawn on it, with the picture embedded. The other direction, "Save as picture", flattens the board.
 
-**Large boards.** Only things in the visible area are drawn. Finding them by going through all of them takes 0.07 ms for 20,000 (measured), so there is no index. The drawing over a plane gets the visible area, which it doesn't today, neither in windows nor in the page.
+**Large boards.** Only things in the visible area are drawn. Finding them by going through all of them takes 0.07 ms for 20,000 (measured), so there is no index. The drawing over a plane gets the visible area (`Over.parted`); in the page, half as much again on each side, so that scrolling rarely draws.
 
 ## Files and addresses on a board
 
@@ -120,7 +129,7 @@ Reading it to view or convert to Excalidraw is worthwhile before editing it in p
 Each ends with check/all and a trial in windows and in the page.
 
 1. **Model** (built): ids, edits as data, one place for the rules, writing only differences, the missing properties.
-2. **Viewing:** the Way, the plane without an edge, the painter, only what's visible, files as previews. The readers have to compile to JavaScript for the page, which they never had to.
+2. **Viewing** (built): the Way, the plane without an edge, the painter, only what's visible, files as previews.
 3. **Editing:** selecting, moving, resizing, turning, typing, lines, undo, saving; the drawing tools for boards and pictures.
 4. **Live files,** first one text to see whether the presentation boundary holds, then models and films, then the limits by measuring.
 5. **Converting** between pictures with drawings and boards.

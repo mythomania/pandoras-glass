@@ -369,7 +369,11 @@ local function picture_of(list, w, h, scale)
 end
 local models = require("everything.starting.models")({ sys = sys, look = look, path_of = on_disk.path_of })
 local ways = require("everything.starting.ways")({ sys = sys, saving = saving, look = look, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
-	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped })
+	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped,
+	above = function(at)
+		local place = (on_disk.path_of(at) or "/"):match("^(.*)/[^/]+$")
+		return place and on_disk.folder_at(reach, place == "" and "/" or place)
+	end, picture_of = function(list, w, h) return picture_of(list, w, h, 1) end })
 
 -- What is searched, and what is shared -----------------------------------------------------------------
 

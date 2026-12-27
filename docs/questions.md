@@ -168,5 +168,6 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
 - **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button or Space+drag.
 - **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
 - **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
+- **The background color that Excalidraw keeps in a drawing** isn't shown. Taken: the board has the background of the program, so that it's dark in the dark mode, with the drawing's colors turned around as Excalidraw does it.
 - **Web addresses on a board** are cards. Taken: nothing is loaded before a click.
 - **tldraw.** Taken: reading only, and later.

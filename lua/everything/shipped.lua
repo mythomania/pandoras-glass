@@ -125,6 +125,7 @@ M.people = {
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
+	as_board = { label = "Show as board", words = "canvas excalidraw drawing", is_here = true },
 	as_formatted = { label = "Show formatted", is_here = true },
 	web_ask_again = { label = "Stop loading pictures from the web", words = "permission forget block remote images", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
@@ -366,6 +367,7 @@ M.bindings = {
 	-- Before as_text: in a tree with a graph, it's the next view.
 	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "as_board", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
@@ -499,6 +501,7 @@ M.slots = {
 	thing = { "copy_path", "rename", "close", "open", "show_metadata", "remove", "undo", "find" },
 	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
 	document = { "copy_path", "rename", "as_formatted", "close", "edit", "remove", "undo", "find" },
+	board = { "copy_path", "rename", "as_board", "close", "as_text", "remove", "undo", "find" },
 	link = { "copy_link", "rename", "download_link", "close", "open_link", "remove", "undo", "find" },
 	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
 	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
@@ -640,6 +643,7 @@ M.groups = {
 		go_to_page
 		as_formatted
 		as_text
+		as_board
 		as_structure
 		as_table
 		as_graph

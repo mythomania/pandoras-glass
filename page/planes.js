@@ -46,8 +46,8 @@ export function has_way(node, key) {
 export class Planes {
 	#kept;
 	#soon;
-	// at: where it was when it was as wide as that.
-	/** @type {Map<HTMLElement, { reader: changes.Reader, style: string, at: Place | undefined, wide: number, tiles: Tiles | Part | undefined, drawn: string }>} */
+	// at: where it was when it was as wide as that. seen: the part that was drawn, of what is drawn only where it's seen.
+	/** @type {Map<HTMLElement, { reader: changes.Reader, style: string, at: Place | undefined, wide: number, tiles: Tiles | Part | undefined, drawn: string, seen: Box | undefined }>} */
 	#all = new Map();
 	#sizes;
 	#pictures;
@@ -75,6 +75,8 @@ export class Planes {
 			const known = target instanceof HTMLElement ? this.#all.get(target) : undefined, on = known && target instanceof HTMLElement ? target.firstElementChild : null;
 			if (known && on && target instanceof HTMLElement && Math.abs(on.getBoundingClientRect().width - known.wide) < 0.5) known.at = place_of(target, on);
 			if (known && target instanceof HTMLElement) known.tiles?.draw(target);
+			const el = known?.seen && target instanceof HTMLElement ? plane_at(target)?.el : undefined;
+			if (el && target instanceof HTMLElement) this.#draw(target, el);
 		}, { capture: true, passive: true, signal });
 	}
 
@@ -106,7 +108,7 @@ export class Planes {
 		let known = this.#all.get(node);
 		/** @type {At | undefined} */
 		const before = known ? is_resized ? known.at : undefined : this.#kept.place(node.id.slice(this.#prefix.length));
-		if (!known) this.#all.set(node, known = { reader: changes.reader(this.#soon), style: "", at: undefined, wide: 0, tiles: undefined, drawn: "" });
+		if (!known) this.#all.set(node, known = { reader: changes.reader(this.#soon), style: "", at: undefined, wide: 0, tiles: undefined, drawn: "", seen: undefined });
 		const { x = 0, offset: y } = before ?? place_of(node, on);
 		const { plane } = el, style = plane_style(el, this.#pictures.pictures);
 		const { stepped, share } = this.#pictures, of = el.picture === undefined ? undefined : stepped?.(el.picture);
@@ -147,9 +149,13 @@ export class Planes {
 		const svg = el.over && node.querySelector(":scope > span > svg");
 		if (!svg || !el.over || !known) return;
 		const { width: w, height: h } = svg.getBoundingClientRect(), key = `${el.over.version} ${w} ${h} ${svg.childElementCount}`;
-		if (known.drawn === key || w === 0) return;
+		const visible = el.over.parted ? seen_of(node, svg) : undefined;
+		if (w === 0 || known.drawn === key && (!visible || known.seen && holds(known.seen, visible))) return;
+		// Half as much again on each side, so that it isn't drawn for every step while it's scrolled.
+		const seen = visible && { x: visible.x - visible.w / 2, y: visible.y - visible.h / 2, w: 2 * visible.w, h: 2 * visible.h };
+		known.seen = seen;
 		const list = new Over();
-		/** @type {any} */ (el.over.draw)(list, w, h);
+		/** @type {any} */ (el.over.draw)(list, w, h, undefined, { seen, scale: devicePixelRatio });
 		svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
 		list.put(svg);
 		known.drawn = `${el.over.version} ${w} ${h} ${svg.childElementCount}`;
@@ -164,6 +170,22 @@ export class Planes {
 			this.#kept.let_go(node.id.slice(this.#prefix.length));
 		}
 	}
+}
+
+/** @typedef {{ x: number, y: number, w: number, h: number }} Box */
+
+/** @param {Box} a @param {Box} b */
+const holds = (a, b) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
+
+/**
+ * Which part of it is seen.
+ * @param {HTMLElement} node
+ * @param {Element} on
+ * @returns {Box}
+ */
+function seen_of(node, on) {
+	const all = on.getBoundingClientRect(), around = node.getBoundingClientRect();
+	return { x: around.left + node.clientLeft - all.left, y: around.top + node.clientTop - all.top, w: node.clientWidth, h: node.clientHeight };
 }
 
 /** @typedef {At & { x: number }} Place */

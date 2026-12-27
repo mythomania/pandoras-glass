@@ -1,8 +1,8 @@
 -- The Ways in which things are shown, in the order in which they're asked. This and everything.start are the places that know which there are.
 --
---   ways({ sys, saving, look, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, index_of, shipped }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(shapes, area): shapes drawn as a picture.
+--   ways({ sys, saving, look, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(shapes, area): shapes drawn as a picture.
 --     saving: a files.saving. letters(size): how text in a picture is written
---     schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. index_of(path): its index, or nil. shipped: everything.shipped
+--     schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
 return function(o)
 	local sys, look, person, coloring, data_schemas, loading, font_families, model_way = o.sys, o.look, o.person, o.coloring, o.schemas, o.loading, o.families, o.model_way
 	local home, on_disk, disk, shipped = o.home, { path_of = o.path_of }, { at = o.folder }, o.shipped
@@ -69,6 +69,15 @@ return function(o)
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
 	table.insert(ways, #ways, require("everything.ways.archive")({ folder = ways[1] }))
+	-- Before the Way for data, which would show them as JSON.
+	local opening_boards = require("everything.opening_boards")
+	table.insert(ways, 4, require("everything.ways.board").new({ text = text_way, view_of = look.view, above = o.above, opener = opening_boards.new({
+		tools = { now_ms = sys.now_ms, wake = sys.wake },
+		readers = opening_boards.readers({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, random = sys.random }),
+		font = letters,
+		read_picture = function(bytes, side, done) sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, done) end,
+		picture_of = o.picture_of,
+	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
 	return { list = ways, metadata = metadata, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
