@@ -9,6 +9,7 @@ local own = {
 			{ name = "text", kind = { is = "text", holds = "content" } },
 			{ name = "file", kind = { is = "optional", of = { is = "type", name = "files.file.File" } } },
 			{ name = "is_once", kind = { is = "yes or no" } },
+			{ name = "from", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
@@ -23,6 +24,7 @@ local own = {
 		fields = {
 			{ name = "html", kind = { is = "text", holds = "content" } },
 			{ name = "css", kind = { is = "text", holds = "nothing private" } },
+			{ name = "next", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },

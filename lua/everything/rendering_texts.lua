@@ -2,6 +2,7 @@
 --
 --   rendering_texts({ tools, path_of, web, can_change }) -> a RenderedTexts. tools: of results. path_of(file): where one of the files that the device got is, or nil. can_change: whether the device may change files
 --     web: nil: nothing is loaded from the web. may(path, address), get(address, path, is_once, told): as everything.web_loading has it. allow(path, done): all pictures of that file; done(why)
+local chat_pieces = require("everything.chat_pieces")
 local documents = require("documents.document")
 local files = require("files.file")
 local formats = require("everything.document_formats")
@@ -11,6 +12,7 @@ local from_document = require("pages.from_document")
 local html = require("pages.html")
 local in_memory = require("files.in_memory")
 local links = require("everything.links")
+local recognized = require("everything.recognized")
 local recognizing = require("media.recognizing")
 
 local rendered_texts = require("everything.rendered_texts")
@@ -29,6 +31,7 @@ local way = require("everything.way")
 local LONGEST = 4 * 2 ^ 20
 -- An archive, most of which is pictures.
 local LONGEST_PACKED = 64 * 2 ^ 20
+local CHAT = "sillytavern_chat"
 
 
 local function sheet()
@@ -114,29 +117,40 @@ return function(o)
 	end
 	--: is_function(first_text, { tree.Element, Map(tree.Element, documents.Block) }, { Optional(documents.TextBlock) })
 	-- body: of from_document. Gives what goes to the other device.
-	local function handed_out(body)
-		--: is(body, tree.Element)
+	local function handed_out(body, after)
+		--: is(body, tree.Element); is(after, Optional(String))
 		body.name, body.attributes.class = "div", "body"
 		for _, element in ipairs(tree.all(body, nil)) do
 			local at = element.attributes
 			if element.name == "img" then at["data-src"], at.src = at.src, nil end
 			if at.href and not links.is_followed(at.href) then at.href = nil end
 		end
-		local rendered = { html = html.written(body), css = css } --: is(rendered, rendered_texts.Rendered)
+		local rendered = { html = html.written(body), css = css, next = after } --: is(rendered, rendered_texts.Rendered)
 		return rendered
 	end
-	--: is_function(handed_out, { tree.Element }, { rendered_texts.Rendered })
+	--: is_function(handed_out, { tree.Element, Optional(String) }, { rendered_texts.Rendered })
 	local own = { read = function(what, told)
 		local path = path_of(what.file)
-		return rendered_of(what.text, what.format, what.file, function(address)
+		local function instead(address)
 			local remote = links.loaded(address)
 			if not remote or not web or what.is_once or web.may(path, remote) then return nil end
 			local offer = links.offer(remote)
 			local own = { says = offer.says, to = o.can_change and offer.to or nil } --: is(own, Optional(from_document.Offer))
 			return own
-		end, told, function(body) told(results.done(handed_out(body))) end)
+		end
+		--: is(instead, from_document.Instead)
+		local file = what.file
+		if what.format == CHAT and file then
+			local steps = results.steps()
+			steps.now(chat_pieces.read(file, what.from, function(piece)
+				if piece.is ~= "done" then return told(piece) end
+				steps.now(rendered_of(piece.value.markdown, "chat_markdown", nil, instead, told, function(body) told(results.done(handed_out(body, piece.value.next))) end))
+			end))
+			return steps.running
+		end
+		return rendered_of(what.text, what.format, file, instead, told, function(body) told(results.done(handed_out(body, nil))) end)
 	end, read_beginning = function(wanted, told)
-		local file, one, steps = wanted.file, readers[wanted.format], results.steps()
+		local file, one, steps = wanted.file, readers[wanted.format == CHAT and "chat_markdown" or wanted.format], results.steps()
 		if not one then return fail(told, UNKNOWN) end
 		local function render(document)
 			--: is(document, documents.Document)
@@ -147,9 +161,20 @@ return function(o)
 				element.name, element.attributes = "span", {}
 				if alt then tree.add(element, tree.text(alt)) end
 			end
-			told(results.done(handed_out(body)))
+			told(results.done(handed_out(body, nil)))
 		end
 		--: is_function(render, { documents.Document }, {})
+		if wanted.format == CHAT then
+			steps.now(file.read_part({ from_byte = 0, count_bytes = recognized.MOST_BYTES }, function(begins)
+				if begins.is ~= "done" then return told(begins) end
+				if not recognized.is(begins.value, CHAT) then return told(results.failed("It isn't a chat.")) end
+				steps.now(chat_pieces.read(file, nil, function(piece)
+					if piece.is ~= "done" then return told(piece) end
+					steps.now(one.reader.read({ content = piece.value.markdown, format = one.format }, function(result) if result.is == "done" then render(result.value.value) else told(result) end end))
+				end))
+			end))
+			return steps.running
+		end
 		if formatted.PACKED[wanted.format] then return read_packed(file, wanted.format, false, function(result) if result.is == "done" then render(result.value) else told(result) end end) end
 		local function read(bytes)
 			--: is(bytes, Number)
