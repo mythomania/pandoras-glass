@@ -9,7 +9,9 @@
 -- What arrives: the description, then the run of vertices and the run of indices in pieces, into one buffer of the graphics
 -- card each, and a part is drawn as soon as its bytes are there. Then all pictures small, then each as sharp as this
 -- device shows it. The surface's color comes from model.shading, as on the computer's card.
--- Depth is the usual one of WebGL, from a near and a far distance around the scene; the nearest thousandth of the far distance isn't drawn.
+-- A picture is drawn into a frame of the module's own and copied to the canvas, as the canvas's own depth has 24 bits and no choice.
+-- Depth: where the browser has EXT_clip_control, as on the computer's card (model.camera): 32-bit floats, 1 at the nearest toward 0 far away, with no far end.
+-- Elsewhere the usual one of WebGL, from a near and a far distance around the scene; the nearest thousandth of the far distance isn't drawn then.
 local browsers = require("web.browser")
 local cameras = require("model.camera")
 local controls = require("ui.control")
@@ -46,7 +48,9 @@ local NEAREST = 1e-3
 --: Uniforms = Map(String, browsers.WebGLUniformLocation)
 -- On the card: the two buffers, and how many bytes of each run are there from its start.
 --: Card = { gl = browsers.WebGL2RenderingContext, program = browsers.WebGLProgram, uniforms = Uniforms, vertices = browsers.WebGLBuffer, indices = browsers.WebGLBuffer,
---:     textures = Map(Number, browsers.WebGLTexture) }
+--:     textures = Map(Number, browsers.WebGLTexture), clip = Optional(browsers.WebGLExtension), frame = Optional(Frame) }
+-- What is drawn into: of so many pixels, with so many samples for each.
+--: Frame = { buffer = browsers.WebGLFramebuffer, color = browsers.WebGLRenderbuffer, depth = browsers.WebGLRenderbuffer, w = Number, h = Number, samples = Number }
 -- w, h: of the whole picture in the file. sharp: the side that is asked for.
 -- The picture of a model that isn't loaded. size: the uniform of how much of the canvas it fills.
 --: Still = { program = browsers.WebGLProgram, size = Optional(browsers.WebGLUniformLocation), quad = browsers.WebGLBuffer, texture = browsers.WebGLTexture, w = Number, h = Number }
@@ -155,9 +159,68 @@ local function for_gl(to_screen, eye, least, most)
 end
 --: is_function(for_gl, { List(Number), List(Number), List(Number), List(Number) }, { List(Number) })
 
+-- to_screen for WebGL's clip space with the depth as the card has it, which EXT_clip_control makes possible: only y is the other way up.
+local function for_reversed(to_screen)
+	--: is(to_screen, List(Number))
+	local function at(i)
+		--: is(i, Number)
+		return to_screen[i] or 0
+	end
+	--: is_function(at, { Number }, { Number })
+	return { at(1), -at(2), at(3), at(4), at(5), -at(6), at(7), at(8), at(9), -at(10), at(11), at(12), at(13), -at(14), at(15), at(16) }
+end
+--: is_function(for_reversed, { List(Number) }, { List(Number) })
+
 return function(o)
 	--: is(o, Options)
 	local browser = o.browser
+	local function drop_frame(now)
+		--: is(now, Card)
+		local frame = now.frame
+		now.frame = nil
+		if not frame then return end
+		now.gl.deleteFramebuffer(frame.buffer)
+		now.gl.deleteRenderbuffer(frame.color)
+		now.gl.deleteRenderbuffer(frame.depth)
+	end
+	--: is_function(drop_frame, { Card }, {})
+	-- The frame of this size that is drawn into, bound; nil if the browser makes none.
+	local function frame_of(now, w, h, smooth)
+		--: is(now, Card); is(w, Number); is(h, Number); is(smooth, Number)
+		local gl, frame = now.gl, now.frame
+		local samples = smooth > 1 and min(4, gl.getParameter(gl.MAX_SAMPLES)) or 0
+		if frame and frame.w == w and frame.h == h and frame.samples == samples then
+			gl.bindFramebuffer(gl.FRAMEBUFFER, frame.buffer)
+			return frame
+		end
+		drop_frame(now)
+		local buffer, color, depth = gl.createFramebuffer(), gl.createRenderbuffer(), gl.createRenderbuffer()
+		if not buffer or not color or not depth then return nil end
+		gl.bindRenderbuffer(gl.RENDERBUFFER, color)
+		gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, w, h)
+		gl.bindRenderbuffer(gl.RENDERBUFFER, depth)
+		gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, now.clip and gl.DEPTH_COMPONENT32F or gl.DEPTH_COMPONENT24, w, h)
+		gl.bindFramebuffer(gl.FRAMEBUFFER, buffer)
+		gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color)
+		gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth)
+		local made = { buffer = buffer, color = color, depth = depth, w = w, h = h, samples = samples } --: is(made, Frame)
+		now.frame = made
+		if gl.checkFramebufferStatus(gl.FRAMEBUFFER) ~= gl.FRAMEBUFFER_COMPLETE then
+			drop_frame(now)
+			return nil
+		end
+		return made
+	end
+	--: is_function(frame_of, { Card, Number, Number, Number }, { Optional(Frame) })
+	-- What was drawn into the frame, onto the canvas.
+	local function present(now, frame)
+		--: is(now, Card); is(frame, Frame)
+		local gl = now.gl
+		gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frame.buffer)
+		gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, nil)
+		gl.blitFramebuffer(0, 0, frame.w, frame.h, 0, 0, frame.w, frame.h, gl.COLOR_BUFFER_BIT, gl.NEAREST)
+	end
+	--: is_function(present, { Card, Frame }, {})
 	local function type_of(gl, kind)
 		--: is(gl, browsers.WebGL2RenderingContext); is(kind, String)
 		if kind == "int8" then return gl.BYTE elseif kind == "uint8" then return gl.UNSIGNED_BYTE elseif kind == "int16" then return gl.SHORT
@@ -198,7 +261,7 @@ return function(o)
 		gl.bufferData(gl.ARRAY_BUFFER, max(4, vertex_bytes), gl.STATIC_DRAW)
 		gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices)
 		gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, max(4, index_bytes), gl.STATIC_DRAW)
-		local card = { gl = gl, program = program, uniforms = uniforms, vertices = vertices, indices = indices, textures = {} } --: is(card, Card)
+		local card = { gl = gl, program = program, uniforms = uniforms, vertices = vertices, indices = indices, textures = {}, clip = gl.getExtension("EXT_clip_control"), frame = nil } --: is(card, Card)
 		return card, ""
 	end
 	--: is_function(begin, { browsers.WebGL2RenderingContext, Number, Number }, { Optional(Card), String })
@@ -421,12 +484,10 @@ return function(o)
 						for _ = 1, AT_ONCE do ask_more(round) end
 					end
 					--: is_function(load, { browsers.WebGL2RenderingContext }, {})
-					-- The context is made at the first picture, when it's known whether edges are to be smooth.
-					local function start(smooth)
-						--: is(smooth, Number)
+					local function start()
 						local on = canvas
 						if not on or card or trouble then return end
-						local gl = on.getContext("webgl2", { alpha = true, antialias = smooth > 1, depth = true, premultipliedAlpha = true })
+						local gl = on.getContext("webgl2", { alpha = true, antialias = false, depth = false, premultipliedAlpha = true })
 						if not gl then
 							trouble = "Can't show this model: this browser has no WebGL 2."
 							return
@@ -443,7 +504,7 @@ return function(o)
 						end)
 						load(gl)
 					end
-					--: is_function(start, { Number }, {})
+					--: is_function(start, {}, {})
 	
 					local function attribute(gl, at, run, parts)
 						--: is(gl, browsers.WebGL2RenderingContext); is(at, Number); is(run, Optional(model_views.Run)); is(parts, Number)
@@ -496,15 +557,19 @@ return function(o)
 	
 					local function draw(projection, w, h, done)
 						--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(done, Function({ Boolean, Optional(String) }, {}))
-						start(projection.smooth or 2)
+						start()
 						local now, on = card, canvas
 						if trouble then return done(false, trouble) end
 						if not now or not on or is_lost or is_closed then return done(false, nil) end
-						local gl, uniforms = now.gl, now.uniforms
+						local gl, uniforms, clip = now.gl, now.uniforms, now.clip
 						if on.width ~= w then on.width = w end
 						if on.height ~= h then on.height = h end
+						local frame = frame_of(now, w, h, projection.smooth or 2)
+						if not frame then return done(false, "Can't show this model: the browser's graphics gave nothing to draw into.") end
+						if clip then clip.clipControlEXT(clip.LOWER_LEFT_EXT, clip.ZERO_TO_ONE_EXT) end
 						gl.viewport(0, 0, w, h)
 						gl.clearColor(0, 0, 0, 0)
+						gl.clearDepth(clip and 0 or 1)
 						gl.depthMask(true)
 						gl.clear(gl.COLOR_BUFFER_BIT + gl.DEPTH_BUFFER_BIT)
 						local picture = still
@@ -523,14 +588,15 @@ return function(o)
 								for at = 1, 3 do gl.disableVertexAttribArray(at) end
 								gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
 							end
+							present(now, frame)
 							return done(true, nil)
 						end
 						gl.enable(gl.DEPTH_TEST)
-						gl.depthFunc(gl.LESS)
+						gl.depthFunc(clip and gl.GREATER or gl.LESS)
 						gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 						gl.useProgram(now.program)
 						local to_screen, eye = folds.folded(fold, projection.to_screen, projection.eye)
-						gl.uniformMatrix4fv(uniforms.to_screen, false, for_gl(to_screen, projection.eye, d.least, d.most))
+						gl.uniformMatrix4fv(uniforms.to_screen, false, clip and for_reversed(to_screen) or for_gl(to_screen, projection.eye, d.least, d.most))
 						gl.uniform3f(uniforms.eye, eye[1] or 0, eye[2] or 0, eye[3] or 0)
 						local light = projection.light or shading.LIGHT
 						gl.uniform3f(uniforms.light, light[1] or 0, light[2] or 0, light[3] or 0)
@@ -561,6 +627,7 @@ return function(o)
 								if indices then gl.drawElements(mode, part.count, type_of(gl, indices.kind), indices.at) else gl.drawArrays(mode, 0, part.count) end
 							end
 						end
+						present(now, frame)
 						done(true, nil)
 					end
 					--: is_function(draw, { cameras.Projection, Number, Number, Function({ Boolean, Optional(String) }, {}) }, {})
@@ -598,6 +665,7 @@ return function(o)
 						local now = card
 						card = nil
 						if not now then return end
+						drop_frame(now)
 						now.gl.deleteBuffer(now.vertices)
 						now.gl.deleteBuffer(now.indices)
 						for _, texture in pairs(now.textures) do now.gl.deleteTexture(texture) end

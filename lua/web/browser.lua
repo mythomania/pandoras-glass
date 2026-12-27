@@ -87,6 +87,11 @@
 --: WebGLShader = {}
 --: WebGLProgram = {}
 --: WebGLUniformLocation = {}
+--: WebGLFramebuffer = {}
+--: WebGLRenderbuffer = {}
+-- What getExtension gives. Each has only the fields of the extension that was asked for by name: EXT_clip_control (LOWER_LEFT_EXT, ZERO_TO_ONE_EXT, clipControlEXT(origin, depth))
+-- and WEBGL_lose_context (loseContext, restoreContext). Their interfaces have no name in a page, so one can't be told from the other there.
+--: WebGLExtension = { LOWER_LEFT_EXT = Number, ZERO_TO_ONE_EXT = Number, clipControlEXT = Function({ Number, Number }, {}), loseContext = Function({}, {}), restoreContext = Function({}, {}) }
 --: WebGL2RenderingContext = { ARRAY_BUFFER = Number, ELEMENT_ARRAY_BUFFER = Number, STATIC_DRAW = Number, BYTE = Number, UNSIGNED_BYTE = Number, SHORT = Number, UNSIGNED_SHORT = Number, UNSIGNED_INT = Number, FLOAT = Number,
 --:   TRIANGLES = Number, TRIANGLE_STRIP = Number, TRIANGLE_FAN = Number, DEPTH_TEST = Number, BLEND = Number, ONE = Number, ONE_MINUS_SRC_ALPHA = Number, LESS = Number, COLOR_BUFFER_BIT = Number, DEPTH_BUFFER_BIT = Number,
 --:   VERTEX_SHADER = Number, FRAGMENT_SHADER = Number, COMPILE_STATUS = Number, LINK_STATUS = Number, TEXTURE_2D = Number, TEXTURE0 = Number, RGBA = Number, RGBA8 = Number, SRGB8_ALPHA8 = Number,
@@ -108,7 +113,14 @@
 --:   blendFunc = Function({ Number, Number }, {}), depthFunc = Function({ Number }, {}), depthMask = Function({ Boolean }, {}),
 --:   createTexture = Function({}, { Optional(WebGLTexture) }), bindTexture = Function({ Number, Optional(WebGLTexture) }, {}), deleteTexture = Function({ Optional(WebGLTexture) }, {}), activeTexture = Function({ Number }, {}),
 --:   texImage2D = Function({ Number, Number, Number, Number, Number, ImageBitmap }, {}), texParameteri = Function({ Number, Number, Number }, {}), generateMipmap = Function({ Number }, {}),
---:   pixelStorei = Function({ Number, Number }, {}), getParameter = Function({ Number }, { Number }), isContextLost = Function({}, { Boolean }) }
+--:   pixelStorei = Function({ Number, Number }, {}), getParameter = Function({ Number }, { Number }), isContextLost = Function({}, { Boolean }),
+--:   FRAMEBUFFER = Number, READ_FRAMEBUFFER = Number, DRAW_FRAMEBUFFER = Number, RENDERBUFFER = Number, COLOR_ATTACHMENT0 = Number, DEPTH_ATTACHMENT = Number, DEPTH_COMPONENT24 = Number, DEPTH_COMPONENT32F = Number,
+--:   FRAMEBUFFER_COMPLETE = Number, MAX_SAMPLES = Number, GREATER = Number,
+--:   createFramebuffer = Function({}, { Optional(WebGLFramebuffer) }), bindFramebuffer = Function({ Number, Optional(WebGLFramebuffer) }, {}), deleteFramebuffer = Function({ Optional(WebGLFramebuffer) }, {}),
+--:   createRenderbuffer = Function({}, { Optional(WebGLRenderbuffer) }), bindRenderbuffer = Function({ Number, Optional(WebGLRenderbuffer) }, {}), deleteRenderbuffer = Function({ Optional(WebGLRenderbuffer) }, {}),
+--:   renderbufferStorageMultisample = Function({ Number, Number, Number, Number, Number }, {}), framebufferRenderbuffer = Function({ Number, Number, Number, Optional(WebGLRenderbuffer) }, {}),
+--:   checkFramebufferStatus = Function({ Number }, { Number }), blitFramebuffer = Function({ Number, Number, Number, Number, Number, Number, Number, Number, Number, Number }, {}), clearDepth = Function({ Number }, {}),
+--:   getExtension = Function({ String }, { Optional(WebGLExtension) }) }
 --: WebGLOptions = { alpha = Optional(Boolean), antialias = Optional(Boolean), depth = Optional(Boolean), premultipliedAlpha = Optional(Boolean) }
 --: CanvasEvents = { webglcontextlost = Function({ Function({ Event }, {}), Optional(Listening) }, {}), webglcontextrestored = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
 -- getContext("webgl2", options): nil where there is none.

@@ -306,10 +306,14 @@ the page is a thin client that is "not fucking vnc". So in a page the browser dr
 design. **Built:** `lua/model/sent.lua` (the two runs of bytes and the description), `lua/everything/drawing_models.lua` (the computer's answers, by the
 file), `lua/in_page/opening_models.lua` (the page's side, WebGL 2, Lua compiled for the page) and `lua/model/shading.lua` (the shading text that the
 card's `solid.frag` and the browser's shader share). Seen in headless Chrome and Firefox with made-up models: a textured scene with a translucent
-part, and a torus of a million triangles (24 MB in six pieces). **Not built yet:** the still picture with "Load anyway" for a model that is too heavy
-(the limits are only named in questions.md); a hidden window letting go of its context; depth turned around with `EXT_clip_control` (the page uses
-WebGL's usual depth between a near and a far distance around the scene, and doesn't draw the nearest thousandth of the far distance, so surfaces that
-lie very close together can fight again when zoomed far in); textures over the total are asked for smaller, with a fixed total of 64 MiB.
+part, and a torus of a million triangles (24 MB in six pieces). A model with more geometry than `max_web_page_geometry_mebibytes` isn't loaded by itself: the page shows the computer's picture of it, says so, and
+the menu has "Load anyway". The textures of one model stay under `max_web_page_texture_memory_mebibytes`; the largest are asked for smaller. The page asks
+the computer for both (`limits` of `everything.model_views`). A picture is drawn into a frame of the module's own (multisampled where
+`supersampling_per_axis` is above 1) and copied to the canvas. Where the browser has `EXT_clip_control`, the depth is the card's: 32-bit floats, turned
+around, no far end. Elsewhere it is WebGL's usual depth between a near and a far distance around the scene, and the nearest thousandth of the far
+distance isn't drawn. Seen with pairs of surfaces 1e-3 to 1e-7 of the scene's size apart, from the opening view: Firefox tells four of the five
+apart, as far as 32-bit floats go. Chrome's software renderer (SwiftShader) tells two apart, with either kind of depth and also in a bare canvas
+without this module, so that is its own interpolation; Chrome on a real card wasn't tried. **Not built yet:** a hidden window letting go of its context.
 What a browser can't take as stored is left out and said: a stride above 255, indices that aren't one after the other, and indices that could have the
 value that restarts a strip.
 
