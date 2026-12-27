@@ -424,6 +424,14 @@ The user went through docs/questions.md. Their words, by entry:
   surfaced there." and "where drive? why not surfaced there." On a verb sitting at the thing it concerns: "a verb is related to
   *whatever the user thinks about when they think about it*"
 
+- What the button questions were getting at. Told that a person's only contact with a program is its buttons: "no". "which part
+  of the ui does a user not understand" (none: the interface is the part made to be understood). On what they don't understand,
+  everything behind it: "a composition". On going down as far as needed to change the one thing they didn't like: "but the issue
+  is even if they understood, they *can't*". Asked whether the point is that a button, which everyone understands, should also be
+  something anyone can make and change, and the same for everything else on the screen and behind it: "yes"
+- Whether where a verb shows up is learned about each person and fixed by nobody in advance: "hm. possibly, not sure how but
+  that's a problem for later"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
