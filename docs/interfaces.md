@@ -181,10 +181,10 @@ Interface functions can't take callbacks other than `Told` and `Follower`; the g
 | `lua/web/reaching.lua` | resolves addresses on the computer |
 | `lua/web/calls.lua` | running and finished calls of one device |
 | `lua/web/server.lua` | HTTP and `ETag`; `reached` returns the objects that a device starts from |
-| `lua/web/telling.lua`, `page/web/told.js` | the WebSocket |
-| `page/web/asking.js` | calls from the page |
+| `lua/web/telling.lua`, `lua/in_page/told.lua` | the WebSocket |
+| `lua/in_page/asking.lua` | calls from the page |
 | `lua/web/kept.lua`, `page/web/kept.js` | `both`: the cached answer first, then the current one. In a window, only the current one |
-| `lua/picture/tiles.lua`, `page/web/pictures.js` | pictures as small files or tiles (media.md) |
+| `lua/picture/tiles.lua`, `lua/in_page/pictures.lua` | pictures as small files or tiles (media.md) |
 
 ### Addresses
 

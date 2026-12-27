@@ -68,7 +68,7 @@ In the page run the views, looks, selection, lists and menus. Data, files, histo
 
 ## The line
 
-The line connects the page to the program's data over a WebSocket. It was built for the song example and only carries records of functions. Its replacement for the real interfaces is `web.carried` and `page/web/asking.js`, described in interfaces.md, "From elsewhere". `lua/web/line.lua` and `page/line.js` are the two sides.
+The line connects the page to the program's data over a WebSocket. It was built for the song example and only carries records of functions. Its replacement for the real interfaces is `web.carried` and `lua/in_page/asking.lua`, described in interfaces.md, "From elsewhere". `lua/web/line.lua` and `page/line.js` are the two sides.
 
 In a window, the UI calls the data objects directly. In a page, it calls proxies of the same type, which `page/build … handed=FILE:TYPE` generates, together with the checked Lua module for the other side. The type determines the kind of each function:
 

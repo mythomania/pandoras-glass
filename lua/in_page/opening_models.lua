@@ -12,12 +12,12 @@
 -- A picture is drawn into a frame of the module's own and copied to the canvas, as the canvas's own depth has 24 bits and no choice.
 -- Depth: where the browser has EXT_clip_control, as on the computer's card (model.camera): 32-bit floats, 1 at the nearest toward 0 far away, with no far end.
 -- Elsewhere the usual one of WebGL, from a near and a far distance around the scene; the nearest thousandth of the far distance isn't drawn then.
+local asking = require("in_page.asking")
 local browsers = require("web.browser")
 local cameras = require("model.camera")
 local controls = require("ui.control")
 local files = require("files.file")
 local folds = require("model.fold")
-local in_page = require("in_page.parts")
 local model_views = require("everything.model_views")
 local model_way = require("everything.ways.model")
 local paints = require("draw.paint")
@@ -42,7 +42,7 @@ local HIDDEN_MS = 5000
 -- The nearest that is drawn, as a part of the farthest.
 local NEAREST = 1e-3
 
---: Options = { browser = browsers.Window, models = Function({ Function({ model_views.ModelViews }, {}) }, {}), buffers = in_page.Buffers, file_of = Function({ thing.Thing }, { files.File }),
+--: Options = { browser = browsers.Window, models = Function({ Function({ model_views.ModelViews }, {}) }, {}), buffers = asking.Buffers, file_of = Function({ thing.Thing }, { files.File }),
 --:     canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { shown.Shown }),
 --:     picture_at = Function({ String, Number, Number }, { paints.Image }) }
 -- What the program's uniforms are called there.

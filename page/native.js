@@ -84,13 +84,3 @@ export const native = {
 		field.touched();
 	},
 };
-
-/** @type {WeakMap<object, object>} */
-const larges = new WeakMap();
-/** A picture as in_page/tiles.lua takes it; the same one for the same. @param {any} of as web/pictures.js has it: in tiles, or a part of one that the browser has as a file */
-export function large_of(of) {
-	if (!of) return undefined;
-	let known = larges.get(of);
-	if (!known) larges.set(of, known = { width: of.width, height: of.height, part: of.part, changes: of.changes, tiles: of.address === undefined ? of : undefined, address: of.address });
-	return known;
-}
