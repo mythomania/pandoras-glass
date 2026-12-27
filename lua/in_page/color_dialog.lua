@@ -26,7 +26,9 @@ function M.new(browser)
 		input.value = shorter(now)
 		-- The browser opens its dialog beside this.
 		local at = from and from.getBoundingClientRect()
-		node.setAttribute("style", "position:fixed;opacity:0;pointer-events:none;left:" .. tostring(at and at.left or 0) .. "px;top:" .. tostring(at and at.top or 0) .. "px")
+		-- Each by itself, as the page's rules allow no style attribute.
+		for name, value in pairs({ position = "fixed", opacity = "0", left = tostring(at and at.left or 0) .. "px", top = tostring(at and at.top or 0) .. "px" }) do node.style.setProperty(name, value) end
+		node.style.setProperty("pointer-events", "none")
 		document.body.append(node)
 		last = node
 		local function over()
