@@ -24,7 +24,8 @@ return function(opts)
 		if not ours or not theirs then return nil, "cannot make sockets: " .. (reason and c.strerror(reason) or "") end
 		local own = ours
 		local arguments = { opts.root .. "/lua/locked/start.lua", opts.root, work.directory, work.module,
-			("%d"):format(c.getpid()), ("%d"):format(work.limits.memory), ("%d"):format(work.limits.file) }
+			("%d"):format(c.getpid()), ("%d"):format(work.limits.memory), ("%d"):format(work.limits.file), ("%d"):format(#work.readable) }
+		for _, path in ipairs(work.readable) do arguments[#arguments + 1] = path end
 		for _, library in ipairs(work.libraries) do arguments[#arguments + 1] = library end
 		-- The film is its descriptor 0, where FFmpeg looks for it (fd_open in libavformat/file.c).
 		local pid, why = program.start(arguments, work.film and opened.descriptor_of(work.film), theirs)

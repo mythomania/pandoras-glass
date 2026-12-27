@@ -38,7 +38,9 @@ return function(opts)
 		if not container then return nil, "it can't be shut in: " .. why_of(code) end
 		-- LuaJIT opens files by the names of Windows.
 		local root = opts.root:sub(2)
-		local words = { root .. "/lua/locked/start.lua", root, work.directory:gsub("^/(%a:)", "%1"), work.module, "0", ("%d"):format(work.limits.memory), ("%d"):format(work.limits.file) }
+		local words = { root .. "/lua/locked/start.lua", root, work.directory:gsub("^/(%a:)", "%1"), work.module, "0", ("%d"):format(work.limits.memory), ("%d"):format(work.limits.file), ("%d"):format(#work.readable) }
+		-- Nothing gives these files to the container, as that would change their access lists. What it can't read, such as a font that only the user installed, has no size there.
+		for _, path in ipairs(work.readable) do words[#words + 1] = path:gsub("^/(%a:)", "%1") end
 		for _, library in ipairs(work.libraries) do
 			local name, path = library:match("^([^=]*)=(.*)$")
 			if name and path then

@@ -293,7 +293,7 @@ return function(o)
 			if not text or #text > LONGEST then return give_up(nil) end
 			local film, titles = file_of(wanted, where, around)
 			if not film then return give_up("no room for the languages") end
-			local process, why = o.start({ directory = o.root .. "/lua/", module = "writing/tree_colors_work", libraries = { "colors" }, film = film, limits = LIMITS, start_ms = START_MS })
+			local process, why = o.start({ directory = o.root .. "/lua/", module = "writing/tree_colors_work", libraries = { "colors" }, film = film, readable = {}, limits = LIMITS, start_ms = START_MS })
 			if not process then
 				film:close()
 				return give_up(why or "")

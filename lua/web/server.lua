@@ -88,7 +88,7 @@ local KEPT = "private, no-cache"
 --: What = { name = String, port = Number, places = Optional(List(String)), origins = Function({ Number }, { List(String) }), content = Function({ String, String, First }, { Optional(Content) }), reached = Optional(Function({ String }, { Optional(reaching.Beginnings) })), only_reads = Optional(Function({ String }, { Boolean })), things = Function({ String }, { lines.Things }), stamp = String, records = Optional(lines.Records), is_going = Optional(Function({}, { Boolean })), devices = Optional(devices_of.Saved), keep = Optional(Function({ devices_of.Saved }, {})) }
 
 local SAFE = {
-	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self' blob:" },
+	{ "Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'self'" },
 	{ "X-Content-Type-Options", "nosniff" }, { "Referrer-Policy", "no-referrer" }, { "Cross-Origin-Resource-Policy", "same-origin" },
 	{ "Cross-Origin-Opener-Policy", "same-origin" },
 }
@@ -400,10 +400,13 @@ local function pour(self)
 	end
 end
 
+-- Browsers show it with a viewer of their own, whose scripts reach nothing of ours. No viewer begins in a sandbox.
+local PDF = "application/pdf"
+
 -- Whether a browser may be told that it's of this type. Of others, such as HTML and SVG, it could run scripts, which would have all that the page has.
 local function is_shown(kind)
 	--: is(kind, String)
-	return kind:find("^video/[%w.+-]+$") ~= nil or kind:find("^audio/[%w.+-]+$") ~= nil or kind:find("^image/[%w.+-]+$") ~= nil and not kind:find("svg", 1, true) and not kind:find("xml", 1, true)
+	return kind == PDF or kind:find("^video/[%w.+-]+$") ~= nil or kind:find("^audio/[%w.+-]+$") ~= nil or kind:find("^image/[%w.+-]+$") ~= nil and not kind:find("svg", 1, true) and not kind:find("xml", 1, true)
 end
 --: is_function(is_shown, { String }, { Boolean })
 
@@ -412,7 +415,7 @@ local function give_content(self, request, stream)
 	--: is(self, Visitor); is(request, http.Request); is(stream, reaching.Stream)
 	local query, size, tag = "&" .. request.query, stream.size_bytes, stream.tag and '"' .. stream.tag .. '"'
 	local kind, name = percent.decoded(query:match("&type=([^&]*)") or ""):lower(), percent.decoded(query:match("&save=([^&]*)") or "")
-	local headers = { { "Cache-Control", KEPT }, { "Content-Type", is_shown(kind) and kind or "application/octet-stream" }, { "Content-Security-Policy", "default-src 'none'; sandbox" } } --: is(headers, List(Header))
+	local headers = { { "Cache-Control", KEPT }, { "Content-Type", is_shown(kind) and kind or "application/octet-stream" }, { "Content-Security-Policy", "default-src 'none'; " .. (kind == PDF and "frame-ancestors 'self'" or "sandbox") } } --: is(headers, List(Header))
 	for _, header in ipairs(SAFE_DATA) do headers[#headers + 1] = header end
 	if name ~= "" or not is_shown(kind) then
 		-- RFC 6266, section 4.3

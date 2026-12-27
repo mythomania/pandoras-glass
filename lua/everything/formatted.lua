@@ -5,8 +5,8 @@ local texts = require("unicode.texts")
 
 local M = {}
 
-local ENDINGS = { md = "markdown", markdown = "markdown", mdown = "markdown", mkd = "markdown", mkdn = "markdown", html = "html", htm = "html", xhtml = "html", org = "org", docx = "docx", docm = "docx", epub = "epub" } --: is(ENDINGS, Map(String, String))
-M.PACKED = { docx = true, epub = true } --: is(M.PACKED, Set(String))
+local ENDINGS = { md = "markdown", markdown = "markdown", mdown = "markdown", mkd = "markdown", mkdn = "markdown", html = "html", htm = "html", xhtml = "html", org = "org", docx = "docx", docm = "docx", epub = "epub", odt = "odt", ott = "odt" } --: is(ENDINGS, Map(String, String))
+M.PACKED = { docx = true, epub = true, odt = true } --: is(M.PACKED, Set(String))
 
 function M.of(name)
 	--: is(name, String)

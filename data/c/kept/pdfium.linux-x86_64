@@ -1,8 +1,8 @@
 Made by tools/claims/keep.lua. docs/c.md, "What is kept between starts"
 version pdfium 8230
-entry pdfium pdfium 8230 linux-x86_64 fpdfview.h fpdf_text.h fpdf_doc.h ; data/c/pdfium/ data/c/LIBC/ ; data/c/claims/pdfium/looked-up.claims ; HDC=void * __WINDOWS__=1 ;
+entry pdfium pdfium 8230 linux-x86_64 fpdfview.h fpdf_text.h fpdf_doc.h fpdf_sysfontinfo.h ; data/c/pdfium/ data/c/LIBC/ ; data/c/claims/pdfium/looked-up.claims ; HDC=void * __WINDOWS__=1 ;
 file 896fe4b59f6d0654
-input 337833adda8c77e8 data/c/claims/pdfium/looked-up.claims
+input dd3cc5f71c8ef2e3 data/c/claims/pdfium/looked-up.claims
 input f0dab6ae717396b4 data/c/libc/stddef.h
 input d620fd436ccfcd1b data/c/libc/stdint.h
 input bb783c1e7bcb2dcf data/c/libc/x86_64/bits/alltypes.h
@@ -12,6 +12,7 @@ input - data/c/libc/x86_64/stdint.h
 input - data/c/pdfium/bits/alltypes.h
 input - data/c/pdfium/bits/stdint.h
 input 2604fad99ea3e8a7 data/c/pdfium/fpdf_doc.h
+input 71b48ce673bb63d1 data/c/pdfium/fpdf_sysfontinfo.h
 input c0680503a8101b0e data/c/pdfium/fpdf_text.h
 input f10bfc02fa49ad4c data/c/pdfium/fpdfview.h
 input - data/c/pdfium/stddef.h
@@ -20,9 +21,9 @@ input 5178ae94d953665a lua/bind/cells.lua
 input b4d1db01a8e158aa lua/bind/checks.lua
 input 0f60301b575fa9bc lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
-input e749d4475cdfd915 lua/bind/core.lua
+input ba94c6ecb19ff040 lua/bind/core.lua
 input 7b203e1f35790653 lua/bind/declarations.lua
-input d2697e8d1b81b4e1 lua/bind/derive.lua
+input 1f4476b2568e2441 lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
 input 45c308858b4c1198 lua/bind/expressions.lua
 input faf66ffabb3d71a4 lua/bind/fields.lua
@@ -39,7 +40,7 @@ input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
-input c019672cbc4d5a2c lua/bind/wrappers.lua
+input d900cb3e06323521 lua/bind/wrappers.lua
 input f76d9c8c4bca4bb7 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
@@ -83,6 +84,8 @@ needs FPDF_LoadCustomDocument	declare start_FPDF_InitLibrary;declare type_FPDF_F
 needs FPDF_LoadPage	declare start_FPDF_InitLibrary;declare release_FPDF_ClosePage;declare FPDF_LoadPage;kind FPDF_DOCUMENT;kind FPDF_PAGE;release FPDF_ClosePage;start FPDF_InitLibrary;
 needs FPDF_PageToDevice	declare start_FPDF_InitLibrary;declare FPDF_PageToDevice;kind FPDF_PAGE;start FPDF_InitLibrary;
 needs FPDF_RenderPageBitmapWithMatrix	declare start_FPDF_InitLibrary;declare type_FS_MATRIX;declare type_FS_RECTF;declare FPDF_RenderPageBitmapWithMatrix;layout FS_MATRIX;layout FS_RECTF;kind FPDF_BITMAP;kind FPDF_PAGE;start FPDF_InitLibrary;
+needs FPDF_SYSFONTINFO	declare type_FPDF_SYSFONTINFO;declare callback_FPDF_SYSFONTINFO_MapFont_MapFont;declare callback_FPDF_SYSFONTINFO_GetFontData_GetFontData;declare callback_FPDF_SYSFONTINFO_DeleteFont_DeleteFont;layout FPDF_SYSFONTINFO;
+needs FPDF_SetSystemFontInfo	declare start_FPDF_InitLibrary;declare type_FPDF_SYSFONTINFO;declare callback_FPDF_SYSFONTINFO_MapFont_MapFont;declare callback_FPDF_SYSFONTINFO_GetFontData_GetFontData;declare callback_FPDF_SYSFONTINFO_DeleteFont_DeleteFont;declare FPDF_SetSystemFontInfo;layout FPDF_SYSFONTINFO;start FPDF_InitLibrary;
 needs FS_MATRIX	declare type_FS_MATRIX;layout FS_MATRIX;
 needs FS_RECTF	declare type_FS_RECTF;layout FS_RECTF;
 needs FS_SIZEF	declare type_FS_SIZEF;layout FS_SIZEF;
@@ -132,6 +135,7 @@ call FPDF_LoadCustomDocument	23998 1136
 call FPDF_LoadPage	25135 767
 call FPDF_PageToDevice	25903 1346
 call FPDF_RenderPageBitmapWithMatrix	27250 1761
+call FPDF_SetSystemFontInfo	29012 817
 declare FPDFAction_GetType	uint64_t @FPDFAction_GetType(void *) __asm__("FPDFAction_GetType");
 declare FPDFAction_GetURIPath	uint64_t @FPDFAction_GetURIPath(void *, void *, void *, uint64_t) __asm__("FPDFAction_GetURIPath");
 declare FPDFBitmap_Create	void * @FPDFBitmap_Create(int32_t, int32_t, int32_t) __asm__("FPDFBitmap_Create");
@@ -171,15 +175,20 @@ declare FPDF_LoadCustomDocument	void * @FPDF_LoadCustomDocument(void *, const ch
 declare FPDF_LoadPage	void * @FPDF_LoadPage(void *, int32_t) __asm__("FPDF_LoadPage");
 declare FPDF_PageToDevice	int32_t @FPDF_PageToDevice(void *, int32_t, int32_t, int32_t, int32_t, int32_t, double, double, void *, void *) __asm__("FPDF_PageToDevice");
 declare FPDF_RenderPageBitmapWithMatrix	void @FPDF_RenderPageBitmapWithMatrix(void *, void *, void *, void *, int32_t) __asm__("FPDF_RenderPageBitmapWithMatrix");
+declare FPDF_SetSystemFontInfo	void @FPDF_SetSystemFontInfo(void *) __asm__("FPDF_SetSystemFontInfo");
 declare ask_FPDFBitmap_GetHeight	int32_t @ask_FPDFBitmap_GetHeight(void *) __asm__("FPDFBitmap_GetHeight");
 declare ask_FPDFBitmap_GetStride	int32_t @ask_FPDFBitmap_GetStride(void *) __asm__("FPDFBitmap_GetStride");
 declare callback_FPDF_FILEACCESS_m_GetBlock_m_GetBlock	typedef int32_t (*@callback_FPDF_FILEACCESS_m_GetBlock_m_GetBlock)(void *, uint64_t, void *, uint64_t);
+declare callback_FPDF_SYSFONTINFO_DeleteFont_DeleteFont	typedef void (*@callback_FPDF_SYSFONTINFO_DeleteFont_DeleteFont)(void *, void *);
+declare callback_FPDF_SYSFONTINFO_GetFontData_GetFontData	typedef uint64_t (*@callback_FPDF_SYSFONTINFO_GetFontData_GetFontData)(void *, void *, uint32_t, void *, uint64_t);
+declare callback_FPDF_SYSFONTINFO_MapFont_MapFont	typedef void * (*@callback_FPDF_SYSFONTINFO_MapFont_MapFont)(void *, int32_t, int32_t, int32_t, int32_t, const char *, void *);
 declare release_FPDFBitmap_Destroy	void @release_FPDFBitmap_Destroy(void *) __asm__("FPDFBitmap_Destroy");
 declare release_FPDFText_ClosePage	void @release_FPDFText_ClosePage(void *) __asm__("FPDFText_ClosePage");
 declare release_FPDF_CloseDocument	void @release_FPDF_CloseDocument(void *) __asm__("FPDF_CloseDocument");
 declare release_FPDF_ClosePage	void @release_FPDF_ClosePage(void *) __asm__("FPDF_ClosePage");
 declare start_FPDF_InitLibrary	void @start_FPDF_InitLibrary(void) __asm__("FPDF_InitLibrary");
 declare type_FPDF_FILEACCESS	typedef struct { uint64_t m_FileLen; void * m_GetBlock; void * m_Param; } @type_FPDF_FILEACCESS;
+declare type_FPDF_SYSFONTINFO	typedef struct { int32_t version; void * Release; void * EnumFonts; void * MapFont; void * GetFont; void * GetFontData; void * GetFaceName; void * GetFontCharset; void * DeleteFont; } @type_FPDF_SYSFONTINFO;
 declare type_FS_MATRIX	typedef struct { float a; float b; float c; float d; float e; float f; } @type_FS_MATRIX;
 declare type_FS_RECTF	typedef struct { float left; float top; float right; float bottom; } @type_FS_RECTF;
 declare type_FS_SIZEF	typedef struct { float width; float height; } @type_FS_SIZEF;
@@ -191,16 +200,17 @@ kind FPDF_DOCUMENT	address
 kind FPDF_LINK	address
 kind FPDF_PAGE	address
 kind FPDF_TEXTPAGE	address
-layout FPDF_FILEACCESS	29012 1990
-layout FS_MATRIX	31003 2404
-layout FS_RECTF	33408 1779
-layout FS_SIZEF	35188 1043
+layout FPDF_FILEACCESS	29830 1990
+layout FPDF_SYSFONTINFO	31821 5936
+layout FS_MATRIX	37758 2404
+layout FS_RECTF	40163 1779
+layout FS_SIZEF	41943 1043
 release FPDFBitmap_Destroy	release_FPDFBitmap_Destroy
 release FPDFText_ClosePage	release_FPDFText_ClosePage
 release FPDF_CloseDocument	release_FPDF_CloseDocument
 release FPDF_ClosePage	release_FPDF_ClosePage
 start FPDF_InitLibrary	start_FPDF_InitLibrary
-values 36232
+values 42987
 
 -- FPDFAction_GetType
 local core, library = ...
@@ -972,6 +982,25 @@ return function(bitmap, page, matrix, clipping, flags)
 	core.raise()
 end
 
+-- FPDF_SetSystemFontInfo
+local core, library = ...
+local C = library.find("FPDF_SetSystemFontInfo")
+local font_info_reads = {  }
+
+return function(font_info)
+	core.sweep()
+	core.memory("FPDF_SetSystemFontInfo, font_info", library.layouts.FPDF_SYSFONTINFO, font_info, 1)
+	core.writable(font_info)
+	core.keepable("FPDF_SetSystemFontInfo, font_info", font_info.store, false)
+	core.separate("FPDF_SetSystemFontInfo", { font_info or false, false, font_info_reads })
+	local font_info_lent = core.lend("FPDF_SetSystemFontInfo, font_info", font_info, true, font_info_reads, library)
+	local call = C
+	if library.callback_count > 0 or library.through_count > 0 then call = core.calling(library, C, core.list(font_info)) end
+	call(font_info.p)
+	core.keep_lent_forever(library, font_info_lent, font_info.store)
+	core.raise()
+end
+
 -- FPDF_FILEACCESS, 24 bytes
 local core, library = ...
 local class = {}
@@ -1028,6 +1057,161 @@ return {
 	name = "FPDF_FILEACCESS", type = library.type("@type_FPDF_FILEACCESS"), size = 24, smallest = 17, class = class,
 	offsets = { m_FileLen = 0, m_GetBlock = 8, m_Param = 16 },
 	links = { links.m_GetBlock, links.m_Param },
+}
+
+-- FPDF_SYSFONTINFO, 72 bytes
+local core, library = ...
+local class = {}
+local read_version_values = { [1] = true, [2] = true }
+local link_Release = {
+	name = "Release", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].Release end,
+	write = function(p, i, value, size)
+		p[i].Release = value
+	end,
+}
+local link_EnumFonts = {
+	name = "EnumFonts", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].EnumFonts end,
+	write = function(p, i, value, size)
+		p[i].EnumFonts = value
+	end,
+}
+local function call_MapFont(func_, shown, pThis, weight, bItalic, charset, pitch_family, face, bExact)
+	local answer = func_(core.handed_back(pThis), weight, bItalic, charset, pitch_family, core.string_at(face), core.handed_back(bExact))
+	core.whole("FPDF_SYSFONTINFO.MapFont, the answer", answer, 0, 9007199254740991)
+	return core.handed(answer)
+end
+local link_MapFont = {
+	name = "MapFont", how = "callback", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	type = "@callback_FPDF_SYSFONTINFO_MapFont_MapFont", convert = call_MapFont, answer = nil, has_threads = false, starts = false, is_through = false,
+	read = function(p, i) return p[i].MapFont end,
+	write = function(p, i, value, size)
+		p[i].MapFont = value
+	end,
+}
+local link_GetFont = {
+	name = "GetFont", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].GetFont end,
+	write = function(p, i, value, size)
+		p[i].GetFont = value
+	end,
+}
+local function call_GetFontData(func_, shown, pThis, hFont, table, buffer, p5)
+	local buffer_room = buffer ~= nil and core.room(library.layouts.Bytes, tonumber(p5)) or nil
+	local answer = func_(core.handed_back(pThis), core.handed_back(hFont), table, buffer_room)
+	if buffer_room then core.fill(buffer, buffer_room) end
+	core.whole("FPDF_SYSFONTINFO.GetFontData, the answer", answer, 0, 9007199254740991)
+	return answer
+end
+local link_GetFontData = {
+	name = "GetFontData", how = "callback", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	type = "@callback_FPDF_SYSFONTINFO_GetFontData_GetFontData", convert = call_GetFontData, answer = 0, has_threads = false, starts = false, is_through = false,
+	read = function(p, i) return p[i].GetFontData end,
+	write = function(p, i, value, size)
+		p[i].GetFontData = value
+	end,
+}
+local link_GetFaceName = {
+	name = "GetFaceName", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].GetFaceName end,
+	write = function(p, i, value, size)
+		p[i].GetFaceName = value
+	end,
+}
+local link_GetFontCharset = {
+	name = "GetFontCharset", how = "null", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	read = function(p, i) return p[i].GetFontCharset end,
+	write = function(p, i, value, size)
+		p[i].GetFontCharset = value
+	end,
+}
+local function call_DeleteFont(func_, shown, pThis, hFont)
+	func_(core.handed_back(pThis), core.handed_back(hFont))
+end
+local link_DeleteFont = {
+	name = "DeleteFont", how = "callback", nullable = true, memory = "", kind = "",
+	per = 1, length_of = "",
+	scale = 1, least = 0, most = 0, reads = false,
+	type = "@callback_FPDF_SYSFONTINFO_DeleteFont_DeleteFont", convert = call_DeleteFont, answer = nil, has_threads = false, starts = false, is_through = false,
+	read = function(p, i) return p[i].DeleteFont end,
+	write = function(p, i, value, size)
+		p[i].DeleteFont = value
+	end,
+}
+local links = { Release = link_Release, EnumFonts = link_EnumFonts, MapFont = link_MapFont, GetFont = link_GetFont, GetFontData = link_GetFontData, GetFaceName = link_GetFaceName, GetFontCharset = link_GetFontCharset, DeleteFont = link_DeleteFont }
+
+local version_values = { [1] = true, [2] = true }
+function class:get_version(i)
+	core.index(self, i)
+	return tonumber(self.p[i].version)
+end
+function class:set_version(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.choice("set_version", value, version_values)
+	self.p[i].version = value
+end
+
+function class:get_MapFont(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.MapFont)
+end
+function class:set_MapFont(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_MapFont", self, i, links.MapFont, value, library)
+end
+
+function class:get_GetFontData(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.GetFontData)
+end
+function class:set_GetFontData(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_GetFontData", self, i, links.GetFontData, value, library)
+end
+
+function class:get_DeleteFont(i)
+	core.index(self, i)
+	return core.get_link(self, i, links.DeleteFont)
+end
+function class:set_DeleteFont(i, value)
+	core.index(self, i)
+	core.writable(self)
+	core.put_link("set_DeleteFont", self, i, links.DeleteFont, value, library)
+end
+
+return {
+	name = "FPDF_SYSFONTINFO", type = library.type("@type_FPDF_SYSFONTINFO"), size = 72, smallest = 65, class = class,
+	offsets = { version = 0, Release = 8, EnumFonts = 16, MapFont = 24, GetFont = 32, GetFontData = 40, GetFaceName = 48, GetFontCharset = 56, DeleteFont = 64 },
+	links = { links.Release, links.EnumFonts, links.MapFont, links.GetFont, links.GetFontData, links.GetFaceName, links.GetFontCharset, links.DeleteFont },
+	start = function(p, count)
+		for i = 0, count - 1 do
+			p[i].version = 1
+		end
+	end,
+	check = function(label, memory)
+		local p = memory.p
+		for i = 0, memory.length - 1 do
+			core.choice(label .. ".version", tonumber(p[i].version), read_version_values)
+		end
+	end,
 }
 
 -- FS_MATRIX, 24 bytes
@@ -1265,6 +1449,25 @@ constant FPDF_TEXTRENDERMODE_LAST	7
 constant FPDF_TEXTRENDERMODE_STROKE	1
 constant FPDF_TEXTRENDERMODE_STROKE_CLIP	5
 constant FPDF_TEXTRENDERMODE_UNKNOWN	-1
+constant FXFONT_ANSI_CHARSET	0
+constant FXFONT_ARABIC_CHARSET	178
+constant FXFONT_CHINESEBIG5_CHARSET	136
+constant FXFONT_CYRILLIC_CHARSET	204
+constant FXFONT_DEFAULT_CHARSET	1
+constant FXFONT_EASTERNEUROPEAN_CHARSET	238
+constant FXFONT_FF_FIXEDPITCH	1
+constant FXFONT_FF_ROMAN	16
+constant FXFONT_FF_SCRIPT	64
+constant FXFONT_FW_BOLD	700
+constant FXFONT_FW_NORMAL	400
+constant FXFONT_GB2312_CHARSET	134
+constant FXFONT_GREEK_CHARSET	161
+constant FXFONT_HANGEUL_CHARSET	129
+constant FXFONT_HEBREW_CHARSET	177
+constant FXFONT_SHIFTJIS_CHARSET	128
+constant FXFONT_SYMBOL_CHARSET	2
+constant FXFONT_THAI_CHARSET	222
+constant FXFONT_VIETNAMESE_CHARSET	163
 constant INT16_MAX	32767
 constant INT16_MIN	-32768
 constant INT32_MAX	2147483647

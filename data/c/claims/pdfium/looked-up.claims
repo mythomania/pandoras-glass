@@ -90,6 +90,87 @@
 --: takes_any(FS_SIZEF.height)
 --:   documented("pdfium 8230", "public/fpdfview.h:165")
 --    Rectangle size. Coordinate system agnostic.
+-- PDFium keeps the interface for the system's fonts, and the functions in it, until another one takes its place, which nothing here can wait for.
+--: is_one_of(FPDF_SYSFONTINFO.version, 1, 2)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:49")
+--    Version number of the interface. Currently must be 1 or 2.
+--: may_be_null(FPDF_SYSFONTINFO.Release)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:76")
+--    if (info_->Release) {
+--: may_be_null(FPDF_SYSFONTINFO.EnumFonts)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:82")
+--    if (info_->EnumFonts) {
+--: may_be_null(FPDF_SYSFONTINFO.GetFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:104")
+--    if (!info_->GetFont) {
+--: may_be_null(FPDF_SYSFONTINFO.GetFaceName)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:121")
+--    if (!info_->GetFaceName) {
+--: may_be_null(FPDF_SYSFONTINFO.GetFontCharset)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:137")
+--    if (!info_->GetFontCharset) {
+--: may_be_null(FPDF_SYSFONTINFO.MapFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:93")
+--    if (!info_->MapFont) {
+--: may_be_null(FPDF_SYSFONTINFO.GetFontData)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:113")
+--    if (!info_->GetFontData) {
+--: may_be_null(FPDF_SYSFONTINFO.DeleteFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:146")
+--    if (info_->DeleteFont) {
+--: is_called_forever(FPDF_SYSFONTINFO.MapFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:176")
+--: is_called_forever(FPDF_SYSFONTINFO.GetFontData)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:176")
+--: is_called_forever(FPDF_SYSFONTINFO.DeleteFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:176")
+--    std::make_unique<CFX_ExternalFontInfo>(font_infoExt));
+--: is_only_handed_back(FPDF_SYSFONTINFO.MapFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--: is_only_handed_back(FPDF_SYSFONTINFO.MapFont.pThis)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--: is_only_handed_back(FPDF_SYSFONTINFO.GetFontData.pThis)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--: is_only_handed_back(FPDF_SYSFONTINFO.GetFontData.hFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--: is_only_handed_back(FPDF_SYSFONTINFO.DeleteFont.pThis)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--: is_only_handed_back(FPDF_SYSFONTINFO.DeleteFont.hFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:72")
+--    class CFX_ExternalFontInfo final : public SystemFontInfoIface {
+--: takes_any_answer(FPDF_SYSFONTINFO.MapFont)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:111")
+--: is_answer_after_error(FPDF_SYSFONTINFO.MapFont, 0)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:111")
+--    An opaque pointer for font handle, or NULL if system mapping is
+--: is_only_handed_back(FPDF_SYSFONTINFO.MapFont.bExact)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:109")
+--    bExact      -   Obsolete: this parameter is now ignored.
+--: is_string(FPDF_SYSFONTINFO.MapFont.face)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:100")
+--: never_null(FPDF_SYSFONTINFO.MapFont.face)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:100")
+--: is_valid_during(FPDF_SYSFONTINFO.MapFont.face, FPDF_SYSFONTINFO.MapFont)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:100")
+--    face.c_str(), &iExact);
+--: takes_any_answer(FPDF_SYSFONTINFO.GetFontData)
+--:   seen_in_code("pdfium 8230", "core/fxge/cfx_fontmapper.cpp:831")
+--: is_answer_after_error(FPDF_SYSFONTINFO.GetFontData, 0)
+--:   seen_in_code("pdfium 8230", "core/fxge/cfx_fontmapper.cpp:831")
+--    if (size != data_size) {
+--: may_be_null(FPDF_SYSFONTINFO.GetFontData.buffer)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:154")
+--: only_writes(FPDF_SYSFONTINFO.GetFontData.buffer)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:154")
+--: takes_any(FPDF_SYSFONTINFO.GetFontData.buffer)
+--:   documented("pdfium 8230", "public/fpdf_sysfontinfo.h:154")
+--    buffer      -   The buffer receiving the font data. Can be NULL if
+--: is_length_of(FPDF_SYSFONTINFO.GetFontData.buf_size, FPDF_SYSFONTINFO.GetFontData.buffer)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:117")
+--: is_valid_during(FPDF_SYSFONTINFO.GetFontData.buffer, FPDF_SYSFONTINFO.GetFontData)
+--:   seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:117")
+--    fxcrt::CollectionSize<unsigned long>(buffer));
+
 
 --: function c.FPDF_LoadCustomDocument(pFileAccess, password)
 --:   is_one(pFileAccess)
@@ -719,4 +800,16 @@
 --:   never_fails()
 --:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_text.cpp:432")
 --      return pdfium::checked_cast<int>(copy_span.size());
+--: end
+
+--: function c.FPDF_SetSystemFontInfo(font_info)
+--:   is_one(font_info)
+--:     documented("pdfium 8230", "public/fpdf_sysfontinfo.h:278")
+--      font_info       -   Pointer to a FPDF_SYSFONTINFO structure
+--:   only_reads(font_info)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:152")
+--      UnownedPtr<FPDF_SYSFONTINFO> const info_;
+--:   is_kept_forever(font_info)
+--:     seen_in_code("pdfium 8230", "fpdfsdk/fpdf_sysfontinfo.cpp:176")
+--      std::make_unique<CFX_ExternalFontInfo>(font_infoExt));
 --: end

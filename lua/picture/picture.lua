@@ -223,7 +223,7 @@ local function begin(self)
 	local function start_with(library)
 		--: is(library, String)
 		self.library, self.is_small = library, library == small
-		local work = { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { library }, film = its_file,
+		local work = { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { library }, film = its_file, readable = {},
 			limits = LIMITS, start_ms = START_MS }
 		--: is(work, processes.Work)
 		local new, trouble = pool.opts.start(work)
