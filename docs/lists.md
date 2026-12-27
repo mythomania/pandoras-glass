@@ -79,6 +79,17 @@ To check when building: whether `tools/carried` generates for a type function li
 - **Carrying a row** to a follower (JSON and its hash) costs about 0.3 ms, far more than reading it. So rows are listed and told in parts of 32 (about 14 ms each), and the first two times, when every row is new or gets its first rates, take 0.3 s per 1,000 processes in all.
 - **Not built of what is below:** the search source (`in:processes`), the order standing still while a button is down or a menu is open, a view that keeps its place when scrolled down in a list that re-sorts (it follows rows that didn't move, as a folder does), tiles and squares for programs, `parent_key` shown as a tree, a page in the background that stops following.
 
+## As built: columns whose values are inside the files
+
+A film's length, a picture's dimensions and a film's frame rate are parts of folders like size and date, with one more field in their data (`of`, the kinds of file that have it; `lua/everything/arranging.lua`).
+
+- **One reader.** They are read by the `files.finding.ReadProperties` that the index and the search have (picture metadata, and `film.facts` around it), so a value is the same property everywhere. Pictures give `width_px` and `height_px` since this; that reader's version changed, so indexes read their pictures again once.
+- **`lua/files/read_values.lua`** reads them: 4 files at a time, what somebody looks at before the rest, and keeps what was read by folder, name, the listing's mark of the file and the reader's version, also that a file has nothing or can't be read. In memory, for up to 100,000 files; after a restart they are read again.
+- **Shown only,** a part is read for the rows and tiles that are drawn. A row is drawn again when its value has come, at most every 100 ms.
+- **Sorted by it,** unknown values are last, in both directions, and the whole folder is read in the background while the view stays at its beginning. A folder with more such files than `most_files_read_to_sort` (5,000) is only read when asked ("Read all"); until then what is known is sorted. "Stop reading" ends it.
+- **Offered** in the choosers where the folder has files of those kinds.
+- **Not built:** filter groups on such values; keeping them across restarts; taking them from a folder's index instead of reading; folders that aren't on the disk and folders in a page, where nothing is read.
+
 ## Live updates and their cost
 
 n: rows in the list. k: rows that changed in a tick. v: rows on the screen. c: conditions of the filter.

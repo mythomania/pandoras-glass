@@ -86,7 +86,7 @@ function BackdropEffects.read(at)
 end
 
 local orders, parts = {}, {} --: is(orders, List(String)); is(parts, List(String))
-for i, id in ipairs(arranging.orders(arranging.FOLDER)) do orders[i] = id end
+for i, id in ipairs(arranging.orders(arranging.FOLDER, nil)) do orders[i] = id end
 for i, one in ipairs(arranging.parts) do parts[i] = one.id end
 local ORDERS, PARTS = choice(orders), list(choice(parts)) --: is(PARTS, declared.Kind(List(String)))
 
@@ -481,6 +481,7 @@ function Settings.read(at)
 		color_notation = setting(at, "color_notation", choice(NOTATIONS), notations.by_id(nil).id, "Notation of picked colors: " .. table.concat(SHOWN, ", ") .. "."),
 		model_limits = ModelLimits.read(section(at, "model_limits", "Limits for 3D models.")),
 		live_list_interval_seconds = setting(at, "live_list_interval_seconds", number(0.5, 60), 2, "How often a list that measures, such as the running programs, looks again while it's open, in seconds."),
+		most_files_read_to_sort = setting(at, "most_files_read_to_sort", whole(0, 10000000), 5000, "Sorting a folder by something that is inside its files, such as length, reads them. More files than this are only read when asked: “Read all”."),
 		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest image that is previewed in a folder while it's dragged from another app. 0: never."),
 		edited_jpeg_quality = optional(at, "edited_jpeg_quality", whole(1, 100), "Quality of an edited JPEG that has to be re-encoded, such as after cropping its left or top edge. 100: best, largest.", { unset = "as the file" }),
 		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type.")),

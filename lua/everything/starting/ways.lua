@@ -35,6 +35,17 @@ return function(o)
 		return out
 	end
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
+	local properties = require("film.facts").found_by(metadata.properties)
+	-- What the columns of folders say of what is inside files: of folders on the disk, a few files at a time.
+	local read_values = require("files.read_values")
+	local values = read_values.named(read_values.new({ reader = properties, at_once = 4, most_kept = 100000 }), function(at, name, give)
+		local path = on_disk.path_of(at)
+		if not path then return give(nil) end
+		disk.at(path).find_one(name, function(found)
+			local entry = found.is == "done" and found.value or nil
+			give(entry and entry.is == "file" and entry.file or nil)
+		end)
+	end)
 	-- What a film's container says (film.facts), of a file of the disk.
 	local function film_facts(at, told)
 		local path = on_disk.path_of(at)
@@ -65,7 +76,7 @@ return function(o)
 	local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, view_of, data_schemas, font_families)
 	local text_way = require("everything.ways.text")(coloring, nil, require("everything.text_place"))
 	local ways = {
-		require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
+		require("everything.ways.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 			local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 			return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 		end }),
@@ -104,5 +115,5 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	return { list = ways, metadata = { read = metadata.read, properties = require("film.facts").found_by(metadata.properties) }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end

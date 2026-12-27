@@ -79,12 +79,20 @@ M.people = {
 	show_size = { label = "Show or hide size", words = "column file size bytes", is_here = true },
 	show_date = { label = "Show or hide date modified", words = "column time changed", is_here = true },
 	show_type = { label = "Show or hide type", words = "column kind", is_here = true },
+	show_length = { label = "Show or hide length", words = "column duration time video audio", is_here = true },
+	show_dimensions = { label = "Show or hide dimensions", words = "column width height resolution pixels image video", is_here = true },
+	show_frame_rate = { label = "Show or hide frame rate", words = "column fps video", is_here = true },
 	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
 	filter_rows = { label = "Filter", words = "show only rows hide where", is_here = true },
 	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
 	sort_by_date = { label = "Sort by date modified", words = "newest oldest recent time order", is_here = true },
 	sort_by_size = { label = "Sort by size", words = "largest smallest order", is_here = true },
 	sort_by_type = { label = "Sort by type", words = "kind extension order", is_here = true },
+	sort_by_length = { label = "Sort by length", words = "duration longest shortest order", is_here = true },
+	sort_by_dimensions = { label = "Sort by dimensions", words = "resolution pixels largest smallest order", is_here = true },
+	sort_by_frame_rate = { label = "Sort by frame rate", words = "fps order", is_here = true },
+	read_all = { label = "Read all", words = "sort length dimensions files inside whole folder", is_here = true },
+	stop_reading = { label = "Stop reading", words = "sort length dimensions files cancel", is_here = true },
 	sort_ascending = { label = "Ascending order", words = "sort reverse", is_here = true },
 	sort_descending = { label = "Descending order", words = "sort reverse", is_here = true },
 	names_natural = { label = "Sort names naturally (2, 10)", words = "sort natural numbers by value", is_here = true },
@@ -735,6 +743,9 @@ M.groups = {
 		show_size
 		show_date
 		show_type
+		show_length
+		show_dimensions
+		show_frame_rate
 		filter
 		filter_rows
 		filter_none
@@ -744,6 +755,11 @@ M.groups = {
 		sort_by_date
 		sort_by_size
 		sort_by_type
+		sort_by_length
+		sort_by_dimensions
+		sort_by_frame_rate
+		read_all
+		stop_reading
 		sort_ascending
 		sort_descending
 		names_natural
