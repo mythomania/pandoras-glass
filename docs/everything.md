@@ -416,6 +416,14 @@ The user went through docs/questions.md. Their words, by entry:
   connects": "whats stopping you". On accidents, given "nothing editable by default": "not editable by default doesnt mean not
   editable"
 
+- On a function being surfaced where it shows as a button: "well yeah but even if it's not on screen as a button. why can't every
+  verb be surfaced if the entire codebase is *there*". Asked whether dragging actions should be built now: "that's not the point
+  i think." On who hands a function its abilities: "didnt crescent solve this & hasnt it been brought up in this session
+  (powerbox + presets or whatever)" (~/git/rhizone/crescent, research/capabilities.md: the person's choosing of a resource is
+  the grant). On most functions being below the level anyone means things at: "'every time I send' -> send what? how? why not
+  surfaced there." and "where drive? why not surfaced there." On a verb sitting at the thing it concerns: "a verb is related to
+  *whatever the user thinks about when they think about it*"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
