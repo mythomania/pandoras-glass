@@ -96,7 +96,7 @@ declarations = {
 "typedef struct { int32_t sType; const void *pNext; void * dstSet; uint32_t dstBinding; uint32_t dstArrayElement; uint32_t descriptorCount; int32_t descriptorType; const void *pImageInfo; const void *pBufferInfo; const void *pTexelBufferView; } @VkWriteDescriptorSet;",
 "typedef struct { void * sampler; void * imageView; int32_t imageLayout; } @VkDescriptorImageInfo;",
 "typedef struct { void * buffer; uint64_t offset; uint64_t range; } @VkDescriptorBufferInfo;",
-}, layouts = {}, releases = {}, empties = {}, ids = {},
+}, layouts = {}, releases = {}, empties = {}, ids = {}, starts = {},
 kinds = {
 VkBuffer = { name = "VkBuffer", is_number = false },
 VkCommandBuffer = { name = "VkCommandBuffer", is_number = false },
