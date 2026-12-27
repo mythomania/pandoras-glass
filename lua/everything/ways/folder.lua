@@ -256,7 +256,7 @@ return function(o)
 		--: is_function(list_row, { String, Boolean }, { List(things.Cell) })
 
 		-- Items that the user has just added, until they appear in the listing, and the selection at that time, which may change before then.
-		local brought, chosen_then, waits = nil, "", 0 --: is(brought, Optional(List(String))); is(waits, Number)
+		local brought, chosen_then, waits, brought_told = nil, "", 0, nil --: is(brought, Optional(List(String))); is(waits, Number); is(brought_told, Optional(Function({}, {})))
 		local function choice_now()
 			local all = {} --: is(all, List(String))
 			for key in pairs(choice:all()) do all[#all + 1] = key end
@@ -285,6 +285,7 @@ return function(o)
 			choice:choose(names)
 			if first then choice:activate(first) end
 			made:ask()
+			if brought_told then brought_told() end
 		end
 		-- Sorts and filters what is there. before: what was there until now; nil: the person has chosen another order or filter, which is shown from its beginning, or where the selection is.
 		local function arrange(before)
@@ -491,6 +492,7 @@ return function(o)
 			local as, part = id:match("^layout_(.*)$"), id:match("^show_(.*)$")
 			if id == "layout_for_all" then
 				if look_for_folders then look_for_folders("layout") end
+			elseif id == "side_preview" then change_layout(function(new) new.preview = new.preview == "true" and "false" or "true" end)
 			elseif as then change_layout(function(new) new.as = as end)
 			elseif part then
 				change_layout(function(new)
@@ -510,8 +512,10 @@ return function(o)
 			local is_on, choices = {}, {} --: is(is_on, Set(String)); is(choices, List(choosers.Choice))
 			for _, one in ipairs(parts) do is_on[one.id] = true end
 			for i, one in ipairs(arranging.parts) do choices[i] = { id = "show_" .. one.id, label = one.label, is_on = is_on[one.id] == true } end
+			local beside = {} --: is(beside, List(choosers.Choice))
+			if around.has_side_preview then beside[1] = { id = "side_preview", label = around.label("side_preview"), is_on = layout ~= nil and layout.preview == "true" } end
 			return { { label = "View", is = "one", choices = { { id = "layout_tiles", label = "Tiles", is_on = not wides }, { id = "layout_list", label = "List", is_on = wides ~= nil } } },
-				{ label = wides and "Columns" or "Below the name", is = "any", choices = choices }, { label = "", is = "do", choices = { { id = "layout_for_all", label = around.label("layout_for_all"), is_on = false } } } }
+				{ label = wides and "Columns" or "Below the name", is = "any", choices = choices }, { label = "", is = "any", choices = beside }, { label = "", is = "do", choices = { { id = "layout_for_all", label = around.label("layout_for_all"), is_on = false } } } }
 		end, pick = layout_do } --: is(laying, choosers.Chooser)
 		local SAYS = { sort_ascending = { "direction", "ascending" }, sort_descending = { "direction", "descending" }, names_natural = { "names", "natural" }, names_plain = { "names", "plain" },
 			folders_first = { "folders", "first" }, folders_mixed = { "folders", "mixed" } } --: is(SAYS, Map(String, List(String)))
@@ -621,6 +625,7 @@ return function(o)
 				end
 				add(wides and "layout_tiles" or "layout_list", function() layout_do(wides and "layout_tiles" or "layout_list") end)
 				for _, one in ipairs(arranging.parts) do add("show_" .. one.id, function() layout_do("show_" .. one.id) end) end
+				if around.has_side_preview then add("side_preview", function() layout_do("side_preview") end) end
 				add("layout_for_all", function() layout_do("layout_for_all") end)
 				if not is_usual() then
 					add("filter_always", function()
@@ -736,9 +741,14 @@ return function(o)
 					return last == "bar" or all_now.index[percent.decoded(last)] ~= nil and all_now.index[percent.decoded(outer:match("[^/]*$") or "")] == nil
 				end }
 			end,
-			things = { chosen = function() return searching and {} or chosen() end, has = function(one) return choice:has(one.name) end, choose = function(one) choice:only({ one.name }) end, came = function(names)
+			side_preview = around.has_side_preview and { wide = function()
+				noted:read("page")
+				local wide = layout and layout.preview == "true" and json.read(layout.preview_wide or arranging.LAYOUT.preview_wide or "") or nil
+				return type(wide) == "number" and wide or nil
+			end, set_wide = function(wide) change_layout(function(new) new.preview_wide = tostring(wide) end) end } or nil,
+			things = { chosen = function() return searching and {} or chosen() end, has = function(one) return choice:has(one.name) end, choose = function(one) choice:only({ one.name }) end, came = function(names, told)
 				-- It can take two listings until all of them are included.
-				brought, chosen_then, waits = names, choice_now(), 2
+				brought, chosen_then, waits, brought_told = names, choice_now(), 2, told
 				choose_brought()
 			end, held = function(now)
 				if now == held then return end

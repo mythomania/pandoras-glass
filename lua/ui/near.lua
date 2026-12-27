@@ -179,7 +179,7 @@ end
 
 function Near:is_drawn() return self.gone or not (self.ui.hub.stale and self.popup:ready()) end
 
-function Near:next_ms() return self.o.kept:timers():run(self.o.now_ms()) end
+function Near:next_ms() return self.ui:run_timers(self.o.now_ms()) end
 
 function Near:close()
 	self.gone = true

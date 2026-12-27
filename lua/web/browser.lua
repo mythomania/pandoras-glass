@@ -32,7 +32,7 @@
 --: TouchList = { length = Number, item = Function({ Number }, { Optional(Touch) }) }
 --: TouchEvent = { target = Optional(EventTarget), cancelable = Boolean, preventDefault = Function({}, {}), touches = TouchList }
 -- key: what it types, or its name.
---: KeyboardEvent = { key = String, ["repeat"] = Boolean, timeStamp = Number, ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, getModifierState = Function({ String }, { Boolean }), defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), isComposing = Boolean }
+--: KeyboardEvent = { key = String, ["repeat"] = Boolean, timeStamp = Number, ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, getModifierState = Function({ String }, { Boolean }), defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), isComposing = Boolean }
 -- The data can only be read and written while the event is handled.
 --: DataTransfer = { types = List(String), dropEffect = String, effectAllowed = String, setData = Function({ String, String }, {}) }
 --: DragEvent = { ctrlKey = Boolean, shiftKey = Boolean, altKey = Boolean, defaultPrevented = Boolean, target = Optional(EventTarget), relatedTarget = Optional(EventTarget), preventDefault = Function({}, {}), clientX = Number, clientY = Number, dataTransfer = Optional(DataTransfer) }

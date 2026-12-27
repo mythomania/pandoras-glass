@@ -90,6 +90,7 @@ function M.new(o)
 					return tell(nil, why)
 				end
 				if not is_open then
+					change.offers_name = true
 					if from then from.did(change, said or "") end
 					return tell(nil, "")
 				end
@@ -124,6 +125,7 @@ function M.new(o)
 			o.busy(-1)
 			for i, one in ipairs(copying) do if one.told == told then table.remove(copying, i) break end end
 			if is_said and why == "" and from then from.say("") end
+			if how == "copy" and change then change.offers_name = true end
 			told(change, why)
 		end
 		--: is(ended, doing.Done)
