@@ -1,0 +1,148 @@
+// Draws a board (boards/board.js) in a page. There this replaces lua/boards/drawn.lua: each item is a <g> of an SVG, and letters are the browser's. What is drawn is up to boards/painting.js.
+import * as painting from "./painting.js";
+import { family } from "../drawings/drawn.js";
+/** @import { Board, Item } from "./board.js" */
+/** @import { Over } from "../drawings/over.js" */
+
+/** @typedef {painting.Box} Box */
+/** @typedef {{ color: number, wide: number }} Halo wide: as a part of the size of the letters */
+/** @typedef {{ colors: painting.Colors, halo: Halo | undefined, sources: painting.Sources }} Look */
+/** @typedef {{ node: SVGGElement, is_far: boolean, colors: painting.Colors, halo: Halo | undefined, there: painting.There | undefined, image: unknown, why: string }} Kept */
+/** @typedef {{ lines: string[], width: number, height: number, ascent: number, high: number }} Laid */
+
+const SVG = "http://www.w3.org/2000/svg";
+/** What letters are measured at, as some browsers round what is small. */
+const MEASURED = 100;
+/** @param {number} n */
+const at = (n) => `${Math.round(n * 1000) / 1000}`;
+/** @param {number} color 0xAARRGGBB */
+const paint = (color) => `#${(color % 2 ** 24).toString(16).padStart(6, "0")}${Math.floor(color / 2 ** 24).toString(16).padStart(2, "0")}`;
+
+/**
+ * @param {string} tag
+ * @param {Record<string, string>} all
+ * @param {Element[]} [inside]
+ */
+function element(tag, all, inside = []) {
+	const node = document.createElementNS(SVG, tag);
+	for (const [name, value] of Object.entries(all)) node.setAttribute(name, value);
+	node.append(...inside);
+	return node;
+}
+
+/** @type {CanvasRenderingContext2D | null | undefined} */
+let measuring;
+const words_in = new Intl.Segmenter(undefined, { granularity: "word" }), letters_in = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/**
+ * @param {painting.Words} words
+ * @param {number} width that its lines are broken at, if they are
+ * @returns {Laid}
+ */
+function lay_out({ text, size, is_wrapped }, width) {
+	measuring ??= document.createElement("canvas").getContext("2d");
+	const pen = measuring, by = size / MEASURED;
+	if (!pen) return { lines: text.split("\n"), width: 0, height: size, ascent: size, high: size };
+	pen.font = `${MEASURED}px ${family()}`;
+	const wide = (/** @type {string} */ part) => pen.measureText(part).width * by;
+	const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = pen.measureText("x");
+	/** @type {string[]} */
+	const lines = [];
+	for (const line of text.split("\n")) {
+		if (!is_wrapped || wide(line) <= width) {
+			lines.push(line);
+			continue;
+		}
+		let now = "";
+		// Spaces at the end of a line may stand out.
+		const add = (/** @type {string} */ part) => {
+			if (now === "" || wide((now + part).trimEnd()) <= width) return void (now += part);
+			lines.push(now.trimEnd());
+			now = part.trimStart();
+		};
+		for (const { segment } of words_in.segment(line)) if (wide(segment) <= width) add(segment); else for (const { segment: letter } of letters_in.segment(segment)) add(letter);
+		lines.push(now);
+	}
+	const high = (up + down) * by;
+	return { lines, width: Math.max(...lines.map(wide)), height: high * lines.length, ascent: up * by, high };
+}
+
+/**
+ * @param {Element} into
+ * @param {Halo | undefined} halo
+ * @returns {painting.Pen}
+ */
+function pen_on(into, halo) {
+	/** @param {string} kind @param {Box} box @param {number} round @param {Record<string, string>} look */
+	const shaped = (kind, { x, y, w, h }, round, look) => into.append(kind === "ellipse"
+		? element("ellipse", { cx: at(x + w / 2), cy: at(y + h / 2), rx: at(Math.max(0, w / 2)), ry: at(Math.max(0, h / 2)), ...look })
+		: element("rect", { x: at(x), y: at(y), width: at(Math.max(0, w)), height: at(Math.max(0, h)), rx: at(Math.max(0, round)), ...look }));
+	return /** @type {any} */ ({
+		shape: (/** @type {string} */ kind, /** @type {Box} */ box, /** @type {number} */ round, /** @type {number} */ color) => shaped(kind, box, round, { fill: paint(color) }),
+		// It lies inside the box.
+		border: (/** @type {string} */ kind, /** @type {Box} */ { x, y, w, h }, /** @type {number} */ round, /** @type {number} */ wide, /** @type {number} */ color) =>
+			shaped(kind, { x: x + wide / 2, y: y + wide / 2, w: w - wide, h: h - wide }, round - wide / 2, { fill: "none", stroke: paint(color), "stroke-width": at(wide) }),
+		polygon: (/** @type {number[]} */ points, /** @type {number} */ color) => into.append(element("polygon", { points: points.map(at).join(" "), fill: paint(color) })),
+		stroke: (/** @type {number[]} */ points, /** @type {number} */ wide, /** @type {number} */ color) =>
+			into.append(element("polyline", { points: points.map(at).join(" "), fill: "none", stroke: paint(color), "stroke-width": at(wide), "stroke-linecap": "round", "stroke-linejoin": "round" })),
+		measure(/** @type {painting.Words} */ words, /** @type {number} */ width) {
+			const laid = lay_out(words, width);
+			return [laid.width, laid.height];
+		},
+		words(/** @type {painting.Words} */ words, /** @type {Box} */ box, /** @type {number} */ color) {
+			const { lines, width, height, ascent, high } = lay_out(words, box.w), { size, align } = words;
+			const x = align === "center" ? box.x + box.w / 2 : align === "right" ? box.x + box.w : box.x, y = words.is_middle ? box.y + (box.h - height) / 2 : box.y;
+			const is_cut = words.is_cut && (height > box.h || width > box.w), top = is_cut ? Math.max(y, box.y) : y;
+			const node = element("text", { fill: paint(color), "font-size": at(size), "font-family": family(), "text-anchor": align === "center" ? "middle" : align === "right" ? "end" : "start",
+				...words.is_bare && halo && halo.wide > 0 ? { stroke: paint(halo.color), "stroke-width": at(2 * halo.wide * size), "stroke-linejoin": "round", "paint-order": "stroke" } : {} });
+			lines.forEach((line, i) => {
+				const part = element("tspan", { x: at(x), y: at(top + ascent + i * high) });
+				part.textContent = line;
+				node.append(part);
+			});
+			into.append(is_cut ? element("svg", { x: at(box.x), y: at(box.y), width: at(box.w), height: at(box.h), viewBox: [box.x, box.y, box.w, box.h].map(at).join(" ") }, [node]) : node);
+		},
+		picture(/** @type {{ address: string, w: number, h: number }} */ { address, w, h }, /** @type {Box} */ box, /** @type {painting.Part} */ part, /** @type {boolean} */ is_across, /** @type {boolean} */ is_down) {
+			const own = element("svg", { x: at(box.x), y: at(box.y), width: at(box.w), height: at(box.h), viewBox: [part.x * w, part.y * h, part.w * w, part.h * h].map(at).join(" "), preserveAspectRatio: "none" },
+				[element("image", { width: at(w), height: at(h), preserveAspectRatio: "none", href: address })]);
+			if (!is_across && !is_down) return into.append(own);
+			into.append(element("g", { transform: `matrix(${is_across ? -1 : 1} 0 0 ${is_down ? -1 : 1} ${at(is_across ? 2 * box.x + box.w : 0)} ${at(is_down ? 2 * box.y + box.h : 0)})` }, [own]));
+		},
+	});
+}
+
+/** As lua/boards/drawn.lua has it. The font is that of the page. */
+function create() {
+	/** @type {WeakMap<Item, Kept>} */
+	const known = new WeakMap();
+	const all = document.createElementNS(SVG, "g");
+	return {
+		/**
+		 * @param {Over} list
+		 * @param {Board} board
+		 * @param {number} x @param {number} y @param {number} scale
+		 * @param {Box} area
+		 * @param {Look} look
+		 */
+		draw(list, board, x, y, scale, area, { colors, halo, sources }) {
+			const nodes = painting.visible(board, area, scale).map((item) => {
+				const [there, image, why] = painting.needs(item, sources), is_far = painting.is_far(item, scale);
+				let one = known.get(item);
+				if (!one || one.is_far !== is_far || one.colors !== colors || one.halo !== halo || one.there !== there || one.image !== image || one.why !== why) {
+					const { place, look: { opacity } } = item, node = document.createElementNS(SVG, "g");
+					if (place.turned_radians !== 0) node.setAttribute("transform", `rotate(${at(place.turned_radians * 180 / Math.PI)} ${at(place.x + place.width / 2)} ${at(place.y + place.height / 2)})`);
+					if (opacity !== undefined) node.setAttribute("opacity", at(opacity));
+					painting.item(pen_on(node, halo), item, colors, sources, is_far);
+					known.set(item, one = { node, is_far, colors, halo, there, image, why });
+				}
+				return one.node;
+			});
+			const wanted = new Set(/** @type {Element[]} */ (nodes));
+			for (const node of [...all.children]) if (!wanted.has(node)) node.remove();
+			nodes.forEach((node, i) => { if (all.children[i] !== node) all.insertBefore(node, all.children[i] ?? null); });
+			all.setAttribute("transform", `matrix(${scale} 0 0 ${scale} ${at(-x * scale)} ${at(-y * scale)})`);
+			list.node(all);
+		},
+	};
+}
+export { create as new };

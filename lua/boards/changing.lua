@@ -106,6 +106,13 @@ function M.reshaped(item, points, from, to)
 end
 --: is_function(M.reshaped, { Item, List(Point), Optional(boards.End), Optional(boards.End) }, { List(Edit) })
 
+local function set_last(points, new)
+	--: is(points, List(Point)); is(new, Point)
+	local count = #points
+	for i in ipairs(points) do if i == count then points[i] = new end end
+end
+--: is_function(set_last, { List(Point), Point }, {})
+
 function M.moved(board, places)
 	--: is(board, Board); is(places, Map(String, Place))
 	local out, numbers = {}, boards.numbers(board) --: is(out, List(Edit))
@@ -134,11 +141,11 @@ function M.moved(board, places)
 				if abs(to_now.x - to_item.place.x - dx) < 0.01 and abs(to_now.y - to_item.place.y - dy) < 0.01 then for i, one in ipairs(before) do points[i] = { x = one.x + dx, y = one.y + dy } end end
 			end
 			if from_item and from_now and from.thing then points[1] = carried(first, from_item.place, from_now) end
-			if to_item and to_now and to.thing then points[count] = carried(last, to_item.place, to_now) end
+			if to_item and to_now and to.thing then set_last(points, carried(last, to_item.place, to_now)) end
 			if count == 2 and from_item and to_item and (from.is_aimed or to.is_aimed) then
 				local start, stop = boards.ends(from_now or from_item.place, to_now or to_item.place)
 				if from.is_aimed then points[1] = start end
-				if to.is_aimed then points[2] = stop end
+				if to.is_aimed then set_last(points, stop) end
 			end
 			if what.is_square then square(points, before) end
 			for _, one in ipairs(M.reshaped(item, points, from, to)) do out[#out + 1] = one end

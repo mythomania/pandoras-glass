@@ -83,12 +83,17 @@ function M.color(text, colors)
 	if not named and not text:find("^#%x+$") then return nil end
 	if #digits == 3 or #digits == 4 then
 		local twice = {} --: is(twice, List(String))
-		for _, one in ipairs(digits) do twice[#twice + 1], twice[#twice + 2] = one, one end
+		for _, one in ipairs(digits) do
+			twice[#twice + 1] = one
+			twice[#twice + 1] = one
+		end
 		digits = twice
 	end
 	if #digits ~= 6 and #digits ~= 8 then return nil end
+	local rgb = "" --: is(rgb, String)
+	for i, one in ipairs(digits) do if i <= 6 then rgb = rgb .. one end end
 	local alpha = #digits == 8 and looks.of_hex((digits[7] or "") .. (digits[8] or "")) % 256 or 255
-	local out = looks.of_hex(table.concat(digits, "", 1, 6)) % 2 ^ 24 + alpha * 2 ^ 24
+	local out = looks.of_hex(rgb) % 2 ^ 24 + alpha * 2 ^ 24
 	-- The names are made for both.
 	return colors.is_dark and not named and turned_around(out) or out
 end
@@ -155,7 +160,10 @@ end
 local function flat(points)
 	--: is(points, List(Point))
 	local out = {} --: is(out, List(Number))
-	for _, one in ipairs(points) do out[#out + 1], out[#out + 2] = one.x, one.y end
+	for _, one in ipairs(points) do
+		out[#out + 1] = one.x
+		out[#out + 1] = one.y
+	end
 	return out
 end
 --: is_function(flat, { List(Point) }, { List(Number) })
@@ -198,14 +206,18 @@ local function stroke(pen, points, wide, color, dash)
 			done = done + left
 			local x, y = from.x + (to.x - from.x) * done / long, from.y + (to.y - from.y) * done / long
 			if is_on then
-				piece[#piece + 1], piece[#piece + 2] = x, y
+				piece[#piece + 1] = x
+				piece[#piece + 1] = y
 				pen.stroke(piece, wide, color)
 			end
 			piece, is_on = { x, y }, not is_on
 			left = is_on and on or off
 		end
 		left = left - (long - done)
-		if is_on then piece[#piece + 1], piece[#piece + 2] = to.x, to.y end
+		if is_on then
+			piece[#piece + 1] = to.x
+			piece[#piece + 1] = to.y
+		end
 	end
 	if is_on and #piece > 2 then pen.stroke(piece, wide, color) end
 end
@@ -244,10 +256,7 @@ local function blocks(text)
 		end
 		local before, item = line:match("^(%s*)[-*+]%s+(.*)$")
 		if before and item then line = before .. "• " .. item end
-		line = line:gsub("%*%*", ""):gsub("__", ""):gsub("`", ""):gsub("%[%[([^%]|]*)|?([^%]]*)%]%]", function(to, shown)
-			--: is(to, String); is(shown, String)
-			return shown ~= "" and shown or to
-		end):gsub("%[([^%]]*)%]%(([^)]*)%)", "%1")
+		line = line:gsub("%*%*", ""):gsub("__", ""):gsub("`", ""):gsub("%[%[[^%]|]*|([^%]]+)%]%]", "%1"):gsub("%[%[([^%]]*)%]%]", "%1"):gsub("%[([^%]]*)%]%(([^)]*)%)", "%1")
 		out[#out + 1] = { text = line, scale = scale }
 	end
 	return out
@@ -453,7 +462,7 @@ function M.item(pen, item, colors, sources, is_far)
 		if fill and #points > 2 and abs(first.x - last.x) + abs(first.y - last.y) < 1 then pen.polygon(flat(points), fill) end
 		if #points == 1 then
 			local beside = { x = first.x + 0.01, y = first.y } --: is(beside, Point)
-			points[2] = beside
+			points[#points + 1] = beside
 		end
 		stroke(pen, points, wide, color or colors.ink, look.dash)
 	elseif what.is == "group" then

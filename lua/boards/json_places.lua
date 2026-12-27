@@ -22,8 +22,8 @@ local NO_FIELDS, NO_PLACES, NO_NAMES = {}, {}, {} --: is(NO_FIELDS, Map(String, 
 function M.read(text, pause)
 	--: is(text, String); is(pause, Optional(Function({}, {})))
 	if not text:find("%S") then text = "{}" end
-	local value, why = json.read(text, DEEPEST, pause)
-	if value == nil then return nil, why end
+	local value = json.read(text, DEEPEST, pause)
+	if value == nil then return nil, "it isn't valid JSON" end
 	-- From here on it's known to be right.
 	local at = 1
 	local function space() at = text:match("^[ \t\r\n]*()", at) or at end
