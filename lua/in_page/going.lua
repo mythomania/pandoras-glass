@@ -100,7 +100,8 @@ function M.new(o)
 	--: is_function(revisiting, { Optional(Function({}, {})) }, { Optional(Function({}, {})) })
 
 	local groups = nil --: is(groups, Optional(tabs.Tabs))
-	local all = tabs.new({ open = function(at, _, state, into, told, wanted)
+	-- put_out does nothing: in a page a drag that ends outside every window is never reported as let go on the desktop (presentation.lua ends its drags with ended(false, false)).
+	local all = tabs.new({ put_out = function(_, _, _) end, open = function(at, _, state, into, told, wanted)
 		local many = o.count()
 		-- A tab that becomes a window gets one, whatever else shows its thing.
 		o.open(at, function(new, why)
