@@ -8,7 +8,6 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 
 ## Texts and code
-- **Pictures from the network in a Markdown file** aren't loaded, so their description is shown. Taken: no action loads them yet. Open: whether there should be "Load pictures" for a file or a site.
 - **HTML in a Markdown file** is shown as far as it can be read (tables, pictures, `<details>`, `<kbd>`), not as source text. Taken: sizes, alignment, sound, video and comments are left out without a message.
 - **A link in a Markdown file that begins with `/`** starts at the root of the file system, in a web page at the shared folder. Taken: yes, though on GitHub it starts at the repository.
 - **Markdown files over 1 MB** open as text, with a button to format them. Taken: yes.
@@ -86,3 +85,8 @@ Taken by the app's agent, not settled by the user.
 - **When a part can't be moved,** such as a file that can't be read. Taken: nothing of that item is moved. Other items that were cut with it are.
 - **Undo** copies everything back. It shows no progress and can't be stopped yet.
 
+
+## Loading from the web and PDF
+- **Pictures from the web in a document:** the user wants to allow them, by conditions: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "a global whitelist + per file, folder etc although folder maybe cant be 100% reliable", and the conditions "eventually the same language as everything else". Taken: nothing is loaded until allowed (web_access.md). Lists of trackers aren't read yet.
+- **PDFium,** which reads PDF files: the user said "acceptable cost for now perhaps". Taken by the coordinating agent: it isn't in the repository, but downloaded after asking when a PDF is first opened, with its checksum in the repository.
+- **Who builds PDFium.** Taken by the coordinating agent: the builds of github.com/bblanchon/pdfium-binaries for now, a third party. Open: whether to build it ourselves.

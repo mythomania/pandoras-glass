@@ -17,7 +17,7 @@
 --     change_all(f): as change, for everything. for_folders(key, what): what "sort", "filter" or "layout" says for this folder applies to all folders, replacing their own settings
 --     usual(key): removes the thing's own settings. has_own(key). moved(f): f(address) -> its new address, or nil
 --     view(format): how files of that format (data.languages, "csv", "tsv" or "markdown") should open, as look_layers has it, or nil: not set
---     schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: removes the setting. allow_site(host). Both return why it isn't possible, or nil. follow(f) -> stop: calls f() after any change
+--     schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: removes the setting. change_web_access(f): f(everything.web_rules' Settings) changes them. Both return why it isn't possible, or nil. follow(f) -> stop: calls f() after any change
 --     applied: for the window that shows the file (everything.way)
 --     flush(): writes pending changes
 --     out(), restore(kept), changed(f): keep pending changes in the program's state. f() is called when they change
@@ -32,6 +32,7 @@ local parts = require("data.parts")
 local selections = require("window.selections")
 local settings = require("data.setting")
 local schema_settings = require("data.schema_settings")
+local web_rules = require("everything.web_rules")
 local choices = require("text.font_choice")
 local json = require("web.json")
 local looks = require("ui.looks")
@@ -132,14 +133,18 @@ local function layers_json(layers)
 	local views = {} --: is(views, Map(String, Json))
 	for name, one in pairs(layers.views) do views[name] = one end
 	if next(views) then fields.views = object(views) end
-	local own, formats, files, sites, all = layers.schemas, {}, {}, {}, {} --: is(formats, Map(String, Json)); is(files, Map(String, Json)); is(sites, Map(String, Json)); is(all, Map(String, Json))
+	local web = {} --: is(web, Map(String, Json))
+	if #layers.web_access.allow > 0 then web.allow = web_rules.rules_json(layers.web_access.allow) end
+	if #layers.web_access.block > 0 then web.block = web_rules.rules_json(layers.web_access.block) end
+	if next(web) then fields.web_access = object(web) end
+	local own, formats, files, all = layers.schemas, {}, {}, {} --: is(formats, Map(String, Json)); is(files, Map(String, Json)); is(all, Map(String, Json))
 	for name in pairs(own.off) do formats[name] = false end
 	for _, one in ipairs(own.files) do files[one.pattern] = one.address end
-	for name in pairs(own.sites) do sites[name] = true end
+
 	if not own.is_on then all.on = false end
 	if next(formats) then all.formats = object(formats) end
 	if next(files) then all.files = object(files) end
-	if next(sites) then all.sites = object(sites) end
+
 	if next(all) then fields.schemas = object(all) end
 	local function put(name, one)
 		--: is(name, String); is(one, Partial)
@@ -223,7 +228,7 @@ end
 
 -- Looks ------------------------------------------------------------------------------------------------------
 
---: Looks = { own = Function({}, { Layers }), schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), set_editor = Optional(Function({ String, String, String, Boolean }, { Optional(Step), String })), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), change_all = Function({ Function({ Partial }, {}) }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, {}), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Looks = { own = Function({}, { Layers }), schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), change_web_access = Function({ Function({ web_rules.Settings }, {}) }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), again = Function({}, {}), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), set_editor = Optional(Function({ String, String, String, Boolean }, { Optional(Step), String })), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), change_all = Function({ Function({ Partial }, {}) }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), applied = way.Applied, flush = Function({}, {}), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 --: Place = { which = String, name = String }
 
 function M.new(o)
@@ -435,7 +440,7 @@ function M.new(o)
 	local function holds(names)
 		--: is(names, List(String))
 		local first, name = names[1] or "", names[2] or ""
-		if first == "as" then return "system" elseif first == "graphics_card" then return "none" elseif first == "color_notation" then return notations.by_id(nil).id elseif first == "preview_drops_mb" then return "16" elseif first == "jpeg_quality" then return "as the file" elseif first == "schemas" then return name == "on" and "true" or name == "formats" and names[3] and "true" or nil elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
+		if first == "as" then return "system" elseif first == "graphics_card" then return "none" elseif first == "color_notation" then return notations.by_id(nil).id elseif first == "preview_drops_mb" then return "16" elseif first == "jpeg_quality" then return "as the file" elseif first == "web_access" then return nil elseif first == "schemas" then return name == "on" and "true" or name == "formats" and names[3] and "true" or nil elseif first == "views" then return (name == "csv" or name == "tsv") and "table" or "by size" end
 		local all, at_ = none(), (first == "all" or first == "light" or first == "dark") and 2 or 3
 		for _, layers in ipairs({ o.first, look.own() }) do
 			lay(all, layers.all)
@@ -570,9 +575,9 @@ function M.new(o)
 			local new = { pattern = pattern, address = address } --: is(new, schema_settings.Association)
 			files[#files + 1] = new
 		end)
-	end, allow_site = function(host)
-		--: is(host, String)
-		return write(function(layers) layers.schemas.sites[host] = true end)
+	end, change_web_access = function(f)
+		--: is(f, Function({ web_rules.Settings }, {}))
+		return write(function(layers) f(layers.web_access) end)
 	end, follow = function(f)
 		--: is(f, Function({}, {}))
 		followers[f] = true

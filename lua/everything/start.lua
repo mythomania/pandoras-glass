@@ -514,12 +514,14 @@ local function listed_schemas()
 	return schema_list
 end
 local function read_kept_schema(address) return saving.read(kept_schema(address)) end
-local known_schemas = schema_files.new({ settings = look.schemas, home = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, kept = read_kept_schema, keep = function(address, text)
+local loading = sys.network and require("everything.web_loading").new({ network = sys.network, settings = function() return look.own().web_access end, change = look.change_web_access, files = sys.files, saving = saving, unix_time = sys.unix_time, log = log, state = state, cache = sys.own_path("cache"),
+	path_of = on_disk.path_of, place_of = sys.place_of, read_picture = sys.read_picture })
+local known_schemas = schema_files.new({ settings = look.schemas, may = loading and loading.may_schema or function() return false end, home = home, read_local = read_local_schema, fetch = fetch_schema, list = listed_schemas, kept = read_kept_schema, keep = function(address, text)
 	local ok, why = sys.files.make_private(schemas_kept)
 	if not ok then return "Can't keep the schema: " .. tostring(why) end
 	saving.replace(kept_schema(address), text, function(_, trouble) if trouble then log("Can't keep the schema: " .. trouble) end end)
 end })
-local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = look.allow_site, choose = function(path, address) return look.set_schema(schema_files.pattern_of(path), address) end, is_chosen = function(path)
+local data_schemas = { known = known_schemas, path_of = on_disk.path_of, follow = look.follow, allow = loading and loading.allow_schema or function() return "This program was started without the network." end, choose = function(path, address) return look.set_schema(schema_files.pattern_of(path), address) end, is_chosen = function(path)
 	for _, one in ipairs(look.schemas().files) do if one.pattern == schema_files.pattern_of(path) then return true end end
 	return false
 end }
@@ -617,8 +619,8 @@ local ways = {
 	data_way,
 	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
 	require("everything.ways.link")(),
-	require("everything.ways.document").new({ text = text_way, view_of = look.view, draw = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake }, colorer = coloring.colorer, languages = function() return sys.languages end,
-		path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, read_picture = function(path, fit, done)
+	require("everything.ways.document").new({ text = text_way, view_of = look.view, web = loading and loading.way or nil, draw = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake }, colorer = coloring.colorer, languages = function() return sys.languages end,
+		path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
 			-- Never a device or a pipe, which a document from somebody else could name.
 			local about = sys.files.status(path)
 			if not about or about.kind ~= "file" then return done(nil, "It isn't there.") end
@@ -664,6 +666,10 @@ local function begin_shared(now, gives, device, is_private)
 		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device],
 			set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
 	end
+	local function documents_of(shared)
+		return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake }, path_of = shared.path_of, can_change = change ~= nil,
+			web = loading and { may = loading.drawn.may, get = loading.get, allow = function(path, done) loading.access.allow(path, "file", "", done) end } or nil })
+	end
 	local function limited(folder, path, only_saves)
 		if change then change.only_saves = only_saves end
 		return shared_folder.new({ folder = folder, path = path, history = histories[device], tools = { now_ms = sys.now_ms, wake = sys.wake }, change = change })
@@ -673,12 +679,12 @@ local function begin_shared(now, gives, device, is_private)
 	local place, name = (path or ""):match("^(.*)/([^/]+)$")
 	if kind == "dir" then
 		local own = limited(disk.at(path), path, false)
-		return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false) }
+		return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), documents = documents_of(own) }
 	end
 	if kind == "file" and name then
 		place = place == "" and "/" or place
 		local own = limited(require("folders.single")(disk.at(place), name), place, true)
-		return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
+		return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
 	end
 	return nil, (name or "What was shared") .. " isn't there anymore."
 end
@@ -728,7 +734,7 @@ local function serve(now, bases, devices, keep)
 			return false
 		end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
 		return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
-	end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools), documents = require("everything.rendering_texts")(tools),
+	end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = function() return read_settings(look_path) end })
 end

@@ -30,6 +30,13 @@ return function(ids, cards)
 	--: is(ids, List(String)); is(cards, List(String))
 	local color, part, ratio, size = { is = "text", format = "color", pattern = descriptions.SIX_DIGITS }, number(0, 1), number(1, 21), number(0, 4)
 	--: is(color, Type)
+	local web_rule = record({
+		field("scheme", { is = "text", choices = { "https", "http" } }, "https: only encrypted."),
+		field("host", { is = "text" }, "One host, such as img.example.org."),
+		field("domain", { is = "text" }, "A domain with all hosts below it, such as example.org."),
+		field("path", { is = "text" }, "The beginning of the path, up to a “/” or all of it, such as /badges."),
+		field("kind", { is = "text", choices = { "picture", "schema" } }, "What is loaded."),
+	})
 	local orders = {} --: is(orders, List(String))
 	for i, one in ipairs(arranging.orders) do orders[i] = one.id end
 	local parts = {} --: is(parts, List(String))
@@ -204,11 +211,15 @@ return function(ids, cards)
 		field("types", { is = "record", fields = of_types, others = partial }, "By type of file."),
 		field("things", { is = "record", fields = {}, others = partial }, "By file or folder, with its path as the name."),
 		field("views", record(views), "How files open, by format."),
+		field("web_access", record({
+			field("allow", { is = "list", of = web_rule }, "What is loaded from the web without asking, such as pictures in a document. An entry with nothing in it, {}: everything."),
+			field("block", { is = "list", of = web_rule }, "What is never loaded, even if “allow” has it."),
+		}), "Loading from the web. A server that is asked learns when a file is opened and the network address of this computer."),
 		field("schemas", record({
 			field("on", { is = "boolean" }, "Use schemas, which say what can be in a data file."),
 			field("formats", record(formats), "By format."),
 			field("files", { is = "record", fields = {}, others = { is = "text" } }, "Name or pattern such as *.app.json, and the address or path of its schema, or none."),
-			field("sites", { is = "record", fields = {}, others = { is = "boolean" } }, "Sites from which schemas are always downloaded without asking."),
+
 		}), "Schemas of data files."),
 	})
 end

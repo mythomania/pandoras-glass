@@ -92,8 +92,9 @@ local way = require("everything.way")
 --: Uploads = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 --: UploadOptions = { reach = reaching.Reach, doing = doing.Doing, now_ms = Function({}, { Number }) }
 --: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}) }
--- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil
---: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), tiles = tiles.Tiles, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}) }
+-- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil. file_at(at, told): the file of the thing there, or nil
+--: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), tiles = tiles.Tiles, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}), file_at = FileAt }
+--: FileAt = Function({ String, Function({ Optional(files.File) }, {}) }, {})
 --: ModelOptions = { models = Function({ Function({ model_views.ModelViews }, {}) }, {}), file_of = Function({ Thing }, { files.File }) }
 --: Helping = { name = String, wants = Function({}, { seens.Help }), colors = Function({}, { markings.Colors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Running }) }, { results.Running }) }
 -- begin: of page/web/asking.js. FILES: the type of files that come from outside.
@@ -865,17 +866,36 @@ return function(browser, parts)
 		end })
 		if first.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = parts.opening_models({ file_of = file_of, models = coming("models", model_views_carried.ModelViews(side), side, log) }) }) end
 		local text_way = text({ language = browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
-		ways[#ways + 1] = document_way.new({ text = text_way, view_of = function(format) return computer.views[format] end, draw = parts.drawing_documents({ documents = coming("documents", rendered_texts_carried.RenderedTexts(side), side, log), color = color, tiles = found.value, language_of = function(name)
-			local one = languages.called(known_languages, name)
-			return one and one.name or nil
-		end, picture_at = function(from, address, told)
-			local at = not links.is_web(address) and linked(from, address) or nil
-			if not at then return told(nil) end
+		local documents = coming("documents", rendered_texts_carried.RenderedTexts(side), side, log)
+		local function file_at(at, told)
+			--: is(at, String); is(told, Function({ Optional(files.File) }, {}))
 			reach.find(at, function(there)
 				local one = there.is == "done" and thing.read(types, there.value.type, there.value.value) or nil
 				local part = one and thing.part(types, one, "files.file.File")
 				told(part and file_of(part) or nil)
 			end)
+		end
+		--: is(file_at, FileAt)
+		-- What is loaded from the web for all files is up to the computer's own settings.
+		local web = { is_general = false, has_file = function(_) return true end, has_own = function(_) return false end, forget = function(_, done) done(nil) end, allow = function(at, _, _, done)
+			file_at(at, function(file)
+				documents(function(there)
+					--: is(there, rendered_texts.RenderedTexts)
+					local allow = there.allow_pictures
+					if not file or not allow then return done("This can't be remembered for this file.") end
+					allow(file, function(result)
+						--: is(result, results.Result(results.Nothing))
+						if result.is == "done" then done(nil) else done(results.why(result)) end
+					end)
+				end)
+			end)
+		end } --: is(web, document_way.Web)
+		ways[#ways + 1] = document_way.new({ text = text_way, view_of = function(format) return computer.views[format] end, web = first.can_change and web or nil, draw = parts.drawing_documents({ documents = documents, file_at = file_at, color = color, tiles = found.value, language_of = function(name)
+			local one = languages.called(known_languages, name)
+			return one and one.name or nil
+		end, picture_at = function(from, address, told)
+			local at = not links.is_web(address) and linked(from, address) or nil
+			if at then file_at(at, told) else told(nil) end
 		end }) })
 		ways[#ways + 1] = text_way
 		ways[#ways + 1] = unknown()

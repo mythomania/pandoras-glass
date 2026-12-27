@@ -3,6 +3,7 @@
 local bindings = require("ui.bindings")
 local looks = require("everything.look_layers")
 local schema_settings = require("data.schema_settings")
+local web_rules = require("everything.web_rules")
 
 local M = {}
 
@@ -114,6 +115,7 @@ M.people = {
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
 	as_formatted = { label = "Show formatted", is_here = true },
+	web_ask_again = { label = "Stop loading pictures from the web", words = "permission forget block remote images", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
 	as_table = { label = "Show as table", is_here = true },
 	as_graph = { label = "Show as graph", is_here = true },
@@ -509,7 +511,7 @@ dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 
 picture.behind = "nothing"
 -- In a folder, a click on empty space ends the selection, and things are dropped there.
 all.through, picture.through = false, true
-M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture, film = picture, model = picture }, things = {} }
+M.look = { views = {}, web_access = web_rules.none(), schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture, film = picture, model = picture }, things = {} }
 --: is(M.look, looks.Layers)
 
 -- The clipboard settings, as they are written into clipboard.json when the user opens them (clipboard.rules says what can be in it). The first rule that matches a copy counts.
