@@ -63,6 +63,7 @@ local texts = require("unicode.texts")
 local thing = require("everything.thing")
 local placed = require("actions.places")
 local kinds = require("files.kinds")
+local packings = require("files.packing")
 local pressing = require("ui.control")
 local timers = require("ui.timer")
 local toolbars = require("ui.toolbar")
@@ -223,6 +224,8 @@ local M = {}
 --:   many = Optional(way.Manys),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(Thing) })),
 --:   unpack = Optional(Function({ List(Thing), Optional(Own), doing.Done }, {})),
+--:   pack = Optional(Function({ List(Thing), String, String, String, Optional(Own), doing.Done }, {})),
+--:   pack_formats = Optional(Function({}, { List(packings.Format) })),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   follow_link = Optional(Function({ String, String, Function({ String }, {}) }, {})),
@@ -505,7 +508,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if own then program.kept_at_once(own) end
 	end
 	-- A change's text begins with a verb, as in "rename “sea”". What has none here is what an action is called.
-	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", extract = "Extracted", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", uninstall = "Uninstalled" } --: is(PAST, Map(String, String))
+	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", compress = "Compressed", extract = "Extracted", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", uninstall = "Uninstalled" } --: is(PAST, Map(String, String))
 	local function did(change, why)
 		--: is(change, Optional(Change))
 		--: is(why, String)
@@ -608,14 +611,15 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if what.is == "list" then first_one = what.items[1] else first_one = nil end
 		end
 		local _, old_name = thing.place_of(type(first_one) == "string" and first_one or "")
-		local begins = person and person.begins_with == "name" and old_name or ""
+		local proposes = param.begins
+		local begins = proposes and proposes(asking.given) or person and person.begins_with == "name" and old_name or ""
 		beside_kept:forget("typed")
 		local field = beside_kept:field("typed", { text = begins, now_ms = program.now_ms })
-		-- What comes after the last dot says what it is, and is rarely what somebody wants to change.
-		local stem = begins:match("^(.+)%.[^.]+$") or begins
+		-- What comes after the last dot says what it is, and is rarely what somebody wants to change. "photos.tar.gz" is a "photos.tar" that was packed once more.
+		local stem = begins:match("^(.+)%.tar%.[^.]+$") or begins:match("^(.+)%.[^.]+$") or begins
 		field:select(0, texts.size(stem))
 		if not is_offering then field:ask() end
-		local label = person and (person.asks or person.label) or ""
+		local label = param.label or person and (person.asks or person.label) or ""
 		local own_things, now_open, at = view and view.things, opened, nil --: is(at, Optional(presentations.Box))
 		if own_things and now_open and person and person.begins_with and first_one ~= mine.at then
 			at = now_open.box(function(path)
@@ -692,7 +696,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(got, Function({ Optional(Json) }, {}))
 		local person = people[asking.action.id]
 		if not param.choices or not own then return false end
-		program.choose(own, choosing.listed(person and person.label or "", person and person.asks or "", param, function(value) got(value) end))
+		program.choose(own, choosing.listed(person and person.label or "", param.label or person and person.asks or "", param, function(value) got(value) end))
 		return true
 	end
 	--: is(ask_choice, invoking.Ask)
@@ -1276,6 +1280,33 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			are_archives = are_archives and thing.part(types, one, "files.file.File") ~= nil and thing.place_of(one.at) ~= nil and (kinds.of(one.name) == "archive" or one == mine and view_way ~= nil and view_way.id == "archive")
 		end
 		if unpack and are_archives then add("unpack", now(function() unpack(what, own, did) end)) end
+		-- A new archive beside the first of them, of what is on a disk of this computer.
+		local pack, first_one = program.pack, what[1]
+		local beside_at = first_one and thing.place_of(first_one.at)
+		if pack and first_one and beside_at and #paths == #what then
+			local choices, endings = {}, {} --: is(choices, List(invoking.Choice)); is(endings, Map(String, String))
+			local formats = program.pack_formats
+			for i, one in ipairs(formats and formats() or {}) do choices[i], endings[one.id] = { value = one.id, label = one.label, note = one.ending }, one.ending end
+			-- One is called as it is, without what says its kind, and several as the folder that they're in.
+			local _, around_name = thing.place_of(beside_at)
+			local proposed = #what == 1 and (thing.part(types, first_one, KIND) and first_one.name or first_one.name:match("^(.+)%.[^.]+$") or first_one.name) or around_name or ""
+			if proposed == "" then proposed = "Archive" end
+			out[#out + 1] = { id = "compress", needs = {
+				{ name = "format", wants = "choice", label = "Archive format", choices = choices },
+				{ name = "name", wants = "text", begins = function(given)
+					local format = given.format
+					return proposed .. (type(format) == "string" and endings[format] or "")
+				end },
+			}, run = function(given, context)
+				local format, name = given.format, given.name
+				local ending = type(format) == "string" and endings[format] or nil
+				if type(format) == "string" and type(name) == "string" and ending and name ~= "" then
+					if name:find("/", 1, true) then say("A name can't contain “/”.") else pack(what, beside_at, (texts.fold(name) .. "/"):find(texts.fold(ending) .. "/", 1, true) and name or name .. ending, format, own, did) end
+				end
+				context.finish()
+			end }
+			needs_all.compress = true
+		end
 		if can_move then
 			add_for_all("remove", function(context) program.doing.remove(what, after(context)) end)
 		end
@@ -1659,6 +1690,21 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return true
 	end
 	--: is_function(open_menu, { bindings.Event }, { Boolean })
+	-- What can be done with what is chosen in the view, for whoever shows it beside the view (presentation.Beside): the actions that the menu has for it, in the menu's order.
+	local for_chosen = { actions = function()
+		local own_things = view and view.things
+		local what, out = own_things and own_things.chosen() or {}, {} --: is(out, List(presentations.Offer))
+		if #what == 0 then return out end
+		local actions, order = actions_for(what)
+		for _, id in ipairs(order) do
+			if actions[id] and not is_here(id) then out[#out + 1] = { id = id, label = label_of(id), is_destructive = is_destructive(id) == true } end
+		end
+		return out
+	end, run = function(id)
+		local own_things = view and view.things
+		local what = own_things and own_things.chosen() or {}
+		if #what > 0 then run(id, what, { via = "control", at = nil }, nil) end
+	end } --: is(for_chosen, { actions = Function({}, { List(presentations.Offer) }), run = Function({ String }, {}) })
 
 	-- Whatever can be bound: the actions, and what only a window has.
 	local function commands()
@@ -2066,6 +2112,28 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if saved ~= nil then for _, tool in ipairs(tools) do if tool.id == own_fields.editing then edit(true, tool) end end
 		elseif new.begins_editing or tools[1] and seen_now().edit_on_open then edit(true, nil) end
 	end
+	-- The options for the window of a view with what the presentation puts around it: a preview of what is chosen in it, and things nested in parts of it. close(): closes the window.
+	local function with_parts(options, new, close)
+		--: is(options, presentations.Options); is(new, way.View); is(close, Function({}, {}))
+		local side, preview_beside, open_inside, own_things = new.side_preview, place.windows.preview_beside, program.open_inside, new.things
+		if side and preview_beside and open_inside and own_things then
+			options = preview_beside({ options = options, side = side, things = own_things, actions = for_chosen.actions, run = for_chosen.run, person = person_here, window = function() return opened end, close = close, open = function(one, windows, hear)
+				open_inside(one, windows, function(other, why) hear(other ~= nil, why) end)
+			end })
+		end
+		local nest_in = place.windows.nest_in
+		-- Not in what is nested itself: one level is enough.
+		if nest_in and open_inside and not inside then
+			options, nester = nest_in({ options = options, person = person_here, window = function() return opened end, close = close, open = function(one, windows, hear)
+				open_inside(one, windows, function(other, why)
+					local field = other and other.text()
+					hear(other ~= nil, why, field and function() field:ask() end or nil)
+				end)
+			end })
+		end
+		return options
+	end
+	--: is_function(with_parts, { presentations.Options, way.View, Function({}, {}) }, { presentations.Options })
 	local function show(new, by)
 		--: is(new, way.View)
 		--: is(by, way.Way)
@@ -2333,22 +2401,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local asked = not inside and program.closing
 				if asked then asked(now_own, is_lost, go_on) else go_on() end
 			end } --: is(options, presentations.Options)
-		local side, preview_beside, open_inside, own_things = new.side_preview, place.windows.preview_beside, program.open_inside, new.things
-		if side and preview_beside and open_inside and own_things then
-			options = preview_beside({ options = options, side = side, things = own_things, person = person_here, window = function() return opened end, close = now_own.close, open = function(one, windows, hear)
-				open_inside(one, windows, function(other, why) hear(other ~= nil, why) end)
-			end })
-		end
-		local nest_in = place.windows.nest_in
-		-- Not in what is nested itself: one level is enough.
-		if nest_in and open_inside and not inside then
-			options, nester = nest_in({ options = options, person = person_here, window = function() return opened end, close = now_own.close, open = function(one, windows, hear)
-				open_inside(one, windows, function(other, why)
-					local field = other and other.text()
-					hear(other ~= nil, why, field and function() field:ask() end or nil)
-				end)
-			end })
-		end
+		options = with_parts(options, new, now_own.close)
 		local window, why = present(options)
 		if not window then
 			new.close(way.nothing)

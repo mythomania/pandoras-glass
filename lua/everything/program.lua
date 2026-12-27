@@ -13,6 +13,7 @@
 --     find: creates an everything.looking for some roots. folder(path): the folder there
 --     given_place(key) -> the path of a folder of the program's own for files that are made for other programs, which is there then, or nil
 --     open_inside: everything.opener's, and room(path): how many bytes can still be written there, or nil; both for everything.files_here
+--     packing: files.packing's, for "Compress…"; nil: no archives are made here
 --     anywhere: for calling up the search window while another program has the keyboard. keys(): keys.keys' Keys, or nil where the system has none. hint: what to tell a person who has to set the key
 --       themselves, with the command for it. nil: that can't be done here
 --     sources: what the search window searches besides the actions, the recently opened things and the files (everything.sources); nil: nothing
@@ -43,6 +44,7 @@ local deleting = require("everything.deleting")
 local disk = require("everything.disk")
 local doing = require("everything.doing")
 local files_here = require("everything.files_here")
+local packings = require("files.packing")
 local elements = require("ui.elements")
 local finders = require("everything.finder")
 local folders = require("folders.folder")
@@ -171,6 +173,7 @@ local M = {}
 --:   given_place = Function({ String }, { Optional(String) }),
 --:   open_inside = Function({ opener.Inside, results.Told(folders.Folder) }, { results.Running }),
 --:   room = Function({ String }, { Optional(Number) }),
+--:   packing = Optional(packings.Packing),
 --:   list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   file_system_of = Function({ String }, { Optional(Number) }),
@@ -500,7 +503,7 @@ function M.new(o)
 		return path:sub(1, #from + 1) == from .. "/" and to .. path:sub(#from + 1) or nil
 	end
 	--: is_function(after, { String, String, String }, { Optional(String) })
-	local here = files_here({ copy = o.copy, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms })
+	local here = files_here({ copy = o.copy, reach = reach, folder = o.folder, trash = o.trash, open_inside = o.open_inside, room = o.room, wake = o.wake, now_ms = o.now_ms, packing = o.packing })
 	-- Files for other programs with what things in an archive are, which have no path (docs/archives.md): each is unpacked once for the version of the archive that it's in.
 	local function files_of(things, told)
 		--: is(things, List(Thing)); is(told, Function({ Optional(List(String)) }, {}))
@@ -1903,7 +1906,7 @@ function M.new(o)
 		for _, one in ipairs(o.copies.actions_of(all_of_them, tell)) do out[#out + 1] = one end
 		for _, one in ipairs(o.shelf.actions_of(all_of_them, tell, whole)) do out[#out + 1] = one end
 		return out
-	end, unpack = work.unpack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
+	end, unpack = work.unpack, pack = work.pack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
 
 	local change_files = { copy = function(one, folder, told)
 		local function done(change, why) told(change, why) end
@@ -2102,7 +2105,7 @@ function M.new(o)
 					if trouble ~= "" and front then front.say(trouble) end
 				end)
 			end } or nil
-		end, cut = pasted.cut, move = pasted.move, unpack = pasted.unpack, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
+		end, cut = pasted.cut, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.formats or nil, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
 			local path = disk.path_of(at)
 			return path and o.origin_of and o.origin_of(path) or nil
 		end, open_link = o.open_link, follow_link = function(from, address, say)
