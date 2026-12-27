@@ -202,8 +202,13 @@ Taken by the agent that built it (docs/media.md, "Files with a flattened image i
 ## Boards
 Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
 
+- **Space+drag pans a board** (step 4 of the boards). Taken, all changeable later:
+  - Space alone does nothing on a board today. If a key is bound to it (`key_bindings`), that runs when Space is let go, and not if a drag began while it was held. A click without a movement while Space is held counts as a drag here. Or should only a real movement count?
+  - Letting Space go during the drag doesn't end the pan; the button does.
+  - The pointer becomes a hand only once it moves after Space went down.
+  - Only boards and the drawing over a picture take the hold. A 3D model, a picture that isn't drawn on and a folder don't pan with Space; on a film Space still plays and pauses at the press. Should Space+drag pan everything that can be panned?
 - **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
-- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel or the middle button; Space+drag isn't built yet.
+- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button, or a drag with Space held.
 - **A finger** that drags from empty space pans, as a finger has no wheel. Taken: an area is only selected with a mouse or pen.
 - **Ctrl+plus, Ctrl+minus and Ctrl+0 in the page** zoom the whole page, as the browser does, both over pictures and boards; Ctrl+wheel and two fingers zoom the picture or board. Taken: this, as people with poor sight rely on those keys.
 - **A tool stays in use after something was drawn,** on boards as on pictures; Excalidraw goes back to selecting. Taken: it stays, so that several can be drawn; Escape ends it.

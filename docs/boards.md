@@ -56,7 +56,8 @@ The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel 
 `boards/selecting.lua` is the tool that is always in use, in windows and pages. It gives edits to the Way, which keeps those that aren't saved, for undoing, saving and the next start.
 
 - **Select:** click; Shift+click for several; dragging from empty space selects what is completely in the area; Ctrl+A. What is grouped is selected together. A shape without a fill is only hit at its edge, and a frame at its edge or name.
-- **Pan:** the wheel or dragging with the middle button; a finger pans from empty space. What a drag from empty space does are the bindings "select area" and "pan view". In the page the middle button is the browser's. Space+drag isn't built: bindings don't know a held key that isn't a modifier.
+- **Pan:** the wheel, dragging with the middle button, or dragging with Space held; a finger pans from empty space. What a drag from empty space does are the bindings "select area" and "pan view". In the page the middle button is the browser's.
+- **Space+drag** pans from anywhere, also from on top of an item and with a drawing tool in the hand, and selects or moves nothing. It is the pointer input `content:space+drag` of "pan view" (`pointer_bindings`), so another key or another drag command can take its place: a key in the name of a pointer input is held for it (`lua/ui/bindings.lua`). While a board holds the key, what the key is bound to otherwise waits: it runs when the key is let go, and not at all if a drag began meanwhile or the window lost the focus. Where nothing holds the key, such as on a film, it acts when pressed, as before. On Windows the release of a key doesn't reach the bindings yet (`lua/windows/window.lua`), so there the hold only ends when the window loses the focus.
 - **Change:** drag to move, with Shift along one axis; handles to resize, with Shift in proportion; one above to turn, with Shift in steps of 15°. Several are resized together, in proportion. Double-click or Enter asks for the text at its place. Delete, Ctrl+D; arrow keys move by 1, with Shift by 10. Delete never means the file while a board is shown.
 - **Lines** hold on to things and follow them. Dragging an end onto a thing attaches it. Each point of a line has a handle.
 - **Frames:** what is dropped into a frame of Excalidraw belongs to it from then on, and moves with it.
@@ -75,7 +76,7 @@ The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel 
   - Ctrl+C and Ctrl+X mean the file while nothing is selected. Ctrl+V always means the board.
   - Not tried: the clipboard of a real browser from a real key (the trial recorded what Ctrl+C set and sent it in a paste event), pasting into a drawing over an image in the page, items from the clipboard history, a board of 20,000 items.
 
-Not built yet: Space+drag, the order, dashes and rounded corners, typing without a separate field.
+Not built yet: the order, dashes and rounded corners, typing without a separate field.
 
 **Drawing.** `drawings/tools.lua` has the tools for boards and for pictures: select, pen, rectangle, ellipse, arrow, text and eraser, with a color, a fill and a width. They make board edits. What is drawn over a picture is a board, too (`drawings/drawing.lua`), so there it can be resized, turned, duplicated and selected with several others, and arrows attach.
 

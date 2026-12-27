@@ -577,7 +577,8 @@ M.bindings = {
 	{ id = "go_to_location", scope = "thing", keys = { "ctrl+l" } },
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
-	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
+	-- A key in the name of a drag is held for it (ui.bindings): Space and a drag pan a board from anywhere on it, and Space alone does what it's bound to when it's let go.
+	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag", "content:space+drag" } },
 	-- Flying through a model while these are held, as in games and model viewers (everything.ways.model). Each also applies with Shift held.
 	{ id = "fly forward", scope = "thing", keys = { "w" }, held = true },
 	{ id = "fly back", scope = "thing", keys = { "s" }, held = true },

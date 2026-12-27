@@ -478,7 +478,7 @@ return function(o)
 					end, unsaved = function()
 						noted:read("")
 						return is_changed() or around.is_draft
-					end, choosers = drawing and drawing.choosers or nil, shape = function()
+					end, choosers = drawing and drawing.choosers or nil, hold = drawing and drawing.hold or nil, shape = function()
 						noted:read("")
 						local now = visible()
 						if mode() ~= "fit" then return nil end
