@@ -371,6 +371,15 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **Backspace** goes to the parent folder, as on Windows. Moving to the trash is Delete only, as before.
 - **A folder that is open in another window already** is shown in both when it's gone to; that other window doesn't come forward.
 
+## Hide all windows (December 27, 2026)
+
+- **What it is.** One action, "Hide all windows" (in the search it reads "Show all windows" while they're hidden): every window goes away and comes back on its workspace, at its place and size, the one used last focused. Nothing is closed or saved; sound goes on. Taken: that.
+- **Keys.** Taken: Ctrl+Alt+H inside the app, and the same proposed as the global shortcut, which is off until "Enable global shortcut for hiding all windows" (the desktop's portal asks the person; where there is none, the app says which command to bind: `everything do hide_all_windows`).
+- **Only on Hyprland so far,** through its socket: the windows go to a special workspace of the app's own (`special:everything`). Elsewhere the action says it isn't supported. Wayland has no request that hides a window and keeps its place; unmapping and placing again as at a start would work on sway and KDE and isn't built.
+- **A window opened while the others are hidden** is shown, and the others stay hidden until the action is used again.
+- **Quit while hidden:** the windows are shown first, so the next start has them where they were.
+- **Stacking order** is Hyprland's after the move back; only the last used window is raised by its focus.
+
 ## Tabs (December 27, 2026)
 
 - **"New tab…" is Ctrl+N,** as Ctrl+T is "Next view". It opens the search window, and what is chosen there becomes a tab of the window it was asked from. Taken: that; an empty tab has nothing to show.

@@ -4,6 +4,8 @@
 --     look(told): told(standing), or told(nil) if it couldn't be read
 --     focus(tag, x, y): gives that window the keyboard focus. x, y: the current position of the pointer, which must not change
 --     pointer(told): told(x, y): the position of the pointer, or nil if it couldn't be read. The function is nil if the desktop doesn't provide it
+--     set_hidden(is_hidden, done): all windows of this program go away, or come back as they were: each on its workspace, at its place, the one used last with the keyboard.
+--       done(whether it worked). They stay open meanwhile. The function is nil if the desktop doesn't provide it
 --     keeps_press: while a button is held, pointer positions are relative to where the surface was when it was pressed, not to its current position
 --     popups_above: windows' popups are above surfaces that are pinned "above all"
 --     animates_gaps: a pinned surface is animated when its gaps change, and pointer positions are relative to where it is during the animation
@@ -15,6 +17,6 @@
 --: Screen = { name = String, x = Number, y = Number, w = Number, h = Number }
 --: Stand = { tag = Optional(String), x = Number, y = Number, w = Number, h = Number }
 --: Standing = { screens = List(Screen), windows = List(Stand) }
---: Stands = { pointer = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), look = Function({ Function({ Optional(Standing) }, {}) }, {}), focus = Function({ String, Number, Number }, {}), keeps_press = Boolean, popups_above = Boolean, animates_gaps = Boolean }
+--: Stands = { set_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})), pointer = Optional(Function({ Function({ Optional(Number), Number }, {}) }, {})), look = Function({ Function({ Optional(Standing) }, {}) }, {}), focus = Function({ String, Number, Number }, {}), keeps_press = Boolean, popups_above = Boolean, animates_gaps = Boolean }
 
 return {}
