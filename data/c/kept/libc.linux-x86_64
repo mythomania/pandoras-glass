@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 linux-x86_64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file d1656128169ecc566bb0afcbbcbda02c5ac8cd74
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 301598b1c826a48d data/c/claims/libc/looked-up.claims
+input 643352a6ca0f0935 data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -168,7 +168,7 @@ input b4d1db01a8e158aa lua/bind/checks.lua
 input 0f60301b575fa9bc lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
 input ba94c6ecb19ff040 lua/bind/core.lua
-input 7b203e1f35790653 lua/bind/declarations.lua
+input 92fa740d707e77a8 lua/bind/declarations.lua
 input 1f4476b2568e2441 lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
 input 45c308858b4c1198 lua/bind/expressions.lua
@@ -267,6 +267,7 @@ needs posix_spawn_file_actions_init	declare type_posix_spawn_file_actions_t;decl
 needs posix_spawnattr_destroy	declare posix_spawnattr_destroy;kind posix_spawnattr_t;
 needs posix_spawnattr_init	declare type_posix_spawnattr_t;declare release_posix_spawnattr_destroy;declare posix_spawnattr_init;kind posix_spawnattr_t;release posix_spawnattr_destroy;
 needs posix_spawnattr_setflags	declare posix_spawnattr_setflags;kind posix_spawnattr_t;
+needs prctl.PR_SET_NAME	declare prctl_PR_SET_NAME;
 needs prctl.PR_SET_NO_NEW_PRIVS	declare prctl_PR_SET_NO_NEW_PRIVS;
 needs prctl.PR_SET_PDEATHSIG	declare prctl_PR_SET_PDEATHSIG;
 needs prctl.PR_SET_SECCOMP	declare type_sock_fprog;declare type_sock_filter;declare prctl_PR_SET_SECCOMP;layout sock_filter;layout sock_fprog;
@@ -390,57 +391,58 @@ call posix_spawn_file_actions_init	38306 590
 call posix_spawnattr_destroy	38897 567
 call posix_spawnattr_init	39465 555
 call posix_spawnattr_setflags	40021 668
-call prctl.PR_SET_NO_NEW_PRIVS	40690 901
-call prctl.PR_SET_PDEATHSIG	41592 515
-call prctl.PR_SET_SECCOMP	42108 992
-call pread	43101 885
-call ptsname_r	43987 732
-call pwrite	44720 837
-call read	45558 789
-call readdir	46348 555
-call readlink	46904 687
-call realpath	47592 662
-call recvmsg	48255 1071
-call removexattr	49327 515
-call rename	49843 485
-call renameat2	50329 895
-call rmdir	51225 441
-call sendmsg	51667 1083
-call setpriority	52751 663
-call setrlimit	53415 690
-call setsid	54106 409
-call setsockopt.NETLINK_ADD_MEMBERSHIP	54516 1005
-call setsockopt.SO_REUSEADDR	55522 943
-call setsockopt.TCP_NODELAY	56466 937
-call setusershell	57404 227
-call setxattr	57632 855
-call sigaddset	58488 658
-call sigemptyset	59147 531
-call sigismember	59679 658
-call sigpending	60338 528
-call sigprocmask	60867 1024
-call sigtimedwait	61892 1104
-call socket	62997 945
-call socketpair	63943 1083
-call stat	65027 548
-call statvfs	65576 570
-call statx	66147 998
-call strerror	67146 357
-call symlink	67504 489
-call sync	67994 211
-call syncfs	68206 497
-call syscall.SYS_ioctl	68704 921
-call syscall.SYS_landlock_create_ruleset	69626 1091
-call syscall.SYS_landlock_restrict_self	70718 785
-call syscall.SYS_pidfd_open	71504 759
-call tcgetattr	72264 701
-call tcsetwinsize	72966 689
-call tzset	73656 213
-call unlink	73870 444
-call unlockpt	74315 503
-call vhangup	74819 401
-call waitpid	75221 771
-call write	75993 740
+call prctl.PR_SET_NAME	40690 501
+call prctl.PR_SET_NO_NEW_PRIVS	41192 901
+call prctl.PR_SET_PDEATHSIG	42094 515
+call prctl.PR_SET_SECCOMP	42610 992
+call pread	43603 885
+call ptsname_r	44489 732
+call pwrite	45222 837
+call read	46060 789
+call readdir	46850 555
+call readlink	47406 687
+call realpath	48094 662
+call recvmsg	48757 1071
+call removexattr	49829 515
+call rename	50345 485
+call renameat2	50831 895
+call rmdir	51727 441
+call sendmsg	52169 1083
+call setpriority	53253 663
+call setrlimit	53917 690
+call setsid	54608 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	55018 1005
+call setsockopt.SO_REUSEADDR	56024 943
+call setsockopt.TCP_NODELAY	56968 937
+call setusershell	57906 227
+call setxattr	58134 855
+call sigaddset	58990 658
+call sigemptyset	59649 531
+call sigismember	60181 658
+call sigpending	60840 528
+call sigprocmask	61369 1024
+call sigtimedwait	62394 1104
+call socket	63499 945
+call socketpair	64445 1083
+call stat	65529 548
+call statvfs	66078 570
+call statx	66649 998
+call strerror	67648 357
+call symlink	68006 489
+call sync	68496 211
+call syncfs	68708 497
+call syscall.SYS_ioctl	69206 921
+call syscall.SYS_landlock_create_ruleset	70128 1091
+call syscall.SYS_landlock_restrict_self	71220 785
+call syscall.SYS_pidfd_open	72006 759
+call tcgetattr	72766 701
+call tcsetwinsize	73468 689
+call tzset	74158 213
+call unlink	74372 444
+call unlockpt	74817 503
+call vhangup	75321 401
+call waitpid	75723 771
+call write	76495 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -505,6 +507,7 @@ declare posix_spawn_file_actions_init	int32_t @posix_spawn_file_actions_init(voi
 declare posix_spawnattr_destroy	int32_t @posix_spawnattr_destroy(void *) __asm__("posix_spawnattr_destroy");
 declare posix_spawnattr_init	int32_t @posix_spawnattr_init(void *) __asm__("posix_spawnattr_init");
 declare posix_spawnattr_setflags	int32_t @posix_spawnattr_setflags(void *, int16_t) __asm__("posix_spawnattr_setflags");
+declare prctl_PR_SET_NAME	int32_t @prctl_PR_SET_NAME(int32_t, const char *) __asm__("prctl");
 declare prctl_PR_SET_NO_NEW_PRIVS	int32_t @prctl_PR_SET_NO_NEW_PRIVS(int32_t, uint64_t, uint64_t, uint64_t, uint64_t) __asm__("prctl");
 declare prctl_PR_SET_PDEATHSIG	int32_t @prctl_PR_SET_PDEATHSIG(int32_t, int64_t) __asm__("prctl");
 declare prctl_PR_SET_SECCOMP	int32_t @prctl_PR_SET_SECCOMP(int32_t, uint64_t, void *) __asm__("prctl");
@@ -583,28 +586,28 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	76734 466
-layout dirent	77201 864
-layout iovec	78066 1037
-layout landlock_ruleset_attr	79104 3979
-layout msghdr	83084 2792
-layout pollfd	85877 1642
-layout rlimit	87520 739
-layout siginfo_t	88260 2295
-layout sigset_t	90556 195
-layout sock_filter	90752 1692
-layout sock_fprog	92445 995
-layout stat	93441 3066
-layout statvfs	96508 1480
-layout statx	97989 4266
-layout termios	102256 817
-layout timespec	103074 759
-layout winsize	103834 1230
+layout cmsghdr	77236 466
+layout dirent	77703 864
+layout iovec	78568 1037
+layout landlock_ruleset_attr	79606 3979
+layout msghdr	83586 2792
+layout pollfd	86379 1642
+layout rlimit	88022 739
+layout siginfo_t	88762 2295
+layout sigset_t	91058 195
+layout sock_filter	91254 1692
+layout sock_fprog	92947 995
+layout stat	93943 3066
+layout statvfs	97010 1480
+layout statx	98491 4266
+layout termios	102758 817
+layout timespec	103576 759
+layout winsize	104336 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 105065
+values 105567
 
 -- accept4
 local core, library = ...
@@ -1980,6 +1983,26 @@ return function(attr, flags)
 	if result ~= 0 then
 		core.raise()
 		return false, tonumber(result)
+	end
+	local o1 = true
+	core.raise()
+	return o1
+end
+
+-- prctl.PR_SET_NAME, which is C's prctl
+local core, library = ...
+local C = library.find("prctl_PR_SET_NAME")
+
+return function(name)
+	core.text("prctl.PR_SET_NAME, name", name)
+	local call = C
+	if library.callback_count > 0 then call = core.calling(library, C, core.list(name)) end
+	core.errno[0] = 0
+	local result = call(15, name)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return false, reason ~= 0 and reason or nil
 	end
 	local o1 = true
 	core.raise()

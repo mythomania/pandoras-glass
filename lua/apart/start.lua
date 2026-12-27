@@ -30,6 +30,9 @@ end
 load_here("inside")({ ffi = ffi, read = read, fd = 3, time = os.time, open = function(message, tools)
 	local settings = message.values[1].fields
 	for name, value in pairs(settings.environment.fields) do ffi.C.apart_setenv(name, value, 1) end
+	-- PR_SET_NAME. The name is a local so that it's kept until the call has read it.
+	local own_name = require("everything.starting.process_names").name("apart/" .. settings.how)
+	ffi.C.apart_die(15, ffi.cast("uintptr_t", ffi.cast("const char *", own_name)))
 	local lock = load_here("lock")
 	local limits = settings.limits.fields
 	local library = load_here(settings.how, ffi, collectgarbage)({ ffi = ffi, read = read, root = root, directories = texts(settings.directories), kinds = dofile(root .. "/lua/apart/kinds.lua"),
