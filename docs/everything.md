@@ -456,6 +456,10 @@ The user went through docs/questions.md. Their words, by entry:
   not just allow arbitrary untyped metadata, not least for perf. but anyone can theoretically arbitrarily make new kinds". And:
   "also by the original 'bookmarks' whatever i probably meant to say browser bookmarks (for example)"
 
+- Whether the app may read the browsers' bookmark files read-only: first, taken as being about agents, "idk, if they do, ideally
+  don't read their contents. if that's difficult or risky, worst case cdp or something, idk"; then: "oh the APP, the app can yeah.
+  probably would want explicit import, you know how people react to ms edge import"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
