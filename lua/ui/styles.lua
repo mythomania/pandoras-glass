@@ -60,7 +60,7 @@ M.BASE = [[
 	::selection { background: var(--chosen-text, color-mix(in srgb, currentcolor 25%, transparent)); text-decoration: underline overline 1px var(--chosen-text-line, transparent); }
 
 	/* Who has the keys is always seen (WCAG 2.4.7). A look can show it in another way. */
-	:focus-visible, input:not([type="checkbox"], [type="radio"]):focus, textarea:focus, [role^="menuitem"]:focus {
+	:focus-visible, input:not([type="checkbox"], [type="radio"], [type="range"]):focus, textarea:focus, [role^="menuitem"]:focus {
 		outline: 2px solid currentcolor;
 		outline-offset: -2px;
 	}
@@ -157,6 +157,8 @@ M.BASE = [[
 	}
 	[type="radio"]:checked::before { clip-path: circle(25%); }
 
+	[type="range"] { accent-color: currentcolor; cursor: pointer; }
+
 	img { display: block; max-width: 100%; height: auto; object-fit: contain; }
 	button:has(> span), a:has(> span), summary { display: flex; align-items: center; gap: .5em; }
 	/* With a share of the width as its limit, Firefox takes its least width for none at all. */
@@ -230,22 +232,22 @@ M.BASE = [[
 ]]
 
 -- What has the rule that is named like a kind, in the order in which they are written.
-local KINDS = { "page", "top", "heading", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "unfold", "summary",
+local KINDS = { "page", "top", "heading", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "range", "unfold", "summary",
 	"group", "table", "row", "cell", "plane", "mark", "draft", "dialog", "menu", "item", "separator" }
 --: is(KINDS, List(String))
 local ELEMENTS = { page = "body", top = "header", heading = "h1", text = "p", picture = "img", link = "a", button = "button", field = "input", check = "label",
-	box = "label > input", one_of = "select", choices = "fieldset", unfold = "details", summary = "summary", group = "div", plane = "figure", mark = "figure > span > span", draft = "figure > span > b", table = "table", row = "tr",
+	box = "label > input", one_of = "select", choices = "fieldset", range = '[type="range"]', unfold = "details", summary = "summary", group = "div", plane = "figure", mark = "figure > span > span", draft = "figure > span > b", table = "table", row = "tr",
 	cell = "td", dialog = "dialog", menu = "menu", item = "menu button", separator = 'menu > [role="separator"]' }
 --: is(ELEMENTS, Map(String, String))
 -- What stands for a kind in a page that has things of others that are written with the same element.
---: Has = { menus = Boolean, checks = Boolean, lines = Boolean, planes = Boolean }
+--: Has = { menus = Boolean, checks = Boolean, lines = Boolean, planes = Boolean, ranges = Boolean }
 local function elements_of(has)
 	--: is(has, Has)
 	local out = {}
 	--: is(out, Map(String, String))
 	for kind, element in pairs(ELEMENTS) do out[kind] = element end
 	if has.menus then out.button = "button:where(:not(menu *))" end
-	if has.checks then out.field = 'input:where(:not([type="checkbox"], [type="radio"]))' end
+	if has.checks or has.ranges then out.field = 'input:where(:not([type="checkbox"], [type="radio"], [type="range"]))' end
 	if has.planes then out.picture = "img:where(:not(figure *))" end
 	if has.lines then out.field = ":is(" .. (out.field or "") .. ", textarea)" end
 	return out
@@ -848,7 +850,7 @@ local ROWS = 100
 --: Use = { name = String, kinds = List(String) }
 local function uses_of(page)
 	--: is(page, things.Page)
-	local has = { menus = false, checks = false, lines = false, planes = false }
+	local has = { menus = false, checks = false, lines = false, planes = false, ranges = false }
 	--: is(has, Has)
 	local uses, by = {}, {}
 	--: is(uses, List(Use))
@@ -893,6 +895,7 @@ local function uses_of(page)
 		elseif el.kind == "plane" then
 			has.planes = true
 			for _, mark in ipairs(el.marks or {}) do use(mark.look, "mark") end
+		elseif el.kind == "range" then has.ranges = true
 		elseif el.kind == "field" then has.lines = has.lines or el.field.on.multiline
 		else has.checks = has.checks or spread or el.kind == "check" end
 	end

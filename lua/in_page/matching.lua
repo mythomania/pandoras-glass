@@ -67,6 +67,9 @@ function M.new(browser, native)
 				input.checked = thing.checked == "true"
 				input.indeterminate = thing.checked == "mixed"
 			end
+		elseif thing.kind == "range" then
+			-- While it's dragged, it's where the pointer is.
+			if input and not node.matches(":active") then input.valueAsNumber = thing.value * 100 end
 		elseif thing.kind == "one_of" then
 			local choice = browser.HTMLSelectElement.of(node)
 			if choice then choice.value = thing.value or "" end
