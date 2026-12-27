@@ -142,7 +142,7 @@ return function(o)
 		text_way,
 		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "programs", shows = "running.program_rows.Listing", row = "running.program_rows.Row", kind = require("everything.list_kinds").programs, labels = shipped.list_labels.programs or {} }),
 		-- A row of such a list, opened: one Way for all kinds, as the list's is.
-		require("everything.ways.row")({ id = "program", shows = "running.program_rows.Row", kind = require("everything.list_kinds").programs, gone = "no longer running", data = data_way }),
+		require("everything.ways.row")({ id = "program", shows = "running.program_rows.Row", kind = require("everything.list_kinds").programs, gone = "no longer running", data = data_way, leaves_out = { "title" }, parent = { property = "parent_key", label = "Started by", opens = "Open the program that started it" } }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.

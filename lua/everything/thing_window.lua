@@ -1203,6 +1203,17 @@ function M.open(program, first, saved, told, as, spot, inside)
 				of_things[i] = { id = one.id, needs = one.needs, run = function(args, context)
 					local is_run, only = false, what[1]
 					local named = #what == 1 and only and "“" .. only.name .. "”" or #what .. " items"
+					local counts, more = person.question_counts, 0
+					local counted = counts and counts.property
+					for _, one_of in ipairs(counts and what or {}) do
+						local properties = one_of.value.properties
+						for _, own in ipairs(counts and properties ~= nil and values.is_list(properties) and values.items(properties) or {}) do
+							local fields = type(own) == "table" and own.is == "object" and own.fields or nil
+							local number = fields and fields.name == counted and fields.number
+							if type(number) == "number" then more = more + number end
+						end
+					end
+					if counts and more == 1 then named = named .. counts.one elseif counts and more > 1 then named = named .. (counts.many[1] or "") .. more .. (counts.many[2] or "") end
 					program.confirm({ is_destructive = true, question = (question[1] or "") .. named .. (question[2] or ""), about = person.about or "", yes = (person.label:gsub("…$", "")), run = function()
 						is_run = true
 						one.run(args, context)

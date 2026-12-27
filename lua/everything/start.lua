@@ -421,7 +421,7 @@ end, is_in_trash = trash.is_in, copies = copies.known, offered_of = copies.offer
 	say = function(text) program.say(text) end, later = function(fn) sys.wake(fn, sys.now_ms() + 1000) end })
 end
 tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end }
-local listings = require("everything.starting.lists")({ sys = sys, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end })
+local listings = require("everything.starting.lists")({ sys = sys, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of })
 for at, write in pairs(listings.begins) do begins[at] = write end
 -- In every window's search too, as the shelf is.
 for _, one in ipairs(listings.tools) do tools[#tools + 1] = one end
@@ -485,6 +485,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 			local function open(at, title) program.open(at, title) end
 			for _, one in ipairs(sources.notes({ folders = notebooks.folders, look = look, has_texts = function(path) return has_index(path) end, path_of = on_disk.path_of, read = read, open = open })) do out[#out + 1] = one end
 		end
+		for _, one in ipairs(listings.sources) do out[#out + 1] = one end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications
 		if apps and sys.applications then
