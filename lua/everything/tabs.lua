@@ -70,6 +70,8 @@ local M = {}
 
 -- Of a window's state, what is the window's and not the tab's: only the tab that is shown hears of it.
 local OF_WINDOW = { "session", "place" } --: is(OF_WINDOW, List(String))
+-- In the state of a tab that moves to another window: its view goes on with what it was doing (way.Around's goes_on). Never kept.
+local GOES_ON = "goes_on"
 -- What a dragged tab is offered as, only within this program: the id of its window, in digits.
 local TAB = "application/x-everything-tab"
 -- "Go to tab 1" to "Go to tab 9".
@@ -175,7 +177,7 @@ function M.new(o)
 		local out = {} --: is(out, Map(String, Json))
 		for name, one in pairs(values.fields(own.out())) do out[name] = one end
 		for _, name in ipairs(OF_WINDOW) do out[name] = nil end
-		out.tabs = nil
+		out.tabs, out[GOES_ON] = nil, true
 		closes(own)
 		o.quietly(own)
 		local at, name = own.thing.at, own.thing.name
@@ -218,7 +220,7 @@ function M.new(o)
 		local out = {} --: is(out, Map(String, Json))
 		for name, one in pairs(values.fields(own.out())) do out[name] = one end
 		for _, name in ipairs(OF_WINDOW) do out[name] = nil end
-		out.tabs = nil
+		out.tabs, out[GOES_ON] = nil, true
 		closes(own)
 		o.quietly(own)
 		local where, name = own.thing.at, own.thing.name

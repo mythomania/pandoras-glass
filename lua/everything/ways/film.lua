@@ -155,6 +155,8 @@ return function(o)
 			local volumes = o.volumes
 			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
 			local plays = last_kept == nil and not around.starts_still
+			-- It played in the window that it was moved here from.
+			if around.goes_on and attempt(function() return values.fields(around.saved).is_playing == true end) then plays = true end
 			local stage = o.stage
 			local handed = stage and not around.starts_still and stage.hand(around.at()) or nil
 			if handed then
@@ -843,6 +845,8 @@ return function(o)
 					-- Near the end, there's nothing left to go on with.
 					local fields = { at = player and player.is_over and 0 or state.at, volume = state.volume, is_muted = state.is_muted, speed = state.speed, sound = state.sound } --: is(fields, Map(String, Json))
 					if state.text then fields.text = state.text end
+					-- Only for a view that goes on elsewhere (way.Around's goes_on): after a restart nothing plays by itself.
+					if player and player.is_playing then fields.is_playing = true end
 					return { is = "object", fields = fields }
 				end, is_shaped = has_alpha, takes = function() return has_alpha() and {} or nil end, looked = function()
 					around.reach.find(around.at(), function(found)

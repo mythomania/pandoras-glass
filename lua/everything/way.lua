@@ -129,6 +129,7 @@ M.STOPPED = "It was stopped."
 -- What a View gets from its window:
 --   frame: the window, for planes that resize it when zooming; nil: the view doesn't control the size
 --   starts_still: it's shown in a part of another window, where nothing plays before the user has it play
+--   goes_on: `saved` is of a view that was open until now, in a tab that moved to this window: what it was doing goes on, so a film that played plays
 --   has_side_preview: a View with `side_preview` has it shown there
 --   nest(thing, told) -> a Nest: opens the thing by its own Way in a part of this window (everything.nested), sharing what is unsaved and undone with its other windows. told(is_open, why not). nil: not possible here,
 --     as in a page or in what is nested itself. Only after the view was shown
@@ -252,6 +253,7 @@ M.STOPPED = "It was stopped."
 --:   has_side_preview = Optional(Boolean),
 --:   nest = Optional(Function({ thing.Thing, Function({ Boolean, String }, {}) }, { Optional(Nest) })),
 --:   starts_still = Optional(Boolean),
+--:   goes_on = Optional(Boolean),
 --:   window_size = Optional(Function({}, { Number, Number })),
 --:   make_room = Optional(Function({ Number, Number }, { Function({}, {}) })),
 --:   applied = Optional(Applied),
