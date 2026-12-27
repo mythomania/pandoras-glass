@@ -445,3 +445,20 @@ step: a made-up system from `tools/software/trial_root.js` behind `EVERYTHING_SY
 - **Opening a web address with a browser there:** the box has no portal; only the failure notice was seen.
 - **More than a few rows:** a saved search with thousands of bookmarks, the 2000 remembered gone addresses.
 - **The web page,** and sound lists (the box has no sound server).
+
+**A found row says where the thing is (December 28, 2026).** The coordinator's pick, in its words: a found row says where the thing is, whatever place that is (trash,
+a server, a drive, a list of things not on a disk); it is not a mark for the trash.
+
+- **The rule that was wrong:** where a thing is was said by each kind of row for itself, and only by those that had a folder at hand. A file row of the search names its
+  folder, a row of a list names its list (`listing_source`), and the "Properties" source (`set_properties.lua`), which finds things by their address in the store, said
+  only the properties (and the URL of a thing with a title). So a folder found by `for:harbor` read "Sub · for: harbor" in a folder, in another, and in the trash alike.
+- **Now one function says it for any address** (`where_is` in `start.lua`): a web address is itself; what is in the trash (`trash.is_in`) is "Trash"; a file or folder
+  is in its folder, written with `~`; a row of a list is in the list, by its name. The "Properties" source puts it first in the row's note, and the place of a saved
+  search shows it as the path of every row (`ways/trash.lua`, `elsewhere.where`), so a trashed thing reads "Trash" there and not the trash's own folder.
+- **Tried** in the box: `for:harbor` in the search window offers "Sub · ~/Things · for: harbor" and "trial-clock · Running programs · for: harbor"; after the folder was
+  moved to the trash, "Sub · Trash · for: harbor". Saved as a place: "Sub" with "~/Things" and "trial-clock" with "Running programs"; after the folder was trashed and
+  "Reload", "Sub" with "Trash".
+- **Not tried:** a thing on a server or on a drive (it reads as its folder's path there, by the same function); a thing in an archive; a bookmark's row since the
+  change (its URL is said once, first).
+- **Known:** the file rows of the search still say their folder by the search's own text (the folder's name under the searched folder, "Pk"), not by this function; a
+  path in the trash doesn't say which folder it was in.
