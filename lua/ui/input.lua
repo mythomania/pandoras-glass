@@ -1043,8 +1043,24 @@ function Input:uses(e)
 end
 --: is_function(Input.uses, { Input, controls.Key }, { Boolean })
 
+-- Gives up a selection frame that is being drawn: what was chosen before it is chosen again. Whether there was one. For Escape, before anything else gets it.
+function Input:give_up_frame()
+	local gesture = self.gesture
+	local framing = gesture and gesture.framing
+	if not framing then return false end
+	local is = is_of(node_of(self, framing.path))
+	local canceled = is and is.frame and is.frame.canceled
+	end_frame(self, framing)
+	self.gesture = nil
+	if canceled then canceled() end
+	self.ui:answer()
+	return true
+end
+--: is_function(Input.give_up_frame, { Input }, { Boolean })
+
 function Input:key(e)
 	--: is(e, controls.Key)
+	if e.key == "escape" and self:give_up_frame() then return true end
 	local taken = hand_on(self, e)
 	-- Like :focus-visible in browsers: the focus indicator is only shown when the keyboard is used.
 	local hub = self.ui.hub
