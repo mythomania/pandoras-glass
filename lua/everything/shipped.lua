@@ -86,6 +86,9 @@ M.people = {
 	layout = { label = "View", words = "layout tiles icons list columns details", is_here = true },
 	layout_tiles = { label = "View as tiles", words = "icons grid layout", is_here = true },
 	layout_list = { label = "View as list", words = "details columns table layout", is_here = true },
+	layout_squares = { label = "View as squares", words = "disk usage space treemap folder size layout", is_here = true },
+	go_into = { label = "Go into folder", words = "squares zoom in deeper folder disk usage", is_here = true, about = "Show the folder that leads to the selected item, or to the one under the pointer" },
+	go_out = { label = "Go out of folder", words = "squares zoom out up parent folder disk usage", is_here = true, about = "Show the folder that contains the one shown" },
 	side_preview = { label = "Side preview", words = "show hide pane panel selected file details", is_here = true },
 	layout_for_all = { label = "Use this view for all folders", words = "layout columns default", is_here = true },
 	show_size = { label = "Show or hide size", words = "column file size bytes", is_here = true },
@@ -94,6 +97,7 @@ M.people = {
 	show_length = { label = "Show or hide length", words = "column duration time video audio", is_here = true },
 	show_dimensions = { label = "Show or hide dimensions", words = "column width height resolution pixels image video", is_here = true },
 	show_frame_rate = { label = "Show or hide frame rate", words = "column fps video", is_here = true },
+	show_contained = { label = "Show or hide size with contents", words = "column folder size disk usage space", is_here = true },
 	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
 	filter_rows = { label = "Filter", words = "show only rows hide where", is_here = true },
 	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
@@ -105,6 +109,8 @@ M.people = {
 	sort_by_frame_rate = { label = "Sort by frame rate", words = "fps order", is_here = true },
 	read_all = { label = "Read all", words = "sort length dimensions files inside whole folder", is_here = true },
 	stop_reading = { label = "Stop reading", words = "sort length dimensions files cancel", is_here = true },
+	sort_by_contained = { label = "Sort by size with contents", words = "folder size disk usage space largest smallest order", is_here = true },
+	stop_measuring = { label = "Stop measuring", words = "disk usage space folder size cancel", is_here = true },
 	sort_ascending = { label = "Ascending order", words = "sort reverse", is_here = true },
 	sort_descending = { label = "Descending order", words = "sort reverse", is_here = true },
 	names_natural = { label = "Sort names naturally (2, 10)", words = "sort natural numbers by value", is_here = true },
@@ -459,6 +465,10 @@ M.bindings = {
 	{ id = "next view", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
 	{ id = "layout_tiles", scope = "thing", keys = { "ctrl+2" } },
+	{ id = "layout_squares", scope = "thing", keys = { "ctrl+3" } },
+	-- In the squares view of a folder. The wheel goes one folder toward the target per step (everything.squares).
+	{ id = "go_into", scope = "thing", keys = { "alt+down" }, pointer = { "wheel:up" } },
+	{ id = "go_out", scope = "thing", keys = { "alt+up" }, pointer = { "wheel:down" } },
 	{ id = "side_preview", scope = "thing", keys = { "alt+p" }, in_text = true },
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	-- In a table, Ctrl+F searches. These keys are those of Excel.
@@ -844,6 +854,9 @@ M.groups = {
 		layout
 		layout_tiles
 		layout_list
+		layout_squares
+		go_into
+		go_out
 		side_preview
 		layout_for_all
 		show_size
@@ -852,6 +865,7 @@ M.groups = {
 		show_length
 		show_dimensions
 		show_frame_rate
+		show_contained
 		filter
 		filter_rows
 		filter_none
@@ -866,6 +880,8 @@ M.groups = {
 		sort_by_frame_rate
 		read_all
 		stop_reading
+		sort_by_contained
+		stop_measuring
 		sort_ascending
 		sort_descending
 		names_natural
