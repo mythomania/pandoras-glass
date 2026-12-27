@@ -9,6 +9,7 @@
 local cameras = require("model.camera")
 local memories = require("bind.memory")
 local model_opening = require("model.opening")
+local declared_settings = require("everything.declared_settings")
 local raster = require("draw.raster")
 local results = require("results")
 local scenes = require("model.scene")
@@ -31,7 +32,7 @@ local UNREAD = "Can't read this model."
 --: All = { held = List(Held), is_watching = Boolean }
 --: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
 --:     most_bytes = Function({}, { Number }), page_limits = Function({}, { views.Limits }),
---:     set_of = Function({ String }, { Map(String, Number) }), opens = Function({ Map(String, Number) }, { cameras.How }) }
+--:     set_of = Function({ String }, { declared_settings.Model }), opens = Function({ declared_settings.Model }, { cameras.How }) }
 
 function M.kept() return { held = {}, is_watching = false } end
 --: is_function(M.kept, {}, { All })

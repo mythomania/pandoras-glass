@@ -23,6 +23,7 @@
 local formats = require("clipboard.formats")
 local hash = require("web.hash")
 local property = require("finding.property")
+local rule_kind = require("clipboard.rule_kind")
 local rules = require("clipboard.rules")
 local shelves = require("clipboard.shelf")
 
@@ -145,7 +146,7 @@ function M.new(o)
 	--: is_function(new_of, { Source, List(shelves.NewFormat), List(String), Optional(Number), Optional(How), Function({ shelves.New }, {}) }, {})
 
 	-- The settings can change at any time, and the rules are only prepared again when they have.
-	local decided_for, decide = nil, nil --: is(decided_for, Optional(rules.Settings)); is(decide, Optional(Function({ List(property.Property) }, { Optional(rules.Rule) })))
+	local decided_for, decide = nil, nil --: is(decided_for, Optional(rules.Settings)); is(decide, Optional(Function({ List(property.Property) }, { Optional(rule_kind.Rule) })))
 	local function rule_for(source, is_secret)
 		--: is(source, Source); is(is_secret, Boolean)
 		local settings = o.settings()
@@ -156,7 +157,7 @@ function M.new(o)
 		end
 		return own(rules.properties({ types = source.types, origin = source.origin, program = source.program, is_secret = is_secret, is_encrypted = source.is_encrypted, is_removable = source.is_removable, hour = o.hour() })), settings
 	end
-	--: is_function(rule_for, { Source, Boolean }, { Optional(rules.Rule), rules.Settings })
+	--: is_function(rule_for, { Source, Boolean }, { Optional(rule_kind.Rule), rules.Settings })
 
 	local function tidy()
 		local most = o.settings().most_bytes

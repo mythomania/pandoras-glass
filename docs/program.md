@@ -101,7 +101,7 @@ colors = { accent = "#c04a00" }
 transparent_picture_background = "checkerboard"
 ```
 
-`look_settings.lua` lists all settings. Without `color_scheme`, the theme follows the desktop (org.freedesktop.portal.Settings). Actions such as "Make window more transparent", "Use dark theme" and "Settings…" change it too, with undo.
+`everything/declared_settings.lua` has all settings. With `color_scheme = "system"`, which is the default, the theme follows the desktop (org.freedesktop.portal.Settings). Actions such as "Make window more transparent", "Use dark theme" and "Settings…" change it too, with undo.
 
 - **Fonts** can be chosen for text and for code, with an own fallback order: see [fonts.md](fonts.md).
 - **The file is created with the first change** and written after a pause. Only changed values are edited, so the rest of the file is preserved.

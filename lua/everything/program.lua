@@ -32,6 +32,7 @@ local confirms = require("everything.confirm")
 local copying = require("everything.copies")
 local shelves = require("everything.shelf")
 local described = require("web.described")
+local declared = require("data.declared")
 local deleting = require("everything.deleting")
 local disk = require("everything.disk")
 local doing = require("everything.doing")
@@ -223,8 +224,6 @@ local KEEP_MS = 1000
 
 local function nothing() end
 local MOST_RECENT = 30
--- How large a dragged picture may be to be previewed before it's dropped, unless the settings say otherwise.
-local PREVIEW_DROPS_MB = 16
 -- When the program starts, how long each window waits for the previous one (ms).
 local PATIENCE_MS = 300
 -- How often, and after how long, a new window is asked again for its place.
@@ -410,27 +409,12 @@ function M.new(o)
 	end, count = markings.SLOTS, usage = usage, state = slot_state, changed = save })
 	-- Those who have this table look into it each time, so it stays the same one when the settings change.
 	local bound = bindings.bind(o.shipped.bindings, {}, nil)
-	o.settings.add(function(fields)
-		local faults = {} --: is(faults, List(String))
-		local function presses_of(name)
-			--: is(name, String)
-			local out, given = {}, fields[name] --: is(out, Map(String, List(String)))
-			for id, presses in pairs(type(given) == "table" and given.is == "object" and given.fields or {}) do
-				local own = {} --: is(own, List(String))
-				local is_right = attempt(function()
-					for i, press in ipairs(values.items(presses)) do own[i] = values.text(press) end
-					return true
-				end)
-				if is_right then out[id] = own else faults[#faults + 1] = name .. "." .. id .. " must be a list of texts" end
-			end
-			return out
-		end
-		--: is_function(presses_of, { String }, { Map(String, List(String)) })
-		local own_keys = presses_of("key_bindings")
-		local new = bindings.bind(o.shipped.bindings, own_keys, presses_of("pointer_bindings"))
+	o.settings.follow(function(settings)
+		local own_keys = settings.key_bindings.value
+		local new = bindings.bind(o.shipped.bindings, own_keys, settings.pointer_bindings.value)
 		bound.by_press, bound.by_id, bound.in_text = new.by_press, new.by_id, new.in_text
 		typing.bind(own_keys)
-		return faults
+		return {}
 	end)
 	local windows = o.present(bound)
 
@@ -507,7 +491,8 @@ function M.new(o)
 		for _, one in ipairs(recent) do one.path = after(one.path, from, to) or one.path end
 		o.shelf.moved(from, to, after)
 		done_in.moved(function(key) return after(key, from, to) end)
-		o.look.moved(function(path) return after(path, from, to) end)
+		local trouble = o.look.changes.moved(function(path) return after(path, from, to) end)
+		if trouble then o.log("The settings of " .. from .. " can't be changed: " .. trouble) end
 		save()
 	end, changed = function(folder_at)
 		local path = disk.path_of(folder_at)
@@ -750,7 +735,7 @@ function M.new(o)
 		end
 	end
 	--: is_function(small_of, { String, Function({ way.Small }, {}) }, { Function({}, {}) })
-	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return (o.look.own().preview_drops_mb or PREVIEW_DROPS_MB) * 1000000 end, now_ms = o.now_ms, wake = o.wake })
+	local held = helds.new({ small_at = small_of, small = o.smalls.of_bytes, most_bytes = function() return o.settings.now().max_drag_preview_megabytes.value * 1000000 end, now_ms = o.now_ms, wake = o.wake })
 	-- is_read: called once `given` isn't needed any more.
 	-- spot: where what is opened should be.
 	local function take(given, folder, from, is_read, spot)
@@ -991,55 +976,41 @@ function M.new(o)
 		end })
 	end
 	--: is_function(follow_key, { Optional(String) }, {})
-	local function set_switch(name, is_on)
-		--: is(name, String); is(is_on, Boolean)
-		local why = o.settings.set({ "desktop", name }, is_on)
+	local function change(one)
+		--: is(one, declared.Change)
+		local why = o.settings.change({ one })
 		if why then notice(why, nil) end
 		return why == nil
 	end
-	--: is_function(set_switch, { String, Boolean }, { Boolean })
+	--: is_function(change, { declared.Change }, { Boolean })
 	-- wants_key: the wish that they asked for here just now.
 	local is_started, wants_key = false, nil --: is(wants_key, Optional(String))
 	local function set_key(is_on)
 		--: is(is_on, Boolean)
 		wants_key = is_on and FIND.name or nil
-		set_switch("global_search_shortcut", is_on)
+		change(o.settings.now().desktop.global_search_shortcut.to(is_on))
 		wants_key = nil
 	end
 	--: is_function(set_key, { Boolean }, {})
 	-- Whether the desktop is asked for a key for this action.
 	local function set_shortcut(id, is_on)
 		--: is(id, String); is(is_on, Boolean)
-		local items = {} --: is(items, List(Json))
-		for _, one in ipairs(shortcuts) do if one ~= id then items[#items + 1] = one end end
-		if is_on then items[#items + 1] = id end
+		local ids = {} --: is(ids, List(String))
+		for _, one in ipairs(shortcuts) do if one ~= id then ids[#ids + 1] = one end end
+		if is_on then ids[#ids + 1] = id end
 		wants_key = is_on and id or nil
-		local why = o.settings.set({ "desktop", "global_shortcuts" }, { is = "list", items = items })
-		if why then notice(why, nil) end
+		change(o.settings.now().desktop.global_shortcuts.to(ids))
 		wants_key = nil
 	end
 	--: is_function(set_shortcut, { String, Boolean }, {})
-	o.settings.add(function(fields)
-		local faults, own = {}, fields.desktop --: is(faults, List(String))
-		local function switch(name)
-			--: is(name, String)
-			local one = type(own) == "table" and own.is == "object" and own.fields[name] or nil
-			if one ~= nil and type(one) ~= "boolean" then faults[#faults + 1] = "desktop." .. name .. " must be true or false" end
-			return one == true
-		end
-		--: is_function(switch, { String }, { Boolean })
-		local key, dropped = switch("global_search_shortcut"), switch("accept_drops_on_desktop")
-		local is_other_key, is_other_drops = key ~= has_key, dropped ~= drops
-		has_key, drops, stays = key, dropped, switch("keep_running_without_windows")
-		local wanted, list = {}, type(own) == "table" and own.is == "object" and own.fields.global_shortcuts or nil --: is(wanted, List(String))
-		if type(list) == "table" and list.is == "list" then
-			for _, id in ipairs(list.items) do if type(id) == "string" then wanted[#wanted + 1] = id else faults[#faults + 1] = "desktop.global_shortcuts must be a list of the ids of actions" end end
-		elseif list ~= nil then faults[#faults + 1] = "desktop.global_shortcuts must be a list of the ids of actions" end
-		is_other_key = is_other_key or table.concat(wanted, "\n") ~= table.concat(shortcuts, "\n")
-		shortcuts = wanted
+	o.settings.follow(function(settings)
+		local own = settings.desktop
+		local key, dropped, wanted = own.global_search_shortcut.value, own.accept_drops_on_desktop.value, own.global_shortcuts.value
+		local is_other_key, is_other_drops = key ~= has_key or table.concat(wanted, "\n") ~= table.concat(shortcuts, "\n"), dropped ~= drops
+		has_key, drops, stays, shortcuts = key, dropped, own.keep_running_without_windows.value, wanted
 		if is_started and is_other_key then follow_key(wants_key) end
 		if is_started and is_other_drops then follow_drops() end
-		return faults
+		return {}
 	end)
 	-- A picture of all screens, as a draft in a window of its own (docs/capture.md).
 	local is_capturing = false
@@ -1119,8 +1090,8 @@ function M.new(o)
 		end)
 		local licenses = o.licenses
 		if licenses then add("licenses", function() open_at(disk.at_of(reach, licenses), name_of(licenses), nil, function(_, trouble) if trouble ~= "" then say(trouble) end end) end) end
-		if look.is_dark() then add("look_light", function() look.by("light") end) else add("look_dark", function() look.by("dark") end) end
-		if look.said() then add("look_desktop", function() look.by(nil) end) end
+		if look.is_dark() then add("look_light", function() look.changes.by("light") end) else add("look_dark", function() look.changes.by("dark") end) end
+		if look.changes.said() then add("look_desktop", function() look.changes.by(nil) end) end
 		if with then
 			local is_on = with.is_on()
 			add(is_on and "not_open_with" or "open_with", function()
@@ -1278,13 +1249,13 @@ function M.new(o)
 				if has_newer then offer("restart", restart) end
 				offer(stays and "no_stay" or "stay", function()
 					local is_on = not stays
-					if set_switch("keep_running_without_windows", is_on) then notice(is_on and "Everything stays open without windows. “Quit” ends it." or "Everything ends with its last window.", nil) end
+					if change(o.settings.now().desktop.keep_running_without_windows.to(is_on)) then notice(is_on and "Everything stays open without windows. “Quit” ends it." or "Everything ends with its last window.", nil) end
 				end)
 				offer(o.copies.is_on() and "clipboard_off" or "clipboard_on", function() o.copies.set_on(not o.copies.is_on()) end)
 				if typed ~= "" then offer("clear_clipboard", o.copies.clear) end
 				offer(drops and "no_drops" or "drops", function()
 					local is_on = not drops
-					if set_switch("accept_drops_on_desktop", is_on) and is_on then notice("What you drop on empty space now opens here. Meanwhile, clicks there don't reach your wallpaper or desktop shell.\nTo turn it off, search for “Stop accepting drops on the desktop”.", nil) end
+					if change(o.settings.now().desktop.accept_drops_on_desktop.to(is_on)) and is_on then notice("What you drop on empty space now opens here. Meanwhile, clicks there don't reach your wallpaper or desktop shell.\nTo turn it off, search for “Stop accepting drops on the desktop”.", nil) end
 				end)
 				-- A folder of notes is named where it is shown.
 				local notebooks, front = o.notebooks, all[#all]

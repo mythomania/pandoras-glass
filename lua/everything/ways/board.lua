@@ -19,6 +19,7 @@ local painting = require("boards.painting")
 local paints = require("draw.paint")
 local planes = require("ui.plane")
 local results = require("results")
+local declared_settings = require("everything.declared_settings")
 local seens = require("everything.seen")
 local texts = require("unicode.texts")
 local way = require("everything.way")
@@ -102,7 +103,7 @@ function M.new(o)
 				local alpha = floor(floor(back / 2 ^ 24) * document.own_paper + 0.5)
 				back = alpha * 2 ^ 24 + back % 2 ^ 24
 				-- Nothing behind it shines through that letters would have to stand out from.
-				if alpha >= seens.READABLE * 255 then halo = nil end
+				if alpha >= declared_settings.READABLE * 255 then halo = nil end
 			end
 			local new = { back = back, colors = colors, halo = halo, sources = { picture = pictures.picture, file = there.file } } --: is(new, drawn.Look)
 			look, worn, on, version = new, document, background, version + 1

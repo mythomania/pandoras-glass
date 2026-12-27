@@ -5,14 +5,12 @@ return function(o)
 	local sys, settings = o.sys, o.settings
 	-- journal_…: of a graph of Logseq, how it calls the pages of days (everything.note_files), read from its settings when the folder is named.
 	-- format: "obsidian" for Markdown files, which is what one without it is, "logseq" or "org". It's found out when the folder is named, and the person can correct it there.
-	local NOTEBOOK_KINDS = { obsidian = true, logseq = true, org = true }
 	local function notebook_folders()
-		local own, out = settings.fields().notebooks, {}
-		for path, one in pairs(type(own) == "table" and own.is == "object" and own.fields or {}) do
-			local f = type(one) == "table" and one.is == "object" and one.fields or {}
-			local title, file, folder = f.journal_title_format, f.journal_file_name_format, f.journal_folder
-			out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path, kind = NOTEBOOK_KINDS[f.format] and f.format or "obsidian",
-				days = type(title) == "string" and type(file) == "string" and type(folder) == "string" and { title = title, file = file, folder = folder } or nil }
+		local own, out = settings.now().notebooks, {}
+		for _, path in ipairs(own.names) do
+			local one = own.at(path)
+			local title, file, folder = one.journal_title_format.value, one.journal_file_name_format.value, one.journal_folder.value
+			out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path, kind = one.format.value, days = title and file and folder and { title = title, file = file, folder = folder } or nil }
 		end
 		table.sort(out, function(a, b) return a.path < b.path end)
 		return out
@@ -31,14 +29,14 @@ return function(o)
 		for _, one in ipairs(notebook_folders()) do if one.path == path then return true end end
 		return false
 	end, set = function(path, is_one)
-		local fields
-		if is_one then
-			fields = { format = notebook_kind(path) }
-			if fields.format == "logseq" then
-				local said = require("notes.logseq").settings(sys.files.read_file(path .. "/logseq/config.edn") or "")
-				fields.journal_title_format, fields.journal_file_name_format, fields.journal_folder = said.title_format, said.file_format, said.journals
-			end
+		local notebooks = settings.now().notebooks
+		if not is_one then return settings.change({ notebooks.drop(path) }) end
+		local one, kind = notebooks.at(path), notebook_kind(path)
+		local changes = { one.format.to(kind) }
+		if kind == "logseq" then
+			local said = require("notes.logseq").settings(sys.files.read_file(path .. "/logseq/config.edn") or "")
+			changes[2], changes[3], changes[4] = one.journal_title_format.to(said.title_format), one.journal_file_name_format.to(said.file_format), one.journal_folder.to(said.journals)
 		end
-		return settings.set({ "notebooks", path }, fields and { is = "object", fields = fields })
+		return settings.change(changes)
 	end, has_texts = function(path) return o.has_index(path) end }
 end
