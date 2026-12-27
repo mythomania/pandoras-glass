@@ -37,7 +37,7 @@ return function(o)
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory),
 		flattened = require("picture.flattened_reading").new({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }) })
 	local weights, executables = require("weights.reading"), require("executables.reading").new({ is_there = function(path) return sys.files.status(path) ~= nil end })
-	local properties = require("everything.file_properties").chain({ pictures = metadata.properties, executables = executables })
+	local properties = require("everything.file_properties").chain({ pictures = metadata.properties, executables = executables, memory = sys.memory })
 	-- What the columns of folders say of what is inside files, of folders on the disk: from the folder's index where it has read the file, else read a few files at a time and saved
 	-- beside the indexes, which only this user can read, as it has names of files.
 	local read_names = require("everything.arranging").read_names(require("everything.arranging").FOLDER)

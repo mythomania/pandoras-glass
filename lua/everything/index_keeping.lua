@@ -24,5 +24,5 @@ return function(sys)
 		if not text_files.is_text(bytes) then return nil, "binary" end
 		local text = text_files.read(bytes)
 		return text, text and "" or "encoded"
-	end, read_properties = file_properties.chain({ pictures = metadata.new({ memory = sys.memory, open = nil, chunk = png_chunk(sys.memory) }).properties, executables = executables }) }) })
+	end, read_properties = file_properties.chain({ pictures = metadata.new({ memory = sys.memory, open = nil, chunk = png_chunk(sys.memory) }).properties, executables = executables, memory = sys.memory }) }) })
 end

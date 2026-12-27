@@ -179,6 +179,8 @@ M.parts = {
 	{ id = "length", name = "length_seconds", label = "Length", wide = 5, begins_down = true, of = "video audio" },
 	{ id = "dimensions", name = "width_px", label = "Dimensions", wide = 7.5, begins_down = true, of = "image video", with = "height_px" },
 	{ id = "frame_rate", name = "frames_per_second", label = "Frame rate", wide = 5.5, begins_down = true, of = "video" },
+	{ id = "font_family", name = "font_family", label = "Family", wide = 11, begins_down = false, of = "font" },
+	{ id = "font_style", name = "font_style", label = "Style", wide = 8, begins_down = false, of = "font" },
 }
 --: is(M.parts, List(Part))
 
@@ -281,7 +283,11 @@ function M.supply(all, read)
 			local a, b = read_value(known, one.name), read_value(known, with)
 			return type(a) == "number" and type(b) == "number" and a * b or nil
 		end
-		if part ~= "type" then return value(key, part) end
+		if part ~= "type" then
+			-- A text from inside a file is sorted as it's searched: "bold" beside "Bold".
+			local own = value(key, part)
+			return one and type(own) == "string" and texts.fold(own) or own
+		end
 		return tostring(10 + (places[kind_of(key)] or 80)) .. " " .. (all.is_folder(all.index[key] or 0) and "" or kinds.ending(key))
 	end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
 		local i = all.index[key] or 0

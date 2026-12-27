@@ -96,6 +96,7 @@ A film's length, a picture's dimensions and a film's frame rate are parts of fol
 - **While such a choice is on,** the folder's files of those kinds are read (or taken from the index) as for sorting, with the same limit, "Read all" and "Stop reading"; the filter control counts ("6 of 300 · Under 4 min · read 36 of 300 files"), unless the sort control already does. A file that isn't read yet is hidden, also by "No length": nobody knows yet whether it has one. If files stay unread, the control says how many ("· 7 files not read"). The ✕ of the filter also stops what was only read for it.
 - **Counts** beside the choices are there once every such file of the folder is read; a count of the files read so far would look like the folder's.
 - **"No length" and "No dimensions"** are the files of those kinds in which the reader found none: truncated and broken ones.
+- **Fonts:** "Family" and "Style" (`font_family`, `font_style`), where the folder has font files. `lua/font/properties.lua` is their link in the chain: it reads the name table alone (TrueType, OpenType, the first font of a collection, WOFF), in Lua, a few kilobytes per file, and chooses the names as the font's own window does (`text.font_names`). The process that draws fonts isn't started for a column. Not WOFF2: its tables are compressed as one, so the whole file would be unpacked for a name, and Brotli's dictionary would have to reach both processes.
 - **Not built:** folders that aren't on the disk and folders in a page, where nothing is read.
 
 ## Live updates and their cost
