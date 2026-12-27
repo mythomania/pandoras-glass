@@ -428,13 +428,17 @@ step: a made-up system from `tools/software/trial_root.js` behind `EVERYTHING_SY
   "Missing · watch".
 - **Board:** a running program's row copied (Ctrl+C) and pasted (Ctrl+V) on a JSON Canvas in editing; saved, the file has one item
   `{"type":"link","url":"everything:programs/list/98-251675511",…}`, and the folder's picture of the board shows the address.
+- **"Open link" on a board** (December 28): it was offered only for an item that has a link beside what it is (`belongs.link`, as Excalidraw has it), so not for a
+  JSON Canvas link item, which is its address, whether to the web or to a thing of the app. Now it's offered for whatever a double click on the item follows
+  (`painting.address`). Pressed with the pasted row selected (Ctrl+A), in editing and after "Done editing": while the program ran, its window opened; after it ended,
+  "99-251781179: It no longer exists." The notice has the end of the address: a JSON Canvas link holds only a URL, so nothing there knows what the thing was called.
 - **A link in a Markdown file** (`[Running programs](everything:programs)`), pressed: nothing opens, as described above.
 
 **Not tried:**
 
-- **Following a pasted link on a board,** live or gone (`follow_link` with `links.own`): in the box the pasted item was not in the visible part of the board's
-  window (the folder's picture shows it), a double click hit nothing, and "Open link" wasn't offered with all selected. Whether the item is where it should be after
-  a paste was not found out. Only the written file was read.
+- **A double click on a pasted link on a board** (what follows a link to a web address there too, `viewing.open` and `open_address` in `ways/board.lua`; one click
+  only selects): in the box the pasted item was never in the visible part of the board's window, with the pointer on the board or off it, so no position could be
+  pressed. The action below runs the same function.
 - **Pasting onto an Excalidraw board,** and pasting a bookmark or a mixed copy (files and rows) onto any board.
 - **A mixed drop on the shelf** (files and rows in one drag), and a drop out of an archive together with rows.
 - **A thing by its address dragged from the shelf** to a folder, a board or another program.
