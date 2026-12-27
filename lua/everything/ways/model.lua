@@ -64,7 +64,7 @@ local NEAREST, FARTHEST = 1e-6, 1e6
 -- Zooming out stops where the picture is this many diagonals high, so that the scene is still a point of a few pixels.
 local WIDEST = 200
 
--- What look.json says of the light ("model"), as a Projection has it. The usual one comes from behind the left
+-- What the settings say of the light ("model"), as a Projection has it. The usual one comes from behind the left
 -- shoulder of someone who looks at the front of the scene, 48 degrees above the ground.
 local LIGHT_SIDE, LIGHT_HEIGHT, LIGHT, ABOVE, BELOW = -33.7, 48, 0.8, 0.35, 0.15
 local function light_of(set)
@@ -75,7 +75,7 @@ local function light_of(set)
 end
 --: is_function(light_of, { Map(String, Number) }, { List(Number) })
 
--- How a model opens and is drawn with these settings (look.json's "model"). Nothing else reads their names, so
+-- How a model opens and is drawn with these settings ("model"). Nothing else reads their names, so
 -- that they can move.
 local function opens(set)
 	--: is(set, Map(String, Number))
@@ -326,7 +326,7 @@ function M.new(o)
 
 			told({ page = function()
 				local name = around.thing.name
-				-- look.json may have changed the light.
+				-- The settings may have changed the light.
 				local set = around.seen("model", around.thing).model
 				local how = opens(set)
 				local light, is_other = how.light, (how.smooth or 2) ~= smoothed
@@ -358,7 +358,7 @@ function M.new(o)
 					action("turn_up", function() turn(0, STEP) end), action("turn_down", function() turn(0, -STEP) end) }
 				local set_model = around.set_model
 				if not set_model then return all end
-				-- Each changes what look.json says of this model, from what counts for it now.
+				-- Each changes what the settings say of this model, from what counts for it now.
 				local function step(id, name, usual, by, least, most, turns)
 					--: is(id, String); is(name, String); is(usual, Number); is(by, Number); is(least, Number); is(most, Number); is(turns, Boolean)
 					all[#all + 1] = action(id, function()

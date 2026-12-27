@@ -34,6 +34,7 @@ local looking = require("everything.look_layers")
 local looks = require("ui.looks")
 local markings = require("ui.marking")
 local model_views = require("everything.model_views")
+local values = require("web.values")
 local model_views_carried = require("everything.model_views_carried")
 local model_way = require("everything.ways.model")
 local offered = require("everything.offered")
@@ -110,7 +111,7 @@ local MOST_LINKS = 10
 -- Where the computer gives out the folder that is shared, what does things with its files, and what was moved to the trash from here (everything.web_page).
 local SHARED, REMOTE_FILES, REMOVED = "shared", "files", "removed"
 
--- What the computer says in the page. look: the person's look.json. begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called.
+-- What the computer says in the page. look: the appearance settings of the computer, as JSON (everything.web_page). begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called.
 -- can_change: this device can change files; can_arrange: also add, move and remove them. has_models: the computer draws 3D models.
 --: First = { look = Optional(String), begins = String, name = String, can_change = Boolean, can_arrange = Boolean, has_models = Boolean }
 
@@ -241,15 +242,15 @@ return function(browser, parts)
 
 	-- Look ---------------------------------------------------------------------------------------------------------------
 
-	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if look.json says so.
+	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if the settings say so.
 	shipped.look.all.blur = false
 	local look, computer = looking.new(shipped.look), looking.empty()
 	local own_look = first.look
 	if own_look then
 		local faults = {} --: is(faults, List(String))
-		local read, why = attempt(function() return looking.read(own_look, faults) end)
-		if read then computer = read else log("Can't read look.json, so the usual appearance is shown. " .. (why or "")) end
-		if #faults > 0 then log("Ignored in look.json: " .. table.concat(faults, "; ")) end
+		local read, why = attempt(function() return looking.read(values.fields(json.read(own_look)), faults) end)
+		if read then computer = read else log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
+		if #faults > 0 then log("Ignored in the settings: " .. table.concat(faults, "; ")) end
 	end
 	-- All browsers can.
 	look.blurs(true)

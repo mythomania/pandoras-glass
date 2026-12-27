@@ -118,8 +118,8 @@ local M = {}
 --   keep(): out() has changed. sized(): size() has changed
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
--- set_model(name, value): what look.json says of this thing under "model". nil: nothing can be written here.
--- change_look(f): f changes what look.json says of this thing. look_for_folders(what): what it says of that ("sort", "filter" or "layout") holds for all folders from now on. nil: nothing can be written here. clock(): nil: nobody knows it
+-- set_model(name, value): what the settings say of this thing under "model". nil: nothing can be written here.
+-- change_look(f): f changes what the settings say of this thing. look_for_folders(what): what it says of that ("sort", "filter" or "layout") holds for all folders from now on. nil: nothing can be written here. clock(): nil: nobody knows it
 -- A file that the program itself uses, such as its settings. While a window shows it, the text in the window applies, even if it isn't saved yet.
 --   description: the allowed content
 --   problem(): why it can't be written, or nil

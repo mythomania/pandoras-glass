@@ -1,23 +1,25 @@
-// What somebody has changed of the appearance in this browser: colors, opacity, and how folders are sorted, filtered and laid out. It's on top of the computer's look.json, which stays as it is, as a
-// phone may need something else, and a device that can only read can have it, too. As look.json, but in the browser's storage: what is about single things by share, the rest for all of them.
+// What somebody has changed of the appearance in this browser: colors, opacity, and how folders are sorted, filtered and laid out. It's on top of the computer's settings, which stay as they are, as a
+// phone may need something else, and a device that can only read can have it, too. As settings.toml, but in the browser's storage and as JSON: what is about single things by share, the rest for all of them.
 //
 //   look_here({ look, computer, share, changed }) -> the parts of everything.look's Looks that change something, and reset() -> a Step, has_any()
-//     look: everything.look_layers' Look. computer: the Layers of look.json. share: what the shared thing is called. changed(): it looks otherwise now
+//     look: everything.look_layers' Look. computer: the Layers of the computer's settings. share: what the shared thing is called. changed(): it looks otherwise now
 import * as json from "../web/json.js";
 import * as layered from "./look_layers.js";
-import * as looks from "../ui/looks.js";
+import * as settings_before from "./settings_before.js";
 /** @import { Layers, Look, Partial } from "./look_layers.js" */
 /** @import { Json } from "../web/json.js" */
 /** Of everything.look. @typedef {{ back: () => string | undefined, forth: () => string | undefined, kept: (text: string) => Json }} Step */
 
 /** Where a Partial is in Layers. @typedef {{ which: "all" | "types" | "things", name: string }} Place */
-/** `as` can also be "system": as the device has it, whatever the computer's look.json says. @typedef {[Step | undefined, string]} Stepped */
+/** `as` can also be "system": as the device has it, whatever the computer's settings say. @typedef {[Step | undefined, string]} Stepped */
 
-const ALL = "look";
+const ALL = "settings";
+// As it was called while the computer had look.json, in whose form it was.
+const ALL_BEFORE = "look";
 
 /** @param {{ look: Look, computer: Layers, share: string, changed: () => void }} options */
 export function look_here({ look, computer, share, changed }) {
-	const THINGS = `look ${share}`;
+	const THINGS = `settings ${share}`;
 	let mine = layered.empty(), is_told = false;
 
 	/** @param {Layers} layers @param {Place} place */
@@ -47,14 +49,16 @@ export function look_here({ look, computer, share, changed }) {
 	}
 	function read() {
 		mine = layered.empty();
-		for (const key of [ALL, THINGS]) try {
-			const text = localStorage.getItem(key);
-			if (text === null) continue;
-			const [value] = json.read(text);
+		for (const [key, before] of [[ALL, ALL_BEFORE], [THINGS, `look ${share}`]]) try {
+			const text = localStorage.getItem(key), old = text ?? localStorage.getItem(before);
+			if (old === null) continue;
+			const [value] = json.read(old);
 			if (typeof value !== "object" || value.is !== "object") continue;
-			const as = value.fields.get("as");
-			value.fields.delete("as");
-			const { all, types, things } = layered.read(json.write_any(value), []);
+			const fields = text === null ? settings_before.look(value.fields, []) : value.fields;
+			const own = fields.get("appearance");
+			const as = typeof own === "object" && own.is === "object" ? own.fields.get("color_scheme") : undefined;
+			if (typeof own === "object" && own.is === "object") own.fields.delete("color_scheme");
+			const { all, types, things } = layered.read(fields, []);
 			if (key === THINGS) mine.things = things;
 			else mine = { ...mine, all, types, as: typeof as === "string" ? as : undefined };
 		} catch (error) {
@@ -65,8 +69,8 @@ export function look_here({ look, computer, share, changed }) {
 		/** @param {Map<string, Partial>} all @returns {Json} */
 		const each = (all) => object([...all].map(([name, one]) => [name, partial_json(one)]));
 		try {
-			localStorage.setItem(ALL, json.write_any(object([["as", mine.as], ["all", partial_json(mine.all)], ["types", each(mine.types)]])));
-			localStorage.setItem(THINGS, json.write_any(object([["things", each(mine.things)]])));
+			localStorage.setItem(ALL, json.write_any(object([["appearance", object([["color_scheme", mine.as], ["default", partial_json(mine.all)], ["by_type", each(mine.types)]])]])));
+			localStorage.setItem(THINGS, json.write_any(object([["appearance", object([["by_path", each(mine.things)]])]])));
 		} catch (error) {
 			if (!is_told) console.warn("This browser can't keep the appearance.", error);
 			is_told = true;
@@ -191,15 +195,5 @@ export function look_here({ look, computer, share, changed }) {
 /** @param {[string, Json | undefined][]} fields @returns {{ is: "object", fields: Map<string, Json> }} */
 const object = (fields) => ({ is: "object", fields: new Map(fields.flatMap(([name, one]) => one === undefined ? [] : [[name, one]])) });
 
-/** As in look.json. @param {Partial} one */
-function partial_json({ colors, opacity, contrast, sizes, help, editor, behind, blur, through, sort, filter, layout }) {
-	/** @param {Map<string, Json> | undefined} all */
-	const some = (all) => all && all.size > 0 ? object([...all]) : undefined;
-	/** What is empty says something here: no filter, where the type has one. @param {Map<string, Json> | undefined} all */
-	const words = (all) => all && object([...all]);
-	return object([
-		["colors", some(new Map([...colors].map(([name, color]) => [name, looks.hex(color % 2 ** 24 + 0xff000000)])))],
-		["opacity", some(opacity)], ["contrast", some(contrast)], ...sizes, ["help", some(help)], ["editor", some(editor)],
-		["behind", behind], ["blur", blur], ["through", through], ["sort", words(sort)], ["filter", words(filter)], ["layout", words(layout)],
-	]);
-}
+/** @param {Partial} one @returns {{ is: "object", fields: Map<string, Json> }} */
+const partial_json = (one) => ({ is: "object", fields: layered.written_partial(one) });
