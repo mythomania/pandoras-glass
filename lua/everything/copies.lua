@@ -10,6 +10,7 @@
 --   Copies:
 --     tools: for every window: "clipboard_history" and "paste_as"
 --     heard(offered) -> what to offer: something was copied in one of our windows
+--     known(things) -> the copies in the history that these things are, or nothing if one isn't. offered_of(copy): what it gives on the clipboard
 --     offered(things) -> what a copy in the history gives when it's copied or dragged, or nil if it isn't one
 --     actions_of(things, done) -> what can be done with copies, or nothing if one of them isn't a copy
 --     restore(when_used): after a start: puts the last copy back on the clipboard if that is empty. when_used: as of ui.window
@@ -48,7 +49,7 @@ local M = {}
 --: Options = { history = histories.History, reach = reaching.Reach, path_of = Function({ String }, { Optional(String) }), shown = Function({ String }, { String }), read_file = Function({ String }, { Optional(String), Optional(String) }), file_with = Function({ String, String }, { Optional(String) }),
 --:   open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), confirm = Function({ confirms.Asked }, {}), settings = Function({}, {}), say = Function({ String }, {}), front = Function({}, { Optional(String) }), place_of = Function({ String }, { indexed.Place }),
 --:   mark = String, switch = Switch, others = Optional(Others), clear_clipboard = Function({}, {}), small = Function({ String }, { Optional(palettes.Small) }), time_text = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: Copies = { tools = List(Tool), show = Function({}, {}), is_on = Function({}, { Boolean }), set_on = Function({ Boolean }, {}), clear = Function({}, {}), introduction = Function({ Optional(String) }, { Optional(String) }), heard = Function({ selections.Offered }, { selections.Offered }), watch = Function({ system_clipboard.SystemClipboard, Boolean }, {}), offered = Function({ List(thing.Thing) }, { Optional(selections.Offered) }), actions_of = Function({ List(thing.Thing), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
+--: Copies = { known = Function({ List(thing.Thing) }, { List(Copy) }), offered_of = Function({ Copy }, { selections.Offered }), tools = List(Tool), show = Function({}, {}), is_on = Function({}, { Boolean }), set_on = Function({ Boolean }, {}), clear = Function({}, {}), introduction = Function({ Optional(String) }, { Optional(String) }), heard = Function({ selections.Offered }, { selections.Offered }), watch = Function({ system_clipboard.SystemClipboard, Boolean }, {}), offered = Function({ List(thing.Thing) }, { Optional(selections.Offered) }), actions_of = Function({ List(thing.Thing), doing.Done }, { List(invoking.Action) }), restore = Function({ Function({ Function({ windows.Window }, {}) }, {}) }, {}) }
 
 M.PLACE = "copies"
 local TITLE = "Clipboard history"
@@ -251,9 +252,9 @@ function M.new(o)
 	end
 	--: is_function(set_on, { Boolean }, {})
 	local function clear()
-		o.confirm({ question = "Clear the clipboard history?", about = "All copies will be deleted permanently. This can't be undone.", yes = "Clear", run = function()
+		o.confirm({ question = "Clear the clipboard history?", about = "All copies will be deleted permanently, except for what is on the shelf. This can't be undone.", yes = "Clear", run = function()
 			if history.last() then o.clear_clipboard() end
-			history.erase_all(function(why) o.say(why and "Can't clear the clipboard history: " .. why or "The clipboard history is empty") end)
+			history.erase_all(function(why) o.say(why and "Can't clear the clipboard history: " .. why or "The clipboard history was cleared") end)
 		end })
 	end
 	local function introduction(shortcut)
@@ -316,14 +317,18 @@ function M.new(o)
 			for _, one in ipairs(about_programs(every, words)) do all[#all + 1] = one end
 			history.find(words, function(found)
 				local out = {} --: is(out, List(palettes.Item))
-				for _, one in ipairs(found) do
+				-- What is on the shelf comes first.
+				local ordered = {} --: is(ordered, List(Copy))
+				for _, one in ipairs(found) do if one.is_on_shelf then ordered[#ordered + 1] = one end end
+				for _, one in ipairs(found) do if not one.is_on_shelf then ordered[#ordered + 1] = one end end
+				for _, one in ipairs(ordered) do
 					local first, at = one.formats[1], thing.in_folder(o.reach, M.PLACE, one.name)
 					if first and first.type == handed.OWN then
 						-- A single file looks like itself, and not like a text with its path.
 						local _, addresses = handed.read(all_of(first) or "")
 						if #addresses == 1 then at = addresses[1] or at end
 					end
-					out[#out + 1] = { key = one.id, label = one.title, note = o.time_text(one.copied) .. source_of(one), hint = nil,
+					out[#out + 1] = { key = one.id, label = one.title, note = (one.is_on_shelf and "On the shelf · " or "") .. o.time_text(one.copied) .. source_of(one), hint = nil,
 						small = function() return o.small(at) end, run = function()
 							local now, offered = finder, offered_of(one)
 							picked = { copy = one, offered = offered }
@@ -391,7 +396,7 @@ function M.new(o)
 	end
 	--: is_function(paste_as, { ui_windows.Inside }, {})
 
-	return { is_on = o.switch.is_on, set_on = set_on, clear = clear, introduction = introduction, show = function() show_history(nil) end, tools = { { id = "clipboard_history", run = show_history }, { id = "paste_as", run = paste_as } }, heard = function(offered)
+	return { known = copies_of, offered_of = offered_of, is_on = o.switch.is_on, set_on = set_on, clear = clear, introduction = introduction, show = function() show_history(nil) end, tools = { { id = "clipboard_history", run = show_history }, { id = "paste_as", run = paste_as } }, heard = function(offered)
 		first_copy, was_put_back = nil, false
 		local again = picked and picked.offered == offered and picked.copy or nil
 		if again and again.origin == rules.ANOTHER and not (o.others and o.others.is_on()) then

@@ -13,7 +13,7 @@ copied in the app, they said "the question is seldom a or b no?", so that is adj
 
 **[T]** was tried on December 27, 2026 with Mutter 51.1, in a sandbox without the user's session. **[S]** was read in the source or the official documentation. The rest is reasoning.
 
-Things put aside by dragging: shelf.md, a design on top of this one.
+Things put aside by dragging: shelf.md, which is built on top of this one.
 
 ## In short
 
@@ -28,6 +28,7 @@ Things put aside by dragging: shelf.md, a design on top of this one.
 - **Where:** `Clipboard history` (Ctrl+Alt+V) and `Paste as…` (Ctrl+Shift+V) are in every window. Choosing a copy puts it on the clipboard, and also pastes it if the window it was opened from has the cursor in a text or a table. Pause, "Clear clipboard history…" and the settings are at the end of the same list.
 - **As a folder:** "Open as folder" shows the copies in a window like any other folder (`clipboard/history_folder.lua`), with previews. It lists the 300 newest; search finds all of them, but also shows at most 300 at a time. "Delete copy" (Delete) can be undone until the window is
   closed. "Delete copy permanently…" (Shift+Delete) asks first.
+- **The shelf** ([shelf.md](shelf.md)) is the part of the history that the person put there. It comes first in the list, doesn't expire and stays when the history is cleared.
 - **Settings** are under `clipboard_history` in the [settings](settings.md), with the usual rules in `shipped.clipboard`; `clipboard/rules.lua` describes the format. `rules` in the file replace the usual ones, and `excluded_programs` count before any rule.
 - **Formats from our own program:** only the ones named in `keeps` of an `Offered` are stored, since the others can be produced from them: the addresses for files, the cells for tables.
 - **Not recorded:** what is dragged, and passwords from our own password fields, which can't be copied at all.

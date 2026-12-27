@@ -133,9 +133,24 @@ function M.ending(is_png, format)
 end
 --: is_function(M.ending, { Boolean, Optional(String) }, { Optional(String) })
 
+-- The format that a file of this name has, of those that can be written here; nil if its ending isn't one's.
+function M.by_name(name, others)
+	--: is(name, String); is(others, List(String))
+	local ending = texts.fold(name:match("%.([^.]+)$") or "")
+	for _, one in ipairs(FORMATS) do
+		local can = one.id == "png" or one.id == "jpeg"
+		for _, other in ipairs(others) do can = can or other == one.id end
+		if can and (" " .. one.words .. " "):find(" " .. ending .. " ", 1, true) then return { format = one.id } end
+	end
+	return nil
+end
+--: is_function(M.by_name, { String, List(String) }, { Optional(How) })
+
 function M.read(value)
 	--: is(value, Optional(json.Json))
-	local f = values.fields(value)
+	-- values.fields gives an error for a text, which is one of the two forms, and for nothing.
+	local f = {} --: is(f, Map(String, json.Json))
+	if type(value) == "table" and value.is == "object" then f = value.fields else f = {} end
 	local id, step, most, quality = type(value) == "string" and value or f.format, f.step, f.most_bytes, f.number
 	for _, format in ipairs(FORMATS) do
 		if format.id == id then
