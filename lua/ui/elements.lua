@@ -83,7 +83,8 @@ local M = {}
 -- guest: what is in this part has a ui.kept of its own, whose names begin at the part, as if it were the root of a window. Another guest needs another key. From ui.kept's guest().
 --   is_quiet: nothing in it gets the focus by asking for it, only through the user, or while the focus is in it.
 --   at: the path of the part, while it exists; set by ui.tree.
---: Guest = { at = Optional(String), is_quiet = Boolean, place = Function({ String }, { place.Place }), let_go = Function({ String }, {}), state = states.State, timers = timers.Timers, asking = asking.Asking }
+--   stroke(how): as its ui.kept's, for a stroke that is made in it.
+--: Guest = { stroke = Optional(Function({ String }, {})), at = Optional(String), is_quiet = Boolean, place = Function({ String }, { place.Place }), let_go = Function({ String }, {}), state = states.State, timers = timers.Timers, asking = asking.Asking }
 --: Part = { guest = Optional(Guest), kind = "part", is_page = Optional(Boolean), key = Optional(String), is = Optional(controls.Is), make = Function({ String }, { Element }), given = String }
 --: Element = OneOf(Text, Drawing, Group, View, Part)
 

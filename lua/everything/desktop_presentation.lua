@@ -775,7 +775,8 @@ local function open_window(o, options, over, is_added)
 			--: is(key, controls.Key)
 			local name = bindings.of_key(key)
 			local event = { x = nil, y = nil, is_held = false, on = nil, text = key.text, holding = holding, key = key.key, again = key.again } --: is(event, bindings.Event)
-			if key.key == "escape" and given.input:give_up_frame() then return true end
+			local over = panel
+			if key.key == "escape" and (given.input:give_up() or over ~= nil and over:give_up()) then return true end
 			if marks:is_open() then
 				if name then bindings.run(o.bindings, marks:commands(), "menu", name, false, event) end
 				return true
