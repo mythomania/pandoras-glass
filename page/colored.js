@@ -12,7 +12,8 @@ const LONGEST = 2 ** 18;
 /** How long nobody types before the colors are asked for (ms). */
 const RESTS_MS = 200;
 
-const SHEET = new CSSStyleSheet();
+/** Has the colors, too, so a shadow tree with colored text in it needs it as well. */
+export const SHEET = new CSSStyleSheet();
 SHEET.replaceSync(`
 .colored_text {
 	position: absolute;

@@ -46,7 +46,7 @@
 --: WindowEvents = { pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
 --: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents,
 --:   Element = Elements, Blob = Blobs, URL = Urls, Date = Dates, Intl = Intl,
---:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), encodeURI = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
+--:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 
 return {}

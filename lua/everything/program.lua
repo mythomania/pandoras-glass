@@ -46,6 +46,7 @@ local indexed_folders = require("everything.indexed_folders")
 local looking = require("everything.looking")
 local looks = require("everything.look")
 local markings = require("ui.marking")
+local links = require("everything.links")
 local next_to = require("everything.next_to")
 local paints = require("draw.paint")
 local open_windows = require("everything.open_windows")
@@ -1134,7 +1135,7 @@ function M.new(o)
 			local path = disk.path_of(at)
 			return path and { indexing = indexing_of(path, say), path = path, texts = texts, open = function(which, place)
 				open_at(disk.at_of(reach, which), name_of(which), nil, function(own, trouble)
-					local field = own and own.text()
+					local field = own and own.go_to_text()
 					if field and own then
 						field:show_place(place)
 						-- Not that it was open already.
@@ -1147,7 +1148,17 @@ function M.new(o)
 		end, cut = pasted.cut, move = pasted.move, held = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
 			local path = disk.path_of(at)
 			return path and o.origin_of and o.origin_of(path) or nil
-		end, open_link = o.open_link, download_from = pasted.download, stop_copying = function(own)
+		end, open_link = o.open_link, follow_link = function(from, address, say)
+			if links.is_web(address) then
+				if o.open_link then o.open_link(address:sub(1, 2) == "//" and "https:" .. address or address, say) end
+				return
+			end
+			local here = disk.path_of(from)
+			local path = here and links.path(here, address)
+			if not path then return say("This link can't be opened: " .. address) end
+			if not o.kind(path) then return say("“" .. name_of(path) .. "” doesn't exist.") end
+			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then say(trouble) end end)
+		end, download_from = pasted.download, stop_copying = function(own)
 			local is_any = deletes ~= nil and deletes.stop(own)
 			return pasted.stop_copying(own) or is_any
 		end, delete = function(things, own)

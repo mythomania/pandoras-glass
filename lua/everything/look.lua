@@ -16,7 +16,7 @@
 --     for_type(type, key), for_all(key): applies the settings of this thing to its type, or to everything
 --     change_all(f): as change, for everything. for_folders(key, what): what "sort", "filter" or "layout" says for this folder applies to all folders, replacing their own settings
 --     usual(key): removes the thing's own settings. has_own(key). moved(f): f(address) -> its new address, or nil
---     view(format): how files of that format (data.languages) should open: "tree", "text", or nil: not set
+--     view(format): how files of that format (data.languages, "csv", "tsv" or "markdown") should open, as look_layers has it, or nil: not set
 --     schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: removes the setting. allow_site(host). Both return why it isn't possible, or nil. follow(f) -> stop: calls f() after any change
 --     applied: for the window that shows the file (everything.way)
 --     flush(): writes pending changes
