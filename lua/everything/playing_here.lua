@@ -9,7 +9,8 @@
 --       chosen(): the keys of the selection
 --   Playing:
 --     control(key), progress(key): what the row of this item has, as everything.list_view's Feed takes them; nil: nothing
---     toolbars(), actions(), label(id): as way.View has them, for as long as something plays or is paused
+--     toolbars(), actions(), label(id): as way.View has them, for as long as something plays, is paused, or has ended without anything following it: the bar then
+--       has the file at its start until another one plays or the bar is closed
 --     close(): the view is gone
 --   Voice: times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
 --
@@ -66,7 +67,7 @@ local M = {}
 --: }
 -- The one that plays or is paused. at: the file's address when it began. fields: what was kept of it before, with what a window of it has more.
 -- voice: nil until the file is open. is_wanted: it plays once it is. dragged: where the person holds it while dragging; the voice goes there when they let go, as sound has
--- nothing to show on the way.
+-- nothing to show on the way. is_ended: it came to its end and nothing followed: the bar still has it, at its start, and its row is a plain one.
 --: Current = {
 --:   key = String,
 --:   at = String,
@@ -79,6 +80,7 @@ local M = {}
 --:   voice = Optional(Voice),
 --:   dragged = Optional(Number),
 --:   is_wanted = Boolean,
+--:   is_ended = Boolean,
 --:   said = String,
 --:   kept_ms = Number,
 --:   holder = Optional(one_playing.Holder),
@@ -157,7 +159,8 @@ function M.new(around, voices, host, stage)
 			local after = voices.after()
 			if after == "repeat" then return voice.play() end
 			if after == "next" and step and step(1) then return end
-			return stop()
+			now.is_ended = true
+			return keep(now)
 		end
 		local time = around.now_ms()
 		if voice.is_playing() and time - now.kept_ms > KEEP then
@@ -180,7 +183,7 @@ function M.new(around, voices, host, stage)
 		end
 		--: is_function(number, { String, Number, Number, Number }, { Number })
 		local now = { key = key, at = one.at, name = one.name, fields = fields, position = number("at", 0, math.huge, 0), volume = number("volume", 0, 1, voices.first_volume()), is_muted = fields.is_muted == true,
-			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, said = "", kept_ms = around.now_ms(), holder = nil } --: is(now, Current)
+			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, is_ended = false, said = "", kept_ms = around.now_ms(), holder = nil } --: is(now, Current)
 		local holder = { at = one.at, state = function()
 			local voice = now.voice
 			local position, is_playing = now.position, now.is_wanted
@@ -219,7 +222,10 @@ function M.new(around, voices, host, stage)
 		elseif voice.is_playing() then
 			voice.pause()
 			keep(now)
-		else voice.play() end
+		else
+			now.is_ended = false
+			voice.play()
+		end
 		noted:wrote("now")
 		host.redraw(key)
 	end
@@ -294,7 +300,7 @@ function M.new(around, voices, host, stage)
 	local function position(now)
 		--: is(now, Current)
 		local voice = now.voice
-		return now.dragged or voice and voice.position() or now.position
+		return now.dragged or now.is_ended and 0 or voice and voice.position() or now.position
 	end
 	--: is_function(position, { Current }, { Number })
 	local function length(now)
@@ -309,7 +315,10 @@ function M.new(around, voices, host, stage)
 		if not voice or whole <= 0 then return end
 		local at = max(0, min(1, share)) * whole
 		now.dragged = is_dragged and at or nil
-		if not is_dragged then voice.go(at, false) end
+		if not is_dragged then
+			now.is_ended = false
+			voice.go(at, false)
+		end
 		noted:wrote("now")
 		host.redraw(now.key)
 		if not is_dragged then keep(now) end
@@ -347,7 +356,7 @@ function M.new(around, voices, host, stage)
 			button("next_audio", "step_forward", around.label("next_audio"), 440), timeline,
 			{ is = "text", id = "time", text = clock(position(now)) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") },
 			button("mute", (now.is_muted or now.volume == 0) and "no_sound" or "sound", now.is_muted and "Unmute" or around.label("mute"), nil), volume,
-			{ is = "text", id = "name", text = now.name, widest = now.name, least = 640 } } --: is(out, List(toolbars.Part))
+			{ is = "text", id = "name", text = now.name, widest = now.name, least = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.Part))
 		return out
 	end } --: is(bar, toolbars.Toolbar)
 	local function actions()
@@ -365,6 +374,7 @@ function M.new(around, voices, host, stage)
 		if key then add("play_pause", function() toggle(key) end) end
 		if not current then return out end
 		add("mute", mute)
+		add("close_player", stop)
 		add("previous_audio", function() if step and not step(-1) then around.say("No previous audio file") end end)
 		add("next_audio", function() if step and not step(1) then around.say("No next audio file") end end)
 		return out
@@ -375,11 +385,12 @@ function M.new(around, voices, host, stage)
 		if not M.is_sound(key) then return nil end
 		noted:read("now")
 		local now = current
-		local is_on = now ~= nil and now.key == key and is_playing(now)
-		return { sign = is_on and "pause" or "play", label = is_on and "Pause" or "Play", is_on = now ~= nil and now.key == key, press = function() toggle(key) end }
+		local is_here = now ~= nil and now.key == key and not now.is_ended
+		local is_on = now ~= nil and is_here and is_playing(now)
+		return { sign = is_on and "pause" or "play", label = is_on and "Pause" or "Play", is_on = is_here, press = function() toggle(key) end }
 	end, progress = function(key)
 		local now = current
-		if not now or now.key ~= key then return nil end
+		if not now or now.key ~= key or now.is_ended then return nil end
 		local whole = length(now)
 		return { share = whole > 0 and min(1, position(now) / whole) or 0, seek = function(share, is_dragged) seek(now, share, is_dragged) end }
 	end, toolbars = function()
