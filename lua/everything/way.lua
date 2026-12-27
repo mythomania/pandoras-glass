@@ -5,7 +5,7 @@
 --     shows: the type it supports (web.described). For a file in a folder, the type of the file itself
 --     open(around, told): told(view), or told(nil) if it can't show this thing, such as a file that isn't a picture. Then the next Way is tried
 --     small(begins, read, side, told, of): a preview for lists, at most `side` device pixels large. told(small), or told(nil). begins: the first BEGINS bytes. of: the file, for Ways that read it in another way. nil: there are no previews
---     keeps_small(begins, name): whether the pictures of its previews are kept on the disk, for the file managers of the desktop too. So only for ones that show the content alone, whatever the settings are. nil: never
+--     keeps_small(begins, name): whether the pictures of its previews are kept on the disk, in the app's own cache folder (docs/questions.md, "Thumbnails on the disk"). Only for ones that show the content alone, whatever the settings are. nil: never
 --     asked: for a Way that shows something about a thing instead of the thing itself, such as its metadata. It only opens when the user asks for it, with the action that has its id, in a separate window
 --       fits(name, shown_by, at): whether this is offered for a thing with this name and address that the Way `shown_by` shows, or nil. title(name): the window's title
 --   View:
