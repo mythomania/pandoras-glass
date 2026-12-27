@@ -87,6 +87,7 @@ local origins = require("everything.origins")
 local results = require("results")
 local helds = require("everything.held")
 local stands = require("window.stands")
+local hidings = require("everything.hiding")
 local drop_surfaces = require("everything.drop_surface")
 local seens = require("everything.seen")
 local selections = require("window.selections")
@@ -186,6 +187,7 @@ local M = {}
 --:   file_system_of = Function({ String }, { Optional(Number) }),
 --:   versions = Optional(Versions),
 --:   stands = Function({}, { Optional(stands.Stands) }),
+--:   hiding = hidings.Hiding,
 --:   origin_of = Optional(Function({ String }, { Optional(thing_windows.Origin) })),
 --:   open_link = Optional(Function({ String, Function({ String }, {}) }, {})),
 --:   download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })),
@@ -1225,20 +1227,15 @@ function M.new(o)
 	local is_hidden = false
 	local quit
 	local function toggle_windows()
-		local desk = o.stands()
-		local set = desk and desk.set_hidden
-		if not set then return notice("Can't hide windows: not supported on this desktop.", nil) end
 		local now, shown = not is_hidden, finder
 		if now and shown then shown.close() end
-		set(now, function(ok) if ok then is_hidden = now else notice(now and "Can't hide windows." or "Can't show windows.", nil) end end)
+		o.hiding.set(now, function(ok, why) if ok then is_hidden = now else notice((now and "Can't hide windows" or "Can't show windows") .. (why and ": " .. why or "") .. ".", nil) end end)
 	end
 	quit = function()
 		if is_ending then return end
 		-- A start restores the windows where they are, so they come back first.
-		local desk = is_hidden and o.stands() or nil
-		local set = desk and desk.set_hidden
-		if set then
-			return set(false, function(_)
+		if is_hidden then
+			return o.hiding.set(false, function()
 				is_hidden = false
 				if quit then quit() end
 			end)

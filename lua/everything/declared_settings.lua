@@ -555,6 +555,7 @@ function Sound.read(at)
 		master_volume_percent = setting(at, "master_volume_percent", whole(0, 100), 100, "Scales everything the app plays. The system's volume isn't changed."),
 		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
 		after_playing = setting(at, "after_playing", choice({ "stop", "next", "repeat" }), "stop", "After an audio file played in a folder ends. next: the folder's next audio file plays. repeat: the same file plays again."),
+		while_windows_hidden = setting(at, "while_windows_hidden", choice({ "play", "pause" }), "play", "Audio and video while “Hide all windows” has the windows hidden. pause: what plays is paused, and plays again when the windows are shown."),
 		visualization = setting(at, "visualization", choice({ "spectrum", "oscilloscope", "none" }), "spectrum", "What moves with the audio that plays. none: nothing is computed."),
 		spectrum_shape = setting(at, "spectrum_shape", choice({ "smooth", "bars" }), "smooth", "Form of the spectrum. smooth: one curve through the heights of the bars."),
 		max_waveform_cache_mebibytes = setting(at, "max_waveform_cache_mebibytes", number(0, 65536), 128, "Disk space limit for the waveforms kept of audio files. Above it, the least recently used are deleted. 0: none are kept."),
