@@ -405,14 +405,23 @@ local function open_settings()
 	if path then program.asked({ path }) else program.say(why) end
 end
 look = require("everything.look").new({ first = shipped.look, settings = settings, usual_font = usual_font, told = tell })
--- Which fonts of the settings can't be used is told once they have stayed the same for a moment, as a name may still be typed.
-local FONTS_SETTLED_MS = 1500
-local fonts_told, fonts_checked = {}, 0
-local function check_fonts()
-	if sys.now_ms() < fonts_checked + FONTS_SETTLED_MS - 5 then return end
-	local layers, wrong, new = look.own(), {}, {}
+local function own_partials()
+	local layers = look.own()
 	local partials = { layers.all, layers.light, layers.dark }
 	for _, all in ipairs({ layers.types, layers.things }) do for _, one in pairs(all) do partials[#partials + 1] = one end end
+	return partials
+end
+local backgrounds = require("everything.checking_backgrounds").new({ read = sys.read_picture, home = home, told = function(text, why)
+	log(text .. " " .. why)
+	if program then program.say(text) end
+end })
+-- Which fonts and background pictures of the settings can't be used is told once they have stayed the same for a moment, as a name may still be typed.
+local NAMES_SETTLED_MS = 1500
+local fonts_told, names_changed_at = {}, 0
+local function check_names()
+	if sys.now_ms() < names_changed_at + NAMES_SETTLED_MS - 5 then return end
+	local wrong, new, partials = {}, {}, own_partials()
+	backgrounds.check_all(partials)
 	for _, one in ipairs(partials) do
 		for _, choice in pairs({ font = one.font, fixed = one.code_font }) do
 			local _, faults = sys.fonts.chosen(choice, choice == one.code_font and "fixed" or nil, shipped_face)
@@ -430,12 +439,12 @@ local function check_fonts()
 		if program then program.say(text) end
 	end
 end
-local function fonts_changed()
-	fonts_checked = sys.now_ms()
-	sys.wake(check_fonts, fonts_checked + FONTS_SETTLED_MS)
+local function names_changed()
+	names_changed_at = sys.now_ms()
+	sys.wake(check_names, names_changed_at + NAMES_SETTLED_MS)
 end
-look.follow(fonts_changed)
-fonts_changed()
+look.follow(names_changed)
+names_changed()
 if sys.graphics then
 	local function card_changed()
 		sys.graphics.choose(look.own().graphics_card or "none", function(why)
@@ -630,7 +639,7 @@ local ways = {
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
 	end }),
-	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home }), draw = function(wanted)
+	require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = function(wanted)
 		return require("drawings.tools").new({ plane = wanted.plane, origin = wanted.origin, shapes = wanted.shapes, edit = wanted.edit, size = wanted.size, say = wanted.say, ask = wanted.ask, pick_color = wanted.pick_color, saved = wanted.saved, style = letters, palette = shipped.palette })
 	end }),
 	require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
