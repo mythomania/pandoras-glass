@@ -75,13 +75,21 @@ local M = {}
 -- now: what is asked. changed(): it's another. show(at): opens the folder to begin in, for the thing there. add(name, content, folder_at, from, opens, told): as Program.add, and told(whether it's there)
 -- opens: it gets a window
 -- drop(at): the draft there has a place now: its window closes, and nothing of it is kept
+-- What another program asks about the thing, or shows it for (everything.asks). says: who does, as a line. question: in that program's words
+-- can_answer: the person can accept or give up now; otherwise nobody waits. accept(own), give_up(own): their answer, from this window, which closes with it
+--: Asking = { says = String, question = Optional(String), can_answer = Boolean, accept = Function({ Own }, {}), give_up = Function({ Own }, {}) }
 --: Places = { now = Optional(Placing), changed = Function({}, {}), show = Function({ String }, {}), add = Function({ String, doing.Content, String, Optional(Own), Boolean, Function({ Boolean }, {}) }, {}), drop = Function({ String }, {}) }
 -- way(): the id of the Way that shows it.
 -- is_shared(): its changes are also in the other windows of the same file (way.View)
 -- text(), is_unsaved(), save(): as everything.texts_at has them for what is open
 -- reshape(within, cannot), size(): as of ui.window's Opened. is_over(): it had to be placed over another window of ours.
 -- through: the path of the link that it was opened by, if this isn't the thing's own path.
+-- write_out(told): writes what isn't saved into the thing itself, without asking where. told(why) if it can't; told(nil, true) once it's all there;
+--   told(nil, false) if the view saves by itself now, and is_unsaved() says when it has
+-- ask_changed(): what Program.asking says of its thing is different
 --: Own = {
+--:   write_out = Function({ Function({ Optional(String), Boolean }, {}) }, {}),
+--:   ask_changed = Function({}, {}),
 --:   is_shared = Function({}, { Boolean }),
 --:   placing = Function({}, {}),
 --:   through = Optional(String),
@@ -130,7 +138,11 @@ local M = {}
 --:   changes = look_changes.Changing,
 --: }
 --: extends(everything_look.Looks, Look)
+-- asking(at): what another program asks about the thing there; nil: nothing, or nobody can ask here
+-- closing(own, is_lost, go_on): its window is gone, and go_on() is to be called once its view isn't needed for an answer any more
 --: Program = {
+--:   asking = Optional(Function({ String }, { Optional(Asking) })),
+--:   closing = Optional(Function({ Own, Boolean, Function({}, {}) }, {})),
 --:   open_licenses = Optional(Function({ Own }, {})),
 --:   open_again = Optional(Function({ Thing, Optional(Own) }, {})),
 --:   places = Optional(Places),
@@ -1612,7 +1624,27 @@ function M.open(program, first, saved, told, as, spot)
 				fields_out.w, fields_out.h = w, h
 			end
 			return { is = "object", fields = fields_out }
-		end, close = function() if opened then opened.close() end end, placing = function() noted:wrote("typed") end, say = say, say_until = function(text)
+		end, close = function() if opened then opened.close() end end, placing = function() noted:wrote("typed") end, ask_changed = function() noted:wrote("ask") end, write_out = function(told)
+			-- A draft has no file that `save` could write: what the view would give to another program is its content.
+			local given = program.is_draft(mine.at) and new.given and new.given() or nil
+			if given then
+				return given.write(function(bytes)
+					if not bytes then return told("its content can't be made", false) end
+					reach.find(mine.at, function(found)
+						if found.is ~= "done" then return told(results.why(found), false) end
+						local one = thing.read(types, found.value.type, found.value.value)
+						local now = one and thing.part(types, one, by.shows)
+						local at = now and now.value.at
+						if type(at) ~= "string" then return told("its file was replaced by something else", false) end
+						reach.call(at, "replace", bytes, function(got) told(got.is ~= "done" and results.why(got) or nil, true) end)
+					end)
+				end)
+			end
+			local save = actions_for({ mine }).save
+			if not save or #save.needs > 0 then return told("save or discard the changes first", false) end
+			run("save", { mine }, { via = "key", at = nil }, nil)
+			told(nil, false)
+		end, say = say, say_until = function(text)
 			say(text)
 			return function() if said == text then say("") end end
 		end, did = did, actions = items, folder = function() return thing.part(types, mine, KIND) end } --: is(now_own, Own)
@@ -1713,17 +1745,21 @@ function M.open(program, first, saved, told, as, spot)
 				if new.things then new.things.over(nil) end
 			end },
 			closed = function(is_lost)
-				local closing = new.closing
-				if preparing then preparing() end
-				if closing then closing() end
-				local out, stop = now_own.out(), stop_following
-				if stop then stop() end
-				for _, each in ipairs(stops) do each() end
-				local is_unsaved = new.unsaved ~= nil and new.unsaved()
-				if program.gone(now_own, is_lost, out, is_unsaved, is_unsaved or #done > 0 or #undone > 0) and opened then opened.forget() end
-				local last = lent
-				if last and not last.is_made then return last.make(function() new.close(function() program.left(now_own) end) end) end
-				new.close(function() program.left(now_own) end)
+				local function go_on()
+					local closing = new.closing
+					if preparing then preparing() end
+					if closing then closing() end
+					local out, stop = now_own.out(), stop_following
+					if stop then stop() end
+					for _, each in ipairs(stops) do each() end
+					local is_unsaved = new.unsaved ~= nil and new.unsaved()
+					if program.gone(now_own, is_lost, out, is_unsaved, is_unsaved or #done > 0 or #undone > 0) and opened then opened.forget() end
+					local last = lent
+					if last and not last.is_made then return last.make(function() new.close(function() program.left(now_own) end) end) end
+					new.close(function() program.left(now_own) end)
+				end
+				local asked = program.closing
+				if asked then asked(now_own, is_lost, go_on) else go_on() end
 			end })
 		if not window then
 			new.close(way.nothing)

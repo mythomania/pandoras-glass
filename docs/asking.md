@@ -1,6 +1,6 @@
 # Another program asks the person through the app
 
-A design; nothing of it is built. The user's words: "a way for e.g. claude code to surface things to me? files etc? what about e.g a way for claude code to use this
+A design, built on Linux as the paragraphs "As built" say. The user's words: "a way for e.g. claude code to surface things to me? files etc? what about e.g a way for claude code to use this
 'everything' to show me an editor which i can send and when i press accept or whatever it returns to claude code with e.g. image path or file path or text content
 epending on e.g. length". Asked whether the app should decide what comes back, they said "probably not :)". Asked whether surfacing means a window or also a list of
 things waiting with notifications, they said "ya", read here as both.
@@ -75,7 +75,22 @@ open: the answer comes back over it, and a closed connection tells each side tha
 As built (step 1): the action itself still travels as a file, with a ticket; the caller then connects to `asked/answer.socket` in the state folder and sends the
 ticket, and the answer is the status, a newline and what to print (`linux/answering.lua`, `everything/starting/answers.lua`). That keeps one way in, and an action
 that came with a start is still done before the windows of the last run return. If no instance runs, `do` starts one that doesn't end with the caller (`setsid`),
-and waits for it. `do` with `state=DIR` doesn't wait yet.
+and waits for it.
+
+As built (step 2): `show` and `ask` are in `general_actions` (`everything/program.lua`), and the open asks are in `everything/asks.lua`, by the thing's path. The caller's side is
+`everything/starting/calling.lua`.
+
+- **Paths** are made absolute by the caller, which knows its working directory. **The standard input** is read by the caller if no `thing` and no `new` is given and it's neither a terminal nor
+  `/dev/null`, and handed over as a file beside the action's.
+- **Accepting** writes what isn't saved into the thing's own file and then answers. A text is saved as `save` does. A draft picture has no file that `save` writes, so the PNG that it would give
+  another program is written into the draft's file, and what its window kept of crop and drawing is forgotten. A view that can't save without asking (a table, a picture that has a file
+  and would lose data) says "save or discard the changes first".
+- **Closing** with `"ends"` answers 2 with the file as it is: what was typed and not saved isn't in it, and stays as unsaved changes. `"accepts"` saves first, and answers 2 if that fails.
+- **One ask per thing:** a second one for the same path gets 4 while the first waits.
+- **A new picture** is white, 1280 by 720.
+- `do` with `state=DIR` waits too, and starts its instance with that folder. A start whose instance never listened takes its action back, so the next start doesn't run it. An instance
+  that was ending when it was told has taken nothing: the caller sees that the action's file is still there and goes on with the next instance.
+- **Markdown** opens formatted, as everywhere, so an ask about a `.md` file is typed into after "Edit".
 
 ## What the person sees
 

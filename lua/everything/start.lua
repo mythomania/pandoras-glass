@@ -54,6 +54,14 @@ end
 -- If the program runs already, a start only passes on what to open, or calls up finding. That is done with the C library alone: loading all that a program with windows needs
 -- takes about six times as long. In the same order as below: what to open is written before the other is told. The folder is the one that the system has for the state.
 local is_passed = false
+-- An action is handed over with a ticket, and the start waits for its result at the program's socket (everything.starting.calling).
+if jit.os == "Linux" and action and not on_web then
+	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
+	local file = io.open(root .. "/source", "rb")
+	local from = file and file:read("*a") or root
+	if file then file:close() end
+	require("everything.starting.calling")({ c = few.c, memory = few.memory, source = from, log = log, exit = os.exit, environment = os.getenv, execute = os.execute, read_input = function() return io.stdin:read("*a") end, write = function(text) io.stdout:write(text) end })(action, action_args, state)
+end
 if jit.os == "Linux" and not state and not on_web then
 	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
 	local files = require("linux.files")(few.c, few.memory)
@@ -63,35 +71,12 @@ if jit.os == "Linux" and not state and not on_web then
 	if token == "" then token = nil end
 	local directory = join(state_home, "everything")
 	local asks = require("everything.asked")
-	-- An action is handed over with a ticket, and this waits for its result at the program's socket. If no instance runs, one is started that doesn't end with this.
-	if action then
-		local ticket = (files.random(8):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
-		local ok, trouble = on_disk.make_private(directory)
-		if ok then ok, trouble = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random }).put_action(action, action_args, token, ticket) end
-		if ok and not require("linux.calling")(few.c, few.memory, "everything " .. directory) then
-			local file = io.open(root .. "/source", "rb")
-			local from = file and file:read("*a") or root
-			if file then file:close() end
-			if os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((from .. "/bin/everything"):gsub("'", "'\\''"))) ~= 0 then ok, trouble = nil, "the program can't be started" end
-		end
-		local answer = nil
-		if ok then answer, trouble = require("linux.answering").awaiting(few.c, few.memory, require("linux.sockets")(few.c, few.memory, log))(directory .. "/asked/answer.socket", ticket, 20000) end
-		local status, text = (answer or ""):match("^(%d+)\n(.*)$")
-		if not status then
-			log("No answer: " .. tostring(trouble or "it wasn't one"))
-			os.exit(asks.EXIT.unreachable)
-		end
-		-- What went wrong is for people; a result is for whoever called.
-		if tonumber(status) == asks.EXIT.wrong then log(text) else io.stdout:write(text) end
-		os.exit(tonumber(status))
-	end
 	local wanted, not_there = asks.files_in(named, on_disk)
 	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
 		local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
-		if action then is_passed = asking.put_action(action, action_args, token, "") == true
-		elseif #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
+		if #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
 		if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
-		if (is_passed or #wanted == 0 and not token and not dropped and not action) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+		if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
 			for _, one in ipairs(not_there) do log(one) end
 			os.exit(#not_there == 0 and 0 or 1)
 		end
@@ -158,10 +143,11 @@ local function hear_asked(is_start, done)
 	local function go(i)
 		local one = acts[i]
 		if not one then return done() end
-		local waited = one.ticket and answers and answers.expect(one.ticket)
-		program.act(one.id, one.args, by, function(status, text)
-			if waited then waited.finish(status, text) elseif status == asks.EXIT.wrong then program.say(text) end
-		end, function() go(i + 1) end)
+		-- Where nobody waits, what went wrong is said beside a window.
+		local waited = one.ticket and answers and answers.expect(one.ticket) or { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(status, text)
+			if status == asks.EXIT.wrong then program.say(text) end
+		end }
+		program.act(one.id, one.args, by, waited, function() go(i + 1) end)
 	end
 	go(1)
 end
@@ -173,7 +159,7 @@ if not free then
 end
 if sys.answering then
 	assert(sys.files.make_private(state .. "/asked"))
-	answers = require("everything.starting.answers")({ serve = sys.answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log })
+	answers = require("everything.starting.answers")({ serve = sys.answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log, read_input = require("everything.starting.asking")({ sys = sys, directory = state .. "/asked" }).read_input, who_of = function() return nil end })
 end
 
 local described = require("web.described")
@@ -504,7 +490,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 	end)(),
 	-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
 	drop_draft = function(path) sys.files.remove(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
-	capture_screen = require("everything.starting.capture")(sys),
+	capture_screen = require("everything.starting.capture")(sys), blank_picture = require("everything.starting.asking")({ sys = sys, directory = state .. "/asked" }).blank_picture,
 	shipped = {
 		anywhere = shipped.anywhere,
 		sources = shipped.sources,
