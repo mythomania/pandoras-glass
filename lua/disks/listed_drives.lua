@@ -57,7 +57,7 @@ local function number(name, value)
 end
 --: is_function(number, { String, Number }, { property.OwnNumber })
 
--- Sizes as a label has them, where a volume has no name: "8.4 MB volume".
+-- Sizes as a label has them, where a volume has no name: "8.4 MB volume", and "5.0 GB encrypted volume" for one whose name is only known once it's unlocked.
 local function size_text(bytes)
 	--: is(bytes, Number)
 	local units, at = { "bytes", "kB", "MB", "GB", "TB", "PB" }, 1 --: is(units, List(String))
@@ -135,7 +135,7 @@ return function(options)
 	local function row_of(disk, volume, space)
 		--: is(disk, disks.Disk); is(volume, Optional(disks.Volume)); is(space, Optional(disks.Space))
 		local size = volume and volume.size_bytes or disk.size_bytes
-		local name = volume and volume.label or volume and size_text(size) .. " volume" or disk.name
+		local name = volume and volume.label or volume and size_text(size) .. (volume.is_encrypted and " encrypted volume" or " volume") or disk.name
 		local place, is_locked = volume and volume.place, volume ~= nil and volume.is_locked
 		local state = not volume and "no file system" or place and "mounted" or is_locked and "locked" or "not mounted"
 		local all_ = { text(property.names.title, name), text("drive", disk.name), text("kind", KINDS[disk.kind] or disk.kind), text("state", state), number("size_bytes", size) } --: is(all_, List(property.Property))

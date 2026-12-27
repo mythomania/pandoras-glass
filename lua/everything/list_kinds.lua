@@ -130,7 +130,7 @@ M.drives = { id = "drives", label = "Drives", has_folders = false, words_in = ni
 		{ id = "free_bytes", name = "free_bytes", label = "Free", wide = 5.5, begins_down = true },
 		{ id = "used_share", name = "used_share", label = "Used", wide = 6, begins_down = true, bar = true },
 		{ id = "size_bytes", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true },
-		{ id = "mounted_at", name = "mounted_at", label = "Mounted at", wide = 16, begins_down = false },
+		{ id = "mounted_at", name = "mounted_at", label = "Mounted at", wide = 13, begins_down = false },
 		{ id = "kind", name = "kind", label = "Type", wide = 6, begins_down = false },
 		{ id = "file_system", name = "file_system", label = "File system", wide = 6, begins_down = false },
 		{ id = "drive", name = "drive", label = "Drive", wide = 14, begins_down = false },
@@ -138,7 +138,7 @@ M.drives = { id = "drives", label = "Drives", has_folders = false, words_in = ni
 		{ id = "is_encrypted", name = "is_encrypted", label = "Encrypted", wide = 5, begins_down = true },
 	},
 	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
-	layout = { as = "list", tiles = "free_bytes size_bytes", list = "free_bytes used_share size_bytes mounted_at kind", preview = "false", preview_wide = "320" },
+	layout = { as = "list", tiles = "free_bytes size_bytes", list = "free_bytes used_share size_bytes mounted_at state kind", preview = "false", preview_wide = "320" },
 	groups = {
 		{ id = "kind", label = "Type", name = "kind", is = "text", choices = { choice("internal", "Internal", nil, nil), choice("removable", "Removable", nil, nil), choice("optical", "Optical", nil, nil), choice("disk image", "Disk image", nil, nil) } },
 		{ id = "state", label = "State", name = "state", is = "text", choices = { choice("mounted", "Mounted", nil, nil), choice("not mounted", "Not mounted", nil, nil), choice("locked", "Locked", nil, nil) } },
