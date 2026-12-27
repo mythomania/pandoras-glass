@@ -8,8 +8,8 @@
 --   crop(wanted, told): told(new), or told(nil, why). It never blocks for long
 --     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG, whatever the file is: transparent areas become white. format: "webp", "avif" or "gif": it has to be that, with all its images if it's an animation. quality: for a JPEG or one of these that isn't as the file or as the usual one; nil: blocks are copied where they can be. is_bare: without any metadata, and without any pixel that can't be seen. over: drawn over it, or nil
 --     Over: over(area) -> the pixels to put over this area of the picture, one for each of its own: premultiplied 0xAARRGGBB in sRGB
---       Quality: step: "closest", "smaller" or "smallest", or "exact" for WebP. most_bytes: the largest that the file may be; told(nil, why) if none of it is that small. like_jpeg: 1 to 100: as a JPEG of that
---         quality looks, on the scale of libjpeg, which most programs show; for another format, what its encoder has for about the same look
+--       Quality: step: "closest", "smaller" or "smallest", or "exact" for WebP. most_bytes: the largest that the file may be; told(nil, why) if none of it is that small. number: the format's own
+--         quality as its usual programs have it: 1 to 100 for JPEG, 0 to 100 for WebP and AVIF
 --   formats() -> the other formats that can be written now
 --     new: bytes, is_png, format: "png", "jpeg" or what was asked for. lost: what the new file doesn't have, for the user, or nil
 local colors = require("picture.colors")
@@ -49,25 +49,10 @@ local OTHERS = {
 } --: is(OTHERS, Map(String, Other))
 -- How hard the encoders try, from 0 to 10: each one's own middle.
 local EFFORT = 5
--- The steps in the order of their quality, with what a JPEG has for each: an encoder's number for a JPEG quality lies between its own numbers for the steps around it.
-local LADDER = { "smallest", "smaller", "usual", "closest" }
-local JPEG_USUAL = 90
-
-local function like(other, quality)
-	--: is(other, Other); is(quality, Number)
-	local below_jpeg, below = 0, 0
-	for _, name in ipairs(LADDER) do
-		local jpeg, its = name == "usual" and JPEG_USUAL or STEPS[name] or 0, name == "usual" and other.usual or other.steps[name] or 0
-		if quality <= jpeg then return floor(below + (its - below) * (quality - below_jpeg) / (jpeg - below_jpeg) + 0.5) end
-		below_jpeg, below = jpeg, its
-	end
-	return floor(below + (100 - below) * (quality - below_jpeg) / (100 - below_jpeg) + 0.5)
-end
---: is_function(like, { Other, Number }, { Number })
 
 --: Options = { memory = memories.Memory, reading = readings.Reading, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), quality = Function({}, { Optional(Number) }), write = Optional(writing.Writing) }
 --: Over = Function({ pictures.Part }, { memories.UInt32s })
---: Quality = { step = Optional(String), most_bytes = Optional(Number), like_jpeg = Optional(Number) }
+--: Quality = { step = Optional(String), most_bytes = Optional(Number), number = Optional(Number) }
 --: Wanted = { picture = pictures.Picture, bytes = String, jpeg = Optional(jpeg_crops.Jpeg), part = pictures.Part, is_png = Boolean, is_jpeg = Optional(Boolean), format = Optional(String), quality = Optional(Quality), is_bare = Boolean, over = Optional(Over) }
 --: New = { bytes = String, is_png = Boolean, format = Optional(String), lost = Optional(String) }
 --: Told = Function({ Optional(New), Optional(String) }, {})
@@ -595,11 +580,11 @@ function M.new(o)
 			--: is(read, Optional(readings.Read))
 			local quality, other = wanted.quality, OTHERS[wanted.format or ""]
 			local most, step = quality and quality.most_bytes, quality and quality.step or ""
-			local number = quality and quality.like_jpeg
-			if number then number = max(1, min(100, floor(number + 0.5))) end
+			local number = quality and quality.number
+			if number then number = max(other and 0 or 1, min(100, floor(number + 0.5))) end
 			if other then
 				if most then return at_most(function(number_, told_) as_other(wanted, read, told_, number_) end, 0, 100, other.name, most, told) end
-				return as_other(wanted, read, told, number and next(other.steps) and like(other, number) or other.steps[step])
+				return as_other(wanted, read, told, next(other.steps) and number or other.steps[step])
 			end
 			if wanted.is_png or not (wanted.is_jpeg or is_jpeg(wanted.bytes)) then return as_png(wanted, read, told) end
 			if most then at_most(function(number, told_) as_jpeg(wanted, read, told_, number) end, 1, 100, "JPEG", most, told) else as_jpeg(wanted, read, told, number or STEPS[step]) end
