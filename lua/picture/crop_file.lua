@@ -1,15 +1,17 @@
 -- Makes a file of a part of a picture (docs/metadata.md, "Pixels"): of a JPEG another JPEG, of which only the blocks are encoded again that have to be, and otherwise a PNG with the pixels as they are in the file, with their
 -- bit depth and color profile.
 --
---   crop_file.new({ memory, reading, now_ms, wake, quality }) -> Cropping. reading: picture.metadata.reading's. quality() -> 1 to 100 for a JPEG of which all blocks are encoded again, or nil: as the file has it
+--   crop_file.new({ memory, reading, now_ms, wake, quality, write }) -> Cropping. write: a picture.writing, for the other formats; nil: there are none. reading: picture.metadata.reading's. quality() -> 1 to 100 for a JPEG of which all blocks are encoded again, or nil: as the file has it
 --   look(bytes) -> a Jpeg, or nil if this isn't one, or not one whose blocks can be copied
 --   is_jpeg(bytes)
 --   grid(picture, jpeg) -> x, y: where an area can begin and end so that blocks are copied and nothing outside of it is: each a Step (picture.turned). The edges of the picture are always possible
 --   crop(wanted, told): told(new), or told(nil, why). It never blocks for long
---     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG, whatever the file is: transparent areas become white. quality: for a JPEG that isn't as the file or as the usual one; nil: blocks are copied where they can be. is_bare: without any metadata, and without any pixel that can't be seen. over: drawn over it, or nil
+--     Wanted: picture: that of `bytes`, which stays open until then. part: as it's seen. jpeg: what look() said. is_png: it has to be a PNG. is_jpeg: it has to be a JPEG, whatever the file is: transparent areas become white. format: "webp", "avif" or "gif": it has to be that, with all its images if it's an animation. quality: for a JPEG or one of these that isn't as the file or as the usual one; nil: blocks are copied where they can be. is_bare: without any metadata, and without any pixel that can't be seen. over: drawn over it, or nil
 --     Over: over(area) -> the pixels to put over this area of the picture, one for each of its own: premultiplied 0xAARRGGBB in sRGB
---       Quality: step: "closest", "smaller" or "smallest". most_bytes: the largest that the file may be; told(nil, why) if no JPEG of it is that small
---     new: bytes, is_png. lost: what the new file doesn't have, for the user, or nil
+--       Quality: step: "closest", "smaller" or "smallest", or "exact" for WebP. most_bytes: the largest that the file may be; told(nil, why) if none of it is that small. like_jpeg: 1 to 100: as a JPEG of that
+--         quality looks, on the scale of libjpeg, which most programs show; for another format, what its encoder has for about the same look
+--   formats() -> the other formats that can be written now
+--     new: bytes, is_png, format: "png", "jpeg" or what was asked for. lost: what the new file doesn't have, for the user, or nil
 local colors = require("picture.colors")
 local cropping = require("picture.metadata.cropping")
 local turned = require("picture.turned")
@@ -24,6 +26,7 @@ local png_file = require("draw.png_file")
 local png_rows = require("draw.png_rows")
 local readings = require("picture.metadata.reading")
 local tiffs = require("picture.metadata.tiff")
+local writing = require("picture.writing")
 
 local M = {}
 
@@ -37,14 +40,38 @@ local PHOTOMETRIC, SEPARATED = 262, 5
 local ICC_PIECE = 65519
 -- What the steps of quality are for this encoder: the number that scales the usual tables (1 to 100).
 local STEPS = { closest = 97, smaller = 75, smallest = 50 } --: is(STEPS, Map(String, Number))
+-- The same for the encoders of picture.writing, whose numbers go from 0 to 100, and 101 is exact. usual: without a step. is_moving: it can be an animation.
+--: Other = { name = String, steps = Map(String, Number), usual = Number, is_moving = Boolean, has_alpha = Boolean, keeps = Boolean }
+local OTHERS = {
+	webp = { name = "WebP", steps = { closest = 95, smaller = 60, smallest = 40, exact = 101 }, usual = 80, is_moving = true, has_alpha = true, keeps = true },
+	avif = { name = "AVIF", steps = { closest = 85, smaller = 45, smallest = 30 }, usual = 60, is_moving = false, has_alpha = true, keeps = true },
+	gif = { name = "GIF", steps = {}, usual = 100, is_moving = true, has_alpha = true, keeps = false },
+} --: is(OTHERS, Map(String, Other))
+-- How hard the encoders try, from 0 to 10: each one's own middle.
+local EFFORT = 5
+-- The steps in the order of their quality, with what a JPEG has for each: an encoder's number for a JPEG quality lies between its own numbers for the steps around it.
+local LADDER = { "smallest", "smaller", "usual", "closest" }
+local JPEG_USUAL = 90
 
---: Options = { memory = memories.Memory, reading = readings.Reading, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), quality = Function({}, { Optional(Number) }) }
+local function like(other, quality)
+	--: is(other, Other); is(quality, Number)
+	local below_jpeg, below = 0, 0
+	for _, name in ipairs(LADDER) do
+		local jpeg, its = name == "usual" and JPEG_USUAL or STEPS[name] or 0, name == "usual" and other.usual or other.steps[name] or 0
+		if quality <= jpeg then return floor(below + (its - below) * (quality - below_jpeg) / (jpeg - below_jpeg) + 0.5) end
+		below_jpeg, below = jpeg, its
+	end
+	return floor(below + (100 - below) * (quality - below_jpeg) / (100 - below_jpeg) + 0.5)
+end
+--: is_function(like, { Other, Number }, { Number })
+
+--: Options = { memory = memories.Memory, reading = readings.Reading, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), quality = Function({}, { Optional(Number) }), write = Optional(writing.Writing) }
 --: Over = Function({ pictures.Part }, { memories.UInt32s })
---: Quality = { step = Optional(String), most_bytes = Optional(Number) }
---: Wanted = { picture = pictures.Picture, bytes = String, jpeg = Optional(jpeg_crops.Jpeg), part = pictures.Part, is_png = Boolean, is_jpeg = Optional(Boolean), quality = Optional(Quality), is_bare = Boolean, over = Optional(Over) }
---: New = { bytes = String, is_png = Boolean, lost = Optional(String) }
+--: Quality = { step = Optional(String), most_bytes = Optional(Number), like_jpeg = Optional(Number) }
+--: Wanted = { picture = pictures.Picture, bytes = String, jpeg = Optional(jpeg_crops.Jpeg), part = pictures.Part, is_png = Boolean, is_jpeg = Optional(Boolean), format = Optional(String), quality = Optional(Quality), is_bare = Boolean, over = Optional(Over) }
+--: New = { bytes = String, is_png = Boolean, format = Optional(String), lost = Optional(String) }
 --: Told = Function({ Optional(New), Optional(String) }, {})
---: Cropping = { look = Function({ String }, { Optional(jpeg_crops.Jpeg) }), grid = Function({ pictures.Picture, jpeg_crops.Jpeg }, { turned.Step, turned.Step }), is_jpeg = Function({ String }, { Boolean }), crop = Function({ Wanted, Told }, {}) }
+--: Cropping = { look = Function({ String }, { Optional(jpeg_crops.Jpeg) }), grid = Function({ pictures.Picture, jpeg_crops.Jpeg }, { turned.Step, turned.Step }), is_jpeg = Function({ String }, { Boolean }), formats = Function({}, { List(String) }), crop = Function({ Wanted, Told }, {}) }
 
 -- How large the parts are that something has where one color is put over another. Neither color is premultiplied.
 local function mix(under_alpha, alpha)
@@ -443,45 +470,149 @@ function M.new(o)
 	end
 	--: is_function(as_jpeg, { Wanted, Optional(readings.Read), Told, Optional(Number) }, {})
 
-	-- The closest JPEG that isn't larger than this: as it would be anyway if that fits, and otherwise by halving the range of qualities, which takes 7 more.
-	local function at_most(wanted, read, most, told)
-		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(most, Number); is(told, Told)
-		local best, low, high, smallest = nil, 1, 100, nil --: is(best, Optional(New)); is(smallest, Optional(Number))
+	-- In another format, with the encoders of o.write. number: its quality; nil: the usual one.
+	local function as_other(wanted, read, told, number)
+		--: is(wanted, Wanted); is(read, Optional(readings.Read)); is(told, Told); is(number, Optional(Number))
+		local picture, part, over, write, format = wanted.picture, wanted.part, wanted.over, o.write, wanted.format or ""
+		local other = OTHERS[format]
+		if not write or not other then return told(nil, "no such file can be written here") end
+		local lost, profile, exif, xmp = {}, picture.profile, nil, nil --: is(lost, List(String)); is(exif, Optional(String)); is(xmp, Optional(String))
+		local count = other.is_moving and picture.count or 1
+		if picture.count > count then lost[#lost + 1] = "Only the first image of the animation is kept." end
+		if is_cmyk(wanted) then lost[#lost + 1] = "CMYK colors are converted to RGB." end
+		if picture.bits > 8 then lost[#lost + 1] = "Colors are rounded to 8 bits." end
+		if format == "gif" then lost[#lost + 1] = "An image of a GIF has at most 256 colors, and its pixels are either transparent or not." end
+		if picture.numbers and picture.numbers ~= "1 13" then lost[#lost + 1] = "Colors can look different, because the picture's color space isn't sRGB and it has no profile that could be stored." end
+		if profile and not other.keeps then
+			lost[#lost + 1] = "Colors can look different, because " .. other.name .. " can't store the color profile."
+			profile = nil
+		elseif profile and icc.space(profile) == "GRAY" then
+			-- The pixels are written with three colors.
+			lost[#lost + 1] = "The color profile for gray is removed."
+			profile = nil
+		end
+		if over then lost[#lost + 1] = doubt_of(picture) end
+		if read then
+			local kept, said = cropping.kept(read, part.width, part.height, nil)
+			local left = false
+			for _, one in ipairs(kept) do
+				if one.kind == "exif" and other.keeps then exif = one.bytes elseif one.kind == "xmp" and other.keeps then xmp = one.bytes else left = true end
+			end
+			if said then lost[#lost + 1] = said end
+			if left then lost[#lost + 1] = other.keeps and "Comments and IPTC data are removed, because " .. other.name .. " can't store them." or "Metadata is removed, because " .. other.name .. " can't store it." end
+		end
+		local job, why = write.begin({ format = format, width = part.width, height = part.height, quality = number or other.usual, effort = EFFORT, loops = 0, icc = profile, exif = exif, xmp = xmp })
+		if not job then return told(nil, why) end
+		local paint, lengths = painter(over and profile and colors.colors(profile, o.memory) or nil), picture.lengths
+		local pixels, rows = o.memory.Bytes(part.width * part.height * 4), max(1, floor(BAND / part.width))
+		local function fail(trouble)
+			--: is(trouble, Optional(String))
+			job.drop()
+			told(nil, trouble or "the picture can't be read")
+		end
+		--: is_function(fail, { Optional(String) }, {})
+		local function image(number_)
+			--: is(number_, Number)
+			if number_ == count then
+				job.finish(function(bytes, trouble)
+					if not bytes then return told(nil, trouble) end
+					told({ bytes = bytes, is_png = false, format = format, lost = #lost > 0 and table.concat(lost, "\n") or nil })
+				end)
+				return
+			end
+			local function band(y)
+				--: is(y, Number)
+				if y >= part.height then
+					local added, trouble = job.add(pixels, (lengths and lengths[number_ + 1] or 0) * 1000)
+					if not added then return fail(trouble) end
+					return image(number_ + 1)
+				end
+				local high = min(rows, part.height - y)
+				local its = { x = part.x, y = part.y + y, width = part.width, height = high } --: is(its, pictures.Part)
+				local request = { number = number_, part = its, size = { width = part.width, height = high }, is_stored = true } --: is(request, pictures.Wanted)
+				picture:read(request, function(got, trouble)
+					if not got then return fail(trouble) end
+					local px, drawn, at = got.px, over and over(its) or nil, y * part.width * 4
+					run(function(pause)
+						for i = 0, got.w * got.h - 1 do
+							local value = px:get(i)
+							local r, g, b, a = floor(value / 65536) % 256, floor(value / 256) % 256, value % 256, floor(value / 2 ^ 24)
+							local now = drawn and drawn:get(i) or 0
+							if now >= 2 ^ 24 then
+								r, g, b, a = paint(now, r, g, b, picture.has_alpha and a or 255, 255)
+								r, g, b, a = floor(r + 0.5), floor(g + 0.5), floor(b + 0.5), floor(a + 0.5)
+							end
+							pixels:set(at + i * 4, r)
+							pixels:set(at + i * 4 + 1, g)
+							pixels:set(at + i * 4 + 2, b)
+							pixels:set(at + i * 4 + 3, picture.has_alpha and a or 255)
+							if i % 65536 == 65535 then pause() end
+						end
+					end, function(later)
+						if later then fail(later) else band(y + high) end
+					end)
+				end)
+			end
+			--: is_function(band, { Number }, {})
+			band(0)
+		end
+		--: is_function(image, { Number }, {})
+		image(0)
+	end
+	--: is_function(as_other, { Wanted, Optional(readings.Read), Told, Optional(Number) }, {})
+
+	-- The closest one that isn't larger than this: as it would be anyway if that fits, and otherwise by halving the range of qualities, which takes 7 more.
+	-- encode(number, told): makes it with this quality, from low to high; nil: as it would be anyway.
+	local function at_most(encode, low, high, name, most, told)
+		--: is(encode, Function({ Optional(Number), Told }, {})); is(low, Number); is(high, Number); is(name, String); is(most, Number); is(told, Told)
+		local best, smallest = nil, nil --: is(best, Optional(New)); is(smallest, Optional(Number))
 		local function try()
 			if low > high then
 				if best then return told(best) end
-				return told(nil, ("no JPEG of it is that small: the smallest has %d bytes"):format(smallest or 0))
+				return told(nil, ("no %s of it is that small: the smallest has %d bytes"):format(name, smallest or 0))
 			end
 			local middle = floor((low + high) / 2)
-			as_jpeg(wanted, read, function(new, why)
+			encode(middle, function(new, why)
 				if not new then return told(nil, why) end
 				if #new.bytes <= most then best, low = new, middle + 1 else
 					high = middle - 1
 					smallest = min(smallest or #new.bytes, #new.bytes)
 				end
 				try()
-			end, middle)
+			end)
 		end
 		--: is_function(try, {}, {})
-		as_jpeg(wanted, read, function(new, why)
+		encode(nil, function(new, why)
 			if not new then return told(nil, why) end
 			if #new.bytes <= most then told(new) else try() end
-		end, nil)
+		end)
 	end
-	--: is_function(at_most, { Wanted, Optional(readings.Read), Number, Told }, {})
+	--: is_function(at_most, { Function({ Optional(Number), Told }, {}), Number, Number, String, Number, Told }, {})
 
 	local function crop(wanted, told)
 		--: is(wanted, Wanted); is(told, Told)
 		local function go(read)
 			--: is(read, Optional(readings.Read))
+			local quality, other = wanted.quality, OTHERS[wanted.format or ""]
+			local most, step = quality and quality.most_bytes, quality and quality.step or ""
+			local number = quality and quality.like_jpeg
+			if number then number = max(1, min(100, floor(number + 0.5))) end
+			if other then
+				if most then return at_most(function(number_, told_) as_other(wanted, read, told_, number_) end, 0, 100, other.name, most, told) end
+				return as_other(wanted, read, told, number and next(other.steps) and like(other, number) or other.steps[step])
+			end
 			if wanted.is_png or not (wanted.is_jpeg or is_jpeg(wanted.bytes)) then return as_png(wanted, read, told) end
-			local quality = wanted.quality
-			local most = quality and quality.most_bytes
-			if most then at_most(wanted, read, most, told) else as_jpeg(wanted, read, told, quality and STEPS[quality.step or ""] or nil) end
+			if most then at_most(function(number, told_) as_jpeg(wanted, read, told_, number) end, 1, 100, "JPEG", most, told) else as_jpeg(wanted, read, told, number or STEPS[step]) end
 		end
 		if wanted.is_bare then go(nil) else o.reading.read(wanted.bytes, go) end
 	end
-	return { look = jpegs.look, grid = grid, is_jpeg = is_jpeg, crop = crop }
+	local function formats()
+		local out, write = {}, o.write --: is(out, List(String))
+		for _, name in ipairs({ "webp", "avif", "gif" }) do if write and write.has(name) then out[#out + 1] = name end end
+		return out
+	end
+	--: is_function(formats, {}, { List(String) })
+	return { look = jpegs.look, grid = grid, is_jpeg = is_jpeg, formats = formats, crop = crop }
 end
 --: is_function(M.new, { Options }, { Cropping })
 
