@@ -84,7 +84,7 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 	const asking = kept.asking(), timers = kept.timers();
 	const is_rtl = document.dir === "rtl";
 	/** @type {markup.Options} */
-	const options = { prefix, pictures, documents, is_stepped: (name) => stepped?.(name) !== undefined, is_drawn: (name) => drawn?.(name) !== undefined, rows: () => [1, 0] };
+	const options = { prefix, pictures, documents, is_stepped: (name) => stepped?.(name) !== undefined, is_drawn: (name) => drawn?.(name) !== undefined, is_written: (name) => drawn?.(name)?.is().role === "document", rows: () => [1, 0] };
 	/** @type {Map<string, Shown>} */
 	const tables = new Map();
 	/** @type {Map<string, { menu: menus.Menu, owner: Thing }>} */

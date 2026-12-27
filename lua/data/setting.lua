@@ -43,9 +43,14 @@ end
 
 function M.put(spoken, text, names, piece)
 	--: is(spoken, Language); is(text, String); is(names, List(String)); is(piece, String)
-	if not text:find("%S") then text = "{}\n" end
 	local doc = language.read_text(spoken, text)
 	local inside = top_of(doc)
+	-- An empty file is a record in TOML, but nothing in JSON.
+	if not inside and not text:find("%S") then
+		text = "{}\n"
+		doc = language.read_text(spoken, text)
+		inside = top_of(doc)
+	end
 	if not inside then return nil, parts.FAILED end
 	local new, no = spoken.pieces(piece, true)
 	local one = new and new[1]
@@ -57,14 +62,17 @@ function M.put(spoken, text, names, piece)
 			continue
 		end
 		local source = one.source
-		-- What is around it is written as JSON, which every language here takes; its value is then in the file's own.
+		-- What is around it is written as JSON, which every language here takes, or as TOML, if the value is a table of that.
 		if i < #names then
-			local around, ends = "", ""
-			for j = i + 1, #names do
-				around = around .. "{ " .. parts.quoted(names[j] or "") .. ": "
-				ends = ends .. " }"
+			local function around(sign)
+				--: is(sign, String)
+				local out = source
+				for j = #names, i, -1 do out = "{ " .. parts.quoted(names[j] or "") .. sign .. out .. " }" end
+				return spoken.pieces(out, true)
 			end
-			local wrapped, why = spoken.pieces("{ " .. parts.quoted(name) .. ": " .. around .. source .. ends .. " }", true)
+			--: is_function(around, { String }, { Optional(List(language.New)), Optional(String) })
+			local wrapped, why = around(": ")
+			if not wrapped then wrapped = around(" = ") end
 			local whole = wrapped and wrapped[1]
 			if not whole then return nil, why end
 			source = whole.source
@@ -98,8 +106,17 @@ end
 
 function M.differences(spoken, before, after)
 	--: is(spoken, Language); is(before, String); is(after, String)
-	local a, b = language.read_text(spoken, before:find("%S") and before or "{}"), language.read_text(spoken, after:find("%S") and after or "{}")
+	local a, b = language.read_text(spoken, before), language.read_text(spoken, after)
 	local from, to = top_of(a), top_of(b)
+	-- As in M.put.
+	if not from and not before:find("%S") then
+		a = language.read_text(spoken, "{}")
+		from = top_of(a)
+	end
+	if not to and not after:find("%S") then
+		b = language.read_text(spoken, "{}")
+		to = top_of(b)
+	end
 	if not from or not to or #a.mistakes(nil) > 0 or #b.mistakes(nil) > 0 then return nil end
 	local out = {} --: is(out, List(Difference))
 	-- x: nil if there was no such record.

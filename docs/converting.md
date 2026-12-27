@@ -1,6 +1,6 @@
 # Converting between formats
 
-A design, written December 27, 2026. Nothing of it is built. The user's words on it: "jpeg png etc... idk? some of it might be format conversion which we might want? ezgif, ffmpeg, magick, handbrake, batch conversion (automation)", and from the question list "converting: would be neat to ahve". Automation "probably would need a 'dsl' via interpreter pattern or something" and isn't designed here; section 6 says what this design leaves open for it.
+A design, written December 27, 2026. Built so far: "Save a copy as…" for a picture that is open, to PNG or JPEG (section 9). The user's words on it: "jpeg png etc... idk? some of it might be format conversion which we might want? ezgif, ffmpeg, magick, handbrake, batch conversion (automation)", and from the question list "converting: would be neat to ahve". Automation "probably would need a 'dsl' via interpreter pattern or something" and isn't designed here; section 6 says what this design leaves open for it.
 
 Everything below was concluded by an LLM. The questions that depend on what the user wants are in section 8, each with what would be taken meanwhile.
 
@@ -76,6 +76,8 @@ No "converter" type, no registry of pairs of formats: n readers and m writers gi
 
 **Where it goes.** Beside the original, with the original's name and the new ending. The original stays. If the name is taken, a number is added, as everywhere in the app (`Doing`): nothing is overwritten and nothing asks.
 
+**Names are functions, not templates.** The user, on batch naming: "keep in mind i'm not a fan of string formatting in general, as an underlying most general form". So the name of a result is a function of the thing, built from parts: one of the thing's properties (its name without the ending, a date from its metadata), a counter, a fixed piece. The name of a copy is such a function with three parts: the original's name, what was done to it ("cropped", "edited", or nothing), and the ending of the format. A pattern in text (`{name}_{n}`) is never the form that is stored or passed around; at most it could be one way to write such a function down. Renaming many things is not asked for and not built.
+
 **Many at once.** The same action on a selection, or on a folder (everything in it that has a saver). One choice applies to all of them; things of another kind (a film among pictures) are named and left out before starting. Each thing is converted for itself, several at a time as processor cores allow; one failing doesn't stop the others.
 
 **Progress, stopping, failing.**
@@ -112,6 +114,8 @@ Not designed. What this design does so that it can come later without changing i
 ## 7. Encoders we don't have
 
 Our FFmpeg builds decode only, on purpose: "Code that isn't there can't have security holes" (media.md). Encoders would be a separate library that only a writing process loads, in the same sandbox, built by a script like `tools/films.sh` with its checksum in the repository, not committed.
+
+**Installed programs stay savers.** The user: "proprietary formats we should eventually support if theres external software that users could run for it right". A saver is an interface, and a program the person has installed can implement it, as ImageMagick and FFmpeg do in `picture_savers.lua`: it gets a value and a format and returns the content and its losses, run in the sandbox with one input and an empty folder. That is the way to formats we'll never write ourselves (PSD, HEIC with a licensed encoder, a camera maker's raw converter): the format appears in the list while its program is installed.
 
 What exists without it: PNG and JPEG from the app's own writers; anything the installed programs can write, through `picture_savers` and `ffmpeg_saver` (which name x264, VP9, AAC and Opus), if the person has FFmpeg or ImageMagick, in whatever build their system ships. That costs nothing in size and leaves the license with the system's package, but on Windows and on a bare system there is nothing, and results depend on the installed version.
 
@@ -168,3 +172,13 @@ Each with what would be taken if nothing is said.
 12. **A film to a GIF** needs a size and rate or the file is huge. Taken: at most 480 pixels wide and 15 pictures per second unless the film is smaller, both settings; the part of the film is what is selected in the film's window, otherwise all of it, with a warning above 30 s.
 13. **How many at a time.** Taken: as many as cores, fewer if memory is short, lowest priority, so that the computer stays usable; a setting.
 14. **JPEG XL,** which the app can't read either (6.7 MB). Taken: not now.
+
+## 9. What is built
+
+- **"Save a copy as…"** (`save_copy_as`) for a picture that is open, changed or not: in the menu under File, and in the search ("save a copy as", "convert", "export", "jpeg"). It replaces "Save a copy as PNG". It needs a format, which is asked for as a list in the search window: PNG ("Exact") and JPEG ("Smaller, not exact", and "Transparent areas become white" if the picture can have some), the format that the file doesn't have first. Called with a format, as from a key binding with `format` given, it asks nothing.
+- **An action's need can have `choices`** (`actions/invoking.lua`), and a window asks for one of them in the search window (`everything/choosing.lua`). That is general, not for formats only.
+- **A JPEG from any picture that can be read** (`picture/crop_file.lua`, `is_jpeg`): with the app's own encoder, at the quality of `edited_jpeg_quality` in the settings (90 if unset), with the metadata that a JPEG can hold and the color profile. Transparent areas are put over white. What is lost is said after saving: transparency, more than 8 bits, the other images of an animation, a color space that isn't sRGB and has no profile.
+- **The copy** is beside the original, named as above; a number is added if the name is taken. Undo removes it.
+- Tried in the app: PNG with transparency to JPEG (within 51 dB of ImageMagick's result over white), WebP to PNG and to JPEG, JPEG to PNG, JPEG to JPEG (blocks copied), GIF to JPEG (first image, said so). Not tried: the web page, 16-bit and HEIC sources, pictures with a profile, a crop or a drawing together with another format.
+- **Quality** is part of the same list (`everything/picture_formats.lua`): typing "closest", "smaller", "smallest" or a size such as "500 kB" after or instead of the format adds rows like "JPEG, smaller" and "JPEG, at most 500 kB", for every format that isn't exact. The steps are words, and each encoder says which of its numbers they are (for our JPEG encoder 97, 75 and 50; the plain row is the file's own tables for a JPEG, and `edited_jpeg_quality` or 90 otherwise). A size limit gives the closest result that isn't larger: as it would be anyway if that fits, otherwise by halving the range, 7 encodes; if none is that small, nothing is saved and the message says how small it can be. The chosen value is data, `{ format, step }` or `{ format, most_bytes }`, and the action takes it without asking when it's given. Tried: 800×600 WebP to JPEG: plain 71 kB, closest 135 kB, smaller 38 kB, at most 30 kB gave 29.7 kB, at most 2 kB refused ("the smallest has 3516 bytes"); a 2400×1800 PNG at most 0.3 MB gave 298 kB in under 30 s. Quality by measured similarity (`alike` in media.saving) isn't built: it needs a measure and several encodes for every copy.
+- **Not built yet:** other formats, many things at once, losses said before starting beyond the note in the list, savers behind `media.saving`.

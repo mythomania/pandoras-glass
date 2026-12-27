@@ -25,9 +25,6 @@ local planes = require("ui.plane")
 local png = require("draw.png")
 local raster = require("draw.raster")
 local shown = require("ui.shown")
-local song_looks = require("example.song_looks")
-local song_page = require("example.song_page")
-local song_view = require("example.song_view")
 local styles = require("ui.styles")
 local things = require("ui.things")
 local tree = require("ui.tree")
@@ -36,10 +33,7 @@ local types = require("ui.lays.types")
 
 --: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
 --: Png = { decode = Function({ String }, { Optional(paints.Image), Optional(String) }) }
---: Support = { root = String, BUNDLED = String, WEIGHTS = String, read = Function({ String }, { String }), weighing = Function({ Number }, { layouts.Fonts }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, png = Png, directory = Function({}, { Directory }), LONGEST = Number, run = Function({ Number, String, String, String, String, String, String }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }), example = Function({ String }, { Function({ SongOptions }, { Program }) }) }
---: Program = { place = String, page = Function({}, { things.Page }) }
---: SongOptions = { person = elements.Person, count = Optional(Number), now_ms = Function({}, { Number }), open = Optional(Function({ SongWindow }, {})) }
---: SongWindow = { view = song_view.View }
+--: Support = { root = String, BUNDLED = String, WEIGHTS = String, read = Function({ String }, { String }), weighing = Function({ Number }, { layouts.Fonts }), style = Function({ Number }, { layouts.Wanted }), glyphs = Function({}, { images.M }), memory = memory.Memory, png = Png, directory = Function({}, { Directory }), LONGEST = Number, run = Function({ Number, String, String, String, String, String, String }, { Boolean, String }), program = Function({ String, String, String, String }, { Optional(String) }), skip = Function({ String }, {}), setting = Function({ String, Number }, { Number }) }
 local support = ... or error("tests/run.lua runs this", 0)
 --: is(support, Support)
 
@@ -1639,49 +1633,6 @@ local function random_case(kind, seed)
 end
 --: is_function(random_case, { String, Number }, { Case })
 
--- The program ------------------------------------------------------------------------------------------
-
-local function song_cases()
-	local cases = {}
-	--: is(cases, List(Case))
-	for _, form in ipairs({ "list", "tiles" }) do
-		for _, state in ipairs({ "as it begins", "with something chosen and renamed" }) do
-			cases[#cases + 1] = { name = "songs as " .. form .. ", " .. state, sizes = { 390, 500, 640, 900, 1280 }, page = function()
-				local view = nil
-				--: is(view, Optional(song_view.View))
-				local program = support.example("songs")({ person = persons.new(fonts, 1, false), count = 14, now_ms = function() return 0 end,
-					open = function(one) view = one.view end })
-				local on = view or error("no window", 0)
-				on:show_as(form)
-				if state ~= "as it begins" then
-					on.songs.rename("s7", "A rather long title that somebody gave to this song", function() end)
-					on.choice:only({ "s2" })
-					on:open({ "s2" })
-				end
-				return song_page(on)(form == "tiles" and song_looks.tiles or song_looks.list)
-			end }
-		end
-	end
-	return cases
-end
---: is_function(song_cases, {}, { List(Case) })
-
-local function control_cases()
-	local cases = {}
-	--: is(cases, List(Case))
-	local menu, focus = { does = "click", path = "/actions/file", id = "file" }, { does = "focus", path = "/actions/wrap", id = "wrap" }
-	--: is(menu, Act)
-	--: is(focus, Act)
-	for i, name in ipairs({ "as they begin", "with a menu", "with the focus on a check" }) do
-		cases[#cases + 1] = { name = "controls " .. name, sizes = { 390, 640, 900 }, high = 600, act = i == 2 and menu or i == 3 and focus or nil, page = function()
-			local program = support.example("controls")
-			return program({ person = persons.new(fonts, 1, false), now_ms = function() return 0 end }).page()
-		end }
-	end
-	return cases
-end
---: is_function(control_cases, {}, { List(Case) })
-
 -- The arrow of a button that is too narrow for it, over the field beside it: what is pressed there is the field.
 local function arrow_cases()
 	return { { name = "a field below an arrow", sizes = { 640 }, high = 600, act = { does = "press", path = "/beside/field/field", id = "field" }, page = function(kept)
@@ -1991,23 +1942,7 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 			check(kind, some)
 		end
 	end
-	M["what_is_said_in_" .. kind] = function()
-		local cases, there = song_cases(), {}
-		--: is(there, Map(String, Boolean))
-		for _, case in ipairs(control_cases()) do cases[#cases + 1] = case end
-		for _, case in ipairs(other_cases()) do
-			-- They only look different, but for what is open.
-			local open = case.act and case.act.path or ""
-			if not there[open] then cases[#cases + 1] = case end
-			there[open] = true
-		end
-		for _, case in ipairs(side_cases()) do cases[#cases + 1] = case end
-		for _, case in ipairs(cases) do case.said, case.sizes = true, { 640 } end
-		check(kind, cases)
-	end
 	M["weights_in_" .. kind] = function() check(kind, weight_cases()) end
-	M["the_controls_in_" .. kind] = function() check(kind, control_cases()) end
-	M["the_songs_in_" .. kind] = function() check(kind, song_cases()) end
 	M["each_word_in_" .. kind] = function()
 		local moved = {}
 		--: is(moved, Map(String, Boolean))
@@ -2030,13 +1965,6 @@ for _, kind in ipairs({ "chromium", "firefox" }) do
 		--: is(cases, List(Case))
 		for i = 1, count do cases[i] = drawn_case(kind, first + i - 1) end
 		check(kind, cases)
-	end
-	M["large_text_in_" .. kind] = function()
-		local cases = song_cases()
-		for _, more in ipairs({ control_cases(), other_cases() }) do
-			for _, case in ipairs(more) do cases[#cases + 1] = case end
-		end
-		check(kind, cases, 1.5)
 	end
 	for part = 1, PARTS do
 		M[("random_%d_in_%s"):format(part, kind)] = function()

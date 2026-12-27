@@ -5,7 +5,6 @@
 -- What belongs only to the UI, such as how far somebody has scrolled, is kept for each thing, also after its window was closed.
 local arounds = require("everything.around")
 local arranging = require("everything.arranging")
-local backgrounds = require("everything.backgrounds")
 local bindings = require("ui.bindings")
 local browsers = require("web.browser")
 local carried = require("web.carried")
@@ -30,10 +29,12 @@ local following = require("everything.following")
 local handed = require("everything.handed")
 local json = require("web.json")
 local languages = require("writing.languages")
+local links = require("everything.links")
 local looking = require("everything.look_layers")
 local looks = require("ui.looks")
 local markings = require("ui.marking")
 local model_views = require("everything.model_views")
+local values = require("web.values")
 local model_views_carried = require("everything.model_views_carried")
 local model_way = require("everything.ways.model")
 local offered = require("everything.offered")
@@ -57,6 +58,9 @@ local smalls_of = require("everything.smalls")
 local sources = require("everything.sources")
 local symbols = require("everything.symbols")
 local text = require("everything.ways.text")
+local document_way = require("everything.ways.document")
+local rendered_texts = require("everything.rendered_texts")
+local rendered_texts_carried = require("everything.rendered_texts_carried")
 local text_colors = require("everything.text_colors")
 local text_colors_carried = require("everything.text_colors_carried")
 local text_helping = require("everything.text_helping")
@@ -88,13 +92,15 @@ local way = require("everything.way")
 --: DownloadOptions = { types = described.Types, file_of = Function({ Thing }, { files.File }), now_ms = Function({}, { Number }) }
 --: Uploads = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 --: UploadOptions = { reach = reaching.Reach, doing = doing.Doing, now_ms = Function({}, { Number }) }
---: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), background = Function({ String, Function({ Optional(files.File), String }, {}) }, {}) }
+--: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Side }
+-- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil
+--: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), tiles = tiles.Tiles, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}) }
 --: ModelOptions = { models = Function({ Function({ model_views.ModelViews }, {}) }, {}), file_of = Function({ Thing }, { files.File }) }
 --: Helping = { name = String, wants = Function({}, { seens.Help }), colors = Function({}, { markings.Colors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Running }) }, { results.Running }) }
 -- begin: of page/web/asking.js. FILES: the type of files that come from outside.
 --: Color = Function({ text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
 --: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), letters = drawn.Style, colorer = Function({ Color }, { colorers.Colorer }), FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), side = Function({}, { carried.Side }), reach = Function({ described.Types }, { reaching.Reach }), presentation = Function({ Shared }, { Shown }), look_here = Function({ LookOptions }, { Look }), unsaved = Function({ String }, { Unsaved }),
---:   downloading = Function({ DownloadOptions }, { Downloads }), uploading = Function({ UploadOptions }, { Uploads }), offer = Function({ List(Thing), String, described.Types }, { selections.Offered }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), opening_models = Function({ ModelOptions }, { model_way.Opener }), help_with = Function({ fields.Field, Helping }, {}) }
+--:   downloading = Function({ DownloadOptions }, { Downloads }), uploading = Function({ UploadOptions }, { Uploads }), offer = Function({ List(Thing), String, described.Types }, { selections.Offered }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), opening_models = Function({ ModelOptions }, { model_way.Opener }), drawing_documents = Function({ DocumentOptions }, { Function({ way.Around }, { document_way.Drawn }) }), help_with = Function({ fields.Field, Helping }, {}) }
 
 -- How large thumbnails are (device pixels), and how many windows there are at most where only one is seen at a time.
 local SMALL, MOST_HIDDEN = 320, 8
@@ -105,7 +111,7 @@ local MOST_LINKS = 10
 -- Where the computer gives out the folder that is shared, what does things with its files, and what was moved to the trash from here (everything.web_page).
 local SHARED, REMOTE_FILES, REMOVED = "shared", "files", "removed"
 
--- What the computer says in the page. look: the person's look.json. begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called.
+-- What the computer says in the page. look: the appearance settings of the computer, as JSON (everything.web_page). begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called.
 -- can_change: this device can change files; can_arrange: also add, move and remove them. has_models: the computer draws 3D models.
 --: First = { look = Optional(String), begins = String, name = String, can_change = Boolean, can_arrange = Boolean, has_models = Boolean }
 
@@ -215,6 +221,18 @@ return function(browser, parts)
 
 	local blank = parts.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', 1, 1)
 
+	-- Where the address leads that is written in the thing at `from`. What begins at the root does so at what is shared.
+	local function linked(from, address)
+		--: is(from, String); is(address, String)
+		local names, is_rooted = links.names(address)
+		local at = is_rooted and first.begins or thing.place_of(from) --: is(at, Optional(String))
+		for _, one in ipairs(names or {}) do
+			if not at then break end
+			if one == ".." then at = thing.place_of(at) else at = thing.in_folder(reach, at, one) end
+		end
+		return names and at or nil
+	end
+	--: is_function(linked, { String, String }, { Optional(String) })
 	local file_kind = file_carried.File(side)
 	local function file_of(part)
 		--: is(part, Thing)
@@ -224,15 +242,15 @@ return function(browser, parts)
 
 	-- Look ---------------------------------------------------------------------------------------------------------------
 
-	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if look.json says so.
+	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if the settings say so.
 	shipped.look.all.blur = false
 	local look, computer = looking.new(shipped.look), looking.empty()
 	local own_look = first.look
 	if own_look then
 		local faults = {} --: is(faults, List(String))
-		local read, why = attempt(function() return looking.read(own_look, faults) end)
-		if read then computer = read else log("Can't read look.json, so the usual appearance is shown. " .. (why or "")) end
-		if #faults > 0 then log("Ignored in look.json: " .. table.concat(faults, "; ")) end
+		local read, why = attempt(function() return looking.read(values.fields(json.read(own_look)), faults) end)
+		if read then computer = read else log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
+		if #faults > 0 then log("Ignored in the settings: " .. table.concat(faults, "; ")) end
 	end
 	-- All browsers can.
 	look.blurs(true)
@@ -391,7 +409,7 @@ return function(browser, parts)
 
 	local ways = {} --: is(ways, List(way.Way))
 	local usage = usages.new({}, function() end)
-	local smalls = smalls_of({ now_ms = now_ms, wake = wake, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0, follow = follow,
+	local smalls = smalls_of({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0,
 		-- Where a link leads isn't known here, so it has no thumbnail of that.
 		target_of = function(at) return at end,
 		-- The computer draws a model's preview with its own settings; a change there isn't heard of here.
@@ -648,6 +666,14 @@ return function(browser, parts)
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
 	local program = { reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		look = { seen = seen, is_dark = look.is_dark, by = here.by, again_from = function() return nil end, clearer = here.clearer, set_editor = here.set_editor, has_own = here.has_own, said = here.said, change = here.change, change_all = here.change_all, for_type = here.for_type, for_all = here.for_all, usual = here.usual, for_folders = here.for_folders },
+		follow_link = function(from, address, say)
+			if links.is_web(address) then
+				browser.open(address, "_blank", "noopener,noreferrer")
+				return
+			end
+			local at = linked(from, address)
+			if at then go(at) else say("This link can't be opened: " .. address) end
+		end,
 		link_to = function(one) return link_to(one.at) end, applied = function() return nil end, path_of = function() return nil end, says_of = function(at) return is_removed(at) and "In the trash" or nil end, file_with = function() return nil end, files_at = function() return nil end, indexing_of = function() return nil end,
 		confirm = function(asked)
 			local about = asked.about
@@ -675,7 +701,7 @@ return function(browser, parts)
 			local field = from.text()
 			local list = field and symbols.listed(field, function(place) field:show_place(place) end)
 			return list and function() find(from, nil, list) end
-		end, pick_folder = function(from, got) find(from, got, nil) end, folders = function()
+		end, pick_folder = function(from, got) find(from, got, nil) end, choose = function(from, list) find(from, nil, list) end, folders = function()
 			local many = 0
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
@@ -824,20 +850,9 @@ return function(browser, parts)
 		ways[#ways + 1] = picture({ draw = first.can_change and function(wanted_by)
 			--: is(wanted_by, picture.Drawn)
 			return drawing_tools.new({ plane = wanted_by.plane, origin = wanted_by.origin, shapes = wanted_by.shapes, edit = wanted_by.edit, style = parts.letters, size = wanted_by.size, say = wanted_by.say, palette = palette, ask = wanted_by.ask, pick_color = wanted_by.pick_color, saved = wanted_by.saved })
-		end or nil, opener = parts.opening_pictures({ tiles = found.value, file_of = file_of, edits = first.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
+		end or nil, opener = parts.opening_pictures({ side = side, tiles = found.value, file_of = file_of, edits = first.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
 			reach.find(at, function(there)
 				if there.is == "done" then told(folder_kind.read(there.value.value), "") else told(nil, results.why(there)) end
-			end)
-		end, background = function(path, told)
-			--: is(path, String); is(told, Function({ Optional(files.File), String }, {}))
-			carried.ask(side, backgrounds.PREFIX .. path, "", "reads", nil, folder_kind, function(there)
-				if there.is ~= "done" then return told(nil, results.why(there)) end
-				local around_it = there.value --: is(around_it, folders.Folder)
-				around_it.list(function(listed)
-					if listed.is ~= "done" then return told(nil, results.why(listed)) end
-					local entry = listed.value.items[1]
-					if entry and entry.is == "file" then told(entry.file, "") else told(nil, "The background picture isn't there.") end
-				end)
 			end)
 		end }), checkers = function(one, other)
 			local key = one .. " " .. other
@@ -850,7 +865,20 @@ return function(browser, parts)
 			return known
 		end })
 		if first.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = parts.opening_models({ file_of = file_of, models = coming("models", model_views_carried.ModelViews(side), side, log) }) }) end
-		ways[#ways + 1] = text({ language = browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
+		local text_way = text({ language = browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
+		ways[#ways + 1] = document_way.new({ text = text_way, view_of = function(format) return computer.views[format] end, draw = parts.drawing_documents({ documents = coming("documents", rendered_texts_carried.RenderedTexts(side), side, log), color = color, tiles = found.value, language_of = function(name)
+			local one = languages.called(known_languages, name)
+			return one and one.name or nil
+		end, picture_at = function(from, address, told)
+			local at = not links.is_web(address) and linked(from, address) or nil
+			if not at then return told(nil) end
+			reach.find(at, function(there)
+				local one = there.is == "done" and thing.read(types, there.value.type, there.value.value) or nil
+				local part = one and thing.part(types, one, "files.file.File")
+				told(part and file_of(part) or nil)
+			end)
+		end }) })
+		ways[#ways + 1] = text_way
 		ways[#ways + 1] = unknown()
 		-- One after the other, so that they lie as they did. Opening the others changes the address.
 		local active, all = wanted(), {} --: is(all, List(String))

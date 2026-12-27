@@ -1,13 +1,14 @@
 // Opens pictures for lua/everything/ways/picture.lua in a page: the computer sends what is seen of one, in steps and tiles, and changes it (lua/everything/picture_edits.lua).
 // lua/everything/opening_pictures.lua is the one for windows.
 //
-//   opening_pictures({ tiles, file_of, edits, folder_at, background }) -> an Opener. tiles: lua/picture/tiles.lua's. file_of(part) -> the File that a Thing is
+//   opening_pictures({ tiles, file_of, edits, folder_at, side }) -> an Opener. tiles: lua/picture/tiles.lua's. file_of(part) -> the File that a Thing is
 //     edits: a promise of the PictureEdits, or undefined if this device can't change anything. folder_at(at, told): told(the Folder at that address), or told(undefined, why)
-//     background(path, told): told(the File that look.json puts behind pictures), or told(undefined, why)
+//     side: where backgrounds are asked for (lua/everything/backgrounds.lua)
 import * as thing from "./thing.js";
 import * as text_files from "./text_files.js";
 import { BEGINS } from "./way.js";
 import * as turned from "../picture/turned.js";
+import * as backgrounds from "./backgrounds.js";
 import * as nine_patch from "../picture/nine_patch.js";
 import { bytes_of } from "../web/bytes.js";
 import { filled } from "../web/filled.js";
@@ -40,10 +41,10 @@ function is_shaped(image) {
 }
 
 /**
- * @param {{ tiles: Tiles, file_of: (part: Thing) => File, edits: Promise<PictureEdits> | undefined, folder_at: (at: string, told: (folder: Folder | undefined, why: string) => void) => void, background: (path: string, told: (file: File | undefined, why: string) => void) => void }} o
+ * @param {{ tiles: Tiles, file_of: (part: Thing) => File, edits: Promise<PictureEdits> | undefined, folder_at: (at: string, told: (folder: Folder | undefined, why: string) => void) => void, side: Parameters<typeof backgrounds.file>[0] }} o
  * @returns {Opener}
  */
-export default function opening_pictures({ tiles, file_of, edits, folder_at, background }) {
+export default function opening_pictures({ tiles, file_of, edits, folder_at, side }) {
 	const all = pictures(tiles);
 	/** @param {{ is: string, why?: string }} result */
 	const why_of = (result) => result.why ?? "It was stopped.";
@@ -85,6 +86,7 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at, bac
 			const opened = {
 				width, height, count, has_alpha, content: "", is_png: false, grid: undefined, close,
 				can_save: () => opened.is_png || (look?.is_jpeg ?? false),
+				formats: () => look?.formats ?? [],
 				show(area, _, known) {
 					if (edits && !look) edits.then((own) => own.look(file_of(part), (result) => {
 						if (result.is !== "done" || look) return;
@@ -127,12 +129,12 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at, bac
 						open(around, now, (opened, trouble) => hear({ opened, why: trouble }));
 					});
 				},
-				crop(area, is_png, shapes, give) {
+				crop(area, as, shapes, give) {
 					if (!edits) return give(undefined);
-					edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: false, is_png, shapes }, (made) => {
-						if (made.is !== "done") return give(undefined);
-						const { id, is_png: became_png, said } = made.value;
-						give({ content: adds(own, id), read: (told) => own.read(id, (read) => told(read.is === "done" ? read.value : undefined)), is_png: became_png, lost: said, replace: replaces(own, id, around) });
+					edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: false, is_png: as?.format === "png", is_jpeg: as?.format === "jpeg", format: as?.format, step: as?.step, most_bytes: as?.most_bytes, number: as?.number, shapes }, (made) => {
+						if (made.is !== "done") return give(undefined, made.is === "failed" ? made.why : undefined);
+						const { id, is_png: became_png, format, said } = made.value;
+						give({ content: adds(own, id), read: (told) => own.read(id, (read) => told(read.is === "done" ? read.value : undefined)), is_png: became_png, format, lost: said, replace: replaces(own, id, around) });
 					}));
 				},
 				without: edits && ((area, shapes, give) => edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: true, is_png: false, shapes }, (made) => {
@@ -149,7 +151,7 @@ export default function opening_pictures({ tiles, file_of, edits, folder_at, bac
 		fill_behind({ file: path, mode }) {
 			return filled((told) => {
 				let stop = () => {}, is_over = false;
-				background(path, (file, why) => {
+				backgrounds.file(side, path, (file, why) => {
 					if (is_over) return;
 					if (file) stop = all.open(file, told); else told(undefined, why);
 				});

@@ -1,7 +1,7 @@
 -- What the Ways for things with a width and a height have in common, such as pictures and films: the thing fills its window, which has its shape, and zooming resizes the window until it fills the screen (ui.plane).
 --
 --   on_plane.new(around, id, fill_behind) -> { plane, zoom, shape, size, page, pictures, close }, all but `plane` for the View. id: that of the Way
---     fill_behind(background) -> the picture that look.json puts behind transparent ones, which has to be stopped; nil: there is never one
+--     fill_behind(background) -> the picture that the settings put behind transparent ones, which has to be stopped; nil: there is never one
 --     shape(w, h): of what is visible. size(w, h, whole_w, whole_h, room_w, room_h): at its own size, or as large as there's room for the whole. w, h: of the visible part
 --     page(w, h, behind, marks, over, filled): marks, over: ui.plane's, or nil. it has the picture "picture", which the View provides as `large`
 --       filled: { of, mode, insets }: it's filled with this picture (picture.filled) instead, in a mode of ui.filling that has nothing to scroll. The scale of the plane is that of the picture then
@@ -31,7 +31,7 @@ function M.new(around, id, fill_behind)
 	if plane.fits == "whole" then plane:fit("all") end
 	plane:grows_with(around.frame)
 	local background, wanted = nil, nil --: is(background, Optional(fillings.Filled)); is(wanted, Optional(seens.Background))
-	-- The picture behind it, if look.json names one.
+	-- The picture behind it, if the settings name one.
 	local function look_behind(so)
 		--: is(so, Optional(seens.Background))
 		local before, last = background, wanted

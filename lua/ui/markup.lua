@@ -29,10 +29,10 @@ local M = {}
 --: Words = { kind = "words", text = String }
 --: Piece = OneOf(Element, Words)
 
--- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas. rows(table) -> the first and the last row to include; the markup
+-- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas; is_written(name): or fills it with elements, so it's a <div>. rows(table) -> the first and the last row to include; the markup
 -- states the total.
 -- prefix: what all ids begin with. A page that has one is in an article, as one of several in a document.
---: Options = { prefix = Optional(String), pictures = Optional(filling_css.Pictures), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }) }
+--: Options = { prefix = Optional(String), pictures = Optional(filling_css.Pictures), is_stepped = Optional(Function({ String }, { Boolean })), documents = Optional(Function({ String }, { String })), is_drawn = Optional(Function({ String }, { Boolean })), is_written = Optional(Function({ String }, { Boolean })), rows = Function({ things.Table }, { Number, Number }) }
 
 -- Encodes a key as a part of an id: unique for each key, and without spaces, which ids can't contain. Most keys don't change.
 -- "\0" is kept, because HTML can't contain it.
@@ -432,7 +432,8 @@ local function thing(on, el)
 			all_of(on, el.children, before), from), menu, el.label or "", id)
 	elseif el.kind == "plane" then return { plane_of(on, el, all, from, id) }
 	elseif el.kind == "document" then
-		local documents, is_drawn = on.options.documents, on.options.is_drawn
+		local documents, is_drawn, is_written = on.options.documents, on.options.is_drawn, on.options.is_written
+		if is_written and is_written(el.document) then return { element("div", all:add("role", "document"):add("aria-label", el.label):add("tabindex", "0").list, {}, from) } end
 		if is_drawn and is_drawn(el.document) then return { element("canvas", all:add("role", "img"):add("aria-label", el.label):add("tabindex", "0").list, {}, from) } end
 		if not documents then error("nobody has said where the document " .. el.document .. " is", 0) end
 		if el.look then error("the document " .. el.document .. " looks as it says itself, not as a look does", 0) end

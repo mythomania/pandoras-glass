@@ -161,6 +161,29 @@ local function lines_of(node)
 end
 --: is_function(lines_of, { Node }, { Optional(String), Optional(String) })
 
+-- A record as a table with its name in brackets, and each record in it as a table of its own; or nil and why. Those have to come last, so what stands before a value stays in one line.
+local function tables_of(path, node)
+	--: is(path, String); is(node, Node)
+	local lines, inner, last = {}, {}, 0
+	--: is(lines, List(String)); is(inner, List(String)); is(last, Number)
+	for i, one in ipairs(node.items) do if one.kind ~= "record" or #one.items == 0 then last = i end end
+	for i, one in ipairs(node.items) do
+		local name = name_source(one.entry.name or "")
+		if i > last then
+			local own, why = tables_of(path .. "." .. name, one)
+			if not own then return nil, why end
+			inner[#inner + 1] = own
+		else
+			local own, why = inline(one)
+			if not own then return nil, why end
+			lines[i] = name .. " = " .. own
+		end
+	end
+	if #lines > 0 then table.insert(inner, 1, "[" .. path .. "]\n" .. table.concat(lines, "\n")) end
+	return table.concat(inner, "\n\n"), nil
+end
+--: is_function(tables_of, { String, Node }, { Optional(String), Optional(String) })
+
 local spec = { read = reader.read, value = value, set = function(text, node, source)
 	--: is(text, String); is(node, Node); is(source, String)
 	local over = node.over
@@ -296,9 +319,9 @@ end, add = function(text, holder, after, new)
 		if not node then return nil, after, why end
 		local name = name_source(one.name or "")
 		if node.kind == "record" and #node.items > 0 and prefix == "" then
-			local own, no = lines_of(node)
+			local own, no = tables_of((path ~= "" and path .. "." or "") .. name, node)
 			if not own then return nil, after, no end
-			tables[#tables + 1] = "[" .. (path ~= "" and path .. "." or "") .. name .. "]\n" .. own
+			tables[#tables + 1] = own
 		else
 			local fit, no = fitted(one.source, holder, nil)
 			if not fit then return nil, after, no end

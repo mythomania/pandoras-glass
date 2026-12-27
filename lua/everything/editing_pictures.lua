@@ -31,7 +31,7 @@ local MOST_SHAPES, MOST_POINTS, MOST_LETTERS, MOST_FAR = 10000, 200000, 100000, 
 --: Made = { count = Number, all = Map(String, Content), order = List(Content) }
 --: ToPut = { file = files.File, content = String, expects = String, trashes = Boolean }
 --: Originals = { put_over = Function({ ToPut, results.Told(Optional(String)) }, { Running }), read_trashed = Function({ String, results.Told(String) }, { Running }) }
---: Rendered = { bytes = String, is_png = Boolean, said = Optional(String), from = String }
+--: Rendered = { bytes = String, is_png = Boolean, format = Optional(String), said = Optional(String), from = String }
 --: Options = { tools = results.Tools, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.Without, made = Made, originals = Originals, pixels = Function({ List(drawings.Shape), pictures.Part }, { memories.UInt32s }) }
 
 function M.made() return { count = 0, all = {}, order = {} } end
@@ -89,7 +89,7 @@ function M.new(o)
 		local steps = results.steps()
 		open(file, steps, function(result) told(result) end, function(picture, bytes)
 			local jpeg = cropping.look(bytes)
-			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.count == 1, is_jpeg = cropping.is_jpeg(bytes), jpeg = jpeg and { way = picture.way, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.Look)
+			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.count == 1, is_jpeg = cropping.is_jpeg(bytes), formats = cropping.formats(), jpeg = jpeg and { way = picture.way, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.Look)
 			picture:close()
 			told(results.done(out))
 		end)
@@ -142,10 +142,10 @@ function M.new(o)
 				picture:close()
 				return told(results.failed("The picture has changed."))
 			end
-			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = x, y = y, width = w, height = h }, is_png = wanted.is_png, is_bare = false, over = over }, function(new, why)
+			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = x, y = y, width = w, height = h }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { step = wanted.step, most_bytes = wanted.most_bytes, number = wanted.number }, is_bare = false, over = over }, function(new, why)
 				picture:close()
-				if not new then return told(results.failed("Can't read the picture" .. (why and ": " .. why or "."))) end
-				local out = { bytes = new.bytes, is_png = new.is_png, said = new.lost, from = text_files.digest(bytes) } --: is(out, Rendered)
+				if not new then return told(results.failed("Not made" .. (why and ": " .. why or "."))) end
+				local out = { bytes = new.bytes, is_png = new.is_png, format = new.format, said = new.lost, from = text_files.digest(bytes) } --: is(out, Rendered)
 				told(results.done(out))
 			end)
 		end)
@@ -160,7 +160,7 @@ function M.new(o)
 			local one = { id = new_id(), bytes = nil, digest = text_files.digest(new.bytes), from = new.from, wanted = wanted, trashed = nil, other = nil } --: is(one, Content)
 			made.all[one.id] = one
 			hold(one, new.bytes)
-			local out = { id = one.id, is_png = new.is_png, said = new.said } --: is(out, edits.Made)
+			local out = { id = one.id, is_png = new.is_png, format = new.format, said = new.said } --: is(out, edits.Made)
 			told(results.done(out))
 		end)
 	end
