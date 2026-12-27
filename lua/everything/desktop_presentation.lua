@@ -852,7 +852,7 @@ local function open_window(o, options, over, is_added)
 			if e.type == "drag" then
 				local drops = options.drop_beside
 				if drops and drops.joins(e.given) then shown_now:over(e.what ~= "leave" and e.what ~= "drop") end
-			end
+			else end
 			scrolled = e.type == "scroll" and e or nil
 			if e.type == "pointer_button" and not e.popup then buttons_down = math.max(0, buttons_down + (e.down and 1 or -1)) elseif e.type == "pointer_leave" then buttons_down = 0 else end
 			tell_still()
