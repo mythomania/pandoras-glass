@@ -673,7 +673,7 @@ local function draw_plate(list, r, w, h, em, ink, pictures, ring)
 end
 
 -- The kinds that say themselves how they are drawn while the pointer is over them, as nothing in them can be pressed.
-local ALONE = { link = true, button = true, field = true, item = true, check = true, box = true, one_of = true, summary = true }
+local ALONE = { link = true, button = true, field = true, item = true, check = true, box = true, one_of = true, range = true, summary = true }
 --: is(ALONE, Map(String, Boolean))
 -- Those that always show that the keys go there. The others only do while the keys are used, and not after a press of the pointer.
 local ALWAYS = { field = true, item = true }

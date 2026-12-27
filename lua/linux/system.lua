@@ -77,7 +77,10 @@
 --     trash(at) -> files.trash' Trash. at: as disk_folders has it
 --     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
 --     applications(folder_at) -> application.Applications: the programs of the desktop's menu, each of which can be started (applications.on_linux). folder_at: on_disk's at.
---       Nothing else here runs a program that isn't shut in, and no command can be given: only what the menu's files name
+--       No command can be given: only what the menu's files name
+--     installed: commands.installed's Installed, by the PATH that this program was started with
+--     commands(wall) -> commands.running's Commands, which starts the programs it's asked to open. wall: the path of bubblewrap, in which each then runs: it reads the system's programs and
+--       libraries and what it is handed, and nothing else; nil: they run as the user, with all that the user may do
 --     keys() -> keys.keys' Keys: keys that the desktop lets this program have from anywhere, by its portal. Where there is none, following them is interrupted
 --     is_lending() -> whether a connection without a window is still needed, as what was copied in the window is on the clipboard: until another program copies something, the program has to go on
 --     capturing() -> screens.capturing's Capturing: pictures of the screens, by wlr-screencopy. What it can do here, its describe says
@@ -472,7 +475,7 @@ return function(opts)
 
 	local own_data = own_path("data")
 	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
-		opts.architecture, own_data and own_data .. "/libraries")
+		opts.architecture, own_data and own_data .. "/libraries", { family_face = fonts.family_face, preferred_face = fonts.preferred_face, list = function(faces, more) return fonts.list(faces, more) end })
 
 	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
 		log = log, files = file, getenv = opts.getenv, told = function(why) log("graphics card for models: " .. why) end, kept_in = function() return nil end },
@@ -566,6 +569,25 @@ return function(opts)
 			--: is(folder_at, Function({ String }, { folder.Folder }))
 			local tools = { now_ms = process.now_ms, wake = socket.wake } --: is(tools, result_types.Tools)
 			return require("applications.on_linux")({ tools = tools, spawn = require("linux.apart")(opts.c, memory, tools), getenv = opts.getenv, kind = file.kind, read_file = file.read_file, folder_at = folder_at })
+		end,
+		installed = {
+			find_state = function(where)
+				--: is(where, String)
+				if where:find("\0", 1, true) then return "missing" end
+				local kind = file.kind(where)
+				if not kind then return "missing" end
+				return kind == "file" and opts.c.access(where, opts.c.X_OK) and "runs" or "not_executable"
+			end,
+			list_folders = function()
+				local out = {} --: is(out, List(String))
+				for one in (opts.getenv("PATH") or ""):gmatch("[^:]+") do out[#out + 1] = one end
+				return out
+			end,
+		},
+		commands = function(wall)
+			--: is(wall, Optional(String))
+			-- Where distributions have programs and what they load (Filesystem Hierarchy Standard 3.0; /nix/store on NixOS).
+			return require("linux.commands")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, environment = {}, shut_in = wall and { path = wall, reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc" } } or nil })
 		end,
 		keys = function() return portal_keys({ now_ms = process.now_ms, wake = socket.wake }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
 		take_screens = function(told)

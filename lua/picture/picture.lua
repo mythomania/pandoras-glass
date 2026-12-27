@@ -2,7 +2,8 @@
 -- (locked.process, picture.work), and if one of those dies or takes too long, that's an error here. docs/media.md has the reasons.
 --
 --   pictures(opts) -> { open, read }; opts: { files, memory, socket, root, start, now_ms, libraries }: as film.film has them. The small FFmpeg reads
---     all pictures. The full one is only for the first picture of a film, which can be had here, too
+--     all pictures. The full one is only for the first picture of a film, which can be had here, too. drawings: what draws files without pixels, or nil: a Drawings, whose module of a locked process
+--     answers the same questions as picture.work
 --   open(from, done): from: { path } or { bytes }. done(picture, why) gets the Picture, or nil and why. Whoever has one closes it: it
 --     has an open file, and it can have a process that keeps the picture decoded
 --     open(from, done, known): with what is known of it from an earlier time, a Known, done has it at once, and it's only decoded when something is read. If it turns out to be another one,
@@ -17,6 +18,7 @@
 --     width, height: as it's meant to be seen, which can be turned from how it's stored
 --     format: as FFmpeg calls it, such as "mjpeg", "png" and "av1"
 --     count: how many pictures it has, one after the other; lengths: how long each is seen (seconds), or nil if there's only one
+--     finest: 0, or below that if it has no pixels: it can be read 2^-finest times as large as it is, and is as sharp then. picture.steps
 --     has_alpha: whether it can have transparent pixels
 --     profile: the ICC profile, a String, or nil
 --     bits: per color, as it's stored, 32 for numbers with a point; is_gray: it has no other colors
@@ -25,7 +27,7 @@
 --     read(options, done): done(image, why). options, all optional:
 --       number: which of its pictures, from 0
 --       part: { x, y, width, height }: only this part of it
---       size: { width, height } of the image; or fit: { width, height }: as large as it fits in there, but not larger than the part is
+--       size: { width, height } of the image; or fit: { width, height }: as large as it fits in there, but not larger than the part is, if it has pixels
 --       is_mean: true: where it gets smaller, each pixel is the mean of those that it covers, and nothing beside the part is needed for it
 --       is_stored: true for the colors as they are in the file, whatever they mean, and not multiplied by the alpha: for a program that
 --         changes the picture. An image like that isn't one to draw
@@ -61,13 +63,20 @@ local BAND, MOST = 2 ^ 22, 2 ^ 28
 -- For how long this side calculates until the program can do something else (ms), and after how many pixels it looks.
 local SLICE, LOOK = 4, 65536
 local MOST_TEXT = 2 ^ 25
+-- Of a drawing. With it, a tile of picture.steps is made of whole pixels.
+local FINEST = -9
 
---: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
+--: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries), drawings = Optional(Drawings) }
+-- begins: whether a file that begins with these bytes is one. prepare: its process has said what it lacks: puts it together with the file, for another process. read: for pictures in it, or nil if it is itself
+-- in another one, as that could go on without end
+--: ReadInside = Function({ String, Size, Function({ Optional(Image) }, {}) }, {})
+--: Drawings = { module = String, limits = processes.Limits, step_ms = Number, begins = Function({ String }, { Boolean }), prepare = Function({ String, String, Optional(ReadInside), Function({ String }, {}) }, {}) }
 --: Size = { width = Number, height = Number }
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 --: extends(Part, turned.Area)
+--: local Limits = processes.Limits
 --: Wanted = { number = Optional(Number), part = Optional(Part), size = Optional(Size), fit = Optional(Size), is_stored = Optional(Boolean), is_mean = Optional(Boolean), is_deep = Optional(Boolean) }
---: Known = { width = Number, height = Number, count = Number, has_alpha = Boolean }
+--: Known = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Optional(Number) }
 --: Image = { deep = Optional(memories.UInt16s), px = memories.UInt32s, w = Number, h = Number, number = Number, length = Optional(Number), lengths = Optional(List(Number)), width = Number, height = Number, of = Optional(Known) }
 --: extends(Image, raster.Image)
 
@@ -150,26 +159,30 @@ local function read_about(self, all, profile)
 	end
 end
 
--- Has the process say what is in the file, then goes on. done(why, lacks): lacks: as "about" of picture.work says it.
+-- Has the process say what is in the file, then goes on. done(why, lacks, wants): lacks: as "about" of picture.work says it; wants: what `prepare` of Drawings gets, or nil.
 local function look(self, process, fit, done)
 	--: is(self, Picture)
 	--: is(process, processes.Process)
 	--: is(fit, Optional(Size))
-	--: is(done, Function({ Optional(String), Number }, {}))
+	--: is(done, Function({ Optional(String), Number, Optional(String) }, {}))
+	local drawings = self.is_drawn and self.pool.opts.drawings or nil
 	local function whole(v) return min(2 ^ 30, max(1, floor(v))) end
-	process:ask({ fit and whole(fit.width) or 0, fit and whole(fit.height) or 0, self.is_small and 1 or 0 }, "about", STEP_MS, function(answer, why)
+	process:ask({ fit and whole(fit.width) or 0, fit and whole(fit.height) or 0, self.is_small and 1 or 0 }, "about", self.step_ms, function(answer, why)
 		if not answer then return done(why or "it can't be read", 0) end
 		local lacks = answer.numbers[3] or 0
 		if lacks > 0 then return done("this file can't be read", lacks) end
 		local size, more = answer.numbers[1] or -1, answer.numbers[2] or -1
 		if size < 0 or more < 0 or size + more > MOST_TEXT then return done("the decoder returned invalid data", 0) end
-		local room = self.pool.opts.memory.Bytes(size + more)
+		local wants, finest = drawings and answer.numbers[4] or 0, drawings and answer.numbers[5] or 0
+		if wants < 0 or wants > (drawings and drawings.limits.file or 0) or finest < FINEST or finest > 0 then return done("the decoder returned invalid data", 0) end
+		local room = self.pool.opts.memory.Bytes(size + more + wants)
 		if not process:read(0, room) then return done("the decoder returned invalid data", 0) end
 		local ok, wrong = attempt(function()
 			read_about(self, room:text(0, size), more > 0 and room:text(size, more) or nil)
 			return true
 		end)
-		done(not ok and (wrong or "") or nil, 0)
+		self.finest = finest
+		done(not ok and (wrong or "") or nil, 0, ok and wants > 0 and room:text(size + more, wants) or nil)
 	end)
 end
 
@@ -213,6 +226,9 @@ local function begin(self)
 	end
 	local its_file = file
 	--: is(its_file, files.File)
+	local drawings = pool.opts.drawings
+	local first = drawings and not self.is_drawn and file:bytes(0, 4096)
+	if first and drawings and drawings.begins(first:text(0, first:size())) then self.is_drawn = true end
 	local libraries = pool.opts.libraries
 	local small = libraries and libraries.small
 	local function full_one()
@@ -220,18 +236,39 @@ local function begin(self)
 		return libraries.full()
 	end
 	--: is_function(full_one, {}, { Optional(String), Optional(String) })
-	local function start_with(library)
+	local start_with
+	-- With what the process of a drawing lacks. Meanwhile it has none, so that the pictures in it can be read.
+	local function prepare(wants)
+		--: is(wants, String)
+		local all, of = its_file:bytes(0, its_file:size() or 0), drawings
+		if not all or not of then return fail("it can't be read") end
+		stop(self)
+		self.is_prepared = true
+		of.prepare(all:text(0, all:size()), wants, not self.is_inside and self.read_inside or nil, function(bytes)
+			if is_ended then return end
+			if self.is_closed or job.request.is_cancelled then return finish() end
+			local new, trouble = pool.opts.files.in_memory("film", bytes)
+			if not new then return fail(trouble) end
+			its_file:close()
+			its_file, self.file = new, new
+			start_with("")
+		end)
+	end
+	--: is_function(prepare, { String }, {})
+	function start_with(library)
 		--: is(library, String)
 		self.library, self.is_small = library, library == small
-		local work = { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { library }, film = its_file, readable = {},
+		local of = self.is_drawn and drawings or nil
+		self.step_ms = of and of.step_ms or STEP_MS
+		local work = of and { directory = pool.opts.root .. "/lua/", module = of.module, libraries = {}, film = its_file, readable = {}, limits = of.limits, start_ms = START_MS } or { directory = pool.opts.root .. "/lua/", module = "picture/work", libraries = { library }, film = its_file, readable = {},
 			limits = LIMITS, start_ms = START_MS }
 		--: is(work, processes.Work)
 		local new, trouble = pool.opts.start(work)
 		if not new then return fail(trouble) end
 		self.process = new
 		pool.working[#pool.working + 1] = self
-		look(self, new, job.fit, function(problem, lacks)
-			--: is(problem, Optional(String)); is(lacks, Number)
+		look(self, new, job.fit, function(problem, lacks, wants)
+			--: is(problem, Optional(String)); is(lacks, Number); is(wants, Optional(String))
 			if lacks > 0 and not is_ended and not job.request.is_cancelled then
 				local full, missing = full_one()
 				if full then
@@ -242,11 +279,13 @@ local function begin(self)
 				if lacks == 2 then problem = missing end
 			end
 			if problem then return fail(problem) end
+			if wants and not self.is_prepared and not is_ended and not job.request.is_cancelled then return prepare(wants) end
 			if job.request.is_cancelled then return finish() end
 			job.run(new, finish)
 		end)
 	end
 	--: is_function(start_with, { String }, {})
+	if self.is_drawn then return start_with("") end
 	local library, missing = self.library or small, nil
 	if not library then library, missing = full_one() end
 	if not library then return fail(missing) end
@@ -330,7 +369,7 @@ local function wanted(self, options)
 	if options.size then
 		w, h = options.size.width, options.size.height
 	elseif fit then
-		local by = min(1, fit.width / w, fit.height / h)
+		local by = min(2 ^ -self.finest, fit.width / w, fit.height / h)
 		if not (by > 0) then error("a picture can't fit in " .. fit.width .. "x" .. fit.height, 0) end
 		w, h = max(1, floor(w * by + 0.5)), max(1, floor(h * by + 0.5))
 	end
@@ -344,7 +383,7 @@ end
 local function get_deep(self, process, from, count, wide, deep, first, right, down, done)
 	--: is(self, Picture); is(process, processes.Process); is(from, Number); is(count, Number); is(wide, Number); is(deep, memories.UInt16s); is(first, Number); is(right, Number); is(down, Number); is(done, Function({ Optional(String) }, {}))
 	local memory = self.pool.opts.memory
-	process:ask({ from, count, 0 }, "rows", STEP_MS, function(answer, why)
+	process:ask({ from, count, 0 }, "rows", self.step_ms, function(answer, why)
 		if not answer then return done(why or "the image can't be read") end
 		local values = memory.UInt16s(wide * count * 4)
 		if not process:read(0, values:bytes()) then return done("the image can't be read") end
@@ -355,7 +394,7 @@ local function get_deep(self, process, from, count, wide, deep, first, right, do
 			end
 		end
 		if not self.alpha_apart then return done(nil) end
-		process:ask({ from, count, 1 }, "rows", STEP_MS, function(its, trouble)
+		process:ask({ from, count, 1 }, "rows", self.step_ms, function(its, trouble)
 			local alpha = memory.UInt16s(wide * count)
 			if not its then return done(trouble or "the image can't be read") end
 			if not process:read(0, alpha:bytes()) then return done("the image can't be read") end
@@ -376,12 +415,12 @@ local function get_rows(self, process, from, count, wide, done)
 	--: is(wide, Number)
 	--: is(done, Function({ Optional(memories.UInt32s), Optional(memories.Bytes), Optional(String) }, {}))
 	local memory = self.pool.opts.memory
-	process:ask({ from, count, 0 }, "rows", STEP_MS, function(answer, why)
+	process:ask({ from, count, 0 }, "rows", self.step_ms, function(answer, why)
 		if not answer then return done(nil, nil, why) end
 		local px = memory.UInt32s(wide * count)
 		if not process:read(0, px:bytes()) then return done(nil, nil, "the image can't be read") end
 		if not self.alpha_apart then return done(px, nil, nil) end
-		process:ask({ from, count, 1 }, "rows", STEP_MS, function(its, trouble)
+		process:ask({ from, count, 1 }, "rows", self.step_ms, function(its, trouble)
 			local alpha = memory.Bytes(wide * count)
 			if not its then return done(nil, nil, trouble) end
 			if not process:read(0, alpha) then return done(nil, nil, "the image can't be read") end
@@ -411,7 +450,7 @@ function read_with(self, process, options, request, done)
 
 	-- The mean of pixels that are transparent isn't what FFmpeg makes of them. But most pictures that could have some don't, above all GIFs. So FFmpeg makes it first, which is much
 	-- faster, and only if a pixel comes out as partly transparent, it's made again here, from then on at once.
-	local gets_smaller = self.has_alpha and to_w <= part_w and to_h <= part_h and (to_w < part_w or to_h < part_h)
+	local gets_smaller = self.finest == 0 and self.has_alpha and to_w <= part_w and to_h <= part_h and (to_w < part_w or to_h < part_h)
 	local reduces = gets_smaller and (self.is_mixed or self.alpha_apart or not options.is_mean)
 	local is_tried = gets_smaller and not reduces
 	local ask_w, ask_h = reduces and part_w or to_w, reduces and part_h or to_h
@@ -422,7 +461,7 @@ function read_with(self, process, options, request, done)
 	local function finish_all()
 		local number, lengths = options.number or 0, self.lengths
 		done({ deep = deep, px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, width = self.width, height = self.height,
-			of = { width = self.width, height = self.height, count = self.count, has_alpha = self.has_alpha } })
+			of = { width = self.width, height = self.height, count = self.count, has_alpha = self.has_alpha, finest = self.finest } })
 	end
 	-- Goes through count rows, a few at a time.
 	local function rows(count, row, wide, after)
@@ -473,7 +512,7 @@ function read_with(self, process, options, request, done)
 			end, ask_w, function() get(from + count) end)
 		end)
 	end
-	process:ask({ options.number or 0, place.x, place.y, part_w, part_h, ask_w, ask_h, ((options.is_stored or is_deep) and 1 or 0) + (options.is_mean and 2 or 0) + (is_deep and 4 or 0) }, "piece", STEP_MS,
+	process:ask({ options.number or 0, place.x, place.y, part_w, part_h, ask_w, ask_h, ((options.is_stored or is_deep) and 1 or 0) + (options.is_mean and 2 or 0) + (is_deep and 4 or 0) }, "piece", self.step_ms,
 		function(answer, why)
 			if not answer then return done(nil, why) end
 			get(0)
@@ -532,38 +571,44 @@ end
 
 --: Opened = Function({ Optional(Picture), Optional(String) }, {})
 
-local function new(pool, from, is_once)
+local function new(pool, from, is_once, is_inside)
 	--: is(pool, Pool)
 	--: is(from, source.From)
 	--: is(is_once, Boolean)
+	--: is(is_inside, Boolean)
 	-- running: whose job it does now, if is_busy.
 	-- from: what it's opened from, when it's its turn; file: once it is. is_once: closed after its first job. stored_w, stored_h, way: how
 	-- large it's stored, and how it's turned (picture.finish). alpha_apart: its alpha is another picture. change: of its colors
-	-- (picture.colors). is_mixed: it has pixels that are partly transparent when it's made smaller.
+	-- (picture.colors). is_drawn: it's one of opts.drawings, whose file is_prepared once it has what its process lacks. is_inside: it's in another one. is_mixed: it has pixels that are partly transparent when it's made smaller.
 	local jobs = {}
 	--: is(jobs, List(Job))
 	local self = setmetatable({ pool = pool, from = from, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
 		width = 0, height = 0, stored_w = 0, stored_h = 0, way = 1, format = "", count = 1, lengths = nil, has_alpha = false, bits = 8, is_gray = false, numbers = nil,
-		alpha_apart = false, is_mixed = false, profile = nil, change = nil, problem = nil, known = nil }, Picture)
+		alpha_apart = false, finest = 0, is_drawn = false, is_prepared = false, is_inside = is_inside, read_inside = nil, step_ms = STEP_MS, is_mixed = false, profile = nil, change = nil, problem = nil, known = nil }, Picture)
 	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.Process)); is(self.lengths, Optional(List(Number)))
-	--: is(self.numbers, Optional(String))
+	--: is(self.numbers, Optional(String)); is(self.read_inside, Optional(ReadInside))
 	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String)); is(self.known, Optional(Known))
 	return self
 end
---: is_function(new, { Pool, source.From, Boolean }, { Picture })
+--: is_function(new, { Pool, source.From, Boolean, Boolean }, { Picture })
 
 return function(opts)
 	--: is(opts, Options)
 	local pool = { opts = opts, waiting = {}, working = {} }
 	--: is(pool, Pool)
+	local function read_inside(bytes, fit, done)
+		read(new(pool, { bytes = bytes }, true, true), { fit = fit, is_mean = true }, function(image) done(image) end)
+	end
+	--: is(read_inside, ReadInside)
 	local function open(from, done, known)
 		--: is(from, source.From)
 		--: is(done, Opened)
 		--: is(known, Optional(Known))
-		local self, request = new(pool, from, false), new_request()
+		local self, request = new(pool, from, false, false), new_request()
+		self.read_inside = read_inside
 		request.ends = function() self:close() end
 		if known then
-			self.known, self.width, self.height, self.count, self.has_alpha = known, known.width, known.height, known.count, known.has_alpha
+			self.known, self.width, self.height, self.count, self.has_alpha, self.finest = known, known.width, known.height, known.count, known.has_alpha, known.finest or 0
 			opts.socket.wake(function() if not request.is_cancelled then done(self) end end, 0)
 			return request
 		end
@@ -581,7 +626,9 @@ return function(opts)
 		--: is(from, source.From)
 		--: is(options, Wanted)
 		--: is(done, Shown)
-		return read(new(pool, from, true), options, done)
+		local self = new(pool, from, true, false)
+		self.read_inside = read_inside
+		return read(self, options, done)
 	end
 	--: is_function(read_once, { source.From, Wanted, Shown }, { Request })
 	return { open = open, read = read_once }

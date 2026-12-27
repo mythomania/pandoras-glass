@@ -922,9 +922,18 @@ function M.new(o)
 		return path:sub(1, #o.home + 1) == o.home .. "/" and "~" .. path:sub(#o.home + 1) or path
 	end
 	--: is_function(short, { String }, { String })
-	local function complete(typed, told)
+	-- base: the folder that ./ and ../ go from; nil: the home folder.
+	local function complete(typed, told, base)
 		--: is(typed, String)
 		--: is(told, Function({ List(finders.Known) }, {}))
+		--: is(base, Optional(String))
+		-- As it's pasted from elsewhere: in quotation marks, or as a file:// address.
+		local quote = typed:match("^[\"']")
+		if quote then typed = typed:sub(2):gsub(quote .. "$", "") end
+		if typed:sub(1, 7) == "file://" then typed = percent.decoded(typed:sub(8)) end
+		local from = base or o.home
+		while typed:sub(1, 3) == "../" do typed, from = typed:sub(4), from:match("^(.+)/[^/]+$") or "/" end
+		if typed:sub(1, 2) == "./" or from ~= (base or o.home) then typed = (from == "/" and "" or from) .. "/" .. typed:gsub("^%./", "") end
 		local path = typed == "~" and o.home .. "/" or typed:sub(1, 2) == "~/" and o.home .. typed:sub(2) or typed
 		local place, begins = path:match("^(.*/)([^/]*)$")
 		if not place or not begins then return told({}) end
@@ -949,7 +958,7 @@ function M.new(o)
 			-- What is hidden is only offered once its name is begun.
 		end, begins ~= "")
 	end
-	--: is_function(complete, { String, Function({ List(finders.Known) }, {}) }, {})
+	--: is_function(complete, { String, Function({ List(finders.Known) }, {}), Optional(String) }, {})
 
 	-- If all windows are on workspaces that aren't visible, the user is told, because otherwise the program would seem not to have started.
 	-- The compositor can say it again for each window, as after it was restarted: the new message replaces the last one.
@@ -1362,8 +1371,10 @@ function M.new(o)
 		finish(starts.EXIT.wrong, "There is no action “" .. id .. "” that works without a window.")
 		done()
 	end
-	local function open_finder(from, wants, words, picked, list)
-		--: is(from, Optional(Own)); is(wants, String); is(words, String); is(list, Optional(finders.Listed))
+	local function open_finder(from, wants, words, picked, list, selects)
+		--: is(from, Optional(Own)); is(wants, String); is(words, String); is(list, Optional(finders.Listed)); is(selects, Optional(Boolean))
+		local here = from and disk.path_of(from.thing.at)
+		local base = here and (o.kind(here) == "dir" and here or here:match("^(.+)/[^/]+$")) or nil --: is(base, Optional(String))
 		--: is(picked, Function({ Optional(String) }, {}))
 		local before = finder
 		finder = nil
@@ -1551,7 +1562,7 @@ function M.new(o)
 		end)
 		if not wants_folder then for _, one in ipairs(o.sources or {}) do searched[#searched + 1] = one end end
 		local message = not list and not wants_folder and introduction or nil
-		local new, why = finders.open({ message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, sources = searched, chosen = chosen, wake = o.wake, complete = complete, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
+		local new, why = finders.open({ message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then
@@ -1566,7 +1577,7 @@ function M.new(o)
 		elseif message then introduced() end
 		return new
 	end
-	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed) }, { Optional(finders.Finder) })
+	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed), Optional(Boolean) }, { Optional(finders.Finder) })
 	show_waiting = function()
 		open_finder(nil, "all", "", function() end, { title = "Waiting for you", help = "Name, app or question", nothing = function(words) return words == "" and "No app is waiting for you" or "No results for “" .. words .. "”" end,
 			ask = function(words, add)
@@ -1608,6 +1619,14 @@ function M.new(o)
 	end
 	--: is_function(switch, { Own, Boolean }, { Optional(Function({}, {})) })
 
+	-- For a folder of the disk: its path in the search, selected, where a path is completed as it's typed and Enter goes there.
+	local function go_to_location(from)
+		--: is(from, Own)
+		local path = disk.path_of(from.thing.at)
+		if not path or o.kind(path) ~= "dir" then return nil end
+		return function() open_finder(from, "all", (short(path):gsub("/*$", "/")), function() end, nil, true) end
+	end
+	--: is_function(go_to_location, { Own }, { Optional(Function({}, {})) })
 	local function go_to_symbol(from)
 		--: is(from, Own)
 		local field = from.text()
@@ -1827,7 +1846,7 @@ function M.new(o)
 				if trouble ~= "" and front then front.say(trouble) end
 				if new and by and opened_count > count then put_next_to(by, new) end
 			end, as)
-		end, find = find, switch = switch, go_to_symbol = go_to_symbol,
+		end, find = find, switch = switch, go_to_symbol = go_to_symbol, go_to_location = go_to_location,
 		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end, nil) end,
 		choose = function(from, list) open_finder(from, "all", "", function() end, list) end,
 		-- The number of windows that show folders.

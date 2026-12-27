@@ -462,6 +462,7 @@ local function around(mark, under, before, behind, lose)
 	elseif mark.is == "deletion" then lose("that something is suggested to go", "Org has nothing for that", under)
 	elseif mark.is == "comment" then lose("a comment", "Org has none in a text", mark.text)
 	elseif mark.is == "embedded" then lose("embedded content", "Org shows nothing from elsewhere", mark.address)
+	elseif mark.is == "substituted" then lose("that a placeholder was written", "Org has nothing for that", mark.written)
 	else lose("something", "it wasn't understood when it was read", mark.what) end
 	return nil
 end

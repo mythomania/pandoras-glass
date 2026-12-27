@@ -1,12 +1,18 @@
 -- Opens models for everything.ways.model in a window. in_page.opening_models is the one for a web page, which gets the frames from the computer.
 --
---   opening_models({ path_of, opening }) -> an Opener. path_of(at): everything.disk's. opening: model.opening's
+--   opening_models({ path_of, opening, files, set_of }) -> an Opener. path_of(at): everything.disk's. opening: model.opening's. files: everything.model_files'
+--     A file without a path, such as one in an archive, is read through everything.reach, and what it names from beside it there
 local bars = require("ui.bar")
 local cameras = require("model.camera")
 local changes = require("things.changes")
 local display = require("draw.list")
 local elements = require("ui.elements")
 local model_opening = require("model.opening")
+local model_files = require("everything.model_files")
+local file_at = require("everything.file_at")
+local reaching = require("everything.reach")
+local described = require("web.described")
+local thing = require("everything.thing")
 local model_way = require("everything.ways.model")
 local declared_settings = require("everything.declared_settings")
 local raster = require("draw.raster")
@@ -21,8 +27,8 @@ local LARGEST = 16384
 -- A preview is only made of files up to this size (bytes).
 local MOST_SMALL = 64 * 1024 * 1024
 
--- set_of(path): what the settings say of the model at this path ("model").
---: Options = { path_of = Function({ String }, { Optional(String) }), opening = model_opening.Opening, set_of = Function({ String }, { declared_settings.Model }) }
+-- set_of(path): what the settings say of the model at this path ("model"); for one without a path, its address.
+--: Options = { path_of = Function({ String }, { Optional(String) }), opening = model_opening.Opening, files = model_files.ModelFiles, set_of = Function({ String }, { declared_settings.Model }) }
 
 local Document = {}
 Document.__index = Document
@@ -43,10 +49,16 @@ end
 
 return function(o)
 	--: is(o, Options)
+	local function file_of(reach, types, at, part)
+		--: is(reach, reaching.Reach); is(types, described.Types); is(at, String); is(part, thing.Thing)
+		local path = o.path_of(at)
+		if path then return o.files.on_disk(path) end
+		return o.files.reached(file_at.of(reach, types, part), function(names, told) file_at.beside(reach, types, at, names, told) end)
+	end
+	--: is_function(file_of, { reaching.Reach, described.Types, String, thing.Thing }, { model_opening.File })
 	local opener = { open = function(around, told)
-		local path = o.path_of(around.at())
-		if not path then return told(nil, nil) end
-		o.opening.open(path, false, function(model, why)
+		local path = o.path_of(around.at()) or around.at()
+		o.opening.open(file_of(around.reach, around.types, around.at(), around.part), false, function(model, why)
 			if not model then return told(nil, why or "Can't read this model.") end
 			local frames, frame, noted, timers = {}, 0, changes.new(), around.kept:timers() --: is(frames, List(raster.Image))
 			local function show(done)
@@ -104,9 +116,9 @@ return function(o)
 			end, close = model.close }, nil)
 		end)
 	end, small = function(side, told, of)
-		local path, size = o.path_of(of.at), of.part.value.size_bytes
-		if not path or type(size) ~= "number" or size > MOST_SMALL then return told(nil) end
-		o.opening.small(path, side, false, model_way.opens(o.set_of(path)), function(image) told(image and { picture = image, is_shaped = true } or nil) end)
+		local path, size = o.path_of(of.at) or of.at, of.part.value.size_bytes
+		if type(size) ~= "number" or size > MOST_SMALL then return told(nil) end
+		o.opening.small(file_of(of.reach, of.types, of.at, of.part), side, false, model_way.opens(o.set_of(path)), function(image) told(image and { picture = image, is_shaped = true } or nil) end)
 	end } --: is(opener, model_way.Opener)
 	return opener
 end
