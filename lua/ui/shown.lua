@@ -1179,7 +1179,9 @@ function M.new(o)
 				is.columns = names
 				-- Gray is seen on everything that text with a halo can be on.
 				local line, halo = ink.color.value, ink.halo and ink.halo.color
-				if list then is.frame = list:frame(halo and 0x50808080 or line % 2 ^ 24 + 0x28 * 2 ^ 24, line, halo) end
+				local frame = list and list:frame(halo and 0x50808080 or line % 2 ^ 24 + 0x28 * 2 ^ 24, line, halo)
+				if frame then frame.in_items = not (rule.lay and rule.lay.kind == "tiles") end
+				is.frame = frame
 				-- What was asked for together with showing something else, such as by an undo that ends a search.
 				local now = tables[path]
 				if now then
