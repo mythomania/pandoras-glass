@@ -135,7 +135,7 @@ function M.open(o)
 			elseif is_named then said = (said and said .. " " or "") .. source.label .. ": " .. (whys[source.id] or "") end
 		end
 		-- An address that no source has is said, instead of nothing being found.
-		if is_named and #asked == 0 then said = "No source is called that." end
+		if is_named and #asked == 0 then said = "No such source." end
 		local left, is_any, chosen = #ready, false, o.chosen
 		is_searching = left > 0
 		if left == 0 then add({}) end

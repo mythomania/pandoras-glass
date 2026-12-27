@@ -477,6 +477,8 @@ return function(browser, parts)
 	local program = { is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
 		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
+		-- Other programs ask through the program on the desktop (docs/asking.md).
+		asking = nil, closing = nil,
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
 		-- A page's fields can't show the text of another one yet.
@@ -499,7 +501,7 @@ return function(browser, parts)
 				return
 			end
 			local at = linked(from, address)
-			if at then go(at) else say("This link can't be opened: " .. address) end
+			if at then go(at) else say("Can't open the link: " .. address) end
 		end,
 		link_to = function(one) return link_to(one.at) end, applied = function() return nil end, path_of = function() return nil end, says_of = function(at) return is_removed(at) and "In the trash" or nil end, files_at = function() return nil end, indexing_of = function() return nil end,
 		confirm = function(asked)
@@ -596,8 +598,8 @@ return function(browser, parts)
 			if one.type == thing.LINK then
 				local leads_to = one.value.leads_to
 				local to = type(leads_to) == "string" and target_of(at, leads_to) or nil
-				if not to then return fail("this link leads to something that isn't shared with this device.") end
-				if links >= MOST_LINKS then return fail("this link leads to too many other links.") end
+				if not to then return fail("the link's target isn't shared with this device.") end
+				if links >= MOST_LINKS then return fail("too many levels of links.") end
 				opening[at] = nil
 				if open_at then open_at(to, told, links + 1) end
 				return

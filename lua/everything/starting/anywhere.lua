@@ -8,14 +8,14 @@ return function(o)
 	local command = sys.files.realpath(source .. "/bin/everything") or source .. "/bin/everything"
 	return { keys = sys.keys, hint = function(what, action, preferred)
 		local line = command .. (action and " do " .. action or "")
-		local first = "For “" .. what .. "” from anywhere, "
+		local first = "To use “" .. what .. "” from anywhere, "
 		-- Hyprland reads hyprland.lua from 0.55, and hyprland.conf no more from 0.57 (hypr.land/news/update55, update57).
-		if not o.is_hyprland or not preferred then return first .. "set a key for this command in your desktop's keyboard settings: " .. line end
+		if not o.is_hyprland or not preferred then return first .. "bind a key to this command in your desktop's keyboard settings: " .. line end
 		local held = {}
 		for _, name in ipairs({ "super", "ctrl", "alt", "shift" }) do if preferred[name] then held[#held + 1] = name:upper() end end
 		local key = #preferred.key == 1 and preferred.key:upper() or preferred.key == "print" and "Print" or preferred.key
 		local all = { unpack(held) }
 		all[#all + 1] = key
-		return first .. "add a line such as this to your Hyprland configuration.\nIn hyprland.lua (Hyprland 0.55 and later): hl.bind(\"" .. table.concat(all, " + ") .. "\", hl.dsp.exec_cmd(\"" .. line .. "\"))\nIn hyprland.conf (before 0.57): bind = " .. table.concat(held, " ") .. ", " .. key .. ", exec, " .. line
+		return first .. "add a line like this to your Hyprland configuration.\nhyprland.lua (Hyprland 0.55 and later): hl.bind(\"" .. table.concat(all, " + ") .. "\", hl.dsp.exec_cmd(\"" .. line .. "\"))\nhyprland.conf (before 0.57): bind = " .. table.concat(held, " ") .. ", " .. key .. ", exec, " .. line
 	end }
 end

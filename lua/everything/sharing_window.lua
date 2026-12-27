@@ -72,8 +72,8 @@ function M.open(o, path)
 				local its = sharings.path_of(gives)
 				if not its then return "Nothing" end
 				local now = sharing.settings()
-				return o.shown(its) .. (sharings.may_change(now, gives, device.is_private) and ", can view and change it" or sharings.wants_change(gives) and ", can only view it, because the connection isn't encrypted" or ", can only view it")
-			end, gives = changes and ("The device can see “%s, and change it: save, add, rename and move files, and move them to the trash."):format(whole) or ("The device can see “%s, but can't change anything."):format(whole), copy = function(text) o.windows:copy(text) end, timers = kept:timers(), memory = o.memory })
+				return o.shown(its) .. (sharings.may_change(now, gives, device.is_private) and ", can view and change it" or sharings.wants_change(gives) and ", can only view it (connection not encrypted)" or ", can only view it")
+			end, gives = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) or ("The device can view “%s. It can't change anything."):format(whole), copy = function(text) o.windows:copy(text) end, timers = kept:timers(), memory = o.memory })
 		end
 		return view
 	end
@@ -95,9 +95,9 @@ function M.open(o, path)
 		--: is_function(say, { String, String }, {})
 		if place == sharings.HERE then
 			say("about place", #settings.addresses > 0 and "A proxy on this computer can let in others: " .. table.concat(settings.addresses, ", ")
-				or "Other devices can connect through a proxy on this computer, such as “tailscale serve”, Caddy or SSH. Enter its address in the settings file.")
+				or "Other devices can connect through a proxy on this computer, such as “tailscale serve”, Caddy or SSH. Enter its URL in the settings file.")
 		elseif place == sharings.NETWORK then
-			say("about place", "Without a link, nobody can see any of your files. The connection isn't encrypted, so others in the network could read along. The firewall must let in port " .. ("%d"):format(settings.port) .. ".")
+			say("about place", "Only devices with a link can connect. The connection isn't encrypted: others on the network can read along. The firewall must allow port " .. ("%d"):format(settings.port) .. ".")
 		end
 		local problem = trouble or sharing.problem()
 		if problem then children[#children + 1] = { kind = "text", key = "problem", text = problem, live = "alert" } end
@@ -107,8 +107,8 @@ function M.open(o, path)
 			{ kind = "button", key = "on", look = look.button, text = settings.is_on and "Turn off sharing" or "Turn on sharing", press = function() change(function(own) return own.enabled.to(not own.enabled.value) end) end },
 			{ kind = "button", key = "settings", look = look.button, text = "Settings file", press = o.open_settings },
 		} }
-		say("about on", settings.is_on and "Sharing stays on until you turn it off: the app keeps running without windows, and sharing is on again when the app is restarted." or "Sharing is off, so nobody can connect.")
-		if sharing.is_preparing() then children[#children + 1] = { kind = "text", key = "preparing", text = "Preparing the web page. The first time after an update, this takes up to a minute.", live = "status" } end
+		say("about on", settings.is_on and "Sharing stays on until you turn it off, also without windows and after a restart." or "Sharing is off: nobody can connect.")
+		if sharing.is_preparing() then children[#children + 1] = { kind = "text", key = "preparing", text = "Preparing the web page… Up to a minute after an update.", live = "status" } end
 		local own = view_now(bases)
 		if own then
 			children[#children + 1] = { kind = "text", key = "can", text = "What the next device can do:" }
@@ -119,8 +119,8 @@ function M.open(o, path)
 			if #bases > 1 or can_change then
 				local kinds = {} --: is(kinds, Names)
 				for _, one in ipairs(bases) do kinds[one] = one .. (one:sub(1, 6) == "https:" and " (encrypted)" or sharings.is_private(one) and " (this computer only)" or " (not encrypted)") end
-				children[#children + 1] = { kind = "text", key = "which", text = "Address in the link:" }
-				children[#children + 1] = { kind = "one_of", key = "base", label = "Address in the link", look = look.choice, source = source(bases, kinds), value = base, set = function(to)
+				children[#children + 1] = { kind = "text", key = "which", text = "URL in the link:" }
+				children[#children + 1] = { kind = "one_of", key = "base", label = "URL in the link", look = look.choice, source = source(bases, kinds), value = base, set = function(to)
 					base = to
 					noted:wrote("sharing")
 				end }
@@ -128,11 +128,11 @@ function M.open(o, path)
 			if can_change then
 				local function warn(key, text) children[#children + 1] = { kind = "text", key = key, text = text, live = "alert" } end
 				--: is_function(warn, { String, String }, {})
-				if o.has_home(path) then warn("home", "Warning: this contains your whole home folder. Whoever uses the device can run programs on this computer and read everything in your account, because they can change your settings files and scripts.")
-				elseif o.is_folder(path) then warn("scripts", "If there are scripts or settings files in it, whoever uses the device can change what this computer runs.") end
+				if o.has_home(path) then warn("home", "Warning: this contains your whole home folder. The device can change your scripts and settings files, so it can run anything on this computer and read everything in your account.")
+				elseif o.is_folder(path) then warn("scripts", "If it contains scripts or settings files, the device can change what this computer runs.") end
 				if not sharings.is_private(base or "") then
-					if settings.changes_without_encryption then warn("open", "This address isn't encrypted: others in the network can read along, take over the device's access and change these files. You have allowed that.")
-					else warn("open", "This address isn't encrypted: others in the network could read along, take over the device's access and change these files. So a device that uses this link can only view them.") end
+					if settings.changes_without_encryption then warn("open", "This URL isn't encrypted: others on the network can read along, take over the device's access and change these files. You have allowed changes.")
+					else warn("open", "This URL isn't encrypted: others on the network can read along. A device that uses this link can only view the files.") end
 				end
 				if not sharings.is_private(base or "") or settings.changes_without_encryption then
 					children[#children + 1] = { kind = "group", key = "open or not", look = look.actions, children = { { kind = "button", key = "allow", look = look.button, text = settings.changes_without_encryption and "Don't allow changes without encryption" or "Allow changes without encryption", press = function()
@@ -141,7 +141,7 @@ function M.open(o, path)
 				end
 				local has_https = false
 				for _, one in ipairs(bases) do has_https = has_https or one:sub(1, 6) == "https:" end
-				if not has_https then say("about https", "For an encrypted address, use a proxy with HTTPS on this computer, such as “tailscale serve” or Caddy, and enter its address in the settings file.") end
+				if not has_https then say("about https", "For an encrypted URL, run an HTTPS proxy on this computer, such as “tailscale serve” or Caddy, and enter its URL in the settings file.") end
 				say("about versions", settings.keeps_versions and "When a device saves over a file, the previous version goes to the trash." or "When a device saves over a file, the previous version is lost.")
 				children[#children + 1] = { kind = "group", key = "versions", look = look.actions, children = { { kind = "button", key = "keep", look = look.button, text = settings.keeps_versions and "Don't keep previous versions" or "Keep previous versions", press = function()
 					change(function(own) return own.keep_previous_versions.to(not own.keep_previous_versions.value) end)

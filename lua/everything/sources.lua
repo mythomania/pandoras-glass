@@ -81,7 +81,7 @@ function M.of_reading(id, label, scope, load)
 			local out = {} --: is(out, List(Entry))
 			for i, one in ipairs(reading.read(words)) do
 				local text = one.text
-				out[i] = { item = { is_first = true, key = id .. " " .. text, label = text, note = one.note .. " · Press Enter to copy", run = function() tools.copy(text) end }, fit = nil, copies = text }
+				out[i] = { item = { is_first = true, key = id .. " " .. text, label = text, note = one.note .. " · Enter to copy", run = function() tools.copy(text) end }, fit = nil, copies = text }
 			end
 			add(out)
 			ended()

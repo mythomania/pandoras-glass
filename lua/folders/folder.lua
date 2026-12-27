@@ -126,7 +126,7 @@ local function add_what_is_known(steps, from, to, next_)
 		if not at or not set then return next_(losses) end
 		steps.now(set(at, function(changed)
 			if changed.is == "done" then return next_(losses) end
-			lose("the time of the last change", results.why(changed))
+			lose("the modification time", results.why(changed))
 			next_(losses)
 		end))
 	end
@@ -134,7 +134,7 @@ local function add_what_is_known(steps, from, to, next_)
 		if not from.is_program or to.is_program then return add_time() end
 		local set = to.set_is_program
 		if not set then
-			lose("the executable permission", "files there can't have it")
+			lose("the executable permission", "not supported there")
 			return add_time()
 		end
 		steps.now(set(true, function(changed)
@@ -162,7 +162,7 @@ local function add_what_is_known(steps, from, to, next_)
 			if seen[name] then add = to.add_another_property end
 			seen[name] = true
 			if not add then
-				lose("the property " .. name, "files there can't have it")
+				lose("the property " .. name, "not supported there")
 				return go_on()
 			end
 			steps.now(add(this_property, function(added)

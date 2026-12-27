@@ -840,9 +840,9 @@ function Server:hand_out(what)
 			-- All have the same one, so that it's the same address.
 			if listener.port > 0 then port = listener.port end
 			if place ~= "localhost" and place:sub(1, 1) ~= "/" then is_open = true end
-		else troubles[#troubles + 1] = why or "It can't listen at " .. place end
+		else troubles[#troubles + 1] = why or "Can't listen on " .. place end
 	end
-	if #listeners == 0 then return nil, troubles[1] or "There is no place to listen at." end
+	if #listeners == 0 then return nil, troubles[1] or "No address to listen on." end
 	local addresses, visitors = {}, {}
 	--: is(addresses, List(Address))
 	--: is(visitors, List(Visitor))

@@ -55,7 +55,7 @@ function heard_of(answer) {
 			case "not now": return { is: "not now", why, again_in_ms: "again_in_ms" in answer && typeof answer.again_in_ms === "number" ? answer.again_in_ms : undefined };
 		}
 	}
-	return { is: "failed", why: "The computer answered with something that this page doesn't know." };
+	return { is: "failed", why: "Unexpected response from the computer." };
 }
 
 /** What becomes of an answer that is bytes, and no JSON. @typedef {(buffer: ArrayBuffer) => string} Content */
@@ -76,7 +76,7 @@ async function heard_in(answer, content) {
 	}
 	if (type === "application/json") return heard_of(await answer.json());
 	if (type === "application/octet-stream") return { is: "done", value: content(await answer.arrayBuffer()) };
-	if (answer.status === 403) return { is: "failed", why: "This device isn't connected any more. Open a new link from the computer." };
+	if (answer.status === 403) return { is: "failed", why: "This device is no longer connected. Open a new link from the computer." };
 	return { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
 }
 
@@ -106,13 +106,13 @@ async function ending_of(key, progress, sent, content) {
 			/** @type {unknown} */
 			const said = await answer.json();
 			const knows_ms = typeof said === "object" && said !== null && "knows_ms" in said && typeof said.knows_ms === "number" ? said.knows_ms : 0;
-			if (Date.now() - sent + CLOCKS_MS < knows_ms) return { is: "not now", why: "It didn't reach the computer.", again_in_ms: undefined };
+			if (Date.now() - sent + CLOCKS_MS < knows_ms) return { is: "not now", why: "The request didn't reach the computer.", again_in_ms: undefined };
 			break;
 		} catch {
 			await after(wait);
 		}
 	}
-	return { is: "unclear", why: "The connection broke, so it isn't known whether this was done." };
+	return { is: "unclear", why: "Connection lost. This may not have been done." };
 }
 
 /**
@@ -128,7 +128,7 @@ async function change(address, given, key, progress, content) {
 	const value = given === undefined ? undefined : JSON.parse(given);
 	// A text that is all of it goes as its bytes, like one that comes.
 	const body = typeof value === "string" ? bytes_of(value) : given ?? "";
-	if (body.length > MOST_SENT) return { is: "failed", why: "This is too much to be sent at once." };
+	if (body.length > MOST_SENT) return { is: "failed", why: "Too large to send at once." };
 	if (!navigator.onLine && !IS_HERE) return { is: "not now", why: NO_CONNECTION, again_in_ms: undefined };
 	const sent = Date.now();
 	try {

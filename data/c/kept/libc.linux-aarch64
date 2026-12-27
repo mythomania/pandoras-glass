@@ -3,7 +3,7 @@ version musl 1.2.6
 entry libc musl 1.2.6 linux-aarch64 dirent.h errno.h fcntl.h limits.h netinet/in.h netinet/tcp.h poll.h signal.h spawn.h stdio.h stdlib.h string.h sys/inotify.h sys/mman.h sys/prctl.h sys/resource.h sys/file.h sys/ioctl.h sys/socket.h sys/stat.h sys/statvfs.h sys/syscall.h sys/wait.h sys/xattr.h termios.h time.h unistd.h linux/filter.h linux/landlock.h linux/netlink.h linux/seccomp.h ; data/c/LIBC/ data/c/linux/ARCH/ data/c/linux/ ; data/c/claims/libc/man-pages.claims data/c/claims/libc/syzkaller.claims data/c/claims/libc/llvm.claims data/c/claims/libc/vala.claims data/c/claims/libc/looked-up.claims ; _GNU_SOURCE=1 ;
 file a2407ccede8e47850e8ee6af52d0f8cc2effa2e0
 input f579991f0f404aba data/c/claims/libc/llvm.claims
-input 41e70e0395636b14 data/c/claims/libc/looked-up.claims
+input 301598b1c826a48d data/c/claims/libc/looked-up.claims
 input c5eb9e508ea403aa data/c/claims/libc/man-pages.claims
 input bf4cc07b797ed8ad data/c/claims/libc/syzkaller.claims
 input cd5a8752ca26b5b8 data/c/claims/libc/vala.claims
@@ -184,7 +184,7 @@ input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
 input d900cb3e06323521 lua/bind/wrappers.lua
-input f76d9c8c4bca4bb7 tools/claims/keep.lua
+input d23a50793d105aa7 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -226,6 +226,7 @@ needs getpgrp	declare getpgrp;
 needs getpid	declare getpid;
 needs getppid	declare getppid;
 needs getsockname	declare getsockname;kind Descriptor;
+needs getsockopt.SO_PEERCRED	declare getsockopt_SO_PEERCRED;kind Descriptor;
 needs getuid	declare getuid;
 needs getxattr	declare getxattr;
 needs inotify_add_watch	declare inotify_add_watch;kind Descriptor;
@@ -352,90 +353,91 @@ call getpgrp	14554 411
 call getpid	14966 270
 call getppid	15237 272
 call getsockname	15510 1050
-call getuid	16561 270
-call getxattr	16832 740
-call inotify_add_watch	17573 674
-call inotify_init1	18248 668
-call inotify_rm_watch	18917 610
-call kill	19528 521
-call lgetxattr	20050 746
-call link	20797 477
-call listen	21275 580
-call listxattr	21856 764
-call llistxattr	22621 769
-call lremovexattr	23391 519
-call lseek	23911 726
-call lsetxattr	24638 862
-call lstat	25501 552
-call memfd_create	26054 717
-call mkdir	26772 605
-call open	27378 717
-call open.O_CREAT	28096 927
-call opendir	29024 549
-call pipe2	29574 856
-call poll	30431 893
-call posix_openpt	31325 675
-call posix_spawn	32001 1065
-call posix_spawn_file_actions_addchdir_np	33067 617
-call posix_spawn_file_actions_addclose	33685 607
-call posix_spawn_file_actions_adddup2	34293 1065
-call posix_spawn_file_actions_addopen	35359 928
-call posix_spawn_file_actions_destroy	36288 613
-call posix_spawn_file_actions_init	36902 590
-call posix_spawnattr_destroy	37493 567
-call posix_spawnattr_init	38061 555
-call posix_spawnattr_setflags	38617 668
-call prctl.PR_SET_NO_NEW_PRIVS	39286 901
-call prctl.PR_SET_PDEATHSIG	40188 515
-call prctl.PR_SET_SECCOMP	40704 992
-call pread	41697 885
-call ptsname_r	42583 732
-call pwrite	43316 837
-call read	44154 789
-call readdir	44944 555
-call readlink	45500 687
-call realpath	46188 662
-call recvmsg	46851 1071
-call removexattr	47923 515
-call rename	48439 485
-call renameat2	48925 895
-call rmdir	49821 441
-call sendmsg	50263 1083
-call setpriority	51347 663
-call setrlimit	52011 690
-call setsid	52702 409
-call setsockopt.NETLINK_ADD_MEMBERSHIP	53112 1005
-call setsockopt.SO_REUSEADDR	54118 943
-call setsockopt.TCP_NODELAY	55062 937
-call setusershell	56000 227
-call setxattr	56228 855
-call sigaddset	57084 658
-call sigemptyset	57743 531
-call sigismember	58275 658
-call sigpending	58934 528
-call sigprocmask	59463 1024
-call sigtimedwait	60488 1104
-call socket	61593 945
-call socketpair	62539 1083
-call stat	63623 548
-call statvfs	64172 570
-call statx	64743 998
-call strerror	65742 357
-call symlink	66100 489
-call sync	66590 211
-call syncfs	66802 497
-call syscall.SYS_ioctl	67300 921
-call syscall.SYS_landlock_create_ruleset	68222 1091
-call syscall.SYS_landlock_restrict_self	69314 785
-call syscall.SYS_pidfd_open	70100 759
-call tcgetattr	70860 701
-call tcsetwinsize	71562 689
-call tzset	72252 213
-call unlink	72466 444
-call unlockpt	72911 503
-call vhangup	73415 401
-call waitpid	73817 771
-call write	74589 740
+call getsockopt.SO_PEERCRED	16561 1401
+call getuid	17963 270
+call getxattr	18234 740
+call inotify_add_watch	18975 674
+call inotify_init1	19650 668
+call inotify_rm_watch	20319 610
+call kill	20930 521
+call lgetxattr	21452 746
+call link	22199 477
+call listen	22677 580
+call listxattr	23258 764
+call llistxattr	24023 769
+call lremovexattr	24793 519
+call lseek	25313 726
+call lsetxattr	26040 862
+call lstat	26903 552
+call memfd_create	27456 717
+call mkdir	28174 605
+call open	28780 717
+call open.O_CREAT	29498 927
+call opendir	30426 549
+call pipe2	30976 856
+call poll	31833 893
+call posix_openpt	32727 675
+call posix_spawn	33403 1065
+call posix_spawn_file_actions_addchdir_np	34469 617
+call posix_spawn_file_actions_addclose	35087 607
+call posix_spawn_file_actions_adddup2	35695 1065
+call posix_spawn_file_actions_addopen	36761 928
+call posix_spawn_file_actions_destroy	37690 613
+call posix_spawn_file_actions_init	38304 590
+call posix_spawnattr_destroy	38895 567
+call posix_spawnattr_init	39463 555
+call posix_spawnattr_setflags	40019 668
+call prctl.PR_SET_NO_NEW_PRIVS	40688 901
+call prctl.PR_SET_PDEATHSIG	41590 515
+call prctl.PR_SET_SECCOMP	42106 992
+call pread	43099 885
+call ptsname_r	43985 732
+call pwrite	44718 837
+call read	45556 789
+call readdir	46346 555
+call readlink	46902 687
+call realpath	47590 662
+call recvmsg	48253 1071
+call removexattr	49325 515
+call rename	49841 485
+call renameat2	50327 895
+call rmdir	51223 441
+call sendmsg	51665 1083
+call setpriority	52749 663
+call setrlimit	53413 690
+call setsid	54104 409
+call setsockopt.NETLINK_ADD_MEMBERSHIP	54514 1005
+call setsockopt.SO_REUSEADDR	55520 943
+call setsockopt.TCP_NODELAY	56464 937
+call setusershell	57402 227
+call setxattr	57630 855
+call sigaddset	58486 658
+call sigemptyset	59145 531
+call sigismember	59677 658
+call sigpending	60336 528
+call sigprocmask	60865 1024
+call sigtimedwait	61890 1104
+call socket	62995 945
+call socketpair	63941 1083
+call stat	65025 548
+call statvfs	65574 570
+call statx	66145 998
+call strerror	67144 357
+call symlink	67502 489
+call sync	67992 211
+call syncfs	68204 497
+call syscall.SYS_ioctl	68702 921
+call syscall.SYS_landlock_create_ruleset	69624 1091
+call syscall.SYS_landlock_restrict_self	70716 785
+call syscall.SYS_pidfd_open	71502 759
+call tcgetattr	72262 701
+call tcsetwinsize	72964 689
+call tzset	73654 213
+call unlink	73868 444
+call unlockpt	74313 503
+call vhangup	74817 401
+call waitpid	75219 771
+call write	75991 740
 declare accept4	int32_t @accept4(int32_t, void *, void *, int32_t) __asm__("accept4");
 declare access	int32_t @access(const char *, int32_t) __asm__("access");
 declare bind	int32_t @bind(int32_t, void *, uint32_t) __asm__("bind");
@@ -466,6 +468,7 @@ declare getpgrp	int32_t @getpgrp(void) __asm__("getpgrp");
 declare getpid	int32_t @getpid(void) __asm__("getpid");
 declare getppid	int32_t @getppid(void) __asm__("getppid");
 declare getsockname	int32_t @getsockname(int32_t, void *, void *) __asm__("getsockname");
+declare getsockopt_SO_PEERCRED	int32_t @getsockopt_SO_PEERCRED(int32_t, int32_t, int32_t, void *, void *) __asm__("getsockopt");
 declare getuid	uint32_t @getuid(void) __asm__("getuid");
 declare getxattr	int64_t @getxattr(const char *, const char *, void *, uint64_t) __asm__("getxattr");
 declare inotify_add_watch	int32_t @inotify_add_watch(int32_t, const char *, uint32_t) __asm__("inotify_add_watch");
@@ -577,28 +580,28 @@ kind DIR	address
 kind Descriptor	number
 kind posix_spawn_file_actions_t	address
 kind posix_spawnattr_t	address
-layout cmsghdr	75330 466
-layout dirent	75797 864
-layout iovec	76662 1037
-layout landlock_ruleset_attr	77700 3979
-layout msghdr	81680 2792
-layout pollfd	84473 1642
-layout rlimit	86116 739
-layout siginfo_t	86856 2295
-layout sigset_t	89152 195
-layout sock_filter	89348 1692
-layout sock_fprog	91041 995
-layout stat	92037 3062
-layout statvfs	95100 1480
-layout statx	96581 4266
-layout termios	100848 817
-layout timespec	101666 759
-layout winsize	102426 1230
+layout cmsghdr	76732 466
+layout dirent	77199 864
+layout iovec	78064 1037
+layout landlock_ruleset_attr	79102 3979
+layout msghdr	83082 2792
+layout pollfd	85875 1642
+layout rlimit	87518 739
+layout siginfo_t	88258 2295
+layout sigset_t	90554 195
+layout sock_filter	90750 1692
+layout sock_fprog	92443 995
+layout stat	93439 3062
+layout statvfs	96502 1480
+layout statx	97983 4266
+layout termios	102250 817
+layout timespec	103068 759
+layout winsize	103828 1230
 release close	release_close
 release closedir	release_closedir
 release posix_spawn_file_actions_destroy	release_posix_spawn_file_actions_destroy
 release posix_spawnattr_destroy	release_posix_spawnattr_destroy
-values 103657
+values 105059
 
 -- accept4
 local core, library = ...
@@ -1205,6 +1208,42 @@ return function(fd, addr)
 	local o1 = tonumber(len_place[0])
 	core.raise()
 	return o1
+end
+
+-- getsockopt.SO_PEERCRED, which is C's getsockopt
+local core, library = ...
+local C = library.find("getsockopt_SO_PEERCRED")
+local level_values = { [1] = true }
+local new_len = library.type("uint32_t[1]")
+
+return function(fd, level, value)
+	core.handle("getsockopt.SO_PEERCRED, fd", library.kinds.Descriptor, fd)
+	core.choice("getsockopt.SO_PEERCRED, level", level, level_values)
+	if value ~= nil then
+		core.memory("getsockopt.SO_PEERCRED, value", library.layouts.Bytes, value, 0)
+		core.writable(value)
+	end
+	core.apart("getsockopt.SO_PEERCRED, fd and value", fd.cell, (value and value.store), false, true)
+	local len_size = (value and value.length or 0)
+	core.whole("getsockopt.SO_PEERCRED, len", len_size, 0, 4294967295)
+	local len_place = new_len()
+	len_place[0] = len_size
+	local call = C
+	if library.callback_count > 0 or fd.cell.leads_back or value and value.store.leads_back then call = core.calling(library, C, core.list(fd, value)) end
+	core.errno[0] = 0
+	local result = call(fd.cell.pointer, level, 17, (value and value.p), len_place)
+	local reason = core.last_errno()
+	if result == -1 then
+		core.raise()
+		return nil, nil, reason ~= 0 and reason or nil
+	end
+	if tonumber(len_place[0]) > len_size then
+		error("getsockopt.SO_PEERCRED: C says it wrote more than there was room for", 2)
+	end
+	local o1 = tonumber(result)
+	local o2 = tonumber(len_place[0])
+	core.raise()
+	return o1, o2
 end
 
 -- getuid

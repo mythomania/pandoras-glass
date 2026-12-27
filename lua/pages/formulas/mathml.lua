@@ -265,7 +265,7 @@ function M.outside(element)
 			say("<" .. one.name .. "> in a formula", one)
 			if one.kind ~= "math" then return end
 		elseif deep > M.DEEPEST then
-			say(("a formula with more than %d elements inside each other"):format(M.DEEPEST), one)
+			say(("a formula nested more than %d elements deep"):format(M.DEEPEST), one)
 			return
 		else
 			local names = {}
@@ -329,7 +329,7 @@ function M.read(source)
 	end
 	--: is_function(find, { Tag }, { Optional(Tag) })
 	local math = find(root)
-	if not math then return nil, "there is no <math> in it" end
+	if not math then return nil, "no <math> element" end
 	return made(math)
 end
 --: is_function(M.read, { String }, { Optional(Element), Optional(String) })

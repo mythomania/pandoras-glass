@@ -176,7 +176,7 @@ function M.ask(tools, reach, request, hearing)
 	end
 	function on_silence()
 		if not link then cancel() end
-		finish(is_sent and "cut" or "unreachable", "nothing happened for " .. silent_ms / 1000 .. " s")
+		finish(is_sent and "cut" or "unreachable", "no data for " .. silent_ms / 1000 .. " s")
 	end
 	local function alive() tools.wake(on_silence, tools.now_ms() + silent_ms) end
 

@@ -37,7 +37,7 @@ return function(tools)
 				--: is(from_byte, Number); is(count_bytes, Number)
 				--: is(properties, List(property.Property))
 				if from_byte + count_bytes <= size then listing.parts[#listing.parts + 1] = { from_byte = from_byte, count_bytes = count_bytes, properties = properties }
-				else listing.problems[#listing.problems + 1] = "a part of it is missing" end
+				else listing.problems[#listing.problems + 1] = "it's truncated" end
 			end
 			local function finish()
 				if ends_at < size then take(ends_at, size - ends_at, { text_property("kind", "appended") }) end

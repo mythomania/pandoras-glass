@@ -94,7 +94,7 @@ function M.read(picture, inflate, told)
 		local packed = way.is_packed
 		local bits = bytes.number(bytes_at(image, stored, head, h, is_alpha, SIGNATURE * 8, 4), 1, 4, false)
 		local all = HEAD_BITS + bits
-		if bits % 8 ~= 0 or bits / 8 > founds.MOST_TEXT or all > w * h * (is_alpha and 1 or 3) then return told(nil, "its length can't be right") end
+		if bits % 8 ~= 0 or bits / 8 > founds.MOST_TEXT or all > w * h * (is_alpha and 1 or 3) then return told(nil, "its length is invalid") end
 		read(max(1, columns_for(all, is_alpha)), function(whole)
 			local text, why = attempt(function()
 				local content = bytes_at(whole, stored, columns_for(all, is_alpha), h, is_alpha, HEAD_BITS, bits / 8)

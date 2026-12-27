@@ -1,11 +1,11 @@
--- Shows a board: a drawing of Excalidraw or a JSON Canvas (docs/boards.md), and lets people change it (boards.selecting). Its text can be shown and edited instead.
+-- Shows a board: a drawing of Excalidraw or a JSON Canvas (docs/boards.md), and lets people change it (drawings.tools). Its text can be shown and edited instead.
 --
 --   ways.new({ text, opener, view_of, above }) -> a Way. above: as everything.board_files has it. text: that of everything.ways.text. view_of("board"): "board" or "text", as set by the user; nil: as a board
 --   Opener: everything.opening_boards in windows, in_page.opening_boards in pages
 --     read(around, format, text, told) -> a function that stops it. told(board), or told(nil, why). text: what to read, or nil for the file. It never takes the window's turn for long
 --     pictures(told) -> { picture, close }: the pictures that are in a board, as boards.painting's Sources have them. told(): there's a new one
 --     change(around, format, edits, told): told(the content of the file with these edits, those that don't fit), or told(nil, {}, why). It isn't written yet
---     new_id: boards.ids
+--     new_id: boards.ids. palette: the colors that the tools offer
 --     small: as Way's, with the format; nil: there are no previews
 --
 -- What isn't saved yet is kept as edits. They are applied to whatever is in the file, also if another program has changed it, and only what is in the file by then is written over.
@@ -17,6 +17,8 @@ local board_files = require("everything.board_files")
 local carried = require("web.carried")
 local changes = require("things.changes")
 local display = require("draw.list")
+local drawings = require("drawings.drawing")
+local drawing_tools = require("drawings.tools")
 local drawn = require("boards.drawn")
 local invoking = require("actions.invoking")
 local json = require("web.json")
@@ -26,7 +28,6 @@ local planes = require("ui.plane")
 local results = require("results")
 local declared_settings = require("everything.declared_settings")
 local seens = require("everything.seen")
-local selecting = require("boards.selecting")
 local texts = require("unicode.texts")
 local values = require("web.values")
 local way = require("everything.way")
@@ -36,9 +37,10 @@ local M = {}
 
 --: local Item = boards.Item
 --: local Edit = boards.Edit
+--: extends(drawings.Tool, way.Tool)
 --: Pictures = { picture = Function({ String }, { Optional(paints.Image), String }), close = Function({}, {}) }
 --: Opener = { read = Function({ way.Around, String, Optional(String), Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) }), pictures = Function({ Function({}, {}) }, { Pictures }),
---:     change = Function({ way.Around, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), small = Optional(Function({ String, String, Number, Function({ Optional(way.Small) }, {}) }, {})) }
+--:     change = Function({ way.Around, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(drawing_tools.Named), small = Optional(Function({ String, String, Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: Options = { text = way.Way, opener = Opener, view_of = Function({ String }, { Optional(String) }), above = Function({ String }, { Optional(String) }) }
 -- The plane: x, y: the point of the board at its left upper corner. w, h: its size. inner: where on it everything is.
 --: Frame = { x = Number, y = Number, w = Number, h = Number, inner = planes.Area }
@@ -46,6 +48,10 @@ local M = {}
 local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
 -- What is larger can't be undone after a restart, as it's written down at each step.
 local MOST_KEPT = 2000
+-- A JSON Canvas has neither shapes nor strokes. nil: all tools.
+local TOOLS = { canvas = { "draw_select", "draw_arrow", "draw_text", "draw_erase" } } --: is(TOOLS, Map(String, List(String)))
+-- Of Excalidraw: its black, its usual width of a line, and letters of 20 for that.
+local INK, LINE, LETTERS = 0xff1e1e1e, 2, 10
 local FORMATS = { excalidraw = "excalidraw", canvas = "canvas" } --: is(FORMATS, Map(String, String))
 -- In units of the board: around everything, and beyond that.
 local EDGE, SPACE = 40, 4000
@@ -174,7 +180,7 @@ function M.new(o)
 				for _, one in ipairs(out.unfit) do gone_now[one] = true end
 				for _, one in ipairs(unsaved()) do if not gone_now[one] then left[#left + 1] = one end end
 				pending, kept = #left > 0 and { left } or {}, nil
-				around.say(("The file was changed. %d of the unsaved changes don't fit anymore, because their items are gone or there already."):format(#out.unfit))
+				around.say(("The file changed on disk. Unsaved changes that no longer apply: %d."):format(#out.unfit))
 			end
 			put(out.board)
 		end
@@ -202,7 +208,7 @@ function M.new(o)
 			local function run(edits, done)
 				--: is(edits, List(Edit)); is(done, Function({ Optional(String) }, {}))
 				local other = apply(edits)
-				if not other then done("The items aren't on the board anymore.") end
+				if not other then done("The items are no longer on the board.") end
 				return other
 			end
 			--: is_function(run, { List(Edit), Function({ Optional(String) }, {}) }, { Optional(List(Edit)) })
@@ -232,50 +238,25 @@ function M.new(o)
 		end
 		--: is_function(edit, { List(Edit), String }, {})
 
-		-- Asks for the text in an item, at its place.
-		local function write(item)
-			--: is(item, Item)
-			local ask, what, shown_at, place, scale = around.ask_text, item.what, frame, item.place, plane:shows()
-			local now, old = board, nil --: is(old, Optional(String))
-			if what.is == "text" or what.is == "group" then old = what.text elseif (what.is == "shape" or what.is == "line") and now and (what.is == "line" or boards.can_have(now, "shape text")) then old = what.text or "" else end
-			if not ask or not shown_at or not old then return false end
-			ask(what.is == "group" and "Name" or "Text", old, { x = plane.left + (place.x - shown_at.x) * scale, y = plane.top + (place.y - shown_at.y) * scale, w = max(120, place.width * scale), h = max(24, place.height * scale) }, function(new)
-				if new == old then return end
-				local own, out = nil, {} --: is(own, Optional(boards.What)); is(out, List(Edit))
-				if what.is == "text" then
-					if new == "" then return edit({ { is = "remove", id = item.id } }, "delete item") end
-					own = { is = "text", text = new, is_markdown = what.is_markdown, is_wrapped = what.is_wrapped }
-					local size = item.look.text_size
-					if size and not what.is_wrapped then
-						local w, h = painter.measure(new, size)
-						out[1] = { is = "place", id = item.id, place = { x = place.x, y = place.y, width = w, height = h, turned_radians = place.turned_radians } }
-					end
-				elseif what.is == "group" then own = { is = "group", text = new }
-				elseif what.is == "shape" then own = { is = "shape", shape = what.shape, text = new ~= "" and new or nil }
-				elseif what.is == "line" then own = { is = "line", points = what.points, from = what.from, to = what.to, text = new ~= "" and new or nil, is_square = what.is_square }
-				else end
-				if own then out[#out + 1] = { is = "what", id = item.id, what = own } end
-				edit(out, "change text")
-			end)
-			return true
-		end
-		--: is_function(write, { Item }, { Boolean })
 		local function open_address(item)
 			--: is(item, Item)
 			local address, is_path = painting.address(item)
 			local follow = around.follow_link
-			if not address then return false end
+			if not address then return end
 			if is_path then there.open(address) elseif follow then follow(address) end
-			return true
 		end
-		--: is_function(open_address, { Item }, { Boolean })
-		local hands = selecting.new({ plane = plane, new_id = o.opener.new_id, board = function() return board end, origin = function()
+		--: is_function(open_address, { Item }, {})
+		local all = drawing_tools.new({ plane = plane, new_id = o.opener.new_id, board = function() return board end, origin = function()
 			local now = frame
 			if not now then return 0, 0 end
 			return now.x, now.y
-		end, edit = edit, changed = changed, drag_of = function(input) return around.drag_of(input, DRAGS) end, open = function(item) if not write(item) then open_address(item) end end })
-		hands.hand.key = hands.key
-		plane:use(hands.hand)
+		end, edit = edit, changed = changed, drag_of = function(input) return around.drag_of(input, DRAGS) end, open = open_address, only = TOOLS[format], is_always = true,
+			measure = function(words, size) return painter.measure(words, size) end, color = INK, size = LINE, letters = LETTERS, is_free = true, palette = o.opener.palette, say = around.say, pick_color = around.pick_color, saved = before.drawing, ask = function(label, words, area, got)
+				local ask, scale = around.ask_text, plane:shows()
+				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = max(120, area.w * scale), h = max(24, area.h * scale) } or nil, got) end
+			end })
+		local hands, tools = all.hands, {} --: is(tools, List(way.Tool))
+		for _, one in ipairs(all.tools) do tools[#tools + 1] = one end
 
 		-- content: of its text, if that is what counts; nil: the file.
 		local function read(content, done)
@@ -301,12 +282,12 @@ function M.new(o)
 		end
 		--: is_function(go_on, {}, {})
 		local over = { version = 0, parted = true, draw = function(list, w, _, _, status)
-			local now, shown_at, seen = hands.shown(), frame, status.seen
+			local now, shown_at, seen = all.shown(), frame, status.seen
 			if not now or not shown_at or not seen then return end
 			local scale = w / shown_at.w
 			local is_whole = painter.draw(list, now, shown_at.x, shown_at.y, scale, { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale }, look_now())
 			local document = around.seen("board", around.thing).document
-			hands.draw(list, scale, document.accent, is_dark(document) and 0xff121212 or 0xffffffff)
+			all.draw(list, scale, document.accent, is_dark(document) and 0xff121212 or 0xffffffff)
 			if is_whole or is_going_on then return end
 			is_going_on, goes_on_since_ms = true, around.now_ms()
 			around.timers:after(0, go_on)
@@ -337,7 +318,7 @@ function M.new(o)
 					if from then base = boards.change(from, all).board end
 					around.note()
 					noted:wrote("as")
-					around.say(#unfit == 0 and "Saved." or ("Saved without %d changes, because their items aren't in the file anymore."):format(#unfit))
+					around.say(#unfit == 0 and "Saved." or ("Saved. Changes dropped because their items are no longer in the file: %d."):format(#unfit))
 					local own = text
 					if own then own.looked() end
 					read(nil, way.nothing)
@@ -347,6 +328,14 @@ function M.new(o)
 		--: is_function(save, {}, {})
 
 		local show
+		local shown_view = nil --: is(shown_view, Optional(way.View))
+		-- A text has no tools.
+		local function switch(to_text)
+			--: is(to_text, Boolean)
+			is_text = to_text
+			if shown_view then shown_view.tools = not is_text and tools or nil end
+		end
+		--: is_function(switch, { Boolean }, {})
 		local function made()
 			local function other()
 				noted:read("as")
@@ -415,7 +404,14 @@ function M.new(o)
 				fields.as = is_text and "text" or "board"
 				if #pending > 0 then kept = kept or json_of(unsaved()) else kept = nil end
 				fields.edits = kept
+				fields.drawing = all.out()
 				return { is = "object", fields = fields }
+			end, tools = not is_text and tools or nil, choosers = function()
+				noted:read("as")
+				local own = other()
+				local of = own and own.choosers
+				if own then return of and of() or {} end
+				return all.choosers()
 			end, history = { can = function(is_back)
 				local own = text
 				local history = own and own.history
@@ -487,6 +483,7 @@ function M.new(o)
 					if reload then reload(done) else done(nil) end
 				else read(nil, done) end
 			end } --: is(view, way.View)
+			shown_view = view
 			return view
 		end
 		--: is_function(made, {}, { way.View })
@@ -513,7 +510,7 @@ function M.new(o)
 					local field = own and own.text
 					local shown = field and field()
 					if not is_there then return around.say("This file can't be shown as text.") end
-					is_text = true
+					switch(true)
 					if shown then shown:ask() end
 					noted:wrote("as")
 					around.keep()
@@ -524,7 +521,7 @@ function M.new(o)
 			local shown = field and field()
 			read(shown and shown:text() or nil, function(why)
 				if why then return around.say("Can't show this text as a board: " .. why .. ".") end
-				is_text = false
+				switch(false)
 				plane:ask()
 				noted:wrote("as")
 				around.keep()

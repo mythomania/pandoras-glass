@@ -53,14 +53,19 @@ The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel 
 - **Lines** hold on to things and follow them. Dragging an end onto a thing attaches it. Each point of a line has a handle.
 - **Frames:** what is dropped into a frame of Excalidraw belongs to it from then on, and moves with it.
 - **Saving** only when the person saves, as with pictures. It reads the file, applies the edits, and writes it if it's still the one that was read. Reading and writing are divided: with 20,000 changed elements 2.5 s, mostly in slices of 4 ms, the longest 18 ms; with four changed ones 0.9 s.
-- **Excalidraw opens what is written:** its own check (`data/validate.ts`) asks for the type, a list of elements and an object as `appState`. When it opens a file it drops elements of unknown types and repairs references to missing ones (`data/restore.ts`), so what we write has no new reference to an element that isn't there. This was read in its sources, not tried in Excalidraw.
+- **Whether Excalidraw opens what is written hasn't been established.** One changed board was compared with a description of Excalidraw's check (`data/validate.ts`) and of its repairs (`data/restore.ts`), not with the code itself, and it wasn't opened in Excalidraw. By that description a file needs the type, a list of elements and an object as `appState`; elements of unknown types are dropped, and references to missing ones are repaired.
+  To try it: in Excalidraw, draw two boxes with an arrow between them and text in one, and save it as a file. Open that file here. Move a box, duplicate it (Ctrl+D), add a rectangle, an ellipse, an arrow from one shape to another, a pen line and a text, and change the text in the box. Save (Ctrl+S; it's written into the same file), and open it in Excalidraw. Everything should be there, nothing reported as invalid, and the arrows should follow when a box is moved.
 - **Text and board** can't have unsaved changes at once: one has to be saved or discarded first.
 - **Known limits:** a step with more than 2,000 edits can't be undone after a restart, though its result is kept. Moving all 20,000 elements at once takes up to 170 ms per movement, and 0.4 s when they are dropped, since unsaved edits are written down at each step.
 
-Not built yet: copy and paste, new items with the drawing tools, Space+drag, colors and widths, the order, typing without a separate field.
+Not built yet: copy and paste, Space+drag, the order, dashes and rounded corners, typing without a separate field.
 
-**Drawing.** `drawings/tools.lua` keeps its tools, options and keys, but makes board edits instead of its own Shapes. `drawings/drawing.lua` is replaced by the board model; what is stored for pictures today is still read. Pictures thereby get
-resizing, turning, lines that attach, and selecting several.
+**Drawing.** `drawings/tools.lua` has the tools for boards and for pictures: select, pen, rectangle, ellipse, arrow, text and eraser, with a color, a fill and a width. They make board edits. What is drawn over a picture is a board, too (`drawings/drawing.lua`), so there it can be resized, turned, duplicated and selected with several others, and arrows attach.
+
+- A color or width that is chosen while something is selected changes that. Otherwise it's for what is drawn next.
+- An arrow attaches to what its end is on: also to a shape without a fill around it, the smallest. An arrow whose ends are both in the same shape attaches to neither.
+- A double-click on empty space writes a text there. In JSON Canvas a text is a card, arrows go from one item to another, and there are no shapes or pen.
+- What earlier versions have kept of drawings that aren't saved is still read.
 
 **A picture and a board as two views of one thing:** possible in one direction without loss. "Save as Excalidraw drawing" makes a board from a picture and what is drawn on it, with the picture embedded. The other direction, "Save as picture", flattens the board.
 

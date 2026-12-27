@@ -47,16 +47,16 @@ function M.find(o)
 			if there and there.size == build.size then return "ffmpeg=" .. path end
 		end
 		if o.files.kind(native .. "ffmpeg.so") then return "ffmpeg=" .. native .. "ffmpeg.so" end
-		return nil, "Films need FFmpeg, which isn't installed. To build it, run " .. script() .. ". That takes a few minutes."
+		return nil, "Videos need FFmpeg, which isn't installed. To build it, run " .. script() .. "."
 	end
 	--: is_function(full, {}, { Optional(String), Optional(String) })
 	local function broken(library, why)
 		--: is(library, String); is(why, String)
 		local name = library:match("[^/]*$") or library
 		local at = why:find(name .. ": ", 1, true)
-		if at then return "Films need FFmpeg, but its library is damaged or from another version (" .. why:sub(at) .. "). To build it again, run " .. script() .. ". That takes a few minutes." end
+		if at then return "Can't load FFmpeg (" .. why:sub(at) .. "). To rebuild it, run " .. script() .. "." end
 		local signal = why:match("^signal (%d+) ended it$")
-		return signal and "FFmpeg crashed (signal " .. signal .. "). The file may be damaged. If this happens with every film, FFmpeg is damaged: to build it again, run " .. script() .. "." or nil
+		return signal and "FFmpeg crashed (signal " .. signal .. "). If it crashes on every video, rebuild it: run " .. script() .. "." or nil
 	end
 	--: is_function(broken, { String, String }, { Optional(String) })
 	local small = native .. "ffmpeg_small.so"
@@ -83,9 +83,9 @@ function M.fetch(o, told)
 				at = at + PIECE
 			end
 			if at <= #content then return o.tools.wake(go_on, 0) end
-			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The download doesn't match the expected version of FFmpeg.")) end
+			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The FFmpeg download has the wrong checksum.")) end
 			o.saving.replace(path, content, function(ok, why)
-				told(ok and results.done(path) or results.failed("FFmpeg can't be saved: " .. (why or "")))
+				told(ok and results.done(path) or results.failed("Can't save FFmpeg: " .. (why or "")))
 			end)
 		end
 		--: is_function(go_on, {}, {})

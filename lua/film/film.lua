@@ -290,10 +290,10 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 		if is == 3 then
 			format = planes.unpack(numbers[5] or 0, numbers[6] or 0)
 			size_of = format and planes.layout(format).size or math.huge
-			if not takes_planes or size_of > LIMITS.file then return done(nil, "the picture can't be read") end
+			if not takes_planes or size_of > LIMITS.file then return done(nil, "the frame can't be read") end
 		end
 		local px = self:room(math.ceil(size_of / 4))
-		if not process:read(0, px:bytes()) then return done(nil, "the picture can't be read") end
+		if not process:read(0, px:bytes()) then return done(nil, "the frame can't be read") end
 		if is == 1 then multiply(px, w * h) end
 		if format then
 			own = { words = px, turned = (self.pictures and self.pictures.turned or 0) / 90, w = format.w, h = format.h, depth = format.depth, shift = format.shift, step = format.step, shift_x = format.shift_x,
@@ -401,7 +401,7 @@ local function with_index(self, request, done)
 		local count = answer.numbers[2] or 0
 		local is_right = count >= 0 and count * 8 <= LIMITS.file
 		local ticks = self.opts.memory.Doubles(is_right and count or 0)
-		if not is_right or not process:read(0, ticks:bytes()) then return done(nil, "the times of the pictures can't be read") end
+		if not is_right or not process:read(0, ticks:bytes()) then return done(nil, "the frame timestamps can't be read") end
 		stop(indexer)
 		self.ticks, pictures.count = ticks, count
 		done(ticks)
@@ -423,9 +423,9 @@ function Film:picture_number(n, done, size)
 	local request = new_request()
 	with_index(self, request, function(ticks, why)
 		if not ticks then return done(nil, why) end
-		if not (n >= 0 and n < ticks:size() and n % 1 == 0) then return done(nil, "there is no picture " .. n) end
+		if not (n >= 0 and n < ticks:size() and n % 1 == 0) then return done(nil, "there is no frame " .. n) end
 		local tick = ticks:get(n)
-		if tick % 1 ~= 0 then return done(nil, "the times of the pictures are invalid") end
+		if tick % 1 ~= 0 then return done(nil, "the frame timestamps are invalid") end
 		show(self, worker, request, "at", tick, its_size, done)
 	end)
 	return request
@@ -450,7 +450,7 @@ function Film:sound(n, from, count, done)
 		local process = worker.process
 		if not answer or not process then return done(nil, why) end
 		local floats = self.opts.memory.Floats(size)
-		if not process:read(0, floats:bytes()) then return done(nil, "the sound can't be read") end
+		if not process:read(0, floats:bytes()) then return done(nil, "the audio can't be read") end
 		local ends_at = answer.numbers[2] or -1
 		if ends_at >= 0 then sound.length, sound.is_measured = ends_at / sound.rate, true end
 		done(floats)
@@ -685,7 +685,7 @@ local function read_about(self, all)
 					codec = codec, count = nil }
 				self.length = self.length or length
 			else
-				problem("pictures of " .. w .. "x" .. h .. " pixels aren't supported")
+				problem("a resolution of " .. w .. " × " .. h .. " px isn't supported")
 			end
 		elseif kind == "cover" then
 			local worker = track("pictures", reader:number(), reader:number(), reader:number())
@@ -703,7 +703,7 @@ local function read_about(self, all)
 				self.sounds[#self.sounds + 1] = sound
 				self.listening[#self.listening + 1] = worker
 			else
-				problem("a sound with " .. sound.rate .. " samples per second isn't supported")
+				problem("a sample rate of " .. sound.rate .. " Hz isn't supported")
 			end
 		elseif kind == "text" then
 			local number, num, den = reader:number(), reader:number(), reader:number()

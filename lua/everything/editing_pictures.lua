@@ -7,7 +7,7 @@
 --
 -- Undoing doesn't depend on how much fits into the memory: originals are read from the trash, and an edited picture that isn't in the memory anymore is made again from the original.
 local crop_files = require("picture.crop_file")
-local drawings = require("drawings.drawing")
+local boards = require("boards.board")
 local edits = require("everything.picture_edits")
 local files = require("files.file")
 local memories = require("bind.memory")
@@ -32,7 +32,7 @@ local MOST_SHAPES, MOST_POINTS, MOST_LETTERS, MOST_FAR = 10000, 200000, 100000, 
 --: ToPut = { file = files.File, content = String, expects = String, trashes = Boolean }
 --: Originals = { put_over = Function({ ToPut, results.Told(Optional(String)) }, { Running }), read_trashed = Function({ String, results.Told(String) }, { Running }) }
 --: Rendered = { bytes = String, is_png = Boolean, format = Optional(String), said = Optional(String), from = String }
---: Options = { tools = results.Tools, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.Without, made = Made, originals = Originals, pixels = Function({ List(drawings.Shape), pictures.Part }, { memories.UInt32s }) }
+--: Options = { tools = results.Tools, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.Without, made = Made, originals = Originals, pixels = Function({ List(boards.Item), pictures.Part }, { memories.UInt32s }) }
 
 function M.made() return { count = 0, all = {}, order = {} } end
 --: is_function(M.made, {}, { Made })
@@ -62,7 +62,7 @@ function M.new(o)
 		end
 	end
 	--: is_function(hold, { Content, String }, {})
-	local GONE = results.failed("The program on the computer was restarted, so this edit isn't known anymore. Originals of saved pictures are in the trash.")
+	local GONE = results.failed("The app on the computer was restarted: this edit is lost. Originals of saved pictures are in the trash.")
 	local PNG = "\137PNG\r\n\26\n"
 
 	-- Calls run with the open picture and its content, unless it's stopped before. run has to close it.
@@ -97,24 +97,35 @@ function M.new(o)
 	end
 	--: is_function(look, { files.File, results.Told(edits.Look) }, { Running })
 
-	-- What is drawn over it, or nil, and why it can't be: the shapes come from another device.
+	-- What is drawn over it, or nil, and why it can't be: it comes from another device.
 	local function over_of(shapes)
-		--: is(shapes, Optional(List(edits.Shape)))
+		--: is(shapes, Optional(List(boards.Item)))
 		if not shapes or #shapes == 0 then return nil, nil end
-		local points, letters, all = 0, 0, {} --: is(all, List(drawings.Shape))
-		for i, one in ipairs(shapes) do
-			local own = {} --: is(own, List(drawings.Point))
-			for n, at in ipairs(one.points) do own[n] = { x = at.x, y = at.y } end
-			all[i] = { id = one.id, is = one.is, points = own, stroke = one.stroke, fill = one.fill, size = one.size, text = one.text }
-			points, letters = points + #one.points, letters + #one.text
-			local is_good = one.size >= 0 and one.size <= MOST_FAR and one.stroke >= 0 and one.stroke < 2 ^ 32 and one.fill >= 0 and one.fill < 2 ^ 32
-			for _, at in ipairs(one.points) do is_good = is_good and at.x >= -MOST_FAR and at.x <= MOST_FAR and at.y >= -MOST_FAR and at.y <= MOST_FAR end
-			if not is_good then return nil, "This drawing can't be read." end
+		local points, letters = 0, 0
+		-- False for what isn't a number, too.
+		local function is_near(value) return value >= -MOST_FAR and value <= MOST_FAR end
+		--: is_function(is_near, { Number }, { Boolean })
+		for _, one in ipairs(shapes) do
+			local what, place, look = one.what, one.place, one.look
+			local is_good = is_near(place.x) and is_near(place.y) and is_near(place.width) and is_near(place.height) and place.width >= 0 and place.height >= 0 and is_near(place.turned_radians)
+			for _, size in ipairs({ look.line_width or 1, look.text_size or 1 }) do is_good = is_good and size >= 0 and size <= MOST_FAR end
+			local opacity = look.opacity or 1
+			is_good = is_good and opacity >= 0 and opacity <= 1
+			local text = nil --: is(text, Optional(String))
+			if what.is == "stroke" or what.is == "line" then
+				points = points + #what.points
+				for _, at in ipairs(what.points) do is_good = is_good and is_near(at.x) and is_near(at.y) end
+				-- Each dash is a line of its own.
+				if look.dash then points = points + (place.width + place.height) / 5 end
+			else end
+			if what.is == "text" or what.is == "shape" or what.is == "line" then text = what.text elseif what.is == "stroke" then else is_good = false end
+			letters = letters + #(text or "")
+			if not is_good then return nil, "Can't read this drawing." end
 		end
-		if #shapes > MOST_SHAPES or points > MOST_POINTS or letters > MOST_LETTERS then return nil, "There is too much drawn on it." end
-		return function(area) return o.pixels(all, area) end, nil
+		if #shapes > MOST_SHAPES or points > MOST_POINTS or letters > MOST_LETTERS then return nil, "The drawing is too large." end
+		return function(area) return o.pixels(shapes, area) end, nil
 	end
-	--: is_function(over_of, { Optional(List(edits.Shape)) }, { Optional(crop_files.Over), Optional(String) })
+	--: is_function(over_of, { Optional(List(boards.Item)) }, { Optional(crop_files.Over), Optional(String) })
 
 	-- file: what to read; it can be a later version of wanted.file.
 	local function render(wanted, file, told)
@@ -144,7 +155,7 @@ function M.new(o)
 			end
 			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = x, y = y, width = w, height = h }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { step = wanted.step, most_bytes = wanted.most_bytes, number = wanted.number }, is_bare = false, over = over }, function(new, why)
 				picture:close()
-				if not new then return told(results.failed("Not made" .. (why and ": " .. why or "."))) end
+				if not new then return told(results.failed("Can't apply the edit" .. (why and ": " .. why or "."))) end
 				local out = { bytes = new.bytes, is_png = new.is_png, format = new.format, said = new.lost, from = text_files.digest(bytes) } --: is(out, Rendered)
 				told(results.done(out))
 			end)
@@ -179,7 +190,7 @@ function M.new(o)
 		if not wanted then return results.later(tools, told, GONE) end
 		return render(wanted, file or wanted.file, function(result)
 			if result.is ~= "done" then return told(result) end
-			if result.value.from ~= one.from then return told(results.failed("The file has been changed since then.")) end
+			if result.value.from ~= one.from then return told(results.failed("The file has changed since.")) end
 			one.digest = text_files.digest(result.value.bytes)
 			hold(one, result.value.bytes)
 			told(results.done(result.value.bytes))

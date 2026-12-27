@@ -43,17 +43,25 @@ for _, one in ipairs(arguments) do
 	elseif shares or changes then on_web, on_web_changes = shares or changes, changes ~= nil
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...], or everything do ACTION [ARGUMENTS as a JSON object]")
+		log("Unknown option " .. one .. "\nUsage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]\n       everything do ACTION [JSON-OBJECT]")
 		os.exit(1)
 	else named[#named + 1] = one end
 end
 if action and not action:find("^[%w_.]+$") then
-	log("Usage: everything do ACTION [ARGUMENTS as a JSON object]. A file that is called “do” is opened with: everything -- do\nIt ends with 0: done, or you accepted; 1: you gave up; 2: you closed the window without answering; 3: the program ended first or couldn't be started; 4: the command was wrong")
+	log("Usage: everything do ACTION [JSON-OBJECT]\nTo open a file named “do”: everything -- do\nExit status: 0 done or accepted, 1 canceled, 2 window closed without an answer, 3 the app ended first or couldn't be started, 4 invalid command")
 	os.exit(require("everything.asked").EXIT.wrong)
 end
 -- If the program runs already, a start only passes on what to open, or calls up finding. That is done with the C library alone: loading all that a program with windows needs
 -- takes about six times as long. In the same order as below: what to open is written before the other is told. The folder is the one that the system has for the state.
 local is_passed = false
+-- An action is handed over with a ticket, and the start waits for its result at the program's socket (everything.starting.calling).
+if jit.os == "Linux" and action and not on_web then
+	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
+	local file = io.open(root .. "/source", "rb")
+	local from = file and file:read("*a") or root
+	if file then file:close() end
+	require("everything.starting.calling")({ c = few.c, memory = few.memory, source = from, log = log, exit = os.exit, environment = os.getenv, execute = os.execute, read_input = function() return io.stdin:read("*a") end, write = function(text) io.stdout:write(text) end })(action, action_args, state, arguments)
+end
 if jit.os == "Linux" and not state and not on_web then
 	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
 	local files = require("linux.files")(few.c, few.memory)
@@ -63,35 +71,12 @@ if jit.os == "Linux" and not state and not on_web then
 	if token == "" then token = nil end
 	local directory = join(state_home, "everything")
 	local asks = require("everything.asked")
-	-- An action is handed over with a ticket, and this waits for its result at the program's socket. If no instance runs, one is started that doesn't end with this.
-	if action then
-		local ticket = (files.random(8):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
-		local ok, trouble = on_disk.make_private(directory)
-		if ok then ok, trouble = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random }).put_action(action, action_args, token, ticket) end
-		if ok and not require("linux.calling")(few.c, few.memory, "everything " .. directory) then
-			local file = io.open(root .. "/source", "rb")
-			local from = file and file:read("*a") or root
-			if file then file:close() end
-			if os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((from .. "/bin/everything"):gsub("'", "'\\''"))) ~= 0 then ok, trouble = nil, "the program can't be started" end
-		end
-		local answer = nil
-		if ok then answer, trouble = require("linux.answering").awaiting(few.c, few.memory, require("linux.sockets")(few.c, few.memory, log))(directory .. "/asked/answer.socket", ticket, 20000) end
-		local status, text = (answer or ""):match("^(%d+)\n(.*)$")
-		if not status then
-			log("No answer: " .. tostring(trouble or "it wasn't one"))
-			os.exit(asks.EXIT.unreachable)
-		end
-		-- What went wrong is for people; a result is for whoever called.
-		if tonumber(status) == asks.EXIT.wrong then log(text) else io.stdout:write(text) end
-		os.exit(tonumber(status))
-	end
 	local wanted, not_there = asks.files_in(named, on_disk)
 	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
 		local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
-		if action then is_passed = asking.put_action(action, action_args, token, "") == true
-		elseif #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
+		if #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
 		if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
-		if (is_passed or #wanted == 0 and not token and not dropped and not action) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+		if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
 			for _, one in ipairs(not_there) do log(one) end
 			os.exit(#not_there == 0 and 0 or 1)
 		end
@@ -151,17 +136,18 @@ local function hear_asked(is_start, done)
 		if one.given then
 			is_given = true
 			local it, trouble = require("everything.handed_over").read(one.given, function(fn) sys.wake(fn, sys.now_ms()) end)
-			if it then program.dropped(it.given, it.spot) else program.say("Can't open what was dropped: " .. tostring(trouble)) end
+			if it then program.dropped(it.given, it.spot) else program.say("Can't open the dropped item: " .. tostring(trouble)) end
 		end
 	end
 	if #paths > 0 or not is_start and not is_given and #acts == 0 then program.asked(paths, by) end
 	local function go(i)
 		local one = acts[i]
 		if not one then return done() end
-		local waited = one.ticket and answers and answers.expect(one.ticket)
-		program.act(one.id, one.args, by, function(status, text)
-			if waited then waited.finish(status, text) elseif status == asks.EXIT.wrong then program.say(text) end
-		end, function() go(i + 1) end)
+		-- Where nobody waits, what went wrong is said beside a window.
+		local waited = one.ticket and answers and answers.expect(one.ticket) or { input = function() return nil end, who = function() return nil end, known = function() end, gone = function() end, finish = function(status, text)
+			if status == asks.EXIT.wrong then program.say(text) end
+		end }
+		program.act(one.id, one.args, by, waited, function() go(i + 1) end)
 	end
 	go(1)
 end
@@ -173,7 +159,7 @@ if not free then
 end
 if sys.answering then
 	assert(sys.files.make_private(state .. "/asked"))
-	answers = require("everything.starting.answers")({ serve = sys.answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log })
+	answers = require("everything.starting.answers")({ serve = sys.answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log, read_input = require("everything.starting.asking")({ sys = sys, directory = state .. "/asked" }).read_input, who_of = require("everything.starting.asking")({ sys = sys, directory = state .. "/asked" }).who_of })
 end
 
 local described = require("web.described")
@@ -326,7 +312,7 @@ sys.wake(function()
 	local folder = sys.own_path("cache")
 	if not folder or not sys.files.make_private(folder) then return end
 	local path, type_ = folder .. "/settings.schema.json", require("data.declared").type(declared_settings.read, known_names)
-	local text = require("web.json").write_any(require("data.schema_of")(type_, "Settings of Everything"))
+	local text = require("web.json").write_any(require("data.schema_of")(type_, "Everything settings"))
 	if saving.read(path) ~= text then saving.replace(path, text, function(_, trouble) if trouble then log("Can't save " .. path .. ": " .. trouble) end end) end
 end, sys.now_ms() + 3000)
 local backgrounds = require("everything.starting.checking_names")({ sys = sys, log = log, look = look, settings = settings, home = home, shipped_face = fonts.shipped_face, say = say })
@@ -453,6 +439,7 @@ local function copy_color(inside)
 	end)
 end
 tools[#tools + 1] = { id = "pick_color", run = copy_color }
+tools[#tools + 1] = { id = "waiting", run = function() program.show_waiting() end }
 if sys.capturing then tools[#tools + 1] = { id = "capture_screen", run = function() program.capture_screen() end } end
 copies.restore(function(fn) windows:when_used(fn) end)
 clipboard.watch(copies)
@@ -462,7 +449,7 @@ for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = ending
 
 local versions = require("everything.versions").new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) os.execute(line) end, wake = sys.wake, now_ms = sys.now_ms, own_state = own_state })
 program = require("everything.program").new({ versions = versions, stands = sys.stands, origin_of = require("everything.origins").new(sys.files), open_link = sys.open_address and function(address, told) sys.open_address(address, function(why) if why then told(why) end end) end,
-	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("everything.shelf").PLACE] = { name = require("everything.shelf").TITLE, empty = "Drag files, images or text here" } }, shelf = shelf, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways.list, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = { name = "Clipboard history", empty = nil }, [require("everything.shelf").PLACE] = { name = require("everything.shelf").TITLE, empty = "Drag files, pictures or text here" } }, shelf = shelf, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways.list, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
 		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of })
 	end,
@@ -506,7 +493,13 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 	end)(),
 	-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
 	drop_draft = function(path) sys.files.remove(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
-	capture_screen = require("everything.starting.capture")(sys),
+	capture_screen = require("everything.starting.capture")(sys), blank_picture = require("everything.starting.asking")({ sys = sys, directory = state .. "/asked" }).blank_picture,
+	write_file = function(path, bytes)
+		local ok, why = sys.files.replace_file(path, bytes, false)
+		return not ok and (why or "it can't be written") or nil
+	end,
+	-- The desktop's own notifications. Without a session bus each call fails, and nobody is told.
+	notifier = jit.os == "Linux" and sys.bus and function() return require("notifications.desktop")({ now_ms = sys.now_ms, wake = sys.wake }, sys.bus("session").service("org.freedesktop.Notifications"), "Everything") end or nil,
 	shipped = {
 		anywhere = shipped.anywhere,
 		sources = shipped.sources,

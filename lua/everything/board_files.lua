@@ -81,7 +81,7 @@ function M.new(around, above, told)
 			put(one, { name = name, image = nil, text = nil, why = why })
 		end
 		--: is_function(fail, { String }, {})
-		if not names then return fail("This path can't be opened: " .. path) end
+		if not names then return fail("Can't open this path: " .. path) end
 		with_root(function(at)
 			for _, each in ipairs(names) do at = thing.in_folder(reach, at, each) end
 			local is_followed = false
@@ -94,9 +94,9 @@ function M.new(around, above, told)
 						local folder, own_name = thing.place_of(at)
 						if folder then around.follow(folder, own_name, look) end
 					end
-					if there.is ~= "done" then return fail("The file isn't there.") end
+					if there.is ~= "done" then return fail("The file doesn't exist.") end
 					local new = thing.read(around.types, there.value.type, there.value.value)
-					if not new then return fail("This file can't be read.") end
+					if not new then return fail("Can't read this file.") end
 					one.thing = new
 					if one.there.why then put(one, { name = name, image = nil, text = nil, why = nil }) else told() end
 				end)

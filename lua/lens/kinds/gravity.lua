@@ -8,7 +8,7 @@ local max, sqrt = math.max, math.sqrt
 -- The dark disk, as a part of E. Inside it the content isn't visible.
 local DARK = 0.45
 
-local kind = { id = "gravity", label = "Black Hole", words = "gravitational lens gravity distort einstein ring space", clicks = "through", amount = { first = 0.45, least = 0.15, most = 0.8 }, at = function(x, y, r, amount)
+local kind = { id = "gravity", label = "Black hole", words = "gravitational lens gravity distort einstein ring space", clicks = "through", amount = { first = 0.45, least = 0.15, most = 0.8 }, at = function(x, y, r, amount)
 	local far = sqrt(x * x + y * y)
 	if far >= r or far == 0 then return x, y end
 	local ring, from = amount * r, max(far, amount * r * DARK * 0.9)

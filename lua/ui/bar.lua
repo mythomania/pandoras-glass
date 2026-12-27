@@ -2,8 +2,8 @@
 -- to ui.behaviors' scroll_bar. It doesn't define the appearance.
 --
 --   bar.new() -> bar
---   bar:shows() -> from, to: the visible part of the whole, from 0 to 1. It's measured in items, because only the heights of visible
---     items are known: if their heights differ a lot, to - from changes while scrolling.
+--   bar:shows() -> from, to: the visible part of the whole, from 0 to 1. A view measures it by height: of its items that have been in view as they are, of the
+--     others as an estimate (ui.heights), so it can change a little as more of them come into view.
 --   bar:go(from): scrolls the view to this position
 --   bar.thumb(from, to, length, least) -> start, size of the thumb on a track of this length; size is at least least
 local changes = require("things.changes")

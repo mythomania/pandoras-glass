@@ -386,7 +386,7 @@ return function(o)
 				if before and not before.shown:end_typing() then return end
 				open_table(name, function(one, why)
 					if mine ~= token or is_closed then return end
-					if not one then return wrong("“" .. name .. "” can't be opened: " .. why) end
+					if not one then return wrong("Can't open “" .. name .. "”: " .. why) end
 					current, one.grid.asks = one, true
 					one.grid.changes:wrote("")
 					noted:wrote("page")
@@ -436,7 +436,7 @@ return function(o)
 						end
 						one.changed:check(function(checked)
 							if checked.is == "done" or checked.is == "stopped" then return go(i + 1) end
-							if one.changed:count() > 0 then return next_("The changes in “" .. name .. "” no longer fit the file: " .. results.why(checked)) end
+							if one.changed:count() > 0 then return next_("The changes in “" .. name .. "” no longer apply: " .. results.why(checked)) end
 							-- Its columns have changed, or it no longer exists.
 							local fields = { grid = one.grid:out() } --: is(fields, Map(String, json.Json))
 							by_name[name], kept[name] = nil, { is = "object", fields = fields }
@@ -487,7 +487,7 @@ return function(o)
 				if is_typing() then return tools.wake(looked, tools.now_ms() + RETRY_MS) end
 				file.sign(function(now)
 					if is_closed then return end
-					if now.is ~= "done" then return wrong("The file can't be read anymore: " .. results.why(now)) end
+					if now.is ~= "done" then return wrong("Can't read the file: " .. results.why(now)) end
 					if now.value == sign then return end
 					sign = now.value
 					if drafts.text() then return compare() end
@@ -638,7 +638,7 @@ return function(o)
 			--: is_function(content, { results.Told(String) }, {})
 			local function save_copy()
 				content(function(made)
-					if made.is == "done" then encoding.add(around.thing.name, made.value) else wrong("The copy can't be made: " .. results.why(made)) end
+					if made.is == "done" then encoding.add(around.thing.name, made.value) else wrong("Can't save a copy: " .. results.why(made)) end
 				end)
 			end
 			--: is_function(save_copy, {}, {})
@@ -759,7 +759,7 @@ return function(o)
 			local function to_table()
 				local own_text, before = text, resumes
 				if is_switching or not own_text then return end
-				if not own_text.is_settled() then return around.say("Save, or choose which version to keep, first.") end
+				if not own_text.is_settled() then return around.say("Save or choose a version first.") end
 				local mine, real = own_text.bytes(), own_text.file_bytes()
 				if before and before.text == mine and before.file == real and current then
 					turned(false)
@@ -825,7 +825,7 @@ return function(o)
 				end
 				if kind == "csv" then for _, each_ in ipairs(encoding.top(sheet.note)) do out[#out + 1] = each_ end end
 				local unsaved, others = count()
-				local why = others > 0 and (others == 1 and "Another program has changed one of the rows that you have changed." or "Another program has changed " .. others .. " of the rows that you have changed.") or is_behind and "Another program changed this file. Your changes aren't saved." or trouble
+				local why = others > 0 and (others == 1 and "Another app changed 1 of the rows you changed." or "Another app changed " .. others .. " of the rows you changed.") or is_behind and "Another app changed this file. Your changes aren't saved." or trouble
 				if why then out[#out + 1] = { kind = "text", key = "trouble", look = sheet.trouble, text = why, live = "alert" } end
 				if others > 0 or is_behind then
 					local choices_ = {}
@@ -918,7 +918,7 @@ return function(o)
 					local choice = choices[one.name] or { has_names = nil, reads = {} } --: is(choice, Choice)
 					choices[one.name] = choice
 					set(choice)
-					one.changed:check(function(checked) if checked.is == "done" then return wrong(nil) end wrong("The table can't be read: " .. results.why(checked)) end)
+					one.changed:check(function(checked) if checked.is == "done" then return wrong(nil) end wrong("Can't read the table: " .. results.why(checked)) end)
 				end
 				--: is_function(choose, { Function({ Choice }, {}) }, {})
 				if table_.first_row_as_names then add("first_row_names", function()
@@ -1121,7 +1121,7 @@ return function(o)
 				local name = names[i]
 				if not name then return show_first() end
 				open_table(name, function(one, why)
-					if not one then wrong("The unsaved changes in “" .. name .. "” can't be shown: " .. why) end
+					if not one then wrong("Can't show the unsaved changes in “" .. name .. "”: " .. why) end
 					open_unsaved(names, i + 1)
 				end)
 			end

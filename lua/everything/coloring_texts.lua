@@ -16,12 +16,12 @@ return function(colorer, outliner, tools)
 	local function read(by, what, told)
 		--: is(by, colorers.Colorer); is(what, text_colors.What); is(told, results.Told(text_colors.Colors))
 		if count >= MOST then
-			local later = { is = "not now", why = "Too many texts are being colored.", again_in_ms = AGAIN_MS } --: is(later, results.Result(text_colors.Colors))
+			local later = { is = "not now", why = "Too many files are being highlighted.", again_in_ms = AGAIN_MS } --: is(later, results.Result(text_colors.Colors))
 			return results.later(tools, told, later)
 		end
 		local colored = by.open(what.language, function() return what.text end, what.around)
 		if not colored then
-			local unknown = results.failed("Nothing is known about this language.") --: is(unknown, results.Result(text_colors.Colors))
+			local unknown = results.failed("No syntax highlighting for this language.") --: is(unknown, results.Result(text_colors.Colors))
 			return results.later(tools, told, unknown)
 		end
 		count = count + 1
@@ -36,7 +36,7 @@ return function(colorer, outliner, tools)
 			told(result)
 		end
 		--: is_function(finish, { results.Result(text_colors.Colors) }, {})
-		function too_long() finish(results.failed("It takes too long.")) end
+		function too_long() finish(results.failed("Timed out.")) end
 		--: is_function(too_long, {}, {})
 		tools.wake(too_long, tools.now_ms() + LONGEST_MS)
 		colored.ask(0, #what.text, function(marks, is_partial)

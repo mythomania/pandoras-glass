@@ -231,7 +231,7 @@ export default function drawing_documents({ documents, color, language_of, tiles
 				e.preventDefault();
 				if (to.startsWith("?load=")) offer(to.slice("?load=".length));
 				// A link inside a book leads to a part of this page, or to nothing.
-				else if (PACKED.has(format_now)) around.say("This place isn't in the document.");
+				else if (PACKED.has(format_now)) around.say("The link's target isn't in the document.");
 				else around.follow_link?.(to);
 			}
 			// Everything else is the browser's.

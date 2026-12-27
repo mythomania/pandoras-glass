@@ -34,7 +34,7 @@ local DATA = { { 273, 279 }, { 324, 325 }, { 513, 514 } }
 function M.open(s, is_file)
 	--: is(s, String); is(is_file, Boolean)
 	local order = s:sub(1, 4)
-	if order ~= "II*\0" and order ~= "MM\0*" then error(order:find("^II%+") or order:find("^MM%z%+") and "BigTIFF isn't supported" or "it doesn't begin like TIFF", 0) end
+	if order ~= "II*\0" and order ~= "MM\0*" then error(order:find("^II%+") or order:find("^MM%z%+") and "BigTIFF isn't supported" or "it has no TIFF header", 0) end
 	local is_little = order == "II*\0"
 	local tiff = { bytes = s, is_little = is_little, lists = {}, problems = {} } --: is(tiff, Tiff)
 	local seen = {} --: is(seen, Set(Number))
@@ -53,7 +53,7 @@ function M.open(s, is_file)
 			local size = (SIZES[kind] or 0) * amount
 			local tag = { number = number(s, entry_at, 2, is_little), kind = kind, count = amount, size = size, at = entry_at + 8, entry_at = entry_at } --: is(tag, Tag)
 			if size > 4 then tag.at = number(s, entry_at + 8, 4, is_little) + 1 end
-			if tag.at + size - 1 > #s then tiff.problems[#tiff.problems + 1] = "Tag " .. tag.number .. " (" .. name .. "): its value is outside of the data" else list.tags[#list.tags + 1] = tag end
+			if tag.at + size - 1 > #s then tiff.problems[#tiff.problems + 1] = "Tag " .. tag.number .. " (" .. name .. "): its value is out of bounds" else list.tags[#list.tags + 1] = tag end
 		end
 		for _, tag in ipairs(list.tags) do
 			local inside = INSIDE[tag.number]

@@ -18,7 +18,7 @@ function M.listed(title, help, param, got)
 		return out
 	end
 	--: is_function(item, { String, invoking.Choice }, { palettes.Item })
-	return { title = title, help = help, nothing = function(words) return "Nothing with “" .. words .. "”" end, ask = function(words, add)
+	return { title = title, help = help, nothing = function(words) return "No results for “" .. words .. "”" end, ask = function(words, add)
 		--: is(words, String); is(add, Function({ List(palettes.Item) }, {}))
 		local out = {} --: is(out, List(palettes.Item))
 		for _, one in ipairs(typed and typed(words) or {}) do out[#out + 1] = item("typed " .. one.label, one) end

@@ -262,6 +262,7 @@ local memory = require("bind.memory")
 --: 	getpid = Function({}, { Number }),
 --: 	getppid = Function({}, { Number }),
 --: 	getsockname = Function({ Descriptor, Bytes }, { Optional(Number), Optional(Number) }),
+--: 	getsockopt_SO_PEERCRED = Function({ Descriptor, Number, Optional(Bytes) }, { Optional(Number), Optional(Number), Optional(Number) }),
 --: 	getuid = Function({}, { Number }),
 --: 	getxattr = Function({ String, String, Bytes }, { Optional(Number), Optional(Number) }),
 --: 	inotify_add_watch = Function({ Descriptor, String, Number }, { Optional(Number), Optional(Number) }),
