@@ -4,6 +4,7 @@
 --   timer.new() -> timers; get the one of a UI from ui.kept
 --   timers:after(ms, f) -> timer: runs f once, this long after the next call of run
 --   timers:at(time, f) -> timer: runs f once at this time of the clock of run, or with the next call of run if that has passed
+--   timers.added: nil, or a function that is called whenever there is a new timer, also from within run: for whoever isn't sure to call run after everything that could add one
 --   timers.now: the time that run was last called with, 0 before that. Inside f, it's the current time
 --   timers:stop(timer): cancels it
 --   timers:run(now) -> the time in ms after which it has to be called again, or nil. now: ms of any clock; only differences matter.
@@ -23,7 +24,9 @@ Timers.__index = Timers
 function M.new()
 	local waiting, new = {}, {}
 	--: is(waiting, Map(Number, Timer)); is(new, List(Timer))
-	return setmetatable({ waiting = waiting, count = 0, new = new, made = 0, now = 0 }, Timers)
+	local timers = setmetatable({ waiting = waiting, count = 0, new = new, made = 0, now = 0, added = nil }, Timers)
+	--: is(timers.added, Optional(Function({}, {})))
+	return timers
 end
 
 local function is_before(a, b)
@@ -67,6 +70,8 @@ local function add(self, ms, due, f)
 	local timer = { ms = ms, due = due, at = 0, order = self.made, place = 0, is_over = false, run = f }
 	--: is(timer, Timer)
 	self.new[#self.new + 1] = timer
+	local added = self.added
+	if added then added() end
 	return timer
 end
 --: is_function(add, { Timers, Number, Optional(Number), Function({}, {}) }, { Timer })
