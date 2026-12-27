@@ -39,8 +39,15 @@ M.covers = { none = 0, box = 1, soft = 2, mask = 3, stroke = 4 }
 --     behind, and takes its place as far as the item covers it
 --   bent: one level of a distorted group (draw.bend's Bend), drawn on a picture of its own: x, y, cell, across, down, the index of the level;
 --     by; its x, y; where the points are, u and v for each corner; where the index of each cell's level is
-M.paints = { color = 0, linear = 1, radial = 2, conic = 3, picture = 4, frame = 5, layer = 6, blended = 7, scaled = 8, bent = 9 }
+--   filtered: one pass of draw.filter, from a picture of its own: x, y of its first pixel; by; which pixels may be sampled: left, top, right, bottom; how many samples there are, and where dx, dy, weight of
+--     each are; then what changes the color: 0: nothing, 1: brightness, contrast, saturation, 2: noise: its amount, and x, y of where it begins
+M.paints = { color = 0, linear = 1, radial = 2, conic = 3, picture = 4, frame = 5, layer = 6, blended = 7, scaled = 8, bent = 9, filtered = 10 }
 M.PIECES = 3
+-- The kinds that the small shader for plain items knows (plain.frag).
+M.plain_covers = { [M.covers.none] = true, [M.covers.box] = true, [M.covers.mask] = true }
+--: is(M.plain_covers, Set(Number))
+M.plain_paints = { [M.paints.color] = true, [M.paints.frame] = true, [M.paints.layer] = true }
+--: is(M.plain_paints, Set(Number))
 
 M.modes = { "multiply", "screen", "overlay", "darken", "lighten", "color_dodge", "color_burn", "hard_light", "soft_light", "difference",
 	"exclusion", "hue", "saturation", "color", "luminosity", "mixed" }
@@ -49,6 +56,16 @@ M.modes = { "multiply", "screen", "overlay", "darken", "lighten", "color_dodge",
 M.MOST_SLICES, M.MOST_POINTS = 96, 17
 -- As draw.scaling has them.
 M.PHASES, M.MOST_TAPS = 256, 24
+-- As draw.filter has it.
+M.MOST_SAMPLES = 64
+-- As draw.planes has it.
+M.MOST_REDUCTION = 32
+
+-- The paint of an item for planes.frag, which converts a picture of a film (draw.planes) and knows no other paint.
+-- at: the byte in the records where the samples begin; to_w, to_h: the size of the converted picture before it's turned; matrix: its 12 coefficients, floats;
+-- the others as in its Planes and Layout
+M.planes = { "at", "pitch", "at_u", "at_v", "pitch_color", "bytes", "step", "w", "h", "color_w", "color_h", "shift_x", "shift_y", "siting_x", "siting_y",
+	"to_w", "to_h", "turned", "matrix" }
 
 -- What each binding is, in the order of their numbers from 0.
 M.bindings = { "records", "masks", "picture", "behind" }
@@ -78,6 +95,9 @@ function M.glsl()
 	lines[#lines + 1] = number("most_points", M.MOST_POINTS)
 	lines[#lines + 1] = number("phases", M.PHASES)
 	lines[#lines + 1] = number("most_taps", M.MOST_TAPS)
+	lines[#lines + 1] = number("most_samples", M.MOST_SAMPLES)
+	lines[#lines + 1] = number("most_reduction", M.MOST_REDUCTION)
+	for index, name in ipairs(M.planes) do lines[#lines + 1] = number("planes_" .. name, index - 1) end
 	for index, name in ipairs(M.bindings) do
 		lines[#lines + 1] = index == 1 and ("layout(std430, set = 0, binding = 0) readonly buffer Records { uint %s[]; };"):format(name)
 			or ("layout(set = 0, binding = %d) uniform texture2D %s;"):format(index - 1, name)

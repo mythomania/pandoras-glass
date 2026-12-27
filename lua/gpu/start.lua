@@ -6,7 +6,7 @@
 --
 -- The first message (apart.values) says which driver it loads and what it may
 -- do. Then each "order" comes with one or two descriptors: a file in memory
--- with an order (gpu.orders), and one that the pixels it asks for are written
+-- with an order (gpu.orders), whose size is its second value, and one that the pixels it asks for are written
 -- to. "done" with its number is the answer. "export" with a number, a size and
 -- a list of modifiers makes a picture of that number, which is answered with
 -- "exported" and its descriptor, a dma-buf; "gone" ends it. Whatever goes wrong ends the
@@ -19,7 +19,6 @@ ffi.cdef([[
 int card_prctl(int, unsigned long, ...) __asm__("prctl"); int card_parent(void) __asm__("getppid");
 int card_setenv(const char *, const char *, int) __asm__("setenv"); int card_close(int) __asm__("close");
 ssize_t card_send(int, const void *, size_t, int) __asm__("send");
-int64_t card_seek(int, int64_t, int) __asm__("lseek64");
 ssize_t card_pread(int, void *, size_t, int64_t) __asm__("pread64");
 ssize_t card_pwrite(int, const void *, size_t, int64_t) __asm__("pwrite64");
 typedef struct { void *base; size_t size; } CardPart;
@@ -27,8 +26,11 @@ typedef struct { void *name; uint32_t name_size; CardPart *parts; size_t part_co
 typedef struct { size_t size; int level, type; int fds[]; } CardControl;
 ssize_t card_receive(int, CardMessage *, int) __asm__("recvmsg");
 ssize_t card_send_with(int, const CardMessage *, int) __asm__("sendmsg");
+int card_clock(int, int64_t *) __asm__("clock_gettime");
 typedef struct { int fd; short events, revents; } CardPoll;
 int card_poll(CardPoll *, unsigned long, int) __asm__("poll");
+typedef struct { uint32_t flags; int32_t fd; } CardFence;
+int card_ioctl(int, unsigned long, CardFence *) __asm__("ioctl");
 ]])
 local C = ffi.C
 -- PR_SET_PDEATHSIG, SIGKILL: it ends with the program, whatever it does then.
@@ -100,11 +102,21 @@ local function contents(path)
 	return text
 end
 
+-- CLOCK_MONOTONIC
+local function now_ms()
+	local time = ffi.new("int64_t[2]")
+	C.card_clock(1, time)
+	return tonumber(time[0]) * 1000 + tonumber(time[1]) / 1e6
+end
+
 -- Says why it can't.
 local function open(settings)
 	for name, value in pairs(settings.environment.fields) do C.card_setenv(name, value, 1) end
 	local limits = settings.limits.fields
-	local shaders = { vertex = contents(root .. "/data/shaders/quad.vert.spv"), fragment = contents(root .. "/data/shaders/item.frag.spv") }
+	local shaders = { vertex = contents(root .. "/data/shaders/quad.vert.spv"), fragment = contents(root .. "/data/shaders/item.frag.spv"),
+		plain_fragment = contents(root .. "/data/shaders/plain.frag.spv"), planes_fragment = contents(root .. "/data/shaders/planes.frag.spv"),
+		solid_vertex = contents(root .. "/data/shaders/solid.vert.spv"), solid_fragment = contents(root .. "/data/shaders/solid.frag.spv"),
+		solid_shrink = contents(root .. "/data/shaders/solid_shrink.frag.spv") }
 	dofile(root .. "/lua/apart/lock.lua")(ffi, { read = texts(limits.read), write = texts(limits.write), sockets = {}, libraries = texts(limits.libraries), calls = texts(limits.calls),
 		domains = {}, landlock = limits.landlock.fields, architecture = limits.architecture, socket = limits.socket, has_network = false, may_be_open = true })
 	local vk, memory = dofile(root .. "/lua/card.lua")(root, settings.driver)
@@ -112,20 +124,28 @@ local function open(settings)
 	local pick, place
 	for index, one in ipairs(assert(gpu.list())) do
 		local is_wanted = false
-		for _, node in ipairs(one.nodes) do is_wanted = is_wanted or node[1] == settings.major and node[2] == settings.minor end
+		for _, node in ipairs(one.nodes) do
+			for _, wanted in ipairs(settings.nodes.items) do is_wanted = is_wanted or node[1] == wanted.items[1] and node[2] == wanted.items[2] end
+		end
 		-- VK_PHYSICAL_DEVICE_TYPE_CPU: a driver that calculates on the processor.
-		if (one.kind == 4) == settings.is_software and (is_wanted or not pick) then pick, place = one, index end
+		if settings.is_software and one.kind == 4 or is_wanted then pick, place = one, index end
 	end
 	if not pick then error("this driver has no such card", 0) end
-	return assert(gpu.open(place)), memory, pick
+	local card, costs = assert(gpu.open(place)), nil
+	if settings.draws_solid then
+		assert(not card.no_solid, card.no_solid)
+		costs = assert(require("gpu.solid_costs")(card, memory, now_ms, pick.kind == 4))
+	end
+	return card, memory, pick, costs
 end
 
-local ok, card, memory, about = pcall(open, hear().values[1].fields)
+local ok, card, memory, about, costs = pcall(open, hear().values[1].fields)
 if not ok then return say("cannot", 0, tostring(card)) end
 local orders, there = require("gpu.orders"), { pictures = {}, records = {}, before = {} }
 local nodes = {}
 for _, node in ipairs(about.nodes) do nodes[#nodes + 1] = { kind = "items", items = { node[1], node[2] } } end
-say("ready", 0, about.name, { shares = card.shares, nodes = { kind = "items", items = nodes } })
+say("ready", 0, about.name, { shares = card.shares, nodes = { kind = "items", items = nodes },
+	costs = costs and { kind = "items", items = { costs.fragment, costs.vertex, costs.draw, costs.longest } } })
 
 -- Descriptors of the pictures that the compositor shows.
 local exported = {}
@@ -157,22 +177,47 @@ local function each(f, fd, bytes, size, at)
 	end
 end
 
+-- DMA_BUF_IOCTL_IMPORT_SYNC_FILE and DMA_BUF_SYNC_WRITE of linux/dma-buf.h, since Linux 6.0: whoever reads the picture then waits until the order is finished.
+-- https://docs.kernel.org/driver-api/dma-buf.html
+local IMPORT, WRITES = 0x40086203, 2
+
+-- Whether whoever shows the pictures of this order will wait for it by themselves.
+local function hand_over(ticket)
+	local signal = ticket.signal
+	if not signal then return false end
+	local is_right = true
+	for _, picture in ipairs(ticket.exported) do
+		for id, fd in pairs(exported) do
+			-- -1: it's finished already.
+			if there.pictures[id] == picture and signal >= 0 then
+				is_right = is_right and C.card_ioctl(fd, IMPORT, ffi.new("CardFence[1]", { { WRITES, signal } })) == 0
+			end
+		end
+	end
+	if signal >= 0 then C.card_close(signal) end
+	return is_right
+end
+
 -- Returns whether it can go on.
 local function draw(message)
 	local from, into = table.remove(fds, 1), message.values[1] and table.remove(fds, 1)
-	local size = tonumber(C.card_seek(from, 0, 2))
-	local bytes = memory.Bytes(size)
-	each(C.card_pread, from, ffi.cast("char *", bytes.p), size, 0)
+	local source = { size = message.values[2], read = function(into, at, count)
+		assert(count <= into:size())
+		each(C.card_pread, from, ffi.cast("char *", into.p), count, at)
+	end }
+	local done, ticket, answers = pcall(orders.run, card, memory, source, there)
 	C.card_close(from)
-	local done, ticket, answers = pcall(orders.run, card, memory, bytes, there)
 	if not done or not ticket then say("cannot", 0, tostring(done and answers or ticket)) return false end
+	-- The program can show the pictures while the card still draws. Before the next order, this one has to be finished.
+	local is_told = #answers == 0 and hand_over(ticket)
+	if is_told then say("done", message.id) end
 	if ticket:wait(LONGEST_MS) ~= "done" then say("cannot", 0, "the card is gone, or hangs") return false end
 	for _, answer in ipairs(answers) do
 		each(C.card_pwrite, into, ffi.cast("const char *", answer.room:bytes().p), answer.size, answer.at)
 		card:give_back(answer.room)
 	end
 	if into then C.card_close(into) end
-	say("done", message.id)
+	if not is_told then say("done", message.id) end
 	return true
 end
 

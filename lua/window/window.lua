@@ -7,7 +7,7 @@
 --     floats: true: prefers to float above other windows. Some tiling desktops only do that for windows that can't be resized, so it may not be resizable until it's shown
 --     session: for restoring the position in a later run of the program. All other state, such as the size, has to be saved by the program
 --       id: the value that `began` received in the earlier run; nil: a new window. began(id): the value to save. Never called if the desktop doesn't support this
---       place: the last value that `moved` received; nil: a new window. moved(place): the position has changed. restored(workspace): the window was moved to its place, on this workspace, if that isn't visible
+--       place: the last value that `moved` received; nil: a new window. spot: where a new window should be, if the desktop allows it. moved(place): the position has changed. restored(workspace): the window was moved to its place, on this workspace, if that isn't visible
 --   where: window.places' Where; nil: an ordinary window
 --
 -- Fields:
@@ -76,6 +76,7 @@
 --   w, h, scale, ready(), show(list, changed): as for the window. ready() is false until its first "resize", which sets its size including the margin
 --   margin: { top, right, bottom, left }: the actual margin, in device pixels
 --   position() -> x, y: of its top left corner relative to the window's, in the window's device pixels
+--   blur(parts) -> whether this is a change: blurs what is behind these parts of it as far as they're beyond the window, from the next frame on, if the desktop can. Logical pixels, from its top left corner
 --   open_popup(place): opens a popup that belongs to this one, with rect relative to it
 --   move(place) -> whether it's supported: changes the position or size, which is reported by a "resize". grab can't be changed
 --   close(): closes it and the popups that belong to it, without events for them
@@ -92,6 +93,7 @@
 --   { type = "drag", what, given, x, y }: something is dragged over the window or a popup, by any program. what: "enter", "move", "leave" or "drop". given: as in window.selections: call take() after "enter" or "move", and done() once after "drop"
 --   { type = "popup_done", popup }: the system closed the popup. Popups that belong to it are reported first
 --   { type = "pointer_move", x, y, time (nil when the pointer only entered) }, { type = "pointer_leave" }
+--   { type = "move_answered", is_moving }: after begin_move() with a button pressed on a popup. is_moving: the system has the pointer now, and the release of the button isn't reported; if not, it refuses to move the window
 --   { type = "pointer_button", button (1 left, 2 middle, 3 right), down, x, y, time, shift, ctrl, alt, super (modifiers) }
 --   { type = "scroll", x, y (the pointer), dx, dy (the distance, positive to the right and down), steps_x, steps_y (wheel steps, fractions for high-resolution wheels; nil if the device has none), source ("wheel", "finger", "continuous", "wheel_tilt" or nil),
 --     stop_x, stop_y (true when touchpad scrolling in this direction ended), time }
@@ -122,7 +124,7 @@ local text_input = require("window.text_input")
 --: local Offered = selections.Offered
 --: local Given = selections.Given
 
---: Session = { id = Optional(String), began = Function({ String }, {}), place = Optional(placed.Place), moved = Function({ placed.Place }, {}), restored = Function({ Optional(String) }, {}) }
+--: Session = { spot = Optional(placed.Spot), id = Optional(String), began = Function({ String }, {}), place = Optional(placed.Place), moved = Function({ placed.Place }, {}), restored = Function({ Optional(String) }, {}) }
 --: Options = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
 -- The image that is dragged with the pointer, in logical pixels.
@@ -144,10 +146,11 @@ local text_input = require("window.text_input")
 --: Origin = { left = Number, top = Number }
 --: PointerMove = { type = "pointer_move", origin = Optional(Origin), x = Number, y = Number, time = Optional(Number), popup = Optional(Popup) }
 --: PointerLeave = { type = "pointer_leave", popup = Optional(Popup) }
+--: MoveAnswered = { type = "move_answered", is_moving = Boolean, popup = Optional(Popup) }
 --: PointerButton = { type = "pointer_button", button = Number, down = Boolean, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, popup = Optional(Popup) }
 --: Scroll = { type = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number), popup = Optional(Popup) }
 --: Key = { type = "key", key = Optional(String), text = Optional(String), time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean, ["repeat"] = Optional(Boolean) }
---: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
+--: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, MoveAnswered, PointerButton, Scroll, Down, Up, Move, Cancel, Key, text_input.Event)
 
 
 --: PopupShown = { grab = Boolean, list = lists.DisplayList, x = Number, y = Number, box = Rect }

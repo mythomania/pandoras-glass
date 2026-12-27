@@ -4,13 +4,18 @@
 --     path; folder_at(path): the folder there; for work that nobody waits for. private: ignoring's Rules: names of files whose texts aren't indexed
 --     filed, place, is_wanted, log, changed: as finding.indexed has them. most_followed: how many folders are followed at most
 --     read_text(bytes) -> the text, or nil and what it is instead: "binary" or "encoded". most_bytes: larger texts aren't indexed. most_searched: larger ones aren't searched either
+--     kept_apart: the text that `private` was typed as, if the index is kept up to date in the process that writes it (finding.keeping), by what `keeper` makes there. Then this one only searches.
+--       filed has to be one with `kept`. nil: this one indexes
 --   Index:
 --     find(below, conditions, told): what the index says, from the folder at `below`: "" or "a/b/". With list_unread, all things that match. Nothing hidden or ignored
 --     list_unread(below, told): files whose texts have to be read to know whether they match, as the index doesn't have them: new and changed ones, those that may have passwords or keys, and large ones.
 --       nil: there are too many, or the index doesn't know the folder yet, so all have to be read. Ask for this before `find`, as a file can move from here to there
+--     find_names(below, words, most, told): finding.indexed's Keys: the paths from `below` of what has one of these words in its name, as the index has it, without a look at the disk. Nothing hidden or ignored
+--     fetch(below, paths, told): those of them that are there, in that order
 --     list_skipped(below, what, told): entries that are left out; what: "hidden" or "ignored". about(entry): as left_out's Noted. Both can be true of one
 --     count(told): Counts of what isn't searched
---     state, look_again, hold, give_up, close: finding.indexed's
+--     state, look_again, hold, take_out, give_up, close: finding.indexed's. keeper: finding.keeping's, of one that indexes
+--   indexed.keeper({ tools, folder_at, read_text, read_properties }) -> finding.keeping's Make: opens what a `kept_apart` one asks for, in the process that writes the index
 --   indexed.findable({ tools, index, below, walk, read_text, read_properties }) -> a finding.Findable(Found) that puts these together. walk: one that reads all files, for as long as the index can't be used
 local file_finding = require("files.finding")
 local filing = require("finding.filing")
@@ -19,6 +24,7 @@ local finding_indexed = require("finding.indexed")
 local folder_finding = require("folders.finding")
 local folders = require("folders.folder")
 local ignoring = require("files.ignoring")
+local keeping = require("finding.keeping")
 local left_out = require("folders.left_out")
 local property = require("finding.property")
 local results = require("results")
@@ -29,11 +35,11 @@ local M = {}
 --: local Found = folder_finding.Found
 --: extends(finding_indexed.Tools, folder_finding.Tools)
 --: Counts = { count = Number, count_unread = Number, count_failed = Number, hidden = Number, ignored = Number, private = Number, binary = Number, encoded = Number, large = Number }
---: Options = { tools = finding_indexed.Tools, path = String, folder_at = left_out.FolderAt, private = ignoring.Rules, filed = filing.Filed, place = finding_indexed.Place, is_wanted = Boolean, log = Function({ String }, {}), changed = Function({}, {}),
+--: Options = { kept_apart = Optional(String), tools = finding_indexed.Tools, path = String, folder_at = left_out.FolderAt, private = ignoring.Rules, filed = filing.Filed, place = finding_indexed.Place, is_wanted = Boolean, log = Function({ String }, {}), changed = Function({}, {}),
 --:     most_followed = Number, read_text = Function({ String }, { Optional(String), String }), most_bytes = Number, most_searched = Number, read_properties = Optional(file_finding.ReadProperties) }
---: Index = { find = Function({ String, List(property.Condition), results.Told(results.Part(Found)) }, { Running }), list_unread = Function({ String, results.Told(Optional(List(Found))) }, { Running }),
+--: Index = { keeper = keeping.Keeper, find_names = Function({ String, List(String), Number, results.Told(finding_indexed.Keys) }, { Running }), fetch = Function({ String, List(String), results.Told(List(Found)) }, { Running }), find = Function({ String, List(property.Condition), results.Told(results.Part(Found)) }, { Running }), list_unread = Function({ String, results.Told(Optional(List(Found))) }, { Running }),
 --:     list_skipped = Function({ String, String, results.Told(List(Found)) }, { Running }), about = Function({ folders.Entry }, { String }), count = Function({ results.Told(Counts) }, { Running }), state = Function({}, { finding_indexed.State }),
---:     look_again = Function({ results.Told(results.Nothing) }, { Running }), hold = Function({ Boolean }, {}), give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}) }
+--:     look_again = Function({ results.Told(results.Nothing) }, { Running }), hold = Function({ Boolean }, {}), take_out = Function({ List(String), results.Told(results.Nothing) }, { Running }), give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}) }
 
 -- With more files to read than this, going through the folder is faster than finding each by its path.
 local MOST_UNREAD = 500
@@ -104,8 +110,14 @@ function M.open(o)
 		seen[one.entry] = nil
 		return what and { { is = "yes or no", name = name_of(what), is_so = true } } or {}
 	end
-	source.list_changes = function(known, told)
+	-- How often what is left out has been forgotten: the other half of a `kept_apart` one forgets with it.
+	local forgotten = 0
+	local function forget()
+		forgotten = forgotten + 1
 		noted.forget()
+	end
+	source.list_changes = function(known, told)
+		forget()
 		return list_changes(known, told)
 	end
 	if follow then
@@ -115,7 +127,7 @@ function M.open(o)
 				for _, key in ipairs(keys or {}) do
 					has_rules = has_rules or is_rules(key)
 				end
-				if has_rules then noted.forget() end
+				if has_rules then forget() end
 				tell(keys, was_gap)
 				-- Which other files are left out may have changed.
 				if has_rules then tell(nil, false) end
@@ -123,8 +135,13 @@ function M.open(o)
 		end
 	end
 
-	local own, why = finding_indexed.new({ tools = tools, place = o.place, is_wanted = o.is_wanted, filed = o.filed, source = source, log = o.log, changed = o.changed })
-	if not own then return nil, why end
+	local typed = o.kept_apart
+	local apart = typed and keeping.there({ tools = tools, filed = o.filed, given = { o.path, typed, ("%d"):format(o.most_followed), ("%d"):format(o.most_bytes), ("%d"):format(o.most_searched) }, changed = o.changed, log = o.log, marked = noted.forget }) or nil
+	local own, why = finding_indexed.new({ tools = tools, place = o.place, is_wanted = o.is_wanted, filed = o.filed, source = source, log = o.log, changed = o.changed, apart = apart })
+	if not own then
+		if apart then apart.close() end
+		return nil, why
+	end
 	local index = own
 
 	local function is_seen(one)
@@ -170,7 +187,40 @@ function M.open(o)
 	end
 	--: is_function(list_with, { String, List(String), results.Told(List(Found)) }, { Running })
 
-	return { about = noted.about, find = find, list_unread = function(below, told)
+	local function find_names(below, words, most, told)
+		--: is(below, String); is(words, List(String)); is(most, Number); is(told, results.Told(finding_indexed.Keys))
+		local any = {} --: is(any, List(property.Condition))
+		for i, word in ipairs(words) do any[i] = { is = "text has", name = property.names.title, text = word } end
+		local wanted = { { is = "any of", conditions = any } } --: is(wanted, List(property.Condition))
+		for _, what in ipairs({ "hidden", "ignored" }) do wanted[#wanted + 1] = { is = "not", condition = { is = "is so", name = name_of(what), is_so = true } } end
+		return index.list_keys(below, wanted, most, function(listed)
+			if listed.is ~= "done" then return told(listed) end
+			local keys = {} --: is(keys, List(String))
+			for i, key in ipairs(listed.value.keys) do keys[i] = key:sub(#below + 1) end
+			local all = { keys = keys, is_all = listed.value.is_all } --: is(all, finding_indexed.Keys)
+			told(results.done(all))
+		end)
+	end
+	--: is_function(find_names, { String, List(String), Number, results.Told(finding_indexed.Keys) }, { Running })
+	local function fetch(below, paths, told)
+		--: is(below, String); is(paths, List(String)); is(told, results.Told(List(Found)))
+		local keys = {} --: is(keys, List(String))
+		for i, path in ipairs(paths) do keys[i] = below .. path end
+		return index.find_several(keys, function(found)
+			if found.is ~= "done" then return told(found) end
+			local all = {} --: is(all, List(Found))
+			for _, key in ipairs(keys) do
+				local one = found.value.there[key]
+				local thing = one and one.thing
+				if thing then all[#all + 1] = thing end
+			end
+			told(results.done(from_there(below, all, is_seen)))
+		end)
+	end
+	--: is_function(fetch, { String, List(String), results.Told(List(Found)) }, { Running })
+
+	local keeper = { kept = index.kept, waiting = index.waiting, queue = index.queue, look_again = index.look_again, hold = index.hold, close = index.close, mark = function() return tostring(forgotten) end } --: is(keeper, keeping.Keeper)
+	return { keeper = keeper, about = noted.about, find_names = find_names, fetch = fetch, find = find, list_unread = function(below, told)
 		if not index.state().is_whole then return results.later(tools, told, results.done(nil)) end
 		local steps = results.steps()
 		steps.now(index.list_left(MOST_UNREAD + 1, function(left)
@@ -211,9 +261,26 @@ function M.open(o)
 			local counts = { count = now.count, count_unread = now.count_unread, count_failed = now.count_failed, hidden = so("hidden"), ignored = so("ignored"), private = so("private"), binary = so("binary"), encoded = so("encoded"), large = so("large") } --: is(counts, Counts)
 			told(results.done(counts))
 		end)
-	end, state = index.state, look_again = index.look_again, hold = index.hold, give_up = index.give_up, close = index.close }, nil
+	end, state = index.state, look_again = index.look_again, hold = index.hold, take_out = index.take_out, give_up = index.give_up, close = index.close }, nil
 end
 --: is_function(M.open, { Options }, { Optional(Index), Optional(String) })
+
+--: ToKeep = { tools = finding_indexed.Tools, folder_at = left_out.FolderAt, read_text = Function({ String }, { Optional(String), String }), read_properties = Optional(file_finding.ReadProperties) }
+function M.keeper(o)
+	--: is(o, ToKeep)
+	return function(filed, given, changed)
+		--: is(filed, filing.Filed); is(given, List(String)); is(changed, Function({}, {}))
+		local path, followed, bytes, searched = given[1], tonumber(given[3]), tonumber(given[4]), tonumber(given[5])
+		if not path or not followed or not bytes or not searched then return nil, "what to index wasn't said" end
+		-- Whether its texts may be kept on this computer was decided by whoever asked.
+		local place = { is_encrypted = false, is_removable = false, needs_password = false, disk = nil } --: is(place, finding_indexed.Place)
+		local index, why = M.open({ tools = o.tools, path = path, folder_at = o.folder_at, private = ignoring.typed(given[2] or ""), filed = filed, place = place, is_wanted = true, log = function(_) end, changed = changed,
+			most_followed = followed, read_text = o.read_text, most_bytes = bytes, most_searched = searched, read_properties = o.read_properties, kept_apart = nil })
+		if not index then return nil, why end
+		return index.keeper, nil
+	end
+end
+--: is_function(M.keeper, { ToKeep }, { keeping.Make })
 
 --: ToFind = { tools = results.Tools, index = Index, below = String, walk = finding.Findable(Found), read_text = file_finding.ReadText, read_properties = Optional(file_finding.ReadProperties) }
 function M.findable(o)

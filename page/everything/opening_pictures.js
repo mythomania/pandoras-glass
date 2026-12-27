@@ -1,10 +1,18 @@
-// Opens pictures for lua/everything/ways/picture.lua in a page: the computer sends what is seen of one, in steps and tiles. lua/everything/opening_pictures.lua is the one for windows.
+// Opens pictures for lua/everything/ways/picture.lua in a page: the computer sends what is seen of one, in steps and tiles, and changes it (lua/everything/picture_edits.lua).
+// lua/everything/opening_pictures.lua is the one for windows.
 //
-//   opening_pictures({ tiles, file_of }) -> an Opener. tiles: lua/picture/tiles.lua's. file_of(part) -> the File that a Thing is
+//   opening_pictures({ tiles, file_of, edits, folder_at }) -> an Opener. tiles: lua/picture/tiles.lua's. file_of(part) -> the File that a Thing is
+//     edits: a promise of the PictureEdits, or undefined if this device can't change anything. folder_at(at, told): told(the Folder at that address), or told(undefined, why)
 import * as thing from "./thing.js";
 import * as text_files from "./text_files.js";
 import { BEGINS } from "./way.js";
-import { pictures } from "../web/pictures.js";
+import * as turned from "../picture/turned.js";
+import { part_of, pictures } from "../web/pictures.js";
+/** @typedef {ReturnType<ReturnType<typeof import("./picture_edits_carried.js").PictureEdits>["read"]>} PictureEdits */
+/** @typedef {ReturnType<ReturnType<typeof import("../folders/folder_carried.js").Folder>["read"]>} Folder */
+/** @typedef {ReturnType<ReturnType<typeof import("./picture_edits_carried.js").Look>["read"]>} Look */
+/** @import { Around } from "./way.js" */
+/** @typedef {{ x: number, y: number, width: number, height: number }} Part */
 /** @import { Opener, Opened, Again } from "./ways/picture.js" */
 /** @import { Small } from "./way.js" */
 /** @import { Thing } from "./thing.js" */
@@ -28,39 +36,99 @@ function is_shaped(image) {
 }
 
 /**
- * @param {{ tiles: Tiles, file_of: (part: Thing) => File }} o
+ * @param {{ tiles: Tiles, file_of: (part: Thing) => File, edits: Promise<PictureEdits> | undefined, folder_at: (at: string, told: (folder: Folder | undefined, why: string) => void) => void }} o
  * @returns {Opener}
  */
-export default function opening_pictures({ tiles, file_of }) {
+export default function opening_pictures({ tiles, file_of, edits, folder_at }) {
 	const all = pictures(tiles);
+	/** @param {{ is: string, why?: string }} result */
+	const why_of = (result) => result.why ?? "It was stopped.";
 	/**
+	 * Puts a made picture into a folder.
+	 * @param {PictureEdits} own
+	 * @param {string} id
+	 * @returns {(at: string, name: string, told: (why: string | undefined) => void) => void}
+	 */
+	const adds = (own, id) => (at, name, told) => folder_at(at, (into, why) => {
+		if (!into) return told(why);
+		own.add({ id, folder: into, name }, (added) => told(added.is === "done" ? undefined : why_of(added)));
+	});
+	/**
+	 * Puts a made picture where the file is.
+	 * @param {PictureEdits} own
+	 * @param {string} id
+	 * @param {Around} around
+	 * @returns {(told: (before: any, why: string) => void) => void}
+	 */
+	const replaces = (own, id, { reach, types, thing: whole, part }) => (told) => reach.find(whole.at, (found) => {
+		// As it is by now, as each save makes another version of it.
+		const one = found.is === "done" && thing.read(types, found.value.type, found.value.value), now = one && thing.part(types, one, part.type);
+		if (!now) return told(undefined, "The file isn't there anymore.");
+		own.replace({ id, file: file_of(now) }, (done) => done.is === "done" ? told(replaces(own, done.value.id, { reach, types, thing: whole, part }), done.value.is_in_trash ? "The original is in the trash." : "") : told(undefined, why_of(done)));
+	});
+	/**
+	 * @param {Around} around
 	 * @param {Thing} part
 	 * @param {(opened: Opened | undefined, why?: string) => void} told
 	 */
-	function open(part, told) {
+	function open(around, part, told) {
 		all.open(file_of(part), (large, why) => {
 			if (!large) return told(undefined, why);
 			const { width, height, count, has_alpha, close } = large;
-			told({
+			/** What the computer can do with it, once that is known. @type {Look | undefined} */
+			let look;
+			/** @type {Opened} */
+			const opened = {
 				width, height, count, has_alpha, content: "", is_png: false, grid: undefined, close,
-				can_save: () => false,
-				// Always all of it, as nothing here crops.
-				show: () => ({ large, solid: undefined, stop() {} }),
+				can_save(area) {
+					if (opened.is_png) return true;
+					const jpeg = look?.jpeg;
+					if (!jpeg) return false;
+					const { x, y } = turned.as_stored(jpeg.way, jpeg.width, jpeg.height, area);
+					return x % jpeg.step_x === 0 && y % jpeg.step_y === 0;
+				},
+				show(area, _, known) {
+					if (edits && !look) edits.then((own) => own.look(file_of(part), (result) => {
+						if (result.is !== "done" || look) return;
+						look = result.value;
+						opened.is_png = look.is_png;
+						if (look.jpeg) {
+							const { way, width: w, height: h, step_x, step_y } = look.jpeg, [x, y] = turned.grid(way, w, h, step_x, step_y);
+							opened.grid = { x, y };
+						}
+						known();
+					}));
+					return { large: area ? part_of(large, area) : large, solid: undefined, stop() {} };
+				},
 				again({ reach, types, thing: whole }, is_anew, hear) {
 					reach.find(whole.at, (found) => {
 						if (found.is !== "done") return hear({ gone: "why" in found ? found.why : "" });
 						const one = thing.read(types, found.value.type, found.value.value), now = one && thing.part(types, one, part.type);
 						if (!now) return hear({ gone: "The file was replaced by something else." });
 						if (now.seen === part.seen && !is_anew) return hear({});
-						open(now, (opened, trouble) => hear({ opened, why: trouble }));
+						open(around, now, (opened, trouble) => hear({ opened, why: trouble }));
 					});
 				},
-				crop: (_, _is_png, give) => give(undefined),
-			});
+				crop(area, is_png, shapes, give) {
+					if (!edits) return give(undefined);
+					edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: false, is_png, shapes }, (made) => {
+						if (made.is !== "done") return give(undefined);
+						const { id, is_png: became_png, said } = made.value;
+						// Another program gets the pixels themselves.
+						if (is_png) return void own.read(id, (read) => give(read.is === "done" ? { content: read.value, is_png: became_png, lost: said } : undefined));
+						give({ content: adds(own, id), is_png: became_png, lost: said, replace: replaces(own, id, around) });
+					}));
+				},
+				without: edits && ((area, shapes, give) => edits.then((own) => own.make({ file: file_of(part), part: area, is_bare: true, is_png: false, shapes }, (made) => {
+					if (made.is === "done") give(adds(own, made.value.id), made.value.is_png, made.value.said ?? "");
+					else give(undefined, false, why_of(made));
+				}))),
+			};
+			told(opened);
 		});
 	}
 	return {
-		first: (around, told) => open(around.part, (opened) => told(opened)),
+		first: (around, told) => open(around, around.part, (opened) => told(opened)),
 		of_content: (_, told) => told(undefined),
 		small(begins, _, _side, told, { part }) {
 			// The computer would open each text to find out that it's no picture.

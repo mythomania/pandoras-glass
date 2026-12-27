@@ -12,10 +12,11 @@
 --     app_id: the program's id, for the compositor, input methods and the sound server
 --     name: what this program's own directories are called, or nil for none. What is known of the system's fonts is kept there; without, each start
 --       reads them all when it first needs them
---     draws_on, or without it DRAWS_ON in the environment: "card": a graphics card draws windows as soon as it's ready (linux.card); "software": a driver of Vulkan that calculates on the
---       processor does, for trying that without a card; nil: draw.raster always does
+--     DRAWS_ON in the environment: which graphics card draws windows, as choose() of linux.card has it. It overrides graphics.choose()
 --     log(message): told of what goes wrong without stopping anything
 --   sys:
+--     graphics: list() -> the graphics cards (gpu.cards); choose(which, told): which of them draws windows, as in linux.card. At first, none does;
+--       draws(): whether one does now
 --     now_ms(): a monotonic clock, milliseconds
 --     memory: bind.memory
 --     fonts: text.fonts; fonts.face reads any file it is given the path of
@@ -28,10 +29,12 @@
 --       width, height, min_width, min_height } (logical pixels), and touch, bare and floats, as
 --       window.window takes it. What
 --       arrives for one window ends the wait of another's poll
---     replace_file(path, bytes) -> true, or nil and why: all of it or nothing, also after a power cut (linux.files)
+--     replace_file(path, bytes, may_be_lost) -> true, or nil and why: all of it or nothing (files.on_disk). It waits for the disk
+--     saving() -> a files.saving, which saves the program's own files without waiting for the disk
 --     clipboards: linux.clipboards': open(can_start_x11) -> clipboard.system_clipboard's SystemClipboard, or nil if this desktop has none for programs without focus. can_start_x11: XWayland may be started for it
 --     open_store(path) -> a keeper of things.store, or nil and why; makes the file, not its directory. What takes long goes on in
 --       another process, and while the program waits for something (things.keepers)
+--     opts.index_keeping: finding.indexes' keeping, or nil
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
 --       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
 --     open_database(path) -> a tables.sqlite Asking for an SQLite database that can come from anybody, in processes of its own (linux.databases)
@@ -39,6 +42,10 @@
 --     sound: sound.output on the user's sound server, which is only looked for when something
 --       is played: PULSE_SERVER, or the usual place of PulseAudio and PipeWire
 --     open_picture(from, done), read_picture(from, options, done): picture.picture's open and read, for pictures of every kind
+--     model_card: where 3D models are drawn, for model.card_drawer: a process with a graphics card that is only for them
+--     limit_models(most_memory, most_ms): the memory (bytes) and the time that reading a 3D model may take from now on
+--     read_model(from, done) -> { cancel }: the 3D model of a file, read in a locked process (model.reading's read). from: { path } or
+--       { bytes }. done(model, why) is called while the program waits for something. Whoever gets a model closes it
 --     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
@@ -57,14 +64,18 @@
 --       Whether it can be reached shows later: its state, and the problem of each call.
 --     network: linux.network, everything outside of this machine and its programs; without the library "tls" nothing secure
 --     files: files.on_disk's Files
+--     build_page(to) -> a stream to the process that writes the program of the app's web page to that file, or nil and why. It answers as lua/everything/page_start.lua says
 --     own_directory(which) -> the path of a directory that only this program uses, which is there then, or nil and why. which: "state", for what has to
 --       last, "cache", for what can be made again, "data", for what people keep with it, or "settings". own_path(which): the same, and it needn't be there
 --     home: the path of the person's own directory
 --     trash(at) -> files.trash' Trash. at: as disk_folders has it
 --     hear_shade(told) -> stop. told(is_dark): whether the desktop is dark, once that is known and whenever it changes; nothing is told where nobody knows
+--     applications(folder_at) -> application.Applications: the programs of the desktop's menu, each of which can be started (applications.on_linux). folder_at: on_disk's at.
+--       Nothing else here runs a program that isn't shut in, and no command can be given: only what the menu's files name
+--     keys() -> keys.keys' Keys: keys that the desktop lets this program have from anywhere, by its portal. Where there is none, following them is interrupted
 --     hear_stillness(told) -> stop. told(is_still): whether the desktop is set to show fewer animations, after each change; false before the first call
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
---     staying(path) -> files.staying's Staying: which disks stay, as the person says, kept in that file
+--     staying(path, saving) -> files.staying's Staying: which disks stay, as the person says, kept in that file
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
 --     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
@@ -77,11 +88,13 @@
 local addresses = require("linux.addresses")
 local capacities = require("linux.capacities")
 local cards = require("linux.card")
+local gpu_cards = require("gpu.cards")
 local c_harfbuzz = require("c.harfbuzz")
 local c_rows = require("c.rows")
 local compose_files = require("input.compose_files")
 local clipboards = require("linux.clipboards")
 local companions = require("linux.companions")
+local starting = require("companions")
 local connections = require("linux.connections")
 local desktops_of = require("linux.desktops")
 local streams = require("net.streams")
@@ -117,6 +130,7 @@ local only_one = require("linux.only_one")
 local outline = require("text.outline")
 local paint = require("text.paint")
 local passing = require("files.passing")
+local saving = require("files.saving")
 local path = require("path")
 local png = require("draw.png")
 local processes = require("linux.processes")
@@ -132,6 +146,9 @@ local endings = require("linux.ending")
 local trash = require("linux.trash")
 local zones = require("times.zones")
 local desktop_shade = require("ui.desktop_shade")
+local raster = require("draw.raster")
+local portal_keys = require("keys.portal_keys")
+local result_types = require("results")
 local desktop_stillness = require("ui.desktop_stillness")
 local folder = require("folders.folder")
 local places = require("window.places")
@@ -147,7 +164,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 -- How long an input method's bus may take to answer (ms); the window waits.
 local BUS_MS = 250
 
---: Options = { c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), draws_on = Optional(OneOf("card", "software")), log = Function({ String }, {}) }
+--: Options = { index_keeping = Optional(String), c = libc.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, share = descriptors.Share, architecture = String, getenv = Function({ String }, { Optional(String) }), root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: Which = OneOf("state", "cache", "data", "settings")
 --: WindowOptions = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), touch = Optional(Boolean), bare = Optional(Boolean), floats = Optional(Boolean) }
 --: extends(WindowOptions, windows.Options)
@@ -155,6 +172,17 @@ local BUS_MS = 250
 --: extends(connections.Connection, streams.Stream)
 --: extends(listeners.Listener, servers.Listener)
 --: extends(inflate.Decoder, http.Decoder)
+
+-- Apart from what follows, because a function of LuaJIT can use at most 60 locals of those around it.
+local function watched_folders(about, start, now_ms, is_low)
+	--: is(about, watching.Options); is(start, starting.Start); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean))
+	local watch = watching(about)
+	local disk = folders({ start = start, wake = about.socket.wake, now_ms = now_ms, watch = watch.file, is_low = is_low })
+	return { at = disk.at, copy = disk.copy, close = function()
+		disk.close()
+		watch.close()
+	end }
+end
 
 return function(opts)
 	--: is(opts, Options)
@@ -345,21 +373,23 @@ return function(opts)
 
 	-- Its process starts with the first window.
 	local wanted = opts.getenv("DRAWS_ON")
-	local which, card = opts.draws_on, nil
-	if not which and wanted == "card" then which = "card" elseif not which and wanted == "software" then which = "software" end
-	--: is(card, Optional(cards.Card))
+	local card, said = nil, function() end
+	--: is(card, Optional(cards.Card)); is(said, Function({ String }, {}))
 	local function card_of_all()
-		if not which then return nil end
-		local own = card or cards.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log, files = file,
-			getenv = opts.getenv, is_software = which == "software", kept_in = function()
+		local before = card
+		if before then return before end
+		local own = cards.new({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log, files = file,
+			getenv = opts.getenv, told = function(why) said(why) end, kept_in = function()
 				local directory = own_directory("cache")
 				local inside = directory and path.join(directory, "shaders")
 				return inside and file.make_private(inside) and inside or nil
 			end })
 		card = own
+		if wanted then own:choose(wanted) end
 		return own
 	end
-	--: is_function(card_of_all, {}, { Optional(cards.Card) })
+	--: is_function(card_of_all, {}, { cards.Card })
+
 
 	local function start_connection()
 		local connection, err = connect_compositor()
@@ -422,12 +452,17 @@ return function(opts)
 	local media = media_of({ files = on_disk, memory = memory, root = opts.root, socket = { wake = socket.wake, wait = socket.wait }, start = start, now_ms = process.now_ms },
 		opts.architecture, own_data and own_data .. "/libraries")
 
+	local of_models = require("linux.models").new({ card = { c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms,
+		log = log, files = file, getenv = opts.getenv, told = function(why) log("graphics card for models: " .. why) end, kept_in = function() return nil end },
+		share = function(size) return descriptor.shared_memory("model", size) end, which = wanted or "none", preferred = function() return card_of_all():preferred() end, files = on_disk,
+		reading = { start = start, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms } })
+
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
 	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })
-	local index = indexes({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
+	local index = indexes({ keeping = opts.index_keeping, start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
 	local place_of = index_places(on_disk)
 
@@ -447,18 +482,27 @@ return function(opts)
 		open_index = index.open,
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
 		place_of = place_of,
-		staying = function(path)
-			--: is(path, String)
-			return staying.new({ read = function() return (file.read_file(path)) end, replace = function(text)
-				local ok, why = file.replace_file(path, text)
-				return not ok and (why or "it can't be written") or nil
-			end })
-		end,
+		graphics = {
+			list = function() return gpu_cards.list({ list = file.list, read_file = file.read_file }) end,
+			draws = function() return card ~= nil and card:shares(nil, nil) end,
+			choose = function(which, told)
+				--: is(which, String); is(told, Function({ String }, {}))
+				said = told
+				if not wanted then
+					card_of_all():choose(which)
+					of_models.choose(which)
+				end
+			end,
+		},
+		staying = staying.new,
 		sound = output,
 		open_film = media.open_film,
 		problem_with_films = media.problem_with_films,
 		open_picture = media.open_picture,
 		read_picture = media.read_picture,
+		read_model = of_models.read,
+		limit_models = of_models.limit,
+		model_card = of_models.drawing,
 		languages = languages.shipped(opts.root .. "/data/languages", opts.root .. "/native/linux-" .. opts.architecture .. "/languages", ".so.gz"),
 		colorer = function(list)
 			--: is(list, Function({}, { List(languages.Language) }))
@@ -487,6 +531,26 @@ return function(opts)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_shade(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
 		end,
+		applications = function(folder_at)
+			--: is(folder_at, Function({ String }, { folder.Folder }))
+			local tools = { now_ms = process.now_ms, wake = socket.wake } --: is(tools, result_types.Tools)
+			return require("applications.on_linux")({ tools = tools, spawn = require("linux.apart")(opts.c, memory, tools), getenv = opts.getenv, kind = file.kind, read_file = file.read_file, folder_at = folder_at })
+		end,
+		keys = function() return portal_keys({ now_ms = process.now_ms, wake = socket.wake }, open_bus("session").service("org.freedesktop.portal.Desktop"), opts.app_id) end,
+		take_screens = function(told)
+			--: is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
+			local conn, why = start_connection()
+			if not conn then return told(nil, why) end
+			require("wayland.screen_pictures").take({ conn = conn, shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
+		end,
+		pick_color = function(told)
+			--: is(told, Function({ Optional(Number), Optional(String) }, {}))
+			require("screens.picked_color")(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
+		end,
+		open_address = function(address, told)
+			--: is(address, String); is(told, Function({ Optional(String) }, {}))
+			require("screens.opened_address")(open_bus("session").service("org.freedesktop.portal.Desktop"), address, told)
+		end,
 		hear_stillness = function(told)
 			--: is(told, Function({ Boolean }, {}))
 			return desktop_stillness(open_bus("session").service("org.freedesktop.portal.Desktop"), told)
@@ -502,14 +566,14 @@ return function(opts)
 		power = capacity.power,
 		room = capacity.room,
 		most_followed = capacity.most_followed,
+		build_page = function(to)
+			--: is(to, String)
+			return companion.start("everything/page_start.lua", { to })
+		end,
+		saving = function() return saving({ start = companion.start, files = on_disk, memory = memory, wait = socket.wait, log = log }) end,
 		disk_folders = function(is_low)
 			--: is(is_low, Optional(Boolean))
-			local watch = watching({ c = opts.c, memory = memory, socket = socket })
-			local disk = folders({ start = companion.start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
-			return { at = disk.at, copy = disk.copy, close = function()
-				disk.close()
-				watch.close()
-			end }
+			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low)
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
 		random = random,

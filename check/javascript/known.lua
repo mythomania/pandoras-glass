@@ -7,6 +7,7 @@
 --   is_whole(node), size_of(node), is_positive(node), result_count(call), function_at(call), and what the comments say
 local shapes = require("javascript.shapes")
 local tree = require("javascript.tree")
+local add_proof = require("javascript.proof")
 local strip, each = tree.strip, tree.each
 
 local BOOLEAN = { kind = "prim", name = "Boolean" }
@@ -43,7 +44,7 @@ return function(c)
 			end
 		end
 	end)
-	require("javascript.proof")(c)
+	add_proof(c)
 	-- What it can be, as { string, number, true, false, nil, table, function = true }. any: that isn't proven, so it can be anything.
 	function c.kinds_of(node)
 		local kinds = {}
@@ -363,16 +364,6 @@ return function(c)
 		end)
 		return found
 	end
-
-	-- Who calls a function that is written where it's handed over is known from there.
-	each(facts.chunk.body, function(node)
-		for _, given in ipairs((node.type == "Call" or node.type == "MethodCall") and node.args or {}) do
-			local type = strip(given).type == "Function" and facts.function_type(strip(given))
-			for index in ipairs(type and strip(given).params or {}) do
-				type.params[index].is_handed_over = true
-			end
-		end
-	end)
 
 	-- What a function further in assigns, and where lists are handed on or used in such a function: { [Id] = Name[] }.
 	local functions, loops, handed_on, plain_use = {}, {}, {}, {}

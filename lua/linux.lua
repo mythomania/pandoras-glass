@@ -45,7 +45,7 @@ return function(opts)
 	end
 	if opts.only_c then return { c = given.c, memory = given.memory, architecture = arch, libraries = own } end
 	if opts.companion_of then
-		local inside = require("linux.companions").inside(given.c, given.memory, tonumber(opts.companion_of))
+		local inside = require("linux.companions").inside(given.c, given.memory, tonumber(opts.companion_of), arch, opts.root)
 		if inside then inside.libraries = own end
 		return inside
 	end

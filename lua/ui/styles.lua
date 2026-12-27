@@ -48,9 +48,16 @@ M.BASE = [[
 		text-align: inherit;
 	}
 	h1, p, pre, td, a, span, button, summary { overflow-wrap: break-word; white-space: pre-wrap; }
-	pre, textarea[data-letters="fixed"] { font-family: ui-monospace, monospace; font-size: 1em; tab-size: 4; }
+	/* The variables are the fonts of the settings, if the page has any. */
+	pre, textarea[data-letters="fixed"] {
+		--font-size: var(--code-size, 1);
+		font: var(--code-weight, 400) calc(1em * var(--code-ratio, 1)) var(--code-font, ui-monospace, monospace);
+		font-feature-settings: var(--code-features, normal);
+		font-variation-settings: var(--code-axes, normal);
+		tab-size: 4;
+	}
 	/* An outline isn't possible here, so there are only lines above and below. */
-	::selection { background: var(--selected, color-mix(in srgb, currentcolor 25%, transparent)); text-decoration: underline overline 1px var(--selected-line, transparent); }
+	::selection { background: var(--chosen-text, color-mix(in srgb, currentcolor 25%, transparent)); text-decoration: underline overline 1px var(--chosen-text-line, transparent); }
 
 	/* Who has the keys is always seen (WCAG 2.4.7). A look can show it in another way. */
 	:focus-visible, input:not([type="checkbox"], [type="radio"]):focus, textarea:focus, [role^="menuitem"]:focus {
@@ -74,9 +81,11 @@ M.BASE = [[
 	}
 	textarea { display: block; height: 10em; overflow: auto; resize: none; }
 	iframe { display: block; width: 100%; height: 10em; max-height: 20em; border: 0; }
-	:is(body, article):has(> :is(main, section) > :is(textarea, figure, iframe)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
+	:is(body, article):has(> :is(main, section) > :is(textarea, figure, iframe, canvas)) { display: grid; grid-template: auto 1fr / 100%; height: 100dvh; }
 	:is(main, section) > :is(textarea, figure) { height: auto; }
 	:is(main, section) > iframe { height: 100%; max-height: none; }
+	/* It's as large as its place, whatever it has in it. All that fingers do there is up to the script. */
+	canvas { display: block; width: 100%; height: 100%; min-height: 0; contain: size; touch-action: none; }
 	body:has(> header + main + aside) { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 22rem; }
 	body:has(> aside) > header { grid-column: 1 / -1; }
 	aside { overflow: auto; align-content: start; }
@@ -108,6 +117,7 @@ M.BASE = [[
 		}
 		> span > * { grid-area: 1 / 1; place-self: start left; }
 		> span > img { width: 100%; height: 100%; object-fit: fill; }
+		> span > svg { width: 100%; height: 100%; overflow: hidden; pointer-events: none; white-space: pre; text-shadow: none; }
 		/* Its tiles, the coarser ones below. The last of a row or column can go beyond its edge. */
 		> span > picture { display: grid; width: 100%; height: 100%; overflow: clip; }
 		> span > picture > img { grid-area: 1 / 1; place-self: start left; max-width: none; }
@@ -777,7 +787,7 @@ local function said(on, w, name, kind, first)
 			if SCROLLS[kind] then out[#out + 1] = "align-content: start" end
 		end
 	end
-	if w.size then out[#out + 1] = "font-size: " .. rem(w.size) end
+	if w.size then out[#out + 1] = "font-size: calc(var(--font-size, 1) * " .. rem(w.size) .. ")" end
 	if w.weight then out[#out + 1] = ("font-weight: %d"):format(w.weight) end
 	if w.color then out[#out + 1] = "color: " .. color(on, w.color) end
 	local halo = w.halo
@@ -786,8 +796,8 @@ local function said(on, w, name, kind, first)
 		-- One of them is too faint.
 		out[#out + 1] = "text-shadow: " .. (halo.wide > 0 and times(one .. ", ", 3) .. one or "none")
 	end
-	if w.selected then out[#out + 1] = "--selected: " .. color(on, w.selected) end
-	if w.selected_line then out[#out + 1] = "--selected-line: " .. color(on, w.selected_line) end
+	if w.selected then out[#out + 1] = "--chosen-text: " .. color(on, w.selected) end
+	if w.selected_line then out[#out + 1] = "--chosen-text-line: " .. color(on, w.selected_line) end
 	if w.align then
 		-- CSS's own start and end go by the language of each text. The direction counts no more than the rule itself, as
 		-- another rule may say something else later.

@@ -17,12 +17,15 @@
 --   field:show_caret(): scrolls it into view, with some of what is around it, although the field doesn't have the focus; as soon as the field is shown
 --   field:replace_with(text): sets a new text by replacing only the differences, so that the caret keeps its place in the rest
 --     field:become(version): the same with a Version, such as of a long text that was read in parts
---   field:can_step(is_forth), field:step(is_forth): undo and redo
+--   field:can_step(is_forth), field:step(is_forth) -> whether that could be done: undo and redo
 --   field:version() -> a snapshot of the text for comparisons (Version); fields.version(text) -> the same for another text. field:is_at(version): whether the text is equal to it. fields.text_of(version), fields.text_within(version, most): nil if it has more bytes; fields.is_same(a, b), fields.sharing(a, b): of versions, as in text.pieces. field:go_to_change(): moves the caret to the first difference
 --   field:share(version): keeps its text, but no more of it than what differs from this one. Two versions made from strings share nothing
 --     field:know(version): this one is in memory anyway, so what undoing brings back shares it
+--   field.begins: a Top as from field:top(), of which line is to be the first visible one when it's shown for the first time. field:top() -> that of now, or nil if it isn't known
 --   field:show_place(place): selects it and requests the focus. If the text there is another one by now, the nearest place with it, or else only the caret goes there
 --   field.finds: set by what shows it, if it can be searched there: called with "find", "replace" or "line" to open the search bar for it
+--   field:outlines_by(read): sets how what its text defines is found (Outline). field.outline: that, or nil
+--   field:spots(marks, most) -> for each mark, its line (from 1) and its Place, without whitespace at the end and with at most this many bytes
 --   field:recolored(): what is around its letters is drawn again, without scrolling to the caret
 --   field:text(); field:has_lines(): whether it can have several lines
 local changes = require("things.changes")
@@ -36,6 +39,7 @@ local field_help = require("ui.field_help")
 local foldings = require("text.folding")
 local layouts = require("text.layout")
 local line_edits = require("text.line_edits")
+local long = require("text.long")
 local pieces = require("text.pieces")
 
 local M = {}
@@ -48,7 +52,7 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 --: local Version = pieces.Pieces
 
 -- The saved state, as in text.edit.
---: Saved = { text = String, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
+--: Saved = { content = pieces.Pieces, anchor = Number, caret = Number, affinity = String, done = List(edits.Edit), undone = List(edits.Edit) }
 -- changed(text): called after each change, but not for the initial text. text() -> the text, which is slow for long ones.
 --: Options = { text = Optional(String), content = Optional(Version), password = Optional(Boolean), multiline = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), changed = Optional(Function({ Function({}, { String }) }, {})) }
 
@@ -59,7 +63,10 @@ local EXACT = { ignores_space = false } --: is(EXACT, difference.How)
 --: Worn = { style = layouts.Wanted, editor = editors.Editor }
 -- text: what was between these bytes when somebody saw it.
 --: Place = { from_byte = Number, to_byte = Number, text = String }
+--: Spot = { place = Place, line = Number }
 
+-- As writing.outlines' read for the text as it is now. A field where it's nil has no list of what it defines.
+--: Outline = Function({ Function({ List(colorers.Mark) }, {}) }, { Optional(Function({}, {})) })
 local Field = {}
 Field.__index = Field
 
@@ -69,7 +76,7 @@ function M.new(o, saved)
 	local before = nil
 	--: is(before, Optional(edits.Saved))
 	if saved then
-		before = { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
+		before = { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone }
 	end
 	local on = edits.new({ text = o.text, content = o.content, password = o.password, multiline = o.multiline, can_change = o.can_change, now_ms = o.now_ms, saved = before })
 	local coloring = nil
@@ -80,23 +87,34 @@ function M.new(o, saved)
 	--: is(comparison, Optional(comparisons.Comparison))
 	local folding = nil
 	--: is(folding, Optional(foldings.Folding))
-	local worn, finds = nil, nil --: is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
+	local worn, finds, begins = nil, nil, nil --: is(begins, Optional(long.Top)); is(worn, Optional(Worn)); is(finds, Optional(Function({ String }, {})))
 	local unfollow = nil
 	--: is(unfollow, Optional(Function({}, {})))
 	local help = nil
 	--: is(help, Optional(field_help.Help))
-	return setmetatable({ on = on, help = help, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
-		asks = false, sought = false, worn = worn, finds = finds }, Field)
+	local outline = nil
+	--: is(outline, Optional(Outline))
+	return setmetatable({ on = on, outline = outline, help = help, comparison = comparison, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+		asks = false, sought = false, worn = worn, finds = finds, begins = begins }, Field)
 end
 
 -- nil for a password, which must never be exposed.
 function Field:out()
 	local saved = self.on:out()
-	return saved and { text = saved.text, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
+	return saved and { content = saved.content, anchor = saved.anchor, caret = saved.caret, affinity = saved.affinity, done = saved.done, undone = saved.undone } or nil
 end
 --: is_function(Field.out, { Field }, { Optional(Saved) })
 
+function Field:top()
+	local parts = self.worn and self.worn.editor.parts
+	if parts then return parts:top() end
+	return self.begins
+end
+--: is_function(Field.top, { Field }, { Optional(long.Top) })
+
 function Field:text() return self.on:text() end
+-- In bytes.
+function Field:size() return self.on.content.bytes end
 function Field:has_lines() return self.on.multiline end
 
 local function is_middle(text, at)
@@ -137,6 +155,19 @@ local function by_lines(from, old, new)
 end
 --: is_function(by_lines, { Number, String, String }, { Optional(List(edits.Part)) })
 
+-- What is selected, for the clipboard; cut: it's removed from the text if it can be changed.
+function Field:lift(cut)
+	--: is(cut, Boolean)
+	local on = self.on
+	local text = on:selected_text()
+	if text and cut and on.can_change then
+		on:put({ "" }, "delete")
+		self:touched()
+	end
+	return text
+end
+--: is_function(Field.lift, { Field, Boolean }, { Optional(String) })
+
 function Field:replace_with(text)
 	--: is(text, String)
 	self:become(pieces.of(text))
@@ -173,9 +204,12 @@ end
 
 function Field:step(is_forth)
 	--: is(is_forth, Boolean)
+	local before = is_forth and #self.on.undone or #self.on.done
 	if is_forth then self.on:redo() else self.on:undo() end
 	self:touched()
+	return (is_forth and #self.on.undone or #self.on.done) < before
 end
+--: is_function(Field.step, { Field, Boolean }, { Boolean })
 
 function Field:adopt(o)
 	--: is(o, Options)
@@ -221,6 +255,11 @@ function M.text_within(version, most)
 end
 --: is_function(M.text_within, { Version, Number }, { Optional(String) })
 M.text_of, M.is_same, M.sharing = pieces.whole, pieces.is_equal, pieces.sharing
+function Field:outlines_by(read)
+	--: is(read, Outline)
+	self.outline = read
+end
+
 function Field:version() return self.on.content end
 --: is_function(Field.version, { Field }, { Version })
 function Field:is_at(version)
@@ -248,6 +287,18 @@ function Field:go_to_change()
 	self.on:select(first.from_after, first.from_after)
 	self:touched()
 end
+
+function Field:spots(marks, most)
+	--: is(marks, List(colorers.Mark)); is(most, Number)
+	local content, out = self.on.content, {} --: is(out, List(Spot))
+	for i, one in ipairs(marks) do
+		local text = pieces.between(content, one.from_byte, math.min(one.to_byte, one.from_byte + most)):gsub("%s+$", "")
+		local place = { from_byte = one.from_byte, to_byte = one.from_byte + #text, text = text } --: is(place, Place)
+		out[i] = { place = place, line = (pieces.before(content, one.from_byte, pieces.lines)[1] or 0) + 1 }
+	end
+	return out
+end
+--: is_function(Field.spots, { Field, List(colorers.Mark), Number }, { List(Spot) })
 
 function Field:show_place(place)
 	--: is(place, Place)

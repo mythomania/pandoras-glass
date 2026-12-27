@@ -1,0 +1,392 @@
+-- Shows a 3D model as pictures of it for where it's looked at from (model.camera). Dragging turns it, and the view can be moved and zoomed.
+--
+--   ways.new({ now_ms, opener }) -> a Way
+--   Opener: everything.opening_models for windows, page/everything/opening_models.js for web pages
+--     open(around, told): told(opened); told(nil, why) if the model can't be read, told(nil) if there's no way to it
+--     small(side, told, of): as Way's
+--   Opened: cameras: those of the file that one can stand at, with the matrix and the field of view. lacks: what isn't shown of it
+--     show(done): done(shown), or done(nil, why); once. close()
+--     surface(is, wants) -> a document (ui.shown) that shows the last frame. is(): what it is and does. wants(w, h): called when it gets this size, in device pixels
+--   Shown: least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not). changed(hear): hear() when the same call would give another frame
+--
+-- A frame is asked for when the view or the size changes, never while one is on its way, so the window doesn't wait
+-- for the drawer: until the new frame is there, the last one is shown at the new size.
+local cameras = require("model.camera")
+local changes = require("things.changes")
+local choosers = require("ui.chooser")
+local controls = require("ui.control")
+local invoking = require("actions.invoking")
+local json = require("web.json")
+local shown = require("ui.shown")
+local texts = require("unicode.texts")
+local timing = require("ui.timer")
+local values = require("web.values")
+local way = require("everything.way")
+
+local M = {}
+
+--: local Json = json.Json
+--: Lack = { text = String, is_minor = Boolean }
+--: Shown = { least = List(Number), most = List(Number), lacks = List(Lack), draw = Function({ cameras.Projection, Number, Number, Function({ Boolean, Optional(String) }, {}) }, {}), changed = Function({ Function({}, {}) }, {}) }
+--: Opened = { cameras = List(cameras.Standing), lacks = List(Lack), show = Function({ Function({ Optional(Shown), Optional(String) }, {}) }, {}),
+--:     surface = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}) }, { shown.Shown }), close = Function({}, {}) }
+--: Opener = { open = Function({ way.Around, Function({ Optional(Opened), Optional(String) }, {}) }, {}), small = Function({ Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) }
+--: Options = { now_ms = Function({}, { Number }), opener = Opener }
+
+local floor, max, min, pi = math.floor, math.max, math.min, math.pi
+
+-- Logical pixels: the window at opening, if there's room.
+local WIDE, HIGH = 800, 600
+-- A drag across the whole height turns by this much (radians), and a key by this.
+local TURN, STEP = pi, pi / 12
+-- A frame that took longer than this (ms) is drawn with fewer pixels while the view moves: half as many across, or a
+-- quarter if it took four times as long.
+local SLOW_MS = 40
+-- After this time without a move (ms), the view is drawn at full size again.
+local RESTS_MS = 150
+
+local function is_model(name)
+	--: is(name, String)
+	local folded = texts.fold(name)
+	return folded:find("%.glb$") ~= nil or folded:find("%.gltf$") ~= nil
+end
+--: is_function(is_model, { String }, { Boolean })
+
+local function view_json(view)
+	--: is(view, cameras.View)
+	return { is = "object", fields = { x = view.target[1] or 0, y = view.target[2] or 0, z = view.target[3] or 0, yaw = view.yaw, pitch = view.pitch, distance = view.distance,
+		field = view.field, half = view.half or 0 } }
+end
+--: is_function(view_json, { cameras.View }, { Json })
+
+-- How near and how far a view can be, in diagonals of the box around the scene. Zooming in stops at the nearest.
+local NEAREST, FARTHEST = 1e-6, 1e6
+-- Zooming out stops where the picture is this many diagonals high, so that the scene is still a point of a few pixels.
+local WIDEST = 200
+
+-- What look.json says of the light ("model"), as a Projection has it. The usual one comes from behind the left
+-- shoulder of someone who looks at the front of the scene, 48 degrees above the ground.
+local LIGHT_SIDE, LIGHT_HEIGHT, LIGHT, ABOVE, BELOW = -33.7, 48, 0.8, 0.35, 0.15
+local function light_of(set)
+	--: is(set, Map(String, Number))
+	local side, height = (set.light_side or LIGHT_SIDE) * pi / 180, (set.light_height or LIGHT_HEIGHT) * pi / 180
+	local around = set.around or 1
+	return { math.sin(side) * math.cos(height), math.sin(height), math.cos(side) * math.cos(height), LIGHT * (set.light or 1), ABOVE * around, BELOW * around }
+end
+--: is_function(light_of, { Map(String, Number) }, { List(Number) })
+
+-- How a model opens with these settings, for whoever draws a preview of it.
+function M.opens(set)
+	--: is(set, Map(String, Number))
+	local angle = set.field
+	return { light = light_of(set), field = angle and angle * pi / 180, file_camera = set.file_camera ~= 0, smooth = set.smooth }
+end
+--: is_function(M.opens, { Map(String, Number) }, { cameras.How })
+
+-- The view that was stored, if it is one for a box with this diagonal.
+local function view_of(saved, size)
+	--: is(saved, Optional(Json)); is(size, Number)
+	local stored = attempt(function()
+		local f = values.fields(saved)
+		local target = { values.number(f.x), values.number(f.y), values.number(f.z) }
+		local yaw, pitch, distance, field = values.number(f.yaw), values.number(f.pitch), values.number(f.distance), values.number(f.field)
+		-- NaN isn't as large as itself.
+		for _, one in ipairs({ target[1] or 0, target[2] or 0, target[3] or 0, yaw }) do if one ~= one or math.abs(one) == math.huge then return nil end end
+		if not (distance > size * NEAREST and distance < size * FARTHEST and field > 0.01 and field < pi - 0.01 and math.abs(pitch) < pi / 2) then return nil end
+		-- A view stored before there were orthographic ones has none.
+		local half = f.half and values.number(f.half) or 0
+		if not (half >= 0 and half < size * FARTHEST) or half > 0 and not (half > size * NEAREST) then return nil end
+		local view = { target = target, yaw = yaw, pitch = pitch, distance = distance, field = field, pose = nil, half = half > 0 and half or nil }
+		--: is(view, cameras.View)
+		return view
+	end)
+	return stored
+end
+--: is_function(view_of, { Optional(Json), Number }, { Optional(cameras.View) })
+
+function M.new(o)
+	--: is(o, Options)
+	local function open(around, told)
+		--: is(around, way.Around)
+		--: is(told, Function({ Optional(way.View) }, {}))
+		if not is_model(around.thing.name) then return told(nil) end
+		o.opener.open(around, function(opened, why)
+			if not opened then
+				if why then around.refuse(why) end
+				return told(nil)
+			end
+			local noted, timers = changes.new(), around.kept:timers()
+			local showing, trouble, is_closed = nil, nil, false
+			--: is(showing, Optional(Shown)); is(trouble, Optional(String))
+			-- standing: which of the file's cameras the view is from, 0 for none.
+			local view, opening, standing = nil, nil, 0
+			--: is(view, Optional(cameras.View)); is(opening, Optional(cameras.View))
+			-- wanted: the size in device pixels that the element has. took_ms: the last frame at full size.
+			local wanted_w, wanted_h, is_drawing, is_stale, is_moving, took_ms = 0, 0, false, false, false, 0
+
+			-- The light of the last picture that was asked for.
+			local lit, smoothed = {}, 2 --: is(lit, List(Number))
+			local function request()
+				local now, seen = showing, view
+				if not now or not seen or is_closed or wanted_w < 1 or wanted_h < 1 then return end
+				if is_drawing then
+					is_stale = true
+					return
+				end
+				local by = 1
+				if is_moving and took_ms > SLOW_MS then by = took_ms > 4 * SLOW_MS and 4 or 2 end
+				local w, h = max(1, floor(wanted_w / by)), max(1, floor(wanted_h / by))
+				is_drawing, is_stale = true, false
+				local began = o.now_ms()
+				local projection = cameras.project(seen, w, h, now.least, now.most)
+				local set = around.seen("model", around.thing).model
+				lit, smoothed = light_of(set), set.smooth or 2
+				-- What is drawn smaller to keep up isn't drawn larger for its edges.
+				projection.light, projection.smooth = lit, by == 1 and smoothed or 1
+				now.draw(projection, w, h, function(is_new, stops)
+					is_drawing = false
+					if is_closed then return end
+					if is_new then
+						if by == 1 then took_ms = o.now_ms() - began end
+						if trouble then
+							trouble = nil
+							noted:wrote("says")
+						end
+					elseif stops ~= trouble then
+						trouble = stops and "Can't show this model: " .. stops .. "."
+						noted:wrote("says")
+					end
+					if is_stale or is_new and by ~= 1 and not is_moving then request() end
+				end)
+			end
+
+			local function look(new)
+				--: is(new, cameras.View)
+				view = new
+				request()
+				around.keep()
+			end
+			local rests = nil --: is(rests, Optional(timing.Timer))
+			local function moved()
+				local waiting = rests
+				if waiting then timers:stop(waiting) end
+				is_moving = true
+				rests = timers:after(RESTS_MS, function()
+					rests, is_moving = nil, false
+					request()
+				end)
+			end
+
+			-- held: what the drag that is going on does, and where the pointer was last.
+			local held, held_x, held_y, asks = nil, 0, 0, true
+			--: is(held, Optional(String))
+			local function point(p)
+				--: is(p, controls.Pointing)
+				local seen = view
+				if p.is == "press" and seen then
+					if p.button == "right" then return false end
+					local does = around.drag_of("content:" .. (p.button == "middle" and "middle+" or p.shift and "shift+" or p.ctrl and "ctrl+" or "") .. "drag")
+					if does ~= "turn view" and does ~= "pan view" then return false end
+					held, held_x, held_y = does, p.x, p.y
+					return true
+				elseif p.is == "move" and held and seen then
+					local dx, dy = (p.x - held_x) / max(1, p.h), (p.y - held_y) / max(1, p.h)
+					held_x, held_y = p.x, p.y
+					if dx ~= 0 or dy ~= 0 then
+						moved()
+						if held == "turn view" and standing ~= 0 then
+							standing = 0
+							noted:wrote("camera")
+						end
+						look(held == "turn view" and cameras.turn(seen, -dx * TURN, dy * TURN) or cameras.move(seen, -dx, dy))
+					end
+					return true
+				elseif p.is == "release" and held then
+					held = nil
+					return true
+				end
+				return false
+			end
+			--: is_function(point, { controls.Pointing }, { Boolean })
+			local size_w, size_h = 1, 1
+			local function zoom_at(by, x, y)
+				--: is(by, Number); is(x, Number); is(y, Number)
+				local seen, now = view, showing
+				if not seen or not now then return end
+				local new = cameras.zoom(seen, by, (2 * x - size_w) / size_h, (2 * y - size_h) / size_h)
+				local away, size = new.half or new.distance, cameras.measure(now.least, now.most)
+				local shown = 2 * (new.half or new.distance * math.tan(new.field / 2))
+				if not (away > size * NEAREST) or by < 1 and not (shown < size * WIDEST) then return end
+				moved()
+				look(new)
+			end
+			--: is_function(zoom_at, { Number, Number, Number }, {})
+			local is = { role = "img", name = around.thing.name, focusable = true, asks = true, point = function(p)
+				size_w, size_h = p.w, p.h
+				return point(p)
+			end, zoom = function(dy, x, y) zoom_at(1.01 ^ -max(-20, min(20, dy)), x, y) end, focused = function() asks = false end }
+			--: is(is, controls.Is)
+			local document = opened.surface(function()
+				is.asks = asks
+				return is
+			end, function(w, h)
+				wanted_w, wanted_h = w, h
+				request()
+			end)
+
+			local function stand(index)
+				--: is(index, Number)
+				local now, camera = showing, opened.cameras[index]
+				if not now or not camera then return end
+				standing = index
+				noted:wrote("camera")
+				look(cameras.stand(camera.pose, camera.field, now.least, now.most, camera.half > 0 and camera.half or nil))
+			end
+			--: is_function(stand, { Number }, {})
+			local function reset()
+				local first = opening
+				if not first then return end
+				standing = 0
+				noted:wrote("camera")
+				look(first)
+			end
+			local function turn(by_yaw, by_pitch)
+				--: is(by_yaw, Number); is(by_pitch, Number)
+				local seen = view
+				if not seen then return end
+				if standing ~= 0 then
+					standing = 0
+					noted:wrote("camera")
+				end
+				look(cameras.turn(seen, by_yaw, by_pitch))
+			end
+			--: is_function(turn, { Number, Number }, {})
+
+			local chooser = { id = "camera", label = around.label("camera") or "Camera", says = function()
+				noted:read("camera")
+				local camera = opened.cameras[standing]
+				return camera and camera.name or nil
+			end, is_kept = function() return false end, clear = nil, field = nil, groups = function()
+				noted:read("camera")
+				local choices = { { id = "0", label = "Free", is_on = standing == 0 } }
+				--: is(choices, List(choosers.Choice))
+				for index, camera in ipairs(opened.cameras) do choices[#choices + 1] = { id = ("%d"):format(index), label = camera.name, is_on = standing == index } end
+				return { { label = "", is = "one", choices = choices } }
+			end, pick = function(id)
+				if id == "0" then return reset() end
+				for index in ipairs(opened.cameras) do if id == ("%d"):format(index) then return stand(index) end end
+			end }
+			--: is(chooser, choosers.Chooser)
+			local has_cameras = #opened.cameras > 0
+
+			local function behind() return around.seen("model", around.thing).behind end
+			--: is_function(behind, {}, { String })
+			local function action(id, run)
+				--: is(id, String); is(run, Function({}, {}))
+				return { id = id, needs = {}, run = function(_, context)
+					run()
+					context.finish()
+				end }
+			end
+			--: is_function(action, { String, Function({}, {}) }, { invoking.Action })
+
+			opened.show(function(now, stops)
+				if is_closed then return end
+				if not now then
+					trouble = "Can't show this model: " .. (stops or "it can't be drawn") .. "."
+					return noted:wrote("says")
+				end
+				showing = now
+				local set = around.seen("model", around.thing).model
+				local angle = set.field
+				local first, camera = cameras.frame(now.least, now.most, angle and angle * pi / 180), opened.cameras[1]
+				local stored = view_of(around.saved, cameras.measure(now.least, now.most))
+				opening, view = first, stored or first
+				if camera and not stored and set.file_camera ~= 0 then
+					standing, view = 1, cameras.stand(camera.pose, camera.field, now.least, now.most, camera.half > 0 and camera.half or nil)
+				end
+				now.changed(function()
+					noted:wrote("says")
+					request()
+				end)
+				noted:wrote("says")
+				request()
+			end)
+
+			told({ page = function()
+				local name = around.thing.name
+				-- look.json may have changed the light.
+				local set = around.seen("model", around.thing).model
+				local light, is_other = light_of(set), (set.smooth or 2) ~= smoothed
+				for i = 1, 6 do is_other = is_other or light[i] ~= lit[i] end
+				if is_other and #lit > 0 then request() end
+				return { title = name, look = around.seen("model", around.thing).picture(behind()), top = {}, main = { kind = "document", key = "model", document = "model", label = name } }
+			end, documents = function() return document end, size = function(w, h)
+				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)
+			end, zoom = function(by)
+				if by then zoom_at(by, size_w / 2, size_h / 2) else reset() end
+			end, behind = behind, says = function()
+				noted:read("says")
+				if trouble then return trouble end
+				local now = showing
+				for _, lack in ipairs(now and now.lacks or opened.lacks) do
+					if not lack.is_minor then return lack.text end
+				end
+				return nil
+			end, out = function()
+				local seen = view
+				return seen and view_json(seen) or around.saved or { is = "null" }
+			end, choosers = function() return has_cameras and { chooser } or {} end, actions = function()
+				if not view then return {} end
+				local all = { action("reset_view", reset), action("turn_left", function() turn(-STEP, 0) end), action("turn_right", function() turn(STEP, 0) end),
+					action("turn_up", function() turn(0, STEP) end), action("turn_down", function() turn(0, -STEP) end) }
+				local set_model = around.set_model
+				if not set_model then return all end
+				-- Each changes what look.json says of this model, from what counts for it now.
+				local function step(id, name, usual, by, least, most, turns)
+					--: is(id, String); is(name, String); is(usual, Number); is(by, Number); is(least, Number); is(most, Number); is(turns, Boolean)
+					all[#all + 1] = action(id, function()
+						local new = (around.seen("model", around.thing).model[name] or usual) + by
+						if turns then new = (new - least) % (most - least) + least else new = max(least, min(most, new)) end
+						-- The file says 19.377, not 19.377467707849391.
+						new = floor(new * 1000 + 0.5) / 1000
+						set_model(name, new)
+						local seen = view
+						if name == "field" and seen and not seen.pose and not seen.half then
+							look(cameras.zoom({ target = seen.target, yaw = seen.yaw, pitch = seen.pitch, distance = seen.distance, field = new * pi / 180, pose = nil, half = nil }, 1, 0, 0))
+						end
+					end)
+				end
+				--: is_function(step, { String, String, Number, Number, Number, Number, Boolean }, {})
+				step("model_light_stronger", "light", 1, 0.25, 0, 10, false)
+				step("model_light_weaker", "light", 1, -0.25, 0, 10, false)
+				step("model_around_stronger", "around", 1, 0.25, 0, 10, false)
+				step("model_around_weaker", "around", 1, -0.25, 0, 10, false)
+				step("model_light_left", "light_side", LIGHT_SIDE, -15, -180, 180, true)
+				step("model_light_right", "light_side", LIGHT_SIDE, 15, -180, 180, true)
+				step("model_light_higher", "light_height", LIGHT_HEIGHT, 15, -90, 90, false)
+				step("model_light_lower", "light_height", LIGHT_HEIGHT, -15, -90, 90, false)
+				step("model_wider", "field", cameras.FIELD * 180 / pi, 5, 1, 170, false)
+				step("model_narrower", "field", cameras.FIELD * 180 / pi, -5, 1, 170, false)
+				step("model_smoother", "smooth", 2, 1, 1, 3, false)
+				step("model_rougher", "smooth", 2, -1, 1, 3, false)
+				all[#all + 1] = action("model_file_camera", function() set_model("file_camera", around.seen("model", around.thing).model.file_camera == 0 and 1 or 0) end)
+				return all
+			end, looked = function() end, close = function(done)
+				is_closed = true
+				opened.close()
+				done()
+			end })
+		end)
+	end
+	local function small(_, _, side, told, of)
+		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {})); is(of, way.SmallOf)
+		if not is_model(of.name) then return told(nil) end
+		o.opener.small(side, told, of)
+	end
+	local own = { id = "model", shows = "files.file.File", open = open, small = small } --: is(own, way.Way)
+	return own
+end
+--: is_function(M.new, { Options }, { way.Way })
+
+return M

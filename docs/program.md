@@ -43,7 +43,21 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Rename, Move to trash | F2, Delete | |
+| Delete permanently | Shift+Delete | Always asks first. A held key asks once, and Cancel has the focus. Not in the marking menu or the buttons; last in the search. |
 | Magnifier | | a lens over the program's windows (`lua/lens/`). On desktops that don't report window positions, it stays within one window |
+
+### Picking colors
+
+`lua/everything/eyedropper.lua` is used by "Pick a color from the screen" (which copies it), the color menus of the drawing tools and the colors in the appearance settings.
+
+- **Our own windows give their own color,** with its alpha, before anything is mixed. It's read by drawing the window's display list again around the point, from front to back, until something isn't fully transparent. The magnified view shows the screen instead, as that is what one aims at.
+- **Below them, only the mixed color is known,** and the view says so. It comes from a picture of each screen (`lua/wayland/screen_pictures.lua`, `zwlr_screencopy_manager_v1`: Hyprland, sway and others with wlroots' protocols), which stands still while picking.
+- **Without window positions or a pinned surface,** as on GNOME, the view stays within our windows. A click on something fully transparent there lets the desktop pick (`org.freedesktop.portal.Screenshot`, `PickColor`: GNOME, KDE, Hyprland). Where that is missing as well, a notice says that the screen can't be read. Not built: `ext-image-copy-capture` (COSMIC) and Windows.
+- **`color_notation`** in `look.json` is how a color is written: `hex` (with alpha, the default), `hex_opaque`, `rgb` or `hsl`.
+
+### Links
+
+A link opens what it leads to, with that path, so a file has one window and saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
 
 ## Appearance
 
@@ -59,6 +73,7 @@ The look is data (`everything/look.lua`): `shipped.look`, overridden by the user
 
 The header of `look.lua` lists all fields. Without `as`, the theme follows the desktop (org.freedesktop.portal.Settings). Actions such as "Make window more transparent", "Use dark theme" and "Appearance settings…" change it too, with undo.
 
+- **Fonts** can be chosen for text and for code, with an own fallback order: see [fonts.md](fonts.md).
 - **The file is created with the first change** and written after a pause. Only changed values are edited, so the rest of the file is preserved. Invalid values are reported and ignored; if the file isn't valid JSON, the previous look stays. If it's a read-only symlink, as Home Manager creates, the program says so.
 - **Opacity applies to the background,** never to letters and pictures, and can be 0. The user's value is never corrected. It can differ for windows, search and menus.
 - **Letters get an outline** in the opposite color if the contrast could be too low over black or white (`contrast`, calculated as in WCAG 2, in `everything/seen.lua`). `outline` sets its strength; 0 turns it off.
@@ -76,12 +91,50 @@ If another program has changed the file, it isn't overwritten: the window offers
 - `open.json` has the open windows, with selection, scroll position, size, position and undo steps; what was open before; how often actions were used; and the user's own `keys` and `pointer` bindings, by action, which replace the defaults (an empty list removes them): `"pointer": { "forward": ["timeline:wheel:down"] }`. It contains no passwords. It's written one second after a change, and immediately after an action. If it can't be read, it's left alone and `open.new.json` is used.
 - Typed text has one file per text (`journal.lua`, `written.lua`): the original content, then one line per step. A long content comes as it is, after a line that says how many bytes it has, and so does a long text that a step removed or put in: the program reads it from there when it's undone, instead of keeping it in memory. Each new start of the file copies them over before the old file is deleted. A step is written when the next one begins or after a one-second pause. If the program is killed, the last word can be missing; after a power failure, also what the disk hadn't stored yet, because the program doesn't wait for the disk.
 
+**Updating while it runs.** `bin/everything` runs from a copy of its files in `$XDG_CACHE_HOME/everything/program`, so that modules, libraries and helpers loaded later are of the same version. The copy is named by the names, sizes and times of the files; it's made when there is none (about 95 MB, shared with the original on Btrfs and XFS), and the ones that nothing runs from are deleted then. When a window gets the focus, at most once a minute, the program looks whether the original has changed (`everything/versions.lua`). Then "Restart to update" is the first button of each window and is in the search: it quits and starts the new version, with all windows as they were. A program in the Nix store runs from there, as it never changes. On Windows there's no copy yet.
+
 **Moving and copying** uses the clipboard or dragging (`everything/handed.lua`). Within the program, things are passed as themselves; to other programs, as files. "Cut" and "Paste" move, "Copy" and "Paste" copy, dragging moves. Content pasted without a target folder is saved in `$XDG_DATA_HOME/everything/things` and opened in a window. Files from other programs are always copied.
 
 - Nothing is overwritten. If a name is taken, a number is added. The system call guarantees this, even if another program creates the file at the same moment.
 - Read-only files aren't replaced.
 - Deleted files go to the system's trash (`files/trash.lua`).
+- "Delete permanently" (`deleting.lua`) counts what goes before it can be confirmed, and also removes unsaved changes, undo steps and index entries of it. Links are deleted themselves, except in a window that was opened through one: there the original is deleted, and the question says so. Folders that contain another file system are refused.
 - **Copied content stays available after its window closes,** because the window's Wayland connection stays open until something else is copied. It's lost when the program ends. clipboard.md is the design for keeping it.
+
+**Dropping from other programs** (`loose/taking.lua`, `everything/pasting.lua`). Of several types, the file's own bytes come before converted ones, and a picture before its address. The page and the address are kept as properties (`xdg.origin.url`, `everything/origins.lua`).
+- Dropped on a folder it's saved there, on a folder's item in that folder. On a window that has no use for it, it opens as its own window.
+- Firefox 160 only gives pictures that it encoded again (PNG or JPEG, so a GIF is a still), whatever types it offers. "Download original" (`net/downloading.lua`, up to 256 MB) fetches the address; nothing is fetched without that. Chromium gives the original bytes.
+- A link becomes a `.url` file with a view of its own (`ways/link.lua`): open, copy the address, download.
+- **While something is held over a folder,** it's shown faded in its place there (`everything/held.lua`): one file of this computer, or a picture of up to `preview_drops_mb` (look.json, 16 MB; 0: never). It's read once the pointer has been over the window for 0.2 s, reading stops when it leaves, and nothing is written. Once shown, it keeps its space, and what moved under the pointer because of it isn't taken as the target until the pointer moves by 8 pixels.
+- **Empty space of the desktop:** "Accept drops on the desktop" puts a transparent surface below all windows (`everything/drop_surface.lua`). It's off at first, as Wayland has one input region for the pointer and for drags: the wallpaper and a shell's own background get no clicks while it's on.
+- **A shell can pass on what was dropped on it:** `bin/everything drop=-` reads `{ "screen": name, "x": , "y": , "data": { type: base64 } }` from its input (`everything/handed_over.lua`); `drop=FILE` reads it from a file. All types that were offered can be included. If the program isn't running, it's started and the command still ends at once. For quickshell, with `QtQuick`, `Quickshell`, `Quickshell.Io` and `Quickshell.Wayland`:
+
+```qml
+PanelWindow { // one per screen, such as an existing background window
+	id: background
+	WlrLayershell.layer: WlrLayer.Background
+	DropArea {
+		anchors.fill: parent
+		onDropped: drop => {
+			const data = {}
+			for (const type of drop.formats)
+				if (/^(image|text)\/|^application\/(octet-stream|x-moz-file-promise-)/.test(type))
+					data[type] = String(Qt.btoa(drop.getDataAsArrayBuffer(type)))
+			handOver.drop = JSON.stringify({ screen: background.screen.name, x: drop.x, y: drop.y, data: data })
+			handOver.running = true
+			drop.accept(Qt.CopyAction)
+		}
+	}
+	Process {
+		id: handOver
+		property string drop
+		command: ["/path/to/bin/everything", "drop=-"]
+		stdinEnabled: true
+		onStarted: { write(drop); stdinEnabled = false }
+		onExited: stdinEnabled = true
+	}
+}
+```
 
 **Undo** is separate for each window, continues after a restart, and says what was undone. If a step can't be undone, the window says why, and "Skip step" removes it. A text's own undo comes first.
 

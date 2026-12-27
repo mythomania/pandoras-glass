@@ -1,14 +1,16 @@
 -- companions.lua, on Windows: the stream is the other process' standard input and output.
 --
 --   companions.new({ c, memory, turns, root, now_ms }) -> start; as windows.system has them
---   companions.inside(c, memory) -> an Inside
+--   companions.inside(c, memory, root) -> an Inside; root: as windows.system has it
 local companions = require("companions")
 local files_of = require("windows.files")
+local folders = require("folders.on_disk")
 local memories = require("bind.memory")
 local net_streams = require("net.streams")
 local starting = require("windows.starting")
 local streams = require("windows.streams")
 local turns_of = require("windows.turns")
+local watching = require("windows.watching")
 local win = require("c.win")
 
 local LEAVE_MS, LOOK_MS = 2000, 10
@@ -78,7 +80,8 @@ function M.new(opts)
 	return start
 end
 
-function M.inside(c, memory)
+function M.inside(c, memory, root)
+	--: is(root, String)
 	--: is(c, win.Library)
 	--: is(memory, memories.Memory)
 	local turns = turns_of(c, function(why) error(why, 0) end)
@@ -108,7 +111,12 @@ function M.inside(c, memory)
 	end
 	--: extends(Parent, net_streams.Stream)
 	-- TODO: SetPriorityClass with PROCESS_MODE_BACKGROUND_BEGIN
-	return { take_low_priority = function() end, memory = memory, files = files.on_disk, random = files.random, now_ms = c.win_now_ms, unix_time = c.win_unix_time, wait = turns.wait, wake = turns.wake,
+	local start = M.new({ c = c, memory = memory, turns = turns, root = root, now_ms = c.win_now_ms, log = function(_) end })
+	return { disk_folders = function(is_low)
+		--: is(is_low, Boolean)
+		local disk = folders({ is_low = is_low, start = start, wake = turns.wake, now_ms = c.win_now_ms, watch = watching({ c = c, memory = memory, turns = turns }) })
+		return { at = disk.at, close = disk.close }
+	end, take_low_priority = function() end, memory = memory, files = files.on_disk, random = files.random, now_ms = c.win_now_ms, unix_time = c.win_unix_time, wait = turns.wait, wake = turns.wake,
 		parent = setmetatable({ reads = reads, writes = writes }, Parent) }
 end
 

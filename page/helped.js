@@ -2,7 +2,7 @@
 // to say (lua/everything/text_helping.lua), and gets the whole text for it each time.
 import * as code_colors from "./ui/code_colors.js";
 import * as looks from "./ui/looks.js";
-import { lay_over, places_in } from "./colored.js";
+import { lay_over, places_in, put_behind } from "./colored.js";
 import { guests } from "./match.js";
 /** @import { Choice, Part, Problem, TextHelping } from "./everything/text_helping.js" */
 /** @import { Colors } from "./ui/marking.js" */
@@ -168,7 +168,7 @@ class HelpedField {
 	/** The page has been described again. */
 	update() {
 		const node = this.#node;
-		if (node.nextElementSibling !== this.#over && node.nextElementSibling?.nextElementSibling !== this.#over) node.after(this.#over);
+		put_behind(node, this.#over);
 		if (this.#popup_node.parentElement !== node.parentElement) this.#over.after(this.#popup_node);
 		if (node.value !== this.#text) this.#changed();
 		else this.#place();
@@ -337,7 +337,8 @@ class HelpedField {
 			}
 			list.append(option);
 		});
-		el.replaceChildren(...said, ...described(popup.about), ...popup.items.length > 0 ? [list] : []);
+		// Fixes stand next to what they fix, however long the explanation is.
+		el.replaceChildren(...said, ...popup.items.length > 0 ? [list] : [], ...described(popup.about));
 		if (!el.matches(":popover-open")) el.showPopover();
 		this.#put();
 		const active = el.querySelector("[aria-selected=true]");

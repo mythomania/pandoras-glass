@@ -12,6 +12,7 @@ local field_help = require("ui.field_help")
 local fields = require("ui.field")
 local marked_up = require("ui.marked_up")
 local markings = require("ui.marking")
+local behinds = require("backdrop.behind")
 local nears = require("ui.near")
 local typing = require("ui.typing")
 local windows = require("window.window")
@@ -83,12 +84,12 @@ local function described(o, help, popup, read)
 		return new
 	end
 	--: is_function(explained, { String, Number, Number }, { List(elements.Element) })
-	local children, by_kind = {}, code_colors.problems(colors.ink) --: is(children, List(elements.Element))
+	local children, explaining, by_kind = {}, {}, code_colors.problems(colors.ink) --: is(children, List(elements.Element)); is(explaining, List(elements.Element))
 	for i, one in ipairs(popup.texts) do
 		local kind = one.kind
 		-- What is wrong is a text, what explains is Markdown.
 		if not kind then
-			for j, el in ipairs(explained(one.text, LETTERS, colors.ink)) do children[#children + 1] = { kind = "group", key = "text " .. i .. " " .. j, arrange = LINES, children = { el } } end
+			for j, el in ipairs(explained(one.text, LETTERS, colors.ink)) do explaining[#explaining + 1] = { kind = "group", key = "text " .. i .. " " .. j, arrange = LINES, children = { el } } end
 			continue
 		end
 		children[#children + 1] = { kind = "text", key = "text " .. i, text = field_help.said(one), style = person.style(LETTERS), color = kind and by_kind[kind] or colors.ink, halo = colors.halo, wide = true }
@@ -116,7 +117,9 @@ local function described(o, help, popup, read)
 		children[#children + 1] = { kind = "group", arrange = LIMITED, children = { { kind = "view", key = "items", source = source, item = item, fill = arranges.lines, grows = true,
 			is = { role = "listbox", name = popup.kind == "completion" and "Suggestions" or "Fixes", active = popup.active > 0 and tostring(popup.active) or nil, asked = popup.active } } } }
 	end
-	return { kind = "group", arrange = #items > 0 and LIST or TEXT, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round } }, { kind = "group", arrange = PARTS, children = children } } }
+	-- Fixes stand next to what they fix, however long the explanation is.
+	for _, one in ipairs(explaining) do children[#children + 1] = one end
+	return { kind = "group", arrange = #items > 0 and LIST or TEXT, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = PARTS, children = children } } }
 end
 --: is_function(described, { Options, field_help.Help, field_help.Popup, Read }, { elements.Element })
 
@@ -180,6 +183,12 @@ function Popup:event(e)
 	return near ~= nil and near:event(e)
 end
 --: is_function(Popup.event, { Popup, windows.Event }, { Boolean })
+
+function Popup:backs(out)
+	--: is(out, List(behinds.Back))
+	local near = self.near
+	if near then near:backs(out) end
+end
 
 function Popup:is_drawn()
 	local near = self.near

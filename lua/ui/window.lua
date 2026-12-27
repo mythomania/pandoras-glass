@@ -13,6 +13,7 @@
 --   windows:run(): until the person has closed the last of them. windows:is_open(): whether there is one
 --   windows:insides() -> what somebody adds to a window has of each of them
 local bit = require("bit")
+local behinds = require("backdrop.behind")
 local atspi = require("ui.atspi")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -41,7 +42,7 @@ local ceil, floor, huge, max, min = math.ceil, math.floor, math.huge, math.max, 
 local M = {}
 
 --: Wanted = { title = String, width = Number, height = Number, min_width = Optional(Number), min_height = Optional(Number), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), fit = Optional(Function({ Number, Number }, { Number, Number })), session = Optional(windows.Session), bare = Optional(Boolean), floats = Optional(Boolean) }
---: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, {})) }
+--: System = { now_ms = Function({}, { Number }), open_window = Function({ Wanted, Optional(places.Where) }, { Optional(windows.Window), Optional(String) }), problem_with_window = Optional(Function({ places.Where }, { Optional(String) })), before_waiting = Optional(Function({ Boolean }, {})), collect_for = Optional(Function({ Number }, { Boolean })) }
 -- frame(program, close, title): the program with a title bar, for compositors that draw none. A press on an element there of the
 --   role "title bar" moves the window.
 -- edge(program, is_free, has_none): the program with what tells it from another window behind it (ui.edged), for one that is bare; nil: it needs none. is_free: its corners are its own, as it touches
@@ -58,17 +59,18 @@ local M = {}
 --: Menu = { look = looks.Sheet, items = Function({}, { List(things.Item) }) }
 -- lifted(paths): what is to go along with the pointer, which was pressed on those (tree's paths, from the inside out), and the path of what it
 --   is a picture of, "" for all; or nil.
--- under(paths): told where what is dragged is, before takes and take are asked, from the inside out.
+-- under(paths, x, y): told where what is dragged is, before takes and take are asked, from the inside out.
 -- copied(): what Ctrl+C copies where no text is selected, or nil. takes(given, is_dragged): as which type it would take that, or nil. Of what is dragged it's asked
---   again whenever that moves. over(is_over): something that it takes is held over it. take(given): it was dropped or pasted there, and given.done() is
+--   again whenever that moves. over(is_over): something that it takes is held over it. take(given, x, y): it was dropped there, or pasted, then without a point, and given.done() is
 --   to be called once it's read.
---: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
+--: Passing = { under = Optional(Function({ List(String), Number, Number }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given, Optional(Number), Optional(Number) }, {}) }
 -- What somebody adds to a window from outside, such as a menu around the pointer, what stands beside the thing, or what the keys do.
 -- Inside: what it has of the window. copy_text(which, text): to the "clipboard" or the "primary" selection, so that the clipboard history hears of it. at(x, y): the paths of what lies there, from the inside out, in logical pixels. box(is_it), boxes(is_it): where that lies; the outermost one, or all of them. field(): whether a text is being typed.
 --   drawn(): how often the window was drawn by now. list(): what it shows, or nil before that
 --   drag(offered, popup): as window.window's, with a small picture of the whole window. cursor(shape): the pointer's over the window, until it moves
 -- With: event(e): each event before anybody else gets it; whether it was for it. after(e): each key and press that nobody else had a use for. show, is_drawn, next_ms: as those of ui.near.
 --   field(): a field of its own that the keys go to, where its text starts, and in which popup
+--   backs(): where popups lie over the window, and what is done to its content there
 --   paste(given) -> whether something took it: as Ctrl+V, but with this instead of what is on the clipboard
 --   wanted_cursor(): the pointer's, as this window would have it. send(e): as if the event had come from the desktop; what needs a press of the desktop's, such as moving the window, doesn't work with it
 --   over(overlay): what lies over everything in the window, such as a lens; nil: nothing. One at a time. is_over(): whether there is one that uses the pointer
@@ -79,7 +81,7 @@ local M = {}
 --: Heard = Function({ selections.Offered }, { selections.Offered })
 --: Uses = { next = Optional(Function({ windows.Window }, {})) }
 --: Inside = { win = windows.Window, ui = tree.UI, input = inputs.Input, now_ms = Function({}, { Number }), at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), boxes = Function({ Function({ String }, { Boolean }) }, { List(Box) }), copy_text = Function({ String, String }, {}), cursor = Function({ String }, {}), drawn = Function({}, { Number }), list = Function({}, { Optional(display.DisplayList) }), drag = Function({ selections.Offered, Optional(popups.Popup) }, { Boolean }), over = Function({ Optional(Overlay) }, {}), is_over = Function({}, { Boolean }), paste = Function({ selections.Given }, { Boolean }), wanted_cursor = Function({}, { String }), send = Function({ windows.Event }, {}) }
---: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }) }
+--: With = { event = Function({ windows.Event }, { Boolean }), after = Function({ windows.Event }, {}), show = Function({}, {}), is_drawn = Function({}, { Boolean }), next_ms = Function({}, { Optional(Number) }), close = Function({}, {}), field = Function({}, { Optional(fields.Field), Number, Number, Optional(popups.Popup) }), backs = Optional(Function({}, { List(behinds.Back) })) }
 --: Size = { w = Number, h = Number }
 --: Options = { takes_keys = Optional(Boolean), with = Optional(Function({ Inside }, { With })), size = Optional(Function({ Optional(Number), Optional(Number) }, { Number, Number })), first = Optional(Size), session = Optional(windows.Session), shape = Optional(Function({}, { Optional(Number) })), min_w = Optional(Number), min_h = Optional(Number), bare = Optional(Boolean), edge = Optional(Function({ elements.Element, Boolean, Boolean }, { elements.Element })), behind = Optional(Function({ Boolean, Boolean }, { Optional(Number) })), floats = Optional(Boolean), menu = Optional(Menu), passing = Optional(Passing), title = String, person = elements.Person, kept = keeping.Kept, root = Function({ String }, { elements.Element }), frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), paused = Function({}, {}), used = Optional(Function({}, {})), closed = Function({ Optional(String) }, {}), log = Function({ String }, {}) }
 
@@ -314,13 +316,24 @@ local function open_one(system, o, where, heard, uses)
 	local function dragged(e)
 		--: is(e, windows.Dragged)
 		if not passing or e.popup then return e.what == "drop" and e.given.done() end
-		if e.what == "leave" then return passing.over(false) end
-		local under = passing.under
-		if under then under(paths_at(e.x / win.scale, e.y / win.scale)) end
+		if e.what == "leave" then
+			input:let_go()
+			return passing.over(false)
+		end
+		local x, y, under = e.x / win.scale, e.y / win.scale, passing.under
+		if under then under(paths_at(x, y), x, y) end
 		local as = passing.takes(e.given, true)
+		-- A text takes texts, but not files, even if those have a name as text.
+		local text = (not as or as == selections.text_type(e.given.types)) and input:hold(x, y, e.given) or nil
+		if text then
+			passing.over(false)
+			if e.what == "drop" then return input:drop(x, y, e.given) end
+			return e.given.take(text)
+		end
+		input:let_go()
 		if e.what == "drop" then
 			passing.over(false)
-			if as then return passing.take(e.given) end
+			if as then return passing.take(e.given, x, y) end
 			return e.given.done()
 		end
 		e.given.take(as)
@@ -448,10 +461,10 @@ local function open_one(system, o, where, heard, uses)
 			-- A frame can be drawn again, or a resize follows.
 		end
 	end
-	local drawn = 0
+	local drawn, below, backs_are_new = 0, behinds.new(), false
 	local function is_stale()
 		local over = overlay
-		return ui.hub.stale or seen ~= nil and (over_is_new or over ~= nil and over.is_stale())
+		return ui.hub.stale or seen ~= nil and (over_is_new or backs_are_new or over ~= nil and over.is_stale())
 	end
 	--: is_function(is_stale, {}, { Boolean })
 	local function show()
@@ -468,6 +481,8 @@ local function open_one(system, o, where, heard, uses)
 			-- It counts from the next drawing on.
 			if win:blur(round and ui.w or nil, ui.h, round or 0) then ui.hub.stale = true end
 		end
+		local backs = with and with.backs
+		if backs and below:put(backs()) then backs_are_new = true end
 		if is_stale() and win:ready() then
 			local list, changed = seen, {}
 			--: is(list, Optional(display.DisplayList)); is(changed, List(regions.Rect))
@@ -480,6 +495,8 @@ local function open_one(system, o, where, heard, uses)
 				local over = overlay
 				if over_is_new then changed, over_is_new = { { 0, 0, win.w, win.h } }, false end
 				if over then list, changed = over.wrap(list, changed) end
+				list, changed = below:wrap(list, changed, win.w / win.scale, win.h / win.scale, win.scale)
+				backs_are_new = false
 				win:show(list, changed)
 				drawn = drawn + 1
 				-- Another element may lie under the pointer now.
@@ -562,6 +579,9 @@ end
 
 -- For how long the desktop may take to give a new window the focus. If it never does, the keys go where they went before.
 local HEIR_MS = 1000
+-- Memory is given back after so long without events. If there is no such pause for LONGEST_MS, for example while a film is playing, it's given back in steps of
+-- at most STEP_MS between two frames instead.
+local PAUSE_MS, LONGEST_MS, STEP_MS = 400, 10000, 3
 -- How long after a window was closed its memory is given back once more.
 local CLOSED_MS = 2000
 
@@ -682,8 +702,9 @@ function Windows:is_open() return #self.all > 0 end
 function Windows:freed() self.has_freed = true end
 
 function Windows:run()
+	-- used_ms: when something last happened. clean_ms: when memory was last given back. is_clean: whether memory was given back since.
 	-- again_ms: memory is given back a second time then, as what a closed window has begun only ends at its next turn, and keeps what it needs until then.
-	local has_closed, again_ms = false, nil --: is(again_ms, Optional(Number))
+	local has_closed, used_ms, clean_ms, is_clean, again_ms = false, self.system.now_ms(), self.system.now_ms(), true, nil --: is(again_ms, Optional(Number))
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
@@ -703,25 +724,39 @@ function Windows:run()
 			end
 		end
 		local before_waiting = self.system.before_waiting
-		if self.has_freed then self.has_freed, has_closed = false, true end
-		if wait ~= 0 and before_waiting then
-			local again = again_ms
-			if again and now >= again then again_ms = nil end
-			before_waiting(has_closed or again ~= nil and now >= again)
-			if has_closed then again_ms = now + CLOSED_MS end
-			has_closed = false
-			again = again_ms
-			if again then
-				local left = max(1, ceil(again - now))
-				wait = wait < 0 and left or min(wait, left)
-			end
+		if self.has_freed then self.has_freed, has_closed, is_clean = false, true, false end
+		local collect_for = self.system.collect_for
+		if collect_for and not is_clean and now - clean_ms >= LONGEST_MS and now - used_ms < PAUSE_MS and wait ~= 0 then
+			-- At most half of the time that is left, so that what comes next isn't late.
+			local before = now
+			local is_through = collect_for(wait < 0 and STEP_MS or min(STEP_MS, wait / 2))
+			now = self.system.now_ms()
+			if is_through then clean_ms = now end
+			if wait > 0 then wait = max(0, ceil(wait - (now - before))) end
+		end
+		-- That can take longer than a frame, so it's only done in a pause.
+		local clean_at = again_ms
+		if not is_clean then clean_at = used_ms + PAUSE_MS end
+		if wait ~= 0 and before_waiting and clean_at then
+			local rest = max(0, ceil(clean_at - now))
+			if rest == 0 then
+				local is_again = again_ms ~= nil and now >= again_ms
+				before_waiting(has_closed or is_again)
+				if has_closed then again_ms = now + CLOSED_MS elseif is_again then again_ms = nil end
+				has_closed, clean_ms, is_clean = false, now, true
+			else wait = wait < 0 and rest or min(wait, rest) end
 		end
 		-- ipairs also comes to those that are opened meanwhile.
 		local left = {}
 		--: is(left, List(Shown))
 		for i, shown in ipairs(self.all) do
 			self.used, self.passed = shown.win, nil
-			if shown.handle(shown.win:poll(i == 1 and wait or 0), function(e) return goes_on(self, shown, e) end) then
+			local events = shown.win:poll(i == 1 and wait or 0)
+			if #events > 0 then 
+				used_ms = self.system.now_ms()
+				if is_clean then clean_ms, is_clean = used_ms, false end
+			end
+			if shown.handle(events, function(e) return goes_on(self, shown, e) end) then
 				left[#left + 1] = shown
 			else
 				local heir = self.heir
@@ -730,7 +765,7 @@ function Windows:run()
 				shown.closed()
 				shown.win:close()
 				-- Whoever is remembered keeps its whole view.
-				self.used, has_closed = nil, true
+				self.used, has_closed, is_clean = nil, true, false
 			end
 		end
 		self.all = left

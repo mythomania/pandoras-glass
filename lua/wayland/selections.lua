@@ -69,25 +69,39 @@ local COPY = 1
 local function nothing() end
 
 -- Reads one type of an offer.
-local function read(self, sel, offer, mime, fn)
+local function read(self, sel, offer, mime, fn, most)
+	--: is(most, Optional(Number))
 	--: is(self, Selections)
 	--: is(sel, Selection)
 	--: is(offer, Number)
 	--: is(mime, String)
 	--: is(fn, Function({ Optional(String) }, {}))
+	local is_stopped, close = false, nothing --: is(close, Function({}, {}))
+	local function stop()
+		is_stopped = true
+		close()
+	end
 	local function answer(data)
 		--: is(data, Optional(String))
-		self.later(function() fn(data) end)
+		self.later(function() if not is_stopped then fn(data) end end)
 	end
+	--: is_function(answer, { Optional(String) }, {})
 	local types = sel.offers[offer]
-	if not types or not types[mime] then return answer(nil) end
+	if not types or not types[mime] then
+		answer(nil)
+		return stop
+	end
 	local pipe = self.pipes.pipe()
-	if not pipe then return answer(nil) end
+	if not pipe then
+		answer(nil)
+		return stop
+	end
 	self.conn:send(offer, sel.kind.receive, wire.string(mime), { pipe.write })
 	self.pipes.close(pipe.write)
-	self.pipes.read_all(pipe.read, answer)
+	close = self.pipes.read_all(pipe.read, answer, most)
+	return stop
 end
---: is_function(read, { Selections, Selection, Number, String, Function({ Optional(String) }, {}) }, {})
+--: is_function(read, { Selections, Selection, Number, String, Function({ Optional(String) }, {}), Optional(Number) }, { Function({}, {}) })
 
 function Selections:hear(on_drag)
 	--: is(on_drag, Function({ String, Given, Number, Number, Number }, {}))
@@ -111,7 +125,7 @@ local function entered(self, sel, payload)
 	local conn = self.conn
 	local over = nil
 	--: is(over, Optional(Over))
-	local given = { types = types, read = function(mime, fn) read(self, sel, id, mime, fn) end, take = function(mime)
+	local given = { types = types, read = function(mime, fn) read(self, sel, id, mime, fn, nil) end, read_part = function(mime, most, fn) return read(self, sel, id, mime, fn, most) end, take = function(mime)
 			local now = over
 			if not now or not sel.offers[id] then return end
 			now.taken = mime ~= nil
@@ -272,7 +286,7 @@ function Selections:given(which)
 	local ours, offer = sel.ours, sel.offer
 	if ours then return selections.from_here(ours, self.later) end
 	if not offer then return nil end
-	return { types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn) end, take = nothing, done = nothing }
+	return { types = sel.offers[offer] or {}, read = function(mime, fn) read(self, sel, offer, mime, fn, nil) end, take = nothing, done = nothing }
 end
 --: is_function(Selections.given, { Selections, String }, { Optional(Given) })
 

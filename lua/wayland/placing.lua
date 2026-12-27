@@ -111,11 +111,12 @@ function M.window(desktop, mark, found)
 
 	local function put(done, told)
 		--: is(done, Function({}, {})); is(told, Function({ Optional(String) }, {}))
-		local to = wanted
-		if not to then return done() end
+		local goal = wanted
+		if not goal then return done() end
 		look(function(own, seen)
 			--: is(own, Optional(Shown)); is(seen, Optional(Seen))
 			if not own or not seen then return done() end
+			local to = placed.sized(goal, own.w, own.h)
 			local workspace, on, active, is_there = to.workspace, nil, nil, seen.on == nil
 			--: is(on, Optional(Screen)); is(active, Optional(Screen))
 			for _, s in ipairs(seen.screens) do

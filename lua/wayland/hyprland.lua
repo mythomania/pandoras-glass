@@ -492,6 +492,7 @@ function M.new(o)
 		--: is(tag, String); is(wanted, Place); is(now, Layout); is(done, Function({}, {})); is(told, Function({ Optional(String) }, {}))
 		find(tag, function(found)
 			if not found then return done() end
+			wanted = placed.sized(wanted, found.w, found.h)
 			local by, workspace, on, active = found.address, wanted.workspace, nil, nil
 			--: is(on, Optional(Screen)); is(active, Optional(Screen))
 			for _, s in ipairs(now.screens) do

@@ -106,6 +106,8 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 
 -- The delay between events that can mean that the window was moved and requesting its position (ms), and the maximum time that tell_place() waits for the answer.
 local PLACE_MS, TELL_MS = 400, 250
+-- Mutter ignores a move that began with a press on a popup, and nothing says so: the pointer's moves just keep coming, here for so long after the request.
+local REFUSED_MS = 300
 -- How often the position of the pointer is checked while it's passed to a window behind this one (ms).
 local THROUGH_MS = 32
 -- The number of windows opened so far.
@@ -173,6 +175,8 @@ local function setup(conn, system, opts, where)
 		dmabuf = system.card and dmabufs(conn, system.descriptors.take, system.descriptors.close) }
 	--: is(shared, surfaces.Shared)
 	local surface = surfaces(shared, opts.width, opts.height, 1, opts.bare or false)
+	local session = opts.session
+	local place = session and (session.place or session.spot and placed.at(session.spot)) or nil
 	surface.pool:begin_later()
 	local above = popups(shared, { id = wm_base, version = wm_version }, surface, nil, function(what, popup)
 		if what == "resize" then
@@ -225,12 +229,12 @@ local function setup(conn, system, opts, where)
 		-- place: the last known position. place_at: when to check it again. to_place: it hasn't been moved to its saved position yet, so the current one is ignored.
 		-- shaped_at: when to end a zoom if there are no further steps.
 		shaped_at = nil,
-		place = opts.session and opts.session.place, place_at = nil, to_place = false,
+		place = place, place_at = nil, to_place = false,
 		-- shifting: the gaps for the next frame. committed: those of the last one. origin: those that pointer positions are relative to.
 		tag = nil, shifting = nil, committed = nil, origin = nil,
 		-- placer: reads and sets its position; mark: appended to its title until the placer has found it.
 		placer = nil, mark = nil,
-		own = nil, own_edges = false, carrying = nil, pressed_beside = false, 
+		own = nil, own_edges = false, carrying = nil, move_asked_at = nil, pressed_beside = false, 
 		-- taking: the area that receives the pointer, nil: everywhere. through: the pointer is currently passed to the window behind; checked again at through_at. holds: the number of pressed buttons.
 		taking = nil, through = nil, through_at = 0, holds = 0, is_edgeless = false, keeps_shape = false, is_shown = false,
 		pending = nil, dead = nil,
@@ -266,6 +270,7 @@ local function setup(conn, system, opts, where)
 		if self.opened then push(queue, { type = "decoration", csd = self.csd }) end
 	end }) or nil
 	self.can_blur = self.blurred ~= nil and self.blurred.can
+	self.popups:blurs_by(self.blurred)
 	local extents = conn:global("zxdg_output_manager_v1")
 	self.extents = extents and conn:bind(extents, 2) or nil
 	conn:each_global("wl_output", function(g) self:add_output(g) end, function(g) self:remove_output(g) end)
@@ -940,7 +945,10 @@ end
 function Window:blur(w, h, round)
 	--: is(w, Optional(Number)); is(h, Number); is(round, Number)
 	local blurred = self.blurred
-	return blurred ~= nil and blurred:set(self.surface.id, w, h, round)
+	if not blurred then return false end
+	if not w then return blurred:set(self.surface.id, nil, nil) end
+	local whole = { x = 0, y = 0, w = w, h = h, round = round } --: is(whole, window_popups.Part)
+	return blurred:set(self.surface.id, { whole }, nil)
 end
 --: is_function(Window.blur, { Window, Optional(Number), Number, Number }, { Boolean })
 
@@ -997,7 +1005,10 @@ function Window:begin_move()
 		return false
 	end
 	grab(self, 5, "")
-	return true
+	if not self.pressed_beside then return true end
+	-- The popup has to stay until the answer: closing it would end the press, and with it what the compositor would move the window by.
+	self.move_asked_at = self.system.now_ms()
+	return false
 end
 
 function Window:edgeless(whether)
@@ -1116,8 +1127,12 @@ end
 function Window:pointer_moved(m, o, time)
 	--: is(time, Optional(Number))
 	self.pointer_x, self.pointer_y = read_fixed(m, o), read_fixed(m, o + 4)
-	local on = self:pointed()
+	local on, asked_at = self:pointed(), self.move_asked_at
 	if not on then return end
+	if asked_at and time and self.system.now_ms() - asked_at >= REFUSED_MS then
+		self.move_asked_at = nil
+		push(self.queue, { type = "move_answered", is_moving = false, popup = nil })
+	end
 	local x, y = self:pointer_position(on)
 	push(self.queue, { type = "pointer_move", x = x, y = y, time = time, popup = on.popup, origin = self.origin })
 	if not on.popup and self.holds == 0 then self:look_through(self.pointer_x, self.pointer_y) end
@@ -1128,6 +1143,11 @@ end
 function Window:pointer_event(seat, opcode, m)
 	--: is(seat, Seat)
 	local scrolling = self.scrolling
+	-- A desktop that moves the window takes the pointer away.
+	if self.move_asked_at and (opcode == 0 or opcode == 1 or opcode == 3) then
+		self.move_asked_at = nil
+		if opcode ~= 3 then push(self.queue, { type = "move_answered", is_moving = true, popup = nil }) end
+	end
 	if opcode == 0 then -- enter
 		local surface, popup = self:find(read_u32(m, 4))
 		-- A surface that was just closed isn't found.

@@ -114,6 +114,12 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
 - Drawing tools as in their screenshot editor: "not necessarily all, whatever makes sense imo". Controls that only appear when hovering the window: "yeah thats probably fine".
 - Cropping: "why crop start inset?", "should crop not have no outline and instead darken areas outside it?". Reference for editing an image: `~/git/qti/app/screenshot-editor/` ("check ... maybe").
 - JPEG crop edges snapping to the JPEG's blocks, so that nothing is encoded again: "probably not". Open questions go to `docs/questions.md` instead of waiting for the user: "feel free to bypass for now, and instead put the questions in a backlog or something so i can revisit later".
+- Mouse wheel and click on a film: "scrubber, play/pause? /hj". So the wheel moves through the film and a click plays or pauses.
+- A JPEG crop that keeps a few hidden pixels beyond its right and bottom edge: "probably fine with warning".
+- Whether an exact JPEG crop becomes a PNG or a JPEG: "jpeg png etc... idk? some of it might be format conversion which we might want? ezgif, ffmpeg, magick, handbrake, batch conversion (automation)". And: "some of the stuff we can't design properly (automation probably would need a 'dsl' via interpreter pattern or something)".
+- The repository is on GitHub: "feel free to use gh cli to create repo at pterror/everything, making sure we have the initial vanity commit so git user/email are correct, and then push stuff?". Created private on December 27, 2026; `together` is pushed as `master`.
+- Launcher: "launcher? see e.g. ~/.config/quickshell/io/search/ (but also actual prior art, maybe launchy and its plugins) for prior art". That reference lists applications first: "tbf that's quickshell. in our case... applications probably an escape hatch". So installed applications can be found and started, but they aren't what the launcher is about or what it shows first.
+- A translucency-aware eyedropper: one that gives the real color and alpha of the thing under the pointer ("yup"), and "for fully transparent parts it would (?) go through".
 - A window about another thing shouldn't cover it: "ctrl+i on the image itself... brings up the info on top of the image itself".
 - Controls beside a window stay while a menu from them is open: "'sort by' menu being open should keep extra ui open right?"
 - Fonts: "do we support font fallbacks and font customization", and the system's default fallback order should stay in effect ("what about system default fallback order (?) if there is one").
@@ -168,11 +174,49 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
   avoid technical terms by paraphrasing them ("where the window takes the pointer" for input region, "whoever", "what is there", "can be had"). An LLM's instructions caused that, and
   agents copied it from each other; the user calls it "poisoned context". Don't imitate it, and fix it in the text you're changing anyway.
 
+### Answered from the question list (December 27)
+
+The user went through docs/questions.md. Their words, by entry:
+
+- **Publishing:** "repo: yeah public it". Branches: "yes together as master. eventually we want just master locally again similarly". FFmpeg sources in git: "depends on repo size mostly". CI: "arent we on gh already. ci... eventually".
+- **Demos and `bin/loose`:** "mess poisons context".
+- **Converting between formats:** "would be neat to ahve".
+- **Dropping on empty space of the desktop:** "ideally on eventually, not sure how we can guarantee that it doesnt break anything of the user's". How large a previewed picture may be: "configurable, anything reasonable i think". A preview on empty desktop space: "up to u".
+- **Deleting permanently:** "use common sense and standard behavior i guess".
+- **Checking the page's hand-written JavaScript:** "idk i have a feeling we should look into checking if we can write the 'handwritten js' in lua using type annotations for dom idk".
+- **Clipboard history:** "imo other programs' from the start as long as we are clear we are a clipboard manager too and behave as users expect and the clipboard manager can be turned off".
+- **Default handlers:** "also maybe we can start taking over as default handlers for file types we support, eventually. this one needs asking the user. also part of folding in `~/git/rhizone/settings` support i guess".
+- **Blur in the page only if `blur` is on:** "idk :) default depends on what users expect i guess".
+- **Fonts:** "sensible defaults means app's default starts as the system's default no?"
+- **Dragging turns a 3D model:** "standard contoles were confirmed no?"
+- **Git marks beside lines:** "i mean we should behave as usefully as possible ootb i guess".
+- **Go to definition and find uses:** "i like the idea of being very useful eventually :) just not sure if lsp is worth the investment rn".
+- **Line and column only on hover:** "possibly :) maybe vim/emacs controls and relative lines etc in the far future".
+- **☰ stays in the web page:** "sure". **New windows on top of the previous one:** "sure for now". **Marking menu at least 90 % opaque:** "sure".
+- **The same file can't be open in two windows:** "no what that's restrictive".
+- **The search window at opacity 0:** "yes configurable. on that note idk how to make it not opacity 0 lmao".
+- **A cropped image keeps its location:** "ya".
+- **Dropping a cropped, unsaved image onto a folder:** "not sure. what does the user expect".
+- **An exact crop of a JPEG saved as a PNG copy:** "who said users expect image editing to be lossless. not to mention pngs are often huge relative to pngs + ur preservog jpeg artifacts then".
+- **Edit begins with the crop tool:** "see qti's screenshot tool for reference".
+- New ideas in the same message: "ooh what about tiling images/various modes of background tiling/fit" and "also what about 9patch".
+
 ## Status, December 27, 2026
 
-There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files: folders, images, texts, code with colors, tables, and JSON as a tree.
-Merged into the branch together, but not in that version yet: finding and replacing in files, sharing with a browser on another device (off by default), and the fixed lens on Hyprland.
-Being built: metadata of images, a view for films, editing in the browser, and the search index in the app. Documents, terminals and notes can be read by the code and have no view yet.
+There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
+updates itself: it runs from a copy of its files and offers "Restart to update". What it shows and edits: folders, images (crop, drawing
+tools, metadata, exact JPEG crops), texts and code, tables, JSON as a tree, films, 3D models (glTF), symlinks. Around that: the search
+as launcher (files, actions, calculator, units, applications, open windows, notes and their tasks), the clipboard history, a color
+picker that reads alpha, dropping in from other programs, Delete permanently, sharing with a browser on another device (off by default),
+and drawing on a graphics card (off by default: `graphics_card` is "none").
+
+Merged into the branch together, but not in the user's version yet: limits and actions for model settings, the search index kept by its
+own process, notes found by their titles, links in shared folders. Being built: moving between file systems, comparing two things, edge
+smoothing for models, a faster index build.
+
+Not started, from what the user has named: converting between formats and automation (not designed), the diff view, language support
+of our own, documents, terminals, the magnifier and lenses, layered and interactive images, GNOME, KDE and Windows tried for real, macOS,
+the compositor. Open questions that work didn't wait for are in docs/questions.md.
 
 Defaults that Claude chose and the user was told about, but hasn't answered. All of them are to be adjustable: devices can only change files over encrypted connections; a folder is
 only indexed for search after a click; a cropped image keeps its location.

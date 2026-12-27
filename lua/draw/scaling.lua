@@ -17,15 +17,20 @@ local abs, ceil, floor, max, min, pi, sin = math.abs, math.ceil, math.floor, mat
 --: Kernel = { reach = Number, weight = Function({ Number, Number }, { Number }) }
 -- moving: a faster replacement while the size or angle changes; nil: none. The processor also shows it until the actual one is
 -- finished, so slow Scalings should have one. finer: how many halvings above the needed size the source for shrinking is
---: Scaling = { larger = Kernel, smaller = Kernel, moving = Optional(Scaling), finer = Number }
+-- quick: what the processor shows of a large picture until it has calculated the pixels as requested; nil: `moving`. narrow: takes the same source pixels when shrinking as when enlarging,
+-- which is faster but leaves some out, and repeats every other row
+--: Scaling = { larger = Kernel, smaller = Kernel, moving = Optional(Scaling), quick = Optional(Scaling), narrow = Optional(Boolean), finer = Number }
 -- For a point `phase` / PHASES pixels after the center of pixel i, the weight of pixel i + first + k is weights[phase * count + k], for 0 <= k < count.
---: Taps = { weights = memories.Floats, count = Number, first = Number }
+-- shares: the same weights as whole numbers that add up to SHARES; nil if some are negative. This is for integer arithmetic: two channels of a pixel times SHARES fit into 31 bits.
+--: Taps = { weights = memories.Floats, count = Number, first = Number, shares = Optional(memories.Int32s) }
 
 local M = {}
 
 local PHASES = 256
 M.PHASES = PHASES
 M.HALF = 12
+local SHARES = 128
+M.SHARES = SHARES
 
 local function sinc(x) return x == 0 and 1 or sin(pi * x) / (pi * x) end
 --: is_function(sinc, { Number }, { Number })
@@ -50,7 +55,9 @@ local sincs = { reach = 3, weight = function(x) return abs(x) < 3 and sinc(x) * 
 
 local by_nearest = { larger = nearest, smaller = nearest, moving = nil, finer = 0 }
 --: is(by_nearest, Scaling)
-local by_linear = { larger = linear, smaller = mean, moving = nil, finer = 0 }
+local by_two = { larger = linear, smaller = linear, moving = nil, quick = nil, narrow = true, finer = 0 }
+--: is(by_two, Scaling)
+local by_linear = { larger = linear, smaller = mean, moving = nil, quick = by_two, finer = 0 }
 --: is(by_linear, Scaling)
 local by_cubic = { larger = cubic, smaller = cubic, moving = by_linear, finer = 1 }
 --: is(by_cubic, Scaling)
@@ -63,11 +70,31 @@ local KEPT = 8
 --: Known = { ratio = Number, memory = memories.Memory, taps = Taps }
 local known = weak_map() --: is(known, Map(Kernel, List(Known)))
 
+-- The rounding error goes to the largest weight, so that a plain color stays exactly as it is.
+local function shares_of(memory, weights, count)
+	--: is(memory, memories.Memory); is(weights, memories.Floats); is(count, Number)
+	local shares = memory.Int32s(PHASES * count)
+	for phase = 0, PHASES - 1 do
+		local left, most = SHARES, 0
+		for k = 0, count - 1 do
+			local weight = weights:get(phase * count + k)
+			if weight < 0 then return nil end
+			local share = floor(weight * SHARES + 0.5)
+			shares:set(phase * count + k, share)
+			left = left - share
+			if weight > weights:get(phase * count + most) then most = k end
+		end
+		shares:set(phase * count + most, shares:get(phase * count + most) + left)
+	end
+	return shares
+end
+--: is_function(shares_of, { memories.Memory, memories.Floats, Number }, { Optional(memories.Int32s) })
+
 function M.taps(memory, scaling, ratio)
 	--: is(memory, memories.Memory)
 	--: is(scaling, Scaling)
 	--: is(ratio, Number)
-	local is_smaller = ratio > 1 + 1e-6
+	local is_smaller = ratio > 1 + 1e-6 and not scaling.narrow
 	local kernel, stretch = is_smaller and scaling.smaller or scaling.larger, is_smaller and ratio or 1
 	local list = known[kernel] or {}
 	--: is(list, List(Known))
@@ -83,7 +110,7 @@ function M.taps(memory, scaling, ratio)
 		for k = 0, count - 1 do sum = sum + kernel.weight((first + k - phase / PHASES) / stretch, stretch) end
 		for k = 0, count - 1 do weights:set(phase * count + k, kernel.weight((first + k - phase / PHASES) / stretch, stretch) / sum) end
 	end
-	local taps = { weights = weights, count = count, first = first }
+	local taps = { weights = weights, count = count, first = first, shares = shares_of(memory, weights, count) }
 	--: is(taps, Taps)
 	table.insert(list, 1, { ratio = stretch, memory = memory, taps = taps })
 	list[KEPT + 1] = nil

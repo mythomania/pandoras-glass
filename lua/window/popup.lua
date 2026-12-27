@@ -3,10 +3,12 @@ local lists = require("draw.list")
 local region = require("draw.region")
 
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
+-- round: of its corners
+--: Part = { x = Number, y = Number, w = Number, h = Number, round = Number }
 --: Margin = { top = Number, right = Number, bottom = Number, left = Number }
 --: Place = { rect = Rect, w = Number, h = Number, anchor = String, gravity = String, dx = Optional(Number), dy = Optional(Number), adjust = Optional(List(String)), grab = Optional(Boolean), translucent = Optional(Boolean), margin = Optional(Margin) }
 -- x0, y0, x1, y1, in device pixels
 --: local Drawn = region.Rect
---: Popup = { w = Number, h = Number, scale = Number, margin = Margin, closed = Boolean, ready = Method({}, { Boolean }), show = Method({ lists.DisplayList, List(Drawn) }, {}), position = Method({}, { Number, Number }), open_popup = Method({ Place }, { Optional(Popup), Optional(String) }), move = Method({ Place }, { Boolean }), close = Method({}, {}) }
+--: Popup = { w = Number, h = Number, scale = Number, margin = Margin, closed = Boolean, ready = Method({}, { Boolean }), show = Method({ lists.DisplayList, List(Drawn) }, {}), position = Method({}, { Number, Number }), open_popup = Method({ Place }, { Optional(Popup), Optional(String) }), move = Method({ Place }, { Boolean }), blur = Method({ List(Part) }, { Boolean }), close = Method({}, {}) }
 
 return {}

@@ -1,7 +1,7 @@
 -- A checked file as a tree of JavaScript, in the form of print.lua.
 --
 -- lower(facts_of, path) -> result
---   facts_of(path): check.facts
+--   facts_of(path): check.facts, of files that compile.lua has marked
 --   result: { statements, needs, problems }. needs: { [path] = { is_used, types = { [name] = true } } }: the files
 --     that it requires; whether the page needs them, and which of their types it names. problems: as in source_file.lua
 --

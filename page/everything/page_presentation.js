@@ -5,7 +5,10 @@
 import { Changes } from "../things/changes.js";
 import * as code_colors from "../ui/code_colors.js";
 import * as bindings from "../ui/bindings.js";
+import * as backdrops from "./backdrop.js";
 import * as looks from "../ui/looks.js";
+import { put_fonts } from "./fonts.js";
+import { DOWNLOAD } from "./handed.js";
 import * as selections from "../window/selections.js";
 import * as stacks from "../window/stack.js";
 import { FILES, given_files, given_of } from "../window/transfer.js";
@@ -23,8 +26,8 @@ import { sheets } from "../sheets.js";
 /** Logical pixels: how far outside a window it's still resized; how far a pointer moves before it is a drag (as in planes.js); the size of new windows. */
 const EDGE = 10, SLOP = 4, FIRST_W = 640, FIRST_H = 480;
 
-/** Of what is behind a window, if its look says so. */
-const BLUR = "blur(16px)";
+/** The key of the row of buttons. */
+const BUTTONS = "buttons";
 
 const OWN = new CSSStyleSheet();
 OWN.replaceSync(`
@@ -33,10 +36,13 @@ article[hidden] { display: none !important; }
 article:focus { outline: none; }
 /* The text of the window itself: there, the caret says enough. */
 article > main > textarea:focus, article > section > textarea:focus { outline: none; }
-.bar > nav { flex: 1 1 auto; }
+/* Beside ☰ and Close, with a line for each if it's long. */
+.bar > nav, .bar > :is([id$="bar/said"], [id$="bar/lines"]) { flex: 1 1 0; min-width: 8rem; }
+.bar > .bar_buttons { flex: 1 0 100%; }
+.bar > [id$="bar/menu"] { display: contents; }
 .bar_above { text-decoration: underline color-mix(in srgb, currentcolor 40%, transparent); text-underline-offset: .2em; }
 @media (pointer: coarse) {
-	.bar_above, .bar_press { min-height: 44px; min-width: 44px; align-content: center; }
+	.bar_above, .bar_press, .bar_button { min-height: 44px; min-width: 44px; align-content: center; }
 }
 .desk > article { min-height: 100dvh; align-content: start; }
 .desk.overlaps {
@@ -48,7 +54,9 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 		position: absolute;
 		min-height: 0;
 		overflow: auto;
-		backdrop-filter: var(--behind);
+		backdrop-filter: var(--backdrop, none);
+		background-image: var(--backdrop-noise, none);
+		background-size: var(--noise-size);
 		border: 1px solid var(--edge);
 		border-radius: var(--round);
 		box-shadow: 0 2px 8px rgb(0 0 0 / .25);
@@ -66,12 +74,22 @@ article > main > textarea:focus, article > section > textarea:focus { outline: n
 	padding: 0;
 	border: 1px solid var(--edge);
 	border-radius: var(--round);
-	background: none;
+	background: var(--backdrop-noise, none) 0 0 / var(--noise-size, auto);
 	color: inherit;
-	backdrop-filter: var(--behind);
+	backdrop-filter: var(--backdrop, none);
 
 	> article { max-height: min(440px, 100dvh - 16px); overflow: auto; }
 	&::backdrop { background: none; }
+}
+.desk :is(menu[popover], .bar_button) {
+	backdrop-filter: var(--marking, none);
+	background-image: var(--marking-noise, none);
+	background-size: var(--noise-size);
+}
+.desk :is(.help_popup, dialog[id*="dialog:chooser"]) {
+	backdrop-filter: var(--panel, none);
+	background-image: var(--panel-noise, none) !important;
+	background-size: var(--noise-size) !important;
 }
 /* Below the button that opened it, as far as there is room. */
 .desk dialog[id*="dialog:chooser"]:modal {
@@ -107,22 +125,26 @@ function with_bar(sheet, seen) {
 	const known = sheets_with_bar.get(sheet);
 	if (known) return known;
 	const { fill, line, active, halo } = seen.marking, own_halo = halo && { color: looks.color("bar_halo", halo.color), wide: halo.wide };
+	const { panel } = seen, panel_halo = panel.halo && { color: looks.color("bar_panel_halo", panel.halo.color), wide: panel.halo.wide };
 	const { added, removed } = code_colors.changed(seen.colors.ink);
 	const press = { across: 0.625, down: 0.375, round: 0.375, when: [{ hovered: true, fill: looks.color("bar_pointed", 0x20808080) }] };
 	const out = looks.sheet(new Map([...sheet,
 		["bar", { lay: { kind: "across", gap: 0.25 }, across: 0.5, down: 0.25 }],
+		["bar_buttons", { lay: { kind: "across", gap: 0.25 } }],
 		["bar_path", { lay: { kind: "across", gap: 0.25 } }],
 		["bar_above", { down: 0.25, when: [{ hovered: true, solid: 0.7 }] }],
 		["bar_between", { down: 0.25, solid: 0.5 }],
 		["bar_name", { weight: 600, down: 0.25 }],
 		["bar_line", { size: 0.875, solid: 0.75, down: 0.25 }],
 		["bar_press", press],
+		// As opaque as what is beside a window on the desktop, whatever is behind the window.
+		["bar_button", { ...press, line: looks.color("bar_line", line), fill: looks.color("bar_menu", fill), halo: own_halo, when: [{ hovered: true, fill: looks.color("bar_active", active) }] }],
 		["changes", { lay: { kind: "down", gap: 0.75 }, across: 0.75, down: 0.5 }],
 		["change", { lay: { kind: "down" } }],
 		["added", { fill: looks.color("added", added), across: 0.25 }],
 		["removed", { fill: looks.color("removed", removed), across: 0.25 }],
 		["bar_pale", { size: 0.875, solid: 0.75 }],
-		["bar_panel", { lay: { kind: "down", gap: 0.625 }, across: 0.875, down: 0.75, round: 0.5, line: looks.color("bar_line", line), fill: looks.color("bar_menu", fill), halo: own_halo }],
+		["bar_panel", { lay: { kind: "down", gap: 0.625 }, across: 0.875, down: 0.75, round: 0.5, line: looks.color("bar_panel_line", panel.line), fill: looks.color("bar_panel_fill", panel.fill), halo: panel_halo }],
 		["bar_groups", { lay: { kind: "tiles", gap: 1.25, least: 9 } }],
 		["bar_group", { lay: { kind: "down", gap: 0.25 } }],
 		["bar_one", { spread: true, lay: { kind: "down", gap: 0.25 } }],
@@ -165,7 +187,7 @@ function panel_of(own, open, close, rule) {
 			if (is === "one") inside.push({ kind: "one_of", key: "choices", look: rule("bar_one"), label: label || own.label, source: source_of(choices), value: choices.find((one) => one.is_on)?.id, set: (id) => own.pick(id) });
 			else for (const { id, label, note, is_on } of choices) {
 				if (is === "any") inside.push({ kind: "check", key: id, text: note ? `${label} (${note})` : label, checked: String(is_on), set: () => own.pick(id) });
-				else inside.push({ kind: "button", key: id, look: rule("bar_press"), text: label, press() { own.pick(id); close(); } });
+				else inside.push({ kind: "button", key: id, look: rule("bar_press"), text: note ? `${label} (${note})` : label, label, press() { own.pick(id); close(); } });
 			}
 			if (choices.length > 0) (label ? groups : children).push({ kind: "group", key: at, look: rule("bar_group"), label: label || own.label, children: inside });
 		});
@@ -175,6 +197,22 @@ function panel_of(own, open, close, rule) {
 		children.push({ kind: "button", key: "close", look: rule("bar_press"), text: "Close", press: close });
 	}
 	return { kind: "dialog", key, look: rule("bar_panel"), name: own.label, open, close, children };
+}
+
+/** Pictures that are only made of colors and lines, by their names. @type {Map<string, import("../ui/markup.js").Picture>} */
+const drawn = new Map();
+/** @param {string} name @param {number} side @param {string} inside */
+function draw(name, side, inside) {
+	if (!drawn.has(name)) drawn.set(name, { address: URL.createObjectURL(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}">${inside}</svg>`], { type: "image/svg+xml" })), w: side, h: side });
+	return name;
+}
+/** @param {string} id @param {number[][]} lines as in lua/ui/buttons.lua @param {number} color */
+const sign_picture = (id, lines, color) => draw(`sign ${id} ${color}`, 16,
+	`<g transform="translate(1 1)" fill="none" stroke="${looks.hex(color)}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${lines.map((line) => `<polyline points="${line.join(" ")}"/>`).join("")}</g>`);
+/** The name of a picture of this color; one that is transparent is crossed out. @param {number} color */
+function swatch(color) {
+	const hex = looks.hex(color), inside = color < 2 ** 24 ? '<path d="M3 13L13 3" stroke="#888" stroke-width="1.5"/>' : `<circle cx="8" cy="8" r="7" fill="${hex}"/>`;
+	return draw(`swatch ${hex}`, 16, `${inside}<circle cx="8" cy="8" r="7" fill="none" stroke="#888"/>`);
 }
 
 /** So many lines of changes are shown at once. */
@@ -339,8 +377,8 @@ export function presentation(shared) {
 		root.tabIndex = -1;
 		let { title } = options;
 		root.setAttribute("aria-label", title);
-		/** What the menu has now, and whether it was asked for by the button, which it then stands at. */
-		let items = /** @type {Item[]} */ ([]), is_by_button = false;
+		/** What the menu has now. */
+		let items = /** @type {Item[]} */ ([]);
 		/** The ui.chooser whose panel is open. @type {string | undefined} */
 		let chooser;
 		const chooser_noted = new Changes();
@@ -370,7 +408,7 @@ export function presentation(shared) {
 		function page() {
 			const own = options.page(), sheet = with_bar(own.look, options.seen()), rule = (/** @type {string} */ name) => sheet.get(name);
 			/** @type {Thing[]} */
-			const path = [], bar = [];
+			const path = [], bar = [], tools = [], first = [], choosers = [], actions = [], last = [];
 			/** @type {Dialog[]} */
 			const panels = [];
 			chooser_noted.read("open");
@@ -386,19 +424,27 @@ export function presentation(shared) {
 				} else if (one.id === "said") bar.push({ kind: "text", key: "said", look: rule("bar_line"), text: one.label, live: "status" });
 				else if (one.id === "typed" && field) bar.push({ kind: "field", key: "typed", look: rule("bar_field"), label: one.label, field, done: (how) => done?.(how === "enter" ? field.text() : undefined) });
 				else if (one.chooser) {
-					const own = one.chooser, { id, label } = own, says = own.says();
-					bar.push({ kind: "button", key: `chooser ${id}`, look: rule("bar_press"), text: says ?? label, label: says ? `${label}: ${says}` : label, press: () => open_chooser(id) });
+					const own = one.chooser, { id, label } = own, says = own.says(), is_all = id === "more";
+					const color = own.color?.();
+					/** @type {Thing} */
+					const button = { kind: "button", key: `chooser ${id}`, look: rule("bar_button"), text: is_all ? "☰" : color === undefined ? says ?? label : "", picture: color === undefined ? undefined : swatch(color), label: says ? `${label}: ${says}` : label, press: () => open_chooser(id) };
+					(is_all ? last : choosers).push(button);
 					panels.push(panel_of(own, chooser === id, () => open_chooser(undefined), rule));
-				} else if (one.id === "apply") bar.push({ kind: "button", key: "apply", look: rule("bar_press"), text: one.label, press: () => void press("apply:click", false, { on: "apply" }) });
+				} else if (one.buttons) for (const { id, label, is_on, sign } of one.buttons()) {
+					if (id === "close") continue;
+					// Only the sign, as its name would leave no room for the settings of the tool.
+					const picture = sign && sign_picture(id, sign, options.seen().colors.ink);
+					(one.id === "actions" ? actions : one.id === "tools" ? tools : first).push({ kind: "button", key: `${one.id} ${id}`, look: rule("bar_button"), picture, text: (is_on ? "✓ " : "") + (picture ? "" : label), label: is_on ? `${label} (on)` : label, press: () => one.run?.(id) });
+				}
 			}
-			bar.push({
-				kind: "button", key: "menu", look: rule("bar_press"), text: "Menu", menu: () => items,
-				press() {
-					is_by_button = true;
-					press("handle:click", false, { on: "handle" });
-					is_by_button = false;
-				},
-			}, { kind: "button", key: "close", look: rule("bar_press"), text: "×", label: "Close", press: () => close(false) });
+			bar.push(...last, { kind: "button", key: "close", look: rule("bar_button"), text: "×", label: "Close", press: () => close(false) },
+				// The menu that a right click opens, wherever that was.
+				{ kind: "group", key: "menu", label: "Menu", menu: () => items, children: [] });
+			// The settings of a tool have to stay within reach, so these have a line of their own, or two.
+			if (tools.length > 0) bar.push({ kind: "group", key: "tools", look: rule("bar_buttons"), label: "Tools", children: [...tools, ...choosers] });
+			// Those that don't fit are left out from the end (fit).
+			const buttons = [...first, ...tools.length > 0 ? [] : choosers, ...actions];
+			if (buttons.length > 0) bar.push({ kind: "group", key: BUTTONS, look: rule("bar_buttons"), label: "Actions", children: buttons });
 			let { main, side } = own;
 			const difference = main.kind === "field" && main.field.has_lines() ? main.field.difference() : undefined;
 			if (difference) side = changes_of(difference, (line) => {
@@ -414,6 +460,23 @@ export function presentation(shared) {
 			if (main.kind === "field" && !main.field.can_change()) main = { kind: "text", key: main.key, look: main.look, letters: main.letters, text: main.field.text(), coloring: main.field.coloring };
 			return { ...own, look: sheet, main, side, dialogs: [...own.dialogs ?? [], ...panels], top: [{ kind: "group", key: "bar", look: rule("bar"), children: [{ kind: "group", is_navigation: true, key: "path", label: "Path", look: rule("bar_path"), children: path }, ...bar] }, ...own.top] };
 		}
+
+		/** The room and the buttons that were fitted last, and which of them were left out. */
+		let fitted = "";
+		/** Leaves out the buttons that would need a second line, as the menu with all actions has them, too. */
+		function fit() {
+			const row = document.getElementById(`${prefix}bar/${BUTTONS}`), all = /** @type {HTMLElement[]} */ (Array.from(row?.children ?? []));
+			const state = () => `${row?.clientWidth} ${all.map((one) => `${one.style.display}${one.textContent}`).join("\n")}`;
+			if (!row || state() === fitted) return;
+			for (const one of all) one.style.display = "";
+			// Those with a sign aren't as high as those with a text.
+			const [one] = all, below = one ? one.offsetTop + one.offsetHeight : 0;
+			for (const one of all.filter(({ offsetTop }) => offsetTop >= below)) one.style.display = "none";
+			fitted = state();
+		}
+		const watching = new ResizeObserver(fit);
+		watching.observe(root);
+		signal.addEventListener("abort", () => watching.disconnect());
 
 		const put_on = sheets((name) => view.pictures?.(name), root);
 		/** @type {ReturnType<typeof setTimeout> | undefined} */
@@ -468,19 +531,26 @@ export function presentation(shared) {
 			wear(page) {
 				const seen = options.seen();
 				const { is_paper = false } = view;
+				put_fonts(root.style, seen);
 				root.style.setProperty("--edge", is_paper ? looks.hex(seen.line) : "transparent");
+				backdrops.put(root.style, "backdrop", is_paper ? seen.backdrop.window : [], seen.window);
+				backdrops.put(root.style, "marking", seen.backdrop.marking, seen.marking_opacity);
+				backdrops.put(root.style, "panel", seen.backdrop.panel, seen.panel_opacity);
 				root.style.setProperty("--round", `${seen.round.window}px`);
-				root.style.setProperty("--behind", is_paper && seen.window < 1 && seen.blurs.window ? BLUR : "none");
 				root.classList.toggle("clear", !is_paper || seen.window === 0);
 				return put_on(page);
 			},
-			pictures: (name) => view.large?.(name)?.picture ?? view.pictures?.(name),
+			pictures: (name) => drawn.get(name) ?? view.large?.(name)?.picture ?? view.pictures?.(name),
 			stepped: (name) => view.large?.(name)?.stepped,
-			noted: () => timer ??= setTimeout(() => {
-				timer = undefined;
-				shown.keep();
-				options.used();
-			}, 300),
+			drawn: (name) => view.documents?.(name),
+			noted() {
+				fit();
+				timer ??= setTimeout(() => {
+					timer = undefined;
+					shown.keep();
+					options.used();
+				}, 300);
+			},
 			menu: ask_menu,
 		});
 		entry.keep = shown.keep;
@@ -521,6 +591,8 @@ export function presentation(shared) {
 		root.addEventListener("keydown", (e) => {
 			if (e.defaultPrevented || e.isComposing) return;
 			const key = key_of(e), name = bindings.of_key(key), by_text = bindings.of_text(key);
+			// It closes the dialog, which the browser does.
+			if (key.key === "escape" && root.querySelector("dialog:modal")) return;
 			const is_in_text = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 			// What is selected is the browser's to copy, and it says itself what is pasted.
 			if (name === "ctrl+v" || name === "ctrl+c" && !getSelection()?.isCollapsed) return;
@@ -542,7 +614,7 @@ export function presentation(shared) {
 		/** @param {DragEvent} e */
 		function under({ clientX, clientY }) {
 			const { x, y } = inside({ clientX, clientY });
-			passing.under?.(window.at(x, y));
+			passing.under?.(window.at(x, y), x, y);
 		}
 		root.addEventListener("dragstart", (e) => {
 			const { target, dataTransfer } = e;
@@ -552,7 +624,7 @@ export function presentation(shared) {
 			if (!offered) return;
 			dataTransfer.effectAllowed = "all";
 			// Beside the address, which the browser gives other programs.
-			for (const type of offered.types) if (type.includes("/x-")) offered.write(type, (text) => { if (text !== undefined) dataTransfer.setData(type, text); });
+			for (const type of offered.types) if (type.includes("/x-") || type === DOWNLOAD) offered.write(type, (text) => { if (text !== undefined) dataTransfer.setData(type, text); });
 		}, { signal });
 		root.addEventListener("dragover", (e) => {
 			if (!e.dataTransfer) return;
@@ -613,7 +685,6 @@ export function presentation(shared) {
 				/** @type {(slot: number) => (one: MarkingItem) => Item} */
 				const item = (slot) => ({ id: key, label }) => ({ key, text: label, press: () => chosen("run", key, slot) });
 				items = [...[...in_slots].sort(([a], [b]) => a - b).map(([slot, one]) => item(slot)(one)), ...others.map(item(0))];
-				if (is_by_button) return;
 				const { left, top } = root.getBoundingClientRect();
 				shown.open_menu(`${prefix}bar/menu`, left + x, top + y);
 			},
@@ -627,13 +698,12 @@ export function presentation(shared) {
 			},
 			// The browser says itself when something is dragged.
 			drag: () => false,
-			open_chooser() {},
 			tools: takes_files ? [{ id: "upload", run() {
 				const input = document.createElement("input");
 				input.type = "file";
 				input.multiple = true;
 				input.addEventListener("change", () => {
-					passing.under?.([]);
+					passing.under?.([], 0, 0);
 					take(given_files(Array.from(input.files ?? [])));
 				});
 				input.click();
@@ -671,9 +741,10 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
 	show({
 		root, prefix: "palette:", signal, kept, page, pictures,
 		wear(page) {
+			put_fonts(dialog.style, seen());
 			dialog.style.setProperty("--edge", looks.hex(seen().line));
+			backdrops.put(dialog.style, "backdrop", seen().backdrop.finder, 0);
 			dialog.style.setProperty("--round", `${seen().round.window}px`);
-			dialog.style.setProperty("--behind", seen().blurs.finder ? BLUR : "none");
 			return put_on(page);
 		},
 	});
@@ -701,7 +772,7 @@ function open_palette({ title, kept, page, pictures, commands, seen, closed }, b
  */
 function copy_offered(offered, log) {
 	const type = selections.text_type(new Map(offered.types.map((one) => [one, true])));
-	if (type !== undefined) offered.write(type, (text) => { if (text !== undefined && !copy(text)) log("The browser didn't allow copying."); });
+	if (type !== undefined) offered.write(type, (text) => { if (text !== undefined && !copy(new Map([["text/plain", text]]))) log("The browser didn't allow copying."); });
 }
 
 /**

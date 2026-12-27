@@ -2,20 +2,21 @@
 -- one, which is too large for that: tools/films.sh builds it, or it's downloaded, and then it's in the person's data folder.
 --
 --   libraries.find({ files, root, architecture, folder }) -> a Libraries. root: the directory that holds native/. folder: where the full one is put; nil: nowhere
---   libraries.fetch({ visitor, files, folder, architecture, address }, told) -> a Running: downloads the full one from `address` and puts it there, if it's the right one. Tells its path.
---     visitor: a net.visiting's. Nobody calls it yet, as it hasn't been published anywhere
+--   libraries.fetch({ visitor, saving, tools, folder, architecture, address }, told) -> a Running: downloads the full one from `address` and puts it there, if it's the right one. Tells its path.
+--     visitor: a net.visiting's. saving: a files.saving. Nobody calls it yet, as it hasn't been published anywhere
 --   Libraries: small, full() -> a library each as linux.lua takes it: a name, or NAME=PATH. small is nil where there is only the full one. full gives nil and what to tell the person if
 --     there is none; broken(full, why) -> what to tell the person if that one doesn't work, or nil if that isn't why. why: of a film.film that couldn't be opened
 --     full is looked for each time, so nothing has to be restarted after it was built
 local addresses = require("net.addresses")
 local hash = require("web.hash")
 local on_disk = require("files.on_disk")
+local savings = require("files.saving")
 local results = require("results")
 
 --: Libraries = { small = Optional(String), full = Function({}, { Optional(String), Optional(String) }), broken = Function({ String, String }, { Optional(String) }) }
 --: Options = { files = on_disk.Files, root = String, architecture = String, folder = Optional(String) }
 --: Visitor = { fetch = Function({ addresses.Address, Number, results.Told({ address = addresses.Address, content_type = String, content = String }) }, { results.Running }) }
---: Fetching = { visitor = Visitor, files = on_disk.Files, folder = String, architecture = String, address = addresses.Address }
+--: Fetching = { visitor = Visitor, saving = savings.Saving, tools = results.Tools, folder = String, architecture = String, address = addresses.Address }
 
 -- The full one as tools/films.sh builds it: its SHA-256, which is its file's name, too, and its size in bytes. tools/films.sh reads this line.
 --: Build = { sha256 = String, size = Number }
@@ -23,6 +24,9 @@ local BUILDS = {
 	x86_64 = { sha256 = "76c8f39a47eb81b4be6542332e180c4ad50179d73968eb03e3ba873b7252a1be", size = 23873480 },
 }
 --: is(BUILDS, Map(String, Build))
+
+-- The hash of a whole library takes a third of a second, so it's calculated in pieces of this size (bytes), for so long at a time (ms).
+local PIECE, SLICE_MS = 16384, 3
 
 local M = {}
 
@@ -66,14 +70,28 @@ function M.fetch(o, told)
 	--: is(told, results.Told(String))
 	local build = BUILDS[o.architecture]
 	if not build then error("there is no build for " .. o.architecture) end
-	return o.visitor.fetch(o.address, build.size, function(got)
+	local steps = results.steps()
+	steps.now(o.visitor.fetch(o.address, build.size, function(got)
 		if got.is ~= "done" then return told(got) end
 		local content, path = got.value.content, path_in(o.folder, build)
-		if hash.hex(hash.sha256(content)) ~= build.sha256 then return told(results.failed("The download doesn't match the expected version of FFmpeg.")) end
-		local ok, why = o.files.replace_file(path, content)
-		if not ok then return told(results.failed("FFmpeg can't be saved: " .. (why or ""))) end
-		told(results.done(path))
-	end)
+		local sum, at = hash.sha256_in_pieces(), 1
+		local function go_on()
+			if steps.is_stopped() then return told({ is = "stopped" }) end
+			local until_ = o.tools.now_ms() + SLICE_MS
+			while at <= #content and o.tools.now_ms() < until_ do
+				sum.add(content:sub(at, at + PIECE - 1))
+				at = at + PIECE
+			end
+			if at <= #content then return o.tools.wake(go_on, 0) end
+			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The download doesn't match the expected version of FFmpeg.")) end
+			o.saving.replace(path, content, function(ok, why)
+				told(ok and results.done(path) or results.failed("FFmpeg can't be saved: " .. (why or "")))
+			end)
+		end
+		--: is_function(go_on, {}, {})
+		go_on()
+	end))
+	return steps.running
 end
 --: is_function(M.fetch, { Fetching, results.Told(String) }, { results.Running })
 

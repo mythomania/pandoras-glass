@@ -5,8 +5,10 @@ import * as markup from "./ui/markup.js";
 import * as menus from "./ui/menu.js";
 import steps from "./ui/steps.js";
 import { ColoredTexts } from "./colored.js";
+import { EditedTexts } from "./edited.js";
 import { HelpedTexts } from "./helped.js";
 import { leave, match, match_all, origin } from "./match.js";
+import { Drawn } from "./drawn.js";
 import { Planes, has_way, key_on, listen_to_planes, plane_at, press_on } from "./planes.js";
 import { Rows } from "./rows.js";
 import { look_after_place } from "./seen.js";
@@ -68,21 +70,21 @@ function is_typing(key, has_lines, can_change) {
  */
 
 /**
- * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. stepped, share: as Pictures in planes.js. wear: puts the style sheet of its look in place, as in sheets.js. noted: called when something may have changed that is
+ * pictures, documents: as for ui/markup.js; a document that has changed has another address, or the browser wouldn't ask for it. drawn: as in drawn.js. stepped, share: as Pictures in planes.js. wear: puts the style sheet of its look in place, as in sheets.js. noted: called when something may have changed that is
  * worth keeping. keep() puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and
  * what is selected in fields. What was kept before is there again at the start.
  * root: the element that has the page in it; prefix: what all ids in that begin with, if it isn't the only page in the document; signal: aborted when it's gone.
- * @param {{ root?: HTMLElement, prefix?: string, signal?: AbortSignal, kept: Kept, page: () => Page, wear: (page: Page) => boolean, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], stepped?: Pictures["stepped"], share?: Pictures["share"], noted?: () => void, menu?: (x: number, y: number) => void }} options
+ * @param {{ root?: HTMLElement, prefix?: string, signal?: AbortSignal, kept: Kept, page: () => Page, wear: (page: Page) => boolean, pictures?: markup.Options["pictures"], documents?: markup.Options["documents"], drawn?: import("./drawn.js").Find, stepped?: Pictures["stepped"], share?: Pictures["share"], noted?: () => void, menu?: (x: number, y: number) => void }} options
  * menu(x, y): opens another menu where what is there has none of its own; not on fields, links and selected text, whose menus are the browser's.
  * open_menu(id, x, y): the menu of the thing with that id, there in the browser's window.
  * @returns {{ keep: () => void, open_menu: (id: string, x: number, y: number) => void }}
  */
-export function show({ root = document.body, prefix = "", signal, kept, page, wear, pictures, documents, stepped, share = () => 1, noted = () => {}, menu: other_menu }) {
+export function show({ root = document.body, prefix = "", signal, kept, page, wear, pictures, documents, drawn, stepped, share = () => 1, noted = () => {}, menu: other_menu }) {
 	const port = new Port(root, signal);
 	const asking = kept.asking(), timers = kept.timers();
 	const is_rtl = document.dir === "rtl";
 	/** @type {markup.Options} */
-	const options = { prefix, pictures, documents, is_stepped: (name) => stepped?.(name) !== undefined, rows: () => [1, 0] };
+	const options = { prefix, pictures, documents, is_stepped: (name) => stepped?.(name) !== undefined, is_drawn: (name) => drawn?.(name) !== undefined, rows: () => [1, 0] };
 	/** @type {Map<string, Shown>} */
 	const tables = new Map();
 	/** @type {Map<string, { menu: menus.Menu, owner: Thing }>} */
@@ -101,9 +103,13 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 	const reader = changes.reader(soon);
 	const planes = new Planes(root, prefix, signal, kept, soon, { stepped, share });
 
+	const drawings = drawn && new Drawn(root, drawn, settle, signal);
+
 	/** What had the focus before a field asked for it. @type {Element | null} */
 	let before_field = null;
 
+	const edited = new EditedTexts();
+	signal?.addEventListener("abort", () => edited.close());
 	const colored = new ColoredTexts();
 	signal?.addEventListener("abort", () => colored.close());
 	const helped = new HelpedTexts(signal);
@@ -116,6 +122,7 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 		const list_with_focus = list_around(focused);
 		if (!now || reader.changed) describe();
 		planes.update();
+		drawings?.update();
 		for (const table of tables.values()) table.rows.refresh(table.active);
 		for (const [id, table] of tables) {
 			const { list } = table.el;
@@ -127,6 +134,10 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 			if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) field_of(node)?.select_again(node);
 			give_focus(node);
 		}
+		edited.update([...root.querySelectorAll("textarea")].flatMap((node) => {
+			const from = origin(node)?.from, thing = from?.is === "thing" ? from.thing : undefined;
+			return thing?.kind === "field" && thing.shows ? [{ node, field: thing.field, shows: thing.shows, numbers: thing.numbers === true }] : [];
+		}));
 		colored.update([...root.querySelectorAll("textarea, :is(main, section) > :is(p, pre)")].flatMap((node) => {
 			const from = origin(node)?.from, thing = from?.is === "thing" ? from.thing : undefined;
 			const coloring = thing?.kind === "field" ? thing.field.coloring : thing?.kind === "text" ? thing.coloring : undefined;
@@ -679,7 +690,10 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 			const { x, y, width: w, height: h } = menu.getBoundingClientRect();
 			return { x, y, w, h };
 		});
-		is?.entered?.({ x: e.clientX, y: e.clientY, above, there });
+		if (node && is?.entered) {
+			const { x, y } = node.getBoundingClientRect();
+			is.entered({ x: e.clientX, y: e.clientY, in_x: e.clientX - x, in_y: e.clientY - y, above, there });
+		}
 		settle();
 	});
 	on("contextmenu", (e) => {
@@ -713,7 +727,8 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 	// The rest of the page follows in the next frame: Firefox brings the caret into view only after this event, and scrolls
 	// anywhere if the page is another one by then.
 	root.addEventListener("keydown", (e) => {
-		if (e.target instanceof HTMLInputElement && field_of(e.target) && is_typing(key_of(e), false)) port.uncover(e.target);
+		const field = e.target instanceof HTMLInputElement ? field_of(e.target) : undefined;
+		if (field && e.target instanceof HTMLInputElement && is_typing(key_of(e), false, field.can_change())) port.uncover(e.target);
 	});
 	root.addEventListener("input", ({ target }) => {
 		const field = field_of(target);
@@ -725,7 +740,10 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 		field.on.text = target.value;
 		field.touched();
 	});
+	/** What was selected and seen in the fields as they lost the focus. @type {WeakMap<HTMLTextAreaElement, { value: string, from: number, to: number, direction: "forward" | "backward" | "none", top: number, across: number }>} */
+	const left = new WeakMap();
 	on("focusout", ({ target }) => {
+		if (target instanceof HTMLTextAreaElement) left.set(target, { value: target.value, from: target.selectionStart, to: target.selectionEnd, direction: target.selectionDirection, top: target.scrollTop, across: target.scrollLeft });
 		if (target instanceof Element) leave(target);
 		const from = origin(target)?.from;
 		// Firefox also takes the focus away as it leaves the page, which isn't the person going elsewhere in it.
@@ -733,6 +751,13 @@ export function show({ root = document.body, prefix = "", signal, kept, page, we
 		if (from?.is === "thing" && from.thing.kind === "field" && is_here) from.thing.done?.("left");
 	});
 	on("focusin", ({ target }) => {
+		// Chrome puts the caret at the start of a field that gets the focus back as a dialog closes.
+		const was = target instanceof HTMLTextAreaElement && left.get(target);
+		if (was && target.selectionEnd === 0 && was.value === target.value) {
+			target.setSelectionRange(was.from, was.to, was.direction);
+			target.scrollTop = was.top;
+			target.scrollLeft = was.across;
+		}
 		if (target instanceof HTMLElement && target.localName === "figure") {
 			const el = plane_at(target)?.el;
 			el?.plane.is(el).focused?.(true, is_by_key);

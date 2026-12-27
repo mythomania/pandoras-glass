@@ -3,11 +3,12 @@
 --   pasting.new(options) -> Pasting. options:
 --     work: everything.doing's Doing. key(at): the same for all addresses of a thing
 --     cancel_key(): how the shortcut for canceling is shown, or nil. busy(by): that many more things are being done, or fewer, for which the program goes on
---     own_folder(told): the address of the folder for what is pasted without a target: told(address, ""), or told(nil, why). open(at, name, told): in a window
+--     own_folder(told): the address of the folder for what is pasted without a target: told(address, ""), or told(nil, why). open(at, name, told, spot): in a window
 --   Pasting: cut: thing_window's Cutting. stop_copying(from): what was started in that window -> whether there was anything
---     add(name, content, folder_at, from, told, said, properties): a new file. Without a folder, it's added to own_folder and opened. told: its window, if it was opened, or why not; or nil. said: as in thing_window's Program
+--     add(name, content, folder_at, from, told, said, properties, spot, opens): a new file. spot: where its window should be, if it's opened. Without a folder, it's added to own_folder and opened. opens: it's opened in any case. told: its window, if it was opened, or why not; or nil. said: as in thing_window's Program
 --     copy(things, folder_at, from, told): with the progress shown in that window
---     put(text, folder_at, from): what was cut or copied in this program, as everything.handed wrote it
+--     download(address, folder_at, from, opens): the file at that address of the web, opened if `opens`; nil: not possible on this system
+--     put(text, folder_at, from, spot): what was cut, copied or dragged in this program, as everything.handed wrote it
 local changes = require("things.changes")
 local described = require("web.described")
 local doing = require("everything.doing")
@@ -15,6 +16,7 @@ local handed = require("everything.handed")
 local property = require("finding.property")
 local reaching = require("everything.reach")
 local results = require("results")
+local presentations = require("everything.presentation")
 local thing = require("everything.thing")
 local thing_windows = require("everything.thing_window")
 
@@ -23,8 +25,10 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Opened = Function({ Optional(Own), String }, {})
---: Options = { reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened }, {}) }
---: Pasting = { cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, String, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own) }, {}) }
+--: Options = { reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Running })), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot) }, {}) }
+--: Pasting = { download = Optional(Function({ String, String, Own, Boolean }, {})), cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot) }, {}) }
+--: Downloaded = { name = String, content = String, properties = List(property.Text) }
+--: Copying = { from = Optional(Own), running = results.Running, told = doing.Done }
 --: Cut = { all = List(Thing), is_in = Set(String) }
 
 local PROGRESS_MS = 500
@@ -57,9 +61,10 @@ function M.new(o)
 	end } --: is(cutting, thing_windows.Cutting)
 
 	-- told: its window, if it was opened, or why not. said: as in thing_window's Program.
-	local function add(name, content, folder_at, from, told, said, properties)
+	local function add(name, content, folder_at, from, told, said, properties, spot, opens)
+		--: is(spot, Optional(presentations.Spot)); is(opens, Optional(Boolean))
 		--: is(said, Optional(String)); is(properties, Optional(List(property.Text)))
-		--: is(name, String); is(content, String)
+		--: is(name, String); is(content, doing.Content)
 		--: is(folder_at, Optional(String))
 		--: is(from, Optional(Own))
 		--: is(told, Optional(Function({ Optional(Own), String }, {})))
@@ -86,20 +91,20 @@ function M.new(o)
 				o.open(at, own_name or name, function(own, trouble)
 					if own then own.did(change, said or "") end
 					tell(own, trouble)
-				end)
+				end, spot)
 			end, properties)
 		end
 		--: is_function(put, { String, Boolean }, {})
-		if folder_at then return put(folder_at, false) end
+		if folder_at then return put(folder_at, opens == true) end
 		own_folder(function(own, why)
 			if own then return put(own, true) end
 			o.log(why)
 			tell(nil, why)
 		end)
 	end
-	--: is_function(add, { String, String, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})), Optional(String), Optional(List(property.Text)) }, {})
+	--: is_function(add, { String, doing.Content, Optional(String), Optional(Own), Optional(Function({ Optional(Own), String }, {})), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {})
 	-- What is being copied, and the window that says so.
-	local copying = {} --: is(copying, List({ from = Optional(Own), running = results.Running, told = doing.Done }))
+	local copying = {} --: is(copying, List(Copying))
 	-- Large copies take a while, so progress is shown, and the program goes on until they're finished.
 	local function copy(things, folder_at, from, told)
 		--: is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
@@ -130,10 +135,40 @@ function M.new(o)
 		o.wake(show, o.now_ms() + PROGRESS_MS)
 	end
 	--: is_function(copy, { List(Thing), String, Optional(Own), doing.Done }, {})
+	local fetch = o.download
+	local function download(address, folder_at, from, opens)
+		--: is(address, String); is(folder_at, String); is(from, Own); is(opens, Boolean)
+		if not fetch then return end
+		o.busy(1)
+		local key, one = o.cancel_key(), nil --: is(one, Optional(Copying))
+		local is_over = false
+		local function over()
+			is_over = true
+			o.busy(-1)
+			for i, other in ipairs(copying) do if other == one then table.remove(copying, i) break end end
+		end
+		from.say("Downloading…" .. (key and " To stop, press " .. key .. "." or ""))
+		local running = fetch(address, function(got, why)
+			over()
+			if not got then return from.say("Can't download " .. address .. ": " .. (why or "unknown error")) end
+			from.say("")
+			add(got.name, got.content, folder_at, from, nil, nil, got.properties, nil, opens)
+		end)
+		if is_over then return end
+		one = { from = from, running = { stop = function()
+			running.stop()
+			over()
+			from.say("Stopped")
+		end }, told = function() end }
+		copying[#copying + 1] = one
+	end
+	--: is_function(download, { String, String, Own, Boolean }, {})
 	local function stop_copying(from)
 		--: is(from, Own)
 		local is_any = false
-		for _, one in ipairs(copying) do
+		local all = {} --: is(all, List(Copying))
+		for i, one in ipairs(copying) do all[i] = one end
+		for _, one in ipairs(all) do
 			if one.from == from then
 				one.running.stop()
 				is_any = true
@@ -142,7 +177,8 @@ function M.new(o)
 		return is_any
 	end
 	--: is_function(stop_copying, { Own }, { Boolean })
-	local function put_things(text, folder_at, from)
+	local function put_things(text, folder_at, from, spot)
+		--: is(spot, Optional(presentations.Spot))
 		--: is(text, String)
 		--: is(folder_at, Optional(String))
 		--: is(from, Optional(Own))
@@ -171,6 +207,9 @@ function M.new(o)
 						end)
 					end
 				end)
+			elseif verb == "carry" then
+				-- Dropped where there's no folder, they only open.
+				for _, one in ipairs(found) do o.open(one.at, one.name, function(own, why) if not own then told(nil, why) end end, spot) end
 			elseif verb == "take" then told(nil, "Files can only be moved into a folder.") end
 			if #lost > 0 then told(nil, table.concat(lost, " ")) end
 		end
@@ -198,9 +237,9 @@ function M.new(o)
 		ask(1)
 	end
 
-	--: is_function(put_things, { String, Optional(String), Optional(Own) }, {})
+	--: is_function(put_things, { String, Optional(String), Optional(Own), Optional(presentations.Spot) }, {})
 
-	local pasting = { cut = cutting, stop_copying = stop_copying, add = add, copy = copy, put = put_things } --: is(pasting, Pasting)
+	local pasting = { download = fetch and download or nil, cut = cutting, stop_copying = stop_copying, add = add, copy = copy, put = put_things } --: is(pasting, Pasting)
 	return pasting
 end
 --: is_function(M.new, { Options }, { Pasting })

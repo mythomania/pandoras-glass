@@ -51,6 +51,8 @@ local function paint(p, x, y)
 		return { kind = "conic", x = p.x + x, y = p.y + y, angle = p.angle, stops = p.stops }
 	elseif p.kind == "steps" then
 		return { kind = "steps", of = p.of, number = p.number, x = p.x + x, y = p.y + y, w = p.w, h = p.h, seen = p.seen, scaling = p.scaling }
+	elseif p.kind == "planes" then
+		return { kind = "planes", of = p.of, x = p.x + x, y = p.y + y, w = p.w, h = p.h, scaling = p.scaling }
 	else
 		return { kind = "picture", image = p.image, x = p.x + x, y = p.y + y, w = p.w, h = p.h, tiled = p.tiled, cut = p.cut, sides = p.sides }
 	end
@@ -82,6 +84,10 @@ local function shift(into, ops, x, y)
 				local u, v = at(px - x, py - y)
 				return u + x, v + y
 			end, op.is_moving)
+		elseif op.kind == "filtered" then
+			local list, edge = display.new(), op.edge
+			shift(list, op.own.ops, x, y)
+			into:filter(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, op.how, { x = edge.x + x, y = edge.y + y, w = edge.w, h = edge.h })
 		else
 			local map, cut, list = op.map, op.cut, display.new()
 			-- If the group has a map, only the map is changed.

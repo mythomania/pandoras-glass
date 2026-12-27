@@ -3,8 +3,8 @@
 --   web_page.serve({ web, port, places, bases, devices, keep, begin, search, tiles, colors, helping, script, look }) -> web.server's Handing, or nil and why
 --     web: linux.system's. port, places, devices, keep: as for web.server. bases: the public addresses, the one for links first
 --     begin(gives, device, is_private) -> the Beginning of a device, or nil and why there is none. gives, is_private: what web.devices stores for the device. The device can reach everything from there
---     Beginning: { folder, name, shows, can_change, files, removed }. can_change: nil: the device can only read. files, removed: as everything.shared_folder has them. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
---     search(root): an everything.search for what is in everything.looking's Root. tiles: picture.tiles'. colors: everything.text_colors'. helping: everything.text_helping's. script: page/everything/start.js with all its imports (page/build). look() -> the user's look.json, or nil
+--     Beginning: { folder, name, notebooks, shows, can_change, files, removed }. notebooks(): those in it, as everything.shared_notebooks' Shared. can_change: nil: the device can only read. files, removed: as everything.shared_folder has them. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
+--     search(root, notebooks): an everything.search for what is in everything.looking's Root. tiles: picture.tiles'. colors: everything.text_colors'. helping: everything.text_helping's. script: page/everything/start.js with all its imports (page/build). look() -> the user's look.json, or nil
 local carried = require("web.carried")
 local devices_of = require("web.devices")
 local files_of = require("web.files")
@@ -15,10 +15,15 @@ local looking = require("everything.looking")
 local pages = require("ui.page")
 local reaching = require("web.reaching")
 local search_carried = require("everything.search_carried")
+local model_views = require("everything.model_views")
+local model_views_carried = require("everything.model_views_carried")
+local picture_edits = require("everything.picture_edits")
+local picture_edits_carried = require("everything.picture_edits_carried")
 local remote_files = require("everything.remote_files")
 local remote_files_carried = require("everything.remote_files_carried")
 local searches = require("everything.search")
 local servers = require("web.server")
+local shared_notebooks = require("everything.shared_notebooks")
 local text_colors = require("everything.text_colors")
 local text_colors_carried = require("everything.text_colors_carried")
 local text_helping = require("everything.text_helping")
@@ -28,8 +33,9 @@ local tiles_of = require("picture.tiles")
 
 local M = {}
 
---: Beginning = { folder = folders.Folder, name = String, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder) }
---: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, helping = text_helping.TextHelping, script = String, look = Function({}, { Optional(String) }) }
+--: Notebooks = Function({}, { List(shared_notebooks.Shared) })
+--: Beginning = { folder = folders.Folder, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews) }
+--: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, helping = text_helping.TextHelping, script = String, look = Function({}, { Optional(String) }) }
 
 local AT, REMOVED = "shared", "removed"
 
@@ -64,7 +70,7 @@ function M.serve(o)
 		local scripts = {} --: is(scripts, List(String))
 		if one then scripts[1] = files:address("everything.js") end
 		return pages.html({ title = "Everything", look = {}, top = {}, main = { kind = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
-			styles = { files:address("base.css") }, scripts = scripts, first = '{"look":' .. (look and json.text(look) or "null") .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. "}" })
+			styles = { files:address("base.css") }, scripts = scripts, first = '{"look":' .. (look and json.text(look) or "null") .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
 	--: is_function(page, { String }, { String })
 	handing, why = o.web:hand_out({ name = "everything", port = o.port, places = o.places, devices = o.devices, keep = o.keep, origins = function(port)
@@ -79,9 +85,12 @@ function M.serve(o)
 	end, reached = function(device)
 		local one = begin(device)
 		if not one then return nil end
-		local search = o.search({ at = AT, name = one.name, folder = one.folder })
+		local search = o.search({ at = AT, name = one.name, folder = one.folder }, one.notebooks)
 		local begins = { search = function(side) return search_carried.Search(side).write(search, "search") end, [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_carried.TextColors(side).write(o.colors, "colors") end, helping = function(side) return text_helping_carried.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.Beginnings)
-		local own_files, removed = one.files, one.removed
+		local own_files, removed, edits = one.files, one.removed, one.edits
+		if edits then begins.edits = function(side) return picture_edits_carried.PictureEdits(side).write(edits, "edits") end end
+		local models = one.models
+		if models then begins.models = function(side) return model_views_carried.ModelViews(side).write(models, "models") end end
 		if own_files and removed then
 			begins.files = function(side) return remote_files_carried.RemoteFiles(side).write(own_files, "files") end
 			begins[REMOVED] = function(side) return folder_carried.Folder(side).write(removed, REMOVED) end

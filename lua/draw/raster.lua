@@ -13,6 +13,7 @@
 -- alpha; an alpha below 0xff blends.
 local bit = require("bit")
 local bends = require("draw.bend")
+local filters = require("draw.filter")
 local blends = require("draw.blend")
 local covers = require("draw.cover")
 local paints = require("draw.paint")
@@ -29,6 +30,9 @@ local huge = math.huge
 --: Image = { px = Pixels, w = Number, h = Number }
 
 local M = {}
+
+--: local Pass = filters.Pass
+--: local Plan = filters.Plan
 
 -- A surface of w x h pixels that are in px, with the clip covering all of it. new: the functions of bind.memory. px can be replaced
 -- by as many others.
@@ -384,6 +388,13 @@ function M.image(s, src, w, h, x, y, is_opaque)
 	end
 end
 
+-- Draws the premultiplied color c over the pixel at `at`, with coverage k (0 to 255).
+local function blend_at(px, at, c, k)
+	--: is(px, Pixels)
+	if k < 255 then c = mix(0, c, k) end
+	if rshift(c, 24) == 255 then px:set(at, c) elseif c ~= 0 then px:set(at, over(px:get(at), c)) end
+end
+
 -- Fills what source (draw.cover) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, with color, or with the colors of
 -- rows (draw.paint).
 function M.paint(s, source, x0, y0, x1, y1, color, rows)
@@ -401,12 +412,22 @@ function M.paint(s, source, x0, y0, x1, y1, color, rows)
 			-- The row is empty.
 		elseif rows then
 			rows:row(y, colors, a, b)
-			for x = a, b - 1 do
-				local c = colors:get(x)
-				local k = floor((x >= m0 and x < m1 and v or out:get(x)) * 255 + 0.5)
-				if k < 255 then c = mix(0, c, k) end
-				if rshift(c, 24) == 255 then px:set(row + x, c) elseif c ~= 0 then px:set(row + x, over(px:get(row + x), c)) end
+			-- Most of a picture is copied as it is.
+			local whole_from, whole_to = b, b
+			if rows.is_opaque and v * 255 >= 254.5 and m1 > m0 then
+				whole_from, whole_to = m0, m1
+				px:copy(row + m0, colors, m0, m1 - m0)
 			end
+			if whole_from == b and v * 255 >= 254.5 and m1 > m0 then
+				-- Without the coverage, which is the same for all of them.
+				whole_from, whole_to = m0, m1
+				for x = m0, m1 - 1 do
+					local c = colors:get(x)
+					if c >= 0xff000000 then px:set(row + x, c) elseif c ~= 0 then px:set(row + x, over(px:get(row + x), c)) end
+				end
+			end
+			for x = a, whole_from - 1 do blend_at(px, row + x, colors:get(x), floor((x >= m0 and x < m1 and v or out:get(x)) * 255 + 0.5)) end
+			for x = whole_to, b - 1 do blend_at(px, row + x, colors:get(x), floor(out:get(x) * 255 + 0.5)) end
 		else
 			for x = a, m0 - 1 do
 				local k = floor(out:get(x) * ca + 0.5)
@@ -584,6 +605,93 @@ function M.bent(s, from, bend, index, size)
 	end
 end
 --: is_function(M.bent, { Surface, Surface, bends.Bend, Number, Number }, {})
+
+-- Filters (draw.filter) -----------------------------------------------------------------------------------------------
+
+-- A row of a pass: into `out`, from its pixel `to` on, for pixels x0 to x1 of row y of the pass's grid. from: what the pass before made, `before`.
+local function pass_row(out, to, from, before, pass, y, x0, x1)
+	--: is(out, Pixels); is(to, Number); is(from, Surface); is(before, filters.Picture); is(pass, Pass); is(y, Number); is(x0, Number); is(x1, Number)
+	local px, stride, taps, by, edge = from.px, from.stride, pass.taps, pass.by, pass.edge
+	-- The first and last pixel that a sample may take, from the corner of `from`.
+	local left, top = max(0, floor(edge.x0) - before.x), max(0, floor(edge.y0) - before.y)
+	local right, bottom = max(left, min(before.w, ceil(edge.x1) - before.x) - 1), max(top, min(before.h, ceil(edge.y1) - before.y) - 1)
+	local is_whole = by == 1
+	for i = 1, #taps, 3 do is_whole = is_whole and (taps[i] or 0) % 1 == 0 and (taps[i + 1] or 0) % 1 == 0 end
+	for x = x0, x1 - 1 do
+		local a, r, g, b = 0, 0, 0, 0
+		if is_whole then
+			local u, v = x - before.x, y - before.y
+			for i = 1, #taps, 3 do
+				local k = taps[i + 2] or 0
+				local c = px:get(max(top, min(bottom, v + (taps[i + 1] or 0))) * stride + max(left, min(right, u + (taps[i] or 0))))
+				a, r, g, b = a + rshift(c, 24) * k, r + band(rshift(c, 16), 255) * k, g + band(rshift(c, 8), 255) * k, b + band(c, 255) * k
+			end
+		else
+			local u, v = (x + 0.5) * by - before.x - 0.5, (y + 0.5) * by - before.y - 0.5
+			for i = 1, #taps, 3 do
+				local uu, vv, k = max(left, min(right, u + (taps[i] or 0))), max(top, min(bottom, v + (taps[i + 1] or 0))), taps[i + 2] or 0
+				local iu, iv = floor(uu), floor(vv)
+				local s, t, at = uu - iu, vv - iv, iv * stride + iu
+				local next_, below = iu < right and 1 or 0, iv < bottom and stride or 0
+				local c0, c1, c2, c3 = px:get(at), px:get(at + next_), px:get(at + below), px:get(at + below + next_)
+				local k0, k1, k2, k3 = (1 - s) * (1 - t) * k, s * (1 - t) * k, (1 - s) * t * k, s * t * k
+				a = a + rshift(c0, 24) * k0 + rshift(c1, 24) * k1 + rshift(c2, 24) * k2 + rshift(c3, 24) * k3
+				r = r + band(rshift(c0, 16), 255) * k0 + band(rshift(c1, 16), 255) * k1 + band(rshift(c2, 16), 255) * k2 + band(rshift(c3, 16), 255) * k3
+				g = g + band(rshift(c0, 8), 255) * k0 + band(rshift(c1, 8), 255) * k1 + band(rshift(c2, 8), 255) * k2 + band(rshift(c3, 8), 255) * k3
+				b = b + band(c0, 255) * k0 + band(c1, 255) * k1 + band(c2, 255) * k2 + band(c3, 255) * k3
+			end
+		end
+		out:set(to + x - x0, bor(lshift(floor(a + 0.5), 24), lshift(floor(r + 0.5), 16), lshift(floor(g + 0.5), 8), floor(b + 0.5)))
+	end
+end
+
+-- Draws a pass into a surface, beginning at its first pixel.
+function M.pass(s, from, before, pass)
+	--: is(s, Surface); is(from, Surface); is(before, filters.Picture); is(pass, Pass)
+	local to = pass.to
+	for y = 0, to.h - 1 do pass_row(s.px, y * s.stride, from, before, pass, to.y + y, to.x, to.x + to.w) end
+end
+--: is_function(M.pass, { Surface, Surface, filters.Picture, Pass }, {})
+
+-- The same for one channel, from 0 to 1, not premultiplied.
+local function clamped(v) return max(0, min(1, v)) end
+
+-- Of the noise at a pixel, from -0.5 to 0.5. The shader calculates the same.
+local function noise_at(x, y)
+	local seed = (x * 1619 + y * 31337) % 65536
+	return floor((seed * seed * 15731 + seed * 789221 + 1376312589) % 2 ^ 32 / 65536) % 256 / 255 - 0.5
+end
+
+-- Draws the last pass over what is there, and changes its colors before that.
+function M.filtered(s, from, before, pass, plan, x0, y0, x1, y1)
+	--: is(s, Surface); is(from, Surface); is(before, filters.Picture); is(pass, Pass); is(plan, Plan)
+	local px, row, color, noise = s.px, s.colors, plan.color, plan.noise
+	for y = max(y0, s.y0), min(y1, s.y1) - 1 do
+		local a, b = max(x0, s.x0), min(x1, s.x1)
+		pass_row(row, a, from, before, pass, y, a, b)
+		for x = a, b - 1 do
+			local c = row:get(x)
+			local alpha = rshift(c, 24)
+			if alpha > 0 and (color or noise) then
+				local red, green, blue = band(rshift(c, 16), 255) / alpha, band(rshift(c, 8), 255) / alpha, band(c, 255) / alpha
+				if color then
+					-- In the order and with the clamping of CSS's filter functions.
+					local bright, strong = color.brightness, color.contrast
+					red, green, blue = clamped((clamped(red * bright) - 0.5) * strong + 0.5), clamped((clamped(green * bright) - 0.5) * strong + 0.5), clamped((clamped(blue * bright) - 0.5) * strong + 0.5)
+					local gray, full = 0.2126 * red + 0.7152 * green + 0.0722 * blue, color.saturation
+					red, green, blue = clamped(gray + (red - gray) * full), clamped(gray + (green - gray) * full), clamped(gray + (blue - gray) * full)
+				end
+				if noise then
+					local by = noise_at(x - plan.left, y - plan.top) * noise.amount
+					red, green, blue = clamped(red + by), clamped(green + by), clamped(blue + by)
+				end
+				c = bor(lshift(alpha, 24), lshift(floor(red * alpha + 0.5), 16), lshift(floor(green * alpha + 0.5), 8), floor(blue * alpha + 0.5))
+			end
+			if alpha > 0 then px:set(y * s.stride + x, over(px:get(y * s.stride + x), c)) end
+		end
+	end
+end
+--: is_function(M.filtered, { Surface, Surface, filters.Picture, Pass, Plan, Number, Number, Number, Number }, {})
 
 -- Moves the pixels of rectangle (x, y, w, h) (whole pixels, within the
 -- surface) by (dx, dy), ignoring the clip. Pixels that are moved outside of it are

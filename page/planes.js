@@ -3,7 +3,8 @@
 import * as changes from "./things/changes.js";
 import { plane_style } from "./ui/markup.js";
 import { origin } from "./match.js";
-import { Tiles } from "./tiles.js";
+import { Over } from "./drawings/over.js";
+import { Part, Tiles } from "./tiles.js";
 /** @import { Key, Press } from "./ui/control.js" */
 /** @import { At } from "./ui/place.js" */
 /** @import { Kept } from "./ui/kept.js" */
@@ -46,7 +47,7 @@ export class Planes {
 	#kept;
 	#soon;
 	// at: where it was when it was as wide as that.
-	/** @type {Map<HTMLElement, { reader: changes.Reader, style: string, at: Place | undefined, wide: number, tiles: Tiles | undefined }>} */
+	/** @type {Map<HTMLElement, { reader: changes.Reader, style: string, at: Place | undefined, wide: number, tiles: Tiles | Part | undefined, drawn: string }>} */
 	#all = new Map();
 	#sizes;
 	#pictures;
@@ -87,9 +88,11 @@ export class Planes {
 		}
 		for (const node of this.#root.querySelectorAll("figure")) {
 			const known = this.#all.get(node), at = plane_at(node);
-			if (!at || (known && !known.reader.changed && known.style === plane_style(at.el))) continue;
-			this.#put(node);
-			if (!known) this.#sizes.observe(node);
+			if (!at) continue;
+			if (!known || known.reader.changed || known.style !== plane_style(at.el)) {
+				this.#put(node);
+				if (!known) this.#sizes.observe(node);
+			} else this.#draw(node, at.el);
 		}
 	}
 
@@ -103,13 +106,13 @@ export class Planes {
 		let known = this.#all.get(node);
 		/** @type {At | undefined} */
 		const before = known ? is_resized ? known.at : undefined : this.#kept.place(node.id.slice(this.#prefix.length));
-		if (!known) this.#all.set(node, known = { reader: changes.reader(this.#soon), style: "", at: undefined, wide: 0, tiles: undefined });
+		if (!known) this.#all.set(node, known = { reader: changes.reader(this.#soon), style: "", at: undefined, wide: 0, tiles: undefined, drawn: "" });
 		const { x = 0, offset: y } = before ?? place_of(node, on);
 		const { plane } = el, style = plane_style(el);
 		const { stepped, share } = this.#pictures, of = el.picture === undefined ? undefined : stepped?.(el.picture);
 		if (known.tiles?.of !== of) {
 			known.tiles?.stop();
-			known.tiles = of && new Tiles(of, share);
+			known.tiles = of && ("address" in of ? new Part(of) : new Tiles(of, share));
 		}
 		changes.reading(known.reader, () => (plane.changes.read("wanted"), plane.follow(el), of?.changes.read(""), of && share(), true));
 		if (known.style !== style) node.style.cssText = known.style = style;
@@ -124,10 +127,32 @@ export class Planes {
 		known.at = place_of(node, on);
 		known.wide = on.getBoundingClientRect().width;
 		known.tiles?.draw(node);
+		this.#draw(node, el);
 		if (plane.asks) {
 			plane.asks = false;
 			node.focus({ preventScroll: true });
 		}
+	}
+
+	/**
+	 * What lies over the picture, and the pointer of the tool in use, which a finger would scroll away from.
+	 * @param {HTMLElement} node
+	 * @param {Plane} el
+	 */
+	#draw(node, el) {
+		const { hand } = el.plane, known = this.#all.get(node), cursor = hand ? (el.plane.pointer ?? hand.cursor(undefined) ?? "").replace("_", "-") : "";
+		if (node.style.cursor !== cursor) node.style.cursor = cursor;
+		const touch = hand ? "none" : "";
+		if (node.style.touchAction !== touch) node.style.touchAction = touch;
+		const svg = el.over && node.querySelector(":scope > span > svg");
+		if (!svg || !el.over || !known) return;
+		const { width: w, height: h } = svg.getBoundingClientRect(), key = `${el.over.version} ${w} ${h} ${svg.childElementCount}`;
+		if (known.drawn === key || w === 0) return;
+		const list = new Over();
+		/** @type {any} */ (el.over.draw)(list, w, h);
+		svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+		list.put(svg);
+		known.drawn = `${el.over.version} ${w} ${h} ${svg.childElementCount}`;
 	}
 
 	/** Where each is goes into what is kept. */
@@ -177,8 +202,24 @@ export function key_on(node, el, key) {
 }
 
 // The pointer that was put down on one last.
-/** @type {{ node: HTMLElement, id: number, from: PointerEvent, moved: boolean, up: boolean } | undefined} */
+/** @type {{ node: HTMLElement, id: number, from: PointerEvent, moved: boolean, up: boolean, is_hand: boolean } | undefined} */
 let held;
+/** The press before that, for those that follow at once. */
+let last = { time: 0, x: 0, y: 0, count: 0 };
+/** How soon and how close a press has to come to count as the next one of a double click (ms, pixels). */
+const AGAIN_MS = 500, AGAIN_AT = 5;
+
+/**
+ * Tells the tool in use what the pointer does. Whether it took it.
+ * @param {{ node: HTMLElement, el: Plane }} at
+ * @param {"press" | "move" | "release"} is
+ * @param {PointerEvent} e
+ */
+function hand_on({ node, el }, is, e) {
+	const [x, y] = inside(node, e);
+	stand(node, el);
+	return el.plane.is(el).point?.({ is, button: is === "press" ? "left" : undefined, x, y, w: node.clientWidth, h: node.clientHeight, dx: 0, dy: 0, count: last.count, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, device: e.pointerType }) ?? false;
+}
 
 /**
  * Something on it was pressed, if the pointer didn't move it.
@@ -188,7 +229,7 @@ let held;
  */
 export function press_on({ node, el }, e, press) {
 	const on = node.firstElementChild, [x, y] = inside(node, e);
-	if (held?.moved || !on || x >= node.clientWidth || y >= node.clientHeight) return;
+	if (held?.moved || held?.is_hand || !on || x >= node.clientWidth || y >= node.clientHeight) return;
 	stand(node, el);
 	el.plane.is(el).press?.({ ...press, x, y, w: node.clientWidth, h: node.clientHeight });
 }
@@ -218,11 +259,17 @@ export function listen_to_planes(root, signal, settle) {
 		held = undefined;
 		const at = plane_at(e.target);
 		// A finger scrolls it by itself, as long as it has nothing to draw.
-		if (!at || e.button !== 0 || (e.pointerType === "touch" && !at.el.plane.gives())) return;
+		if (!at || e.button !== 0 || (e.pointerType === "touch" && !at.el.plane.gives() && !at.el.plane.hand)) return;
 		const [x, y] = inside(at.node, e);
 		// Not on its bars.
 		if (x < 0 || y < 0 || x >= at.node.clientWidth || y >= at.node.clientHeight) return;
-		held = { node: at.node, id: e.pointerId, from: e, moved: false, up: false };
+		held = { node: at.node, id: e.pointerId, from: e, moved: false, up: false, is_hand: at.el.plane.hand !== undefined };
+		if (!held.is_hand) return;
+		const is_again = e.timeStamp - last.time < AGAIN_MS && Math.abs(e.clientX - last.x) < AGAIN_AT && Math.abs(e.clientY - last.y) < AGAIN_AT;
+		last = { time: e.timeStamp, x: e.clientX, y: e.clientY, count: is_again ? last.count + 1 : 1 };
+		at.node.setPointerCapture(e.pointerId);
+		hand_on(at, "press", e);
+		settle();
 	}, { capture: true, signal });
 	/**
 	 * @param {HTMLElement} node
@@ -234,7 +281,7 @@ export function listen_to_planes(root, signal, settle) {
 		const el = plane_at(node)?.el, [x, y] = inside(node, e);
 		if (!el) return;
 		stand(node, el);
-		el.plane.is(el).drag?.({ x, y, w: node.clientWidth, h: node.clientHeight, start, ends, device: e.pointerType });
+		el.plane.is(el).drag?.({ x, y, w: node.clientWidth, h: node.clientHeight, start, ends, ctrl: e.ctrlKey, device: e.pointerType });
 		settle();
 	}
 	// A second finger came, or the browser took the pointer away.
@@ -245,8 +292,19 @@ export function listen_to_planes(root, signal, settle) {
 		settle();
 	}
 	root.addEventListener("pointermove", (e) => {
-		if (held?.id !== e.pointerId || held.up) return;
+		if (held?.id !== e.pointerId || held.up) {
+			const at = e.pointerType === "touch" ? undefined : plane_at(e.target);
+			if (at?.el.plane.hand && !hand_on(at, "move", e)) settle();
+			return;
+		}
 		const { node, from } = held;
+		if (held.is_hand) {
+			const el = plane_at(node)?.el;
+			// Those that the browser has joined into this one, so that a fast line stays round.
+			if (el) for (const one of e.getCoalescedEvents?.().slice(0, -1) ?? []) hand_on({ node, el }, "move", one);
+			if (el) hand_on({ node, el }, "move", e);
+			return settle();
+		}
 		if (!held.moved) {
 			// Until then what lies under the pointer is pressed.
 			if (Math.max(Math.abs(e.clientX - from.clientX), Math.abs(e.clientY - from.clientY)) < (SLOP[e.pointerType] ?? 4)) return;
@@ -259,6 +317,11 @@ export function listen_to_planes(root, signal, settle) {
 	root.addEventListener("pointerup", (e) => {
 		if (held?.id !== e.pointerId || held.up) return;
 		held.up = true;
+		const el = plane_at(held.node)?.el;
+		if (held.is_hand && el) {
+			hand_on({ node: held.node, el }, "release", e);
+			return settle();
+		}
 		if (held.moved) drag(held.node, e, false, true);
 	}, { capture: true, signal });
 	root.addEventListener("pointercancel", (e) => { if (held?.id === e.pointerId) give_up(); }, { capture: true, signal });

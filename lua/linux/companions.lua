@@ -1,16 +1,18 @@
 -- companions.lua, on Linux: the stream is a socket, 3 in the other process.
 --
 --   companions({ c, memory, architecture, root, socket, now_ms }) -> { start }; as linux.system has them
---   companions.inside(c, memory, parent) -> an Inside; parent: the id of the process that started this one
+--   companions.inside(c, memory, parent, architecture, root) -> an Inside; parent: the id of the process that started this one
 local companions = require("companions")
 local connections = require("linux.connections")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local files_of = require("linux.files")
+local folders = require("folders.on_disk")
 local processes = require("linux.processes")
 local programs = require("linux.programs")
 local sockets = require("linux.sockets")
 local streams = require("net.streams")
+local watching = require("linux.watching")
 
 local LEAVE_MS = 2000
 
@@ -67,7 +69,8 @@ function M.new(opts)
 	return { start = start }
 end
 
-function M.inside(c, memory, parent)
+function M.inside(c, memory, parent, architecture, root)
+	--: is(architecture, String); is(root, String)
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)
 	--: is(parent, Number)
@@ -77,7 +80,16 @@ function M.inside(c, memory, parent)
 	local fd = assert((c.dup(3)), "there is no socket")
 	c.fcntl_F_SETFL(fd, c.O_NONBLOCK)
 	local socket, process, files = sockets(c, memory, function(why) error(why, 0) end), processes(c), files_of(c, memory)
-	return { take_low_priority = function()
+	local start = M.new({ c = c, memory = memory, architecture = architecture, root = root, socket = socket, now_ms = process.now_ms }).start
+	return { disk_folders = function(is_low)
+		--: is(is_low, Boolean)
+		local watch = watching({ c = c, memory = memory, socket = socket })
+		local disk = folders({ start = start, wake = socket.wake, now_ms = process.now_ms, watch = watch.file, is_low = is_low })
+		return { at = disk.at, close = function()
+			disk.close()
+			watch.close()
+		end }
+	end, take_low_priority = function()
 		-- The lowest. The disk follows it (ioprio_set(2), "Notes").
 		c.setpriority(c.PRIO_PROCESS, 0, 19)
 	end, memory = memory, files = files.on_disk(), random = files.random, now_ms = process.now_ms, unix_time = process.unix_time, wait = socket.wait, wake = socket.wake, parent = connections(c, memory, socket)(fd) }

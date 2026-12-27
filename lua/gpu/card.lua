@@ -5,17 +5,21 @@
 --
 --   gpu(vk, memory, shaders) -> { list, open }, or raises an error if the
 --     shaders and gpu.interface disagree. vk: a Library of c/vulkan.lua;
---     shaders: { vertex, fragment }, Strings
+--     shaders: { vertex, fragment, plain_fragment, planes_fragment }, Strings: plain_fragment: for
+--     plain items (gpu.interface); planes_fragment: converts pictures of films; solid_vertex, solid_fragment, solid_shrink: those for
+--     triangles (gpu.solid), or nil
 --   list() -> the cards; open(number) -> a Card, or nil and why not
 --   card:buffer(bytes) -> a copy of them for the card, which never changes
+--   card:filled(size, fill) -> the same, without a copy: fill(into) writes the first `size` bytes. `into` is slow to read
 --   card:room(size) -> memory that a picture is read into
 --   card:picture(kind, w, h): "mask", 8 bits for each pixel, which can't be
---     drawn into, or "color", 0xAARRGGBB
+--     drawn into, or "color", 0xAARRGGBB, or "solid": a "color" that has a depth for
+--     each pixel besides, which only "solid" steps see
 --   card.shares: whether it can make pictures that other programs show, which then are on the same card (exported)
 --   card:exported(w, h, modifiers) -> a picture, 0xAARRGGBB, that another process shows as a dma-buf, and an Export: where
 --     it is, or nil, nil and why not. modifiers: how it may lie in memory, https://docs.kernel.org/gpu/drm-uapi.html, "Open-Source
 --     User Waiver"; the driver takes one of them. It can only be filled, by "upload" and "copy". After each order that does,
---     the others may read it once that order is done, and before the next one nobody may any more: who calls sees to that.
+--     the others may read it once that order is done (they can wait for ticket.signal), and before the next one nobody may any more: who calls sees to that.
 --     The descriptor in the Export is the caller's to close
 --   card:let_go(picture): it isn't needed any more
 --   card:give_back(one): nor is this buffer or room, and it can't be used
@@ -29,19 +33,39 @@
 --     { kind = "draw", into, x, y, w, h, clear, left, top, draws }
 --       only within the rectangle; clear: it's transparent before; left, top:
 --       which pixel of the target its first one is; draws: { { first, count,
---       masks, picture, behind, replaces, by }, ... }: which items. replaces:
---       they aren't put over what is there, but take its place
+--       masks, picture, behind, replaces, is_plain, is_planes, by }, ... }: which items. replaces:
+--       they aren't put over what is there, but take its place; is_plain: all
+--       of them are plain (gpu.interface), so the small shader is enough; is_planes: for
+--       planes_fragment, replaces what is there
 --       by: { records, items, x0, y0, x1, y1, reals }: items: the word at which they
 --       begin in the records; only within x0 to y1, pixels of the picture;
 --       reals: as gpu.interface has them
 --     { kind = "read", from, x, y, w, h, into = a room }: 0xAARRGGBB or bytes
+--     { kind = "solid", into, clear, draws }: triangles into all of a "solid" picture, of which the nearer cover the
+--       farther. clear: nothing is there before, and nothing is near; draws: { { records, count, picture, blends,
+--       x, y, w, h, pixels, constants }, ... }: only within x, y, w, h; pixels: whoever gives the triangles knows that no more fragments are calculated for them
+--       (gpu.solid.pixels_of), which counts if it's less than the rectangle allows; count: how many vertices, three for each triangle, which the shader finds in the records
+--       as gpu.solid says; picture: what it reads as the draw's texture; blends: it's put over what is there
+--       and covers nothing that is drawn later; constants: as gpu.solid has them. index_size: 0, or 2 or 4 if the card itself reads the
+--       index of each vertex, so that it can use the result for a vertex again: whole numbers of so many bytes, one after the other
+--       from byte index_at of the records, a multiple of index_size, and each below 2^24 (Vulkan's least maxDrawIndexedIndexValue),
+--       which whoever draws has to see to
+--     { kind = "shrink", from, into, by, x, y, w, h }: x, y, w, h of a "color" picture, each pixel the mean of `by` x `by` stored
+--       pixels of a "solid" one that is exactly `by` times as large, for smooth edges. by: 2 to gpu.solid.MOST_SHRINK
+--   card.no_solid: why it draws no "solid" and "shrink" steps, or nil
+--   card.costs: what "solid" and "shrink" steps cost here (gpu.solid's Costs). An order that could take longer than their `longest` is an error. nil until
+--     gpu.solid_costs measures them; without them, these steps are an error
 --   ticket:wait(ms) -> "done", "waiting" or "lost"
+--   ticket.exported: the exported pictures that the order fills. ticket.signal: a descriptor that the kernel signals
+--     when the order is finished (a sync file, https://docs.kernel.org/driver-api/sync_file.html), or -1 if it already
+--     is; nil if there are no such pictures, something is read back, or the driver can't. It's the caller's to close
 --   room:bytes() -> what was read, once that is done
 --
 -- A picture that nothing was put into yet has to be cleared or filled as a
 -- whole first, as it could still have what another program left there.
 local bit = require("bit")
 local interface = require("gpu.interface")
+local solid = require("gpu.solid")
 local memories = require("bind.memory")
 local spirv = require("gpu.spirv")
 local vulkan = require("c.vulkan")
@@ -51,7 +75,7 @@ local floor, min, max = math.floor, math.min, math.max
 
 --: local Vk = vulkan.Library
 --: local Bytes = memories.Bytes
---: Shaders = { vertex = String, fragment = String }
+--: Shaders = { vertex = String, fragment = String, plain_fragment = String, planes_fragment = String, solid_vertex = Optional(String), solid_fragment = Optional(String), solid_shrink = Optional(String) }
 -- nodes: { major, minor } of its files in /dev/dri, as far as they're known
 --: Listed = { name = String, kind = Number, vendor = Number, device = Number, nodes = List(List(Number)) }
 --: local Modifier = vulkan.Modifier
@@ -61,20 +85,25 @@ local floor, min, max = math.floor, math.min, math.max
 -- How a step uses a picture: its layout, and which stage of the card reads or writes it how.
 --: Use = { layout = Number, stage = Number, access = Number, writes = Boolean }
 --: Picture = { kind = String, w = Number, h = Number, image = vulkan.VkImage, view = Optional(vulkan.VkImageView), memory = vulkan.VkDeviceMemory,
---:     frames = Map(Boolean, vulkan.VkFramebuffer), use = Optional(Use), is_whole = Boolean, is_exported = Boolean }
+--:     frames = Map(Boolean, vulkan.VkFramebuffer), use = Optional(Use), is_whole = Boolean, is_exported = Boolean, depth = Optional(Picture),
+--:     solid_frames = Map(Boolean, vulkan.VkFramebuffer) }
 --: Buffer = { kind = "buffer", size = Number, buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory }
 -- Memory that both see. ticket: of the last order that uses it
 --: Shared = { buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory, mapped = Bytes, size = Number, usage = Number, ticket = Optional(Ticket) }
 --: Room = { kind = "room", size = Number, buffer = vulkan.VkBuffer, ticket = Optional(Ticket), bytes = Method({}, { Bytes }) }
---: Ticket = { state = String, wait = Method({ Number }, { String }) }
+--: Ticket = { state = String, wait = Method({ Number }, { String }), exported = List(Picture), signal = Optional(Number) }
 --: Part = { at = Number, x = Number, y = Number, w = Number, h = Number }
 --: By = { records = Buffer, items = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, reals = List(Number) }
---: Draw = { first = Number, count = Number, masks = Optional(Picture), picture = Optional(Picture), behind = Optional(Picture), replaces = Boolean, by = By }
+--: Draw = { first = Number, count = Number, masks = Optional(Picture), picture = Optional(Picture), behind = Optional(Picture), replaces = Boolean, is_plain = Boolean, is_planes = Boolean, by = By }
 --: Upload = { kind = "upload", from = Buffer, into = Picture, parts = List(Part) }
 --: Copy = { kind = "copy", from = Picture, into = Picture, x = Number, y = Number, w = Number, h = Number, to_x = Number, to_y = Number }
 --: Drawing = { kind = "draw", into = Picture, x = Number, y = Number, w = Number, h = Number, clear = Boolean, left = Number, top = Number, draws = List(Draw) }
 --: Reading = { kind = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
---: Step = OneOf(Upload, Copy, Drawing, Reading)
+-- constants: gpu.solid.CONSTANTS numbers, the whole ones first; each is 32 bits as the shader reads them, so a float is given by its bits
+--: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, x = Number, y = Number, w = Number, h = Number, pixels = Number, index_at = Number, index_size = Number, constants = List(Number) }
+--: Solid = { kind = "solid", into = Picture, clear = Boolean, draws = List(SolidDraw) }
+--: Shrinking = { kind = "shrink", from = Picture, into = Picture, by = Number, x = Number, y = Number, w = Number, h = Number }
+--: Step = OneOf(Upload, Copy, Drawing, Reading, Solid, Shrinking)
 -- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
 --: Order = { commands = vulkan.VkCommandBuffer, family = Number, uses = Map(Picture, Use), whole = Map(Picture, Boolean), rooms = List(Room), shared = List(Shared) }
 
@@ -86,6 +115,7 @@ local SPARE, LEAST = 8, 65536
 -- Item 0 of these records covers everything and is transparent: what clears.
 local CLEARING = { 0, 0, 1e6, 1e6 }
 -- What it takes to make pictures for other programs.
+local SIGNALING = "VK_KHR_external_semaphore_fd"
 local SHARING = { "VK_KHR_image_format_list", "VK_EXT_image_drm_format_modifier", "VK_KHR_external_memory_fd", "VK_EXT_external_memory_dma_buf",
 	"VK_EXT_queue_family_foreign" }
 local AS_IT_IS = { 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0 }
@@ -94,19 +124,26 @@ return function(vk, memory, shaders)
 	--: is(vk, Vk)
 	--: is(memory, memories.Memory)
 	--: is(shaders, Shaders)
-	for stage, code in pairs({ vertex = shaders.vertex, fragment = shaders.fragment }) do
+	for name, code in pairs({ vertex = shaders.vertex, fragment = shaders.fragment, plain_fragment = shaders.plain_fragment, planes_fragment = shaders.planes_fragment }) do
+		local stage = name == "vertex" and "vertex" or "fragment"
 		local wrong = spirv.wrong(code, stage)
 		if wrong then error("the " .. stage .. " shader: " .. wrong, 0) end
 	end
+	for name, code in pairs({ vertex = shaders.solid_vertex, fragment = shaders.solid_fragment, shrink = shaders.solid_shrink }) do
+		local stage = name == "vertex" and "vertex" or "fragment"
+		local wrong = spirv.wrong(code, stage, { bindings = solid.bindings, constants = solid.constants, reals = solid.reals, between = solid.between,
+			built_ins = solid.built_ins })
+		if wrong then error("the " .. stage .. " shader for triangles: " .. wrong, 0) end
+	end
 
 	local CONSTANTS = #interface.constants + #interface.reals
-	local FORMATS = { mask = vk.VK_FORMAT_R8_UNORM, color = vk.VK_FORMAT_B8G8R8A8_UNORM }
+	local FORMATS = { mask = vk.VK_FORMAT_R8_UNORM, color = vk.VK_FORMAT_B8G8R8A8_UNORM, depth = vk.VK_FORMAT_D32_SFLOAT }
 	--: is(FORMATS, Map(String, Number))
 	local USES = {}
 	--: is(USES, Map(String, Number))
 	for kind in pairs(FORMATS) do
-		USES[kind] = bor(vk.VK_IMAGE_USAGE_SAMPLED_BIT, vk.VK_IMAGE_USAGE_TRANSFER_DST_BIT, vk.VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
-			kind == "color" and vk.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT or 0)
+		USES[kind] = kind == "depth" and vk.VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT or bor(vk.VK_IMAGE_USAGE_SAMPLED_BIT, vk.VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+			vk.VK_IMAGE_USAGE_TRANSFER_SRC_BIT, kind == "color" and vk.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT or 0)
 	end
 	local PIXEL = { mask = 1, color = 4 }
 	--: is(PIXEL, Map(String, Number))
@@ -120,6 +157,9 @@ return function(vk, memory, shaders)
 	-- What is there is read for blending, too.
 	local DRAWN = use(vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
 		bor(vk.VK_ACCESS_COLOR_ATTACHMENT_READ_BIT, vk.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT), true)
+	-- The depth of a picture is compared and written while triangles are drawn into it, and nothing else ever reads it.
+	local DEEP = use(vk.VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, bor(vk.VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT, vk.VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT),
+		bor(vk.VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT, vk.VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT), true)
 	local COPIED = use(vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, vk.VK_PIPELINE_STAGE_TRANSFER_BIT, vk.VK_ACCESS_TRANSFER_READ_BIT, false)
 	local FILLED = use(vk.VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, vk.VK_PIPELINE_STAGE_TRANSFER_BIT, vk.VK_ACCESS_TRANSFER_WRITE_BIT, true)
 
@@ -206,12 +246,14 @@ return function(vk, memory, shaders)
 		local most = {}
 		--: is(most, Map(String, Number))
 		for kind, format in pairs(FORMATS) do
-			local needed = bor(vk.VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT, vk.VK_FORMAT_FEATURE_TRANSFER_SRC_BIT, vk.VK_FORMAT_FEATURE_TRANSFER_DST_BIT,
+			local needed = kind == "depth" and vk.VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT or bor(vk.VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT,
+				vk.VK_FORMAT_FEATURE_TRANSFER_SRC_BIT, vk.VK_FORMAT_FEATURE_TRANSFER_DST_BIT,
 				kind == "color" and bor(vk.VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT, vk.VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT) or 0)
 			local can = vk.vkGetPhysicalDeviceFormatProperties(physical, format).optimalTilingFeatures
 			local largest = band(can, needed) == needed and vk.vkGetPhysicalDeviceImageFormatProperties(physical, format, USES[kind] or 0)
-			if not largest then return nil, "it can't draw with pictures of the kind " .. kind end
-			most[kind] = min(largest.maxExtent.width, largest.maxExtent.height, limits.maxFramebufferWidth, limits.maxFramebufferHeight)
+			-- Without a depth it draws all but triangles.
+			if not largest and kind ~= "depth" then return nil, "it can't draw with pictures of the kind " .. kind end
+			most[kind] = largest and min(largest.maxExtent.width, largest.maxExtent.height, limits.maxFramebufferWidth, limits.maxFramebufferHeight) or nil
 		end
 		local names, has = {}, extensions_of(physical)
 		--: is(names, List(String))
@@ -219,13 +261,20 @@ return function(vk, memory, shaders)
 			if has[name] then names[#names + 1] = name end
 		end
 		if #names < #SHARING then names = {} end
+		local shares = #names > 0
+		-- Whether others can wait for an order themselves.
+		local signals = shares and has[SIGNALING] == true and band(vk.vkGetPhysicalDeviceExternalSemaphoreProperties(physical, {}).externalSemaphoreFeatures,
+			vk.VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT) ~= 0
+		if signals then names[#names + 1] = SIGNALING end
 		local device, code = vk.vkCreateDevice(physical, { pQueueCreateInfos = { { queueFamilyIndex = family, pQueuePriorities = { 1 } } },
 			pEnabledFeatures = {}, ppEnabledExtensionNames = names })
 		if not device then return nil, "it can't be opened: " .. (code or 0) end
-		local card = setmetatable({ physical = physical, shares = #names > 0, device = device, queue = vk.vkGetDeviceQueue(device, family), family = family, limits = limits, most = most,
-			memories = vk.vkGetPhysicalDeviceMemoryProperties(physical), passes = {}, pipelines = {}, nothing = {}, clearing = nil, spare = {} }, Card)
+		local card = setmetatable({ physical = physical, shares = shares, signals = signals, device = device, queue = vk.vkGetDeviceQueue(device, family), family = family, limits = limits, most = most,
+			memories = vk.vkGetPhysicalDeviceMemoryProperties(physical), passes = {}, pipelines = {}, nothing = {}, clearing = nil, spare = {},
+			solid_passes = {}, solid_clears = nil, solid_covers = nil, solid_blends = nil, solid_shrinks = nil, solid_layout = nil, costs = nil }, Card)
 		local why = card:prepare()
 		if why then return nil, why end
+		card.no_solid = card:prepare_solid()
 		return card
 	end
 
@@ -295,17 +344,22 @@ return function(vk, memory, shaders)
 		if #self.spare > SPARE then table.remove(self.spare, 1) end
 	end
 
-	function Card:buffer(bytes)
-		--: is(bytes, Bytes)
-		local one, why = self:shared(bytes:size(), bor(vk.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vk.VK_BUFFER_USAGE_TRANSFER_SRC_BIT),
+	function Card:filled(size, fill)
+		--: is(size, Number); is(fill, Function({ Bytes }, {}))
+		local one, why = self:shared(size, bor(vk.VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vk.VK_BUFFER_USAGE_TRANSFER_SRC_BIT, vk.VK_BUFFER_USAGE_INDEX_BUFFER_BIT),
 			{ vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT })
 		if not one then return nil, why end
 		-- Written before any order that reads it, and not again before it's given back: nobody else sees `mapped`.
-		one.mapped:copy(0, bytes, 0, bytes:size())
-		local buffer = { kind = "buffer", size = bytes:size(), buffer = one.buffer, memory = one.memory }
+		fill(one.mapped)
+		local buffer = { kind = "buffer", size = size, buffer = one.buffer, memory = one.memory }
 		--: is(buffer, Buffer)
 		inside[buffer] = one
 		return buffer
+	end
+
+	function Card:buffer(bytes)
+		--: is(bytes, Bytes)
+		return self:filled(bytes:size(), function(into) into:copy(0, bytes, 0, bytes:size()) end)
 	end
 
 	function Card:room(size)
@@ -321,6 +375,18 @@ return function(vk, memory, shaders)
 		--: is(kind, String)
 		--: is(w, Number)
 		--: is(h, Number)
+		if kind == "solid" then
+			if not self.most.depth then return nil, "it can't draw triangles that cover each other" end
+			local picture, why = self:picture("color", w, h)
+			local depth, why_not = self:picture("depth", w, h)
+			if not picture or not depth then
+				if picture then self:let_go(picture) end
+				if depth then self:let_go(depth) end
+				return nil, why or why_not
+			end
+			picture.depth = depth
+			return picture
+		end
 		local format, usage, most = FORMATS[kind], USES[kind], self.most[kind]
 		if not format or not usage or not most then error("there is no kind of picture " .. kind, 2) end
 		if w > most or h > most then
@@ -333,9 +399,11 @@ return function(vk, memory, shaders)
 		if not own then return nil, why end
 		code = vk.vkBindImageMemory(self.device, image, own)
 		if code ~= 0 then return nil, "no picture: " .. code end
-		local view, other = vk.vkCreateImageView(self.device, { image = image, format = format })
+		local view, other = vk.vkCreateImageView(self.device, { image = image, format = format, subresourceRange = { aspectMask = kind == "depth" and vk.VK_IMAGE_ASPECT_DEPTH_BIT
+			or vk.VK_IMAGE_ASPECT_COLOR_BIT } })
 		if not view then return nil, "no picture: " .. (other or 0) end
-		local picture = { kind = kind, w = w, h = h, image = image, view = view, memory = own, frames = {}, use = nil, is_whole = false, is_exported = false }
+		local picture = { kind = kind, w = w, h = h, image = image, view = view, memory = own, frames = {}, use = nil, is_whole = false, is_exported = false, depth = nil,
+			solid_frames = {} }
 		--: is(picture, Picture)
 		return picture
 	end
@@ -383,7 +451,7 @@ return function(vk, memory, shaders)
 		local lies = vk.vkGetImageSubresourceLayout(device, image, {})
 		local fd, other = vk.vkGetMemoryFdKHR(device, { memory = own })
 		if not about or not fd then return nil, nil, "others can't have a picture: " .. (other or 0) end
-		local picture = { kind = "color", w = w, h = h, image = image, view = nil, memory = own, frames = {}, use = nil, is_whole = false, is_exported = true }
+		local picture = { kind = "color", w = w, h = h, image = image, view = nil, memory = own, frames = {}, use = nil, is_whole = false, is_exported = true, depth = nil, solid_frames = {} }
 		--: is(picture, Picture)
 		local export = { fd = fd, offset = lies.offset, pitch = lies.rowPitch, modifier = about.drmFormatModifier, most_w = most_w, most_h = most_h }
 		--: is(export, Export)
@@ -408,7 +476,8 @@ return function(vk, memory, shaders)
 		self.set_layout, self.layout = set_layout, layout
 		for _, keeps in ipairs({ true, false }) do
 			local pass = vk.vkCreateRenderPass(device, { pAttachments = { { format = FORMATS.color or 0,
-				loadOp = keeps and vk.VK_ATTACHMENT_LOAD_OP_LOAD or vk.VK_ATTACHMENT_LOAD_OP_DONT_CARE } }, pSubpasses = { { pColorAttachments = { {} } } } })
+				loadOp = keeps and vk.VK_ATTACHMENT_LOAD_OP_LOAD or vk.VK_ATTACHMENT_LOAD_OP_DONT_CARE, initialLayout = DRAWN.layout, finalLayout = DRAWN.layout } },
+				pSubpasses = { { pColorAttachments = { { attachment = 0, layout = DRAWN.layout } } } } })
 			if not pass then return "no way to draw" end
 			self.passes[keeps] = pass
 		end
@@ -416,14 +485,18 @@ return function(vk, memory, shaders)
 		local vertex = vk.vkCreateShaderModule(device, { pCode = memory.view(shaders.vertex) })
 		local fragment = vk.vkCreateShaderModule(device, { pCode = memory.view(shaders.fragment) })
 		if not pass or not vertex or not fragment then return "the driver takes no shaders" end
-		for _, replaces in ipairs({ true, false }) do
+		local plain = vk.vkCreateShaderModule(device, { pCode = memory.view(shaders.plain_fragment) })
+		local planes = vk.vkCreateShaderModule(device, { pCode = memory.view(shaders.planes_fragment) })
+		if not plain or not planes then return "the driver takes no shaders" end
+		for _, name in ipairs({ "replaces", "over", "plain", "planes" }) do
 			local pipeline, code = vk.vkCreateGraphicsPipelines(device, { { pStages = { { stage = vk.VK_SHADER_STAGE_VERTEX_BIT, module = vertex },
-				{ stage = vk.VK_SHADER_STAGE_FRAGMENT_BIT, module = fragment } }, pVertexInputState = {}, pInputAssemblyState = {}, pViewportState = {},
-				pRasterizationState = {}, pMultisampleState = {}, pColorBlendState = { pAttachments = { { blendEnable = not replaces } } },
+				{ stage = vk.VK_SHADER_STAGE_FRAGMENT_BIT, module = name == "plain" and plain or name == "planes" and planes or fragment } }, pVertexInputState = {},
+				pInputAssemblyState = { topology = vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP }, pViewportState = {},
+				pRasterizationState = {}, pMultisampleState = {}, pColorBlendState = { pAttachments = { { blendEnable = name == "over" or name == "plain" } } },
 				pDynamicState = { pDynamicStates = { vk.VK_DYNAMIC_STATE_VIEWPORT, vk.VK_DYNAMIC_STATE_SCISSOR } }, layout = layout,
 				renderPass = pass } })
 			if not pipeline then return "the driver can't compile the shaders: " .. (code or 0) end
-			self.pipelines[replaces] = pipeline
+			self.pipelines[name] = pipeline
 		end
 		-- Every binding needs something, also if nothing is taken from it.
 		for _, kind in ipairs({ "mask", "color" }) do
@@ -473,6 +546,7 @@ return function(vk, memory, shaders)
 			srcAccessMask = before and before.writes and before.access or 0, dstAccessMask = wanted.access,
 			-- What is in it stays, unless nothing was.
 			oldLayout = before and before.layout or vk.VK_IMAGE_LAYOUT_UNDEFINED, newLayout = wanted.layout, image = picture.image,
+			subresourceRange = { aspectMask = picture.kind == "depth" and vk.VK_IMAGE_ASPECT_DEPTH_BIT or vk.VK_IMAGE_ASPECT_COLOR_BIT },
 			srcQueueFamilyIndex = before == ABROAD and foreign or wanted == ABROAD and own or none,
 			dstQueueFamilyIndex = before == ABROAD and own or wanted == ABROAD and foreign or none } })
 		order.uses[picture] = wanted
@@ -489,6 +563,8 @@ return function(vk, memory, shaders)
 	local function readable(order, picture)
 		--: is(order, Order)
 		--: is(picture, Picture)
+		-- Its image can only be an attachment, and is one while triangles are drawn.
+		if picture.kind == "depth" then error("a picture of depths can only be drawn into by triangles", 4) end
 		if picture.is_exported then error("a picture for others can only be filled", 4) end
 		if not picture.is_whole and not order.whole[picture] then error("nothing is in this picture yet", 4) end
 	end
@@ -546,14 +622,14 @@ return function(vk, memory, shaders)
 	--: is_function(Card.bind, { Card, Order, Picture, Buffer, Picture, Picture, Picture }, { Optional(vulkan.VkDescriptorSet) })
 
 	-- Draws within a pass that has begun.
-	local function draw(card, commands, set, step, by, first, count, replaces)
+	local function draw(card, commands, set, step, by, first, count, how)
 		--: is(card, Card)
 		--: is(commands, vulkan.VkCommandBuffer)
 		--: is(set, vulkan.VkDescriptorSet)
 		--: is(step, Drawing)
 		--: is(by, By)
-		--: is(first, Number); is(count, Number); is(replaces, Boolean)
-		local layout, pipeline = card.layout, card.pipelines[replaces]
+		--: is(first, Number); is(count, Number); is(how, String)
+		local layout, pipeline = card.layout, card.pipelines[how]
 		if not layout or not pipeline then return end
 		local constants = memory.UInt32s(CONSTANTS)
 		for index, value in ipairs({ step.into.w, step.into.h, step.left, step.top, by.items }) do constants:set(index - 1, value % 2 ^ 32) end
@@ -565,7 +641,7 @@ return function(vk, memory, shaders)
 		vk.vkCmdBindPipeline(commands, pipeline)
 		vk.vkCmdBindDescriptorSets(commands, layout, 0, { set })
 		vk.vkCmdPushConstants(commands, layout, constants:bytes():view(0, 4 * CONSTANTS))
-		vk.vkCmdDraw(commands, count, first)
+		vk.vkCmdDraw(commands, 4, count, first)
 	end
 
 	local run = {}
@@ -575,6 +651,7 @@ return function(vk, memory, shaders)
 		--: is(step, Upload)
 		local into, regions, all = step.into, {}, false
 		--: is(regions, List(vulkan.VkBufferImageCopy))
+		if into.kind == "depth" then error("a picture of depths can only be drawn into by triangles", 3) end
 		if #step.parts == 0 then return nil end
 		for index, part in ipairs(step.parts) do
 			all = within(into, part.x, part.y, part.w, part.h) or all
@@ -670,18 +747,213 @@ return function(vk, memory, shaders)
 			--: is(whole, Drawing)
 			local by = { records = clearing, items = 0, x0 = step.x, y0 = step.y, x1 = step.x + step.w, y1 = step.y + step.h, reals = AS_IT_IS }
 			--: is(by, By)
-			draw(card, order.commands, empty, whole, by, 0, 1, true)
+			draw(card, order.commands, empty, whole, by, 0, 1, "replaces")
 		end
 		for index, one in ipairs(step.draws) do
 			local set = sets[index]
-			if set then draw(card, order.commands, set, step, one.by, one.first, one.count, one.replaces) end
+			if set then draw(card, order.commands, set, step, one.by, one.first, one.count, one.replaces and "replaces" or one.is_planes and "planes" or one.is_plain and "plain" or "over") end
 		end
 		vk.vkCmdEndRenderPass(order.commands)
 		return nil
 	end
 
+	-- Triangles that cover each other ------------------------------------------------------------------------------------------
+
+	-- Returns why triangles can't be drawn, or nil. Everything else works without them.
+	function Card:prepare_solid()
+		local device, set_layout = self.device, self.set_layout
+		local vertex_code, fragment_code, shrink_code = shaders.solid_vertex, shaders.solid_fragment, shaders.solid_shrink
+		if not self.most.depth or not set_layout or not vertex_code or not fragment_code or not shrink_code then return "there's no depth, or no shaders for it" end
+		local layout = vk.vkCreatePipelineLayout(device, { pSetLayouts = { set_layout }, pPushConstantRanges = { { size = 4 * solid.CONSTANTS } } })
+		if not layout then return "no layout" end
+		for _, keeps in ipairs({ true, false }) do
+			local pass = vk.vkCreateRenderPass(device, { pAttachments = {
+				{ format = FORMATS.color or 0, loadOp = keeps and vk.VK_ATTACHMENT_LOAD_OP_LOAD or vk.VK_ATTACHMENT_LOAD_OP_DONT_CARE, initialLayout = DRAWN.layout,
+					finalLayout = DRAWN.layout },
+				{ format = FORMATS.depth or 0, loadOp = keeps and vk.VK_ATTACHMENT_LOAD_OP_LOAD or vk.VK_ATTACHMENT_LOAD_OP_DONT_CARE, initialLayout = DEEP.layout,
+					finalLayout = DEEP.layout } },
+				pSubpasses = { { pColorAttachments = { { attachment = 0, layout = DRAWN.layout } }, pDepthStencilAttachment = { attachment = 1, layout = DEEP.layout } } } })
+			if not pass then return "no way to draw" end
+			self.solid_passes[keeps] = pass
+		end
+		local pass = self.solid_passes[true]
+		local vertex = vk.vkCreateShaderModule(device, { pCode = memory.view(vertex_code) })
+		local fragment = vk.vkCreateShaderModule(device, { pCode = memory.view(fragment_code) })
+		if not pass or not vertex or not fragment then return "the driver takes no shaders" end
+		-- clears: what is there is replaced, however near it is. blends: it's put over what is there, and hides nothing that comes later.
+		for _, name in ipairs({ "clears", "covers", "blends" }) do
+			local how = { compare = name == "clears" and vk.VK_COMPARE_OP_ALWAYS or vk.VK_COMPARE_OP_LESS, writes = name ~= "blends", blends = name == "blends" }
+			local pipeline, code = vk.vkCreateGraphicsPipelines(device, { { pStages = { { stage = vk.VK_SHADER_STAGE_VERTEX_BIT, module = vertex },
+				{ stage = vk.VK_SHADER_STAGE_FRAGMENT_BIT, module = fragment } }, pVertexInputState = {},
+				pInputAssemblyState = { topology = vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST }, pViewportState = {}, pRasterizationState = {}, pMultisampleState = {},
+				pDepthStencilState = { depthWriteEnable = how.writes, depthCompareOp = how.compare }, pColorBlendState = { pAttachments = { { blendEnable = how.blends } } },
+				pDynamicState = { pDynamicStates = { vk.VK_DYNAMIC_STATE_VIEWPORT, vk.VK_DYNAMIC_STATE_SCISSOR } }, layout = layout, renderPass = pass } })
+			if not pipeline then return "the driver can't compile the shaders: " .. (code or 0) end
+			if name == "clears" then self.solid_clears = pipeline elseif name == "covers" then self.solid_covers = pipeline else self.solid_blends = pipeline end
+		end
+		local flat, shrink = self.passes[true], vk.vkCreateShaderModule(device, { pCode = memory.view(shrink_code) })
+		if not flat or not shrink then return "the driver takes no shaders" end
+		local pipeline, code = vk.vkCreateGraphicsPipelines(device, { { pStages = { { stage = vk.VK_SHADER_STAGE_VERTEX_BIT, module = vertex },
+			{ stage = vk.VK_SHADER_STAGE_FRAGMENT_BIT, module = shrink } }, pVertexInputState = {},
+			pInputAssemblyState = { topology = vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST }, pViewportState = {}, pRasterizationState = {}, pMultisampleState = {},
+			pColorBlendState = { pAttachments = { { blendEnable = false } } },
+			pDynamicState = { pDynamicStates = { vk.VK_DYNAMIC_STATE_VIEWPORT, vk.VK_DYNAMIC_STATE_SCISSOR } }, layout = layout, renderPass = flat } })
+		if not pipeline then return "the driver can't compile the shaders: " .. (code or 0) end
+		self.solid_shrinks, self.solid_layout = pipeline, layout
+		return nil
+	end
+	--: is_function(Card.prepare_solid, { Card }, { Optional(String) })
+
+	function Card:solid_frame(picture, depth, keeps)
+		--: is(picture, Picture)
+		--: is(depth, Picture)
+		--: is(keeps, Boolean)
+		local pass = self.solid_passes[keeps]
+		local known, view, deep = picture.solid_frames[keeps], picture.view, depth.view
+		if known or not pass or not view or not deep then return known end
+		local frame = vk.vkCreateFramebuffer(self.device, { renderPass = pass, pAttachments = { view, deep }, width = picture.w, height = picture.h })
+		picture.solid_frames[keeps] = frame
+		return frame
+	end
+
+	function run.solid(card, order, step)
+		--: is(card, Card)
+		--: is(order, Order)
+		--: is(step, Solid)
+		local into, depth, layout, mask, color, clearing = step.into, step.into.depth, card.solid_layout, card.nothing.mask, card.nothing.color, card.clearing
+		if not layout or not mask or not color or not clearing then return "this card draws no triangles" end
+		if not depth then error("this picture has no depth", 3) end
+		local sets = {}
+		--: is(sets, List(vulkan.VkDescriptorSet))
+		for index, one in ipairs(step.draws) do
+			if not (one.w >= 1 and one.h >= 1 and one.x + one.w <= into.w and one.y + one.h <= into.h) then error("a draw lies outside of the picture", 3) end
+			if one.count < 3 or one.count % 3 ~= 0 then error("triangles have three corners each", 3) end
+			if #one.constants ~= solid.CONSTANTS then error("these aren't the constants of a draw", 3) end
+			-- The third constant is `first`.
+			if (one.constants[3] or 0) % 3 ~= 0 then error("a draw begins at a triangle", 3) end
+			local size, at = one.index_size, one.index_at
+			if size ~= 0 then
+				if size ~= 2 and size ~= 4 then error("indices have 2 or 4 bytes", 3) end
+				if at < 0 or at % size ~= 0 then error("indices lie at a multiple of their size", 3) end
+				if at + ((one.constants[3] or 0) + one.count) * size > one.records.size then error("there are fewer indices", 3) end
+			end
+			-- Most draws are parts of the same triangles.
+			local before, set = step.draws[index - 1], sets[index - 1]
+			if not before or not set or before.records ~= one.records or before.picture ~= one.picture then
+				uses(order, one.records)
+				set = card:bind(order, into, one.records, mask, one.picture or color, color)
+			end
+			if not set then return "no memory for what is drawn" end
+			sets[index] = set
+		end
+		local empty = step.clear and card:bind(order, into, clearing, mask, color, color)
+		-- Both are whole after a pass that began by emptying them.
+		filled(order, into, step.clear)
+		filled(order, depth, step.clear)
+		become(order, into, DRAWN)
+		become(order, depth, DEEP)
+		local pass, frame = card.solid_passes[not step.clear], card:solid_frame(into, depth, not step.clear)
+		if not pass or not frame or step.clear and not empty then return "no memory for what is drawn" end
+		local all = { offset = { x = 0, y = 0 }, extent = { width = into.w, height = into.h } }
+		--: is(all, vulkan.VkRect2D)
+		local commands = order.commands
+		vk.vkCmdBeginRenderPass(commands, { renderPass = pass, framebuffer = frame, renderArea = all })
+		vk.vkCmdSetViewport(commands, { { width = into.w, height = into.h } })
+		vk.vkCmdSetScissor(commands, { all })
+		local constants = memory.UInt32s(solid.CONSTANTS)
+		local bound, bound_set = nil, nil --: is(bound, Optional(vulkan.VkPipeline)); is(bound_set, Optional(vulkan.VkDescriptorSet))
+		local indices, indices_at, indices_size = nil, 0, 0 --: is(indices, Optional(Buffer))
+		-- one: what is drawn; nil: a triangle over all of the picture
+		local function draw(pipeline, set, one)
+			--: is(pipeline, Optional(vulkan.VkPipeline)); is(set, vulkan.VkDescriptorSet); is(one, Optional(SolidDraw))
+			if not pipeline then return end
+			if bound ~= pipeline then vk.vkCmdBindPipeline(commands, pipeline) end
+			if bound_set ~= set then vk.vkCmdBindDescriptorSets(commands, layout, 0, { set }) end
+			bound, bound_set = pipeline, set
+			vk.vkCmdPushConstants(commands, layout, constants:bytes():view(0, 4 * solid.CONSTANTS))
+			if not one or one.index_size == 0 then return vk.vkCmdDraw(commands, one and one.count or 3, 1, 0) end
+			if indices ~= one.records or indices_at ~= one.index_at or indices_size ~= one.index_size then
+				indices, indices_at, indices_size = one.records, one.index_at, one.index_size
+				vk.vkCmdBindIndexBuffer(commands, one.records.buffer, one.index_at, one.index_size == 2 and vk.VK_INDEX_TYPE_UINT16 or vk.VK_INDEX_TYPE_UINT32)
+			end
+			vk.vkCmdDrawIndexed(commands, one.count, 1, one.constants[3] or 0)
+		end
+		if empty then
+			-- at, clears, first, textured, indexed.
+			constants:set(1, 1)
+			constants:set(2, 0)
+			constants:set(3, 0)
+			constants:set(4, 0)
+			draw(card.solid_clears, empty, nil)
+		end
+		for index, one in ipairs(step.draws) do
+			for place, value in ipairs(one.constants) do constants:set(place - 1, value % 2 ^ 32) end
+			-- Whoever gives the constants can't make a draw empty the picture, or read a picture or indices that it hasn't.
+			constants:set(1, 0)
+			constants:set(3, one.picture and 1 or 0)
+			constants:set(4, one.index_size ~= 0 and 1 or 0)
+			local set = sets[index]
+			vk.vkCmdSetScissor(commands, { { offset = { x = one.x, y = one.y }, extent = { width = one.w, height = one.h } } })
+			if set then draw(one.blends and card.solid_blends or card.solid_covers, set, one) end
+		end
+		vk.vkCmdEndRenderPass(commands)
+		return nil
+	end
+
+	function run.shrink(card, order, step)
+		--: is(card, Card)
+		--: is(order, Order)
+		--: is(step, Shrinking)
+		local from, into, by, mask, color, clearing = step.from, step.into, step.by, card.nothing.mask, card.nothing.color, card.clearing
+		local pipeline, layout = card.solid_shrinks, card.solid_layout
+		if not pipeline or not layout or not mask or not color or not clearing then return "this card draws no triangles" end
+		if not from.depth or into.kind ~= "color" or into.is_exported then error("only a picture of triangles becomes smaller, in one of colors", 3) end
+		if by < 2 or by > solid.MOST_SHRINK or by % 1 ~= 0 or from.w ~= by * into.w or from.h ~= by * into.h then error("these sizes don't fit", 3) end
+		local is_all = within(into, step.x, step.y, step.w, step.h)
+		local set = card:bind(order, into, clearing, mask, from, color)
+		if not set then return "no memory for what is drawn" end
+		filled(order, into, is_all)
+		become(order, into, DRAWN)
+		local pass, frame = card.passes[not is_all], card:frame(into, not is_all)
+		if not pass or not frame then return "no memory for what is drawn" end
+		local area = { offset = { x = step.x, y = step.y }, extent = { width = step.w, height = step.h } }
+		--: is(area, vulkan.VkRect2D)
+		-- `clears` is `by`; nothing else counts.
+		local commands, constants = order.commands, memory.UInt32s(solid.CONSTANTS)
+		constants:set(1, by)
+		vk.vkCmdBeginRenderPass(commands, { renderPass = pass, framebuffer = frame, renderArea = area })
+		vk.vkCmdSetViewport(commands, { { width = into.w, height = into.h } })
+		vk.vkCmdSetScissor(commands, { area })
+		vk.vkCmdBindPipeline(commands, pipeline)
+		vk.vkCmdBindDescriptorSets(commands, layout, 0, { set })
+		vk.vkCmdPushConstants(commands, layout, constants:bytes():view(0, 4 * solid.CONSTANTS))
+		vk.vkCmdDraw(commands, 3, 1, 0)
+		vk.vkCmdEndRenderPass(commands)
+		return nil
+	end
+
+	-- What "solid" and "shrink" steps cost here from now on, or nil: nobody knows.
+	function Card:measured(costs)
+		--: is(costs, Optional(solid.Costs))
+		self.costs = costs
+	end
+
 	function Card:run(steps)
 		--: is(steps, List(Step))
+		local costs, most = self.costs, 0
+		for _, step in ipairs(steps) do
+			if step.kind == "solid" then
+				if not costs then error("nobody has measured what triangles cost here", 3) end
+				for _, one in ipairs(step.draws) do most = most + solid.cost(costs, one.count, math.min(one.pixels, solid.most_pixels(one.count, one.w, one.h))) end
+			elseif step.kind == "shrink" then
+				if not costs then error("nobody has measured what triangles cost here", 3) end
+				most = most + solid.shrink_cost(costs, step.by, step.w, step.h)
+			else
+				-- What other steps cost depends on the size of a picture alone, which is limited.
+			end
+		end
+		-- The program calculates the same, but its numbers may have been rounded on the way.
+		if costs and most > costs.longest * 1.01 then error("these triangles could take too long", 3) end
 		local fence, code = vk.vkCreateFence(self.device, {})
 		local pool = fence and vk.vkCreateCommandPool(self.device, { queueFamilyIndex = self.family })
 		local commands = pool and vk.vkAllocateCommandBuffers(self.device, { commandPool = pool })
@@ -692,7 +964,11 @@ return function(vk, memory, shaders)
 		for _, step in ipairs(steps) do
 			local why = nil
 			--: is(why, Optional(String))
-			if step.kind == "upload" then
+			if step.kind == "solid" then
+				why = run.solid(self, order, step)
+			elseif step.kind == "shrink" then
+				why = run.shrink(self, order, step)
+			elseif step.kind == "upload" then
 				why = run.upload(self, order, step)
 			elseif step.kind == "copy" then
 				why = run.copy(self, order, step)
@@ -710,9 +986,13 @@ return function(vk, memory, shaders)
 		end
 		for _, picture in ipairs(exported) do become(order, picture, ABROAD) end
 		if vk.vkEndCommandBuffer(commands) ~= 0 then return nil, "no memory for an order" end
-		code = vk.vkQueueSubmit(self.queue, { { pCommandBuffers = { commands } } }, fence)
+		local semaphore = nil
+		--: is(semaphore, Optional(vulkan.VkSemaphore))
+		if self.signals and #exported > 0 and #order.rooms == 0 then semaphore = vk.vkCreateSemaphore(self.device, { VkExportSemaphoreCreateInfo = {} }) end
+		code = vk.vkQueueSubmit(self.queue, { { pCommandBuffers = { commands }, pSignalSemaphores = semaphore and { semaphore } or nil } }, fence)
 		if code ~= 0 then return nil, "the card takes no order: " .. code end
-		local ticket = setmetatable({ device = self.device, fence = fence, state = "waiting" }, Ticket_)
+		local ticket = setmetatable({ device = self.device, fence = fence, state = "waiting", exported = exported, signal = nil }, Ticket_)
+		if semaphore then ticket.signal = vk.vkGetSemaphoreFdKHR(self.device, { semaphore = semaphore }) end
 		for picture, one in pairs(order.uses) do picture.use = one end
 		for picture in pairs(order.whole) do picture.is_whole = true end
 		for _, room in ipairs(order.rooms) do room.ticket = ticket end
@@ -724,6 +1004,9 @@ return function(vk, memory, shaders)
 	function Card:let_go(picture)
 		--: is(picture, Picture)
 		for _, frame in pairs(picture.frames) do vk.vkDestroyFramebuffer(frame) end
+		for _, frame in pairs(picture.solid_frames) do vk.vkDestroyFramebuffer(frame) end
+		local depth = picture.depth
+		if depth then self:let_go(depth) end
 		local view = picture.view
 		if view then vk.vkDestroyImageView(view) end
 		vk.vkDestroyImage(picture.image)

@@ -41,12 +41,12 @@ return function(opts)
 			cache = kept_in and {
 				read = function() return (file.read_file(kept_in)) end,
 				write = function(text)
-					local ok, err = file.replace_file(kept_in, text)
+					local ok, err = file.replace_file(kept_in, text, true)
 					if not ok then log("cannot keep the font cache: " .. tostring(err)) end
 				end,
 			} })
 	else
 		log("no system fonts: " .. tostring(config_error))
 	end
-	return fonts({ hb = hb, files = { open = open_font }, locale = opts.locale, system = fonts_of_system })
+	return fonts({ hb = hb, files = { open = open_font }, locale = opts.locale, system = fonts_of_system, home = opts.getenv("HOME") })
 end

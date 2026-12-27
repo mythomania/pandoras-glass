@@ -1,10 +1,12 @@
 -- Previews of things for lists. Each is made when it's first shown, by the first Way that supports it, a few at a time. Only a limited number is kept.
 --
---   smalls({ reach, types, ways, side, most_bytes, follow }) -> { small, small_at, again }
+--   smalls({ reach, types, ways, side, most_bytes, follow, target_of }) -> { small, small_at, of_bytes, again }
+--     of_bytes(name, begins, bytes, told): the preview of a file with this content (begins: its first way.BEGINS bytes) that doesn't exist yet: told(small), or told(nil)
 --     small(thing) -> its preview, or nil if it isn't ready or there is none. Whoever calls it while drawing is notified when it's ready
 --     small_at(at): the same for the thing with that address
 --     again(things): makes new previews, and shows the old ones until then
 --     side(): the maximum size of a picture, in device pixels. most_bytes: only the beginning of larger files is read
+--     target_of(at): as in everything.program: a link looks like what it leads to
 --     follow: everything.following's, because the content of a folder can change without changing the folder's own fields
 local changes = require("things.changes")
 local described = require("web.described")
@@ -17,10 +19,12 @@ local thing = require("everything.thing")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow }
+--: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow, target_of = Function({ String }, { String }),
+--:     looked = Function({ thing.Thing }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
+-- looked(one): the settings that its preview depends on, as a text; "" for none. follow_look(hear): hear() when settings changed.
 -- stop: stops watching; only for folders.
 --: One = { small = Optional(way.Small), number = Number, stop = Optional(Function({}, {})), ask = Optional(Function({}, {})) }
---: Smalls = { small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
+--: Smalls = { of_bytes = Function({ String, String, String, Function({ Optional(way.Small) }, {}) }, {}), small = Function({ thing.Thing }, { Optional(way.Small) }), small_at = Function({ String }, { Optional(way.Small) }), again = Function({ List(thing.Thing) }, {}) }
 
 local KEPT, AT_ONCE = 600, 4
 -- The maximum number of names in the preview of a folder.
@@ -98,22 +102,36 @@ return function(o)
 			ask()
 		end)
 	end
+	o.follow_look(function() noted:wrote("looked") end)
 	-- Changed content needs a new preview.
 	local function key_of(one)
 		--: is(one, thing.Thing)
 		local own = thing.part(o.types, one, "files.file.File") or thing.part(o.types, one, "folders.folder.Folder")
 		if not own then return nil end
 		local told_by = thing.told_by(one)
-		if told_by then return one.at .. " " .. told_by end
 		local changed, size = own.value.changed_at_unix_seconds, own.value.size_bytes
 		local key = one.at --: is(key, String)
-		if type(changed) == "number" then key = key .. " " .. changed end
-		if type(size) == "number" then key = key .. " " .. size .. " B" end
+		if told_by then key = key .. " " .. told_by else
+			if type(changed) == "number" then key = key .. " " .. changed end
+			if type(size) == "number" then key = key .. " " .. size .. " B" end
+		end
+		local looked = o.looked(one)
+		if looked ~= "" then
+			noted:read("looked")
+			key = key .. " " .. looked
+		end
 		return key
 	end
 	--: is_function(key_of, { thing.Thing }, { Optional(String) })
+	local leads = {} --: is(leads, Map(String, String))
+	local small_at
 	local function small_of(one)
 		--: is(one, thing.Thing)
+		if one.type == thing.LINK then
+			local to = leads[one.at] or o.target_of(one.at)
+			leads[one.at] = to
+			return to ~= one.at and small_at(to) or nil
+		end
 		local key = key_of(one)
 		if not key then return nil end
 		noted:read(key)
@@ -158,7 +176,7 @@ return function(o)
 	end
 	--: is_function(small_of, { thing.Thing }, { Optional(way.Small) })
 	local by_at, asked = {}, {} --: is(by_at, Map(String, thing.Thing)); is(asked, Set(String))
-	local function small_at(at)
+	function small_at(at)
 		--: is(at, String)
 		noted:read("at " .. at)
 		local one = by_at[at]
@@ -176,8 +194,29 @@ return function(o)
 		return nil
 	end
 	--: is_function(small_at, { String }, { Optional(way.Small) })
-	local smalls = { small = small_of, small_at = small_at, again = function(all)
+	-- Of something that has no file yet.
+	local function of_bytes(name, begins, bytes, told)
+		--: is(name, String); is(begins, String); is(bytes, String); is(told, Function({ Optional(way.Small) }, {}))
+		local nowhere, last = { at = "", seen = "", type = "files.file.File", name = name, value = {}, can = {} }, 0 --: is(nowhere, thing.Thing)
+		local function ask()
+			last = last + 1
+			local own = o.ways[last]
+			if not own then return told(nil) end
+			local small = own.small
+			if not small or own.shows ~= nowhere.type then return ask() end
+			small(begins, function(hear) hear(results.done(bytes)) end, o.side(), function(found)
+				if not found then return ask() end
+				found.way = own.id
+				told(found)
+			end, { at = "", name = name, reach = reach, types = o.types, part = nowhere })
+		end
+		--: is_function(ask, {}, {})
+		ask()
+	end
+	--: is_function(of_bytes, { String, String, String, Function({ Optional(way.Small) }, {}) }, {})
+	local smalls = { of_bytes = of_bytes, small = small_of, small_at = small_at, again = function(all)
 		for _, one in ipairs(all) do
+			leads[one.at] = nil
 			local there = known[key_of(one) or ""]
 			local ask = there and there.ask
 			if ask then ask() end

@@ -3,6 +3,7 @@ local file_search = require("everything.file_search")
 local fields = require("ui.field")
 local journals = require("everything.journal")
 local matching = require("text.matching")
+local pieces = require("text.pieces")
 local results = require("results")
 local texts_at = require("everything.texts_at")
 local writtens = require("everything.written")
@@ -99,11 +100,11 @@ function T.open_and_closed_texts()
 	local back, why
 	local function told(...) back, why = ... end
 	texts.apply(set, { true, true }, told)
-	eq(why, nil) eq(field:text(), "1") eq(written.texts("/a").text.text, "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
+	eq(why, nil) eq(field:text(), "1") eq(pieces.whole(written.texts("/a").text.content), "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
 	-- Taken back and done again, also when the window was closed meanwhile.
 	back(told) eq(why, nil) eq(field:text(), "one") eq(texts.unsaved("/"), 0) eq(#written.texts("/a").text.done, 2)
 	open["/b"] = nil
-	back(told) eq(why, nil) eq(written.texts("/b").text.text, "1") eq(texts.unsaved("/"), 2)
+	back(told) eq(why, nil) eq(pieces.whole(written.texts("/b").text.content), "1") eq(texts.unsaved("/"), 2)
 	-- Somebody else has changed one.
 	own.all["/b"] = "other"
 	local count

@@ -2,11 +2,15 @@
 --
 --   There are two of these processes: one writes, with low priority, and one only searches, so that nobody waits for what is being indexed (SQLite's write-ahead log allows both at once).
 --
---   filing.serve({ library, memory, now_ms, wait, say, remove, is_only_read }): returns when it's no longer needed
+--   filing.serve({ library, memory, now_ms, wait, say, remove, is_only_read, wake, keeping }): returns when it's no longer needed
+--     keeping(ask, say) -> a Keeping, or nil: what keeps indexes up to date in this process (finding.keeping). ask: a filing Ask that is answered here, after the call. Its questions are those whose
+--       name begins with "kept ". say(list): to whoever listens to that file in the program (Filed's heard): the list begins with HEARD and the file's path. wake: for those answers
 --     While it writes to a file, it holds a lock on it (LOCK), so that another copy of the program doesn't write to it as well: each would remove what only the other has seen. The lock ends with the process
 --     wait(ms) -> the questions since the last call, each a packed list (finding.telling), or nil when the program is gone; ms: the longest time to wait, -1 for no limit. say(text): sends an answer: one per question, in the same order
 --     remove(path): deletes a file that is corrupt
---   filing.file(ask, path, ask_to_search) -> a Filed: the program's interface to the file with this path: the functions of finding.filed's File, each with a Told
+--   filing.file(ask, path, ask_to_search, listen) -> a Filed: the program's interface to the file with this path: the functions of finding.filed's File, each with a Told
+--     listen(path, hear): nil if nothing keeps indexes in the process; then `kept` fails
+--     kept(what, rest, told): a question to what keeps this index (finding.keeping), which comes before other waiting ones. heard(hear): hear(list) for what it says by itself; nil: no more
 --     take_out: runs immediately, before other waiting questions, and overwrites the deleted data. delete(told): deletes the whole file
 --     ask(question, is_urgent, told): is_urgent: someone is waiting for the answer. The process may have been restarted, which closes everything it had open; the result is then "not now"
 --     list_left(count, told): as list_unread, for somebody who waits
@@ -23,7 +27,9 @@ local telling = require("finding.telling")
 local M = {}
 
 --: local Running = results.Running
---: Options = { library = c_rows.Library, memory = memories.Memory, now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(List(String)) }), say = Function({ String }, {}), remove = Function({ String }, {}), is_only_read = Boolean }
+--: Keeping = { ask = Function({ String, String, List(String) }, { List(String) }), stop = Function({ String }, {}), close = Function({}, {}) }
+--: Listen = Function({ String, Optional(Function({ List(String) }, {})) }, {})
+--: Options = { wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), keeping = Optional(Function({ Ask, Function({ List(String) }, {}) }, { Keeping })), library = c_rows.Library, memory = memories.Memory, now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(List(String)) }), say = Function({ String }, {}), remove = Function({ String }, {}), is_only_read = Boolean }
 --: Counts = { count = Number, count_unread = Number, count_failed = Number, so = Map(String, Number) }
 --: Ask = Function({ List(String), Boolean, results.Told(List(String)) }, { Running })
 --: Begun = { token = String, is_whole = Boolean }
@@ -31,7 +37,7 @@ local M = {}
 -- count: how many things the next part has at most
 --: Searching = { search = filed.Search, count = Number }
 --: local Nothing = results.Nothing
---: Filed = { begin_pass = Function({ results.Told(Begun) }, { Running }), stamps = Function({ List(String), results.Told(List(String)) }, { Running }), put = Function({ List(filed.Thing), results.Told(Nothing) }, { Running }),
+--: Filed = { kept = Function({ String, List(String), results.Told(List(String)) }, { Running }), heard = Function({ Optional(Function({ List(String) }, {})) }, {}), begin_pass = Function({ results.Told(Begun) }, { Running }), stamps = Function({ List(String), results.Told(List(String)) }, { Running }), put = Function({ List(filed.Thing), results.Told(Nothing) }, { Running }),
 --:     keep = Function({ List(String), results.Told(Nothing) }, { Running }), keep_below = Function({ List(String), results.Told(Nothing) }, { Running }), take_out = Function({ List(String), Boolean, results.Told(Nothing) }, { Running }),
 --:     end_pass = Function({ String, Boolean, Number, results.Told(Nothing) }, { Running }), list_unread = Function({ Number, results.Told(List(String)) }, { Running }), list_left = Function({ Number, results.Told(List(String)) }, { Running }), give_up = Function({ String, results.Told(Nothing) }, { Running }),
 --:     search = Function({ List(property.Condition), String, results.Told(Answer) }, { Running }), count = Function({ List(String), results.Told(Counts) }, { Running }), close = Function({}, {}), delete = Function({ results.Told(Nothing) }, { Running }) }
@@ -43,6 +49,8 @@ local REST_MS = 1000
 -- The maximum number of open searches. Some are never finished, for example because the window was closed.
 local SEARCHES = 200
 local AGAIN = "the index is no longer open"
+-- The first text of what the process says without having been asked.
+M.HEARD = "heard"
 -- Behind the path of an index: a database that is only there to be locked.
 M.LOCK = ".lock"
 
@@ -112,11 +120,20 @@ function M.serve(options)
 		for _, one in ipairs(found) do out[#out + 1], out[#out + 2] = one.key, one.stamp end
 	end
 	--: is_function(go_on, { String, filed.File, List(String) }, {})
+	local keeping = nil --: is(keeping, Optional(Keeping))
 	local function answer(question)
 		--: is(question, List(String))
-		local out, rest, path, what = { "done" }, {}, question[1] or "", question[2]
+		local out, rest, path, what = { "done" }, {}, question[1] or "", question[2] or ""
 		--: is(rest, List(String))
+		if what:sub(1, 5) == "kept " then
+			local kept = keeping
+			if not kept then error("nothing keeps indexes here", 0) end
+			for i = 3, #question do rest[#rest + 1] = question[i] end
+			for _, one in ipairs(kept.ask(path, what:sub(6), rest)) do out[#out + 1] = one end
+			return out
+		end
 		if what == "close" or what == "delete" then
+			if keeping then keeping.stop(path) end
 			drop(path)
 			if what == "delete" then
 				lock(path)
@@ -185,6 +202,38 @@ function M.serve(options)
 		return out
 	end
 	--: is_function(answer, { List(String) }, { List(String) })
+	local function reply(question)
+		--: is(question, List(String))
+		local out, why = attempt(function() return answer(question) end)
+		if not out and is_damaged(why or "") then
+			-- It's made anew when the next pass begins.
+			local path = question[1] or ""
+			attempt(function()
+				drop(path)
+				if not options.is_only_read then options.remove(path) end
+				return true
+			end)
+			why = AGAIN
+		end
+		return out or { why == AGAIN and "again" or "failed", why or "" }
+	end
+	--: is_function(reply, { List(String) }, { List(String) })
+	local make, wake = options.keeping, options.wake
+	if make and wake then
+		keeping = make(function(question, _, told)
+			local is_over = false
+			wake(function()
+				if is_over then return end
+				is_over = true
+				told(results.done(reply(question)))
+			end, options.now_ms())
+			return { stop = function()
+				if is_over then return end
+				is_over = true
+				told({ is = "stopped" })
+			end }
+		end, function(list) options.say(telling.packed(list)) end)
+	end
 	while true do
 		local asked = options.wait(next(dirty) and REST_MS or -1)
 		if not asked then break end
@@ -199,21 +248,10 @@ function M.serve(options)
 			dirty = {}
 		end
 		for _, one in ipairs(asked) do
-			local question = telling.unpacked(one)
-			local out, why = attempt(function() return answer(question) end)
-			if not out and is_damaged(why or "") then
-				-- It's made anew when the next pass begins.
-				local path = question[1] or ""
-				attempt(function()
-					drop(path)
-					if not options.is_only_read then options.remove(path) end
-					return true
-				end)
-				why = AGAIN
-			end
-			options.say(telling.packed(out or { why == AGAIN and "again" or "failed", why or "" }))
+			options.say(telling.packed(reply(telling.unpacked(one))))
 		end
 	end
+	if keeping then keeping.close() end
 	for _, file in pairs(files) do file:close() end
 	for _, own in pairs(locks) do own:close() end
 end
@@ -221,8 +259,8 @@ end
 
 local count_searches = 0
 
-function M.file(ask, path, ask_to_search)
-	--: is(ask, Ask); is(path, String); is(ask_to_search, Ask)
+function M.file(ask, path, ask_to_search, listen)
+	--: is(ask, Ask); is(path, String); is(ask_to_search, Ask); is(listen, Optional(Listen))
 	local function send_to(whom, what, rest, is_urgent, told)
 		--: is(whom, Ask); is(what, String); is(rest, List(String)); is(is_urgent, Boolean); is(told, results.Told(List(String)))
 		local question = { path, what }
@@ -277,7 +315,7 @@ function M.file(ask, path, ask_to_search)
 		end
 	end
 	--: is_function(hear, { String, results.Told(Answer) }, { results.Told(List(String)) })
-	return { begin_pass = function(told)
+	return { kept = function(what, rest, told) return send("kept " .. what, rest, true, list(told)) end, heard = function(hear) if listen then listen(path, hear) end end, begin_pass = function(told)
 		return send("begin", {}, false, function(answer)
 			if answer.is ~= "done" then return told(answer) end
 			local begun = { token = answer.value[2] or "", is_whole = answer.value[3] == "yes" } --: is(begun, Begun)
@@ -324,6 +362,6 @@ function M.file(ask, path, ask_to_search)
 			return nothing("delete", {}, told)
 		end }
 end
---: is_function(M.file, { Ask, String, Ask }, { Filed })
+--: is_function(M.file, { Ask, String, Ask, Optional(Listen) }, { Filed })
 
 return M

@@ -124,19 +124,29 @@ end
 local WHOLE, PART, STILL = beside_bar(nil), beside_bar(TABLE * 16), arrange.behind(0, 0)
 
 -- In a box of w by h. A mark without corners is a dot.
-local function draw_mark(list, mark, w, h, color)
+-- halo: the color of a line around it, or 0 for none.
+local function draw_mark(list, mark, w, h, color, halo)
 	--: is(list, display.DisplayList)
 	--: is(mark, marks.Mark)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: is(color, Number)
+	--: is(halo, Number)
 	if #mark.points == 0 then return list:round_rect(w / 4, h / 4, w / 2, h / 2, min(w, h) / 4, color, 0, 0) end
 	local contour = {}
 	--: is(contour, harfbuzz.Contour)
-	for i, p in ipairs(mark.points) do contour[i] = { p[1] * w, p[2] * h, 1 } end
+	local around = {} --: is(around, List(Number))
+	for i, p in ipairs(mark.points) do
+		contour[i] = { p[1] * w, p[2] * h, 1 }
+		around[2 * i - 1], around[2 * i] = p[1] * w, p[2] * h
+	end
+	if halo > 0 then
+		around[#around + 1], around[#around + 2] = around[1], around[2]
+		list:stroke(around, 2, halo)
+	end
 	list:shape({ path = { contour } }, color)
 end
---: is_function(draw_mark, { display.DisplayList, marks.Mark, Number, Number, Number }, {})
+--: is_function(draw_mark, { display.DisplayList, marks.Mark, Number, Number, Number, Number }, {})
 
 local function draw_nothing() end
 --: is(draw_nothing, elements.Draw)
@@ -282,14 +292,14 @@ function M.new(o)
 	end
 	--: is_function(line, { Number, Number, Optional(Number) }, { elements.Arrange })
 
-	-- What draws a mark (ui.marks) into its square; args: the color
+	-- What draws a mark (ui.marks) into its square; args: the color, and that of its halo or 0
 	local function sign(name)
 		--: is(name, String)
 		local known = signs[name]
 		if known then return known end
 		local mark = marks.of(name, rtl)
 		local function draw(list, w, h, args)
-			draw_mark(list, mark, w, h, args[1] or 0)
+			draw_mark(list, mark, w, h, args[1] or 0, args[2] or 0)
 		end
 		--: is(draw, elements.Draw)
 		signs[name] = draw
@@ -302,7 +312,7 @@ function M.new(o)
 		--: is(name, Optional(String))
 		--: is(ink, Ink)
 		local size = marks.of(name or "tick", rtl).size * ink.size * em
-		return { kind = "drawing", w = size, h = size, draw = name and sign(name) or draw_nothing, args = { ink.color.value } }
+		return { kind = "drawing", w = size, h = size, draw = name and sign(name) or draw_nothing, args = { ink.color.value, ink.halo and ink.halo.color or 0 } }
 	end
 	--: is_function(mark_in, { Optional(String), Ink }, { elements.Element })
 
@@ -490,7 +500,9 @@ function M.new(o)
 	--: is_function(menu_at, { String, String, Function({}, { List(things.Item) }) }, { menus.Menu })
 
 	-- One item of a menu or of what can be chosen. mark: "" for only its room.
-	local function item_of(dress, inside, path, key, text, mark, is, off, chosen, above)
+	-- letters: the family of fonts that the text is written in; nil: that of everything else.
+	local function item_of(dress, inside, path, key, text, mark, is, off, chosen, above, letters)
+		--: is(letters, Optional(String))
 		--: is(dress, Dress)
 		--: is(inside, Around)
 		--: is(path, String)
@@ -505,7 +517,7 @@ function M.new(o)
 		near.chosen, near.open = chosen, above ~= nil
 		local mask, may = met(worn, near)
 		local ink = inked(inside.ink, rule_of(worn, mask))
-		local children = { text_in(text, ink, nil, nil) }
+		local children = { text_in(text, ink, nil, nil, letters) }
 		--: is(children, List(elements.Element))
 		if mark then
 			children[2] = mark_in(mark ~= "" and mark or nil, ink)
@@ -514,7 +526,7 @@ function M.new(o)
 		children[#children + 1] = above
 		return box(worn, mask, may, ink, { key = key, is = is, names = NO_NAMES, middle = true, children = children })
 	end
-	--: is_function(item_of, { Dress, Around, String, String, String, Optional(String), controls.Is, Boolean, Boolean, Optional(elements.Element) }, { elements.Element })
+	--: is_function(item_of, { Dress, Around, String, String, String, Optional(String), controls.Is, Boolean, Boolean, Optional(elements.Element), Optional(String) }, { elements.Element })
 
 	-- A menu that is open, above everything else. path: of what it belongs to.
 	local function menu_of(dress, around, menu, path)
@@ -591,8 +603,10 @@ function M.new(o)
 		if several and not field.on.password then field.finds = function(how) open_field_search(el.label, field, how) end end
 		local selection, selection_line = looks.selected(ink.color.value, ink.halo and ink.halo.color)
 		if rule.selected then selection, selection_line = rule.selected.value, rule.selected_line and rule.selected_line.value or nil end
+		-- For lines that aren't wrapped.
+		local across = several and el.shows and not el.shows.wraps and bar_of(path .. "/across") or nil
 		local text = { kind = "text", key = "field", text = several and "" or field.on:text(), style = style, color = ink.color.value, halo = ink.halo, editor = ed,
-			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = selection, selection_line = selection_line, caret = ink.color.value, shows = several and el.shows or nil, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
+			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = selection, selection_line = selection_line, caret = ink.color.value, across = across, shows = several and el.shows or nil, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }
@@ -602,7 +616,7 @@ function M.new(o)
 		local bar = bar_of(path)
 		return dresser.scrolls(worn, mask, may, ink, { key = el.key, one = true, own = own, sides = false, bar = bar, high = not fills_page and style.size * LINES or nil,
 			view = elements.only(box(inner_of(dress, rule), 0, 0, ink, { names = NO_NAMES, children = { text } }), arrange.whole, bar, false, fills_page and dress.sheet or nil),
-			thumb = thumb_of(el.label, bar, ink, path) })
+			thumb = thumb_of(el.label, bar, ink, path), below = across and thumb_of(el.label, across, ink, path, true) })
 	end
 	--: is_function(field_of, { Dress, Around, things.Field, Boolean }, { elements.Element })
 
@@ -620,7 +634,7 @@ function M.new(o)
 		local mask, may = met(worn, near)
 		local ink = inked(around.ink, rule_of(worn, mask))
 		local size = BOX * ink.size * em
-		return dresser.square(worn, mask, may, ink, size, { kind = "drawing", w = 0, h = 0, draw = mark and sign(mark) or draw_nothing, args = { ink.color.value } })
+		return dresser.square(worn, mask, may, ink, size, { kind = "drawing", w = 0, h = 0, draw = mark and sign(mark) or draw_nothing, args = { ink.color.value, ink.halo and ink.halo.color or 0 } })
 	end
 	--: is_function(tick_box, { Dress, Around, String, Optional(String), Boolean, Boolean, List(String) }, { elements.Element })
 
@@ -692,7 +706,10 @@ function M.new(o)
 			--: is_function(now, {}, { things.Choose })
 			-- It asks for its source and value anew each time.
 			local whole = { count = function() return now().source.count() end, key_at = function(i) return now().source.key_at(i) end,
-				index_of = function(key) return now().source.index_of(key) end, name = function(key) return now().source.name(key) end }
+				index_of = function(key) return now().source.index_of(key) end, name = function(key) return now().source.name(key) end, letters = function(key)
+					local letters = now().source.letters
+					return letters and letters(key) or nil
+				end }
 			--: is(whole, controls.Source)
 			kept = { el = el, radios = radios.new(), bar = bars.new(), option = function() return nothing() end, dress = dress, ink = inside.ink, near = near, value = nil,
 				select = selects.new({ name = el.label, source = whole, asked = asking:of(whole), value = function() return now().value end,
@@ -718,7 +735,7 @@ function M.new(o)
 			return box(worn, mask, may, inside.ink, { key = el.key, is = kept.radios:is(o), names = names, start = true, children = children })
 		end
 		local ink, select = inside.ink, kept.select
-		local shows = { kind = "text", text = el.value and source.name(el.value) or "", style = dresser.style(ink), color = ink.color.value, halo = ink.halo, wide = true, whole = true }
+		local shows = { kind = "text", text = el.value and source.name(el.value) or "", style = dresser.style(ink, el.value and source.letters and source.letters(el.value) or nil), color = ink.color.value, halo = ink.halo, wide = true, whole = true }
 		--: is(shows, elements.Element)
 		local children = { { kind = "group", arrange = shut_of(ink.size * em), children = { shows, mark_in("down", ink) } } }
 		--: is(children, List(elements.Element))
@@ -733,7 +750,7 @@ function M.new(o)
 				kept.dress, kept.ink, kept.near, kept.value = dress, within.ink, menu_near, el.value
 				kept.option = function(key)
 					local is = select:option(key)
-					local element = item_of(dress, within, over .. "/view", key, select.source.name(key), is.selected and "tick" or "", is, false, is.selected == true, nil)
+					local element = item_of(dress, within, over .. "/view", key, select.source.name(key), is.selected and "tick" or "", is, false, is.selected == true, nil, select.source.letters and select.source.letters(key) or nil)
 					element.key = nil
 					return element
 				end
@@ -801,6 +818,8 @@ function M.new(o)
 		local children, places, area = { under_of(el) }, {}, el.plane:area()
 		--: is(children, List(elements.Element))
 		--: is(places, List(surfaces.Area))
+		local over = el.over
+		if over then children[2], places[1] = { kind = "drawing", key = "over", w = 0, h = 0, draw = over.draw, args = { over.version } }, { x = 0, y = 0, w = el.w, h = el.h } end
 		for _, mark in ipairs(el.marks or {}) do
 			local worn = wear(dress, "mark", mark.look)
 			local near = { kind = "mark", name = mark.look and mark.look.name, path = path .. "/" .. tree.step(mark.key), chosen = list ~= nil and list.o.choice:has(mark.key), open = false,
@@ -844,7 +863,7 @@ function M.new(o)
 		local worn, path = wear(dress, "plane", el.look), around.path .. "/" .. tree.step(el.key)
 		local near = near_of("plane", el.look, around, path, false, el.states)
 		local mask, may = met(worn, near)
-		local ink, bar, kept, sign, given = inked(around.ink, rule_of(worn, mask)), bar_of(path), planes[path], sign_of(near), marks_as_text(el.marks)
+		local ink, bar, kept, sign, given = inked(around.ink, rule_of(worn, mask)), bar_of(path), planes[path], sign_of(near), marks_as_text(el.marks) .. (el.over and "\0\0" .. el.over.version or "")
 		if not kept or kept.el.plane ~= el.plane or kept.el.w ~= el.w or kept.el.h ~= el.h or kept.el.picture ~= el.picture or kept.el.list ~= el.list or kept.dress ~= dress
 			or kept.ink ~= ink or kept.sign ~= sign then
 			local plane, w, h, across = el.plane, el.w, el.h, kept and kept.across or bars.new()

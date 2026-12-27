@@ -90,20 +90,26 @@ If the address is `localhost`, no QR code is shown, because it would lead a phon
 
 "this is about webui not phone. partly the webui should 'just' be another projection", and "we're supposed to be a compositor ish". So the page runs the same program as the desktop: the same windows, views, actions and looks, shown by the browser. Files, thumbnails, image decoding and search stay on the computer.
 
-What works: folders, pictures and texts, in windows of their own; sorting, filtering and layout of folders; and appearance settings. If the device may change things, also editing texts, showing what was changed in them, "Save a copy", creating, renaming, moving, copying, removing, undo, pasting, dragging and uploading files. Not yet in the page: editing pictures, other text encodings, and dragging files out to other programs.
+What works: folders, pictures, texts and 3D models (models.md), and downloading files, in windows of their own; sorting, filtering and layout of folders; and appearance settings. If the device may change things, also editing texts, showing what was changed in them, "Save a copy", cropping pictures, drawing on them, saving them without their metadata, creating, renaming, moving, copying, removing, undo, pasting, dragging and uploading files.
+**To other programs,** a file can be dragged in browsers based on Chromium, which download it where it's dropped (`DownloadURL`): one file at a time, of up to 256 MiB. Firefox and Safari have nothing like it, so there, and for several or larger files, "Download" saves them (`page/everything/downloading.js`). The browser only gets a file once all of it is there, so stopping with Esc leaves nothing behind.
+
+**Links in a shared folder** open what they lead to if that is shared as well. The computer never follows them; it only says where one inside leads, and the page opens that by its own address. For any other link the page says that it leads to something that isn't shared.
 
 **Search** is the same command palette as on the desktop (`everything/finder.lua`), with the same shortcuts, in a modal `dialog`. The computer searches (`everything/search.lua`), only in what the device's link gives, and sends results as it finds them. A search that nobody asks for any more ends after 10 seconds.
+The page itself has the actions, the open windows and what was opened recently. Calculator, unit conversion, notes and tasks are sources of the computer (`ask` in `everything/search.lua`): an entry says as data what picking it opens or copies, and one that says neither, such as an application, isn't sent.
+Notes and tasks are only searched in notebooks inside what is shared, or in the shared part of a notebook (`everything/shared_notebooks.lua`). As on the desktop, texts are found if the folder has an index, otherwise only names; for a single shared file its folder's index isn't asked.
 
 ```sh
 bin/everything web=~/Pictures              # shares it until the program ends, and prints a link that connects one browser on this computer
 bin/everything change=~/Pictures           # the same, and the browser can change it
 ```
 
-- `page/app` builds the page's program when sharing is turned on, if the sources have changed since; that takes about 40 seconds. The result is in the cache directory.
+- The app builds the page's program when sharing is turned on, if the sources have changed since; that takes about 10 s the first time, and then only what changed is compiled again. The result and what was compiled are in the cache directory. That's another process of the repository's LuaJIT (`lua/everything/page_start.lua`, started as in `lua/companions.lua`), which runs `check/page.lua`; it needs no shell and nothing from PATH. `page/build` runs the same for other pages.
 - `lua/everything/web_page.lua` serves the page and says what a device can reach.
 - `page/everything/start.js` is the page's program: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
-- `page/everything/page_presentation.js` shows the windows.
-- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`: `everything/reach`, `everything/opening_pictures`, `everything/text_files`, `everything/handed`, `ui/field`, `window/transfer`. The views themselves are the same.
+- `page/everything/page_presentation.js` shows the windows. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.
+- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`: `everything/reach`, `everything/opening_pictures`, `everything/text_files`, `everything/handed`, `unicode/encodings`, `unicode/encoding_guess`, `ui/field`, `window/transfer`. The views themselves are the same.
+- `page/drawn.js` has the `<canvas>` of a document that the program draws itself, such as a model, and tells it what the pointer, the wheel and two fingers do.
 - `page/sheets.js` turns looks into style sheets in the page, so `look.json` and the size of things apply there, too.
 
 ### Where the two implementations meet
@@ -121,7 +127,7 @@ The interface is one level higher, `windows:open(options)` of `lua/ui/window.lua
 - **`page/show.js` shows a page in any element.** `prefix` begins the IDs of each window, `page/port.js` says what is scrolled (the document or the window), and `styles.css(page, pictures, within)` limits a style sheet to one window with CSS nesting.
   Width conditions of looks still refer to the browser's window, not to the window in the page (`@container`); no view of the app uses them yet.
   An `iframe` per window would have needed none of this, but menus would be cut off at the window's edge, and every window would load the program again.
-- **Transparency:** what is behind a window shows through it, as opaque as `look.json` says, and as it is. It's only blurred (`backdrop-filter`) if `look.json` has `"blur": true`: without that setting it's up to the desktop, which a page doesn't know. A window with opacity 0 has no border and no shadow either. Clicking through the transparent parts of a picture isn't there yet.
+- **Transparency:** what is behind a window shows through it, as opaque as `look.json` says. Effects on it (`backdrop-filter`) only apply if `look.json` has `blur` or `backdrop`: without these it's up to the desktop, which a page doesn't know. A window with opacity 0 has no border and no shadow either. Clicking through the transparent parts of a picture isn't there yet.
 
 ### Appearance settings
 
@@ -145,6 +151,9 @@ The page begins with the computer's `look.json`. What is changed in the page (`p
 - **Saving** fails if the file has changed since it was read. The page then offers to overwrite it or to load it, as the desktop does. A request that is sent again after a broken connection isn't carried out twice.
 - **Unsaved text** is kept in the browser's `localStorage` until it's saved, and is there again when the file is opened. If the browser refuses to keep it, the page says so.
 - **"Show changes"** lists what is different from the saved file beside the text, or below it in a narrow window, also while typing (`page/differences.js`, by lines). A button at each change goes to its place in the text. On the desktop the changes are shown in the text itself, which a `textarea` can't do.
+- **Drawing** uses the desktop's tools (`lua/drawings/tools.lua`). `page/drawings/drawn.js` replaces `lua/drawings/drawn.lua`, and `page/drawings/over.js` makes elements of an SVG over the picture from what the tools draw. Mouse, pen and finger draw while a tool is in use, and two fingers still zoom. When it's saved, the page sends the shapes and the computer draws them into the picture (`everything/editing_pictures.lua`), with its own font: a text can be slightly wider or narrower than it was in the browser. "Pick from screen" isn't offered.
+- **Cropping** looks the same as on the desktop. The page only sends the area; the computer cuts the picture (`everything/picture_edits.lua`, `everything/editing_pictures.lua`), so it keeps its bit depth, color profile and quality. The computer keeps the result until the page has said where it goes: into a new file, or in place of the original, which goes to the trash. Undoing "Save" reads the original from there. Results that no longer fit into the memory (256 MB per device) are made again. Neither happens if the file has been changed since.
+- **Text encodings** are the same as on the desktop. The browser decodes them (`page/unicode/encodings.js`): the tables come from its `TextDecoder`, and are used the other way round for saving. The page guesses an encoding with the desktop's lists (`unicode/encoding_lists.lua`).
 - **Uploading:** files and folders can be dropped, pasted or chosen with "Upload files…". Above 1 MB they are sent in pieces of 4 MB. Escape stops it. Dropped files never replace the page.
 - **Clipboard:** browsers don't pass on our own type everywhere, so the page also remembers what was copied in it. Files copied in other programs can be pasted if the browser hands them over.
 
@@ -219,7 +228,7 @@ Off until the user turns it on. `everything/sharing.lua` keeps the configuration
 
 ### Limits
 
-Nothing can be shown outside the page, and files can't be dragged from it to other programs in every browser.
+Nothing can be shown outside the page, and files can only be dragged from it to other programs in browsers based on Chromium.
 
 ### Order
 

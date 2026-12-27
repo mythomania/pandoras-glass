@@ -22,6 +22,8 @@ local languages = require("writing.languages")
 local looks = require("ui.looks")
 local results = require("results")
 local pieces = require("text.pieces")
+local long = require("text.long")
+local outlines = require("writing.outlines")
 local text_files = require("everything.text_files")
 local things = require("ui.things")
 local typing = require("ui.typing")
@@ -32,7 +34,8 @@ local M = {}
 -- As fields.version gives it. Only ui.field knows what is in it: in a page it's another one.
 --: local Version = pieces.Pieces
 --: Join = Function({ String, String, String }, { Optional(String), Optional(String) })
---: Coloring = { languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
+-- outliner: another one, with writing.outlines' languages, which outlined() gives.
+--: Coloring = { outliner = Optional(colorers.Colorer), outlined = Optional(Function({}, { List(languages.Language) })), languages = List(languages.Language), colorer = colorers.Colorer, language = Optional(String) }
 --: Text = { field = fields.Field, page = Function({ looks.Sheet, List(things.Thing) }, { things.Page }), saved = Map(String, json.Json), top = Function({ looks.Sheet }, { List(things.Thing) }), is_troubled = Function({}, { Boolean }), out = Function({ Map(String, json.Json) }, { json.Json }), bytes = Function({}, { String }), file_bytes = Function({}, { String }), now = Function({ String, String }, {}), is_settled = Function({}, { Boolean }), recoded = Function({}, {}), unsaved = Function({}, { Boolean }), closing = Function({}, {}), close = Function({ Function({}, {}) }, {}), actions = Function({}, { List(invoking.Action) }), history = way.History, looked = Function({}, {}), reload = Function({ Function({ Optional(String) }, {}) }, {}) }
 
 -- It's in memory once, with an index of about 13 %, and a second and third time only for a moment, such as while it's read, saved or compared. It isn't mapped: if another program
@@ -62,10 +65,11 @@ local function open(around, coloring, join, told, given_encoding)
 		--: is(coming, Optional(Version)); is(theirs, Optional(Version)); is(trouble, Optional(String))
 		-- is_said: that it's saved is still to be read.
 		-- starts_over: it reads otherwise now, so nothing that was done to it can be undone.
-		local is_again, is_said, starts_over, told_closed = false, false, false, nil
+		-- is_unwritable: trouble is about a character that this encoding doesn't have.
+		local is_again, is_said, is_unwritable, starts_over, told_closed = false, false, false, false, nil
 		-- Which version of the file `given` is.
 		local version = around.version and around.version() --: is(version, Optional(String))
-		--: is(is_again, Boolean); is(is_said, Boolean); is(starts_over, Boolean); is(told_closed, Optional(Function({}, {})))
+		--: is(is_again, Boolean); is(is_said, Boolean); is(is_unwritable, Boolean); is(starts_over, Boolean); is(told_closed, Optional(Function({}, {})))
 		local field = nil --: is(field, Optional(fields.Field))
 		local applying = nil --: is(applying, Optional(way.Applying))
 		local function typed() return field and field:version() or given end
@@ -91,7 +95,7 @@ local function open(around, coloring, join, told, given_encoding)
 		--: is_function(is_changed, {}, { Boolean })
 		local function wrong(why)
 			--: is(why, Optional(String))
-			trouble = why
+			trouble, is_unwritable = why, false
 			noted:wrote("trouble")
 		end
 		-- Whoever closed it hears once nothing more is going to be written.
@@ -116,20 +120,38 @@ local function open(around, coloring, join, told, given_encoding)
 			local content = typed()
 			if coming then return end
 			if applying then
-				local ok, why = applying.save(text_files.write(fields.text_of(content), form))
-				if not ok then return wrong(why) end
-				now_given(content)
-				wrong(nil)
-				around.note()
-				around.say("Saved")
-				is_said = true
-				return
+				coming = content
+				return applying.save(text_files.write(fields.text_of(content), form), function(ok, why)
+					coming = nil
+					if ok then
+						now_given(content)
+						wrong(nil)
+						around.note()
+						if not told_closed then around.say("Saved") end
+						is_said = true
+					else wrong(why) end
+					if is_again then
+						is_again = false
+						look_again(nil, false)
+					end
+					settled()
+				end)
 			end
 			coming, version = content, nil
 			-- If this ends in the middle, the file is as it was, or as it is said here, and both were this program.
 			around.note()
-			encoding.replace(content, form, function(result)
+			encoding.replace(content, form, function(result, lacks_some)
 				coming = nil
+				-- Whatever the file is by now, this content can't be written.
+				if result.is ~= "done" and lacks_some then
+					wrong("Not saved: " .. results.why(result))
+					is_unwritable = true
+					if is_again then
+						is_again = false
+						look_again(nil, false)
+					end
+					return settled()
+				end
 				-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
 				if result.is ~= "done" then return look_again(results.why(result), is_once_more) end
 				now_given(content)
@@ -219,12 +241,14 @@ local function open(around, coloring, join, told, given_encoding)
 		local on = kept:field("text", { content = given, multiline = true, can_change = around.part.can.replace == true, now_ms = around.now_ms, changed = function()
 			noted:wrote("unsaved")
 			if applying then applying.changed() end
+			if is_unwritable and not is_changed() then wrong(nil) end
 			if is_said then
 				is_said = false
 				around.say("")
 			end
 		end })
 		field = on
+		on.on.stuck = function(is_forth) around.say((is_forth and "Can't redo: typing. The file with the text" or "Can't undo: typing. The file with the removed text") .. " can't be read.") end
 		-- What was read from the journal is another string.
 		on:share(given)
 		-- Whether that was what the file had when it was here the last time.
@@ -250,6 +274,11 @@ local function open(around, coloring, join, told, given_encoding)
 			local code = { line = language.line, around = language.around, indent = nil, blocks = language.blocks } --: is(code, fields.Code)
 			on:write_as(code)
 		end
+		local outliner, outlined, name_here = coloring.outliner, coloring.outlined, language and language.name
+		if outliner and outlined and name_here and languages.called(outlined(), name_here) then
+			local reader = outliner --: is(reader, colorers.Colorer)
+			on:outlines_by(function(told) return outlines.read(reader, name_here, on:text(), on:size(), told) end)
+		end
 		local folding, folds = on.folding, own.folds
 		-- Only where the text is what it was then.
 		if folding and type(folds) == "table" and folds.is == "list" and own.shown == text_files.digest_of(typed()) then
@@ -259,6 +288,11 @@ local function open(around, coloring, join, told, given_encoding)
 		else end
 		local anchor, caret = own.anchor, own.caret
 		if not (type(anchor) == "number" and type(caret) == "number" and on:select(anchor, caret)) and own.given == nil then on:select(0, 0) end
+		local top, over = own.top, own.top_over
+		if type(top) == "number" and type(over) == "number" and top > 0 then
+			local begins = { at = top, over = over } --: is(begins, long.Top)
+			on.begins = begins
+		end
 		-- What differs from the file, shown in the text itself.
 		local function compare(so)
 			--: is(so, Boolean)
@@ -316,9 +350,9 @@ local function open(around, coloring, join, told, given_encoding)
 			if numbers == nil then numbers = is_code end
 			if guides == nil then guides = is_code end
 			-- The same table as long as nothing in it changes: elements.Shows is compared by identity.
-			local now = { wraps = set.wrap ~= false, guides = guides, spaces = set.whitespace == true, same = set.same_word ~= false } --: is(now, elements.Shows)
+			local now = { wraps = set.wrap ~= false, guides = guides, spaces = set.whitespace == true, same = set.same_word ~= false, place = set.position ~= false and (set.position or is_code), place_stays = set.position_always == true } --: is(now, elements.Shows)
 			local old = shows
-			if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.same ~= now.same then shows = now end
+			if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.same ~= now.same or old.place ~= now.place or old.place_stays ~= now.place_stays then shows = now end
 			return { title = around.thing.name, look = sheet, top = above, main = { kind = "field", key = "text", label = around.thing.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, hangs = is_code, numbers = numbers, shows = shows } }
 		end, is_troubled = function()
 			noted:read("trouble")
@@ -349,6 +383,8 @@ local function open(around, coloring, join, told, given_encoding)
 			--: is(out, Map(String, json.Json))
 			out.given = text_files.digest_of(given)
 			out.anchor, out.caret = on:selection()
+			local top = on:top()
+			if top then out.top, out.top_over = top.at, top.over end
 			if is_comparing then out.compares = true end
 			local folding = on.folding
 			if folding and #folding.folded > 0 then
@@ -396,7 +432,7 @@ local function open(around, coloring, join, told, given_encoding)
 			end
 			if is_comparing then add("hide_changes", function() compare(false) end)
 			elseif is_unsaved then add("show_changes", function() compare(true) end) end
-			if not applied then encoding.actions(add) end
+			if not applied and not around.is_derived then encoding.actions(add) end
 			if not other and encoding.is_other() and around.part.can.replace then add("save_as_utf8", function()
 				encoding.to_utf8()
 				write(false)
@@ -414,7 +450,7 @@ local function open(around, coloring, join, told, given_encoding)
 			return out
 		end, history = { text = "typing", can = function(is_forth)
 			return on:can_step(is_forth)
-		end, step = function(is_forth) on:step(is_forth) end }, looked = function() look_again(nil, false) end, reload = function(done)
+		end, step = function(is_forth) return on:step(is_forth) end }, looked = function() look_again(nil, false) end, reload = function(done)
 			hearers[#hearers + 1] = done
 			look_again(nil, false)
 		end })

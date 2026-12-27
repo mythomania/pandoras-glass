@@ -3,6 +3,7 @@
 import { Changes } from "../things/changes.js";
 import { difference } from "../differences.js";
 /** @import { Difference } from "../differences.js" */
+/** What stands in the text there, in bytes. @typedef {{ from_byte: number, to_byte: number, name: string }} Mark */
 
 /** @typedef {{ anchor: number, caret: number }} Selection */
 /** @param {string} text */
@@ -20,7 +21,7 @@ export const sharing = (one, _other) => one;
 /**
  * As the window keeps it. Taking back is the browser's, so there is nothing of it here, and what a window has there isn't used.
  * @typedef {object} Saved
- * @property {string} text
+ * @property {string} content a Version
  * @property {number} anchor
  * @property {number} caret
  * @property {string} affinity
@@ -65,12 +66,18 @@ export class Field {
 		this.#changed = options.changed;
 		/** @type {import("../colored.js").Colored | undefined} */
 		this.coloring = undefined;
+		/** @type {((told: (marks: Mark[]) => void) => (() => void) | undefined) | undefined} */
+		this.outline = undefined;
+		/** What is selected is to be scrolled to (page/edited.js). */
+		this.is_sought = false;
+		/** Nothing if it isn't code. @type {Code | undefined} */
+		this.code = undefined;
 		/** What says what is wrong in the text and how it goes on. @type {import("../helped.js").Helping | undefined} */
 		this.helping = undefined;
 		/** It wants the focus; until it has it. */
 		this.asks = false;
 		this.on = {
-			text: saved?.text ?? options.content ?? options.text ?? "",
+			text: saved?.content ?? options.content ?? options.text ?? "",
 			/** All of it is to be selected when it gets the focus. */
 			is_selected: false,
 			select_all() {
@@ -92,6 +99,8 @@ export class Field {
 				this.text = text;
 			},
 		};
+		/** @type {undefined} */
+		this.begins = undefined;
 		this.before = this.on.text;
 		/** What was selected when it was noted, as a window counts it. @type {[number, number] | undefined} */
 		this.kept = saved && [saved.anchor, saved.caret];
@@ -102,7 +111,7 @@ export class Field {
 	/** @returns {Saved} */
 	out() {
 		const [anchor, caret] = this.kept ?? [0, 0];
-		return { text: this.on.text, anchor, caret, affinity: "down", done: [], undone: [] };
+		return { content: this.on.text, anchor, caret, affinity: "down", done: [], undone: [] };
 	}
 
 	/**
@@ -147,6 +156,20 @@ export class Field {
 		return this.kept ?? [0, 0];
 	}
 
+	/** What is selected, for the clipboard; cut: it's removed from the text if it can be changed. @param {boolean} cut */
+	lift(cut) {
+		const [anchor, caret] = this.selection(), from = Math.min(anchor, caret), to = Math.max(anchor, caret);
+		if (from === to) return undefined;
+		const bytes = new TextEncoder().encode(this.on.text), decoder = new TextDecoder(), text = decoder.decode(bytes.slice(from, to));
+		if (cut && this.#can_change) {
+			this.replace_with(decoder.decode(bytes.slice(0, from)) + decoder.decode(bytes.slice(to)));
+			this.select(from, from);
+			// The browser can only undo what is done while it has the focus (page/match.js).
+			this.ask();
+		}
+		return text;
+	}
+
 	/** @param {string} text */
 	replace_with(text) {
 		if (text === this.on.text) return;
@@ -159,19 +182,31 @@ export class Field {
 		this.replace_with(version);
 	}
 
+	/** Where it is scrolled to: the element keeps that itself. */
+	top() {
+		return undefined;
+	}
+
 	/** Undoing is the browser's. @param {boolean} _is_forth */
 	can_step(_is_forth) {
 		return false;
 	}
 
 	/** @param {boolean} _is_forth */
-	step(_is_forth) {}
+	step(_is_forth) {
+		return false;
+	}
 	/** Nothing before this can be taken back. */
 	start_over() {}
 
 	text() {
 		this.#changes.read("");
 		return this.on.text;
+	}
+
+	/** In bytes, as in a window. */
+	size() {
+		return new TextEncoder().encode(this.on.text).length;
 	}
 
 	has_lines() {
@@ -223,9 +258,37 @@ export class Field {
 	}
 	/** All of them are beside the text (page_presentation.js), beginning with the first. */
 	go_to_change() {}
-	/** Indenting is only there in windows so far. */
-	/** @param {unknown} _code */
-	write_as(_code) {}
+	/** Indenting is only there in windows so far. @param {Code} code */
+	write_as(code) {
+		this.code = code;
+	}
+
+	/** How what the text defines is found. @param {(told: (marks: Mark[]) => void) => (() => void) | undefined} read */
+	outlines_by(read) {
+		this.outline = read;
+	}
+
+	/**
+	 * As in a window, for marks in the order of the text.
+	 * @param {Mark[]} marks
+	 * @param {number} most
+	 */
+	spots(marks, most) {
+		const bytes = new TextEncoder().encode(this.on.text), decoder = new TextDecoder();
+		let at = 0, line = 1;
+		return marks.map(({ from_byte, to_byte }) => {
+			for (; at < from_byte; at++) if (bytes[at] === 10) line++;
+			const text = decoder.decode(bytes.slice(from_byte, Math.min(to_byte, from_byte + most))).trimEnd();
+			return { line, place: { from_byte, to_byte: from_byte + new TextEncoder().encode(text).length, text } };
+		});
+	}
+
+	/** Selects it, and has it seen. @param {Place} place */
+	show_place({ from_byte, to_byte }) {
+		if (!this.select(from_byte, to_byte)) return;
+		this.is_sought = true;
+		this.ask();
+	}
 
 	version() {
 		return this.on.text;

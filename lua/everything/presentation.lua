@@ -12,7 +12,8 @@
 --     picks(paths) -> whether that click was the answer to a question, so that it does nothing else
 --     remember(name, value): one of REMEMBERED is another now. restored(workspace): the desktop put the window there. used(): something was done in it: a good time to save
 --     closed(is_lost): the window is gone, by the person or because the desktop is
---   Control: id: "name", "said", "typed", "handle" (for moving the window and for its menu), "copy_path" or "apply" (puts the tool away). label, lines: its text. more: shown while it's pointed at
+--   Control: id: "name", "said", "typed", "handle" (for moving the window and for its menu), or "copy_path". label, lines: its text. more: shown while it's pointed at
+--     buttons(): a row of buttons (ui.buttons), whose actions `run` runs. is_cut: those that don't fit may be left out, because they are elsewhere too
 --     is_kept: it stays visible wherever the pointer is
 --     Other ones are settings of the content: chooser: ui.chooser's. Or controls for what goes on in it: toolbar: ui.toolbar's, and run(id): runs the action of a button. is_done: of "copy_path": it has just been copied
 --     Of "typed": field, is_wide, done(text), nil if it was canceled. at: a box in the window that it belongs to
@@ -23,8 +24,10 @@
 --     clipboard(): what is in it, or nil
 --     tools: actions that only this presentation has
 local bindings = require("ui.bindings")
+local rows = require("ui.buttons")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
+local elements = require("ui.elements")
 local fields = require("ui.field")
 local json = require("web.json")
 local keeping = require("ui.kept")
@@ -43,12 +46,17 @@ local M = {}
 --: Box = { x = Number, y = Number, w = Number, h = Number }
 --: extends(Box, controls.Box)
 --: Size = { w = Number, h = Number }
---: Control = { toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
---: Tool = { id = String, run = Function({}, {}) }
+--: Control = { is_cut = Optional(Boolean), buttons = Optional(Function({}, { List(rows.Button) })), toolbar = Optional(toolbars.Toolbar), run = Optional(Function({ String }, {})), chooser = Optional(choosers.Chooser), is_done = Optional(Boolean), id = String, label = String, lines = List(String), more = Optional(String), about = Optional(String), is_kept = Boolean, at = Optional(Box), is_wide = Optional(Boolean), field = Optional(fields.Field), done = Optional(Function({ Optional(String) }, {})) }
+-- at: where it was asked for; nil: where the pointer is
+--: Tool = { id = String, run = Function({ Optional(Point) }, {}) }
+--: Point = { x = Number, y = Number }
 -- What is dragged and dropped, as ui.window's Passing.
---: Passing = { under = Optional(Function({ List(String) }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given }, {}) }
---: Options = { title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }),
---:   remembered = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), came_forward = Function({}, {}), used = Function({}, {}), passing = Passing, closed = Function({ Boolean }, {}) }
+-- A point on a screen, as window.placed's: screen: the name of its connector. x, y: relative to it, in logical pixels.
+--: Spot = { screen = String, x = Number, y = Number }
+--: Passing = { under = Optional(Function({ List(String), Number, Number }, {})), lifted = Function({ List(String) }, { Optional(selections.Offered), Optional(String) }), copied = Function({}, { Optional(selections.Offered) }), takes = Function({ selections.Given, Boolean }, { Optional(String) }), over = Function({ Boolean }, {}), take = Function({ selections.Given, Optional(Spot) }, {}) }
+-- spot: where a new window should be.
+--: Options = { spot = Optional(Spot), person = Optional(elements.Person), title = String, kept = keeping.Kept, view = way.View, first = Optional(Size), page = Function({}, { things.Page }), seen = Function({}, { seens.Seen }), controls = Function({}, { List(Control) }), press = Function({ String, Boolean, bindings.Event }, { Boolean }), picks = Function({ List(String) }, { Boolean }),
+--:   remembered = Map(String, Json), remember = Function({ String, Json }, {}), restored = Function({ String }, {}), came_forward = Function({}, {}), move_refused = Function({}, {}), used = Function({}, {}), passing = Passing, closed = Function({ Boolean }, {}) }
 --: Window = { open_chooser = Function({ String }, {}), close = Function({}, {}), forget = Function({}, {}), go_to = Function({}, {}), come_forward = Function({}, {}), set_title = Function({ String }, {}), size = Function({}, { Number, Number }), reshape = Function({ planes.Within, Function({}, {}) }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}), clipboard = Function({}, { Optional(selections.Given) }),
 --:   at = Function({ Number, Number }, { List(String) }), box = Function({ Function({ String }, { Boolean }) }, { Optional(Box) }), open_menu = Function({ Number, Number, Boolean, Map(Number, markings.Item), List(markings.Item), markings.Chosen }, {}), hide_controls = Function({}, { Boolean }), move = Function({}, { Boolean }), drag = Function({ selections.Offered, Optional(String) }, { Boolean }), tools = List(Tool) }
 --: PaletteOptions = { title = String, kept = keeping.Kept, page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = bindings.Commands, seen = Function({}, { seens.Seen }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given }, {}), closed = Function({ Optional(String) }, {}) }

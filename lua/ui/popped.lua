@@ -70,7 +70,10 @@ local function open(o)
 	input:key({ key = "menu", text = nil, shift = false, ctrl = false, alt = false, super = false, again = false, time = o.now_ms() })
 	ui:update()
 	local menu = menu_in(ui.root)
-	if not menu then return nil, "there is nothing in the menu" end
+	if not menu then
+		ui:close()
+		return nil, "there is nothing in the menu"
+	end
 	local _, _, w, h = tree.box_of(menu)
 	local popup, why = win:open_popup({ rect = o.place, w = ceil(w * win.scale), h = ceil(h * win.scale), anchor = "top_left",
 		gravity = "bottom_right", adjust = { "flip_x", "flip_y", "slide_x", "slide_y" }, grab = true, translucent = true })

@@ -1,7 +1,8 @@
 -- Plays films, and files with sound alone. docs/media.md, "Films in the app", has the reasons.
 --
---   film({ open, play, small, path_of, beside, memory }) -> a Way
+--   film({ open, play, small, path_of, beside, memory, takes_planes }) -> a Way
 --     open, play: linux.system's open_film and play_film. small(from, side, told): told(a picture of the film, at most `side` device pixels large, or nil)
+--     takes_planes: film.player's
 --     path_of(at): everything.disk's. beside(path): the files with subtitles for this film
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
@@ -26,7 +27,7 @@ local values = require("web.values")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { open = Function({ films.From, films.Opened }, {}), play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }), small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), beside = Function({ String }, { List(Beside) }), memory = memories.Memory }
+--: Options = { open = Function({ films.From, films.Opened }, {}), play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }), small = Function({ films.From, Number, Function({ Optional(raster.Image) }, {}) }, {}), path_of = Function({ String }, { Optional(String) }), beside = Function({ String }, { List(Beside) }), memory = memories.Memory, takes_planes = Optional(Function({}, { Boolean })) }
 --: Named = { title = String, language = String }
 --: extends(films.Sound, Named); extends(films.Text, Named)
 -- tag: what its name has between that of the film and the ending, such as "en".
@@ -165,7 +166,7 @@ return function(o)
 					if new and new ~= picture then
 						picture, image = new, new
 						local degrees = own.pictures and own.pictures.turned or 0
-						if degrees ~= 0 then image = turned(function(count) return own:room(count) end, new, degrees) own:give(new.px) end
+						if degrees ~= 0 and not new.planes then image = turned(function(count) return own:room(count) end, new, degrees) own:give(new.px) end
 					end
 					lines = new_lines
 					seen_changes:wrote("")
@@ -207,7 +208,7 @@ return function(o)
 				local own = film
 				if not own or player then return end
 				if not own.pictures and not own.sounds[1] then return end
-				local wanted = { at = state.at, volume = state.is_muted and 0 or state.volume, speed = state.speed, sound = own.sounds[state.sound + 1] and state.sound + 1 or nil, size = own.pictures and size or nil, text = nil } --: is(wanted, players.Wanted)
+				local wanted = { at = state.at, volume = state.is_muted and 0 or state.volume, speed = state.speed, sound = own.sounds[state.sound + 1] and state.sound + 1 or nil, size = own.pictures and size or nil, text = nil, takes_planes = o.takes_planes } --: is(wanted, players.Wanted)
 				local new = o.play(own, wanted)
 				player, new.changed = new, hear
 				local text = state.text
@@ -256,7 +257,10 @@ return function(o)
 				fit(w, h, seen, scale)
 				if player then player:see(true) end
 				local one = image
-				if one then
+				local planes = picture and one == picture and picture.planes or nil
+				if planes then
+					list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "planes", of = planes, x = 0, y = 0, w = w, h = h })
+				elseif one then
 					if one.w == floor(w * scale + 0.5) and one.h == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h, picture ~= nil and not picture.has_alpha)
 					else list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = one, x = 0, y = 0, w = w, h = h }) end
 				end
@@ -603,7 +607,7 @@ return function(o)
 				local is_plain = not has_picture()
 				local view = { page = function()
 					noted:read("")
-					if has_picture() then return placed.page(wide, high, "nothing") end
+					if has_picture() then return placed.page(wide, high, "nothing", nil) end
 					return { title = around.thing.name, look = around.seen("unknown", around.thing).unknown, top = {}, main = { kind = "text", key = "name", text = around.thing.name } }
 				end, size = function(w, h)
 					noted:read("")

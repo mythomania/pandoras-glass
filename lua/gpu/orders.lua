@@ -2,27 +2,35 @@
 -- bytes: pictures by numbers of its own, records and pixels, and the steps of
 -- gpu.card. One writes it (draw.on_card), the other does it.
 --
---   orders.pack(memory, words, bytes, steps) -> Bytes. words: UInt32s, of which
---     the first `count` count; steps: a list of numbers that `code` made
+--   orders.pack(memory, words, count, steps, pictures) -> an order: a list of Bytes, one after the other. words: UInt32s,
+--     of which the first `count` are used, at least 1; steps: a list of numbers that `code` made; pictures: UInt32s whose
+--     words follow. They're not copied, so nothing may write to them until the order is sent
 --   orders.code[kind](out, ...) adds one of these steps to out:
 --     picture(out, id, kind, w, h), kind as gpu.card has it; gone(out, id)
 --     upload(out, into, at, x, y, w, h): at: the word where its pixels begin
 --     copy(out, from, into, x, y, w, h, to_x, to_y)
 --     records(out, id, at, count): these words are records that stay there
 --     draw(out, into, x, y, w, h, clear, left, top, draws, maps): draws:
---       { first, count, masks, picture, behind, replaces, map, ... }, seven
---       numbers for each, 0 for no picture; map: which one of maps, from 1.
+--       { first, count, masks, picture, behind, how, map, ... }, seven
+--       numbers for each, 0 for no picture; how: orders.over, orders.replaces,
+--       orders.plain: over, and all its items are plain (gpu.interface), or orders.planes: converts a picture of a film (planes.frag); map: which one of maps, from 1.
 --       maps: { records, items, x0, y0, x1, y1, ... }, MAP numbers for each:
 --       records: 0 for this order's; items: the word at which they begin; the
 --       clip; then the bits of gpu.interface's reals
 --     read(out, from, x, y, w, h, at): answered with these pixels, which belong
 --       at that byte of the caller's memory
---   orders.run(card, memory, bytes, there) -> a Ticket and the Answers, or
+--     solid(out, into, clear, draws): triangles into a picture of the kind "solid" (gpu.card). draws: { records, picture,
+--       blends, count, x, y, w, h, pixels, index_at, index_size, constants..., ... }: eleven numbers and then gpu.solid.CONSTANTS for each; records: which were kept
+--       under this number, never this order's; picture: 0 for none; blends: 1 or 0
+--     shrink(out, from, into, by, x, y, w, h): this part of a "color" picture from a "solid" one that is `by` times as large
+--   orders.run(card, memory, source, there) -> a Ticket and the Answers, or
 --     nil and why not. there: what stays from one order to the next: { pictures
 --     = {}, records = {}, before = {} } at first. The caller may add pictures
---     to it; before: by their number, what is called before one is written to
+--     to it; before: by their number, what is called before one is written to. source: { size, read(into, from, count) },
+--     which writes these bytes of the order at the start of `into`
 local gpu = require("gpu.card")
 local interface = require("gpu.interface")
+local solid = require("gpu.solid")
 local memories = require("bind.memory")
 
 --: local Bytes = memories.Bytes
@@ -33,15 +41,18 @@ local memories = require("bind.memory")
 --: local Step = gpu.Step
 --: local Draw = gpu.Draw
 --: There = { pictures = Map(Number, Picture), records = Map(Number, gpu.Buffer), before = Map(Number, Function({}, {})) }
+--: Source = { size = Number, read = Function({ Bytes, Number, Number }, {}) }
 --: Answer = { room = Room, at = Number, size = Number }
 
-local PICTURE, GONE, UPLOAD, COPY, DRAW, READ, RECORDS = 1, 2, 3, 4, 5, 6, 7
-local KINDS = { "mask", "color" }
+local PICTURE, GONE, UPLOAD, COPY, DRAW, READ, RECORDS, SOLID, SHRINK = 1, 2, 3, 4, 5, 6, 7, 8, 9
+local KINDS = { "mask", "color", "solid" }
+-- How many numbers a draw of a "solid" step has before its constants.
+local SOLID_FIELDS = 11
 local HEAD = 3 -- how many steps' numbers, words of data, a sign that it's an order
 local SIGN = 0x6f726431
 local FIELDS = 7
 
-local M = {}
+local M = { over = 0, replaces = 1, plain = 2, planes = 3 }
 
 local MAP = 6 + #interface.reals
 M.MAP = MAP
@@ -52,7 +63,7 @@ local function add(out, ...)
 end
 
 M.code = {
-	picture = function(out, id, kind, w, h) add(out, PICTURE, id, kind == "mask" and 1 or 2, w, h) end,
+	picture = function(out, id, kind, w, h) add(out, PICTURE, id, kind == "mask" and 1 or kind == "solid" and 3 or 2, w, h) end,
 	gone = function(out, id) add(out, GONE, id) end,
 	upload = function(out, into, at, x, y, w, h) add(out, UPLOAD, into, at, x, y, w, h) end,
 	copy = function(out, from, into, x, y, w, h, to_x, to_y) add(out, COPY, from, into, x, y, w, h, to_x, to_y) end,
@@ -66,35 +77,52 @@ M.code = {
 		for _, value in ipairs(draws) do out[#out + 1] = value end
 	end,
 	read = function(out, from, x, y, w, h, at) add(out, READ, from, x, y, w, h, at) end,
+	shrink = function(out, from, into, by, x, y, w, h) add(out, SHRINK, from, into, by, x, y, w, h) end,
+	solid = function(out, into, clear, draws)
+		--: is(clear, Boolean)
+		--: is(draws, List(Number))
+		add(out, SOLID, into, clear and 1 or 0, #draws / (SOLID_FIELDS + solid.CONSTANTS))
+		for _, value in ipairs(draws) do out[#out + 1] = value end
+	end,
 }
 
-function M.pack(memory, words, count, steps)
+function M.pack(memory, words, count, steps, pictures)
 	--: is(memory, memories.Memory)
 	--: is(words, memories.UInt32s)
 	--: is(count, Number)
 	--: is(steps, List(Number))
-	-- A buffer on the card has at least one, also if only pictures are let go of.
-	count = math.max(1, count)
-	local all = memory.UInt32s(HEAD + #steps + count)
+	--: is(pictures, List(memories.UInt32s))
+	local all, size = memory.UInt32s(HEAD + #steps), count
+	for _, picture in ipairs(pictures) do size = size + picture:size() end
 	all:set(0, SIGN)
 	all:set(1, #steps)
-	all:set(2, count)
+	all:set(2, size)
 	for index, value in ipairs(steps) do all:set(HEAD + index - 1, value % 2 ^ 32) end
-	all:copy(HEAD + #steps, words, 0, count)
-	return all:bytes()
+	local order = { all:bytes(), words:part(0, count):bytes() }
+	--: is(order, List(Bytes))
+	for _, picture in ipairs(pictures) do order[#order + 1] = picture:bytes() end
+	return order
 end
+--: is_function(M.pack, { memories.Memory, memories.UInt32s, Number, List(Number), List(memories.UInt32s) }, { List(Bytes) })
 
-function M.run(card, memory, bytes, there)
+function M.run(card, memory, source, there)
 	--: is(card, Card)
 	--: is(memory, memories.Memory)
-	--: is(bytes, Bytes)
+	--: is(source, Source)
 	--: is(there, There)
 	local pictures, kept = there.pictures, there.records
-	local all = memory.UInt32s(math.floor(bytes:size() / 4))
-	all:bytes():copy(0, bytes, 0, 4 * all:size())
-	if all:size() < HEAD or all:get(0) ~= SIGN or HEAD + all:get(1) + all:get(2) ~= all:size() then return nil, "this is no order" end
-	local at, stop = HEAD, HEAD + all:get(1)
-	local data, why = card:buffer(all:part(stop, all:get(2)):bytes())
+	local head, size = memory.UInt32s(HEAD), math.floor(source.size / 4)
+	if size >= HEAD then source.read(head:bytes(), 0, 4 * HEAD) end
+	if size < HEAD or head:get(0) ~= SIGN or HEAD + head:get(1) + head:get(2) ~= size then return nil, "this is no order" end
+	local at, stop = HEAD, HEAD + head:get(1)
+	local all = memory.UInt32s(stop)
+	source.read(all:bytes(), 0, 4 * stop)
+	-- The words from `from` on, on the card.
+	local function on_card(from, count)
+		return card:filled(4 * count, function(into) source.read(into, 4 * (stop + from), 4 * count) end)
+	end
+	--: is_function(on_card, { Number, Number }, { Optional(gpu.Buffer), Optional(String) })
+	local data, why = on_card(0, size - stop)
 	if not data then return nil, why end
 	local records, floats = data, all:floats()
 	local function number()
@@ -128,7 +156,7 @@ function M.run(card, memory, bytes, there)
 		elseif kind == RECORDS then
 			local id, from, count = number(), number(), number()
 			if kept[id] then error("there are records " .. id .. " already", 0) end
-			local new, trouble = card:buffer(all:part(stop + from, count):bytes())
+			local new, trouble = on_card(from, count)
 			if not new then return nil, trouble end
 			kept[id] = new
 		elseif kind == UPLOAD then
@@ -157,13 +185,27 @@ function M.run(card, memory, bytes, there)
 				maps[index] = by
 			end
 			for index = 1, count do
-				local first, items, masks, own, behind, replaces = number(), number(), number(), number(), number(), number()
-				local draw = { first = first, count = items, masks = pictures[masks], picture = pictures[own], behind = pictures[behind], replaces = replaces == 1,
+				local first, items, masks, own, behind, how = number(), number(), number(), number(), number(), number()
+				local draw = { first = first, count = items, masks = pictures[masks], picture = pictures[own], behind = pictures[behind], replaces = how == M.replaces, is_plain = how == M.plain, is_planes = how == M.planes,
 					by = maps[number()] or error("there is no such map", 0) }
 				--: is(draw, Draw)
 				step.draws[index] = draw
 			end
 			steps[#steps + 1] = step
+		elseif kind == SOLID then
+			local step = { kind = "solid", into = picture(), clear = number() == 1, draws = {} }
+			--: is(step, gpu.Solid)
+			for index = 1, number() do
+				local id, own = number(), number()
+				local draw = { records = kept[id] or error("there are no records " .. id, 0), picture = pictures[own], blends = number() == 1, count = number(), x = number(), y = number(), w = number(),
+					h = number(), pixels = number(), index_at = number(), index_size = number(), constants = {} }
+				--: is(draw, gpu.SolidDraw)
+				for place = 1, solid.CONSTANTS do draw.constants[place] = number() end
+				step.draws[index] = draw
+			end
+			steps[#steps + 1] = step
+		elseif kind == SHRINK then
+			steps[#steps + 1] = { kind = "shrink", from = picture(), into = picture(), by = number(), x = number(), y = number(), w = number(), h = number() }
 		elseif kind == READ then
 			local step_from, x, y, w, h, place = picture(), number(), number(), number(), number(), number()
 			local room, trouble = card:room(w * h * 4)
@@ -182,6 +224,6 @@ function M.run(card, memory, bytes, there)
 	if not ticket then return nil, trouble end
 	return ticket, rooms
 end
---: is_function(M.run, { Card, memories.Memory, Bytes, There }, { Optional(Ticket), Optional(OneOf(String, List(Answer))) })
+--: is_function(M.run, { Card, memories.Memory, Source, There }, { Optional(Ticket), Optional(OneOf(String, List(Answer))) })
 
 return M

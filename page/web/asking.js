@@ -139,13 +139,16 @@ async function change(address, given, key, progress) {
 	return ending_of(key, progress, sent);
 }
 
+/** What this function gives, for whoever fetches it without this page. @param {string} at @param {string} name */
+export const address_there = (at, name) => `to/${encodeURIComponent(at)}${name && `/${name}`}`;
+
 /**
  * @param {Asked} asked
  * @param {(heard: Heard) => void} hear
  * @returns {Running}
  */
 export function ask_there({ at, name, does, given, version }, hear) {
-	const thing = `to/${encodeURIComponent(at)}${name && `/${name}`}`;
+	const thing = address_there(at, name);
 	/** @type {((progress: Progress) => void)[]} */
 	const hearing = [];
 	/** @param {Progress} progress */

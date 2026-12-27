@@ -2,6 +2,7 @@
 -- colors gets another text of the same length, in which the line's last character is the missing quote.
 --
 --   unclosed.find(text, marks, quotes) -> a Patch for the first such string among the marks, or nil. quotes: writing.languages' short_strings
+--   unclosed.loose(text, marks, quotes, from, to) -> one for the first unclosed quote in this part that isn't in any mark, or nil: some grammars see no string at all then
 --   unclosed.widen(marks, patches, to) -> the marks, with such a string up to the end of its line, although its last character was replaced. to: where the part ends that the marks are of
 local colorers = require("writing.colorer")
 
@@ -26,6 +27,44 @@ local function line_end(text, at, to, quote)
 end
 --: is_function(line_end, { String, Number, Number, String }, { Optional(Number) })
 
+-- first: where the string's quote is, and ends: where its line ends, both from 1 on.
+local function patch_of(text, first, ends, quote)
+	--: is(text, String); is(first, Number); is(ends, Number); is(quote, String)
+	local last = ends - 1
+	-- The whole last character, and not one that is escaped: the backslash would be before the quote.
+	while last > first and (text:byte(last) or 0) >= 128 and (text:byte(last) or 0) < 192 do last = last - 1 end
+	local slashes = 0
+	while last - slashes - 1 > first and text:byte(last - slashes - 1) == 92 do slashes = slashes + 1 end
+	if slashes % 2 == 1 then last = last - 1 end
+	local was = text:sub(last, ends - 1)
+	-- A quote alone becomes a number, so that what it's in is still complete.
+	local is = (last > first and quote or "0") .. (" "):rep(#was - 1)
+	return { at = last - 1, was = was, is = is, from = first - 1, to = ends - 1 }
+end
+--: is_function(patch_of, { String, Number, Number, String }, { Patch })
+
+function M.loose(text, marks, quotes, from, to)
+	--: is(text, String); is(marks, List(colorers.Mark)); is(quotes, String); is(from, Number); is(to, Number)
+	if quotes == "" then return nil end
+	local i, at = 1, from + 1
+	to = math.min(to, #text)
+	while true do
+		local first = text:find("[" .. quotes .. "]", at)
+		if not first or first > to then return nil end
+		local one = marks[i]
+		while one and one.to_byte < first do i, one = i + 1, marks[i + 1] end
+		if one and one.from_byte < first then at = one.to_byte + 1
+		else
+			local quote = text:sub(first, first)
+			local ends = line_end(text, first + 1, #text, quote)
+			if ends then return patch_of(text, first, ends, quote) end
+			-- Closed on this line, or the text ends with it.
+			at = (text:find("[\r\n]", first) or #text) + 1
+		end
+	end
+end
+--: is_function(M.loose, { String, List(colorers.Mark), String, Number, Number }, { Optional(Patch) })
+
 function M.find(text, marks, quotes)
 	--: is(text, String); is(marks, List(colorers.Mark)); is(quotes, String)
 	for i, one in ipairs(marks) do
@@ -38,18 +77,7 @@ function M.find(text, marks, quotes)
 			while next_ and next_.from_byte == to and next_.name:find("^string") do to, j, next_ = next_.to_byte, j + 1, marks[j + 1] end
 			local ends = line_end(text, first + 1, to, quote)
 			-- What ends with the break is a string whose grammar knows it.
-			if ends and ends < to then
-				local last = ends - 1
-				-- The whole last character, and not one that is escaped: the backslash would be before the quote.
-				while last > first and (text:byte(last) or 0) >= 128 and (text:byte(last) or 0) < 192 do last = last - 1 end
-				local slashes = 0
-				while last - slashes - 1 > first and text:byte(last - slashes - 1) == 92 do slashes = slashes + 1 end
-				if slashes % 2 == 1 then last = last - 1 end
-				local was = text:sub(last, ends - 1)
-				-- A quote alone becomes a number, so that what it's in is still complete.
-				local is = (last > first and quote or "0") .. (" "):rep(#was - 1)
-				return { at = last - 1, was = was, is = is, from = first - 1, to = ends - 1 }
-			end
+			if ends and ends < to then return patch_of(text, first, ends, quote) end
 		end
 	end
 	return nil

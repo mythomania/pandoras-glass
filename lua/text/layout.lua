@@ -46,7 +46,7 @@ local TAB, TAB_SPACES = 9, 8
 -- x0 > x1 when there is nothing in it.
 --: local Box = fonts.Box
 --: local Face = fonts.Face
---: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }), emphasized = Method({ String }, { Fonts }) }
+--: Fonts = { primary = Face, itemize = Method({ List(Number), Map(Number, String), List(Boolean), Optional(String) }, { List(fonts.Stretch) }), emphasized = Method({ String }, { Fonts }), reason = Method({ Number, Face, Optional(String) }, { fonts.Reason }) }
 -- Bytes from `from` to before `to` of a paragraph that are "bold", "italic" or "bold italic". In order, and none overlaps another.
 --: Emphasis = { from = Number, to = Number, kind = String }
 -- stops: how far apart those of tabs are, and what is too near to one; once something was measured
@@ -155,8 +155,9 @@ local Para = {}
 Para.__index = Para
 
 -- What drawing it takes of a line, which can also be one that something else has laid out. ascent: how far its baseline is below its top.
---: Drawn = { runs = List(Run), ascent = Number, ink = Optional(Box) }
---: Line = { par = Para, first = Number, last = Number, rstart = Number, rfinish = Number, rend = Number, width = Number, ascent = Number, descent = Number, height = Number, runs = List(Run), graphemes = Optional(Graphemes), ink = Optional(Box), hang = Number, index = Number, start = Number, finish = Number, content_end = Number, rtop = Number, top = Number, baseline = Number, x = Number }
+-- cps, first: the code points of a text that has it, and which of them is its first. fonts, language: what the fonts were chosen from.
+--: Drawn = { runs = List(Run), ascent = Number, ink = Optional(Box), cps = List(Number), first = Number, fonts = Fonts, language = Optional(String) }
+--: Line = { par = Para, cps = List(Number), fonts = Fonts, language = Optional(String), first = Number, last = Number, rstart = Number, rfinish = Number, rend = Number, width = Number, ascent = Number, descent = Number, height = Number, runs = List(Run), graphemes = Optional(Graphemes), ink = Optional(Box), hang = Number, index = Number, start = Number, finish = Number, content_end = Number, rtop = Number, top = Number, baseline = Number, x = Number }
 --: extends(Line, Drawn)
 -- The code points from `from` to `to`, that one too, counted from 0 at the first of a line, in another color.
 --: Colored = { from = Number, to = Number, color = Number }
@@ -594,7 +595,7 @@ function Para:make_line(s, e)
 			for _, g in ipairs(glyphs) do pen = pen + g.adv end
 		end
 	end
-	return { par = self, first = s, last = e, rstart = self:offset(s), rfinish = self:offset(e + 1),
+	return { par = self, cps = self.cps, fonts = style.fonts, language = style.language, first = s, last = e, rstart = self:offset(s), rfinish = self:offset(e + 1),
 		rend = self:offset(drawn + 1), width = self:line_width(s, e), ascent = ascent, descent = descent,
 		height = ascent + descent + gap, runs = runs, graphemes = nil, ink = nil, hang = 0, index = 0, start = 0, finish = 0,
 		content_end = 0, rtop = 0, top = 0, baseline = 0, x = 0 }
@@ -679,7 +680,7 @@ function Para:reused_line(s, e, width)
 	local line = old_lines[bs + d]
 	if not line or line.rfinish ~= be + d or line.last - line.first ~= e - s then return nil end
 	old_lines[bs + d] = nil
-	line.par, line.first, line.last = self, s, e
+	line.par, line.cps, line.fonts, line.language, line.first, line.last = self, self.cps, self.style.fonts, self.style.language, s, e
 	line.rstart, line.rfinish, line.rend = bs, be, line.rend - d
 	return line
 end

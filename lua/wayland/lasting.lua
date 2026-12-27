@@ -61,7 +61,7 @@ local function remembering(opts, w, h, title, named)
 			named.place = place
 			session.moved(place)
 		end
-		like = { id = named.name, began = began, place = named.place, moved = moved, restored = session.restored }
+		like = { id = named.name, began = began, place = named.place, spot = not named.place and session.spot or nil, moved = moved, restored = session.restored }
 	end
 	local again = { title = title, width = w, height = h, min_width = opts.min_width, min_height = opts.min_height, size = nil, fit = opts.fit, session = like, touch = opts.touch,
 		bare = opts.bare, floats = opts.floats }

@@ -6,7 +6,7 @@
 --     close(): called before the selected item runs, or when the palette is dismissed. nothing(words): the message if there are no results. help: what can be typed, shown while the field is empty
 --   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette close". palette.active() -> the item, or nil
 --   palette.again(): repeats the current search
---   Item: key: unique. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing
+--   Item: key: of items with the same one, only the first is shown, or the one with `replaces`, whenever it's added; the better rank of both applies. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -22,10 +22,11 @@ local timers = require("ui.timer")
 local M = {}
 
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
---: Item = { is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
---: Ask = Function({ String, Function({ List(Item) }, {}) }, { Optional(results.Running) })
---: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), ask = Ask, close = Function({}, {}) }
---: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), again = Function({}, {}), stop = Function({}, {}) }
+--: Item = { replaces = Optional(Boolean), is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
+-- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
+--: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
+--: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
+--: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}) }
 
 -- The delay after the last key (ms), to avoid searching while the user is still typing.
 local PAUSE = 90
@@ -79,20 +80,34 @@ function M.new(o)
 	end
 	-- is_current: whether the shown items match the current text. is_run: whether the first item is to be run as soon as they do.
 	local is_current, is_run = true, false --: is(is_current, Boolean); is(is_run, Boolean)
-	local function ask(words)
-		--: is(words, String)
+	local timer, waiting = nil, {} --: is(timer, Optional(timers.Timer)); is(waiting, List(Function({}, {})))
+	-- is_typed: the text is another one, so items for the one before it go at once, as somebody could pick them. Otherwise they stay until the first new ones arrive, to avoid flickering.
+	local function ask(words, is_typed)
+		--: is(words, String); is(is_typed, Boolean)
 		stop()
 		local mine, is_first = token, true
-		-- The previous items stay until the first new ones arrive, to avoid flickering.
+		if is_typed then
+			order, by_key, has_moved = {}, {}, false
+			noted:wrote("all")
+		end
 		local new = o.ask(words, function(items)
 			if mine ~= token then return end
 			if is_first then order, by_key, is_first, has_moved = {}, {}, false, false end
 			for _, item in ipairs(items) do
-				if by_key[item.key] then continue end
+				local rank, known_at = rank_of(item), by_key[item.key]
+				local before = known_at and order[known_at]
+				if known_at and before then
+					if not item.replaces or before.replaces then continue end
+					table.remove(order, known_at)
+					rank = math.min(rank, rank_of(before))
+					item.is_first, item.rank = before.is_first or item.is_first, rank < math.huge and rank or nil
+				end
 				local at = #order + 1
-				while at > 1 and rank_of(order[at - 1] or item) > rank_of(item) do at = at - 1 end
+				while at > 1 and rank_of(order[at - 1] or item) > rank do at = at - 1 end
+				-- Among equal ranks, it stays where the one before it was.
+				if known_at and at > known_at and rank_of(order[known_at] or item) >= rank then at = known_at end
 				table.insert(order, at, item)
-				for i = at, #order do by_key[(order[i] or item).key] = i end
+				for i = math.min(at, known_at or at), #order do by_key[(order[i] or item).key] = i end
 			end
 			local first = order[1]
 			if first and not has_moved then choice:only({ first.key }) end
@@ -104,23 +119,29 @@ function M.new(o)
 				-- Nobody has seen yet that nothing else was found.
 				if not first.is_offer then pick(first) end
 			end
+		end, function(run)
+			if not is_typed then return run() end
+			local others = waiting
+			others[#others + 1] = run
+			if timer then return end
+			timer = kept:timers():after(PAUSE, function()
+				timer, waiting = nil, {}
+				for _, one in ipairs(others) do if mine == token then one() end end
+			end)
 		end)
 		if mine == token then running = new end
 	end
-	local timer = nil --: is(timer, Optional(timers.Timer))
 	local own = nil --: is(own, Optional(fields.Field))
 	local field = kept:field("words", { now_ms = o.now_ms, changed = function(text)
 		local before = timer
 		if before then kept:timers():stop(before) end
+		timer, waiting = nil, {}
 		is_current, is_run = false, false
-		timer = kept:timers():after(PAUSE, function()
-			timer = nil
-			ask(text())
-		end)
+		ask(text(), true)
 	end })
 	own = field
 	field:ask()
-	ask(field:text())
+	ask(field:text(), false)
 	local function go(by)
 		--: is(by, Number)
 		if #order == 0 then return end
@@ -149,13 +170,16 @@ function M.new(o)
 	return { active = active, stop = stop, text = function() return field:text() end, set_text = function(text)
 		field.on:set_text(text)
 		field:touched()
-	end, again = function() ask(field:text()) end, page = function()
+	end, again = function() ask(field:text(), false) end, changed = function() noted:wrote("all") end, page = function()
 		noted:read("all")
 		local look = o.look()
 		local main = { kind = "table", key = "all", look = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.Thing)
 		if #order == 0 then main = { kind = "text", key = "nothing", look = look.nothing, text = o.nothing(field:text()), live = "status" } end
 		local top = { { kind = "field", key = "words", look = look.words, label = o.label, field = field } } --: is(top, List(things.Thing))
 		if field:text() == "" then top[2] = { kind = "text", key = "help", look = look.help, text = o.help } end
+		-- Under the field while there are items: without any, `nothing` has the place for it.
+		local status = #order > 0 and o.status and o.status() or nil
+		if status then top[#top + 1] = { kind = "text", key = "status", look = look.help, text = status, live = "status" } end
 		return { title = o.label, look = look, top = top, main = main }
 	end, pictures = function(name)
 		local small = small_of(name)

@@ -471,11 +471,17 @@ What had held the rest:
 | UTF-8 with Windows line ends | 179 (257) | 242 (301) | 78 |
 | Latin-1 | 229 (277) | 287 (393) | 82 |
 
-**What only undo needs is on disk:** a removed or inserted text of 256 KB or more is in the file of unsaved texts anyway (program.md), so memory lets go of it once it's written. Undoing reads it from there, and what comes back shares the memory of the file's own version where the two are the same. Without that it was there twice, and each look at whether something is unsaved compared all of it: 0.5 s for each key. If it can't be read, the step isn't undone and nothing changes. Nothing is let go of in a page, or where that file can't be written. All of a file of 97 MB deleted: 176 MB in memory and not 394; undone: 179 and not 369; closed after a restart: 77.
+**What only undo needs is on disk:** a removed or inserted text of 256 KB or more is in the file of unsaved texts anyway (program.md), so memory lets go of it once it's written. Undoing reads it from there, and what comes back shares the memory of the file's own version where the two are the same. Without that it was there twice, and each look at whether something is unsaved compared all of it: 0.5 s for each key. If it can't be read, nothing changes, and the person is told "Can't undo: …". Nothing is let go of in a page, or where that file can't be written. All of a file of 97 MB deleted: 176 MB in memory and not 394; undone: 179 and not 369; closed after a restart: 77.
 
 **The parts of a text belong to `text/pieces.lua`.** Others ask with its functions, and of the fields only `bytes`: a reader of the inner ones had cut off every JSON file of more than 64 KB when they changed.
 
-*Not built:* what still puts a long text together as one string for a moment: saving from a page, "Save a copy…", joining with another program's version, a screen reader, and the suggestions in data files and prose after an edit. The file is not mapped: if another program shortens a mapped file, the next look at the missing part ends the program with SIGBUS, and if it writes into the file, the text changes under the edits that refer to places in it. A copy of our own can't be changed by anybody. That a file was changed is noticed by its version; only then is it read again.
+**Saving.** A file that this program has just written isn't read again: what the call gave is at another address than the file, but both end with the same hash of size and time. "Saving…" stands under the name after half a second. A character that the encoding doesn't have is said at once, without looking at the file first, and the message goes away once nothing is unsaved. In an encoding with one byte per letter, writing needn't be checked by decoding everything again, unless a stand-in for a byte without a meaning is in the text. 97 MB until the program is idle again [T]: Latin-1 4.0 s, before 5.7–6.1; UTF-8 1.3.
+
+**A restart** reads an unsaved text in parts, and shares it with the file as soon as that is read: with 97 MB, the highest is 294 MB and not 514 [T]. The view stands at the same line as before because the first visible character is kept. In pixels it was 26,000 lines off, since the height of what isn't laid out is only estimated.
+
+**A screen reader** counts in characters. Each of its questions, and each key press while one ran, decoded the whole text: 0.5 s and 2.4 GB for 97 MB. Now the characters of each block are counted once (0.04 s), and of a change it's told at most 10,000.
+
+*Not built:* what still puts a long text together as one string for a moment: saving from a page, "Save a copy…", joining with another program's version, and the suggestions in data files and prose after an edit. It's once the size of the text, only then, and freed again. The file is not mapped: if another program shortens a mapped file, the next look at the missing part ends the program with SIGBUS, and if it writes into the file, the text changes under the edits that refer to places in it. A copy of our own can't be changed by anybody. That a file was changed is noticed by its version; only then is it read again.
 
 **The font is a choice, and nothing relies on a fixed width:** code uses the system's monospace font by default (`letters = "fixed"`), and even there Japanese, emoji and glyphs from fallback fonts are wider. So positions are
 measured, never counted. A tab goes to the next stop from the beginning of its line, also after wrapping; stops are 8 or `tab` spaces apart, as measured in the font, and one that is nearer than half a digit is skipped, as in CSS Text 3.
@@ -515,6 +521,8 @@ Not built: long lines without wrapping, which would need the same horizontally; 
 ### Several selections, and line commands
 
 `text.edit` has a list of selections (`on.selected`), the main one last; `on.anchor` and `on.caret` are the main one's. Selections that overlap become one. Each edit applies to all of them and is one undo step, which also restores the selections. Pasting as many lines as there are selections gives each its line. Alt+click adds a caret or removes one.
+
+Selected text can be dragged with the pointer: within its text it is moved, as one step to undo, and into another text it is copied (`Input:hold`, `Input:drop`). A caret shows where it would go. Files that are dropped on a text go into its folder.
 
 What the keys do in a text are commands in `ui.text_commands`, each with an id, default keys, and a label if it makes sense in a menu; `ui.typing` itself only handles typed letters. `typing.actions(field)` returns the commands with a label that the field has, for menus and the palette; `typing.bind(own)` sets a person's own keys, by id.
 
@@ -565,7 +573,7 @@ done by the library ([R](https://github.com/tree-sitter/tree-sitter/blob/master/
 
 **Where the syntax is broken,** tree-sitter puts what it can't read into an `ERROR` node, and most queries color a keyword only in a complete statement. `writing.broken_code` adds patterns for the
 keywords in such nodes, taken from the query itself. `writing.unclosed` is for strings that must end on their line, in languages whose grammar reads on to the next quote (`short_strings` in
-`writing/shipped_languages.lua`): the process gets the line's last character as the missing quote, so that the text below keeps its colors. The text itself isn't changed. In shell scripts a broken
+`writing/shipped_languages.lua`): the process gets the line's last character as the missing quote, so that the text below keeps its colors. That includes quotes that the grammar sees no string at all in, as in CSS. The text itself isn't changed. In shell scripts a broken
 statement can still lose its colors, as the parser leaves its words out.
 
 **What a language costs** is its library, one to four files with queries, and a line in `writing/shipped_languages.lua`. Nothing of one is opened before a text needs it; knowing all 103 takes the start of the program half a millisecond [T].
@@ -734,7 +742,9 @@ To type on both sides without swapping, the left column would need: carets and a
 
 **Folds and edits.** What an edit does never depends on what is folded. A step or a deletion by a character or a word goes into a fold, which opens it, and so does a caret or a selection that reaches into it; nothing that an edit changed is hidden afterwards. Up and Down skip a fold. `tests/ui_test.lua` runs every editing command beside folds, with one and several cursors, and compares with the same edit in an unfolded text. Folding of code keeps to this, and the same file checks it.
 
-**What the editor shows** is set in the look under `editor` (`everything.look_layers`), for everything, a type, or one thing; each has an action, too. Line numbers, indentation guides, and line, column and size of the selection (`everything.text_place`, beside the window's name) are on in code if nothing is set; wrapping (Alt+Z) and highlighting other places with the selected text are on everywhere; visible spaces and tabs are off. Without wrapping, a text is scrolled sideways (`typing.across` in `ui.tree`); how far is known only from the lines that are laid out. A comparison always wraps.
+**What the editor shows** is set in the look under `editor` (`everything.look_layers`), for everything, a type, or one thing; each has an action, too. Line numbers, indentation guides, and line, column and size of the selection (`everything.text_place`, beside the window's name, on hover or always) are on in code if nothing is set; wrapping (Alt+Z) and highlighting other places with the selected text are on everywhere; visible spaces and tabs are off. Without wrapping, a text is scrolled sideways (`typing.across` in `ui.tree`); how far is known only from the lines that are laid out. A comparison always wraps. In a page, `page/edited.js` draws all this over the text field.
+
+**Go to symbol** (Ctrl+Shift+O, `everything.symbols`) lists the functions, classes, headings and so on that a text defines. `data/languages/*/outline.scm` has a query for each language that supports it; the captures are the names, called by their kind. A locked process of its own reads the text once with these queries (`writing.outlines`) and then ends. Only the languages in `shipped_languages.outlined` have such a file; for others, the action isn't offered. A page asks the computer (`text_colors.outline`).
 
 **Folding code** (`text.folding`, `field.folding`). A line can be folded if the lines below it are indented more; they are hidden up to the last of these. This needs no knowledge of the language, and only the visible lines are examined, except by "Fold all". It can't see blocks with a less indented line in them, such as strings over several lines; an implementation from the syntax tree could be added behind the same interface. A folded line ends with "⋯", which opens it when clicked. The gap beside the line numbers shows an arrow, for lines that can be folded only while the pointer is over the text; clicking there folds or unfolds. "Fold" folds the lines below the one with the caret, or else the block around it. Folds are kept when the window is opened again, if the text is still the same. While a text is compared, only unchanged lines are folded.
 
@@ -793,4 +803,4 @@ They're the differences between neighbors, as printable characters, as Git packs
 
 The encoding that was chosen is remembered with the window. It can only be changed when nothing is unsaved, as what was typed would be other characters. After that nothing can be undone from before, for the same reason.
 
-*Not built:* a web page of the program opens only UTF-8, as browsers read other encodings, but don't write them. The program's own settings have to be UTF-8.
+Web pages of the program do the same (docs/web.md). The program's own settings have to be UTF-8.

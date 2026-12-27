@@ -38,9 +38,41 @@ export function leave(node) {
 
 /** @param {Wanted} piece */
 function create(piece) {
-	const node = document.createElement(piece.tag);
+	const node = piece.tag === "svg" ? document.createElementNS("http://www.w3.org/2000/svg", "svg") : document.createElement(piece.tag);
 	match(node, piece);
 	return node;
+}
+
+/**
+ * Gives a field another text. Setting its value would discard what the browser can undo there, which is only possible to avoid while it has the focus.
+ * @param {HTMLInputElement | HTMLTextAreaElement} node
+ * @param {string} text
+ */
+function write(node, text) {
+	if (node instanceof HTMLTextAreaElement && node.ownerDocument.activeElement === node && !node.disabled && !node.readOnly) {
+		const before = node.value, most = Math.min(before.length, text.length);
+		let from = 0, same = 0;
+		while (from < most && before[from] === text[from]) from++;
+		// Never within a surrogate pair.
+		if (/[\uD800-\uDBFF]/.test(before[from - 1] ?? "")) from--;
+		while (same < most - from && before[before.length - 1 - same] === text[text.length - 1 - same]) same++;
+		if (/[\uDC00-\uDFFF]/.test(before[before.length - same] ?? "")) same--;
+		const to = before.length - same, inserted = text.slice(from, text.length - same), top = node.scrollTop;
+		const { selectionStart, selectionEnd, selectionDirection } = node;
+		/** The place in the new text. @param {number} at */
+		const moved = (at) => at <= from ? at : at >= to ? at + text.length - before.length : from + inserted.length;
+		/** Nobody has typed this. @param {Event} e */
+		const hush = (e) => e.stopImmediatePropagation();
+		addEventListener("input", hush, { capture: true });
+		addEventListener("beforeinput", hush, { capture: true });
+		node.setSelectionRange(from, to);
+		document.execCommand(inserted === "" ? "delete" : "insertText", false, inserted);
+		removeEventListener("input", hush, { capture: true });
+		removeEventListener("beforeinput", hush, { capture: true });
+		node.setSelectionRange(moved(selectionStart), moved(selectionEnd), selectionDirection);
+		node.scrollTop = top;
+	}
+	if (node.value !== text) node.value = text;
 }
 
 /**
@@ -54,7 +86,11 @@ function set_state(node, from) {
 	const { thing } = from;
 	if (thing.kind === "field" && (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)) {
 		const text = thing.field.text();
-		if (node.value !== text) node.value = text;
+		if (node.value !== text) {
+			// It would get the focus right after this.
+			if (thing.field.asks) node.focus({ preventScroll: true });
+			write(node, text);
+		}
 	} else if (thing.kind === "check" && node instanceof HTMLInputElement) {
 		node.checked = thing.checked === "true";
 		node.indeterminate = thing.checked === "mixed";
@@ -91,11 +127,12 @@ export function match(node, piece) {
 	// A text is always alone.
 	const first = piece.children[0];
 	if (first?.kind === "words") {
-		if (node.textContent !== first.text) node.textContent = first.text;
+		// Of a textarea, that is only what it begins with; a change of it would be one of the text, which nobody could undo.
+		if (node.textContent !== first.text && !(before && node instanceof HTMLTextAreaElement)) node.textContent = first.text;
 	} else {
-		if (before?.children[0]?.kind === "words") node.replaceChildren();
-		// The lines of a table are those of rows.js, and the tiles of a picture those of tiles.js.
-		if (piece.tag === "picture") return;
+		if (before?.children[0]?.kind === "words" && !(node instanceof HTMLTextAreaElement)) node.replaceChildren();
+		// The lines of a table are those of rows.js, the tiles of a picture those of tiles.js, and what is in an SVG that of planes.js.
+		if (piece.tag === "picture" || piece.tag === "svg") return;
 		const is_table = piece.from?.is === "thing" && piece.from.thing.kind === "table";
 		match_all(node, is_table ? piece.children.slice(0, 1) : piece.children, is_table ? node.children[1] : null);
 	}

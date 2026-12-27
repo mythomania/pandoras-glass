@@ -7,7 +7,7 @@
 --   clear(px, w, h, way, hidden): clears the bits in a whole image (0xAARRGGBB, not premultiplied), w x h as it's seen
 local bit = require("bit")
 local bytes = require("picture.metadata.bytes")
-local finish = require("picture.finish")
+local turned = require("picture.turned")
 local founds = require("picture.metadata.found")
 local memories = require("bind.memory")
 local pictures = require("picture.picture")
@@ -38,7 +38,7 @@ M.size_of = size_of
 local function part_of(picture, columns)
 	--: is(picture, pictures.Picture); is(columns, Number)
 	local w, h = size_of(picture)
-	local first, right, down = finish.spread(picture.way or 1, w, h)
+	local first, right, down = turned.spread(picture.way or 1, w, h)
 	local last, wide = first + (columns - 1) * right + (h - 1) * down, picture.width
 	local x, y, to_x, to_y = first % wide, floor(first / wide), last % wide, floor(last / wide)
 	return { x = min(x, to_x), y = min(y, to_y), width = math.abs(to_x - x) + 1, height = math.abs(to_y - y) + 1 }
@@ -49,7 +49,7 @@ end
 local function bytes_at(image, way, columns, high, is_alpha, from, count)
 	--: is(image, pictures.Image); is(way, Number); is(columns, Number); is(high, Number); is(is_alpha, Boolean); is(from, Number); is(count, Number)
 	local px, out = image.px, {} --: is(out, List(String))
-	local first, right, down = finish.spread(way, columns, high)
+	local first, right, down = turned.spread(way, columns, high)
 	for i = 0, count - 1 do
 		local value = 0
 		for k = from + i * 8, from + i * 8 + 7 do
@@ -109,7 +109,7 @@ end
 function M.clear(px, w, h, way, hidden)
 	--: is(px, memories.UInt32s); is(w, Number); is(h, Number); is(way, Number); is(hidden, Hidden)
 	local wide, high = way > 4 and h or w, way > 4 and w or h
-	local first, right, down = finish.spread(way, wide, high)
+	local first, right, down = turned.spread(way, wide, high)
 	local count = hidden.is_alpha and wide * high or min(wide * high, ceil(hidden.bits / 3))
 	for i = 0, count - 1 do
 		local at = first + floor(i / high) * right + i % high * down

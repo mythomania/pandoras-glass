@@ -35,6 +35,7 @@ local outline = require("text.outline")
 local panes = require("windows.pane")
 local paint = require("text.paint")
 local passing = require("files.passing")
+local saving = require("files.saving")
 local passings = require("windows.passing")
 local path = require("path")
 local pictures = require("picture.picture")
@@ -66,7 +67,7 @@ local GLYPH_BYTES = 32 * 1024 * 1024
 local IN_USE = 32
 
 --: Which = OneOf("state", "cache", "data", "settings")
---: Options = { c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: Options = { index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, rows = Optional(c_rows.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
 --: extends(on_disk.File, font_file.File)
 --: extends(inflate.Decoder, net_http.Decoder)
 
@@ -172,7 +173,7 @@ return function(opts)
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = start, memory = memory, library = rows, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
 		or function() return nil, "this program was started without what stores need" end
-	local index = indexes({ start = start, wake = turns.wake, now_ms = now_ms, log = log })
+	local index = indexes({ keeping = opts.index_keeping, start = start, wake = turns.wake, now_ms = now_ms, log = log })
 
 	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)
 	local all = {}
@@ -239,13 +240,7 @@ return function(opts)
 		open_store = open_store,
 		open_index = index.open,
 		place_of = place_of,
-		staying = function(at)
-			--: is(at, String)
-			return staying.new({ read = function() return (disk.read_file(at)) end, replace = function(text)
-				local ok, why = disk.replace_file(at, text)
-				return not ok and (why or "it can't be written") or nil
-			end })
-		end,
+		staying = staying.new,
 		sound = output,
 		open_film = films({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms }),
 		-- There is only the full FFmpeg here, and it comes with the program.
@@ -260,6 +255,11 @@ return function(opts)
 		play_film = players({ memory = memory, sound = output, wake = turns.wake, now_ms = now_ms }),
 		listen = network.listen,
 		wait = turns.wait,
+		build_page = function(to)
+			--: is(to, String)
+			return start("everything/page_start.lua", { to })
+		end,
+		saving = function() return saving({ start = start, files = disk, memory = memory, wait = turns.wait, log = log }) end,
 		wake = turns.wake,
 		-- Nothing can listen there so far.
 		addresses = function() return {} end,

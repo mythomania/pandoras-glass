@@ -254,7 +254,7 @@ One thread, 3840×2160 at scale 2, on a machine that was busy otherwise, so give
 - **Memory:** each group within a group that is cut, let through or blended takes one more picture of the window's size (32 MB at 4K), once it's
   used for the first time.
 
-**Left out:** blurring what is behind (glass) and other filters, perspective, dashed borders and sides of different colors, gradients in other color spaces, and
+**Left out:** perspective, dashed borders and sides of different colors, gradients in other color spaces, and
 pictures enlarged without smoothing.
 
 ## 2. The way to the driver
@@ -873,27 +873,27 @@ What is typed lives in our process, with its undo and its saving. No key waits f
 an object are written down already, for all of Vulkan in one form. For other libraries, that's what the claims are for, and they're written by hand. `tools/card/chosen.lua` names the few calls, members and values that can be used
 at all.
 
-**Vulkan checks nothing itself.** For the calls used here there are 2,775 rules, each with an id. `data/vulkan/held` says for each what holds it, and `tools/card/rules.lua` stops if one is missing there, as after an update:
+**Vulkan checks nothing itself.** For the calls used here there are 3,325 rules, each with an id. `data/vulkan/held` says for each what holds it, and `tools/card/rules.lua` stops if one is missing there, as after an update:
 
 | Rules | What holds them |
 |---|---|
-| 1,779 | they're about what can't be said here, such as extensions, or about what is always the same |
-| 512 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
-| 294 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
-| 112 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
-| 65 | numbers that `card.lua` compares before the call |
-| 12 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
-| 1 | read off the compiled shader: every run of it has to end. `lua/gpu/loops.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
+| 2,117 | they're about what can't be said here, such as extensions, or about what is always the same |
+| 626 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
+| 310 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
+| 171 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
+| 82 | numbers that `card.lua` compares before the call |
+| 17 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
+| 2 | read off the compiled shader: every run of it has to end. `lua/gpu/loops.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
 
-`lua/gpu/card.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 12 can't be broken from there. They could be by a mistake in `card.lua` itself: that waiting is complete has no
+`lua/gpu/card.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 17 can't be broken from there. They could be by a mistake in `card.lua` itself: that waiting is complete has no
 single id, and only the layers see it. They run along during development, with synchronization, and once with the checks that run on the card. On the first try they found one such mistake.
 
 What no rule is about: how long drawing takes, and mistakes in the driver.
 
 ### What is built
 
-**Windows and popups can be drawn by a driver in software, and nothing has run on a real card yet.** `draws_on` of `linux.system` says who draws: "card", "software" or, as it is without it, the processor. The processor draws until the card's process is ready, and
-takes over again when that ends; then it's started anew, up to five times.
+**Windows and popups can be drawn by a graphics card.** It has only run on the built-in graphics of a Ryzen 9 9900X (Mesa's RADV) and on software drivers. The processor draws until the card's process is ready, and
+takes over again when that ends. Then it's started again after 1 s, and after four times as long each time, up to five times. A process that worked for ten minutes starts this count anew.
 
 Of the 63 cases of `tests/looks`, 62 differ by at most 3 of 255 from the processor's, and one (cut to an ellipse) by 4, in 10 pixels. Pictures in steps, in four ways and at seven sizes and angles, differ by 1, but for nearest when it's turned: there, up to 11 of 97,200 pixels take the neighbor.
 
@@ -921,7 +921,45 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 | `lua/gpu/orders.lua` | what our process tells that of the card, as bytes |
 | `lua/gpu/card.lua` | calls Vulkan |
 
-**Turning it on:** `DRAWS_ON=card` in the environment of any program here, or `DRAWS_ON=software` for a software Vulkan driver. Without it, the processor draws.
+**Which card draws** is `graphics_card` in `look.json`, and applies at once:
+
+| | |
+|---|---|
+| `"none"` | the processor draws. The default |
+| `"auto"` | the card that the compositor uses, which it names with `zwp_linux_dmabuf_v1`, version 4. Otherwise the first one with a connected screen |
+| `"1002:13c0"` | the card with this PCI ID |
+
+- **No other card is ever used instead.** If the chosen one is missing or fails, the window says so and the processor draws.
+- **Cards are listed from `/sys/class/drm`** (`lua/gpu/cards.lua`), as drivers open every card they know to list them. The process of the card can only open the files of the chosen one in `/dev/dri`, and only loads Vulkan drivers that fit the kernel's.
+- **`DRAWS_ON` in the environment** overrides the setting, with the same values. `DRAWS_ON=software` uses a Vulkan driver that calculates on the processor.
+
+**How the pixels get there:** an order is written to a file in memory, which is used again for later ones, and read from there into memory that the card sees. A picture is copied twice in all, and a frame of a film five times: out of the decoder's own memory without the padding of its rows, into the memory shared with us, from there into ours, and these two. Pixels that are written again, such as those of a film, are noted in `draw/rewritten.lua`, so that the card gets them again.
+
+Measured on the built-in graphics, in a private sway on the same card, 1920×1080, with 4 cores while other programs used the computer (2026-12):
+
+| | graphics card | processor |
+|---|---|---|
+| zooming into a JPEG of 11 megapixels: from the input to the first new picture, median and 90 % | 9 ms, 15 ms | 81 ms, 106 ms |
+| scrolling a long text in a transparent window without blur, the same | 8 ms, 19 ms | 9 ms, 17 ms |
+| scrolling a long text over a blurred backdrop, the same | 12 ms, 20 ms | 18 ms, 26 ms |
+| a film of 3840×2160 at 60 per second on a 1920×1080 screen: pictures per second, with those of the controls | 65 | 66 |
+| the same: processor time per second, of all processes | 1.15 s, 0.69 of them for decoding | 1.21 s, 1.04 of them for decoding |
+| the same on a 3840×2160 screen | 49 to 50, 1.13 s, 0.70 of them for decoding | 65 to 66, 2.07 s, 1.67 of them for decoding |
+
+**What makes scrolling fast on the card:**
+
+- **The program doesn't wait for the card.** The kernel lets the compositor wait: the card's process attaches a sync file for the order to the picture (`VK_KHR_external_semaphore_fd`, `DMA_BUF_IOCTL_IMPORT_SYNC_FILE`, since Linux 6.0), and answers at once. Without that, or if pixels are read back, it answers when the order is finished. The next order only begins after that, so a card that hangs is still noticed.
+- **Most items have a small shader.** `plain.frag` is `item.frag` without gradients, pictures, blending, soft shadows and filters. `interface.lua` says which items are plain.
+- **What a hole leaves out isn't drawn.** An item around a box is drawn as up to four parts. A hole that lies outside of what is drawn is left out: each control beside a window made one, and with it a layer as large as the window. With that, a frame over a blurred backdrop takes the built-in graphics 4.1 ms instead of 12.5; without a backdrop 2.9 instead of 3.5.
+
+**Films are sent as the decoder returns them** (`draw/planes.lua`): 4:2:0 has 1.5 bytes per pixel instead of 4, and the card converts colors and scales, which costs the processor up to 1 s per second. A resized window needs no new pictures from the decoder. The converted picture usually has exactly the size at which it's drawn, so that it's resampled once. At 3840×2160 the built-in graphics needs about 16 ms for a frame of a film of that size, of which 7 are for the conversion, and doesn't reach 60 per second. The processor does, with almost twice the processor time. The 7900 XTX hasn't been tried. What would save more:
+
+1. **Decoding on the graphics card,** if it's allowed: the picture is on the card already, and nothing is copied. The same shader converts it.
+2. **Letting the card's process read the decoder's shared memory.** That saves two of the five copies, about 0.1 to 0.2 s per second at 3840×2160 and 60 per second. The decoder then needs several places to write to, and has to be told when each is free.
+
+**Collecting garbage** took 0.1 s at a time. In a pause of 0.4 s it still happens at once. If there's no pause for 10 s, as during a film, it goes on in steps of at most 3 ms between two frames (`lua/ui/window.lua`, `sys.collect_for`). The longest single step during a film of 40 s took 2.3 ms.
+
+**Saving the program's own files** never holds up a frame: `lua/files/saving.lua` does it in a helper process, as `fsync` can take most of a second.
 
 **Passing the picture to the compositor:** the finished picture stays on the card. The compositor's buffers are dma-bufs, and only the rectangles that changed are copied into them. If the compositor uses another card, or doesn't accept the buffer, the picture is read back and goes through shared memory. [T] with weston and a software driver.
 
@@ -929,7 +967,8 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 
 **Not tested yet:**
 
-- any real graphics card, and with that tiled buffers (format modifiers other than linear) and version 4 of `zwp_linux_dmabuf_v1`, which names the compositor's card
+- cards other than the built-in one of the 9900X
+- a card that hangs. Ending its process while a text was scrolled went well: the processor drew the next picture, and a new process took over a second later
 
 Simpler than designed above, for now:
 
@@ -964,7 +1003,7 @@ Agreed with the agent for `on-windows`, who knows it from documentation and hasn
 | memory of the process and on the card | how many masks are kept |
 | copying a film at 4K | whether it needs a shorter way to the card |
 
-**Not in it:** glass and other effects, decoding films on the card, other programs' windows, X11.
+**Not in it:** decoding films on the card, other programs' windows, X11.
 
 ## 8. What the user decides
 

@@ -37,7 +37,7 @@ return function(opts)
 	local own = {}
 	for _, name in ipairs(opts.libraries or {}) do own[name] = all(name) end
 	if opts.companion_of then
-		local inside = require("windows.companions").inside(given.c, given.memory)
+		local inside = require("windows.companions").inside(given.c, given.memory, assert(require("windows.texts")(given.c, given.memory).take(function(room) return given.c.win_written(opts.root, room) end)))
 		if inside then inside.libraries = own end
 		return inside
 	end
