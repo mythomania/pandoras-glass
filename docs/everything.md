@@ -264,6 +264,14 @@ The user went through docs/questions.md. Their words, by entry:
 - The app's own tabs and a compositor's (Hyprland's groups): "both should be supported no?"
 - Selecting with a frame: "blender has different behavior for drag down right vs drag up left, right?"
 - The tab strip: "tab strip would be 'just' ui above right? either above or below the above-window controls"
+- Connecting sound: "audio drag connection ui when". On a patchbay: "idk. on paper yes in practice people hate node based ui bc like
+  hard to read i guess? not sure how to easily let users connect x to y". A list with a target per stream: "too hard to read"; a
+  matrix and a "Send to…" action: "ditto". The task: "like what if people just want to plug x game into discord etc". "i think the
+  slow part of patchbay is reading it". To the app's icon and window title in place of a stream name, and a level meter on each
+  thing: "YES or like little pulses on the line like the funny drops of blood things. or wide stripes or something for a first
+  attempt". To showing fewer things: "also probably yes although probably more likely to be 'what does the user care abuot'". To
+  asking from the thing itself (select it, see only its path): "possibly".
+- Windows and weak machines: "also re: our multi window jank - how badly do u think itd work on windows or less powerful machines"
 
 ## Status, December 27, 2026
 
