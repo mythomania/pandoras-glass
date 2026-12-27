@@ -522,7 +522,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if applied and is_unsaved and applied.problem() then
 			add("copy_changes", function()
 				local offered, gone = applied.copied(fields.text_of(s.given), on:text())
-				if not offered then return around.say("Can't copy the changes: the text has an error.") end
+				if not offered then return around.say("Can't copy the changes: the file has a syntax error.") end
 				around.copy(offered)
 				around.say(#gone == 0 and "Changes copied" or "Changes copied. Also delete there: " .. table.concat(gone, ", "))
 			end)

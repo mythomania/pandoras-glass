@@ -727,7 +727,7 @@ return function(o)
 				each(function(one) is_ready = one.shown:end_typing() and is_ready end)
 				if not is_ready then return end
 				if is_typing() then return around.say("Wait until the cells are pasted.") end
-				if is_blocked() then return around.say("Choose “Keep mine” or “Keep theirs” first.") end
+				if is_blocked() then return around.say("Choose “Keep my version” or “Load the version on disk” first.") end
 				is_switching = true
 				local function failed(why)
 					--: is(why, String)
@@ -802,7 +802,7 @@ return function(o)
 
 			local function label(id)
 				--: is(id, String)
-				if id == "keep_mine" then return "Keep mine" elseif id == "take_theirs" then return "Keep theirs" end
+				if id == "keep_mine" then return "Keep my version" elseif id == "take_theirs" then return "Load the version on disk" end
 				local one = current
 				if not one then return nil end
 				local about, table_ = one.grid:about(), one.changed.table

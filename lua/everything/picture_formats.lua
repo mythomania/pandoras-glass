@@ -121,7 +121,7 @@ function M.need(is_png, has_alpha, others)
 		return out
 	end
 	--: is_function(typed, { String }, { List(invoking.Choice) })
-	local out = { name = "format", wants = "picture format", choices = choices, typed = typed } --: is(out, invoking.Param)
+	local out = { name = "format", wants = "image format", choices = choices, typed = typed } --: is(out, invoking.Param)
 	return out
 end
 --: is_function(M.need, { Boolean, Boolean, List(String) }, { invoking.Param })

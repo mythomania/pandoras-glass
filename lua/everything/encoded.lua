@@ -114,7 +114,7 @@ function M.new(o)
 	local function why_not(to, letter, line)
 		--: is(to, encodings.Own); is(letter, Optional(String)); is(line, Optional(Number))
 		local name = text_files.label(to.id)
-		if not letter or letter == "" or not line then return "What was typed next to the bytes that " .. name .. " doesn't have can't be read again. Remove them, or save as UTF-8." end
+		if not letter or letter == "" or not line then return "Can't save text typed next to bytes that are invalid in " .. name .. ". Remove those bytes, or save as UTF-8." end
 		return ("“%s” in line %d can't be encoded in %s. Save as UTF-8 to keep it."):format(letter, line, name)
 	end
 	--: is_function(why_not, { encodings.Own, Optional(String), Optional(Number) }, { String })

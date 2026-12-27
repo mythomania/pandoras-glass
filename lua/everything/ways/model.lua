@@ -1,4 +1,4 @@
--- Shows a 3D model as pictures of it for where it's looked at from (model.camera). Dragging turns it, and the view can be moved and zoomed.
+-- Shows a 3D model as frames rendered from a camera (model.camera). Dragging turns it, and the view can be moved and zoomed.
 --
 --   ways.new({ now_ms, opener }) -> a Way
 --   Opener: everything.opening_models for windows, page/everything/opening_models.js for web pages
@@ -7,7 +7,7 @@
 --   Opened: cameras: those of the file that one can stand at, with the matrix and the field of view. lacks: what isn't shown of it
 --     show(done): done(shown), or done(nil, why); once. close()
 --     surface(is, wants) -> a document (ui.shown) that shows the last frame. is(): what it is and does. wants(w, h): called when it gets this size, in device pixels
---   Shown: load: nil, or it's only a picture of the model, as loading it is much for this device, and load() loads it anyway; the Way says so and has the button. least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not). changed(hear): hear() when the same call would give another frame
+--   Shown: load: nil, or it's only an image of the model, as it's large for this device, and load() loads it anyway; the Way says so and has the button. least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not). changed(hear): hear() when the same call would give another frame
 --
 -- A frame is asked for when the view or the size changes, never while one is on its way, so the window doesn't wait
 -- for the drawer: until the new frame is there, the last one is shown at the new size.
@@ -48,7 +48,7 @@ local SLOW_MS = 40
 -- After this time without a move (ms), the view is drawn at full size again.
 local RESTS_MS = 150
 -- Said above a picture that stands for the model (Shown.load), with the button that loads it.
-local STILL = "Large model: shown as a picture."
+local STILL = "Large model: shown as an image."
 
 local function is_model(name)
 	--: is(name, String)
@@ -281,7 +281,7 @@ function M.new(o)
 				return camera and camera.name or nil
 			end, is_kept = function() return false end, clear = nil, field = nil, groups = function()
 				noted:read("camera")
-				local choices = { { id = "0", label = "Free", is_on = standing == 0 } }
+				local choices = { { id = "0", label = "Orbit", is_on = standing == 0 } }
 				--: is(choices, List(choosers.Choice))
 				for index, camera in ipairs(opened.cameras) do choices[#choices + 1] = { id = ("%d"):format(index), label = camera.name, is_on = standing == index } end
 				return { { label = "", is = "one", choices = choices } }

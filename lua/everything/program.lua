@@ -505,7 +505,7 @@ function M.new(o)
 	local move_all = o.move_all
 	local work = doing.new({ many = many, move_all = move_all and function(from_at, to_at, items, told)
 		local from, to = disk.path_of(from_at), disk.path_of(to_at)
-		if not from or not to then return told({}, "Files can't be moved together here.") end
+		if not from or not to then return told({}, "Moving several items at once isn't supported here.") end
 		move_all(from, to, items, told)
 	end or nil, path_of = disk.path_of, files = here, reach = reach, types = o.types, is_wanted = function(name)
 		local person = o.shipped.people[name]
@@ -877,7 +877,7 @@ function M.new(o)
 					end)
 				elseif bytes then
 					local source = one.from
-					local name = naming.of_bytes(one.name, source, one.type) or "Picture " .. stamp .. naming.ending(one.type)
+					local name = naming.of_bytes(one.name, source, one.type) or "Image " .. stamp .. naming.ending(one.type)
 					-- Without network access there's nothing to offer.
 					local said = source and o.download and one.is_converted and "Pasted the browser's converted copy. “Download original” gets the original file." or nil
 					add(name, bytes, folder_at, from, nil, said, source and origins.properties(source, one.is_converted == true) or nil, spot)
@@ -1161,7 +1161,7 @@ function M.new(o)
 		--: is(done, Function({}, {})); is(hear, Optional(Function({ Optional(String), String }, {})))
 		local take = o.capture_screen
 		if not take or is_capturing or is_ending then
-			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "The program is ending." or "A screenshot is being taken already.") end
+			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "Everything is quitting." or "A screenshot is being taken already.") end
 			return done()
 		end
 		is_capturing = true
@@ -1233,12 +1233,12 @@ function M.new(o)
 			for name, value in pairs(given) do
 				local is_need = name == "thing" or name == "new" or name == "name" or name == "question" or not shows and (name == "returns" or name == "closing")
 				if not is_need then return refuse("“" .. (shows and "show" or "ask") .. "” has no need “" .. name .. "”.") end
-				if type(value) ~= "string" then return refuse("“" .. name .. "” must be a text.") end
+				if type(value) ~= "string" then return refuse("“" .. name .. "” must be a string.") end
 				texts[name] = value
 			end
 			local returns, closing, new, name = texts.returns or "path", texts.closing or "ends", texts.new or "text", texts.name
 			if not asking.RETURNS[returns] then return refuse("“returns” is “path” or “content”.") end
-			if not asking.CLOSING[closing] then return refuse("“closing” is “ends”, “waits”, “accepts” or “gives up”.") end
+			if not asking.CLOSING[closing] then return refuse("“closing” must be “ends”, “waits”, “accepts” or “gives up”.") end
 			if name and (name == "" or name:find("/", 1, true)) then return refuse("“name” can't be empty or contain “/”.") end
 			local how = { shows = shows, question = texts.question, returns = returns, closing = closing, is_new = false, writes_to = nil } --: is(how, asking.How)
 			local function begin(path, called)
@@ -1282,7 +1282,7 @@ function M.new(o)
 			if new == "text" then return draft(name or "Untitled.txt", "") end
 			if new == "picture" then
 				local blank = o.blank_picture
-				if not blank then return refuse("A new picture can't be made here.") end
+				if not blank then return refuse("Can't create a new image here.") end
 				return draft(name or "Untitled.png", blank())
 			end
 			if new ~= "screenshot" then return refuse("“new” is “text”, “picture” or “screenshot”.") end
@@ -1566,7 +1566,7 @@ function M.new(o)
 	end
 	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed) }, { Optional(finders.Finder) })
 	show_waiting = function()
-		open_finder(nil, "all", "", function() end, { title = "Waiting for you", help = "A name, a program or a question", nothing = function(words) return words == "" and "No program is waiting for you" or "Nothing waiting with “" .. words .. "”" end,
+		open_finder(nil, "all", "", function() end, { title = "Waiting for you", help = "Name, app or question", nothing = function(words) return words == "" and "No app is waiting for you" or "No results for “" .. words .. "”" end,
 			ask = function(words, add)
 				add(waiting_rows(words))
 				return nil

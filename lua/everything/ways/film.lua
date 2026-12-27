@@ -1,9 +1,9 @@
--- Plays films, and files with sound alone. docs/media.md, "Films in the app", has the reasons.
+-- Plays videos, and audio files. docs/media.md, "Films in the app", has the reasons.
 --
 --   film({ open, play, small, path_of, beside, memory, takes_planes }) -> a Way
---     open, play: linux.system's open_film and play_film. small(from, side, told): told(a picture of the film, at most `side` device pixels large, or nil)
+--     open, play: linux.system's open_film and play_film. small(from, side, told): told(a frame of the video, at most `side` device pixels large, or nil)
 --     takes_planes: film.player's
---     path_of(at): everything.disk's. beside(path): the files with subtitles for this film
+--     path_of(at): everything.disk's. beside(path): the subtitle files for this video
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
@@ -563,7 +563,7 @@ return function(o)
 					end
 					close_film()
 					film, trouble, size, picture, image, lines, texts = new, nil, nil, nil, nil, {}, {}
-					if not new then trouble = why or "The file can't be read."
+					if not new then trouble = why or "it can't be read"
 					else
 						for i, one in ipairs(new.texts) do
 							local text = { id = "own " .. i, label = name_of(one) or "Track " .. i, n = i, path = nil } --: is(text, Text)
@@ -622,7 +622,7 @@ return function(o)
 				end, toolbars = function() return player and { bar } or {} end, choosers = settings, actions = actions, label = label, says = function()
 					noted:read("")
 					noted:read("now")
-					return gone or trouble and "Can't play the file: " .. trouble or player and player.problem and "Some of it can't be played: " .. player.problem or nil
+					return gone or trouble and "Can't play the file: " .. trouble .. (trouble:find("%.%s*$") and "" or ".") or player and player.problem and "Some of it can't be played: " .. player.problem .. (player.problem:find("%.%s*$") and "" or ".") or nil
 				end, out = function()
 					state.at = position()
 					-- Near the end, there's nothing left to go on with.

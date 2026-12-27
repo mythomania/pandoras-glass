@@ -435,7 +435,7 @@ return function(browser, parts)
 		local beside = from and thing.place_of(from.thing.at)
 		if given.types[handed.OWN] then
 			given.read(handed.OWN, function(own) if own then pasted.put(own, folder_at, from, nil, does) end end)
-		elseif not (from and uploads.add_from(given, folder_at or beside or SHARED, from, "Picture " .. stamp())) then
+		elseif not (from and uploads.add_from(given, folder_at or beside or SHARED, from, "Image " .. stamp())) then
 			selections.read_text(given, function(content)
 				if not content or content == "" then return end
 				local link = link_files.address_of(content)

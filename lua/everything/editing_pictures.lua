@@ -62,7 +62,7 @@ function M.new(o)
 		end
 	end
 	--: is_function(hold, { Content, String }, {})
-	local GONE = results.failed("The app on the computer was restarted: this edit is lost. Originals of saved pictures are in the trash.")
+	local GONE = results.failed("The app on the computer was restarted: this edit is lost. Originals of saved images are in the trash.")
 	local PNG = "\137PNG\r\n\26\n"
 
 	-- Calls run with the open picture and its content, unless it's stopped before. run has to close it.
@@ -72,7 +72,7 @@ function M.new(o)
 			if got.is ~= "done" then return fail(got) end
 			local bytes = got.value
 			local request = o.open({ bytes = bytes }, function(picture, why)
-				if not picture then return fail(results.failed(why or "Can't read the picture.")) end
+				if not picture then return fail(results.failed(why or "Can't read the image.")) end
 				if steps.is_stopped() then
 					picture:close()
 					return fail({ is = "stopped" })
@@ -151,7 +151,7 @@ function M.new(o)
 			local is_inside = x >= 0 and y >= 0 and w >= 1 and h >= 1 and x + w <= picture.width and y + h <= picture.height
 			if not is_inside or x % 1 + y % 1 + w % 1 + h % 1 > 0 then
 				picture:close()
-				return told(results.failed("The picture has changed."))
+				return told(results.failed("The image has changed."))
 			end
 			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = x, y = y, width = w, height = h }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { step = wanted.step, most_bytes = wanted.most_bytes, number = wanted.number }, is_bare = false, over = over }, function(new, why)
 				picture:close()

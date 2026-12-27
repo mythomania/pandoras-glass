@@ -60,7 +60,7 @@ return function(o)
 					local item = { key = one.key, label = one.name, note = (one.about ~= "" and one.about .. " · " or "") .. "App", run = function()
 						one.start(function(started)
 							local why = started.is ~= "done" and results.why(started) or nil
-							if why then o.say(one.name .. " can't be started: " .. why) end
+							if why then o.say("Can't start “" .. one.name .. "”: " .. why) end
 						end)
 					end } --: is(item, palettes.Item)
 					out[i] = { item = item, fit = nil }

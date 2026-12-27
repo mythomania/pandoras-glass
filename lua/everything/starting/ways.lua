@@ -66,7 +66,7 @@ return function(o)
 			path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
 				-- Never a device or a pipe, which a document from somebody else could name.
 				local about = sys.files.status(path)
-				if not about or about.kind ~= "file" then return done(nil, "It isn't there.") end
+				if not about or about.kind ~= "file" then return done(nil, "No file at this path.") end
 				sys.read_picture({ path = path }, { fit = fit }, done)
 			end, picture_of = function(bytes, fit, done) sys.read_picture({ bytes = bytes }, { fit = fit }, done) end }) }),
 		text_way,
