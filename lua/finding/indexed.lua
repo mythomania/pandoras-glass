@@ -16,6 +16,8 @@
 --       and suits what a key says itself, such as a name
 --     list_left(most, told): keys of things whose texts aren't in the index in their current state, at most that many. To find in them, they have to be read
 --     count(names, told): finding.filing's
+--     look_up(keys, names, told): finding.filed's Known of each key, from the file alone: what was indexed with these names, and the stamp that the source gave then.
+--       stamp "": it isn't indexed, or was by another version of the source
 --     hold(so): from now on, texts aren't read for the index, and a first pass doesn't go on. Changes are still noticed, so what list_left tells stays complete
 --     close(): stops indexing. The index is kept for the next time
 --     kept(): a Kept: its state with what couldn't be listed. waiting(): the keys of things that may have changed and aren't in the index as they are now. queue(keys): these may have changed
@@ -50,7 +52,8 @@ local M = {}
 --: Keys = { keys = List(String), is_all = Boolean }
 --: function Indexed(T) return { kept = Function({}, { Kept }), waiting = Function({}, { List(String) }), queue = Function({ List(String) }, {}), list_keys = Function({ String, List(property.Condition), Number, results.Told(Keys) }, { Running }), find_below = Function({ String, List(property.Condition), results.Told(results.Part(T)), Optional(Boolean) }, { Running }), state = Function({}, { State }), list_left = Function({ Number, results.Told(List(String)) }, { Running }),
 --:     count = Function({ List(String), results.Told(filing.Counts) }, { Running }), hold = Function({ Boolean }, {}), find_several = sources.FindSeveral(T), findable = finding.Findable(T), look_again = Function({ results.Told(results.Nothing) }, { Running }), take_out = Function({ List(String), results.Told(results.Nothing) }, { Running }),
---:     give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}) } end
+--:     give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}),
+--:     look_up = Function({ List(String), List(String), results.Told(List(filed_things.Known)) }, { Running }) } end
 
 local function why_not(place)
 	--: is(place, Place)
@@ -539,7 +542,14 @@ function M.new(options)
 	return { kept = kept, waiting = waiting_now, queue = put_in_queue, list_keys = list_keys, find_several = source.find_several, find_below = find_below, state = function()
 		local now = kept()
 		return { is_whole = now.is_whole, is_known = now.is_known, is_heard = now.is_heard, is_working = now.is_working, why = now.why }
-	end, count = filed.count, hold = function(so)
+	end, count = filed.count, look_up = function(keys, names, told)
+		return filed.look_up(keys, names, function(known)
+			if known.is ~= "done" then return told(known) end
+			local all = {} --: is(all, List(filed_things.Known))
+			for i, one in ipairs(known.value) do all[i] = { stamp = without(one.stamp), properties = one.properties } end
+			told(results.done(all))
+		end)
+	end, hold = function(so)
 		if apart then return apart.hold(so) end
 		is_held = so
 		if not is_busy then wake(0) end

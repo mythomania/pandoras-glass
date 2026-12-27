@@ -7,12 +7,14 @@
 --     values:put(n, properties): replaces the properties of this thing. nil: removes it. Only within a transaction
 --     values:count(name) -> how many things have this yes or no with yes
 --     values:record(n) -> its indexed properties, with folded texts, or nil
+--     values:written(n, wanted) -> its properties whose names are in `wanted`, texts as they were put; {} if there is none. A text over WRITTEN bytes and a content (property.names.text) come folded
 --     values:leads(condition) -> Leads: each returns all things that match this condition, and possibly others. The condition's texts have to be folded. Empty if the index can't be used for it
 --     values:search(conditions, unread_of, within) -> a Search: go_on(count, ms) -> numbers, and whether that was all. The order is arbitrary. unread_of(n): its texts that haven't been read yet
 --       within: only things that are among these. nil: all
 --
 -- Texts are split into units: words, which end at spaces and punctuation; single punctuation marks; and pairs of characters for scripts without spaces, and for words that are too long to be
 -- natural language. The postings store where units occur: an SQLite index (fts5) of texts such as "12 12n3": unit 12, which occurs in the property with name 3.
+local fold = require("unicode.folding")
 local property = require("finding.property")
 local rows = require("things.rows")
 local telling = require("finding.telling")
@@ -33,6 +35,8 @@ local M = {}
 local MOST = 24
 -- The length of the prefix that is indexed for "text is" (bytes). The rest is compared with the record.
 local VALUE = 60
+-- A text up to this length (bytes) is also kept as it was put, if folding changed it: a name or a title. A thing's content (property.names.text) never is.
+local WRITTEN = 200
 -- How many words are combined in one query, and how many things are requested at first.
 local WORDS, FIRST = 48, 64
 -- After this many things from a list, it's worth checking whether there are fewer in total.
@@ -205,6 +209,31 @@ function Values:record(n)
 end
 --: is_function(Values.record, { Values, Number }, { Optional(List(property.Property)) })
 
+-- A record is its folded properties, then those short texts that folding changed, as they were put: a second list that `record` doesn't read. Records from before this have none.
+function Values:written(n, wanted)
+	--: is(n, Number); is(wanted, Set(String))
+	local out, own = {}, self:query("record") --: is(out, List(property.Property))
+	if not own:one({ n }) then return out end
+	local list = telling.unpacked(own:text(1) or "")
+	local folded, after = telling.taker(list, 1).properties(), 2 + 3 * (tonumber(list[1]) or 0)
+	local as_put = #list >= after and telling.taker(list, after).properties() or {}
+	-- Each is used once, so that two texts with the same folded form both come back.
+	local used = {} --: is(used, Set(Number))
+	for _, one in ipairs(folded) do
+		if not wanted[one.name] then continue end
+		local now, text = one, property.texts({ one }, one.name)[1]
+		for i, other in ipairs(text and as_put or {}) do
+			if not used[i] and other.name == one.name and fold(property.texts({ other }, other.name)[1] or "") == text then
+				used[i], now = true, other
+				break
+			end
+		end
+		out[#out + 1] = now
+	end
+	return out
+end
+--: is_function(Values.written, { Values, Number, Set(String) }, { List(property.Property) })
+
 -- The index rows for these properties, without duplicates, and their units.
 function Values:rows_of(properties)
 	--: is(properties, List(property.Property))
@@ -270,6 +299,12 @@ function Values:put(n, properties)
 		local out = {}
 		--: is(out, List(String))
 		telling.put_properties(out, after)
+		local as_put = {} --: is(as_put, List(property.Property))
+		for i, one in ipairs(properties) do
+			local text = property.texts({ one }, one.name)[1]
+			if text and one.name ~= property.names.text and #text <= WRITTEN and text ~= property.texts({ after[i] }, one.name)[1] then as_put[#as_put + 1] = one end
+		end
+		if #as_put > 0 then telling.put_properties(out, as_put) end
 		self:query("put_record"):run({ n, rows.bytes(telling.packed(out)) })
 	else self:query("remove_record"):run({ n }) end
 	local old_rows, old_units = self:rows_of(before)

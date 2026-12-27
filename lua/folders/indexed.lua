@@ -12,12 +12,15 @@
 --       nil: there are too many, or the index doesn't know the folder yet, so all have to be read. Ask for this before `find`, as a file can move from here to there
 --     find_names(below, words, most, told): finding.indexed's Keys: the paths from `below` of what has one of these words in its name, as the index has it, without a look at the disk. Nothing hidden or ignored
 --     fetch(below, paths, told): those of them that are there, in that order
+--     look_up(below, paths, names, told): finding.indexed's, of each path from `below`, without a look at the disk. A file's stamp is finding.changes' stamp of it as it was indexed;
+--       one that is hidden, ignored or private has more behind it
 --     list_skipped(below, what, told): entries that are left out; what: "hidden" or "ignored". about(entry): as left_out's Noted. Both can be true of one
 --     count(told): Counts of what isn't searched
 --     state, look_again, hold, take_out, give_up, close: finding.indexed's. keeper: finding.keeping's, of one that indexes
 --   indexed.keeper({ tools, folder_at, read_text, read_properties }) -> finding.keeping's Make: opens what a `kept_apart` one asks for, in the process that writes the index
 --   indexed.findable({ tools, index, below, walk, read_text, read_properties }) -> a finding.Findable(Found) that puts these together. walk: one that reads all files, for as long as the index can't be used
 local file_finding = require("files.finding")
+local filed_things = require("finding.filed")
 local filing = require("finding.filing")
 local finding = require("finding.finding")
 local finding_indexed = require("finding.indexed")
@@ -39,7 +42,8 @@ local M = {}
 --:     most_followed = Number, read_text = Function({ String }, { Optional(String), String }), most_bytes = Number, most_searched = Number, read_properties = Optional(file_finding.ReadProperties) }
 --: Index = { keeper = keeping.Keeper, find_names = Function({ String, List(String), Number, results.Told(finding_indexed.Keys) }, { Running }), fetch = Function({ String, List(String), results.Told(List(Found)) }, { Running }), find = Function({ String, List(property.Condition), results.Told(results.Part(Found)) }, { Running }), list_unread = Function({ String, results.Told(Optional(List(Found))) }, { Running }),
 --:     list_skipped = Function({ String, String, results.Told(List(Found)) }, { Running }), about = Function({ folders.Entry }, { String }), count = Function({ results.Told(Counts) }, { Running }), state = Function({}, { finding_indexed.State }),
---:     look_again = Function({ results.Told(results.Nothing) }, { Running }), hold = Function({ Boolean }, {}), take_out = Function({ List(String), results.Told(results.Nothing) }, { Running }), give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}) }
+--:     look_again = Function({ results.Told(results.Nothing) }, { Running }), hold = Function({ Boolean }, {}), take_out = Function({ List(String), results.Told(results.Nothing) }, { Running }), give_up = Function({ results.Told(results.Nothing) }, { Running }), close = Function({}, {}),
+--:     look_up = Function({ String, List(String), List(String), results.Told(List(filed_things.Known)) }, { Running }) }
 
 -- With more files to read than this, going through the folder is faster than finding each by its path.
 local MOST_UNREAD = 500
@@ -261,6 +265,10 @@ function M.open(o)
 			local counts = { count = now.count, count_unread = now.count_unread, count_failed = now.count_failed, hidden = so("hidden"), ignored = so("ignored"), private = so("private"), binary = so("binary"), encoded = so("encoded"), large = so("large") } --: is(counts, Counts)
 			told(results.done(counts))
 		end)
+	end, look_up = function(below, paths, names, told)
+		local keys = {} --: is(keys, List(String))
+		for i, path in ipairs(paths) do keys[i] = below .. path end
+		return index.look_up(keys, names, told)
 	end, state = index.state, look_again = index.look_again, hold = index.hold, take_out = index.take_out, give_up = index.give_up, close = index.close }, nil
 end
 --: is_function(M.open, { Options }, { Optional(Index), Optional(String) })
