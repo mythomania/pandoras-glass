@@ -6,7 +6,8 @@
 --     holds(address): whether what is dropped into the folder there is put on the shelf (everything.shelf); nil: there is none
 --   drops.carry(things, verb): these are offered from here now. verb: what dropping them into a folder does without keys: "move"; or "copy", if they can only be copied, as from an archive.
 --     can_move: whether the keys can make it a move
---   drops.verb(given, folder) -> "copy", "move", "link" or "put" (on the shelf); nil if it isn't dropped into a folder, and what is dropped is only opened
+--     trashes(address): whether what is dropped there is moved to the trash (everything.trash_place); nil: nothing is
+--   drops.verb(given, folder) -> "copy", "move", "link", "put" (on the shelf) or "trash"; nil if it isn't dropped into a folder, and what is dropped is only opened
 --   drops.text(given, folder) -> for example "Move to “Pictures”", or "" if nothing would happen
 --
 -- The keys come from the window under the pointer, or from the start of the drag if the desktop doesn't report them later (window.selections' Given).
@@ -17,7 +18,7 @@ local thing = require("everything.thing")
 local M = {}
 
 --: local Thing = thing.Thing
---: Options = { keys = Map(String, String), can_link = Boolean, holds = Optional(Function({ String }, { Boolean })) }
+--: Options = { keys = Map(String, String), can_link = Boolean, holds = Optional(Function({ String }, { Boolean })), trashes = Optional(Function({ String }, { Boolean })) }
 --: Drops = { carry = Function({ List(Thing), String, Boolean }, {}), verb = Function({ selections.Given, Optional(Thing) }, { Optional(String) }), text = Function({ selections.Given, Optional(Thing) }, { String }) }
 
 local SAID = { copy = "Copy to", move = "Move to", link = "Create link in" }
@@ -48,6 +49,8 @@ function M.new(o)
 		if not folder then return nil end
 		local holds = o.holds
 		if holds and holds(folder.at) then return "put" end
+		local trashes = o.trashes
+		if trashes and trashes(folder.at) then return (given.types[handed.OWN] or given.types[FILES]) and "trash" or nil end
 		local is_own, wanted = given.types[handed.OWN] == true, asked(given)
 		if wanted == "link" and not (o.can_link and (is_own or given.types[FILES])) then wanted = nil end
 		if is_own then return not can_move_own and "copy" or wanted or usual end
@@ -72,6 +75,7 @@ function M.new(o)
 		local does = verb(given, folder)
 		if not folder or not does then return "" end
 		if does == "put" then return given.types[ON_SHELF] and "" or "Put on shelf" end
+		if does == "trash" then return "Move to trash" end
 		if does == "move" and given.types[handed.OWN] and from and from == thing.place(folder.at) then return "" end
 		return (SAID[does] or "") .. " “" .. folder.name .. "”"
 	end }

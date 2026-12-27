@@ -584,7 +584,7 @@ return function(opts)
 		trash = function(at)
 			--: is(at, Function({ String }, { folder.Folder }))
 			local clock = zone()
-			return trash({ at = at, files = on_disk, home = home, data = base("data"), user = opts.c.getuid(), zone = clock and zones.read("here", clock) or zones.utc, unix_time = process.unix_time })
+			return trash({ at = at, files = on_disk, home = home, data = base("data"), user = opts.c.getuid(), zone = clock and zones.read("here", clock) or zones.utc, unix_time = process.unix_time, later = function(run) socket.wake(run, process.now_ms()) end })
 		end,
 		hear_shade = function(told)
 			--: is(told, Function({ Boolean }, {}))

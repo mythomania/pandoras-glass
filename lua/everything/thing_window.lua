@@ -9,6 +9,7 @@
 --     close(). say(text): beside it. actions() -> what can be done there now, for the palette. did(change, why): something was done from there, as of everything.doing
 --   Program: what all windows share. people, bindings, slots, layout: as everything.shipped has them, with what the person has changed
 --     path_of(at): where it is, as people write it, or nil. says_of(at): what somebody has to know about where it is, such as that it's in the trash, or nil
+--     trash: the trash as a place: its address; is_in(thing): it's in the trash; holds(thing): it's an item of it, which put_back(things, own) moves to where it was; empty(own) deletes all of it after asking. nil: there is none here
 --     can_cut(thing): also cuts what can't be moved itself. is_missing(thing): it's a link to something that isn't there. empty_text_of(at): what an empty folder there shows, or nil: as any other
 --     download(things, own): gives files to the device that the window is shown on, if they are elsewhere. file_with(name, content) -> the address of a file with that for another program, or nil; nil: other programs can't open files of this one. add(name, content, folder_at, own, said): a new file. said: a message for the user about it, or nil
 --     kept_at_once(own), edited(own, field, from, to, text): what is written down before anything else happens
@@ -186,10 +187,12 @@ local M = {}
 -- views_of(thing, hear): opens it without a window. hear(ids, why, defaults): its views, as Wanted.views has them; none, and why, if it can't be opened. nil: not supported here. view_setting: as way.Around has it
 -- asking(at): what another program asks about the thing there; nil: nothing, or nobody can ask here
 -- closing(own, is_lost, go_on): its window is gone, and go_on() is to be called once its view isn't needed for an answer any more
+-- to(at, name, own) -> what shows the thing at this address in that window instead, or nil if the window doesn't go to other places or shows it already.
 -- into(thing, own, is_any, steps, view, as_tab): shows it in that window instead -> whether that is taken care of; false: the caller opens it. A folder goes there. Anything else does if it turns out to be shown as a place (Own.is_place),
 --   which is only known once it has a view; otherwise it gets a window of its own as by Program.open, or a tab of that window with as_tab. is_any: whatever it is, it goes there. steps: of the place that it's opened from; a place gets none. view: as Wanted has it. back(own), forward(own), up(own) -> what goes there, or nil if there is nothing
 --   beside(own, by) -> what shows the next thing (1) of the window's stepping there instead, or the one before (-1); nil: it has none. show(own, to): shows that neighbor there. known(own): what its stepping knows the shown thing as
 -- The tabs of a window (everything.tabs). list(own) -> those of its window, for a strip; nil: it has no other. show(own): its window shows it. closes(own): it's about to be closed
+--   carries(own, offered) -> what is offered when the thing of that window is dragged, with the window itself as a tab among it. takes(given), joins(given), take(given, own, index): of what is dragged onto its strip or controls
 --   actions(own) -> what can be done with the tabs there. open(thing, own, steps, view): opens it as a new tab of that window, with the stepping of the place that it's opened from, in that view (Wanted) if one is given. opens_in(thing, as_place) -> where it opens from another window: "same_tab", "new_tab" or "new_window". as_place: if it turns out to be gone through like a folder
 --: TabAction = { id = String, run = Function({}, {}) }
 --: Tabbing = {
@@ -201,9 +204,19 @@ local M = {}
 --:   opens_in = Function({ Thing, Optional(Boolean) }, { String }),
 --:   takes = Function({ selections.Given }, { Optional(String) }),
 --:   joins = Function({ selections.Given }, { Boolean }),
+--:   carries = Function({ Own, selections.Offered }, { selections.Offered }),
 --:   take = Function({ selections.Given, Own, Optional(Number) }, {}),
 --: }
---: Travel = { known = Function({ Own }, { neighbors.Known }), beside = Function({ Own, Number }, { Optional(Function({}, {})) }), show = Function({ Own, neighbors.Known }, {}), into = Function({ Thing, Own, Optional(Boolean), Optional(neighbors.Stepping), Optional(String), Optional(Boolean) }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
+-- What the program does with the trash (everything.trash_place's, for a window).
+--: Trashing = {
+--:   at = String,
+--:   title = String,
+--:   is_in = Function({ Thing }, { Boolean }),
+--:   holds = Function({ Thing }, { Boolean }),
+--:   put_back = Function({ List(Thing), Own }, {}),
+--:   empty = Function({ Own }, {}),
+--: }
+--: Travel = { to = Function({ String, String, Own }, { Optional(Function({}, {})) }), known = Function({ Own }, { neighbors.Known }), beside = Function({ Own, Number }, { Optional(Function({}, {})) }), show = Function({ Own, neighbors.Known }, {}), into = Function({ Thing, Own, Optional(Boolean), Optional(neighbors.Stepping), Optional(String), Optional(Boolean) }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
 -- What is asked of a thing instead of the view that it opens with. Both go by the actions with the slot group "view" (everything.shipped) that the opened view offers.
 --   view: the id of the one whose view is shown from the start, and no other before it
 --   views(ids, defaults): no window is opened; it hears the views that the thing has: the one that it opens with, then the others in the order in which they're offered; and by id, the way.Default of those that a setting can make the usual one. Not called if no Way shows it
@@ -240,11 +253,12 @@ local M = {}
 --:   unpack = Optional(Function({ List(Thing), Optional(Own), doing.Done }, {})),
 --:   pack = Optional(Function({ List(Thing), String, String, String, Optional(Own), doing.Done }, {})),
 --:   pack_formats = Optional(Function({}, { List(packings.Format) })),
---:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
+--:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {})),
 --:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   follow_link = Optional(Function({ String, String, Function({ String }, {}) }, {})),
 --:   move = Optional(Function({ List(Thing), String, Optional(Own), doing.Done }, {})),
 --:   delete = Optional(Function({ List(Thing), Own }, {})),
+--:   trash = Optional(Trashing),
 --:   held = Optional(helds.Held),
 --:   restart = Optional(Function({}, { Optional(Function({}, {})) })),
 --:   reopen_closed = Optional(Function({}, { Optional(recently_closed.Last) })),
@@ -848,6 +862,12 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local offered, ask = program.offer(what, verb), view and view.given
 		local given = ask and #what == 1 and what[1] == mine and verb ~= "take" and ask() or nil
 		local file_with = program.file_with
+		local tabbing, as_tab = program.tabs, own
+		-- The window's own thing, dragged: on the tabs or controls of another window it's this window that goes there, not a second one of the same file.
+		if verb == "carry" and tabbing and as_tab and not inside and #what == 1 and what[1] == mine then
+			if given and file_with then offered = handed.instead(offered, given, file_with) end
+			return tabbing.carries(as_tab, offered)
+		end
 		if not given or not file_with then return offered end
 		if verb ~= "copy" then return handed.instead(offered, given, file_with) end
 		local write, own = given.write, { is_made = false, content = nil, make = function() end }
@@ -1367,9 +1387,22 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end }
 			needs_all.compress = true
 		end
-		if can_move then
+		-- What is in the trash can't go there again; an item of it can be put back, and the trash itself emptied.
+		local trashing, by_own = program.trash, own
+		local is_in_trash, can_put_back = false, trashing ~= nil and #what > 0
+		for _, one in ipairs(what) do
+			is_in_trash = is_in_trash or trashing ~= nil and trashing.is_in(one)
+			can_put_back = can_put_back and trashing ~= nil and trashing.holds(one)
+		end
+		if can_move and not is_in_trash then
 			add_for_all("remove", function(context) program.doing.remove(what, after(context)) end)
 		end
+		if trashing and by_own and can_put_back then add_for_all("put_back", now(function() trashing.put_back(what, by_own) end)) end
+		if trashing and by_own and mine.at == trashing.at then add("empty_trash", now(function() trashing.empty(by_own) end)) end
+		-- From a folder, the trash is gone to as another folder is, so that Back leads here again. From elsewhere it's the program's "trash", which opens it beside.
+		local travel_there = program.travel
+		local go_to_trash = trashing and by_own and travel_there and is_self and travel_there.to(trashing.at, trashing.title, by_own)
+		if go_to_trash then add("trash", now(go_to_trash)) end
 		local delete, can_delete = program.delete, #what > 0 and #paths == #what
 		-- Links can't be moved yet, but they can be deleted.
 		for _, one in ipairs(what) do can_delete = can_delete and (one.can.move_to == true or one.type == thing.LINK) and thing.place_of(one.at) ~= nil end
@@ -2344,6 +2377,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			-- What it would go into: a folder that is seen here, or this one.
 			local own_things = new.things
 			local one = own_things and own_things.at(over_paths)
+			-- All of the trash is one target: nothing goes into a folder that was trashed.
+			local trashing = program.trash
+			if trashing and mine.at == trashing.at then return mine end
 			return one and thing.part(types, one, KIND) or thing.part(types, mine, KIND)
 		end
 		--: is_function(target, {}, { Optional(Thing) })
@@ -2763,7 +2799,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, arrange_all = function(kind, what)
 			local step, why = program.look.changes.arrange_all(look_key(mine.at), kind, what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil or wanted ~= nil and wanted.views ~= nil, nest = not inside and program.open_inside ~= nil and place.windows.nest_in ~= nil and function(one, hear)
+		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil or wanted ~= nil and wanted.views ~= nil, goes_on = own_fields.goes_on == true, nest = not inside and program.open_inside ~= nil and place.windows.nest_in ~= nil and function(one, hear)
 			local now = nester
 			return now and now(one, hear)
 		end or nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, steps_in = program.steps_in, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, view_setting = program.view_setting, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
