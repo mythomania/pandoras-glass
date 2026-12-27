@@ -44,7 +44,7 @@ local M = {}
 -- block: nil: the note itself is the task. from_source, to_source: the line or the lines that say what it is. can_finish: nil if whoever does it has to do more than that, such as making the next one
 --: RawTask = { block = Optional(documents.Block), title = String, due = Optional(tasks.Due), priority = Optional(tasks.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, can_finish = Boolean, from_source = Number, to_source = Number }
 --: Doing = OneOf({ is = "finish" }, { is = "reopen" }, { is = "remove" }, { is = "change", changes = tasks.TaskChanges })
---: Read = { title = String, properties = List(property.Property), day = Optional(days.Day), document = documents.Document, reading = source.Reading, links = List(RawLink), sayings = List(notebooks.Saying), tasks = List(RawTask), board = Optional(boards.Board) }
+--: Read = { title = String, properties = List(property.Property), day = Optional(days.Day), document = documents.Document, reading = source.Reading, links = List(RawLink), sayings = List(notebooks.Saying), tasks = List(RawTask), board = Optional(boards.File) }
 --: Head = { key = String, content = String, read = Read }
 --: Index = { heads = List(Head), by_key = Map(String, Head), called = Map(String, List(Head)), files = Map(String, Boolean), files_called = Map(String, List(String)), of_day = Map(String, Head), places = Map(String, Number), leading = Optional(Map(String, List(Leading))) }
 --: Leading = { head = Head, number = Number }
