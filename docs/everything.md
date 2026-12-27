@@ -460,6 +460,10 @@ The user went through docs/questions.md. Their words, by entry:
   don't read their contents. if that's difficult or risky, worst case cdp or something, idk"; then: "oh the APP, the app can yeah.
   probably would want explicit import, you know how people react to ms edge import"
 
+- After explicit import: "or explicit sync i guess. every way (that's been set up) sync as well wouldnt be out of the
+  question...", and what every way means: "'every way' as in like... any source/target, any direction, any method of
+  reconciliation (for example)"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
