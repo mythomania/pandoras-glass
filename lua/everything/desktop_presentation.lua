@@ -174,6 +174,7 @@ local function open_window(o, options, over)
 	--: is_function(colors_now, {}, { markings.Colors })
 	-- The controls as they are now. Making them takes a while (every toolbar's parts, every row of buttons), and each showing of the window asks for them several times,
 	-- so they're kept until something that they were made of is written, and for at most CONTROLS_MS for what nobody notes.
+	local is_closed = false
 	local controls_kept, controls_until = nil, 0 --: is(controls_kept, Optional(List(presentations.Control)))
 	local controls_reader = changes.reader(function()
 		controls_kept = nil
@@ -183,6 +184,7 @@ local function open_window(o, options, over)
 		noted:read("controls")
 		local kept, now = controls_kept, o.now_ms()
 		if kept and now < controls_until then return kept end
+		if is_closed then return {} end
 		local made = changes.reading(controls_reader, options.controls)
 		if not made then return options.controls() end
 		controls_kept, controls_until = made, now + CONTROLS_MS
@@ -962,7 +964,12 @@ local function open_window(o, options, over)
 			return is_free and seen.round.window or 0
 		end, frame = function(root) return root end, paused = options.used, used = options.used, log = o.log,
 		root = options.around and options.around.root(content) or content,
-		passing = passing, closed = function(lost) options.closed(lost ~= nil) end } --: is(wanted, ui_windows.Options)
+		passing = passing, closed = function(lost)
+			options.closed(lost ~= nil)
+			-- What it has read, such as the settings, outlives the window and would keep it.
+			is_closed, controls_kept = true, nil
+			changes.forget(controls_reader)
+		end } --: is(wanted, ui_windows.Options)
 	local window, why = nil, nil --: is(window, Optional(ui_windows.Opened)); is(why, Optional(String))
 	if over then window, why = over.replace(wanted) else window, why = o.windows:open(wanted) end
 	if not window then return nil, why end

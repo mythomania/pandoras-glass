@@ -331,6 +331,14 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 	--: is(told, Function({ Optional(Own), String }, {}))
 	local place = inside or program --: is(place, Place)
 	local shows_in = into or place.windows --: is(shows_in, presentations.Presentation)
+	local function present(options)
+		--: is(options, presentations.Options)
+		local window, why = shows_in.open(options)
+		-- It holds what was in the window before, and that what was there before it.
+		into, shows_in = nil, place.windows
+		return window, why
+	end
+	--: is_function(present, { presentations.Options }, { Optional(presentations.Window), Optional(String) })
 	local reach, types, people = program.reach, program.types, program.people
 	local mine, own_fields = first, type(saved) == "table" and saved.is == "object" and saved.fields or {}
 	--: is(mine, Thing); is(own_fields, Map(String, Json))
@@ -2114,13 +2122,13 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 				local asked = not inside and program.closing
 				if asked then asked(now_own, is_lost, go_on) else go_on() end
 			end } --: is(options, presentations.Options)
-		local side, preview_beside, open_inside, own_things = new.side_preview, shows_in.preview_beside, program.open_inside, new.things
+		local side, preview_beside, open_inside, own_things = new.side_preview, place.windows.preview_beside, program.open_inside, new.things
 		if side and preview_beside and open_inside and own_things then
 			options = preview_beside({ options = options, side = side, things = own_things, person = person_here, window = function() return opened end, close = now_own.close, open = function(one, windows, hear)
 				open_inside(one, windows, function(other, why) hear(other ~= nil, why) end)
 			end })
 		end
-		local window, why = shows_in.open(options)
+		local window, why = present(options)
 		if not window then
 			new.close(way.nothing)
 			return told(nil, why or "there is no window")
@@ -2129,7 +2137,10 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		if not as then kept:hear(function(name, how, edit, field) program.edited(now_own, name, how, edit, field) end) end
 		follow()
 		begin_editing(new)
-		told(now_own, "")
+		-- It can hold the view that this one has replaced, and that the one before it.
+		local tell = told
+		told = way.nothing
+		tell(now_own, "")
 	end
 	--: is_function(show, { way.View, way.Way }, {})
 	-- The content of another file, now and whenever it changes.
