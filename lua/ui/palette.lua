@@ -4,10 +4,10 @@
 --   palette.new({ kept, now_ms, label, look, nothing, help, ask, close, blank }) -> palette
 --     ask(words, add) -> a Running, or nil: called after each change of the text. add(items) can be called any number of times, now or later. Results for previous texts are ignored
 --     close(): called before the selected item runs, or when the palette is dismissed. nothing(words): the message if there are no results. help: what can be typed, shown while the field is empty
---   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette close". palette.active() -> the item, or nil
+--   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette run in tab", "palette run in window", "palette close". palette.active() -> the item, or nil
 --   palette.again(): repeats the current search
 --     key_button(item) -> what a press on the last column of the selected item does, which then says how; nil: that column only shows the hint. add_key: its words where there is no hint. hint(item): what is shown instead of the item's own hint, as it can change while the list is open. says(item): said in place of its note now, such as what to press
---   Item: key: of items with the same one, only the first is shown, or the one with `replaces`, whenever it's added; the better rank of both applies. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing
+--   Item: key: of items with the same one, only the first is shown, or the one with `replaces`, whenever it's added; the better rank of both applies. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing. run_in(where): for what opens something: runs it so that this opens in a "new_tab" or a "new_window"; nil: it has one place only
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -25,7 +25,7 @@ local M = {}
 local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
---: Item = { is_destructive = Optional(Boolean), replaces = Optional(Boolean), is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
+--: Item = { is_destructive = Optional(Boolean), replaces = Optional(Boolean), is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}), run_in = Optional(Function({ String }, {})) }
 -- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
 --: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
 --: Options = { key_button = Optional(Function({ Item }, { Optional(Function({}, {})) })), add_key = Optional(String), hint = Optional(Function({ Item }, { Optional(String) })), says = Optional(Function({ Item }, { Optional(String) })), kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
@@ -74,6 +74,16 @@ function M.new(o)
 		item.run()
 	end
 	--: is_function(pick, { Optional(Item) }, {})
+	-- Whether the item took it: one that opens in one place only isn't run.
+	local function pick_in(item, where)
+		--: is(item, Optional(Item)); is(where, String)
+		local run = item and item.run_in
+		if not item or not run then return false end
+		if not item.stays then o.close() end
+		run(where)
+		return true
+	end
+	--: is_function(pick_in, { Optional(Item), String }, { Boolean })
 	local list = lists.new({ name = o.label, source = source, asked = kept:asking():of(source), choice = choice, opens_at_once = true, open = function(keys) pick(item_of(keys[1])) end })
 	local function stop()
 		token = token + 1
@@ -202,7 +212,7 @@ function M.new(o)
 		return small and small.picture or o.blank
 	end, commands = function()
 		return { ["palette next"] = bindings.does(function() go(1) end), ["palette before"] = bindings.does(function() go(-1) end), ["palette run"] = bindings.does(function() if is_current then pick(active()) else is_run = true end end),
-			["palette close"] = bindings.does(o.close) }
+			["palette close"] = bindings.does(o.close), ["palette run in tab"] = { run = function() return is_current and pick_in(active(), "new_tab") end }, ["palette run in window"] = { run = function() return is_current and pick_in(active(), "new_window") end } }
 	end }
 end
 --: is_function(M.new, { Options }, { Palette })

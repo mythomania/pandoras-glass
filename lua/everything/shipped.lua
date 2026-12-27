@@ -28,6 +28,7 @@ M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
 	open_in_new_tab = { label = "Open in new tab", words = "second another same duplicate view" },
+	open_as = { label = "Open as…", words = "view show way other archive folder contents text image", asks = "View", only_chosen = true },
 	new_tab = { label = "New tab…", words = "open add another", is_here = true },
 	next_tab = { label = "Next tab", words = "switch right", is_here = true },
 	previous_tab = { label = "Previous tab", words = "switch left", is_here = true },
@@ -557,6 +558,7 @@ M.bindings = {
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
 	{ id = "open_again", scope = "thing", keys = { "shift+enter" } },
 	{ id = "open_in_new_tab", scope = "thing", keys = { "ctrl+enter" }, pointer = { "item:middle" } },
+	{ id = "open_as", scope = "thing", keys = { "ctrl+shift+enter" } },
 	-- Ctrl+T is "next view" here, so a new tab has the key that opens something new elsewhere.
 	{ id = "new_tab", scope = "thing", keys = { "ctrl+n" }, in_text = true },
 	{ id = "next_tab", scope = "thing", keys = { "ctrl+tab", "ctrl+page_down" }, in_text = true },
@@ -687,6 +689,9 @@ M.bindings = {
 	{ id = "palette next", scope = "palette", keys = { "down" }, in_text = true },
 	{ id = "palette before", scope = "palette", keys = { "up" }, in_text = true },
 	{ id = "palette run", scope = "palette", keys = { "enter" }, in_text = true },
+	-- On an item that opens something: as the keys that open a file in a folder.
+	{ id = "palette run in tab", scope = "palette", keys = { "ctrl+enter" }, in_text = true },
+	{ id = "palette run in window", scope = "palette", keys = { "shift+enter" }, in_text = true },
 	{ id = "palette close", scope = "palette", keys = { "escape", "ctrl+w", "ctrl+k" }, in_text = true },
 	{ id = "palette set key", scope = "palette", keys = { "ctrl+shift+k" }, in_text = true },
 	{ id = "put beside", scope = "palette", keys = { "ctrl+v" }, in_text = true },
@@ -805,6 +810,7 @@ M.groups = {
 		open
 		open_again
 		open_in_new_tab
+		open_as
 		compare
 		rename
 		move_to

@@ -590,6 +590,7 @@ return function(browser, parts)
 		-- A page's fields can't show the text of another one yet.
 		compare = nil, -- A file has one window in a page.
 		open_again = nil,
+		views_of = nil,
 		open_inside = open_inside,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,

@@ -1073,7 +1073,7 @@ return function(o)
 						wrong(why)
 						done(why)
 					end)
-				end } --: is(made, way.View)
+				end, shows_as = function() return is_text and "as_text" or "as_table" end } --: is(made, way.View)
 				view = made
 				told(made)
 			end

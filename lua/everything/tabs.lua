@@ -41,7 +41,7 @@ local M = {}
 --:   waiting = List(Function({ Optional(presentations.Presentation) }, {})),
 --: }
 --: Options = {
---:   open = Function({ String, String, Optional(Json), Optional(presentations.Presentation), Function({ Optional(Own), String }, {}) }, {}),
+--:   open = Function({ String, String, Optional(Json), Optional(presentations.Presentation), Function({ Optional(Own), String }, {}), Optional(thing_window.Wanted) }, {}),
 --:   find = Function({ Own }, {}),
 --:   quietly = Function({ Own }, {}),
 --:   own_of = Function({ Number }, { Optional(Own) }),
@@ -217,14 +217,15 @@ function M.new(o)
 		end, can_move = nil --[=[ it's no file ]=], keeps = nil --[=[ never on the clipboard ]=] })
 	end
 	--: is_function(drag, { Own }, {})
-	local function open_in(at, name, own)
-		--: is(at, String); is(name, String); is(own, Own)
+	-- view: as thing_window's Wanted has it.
+	local function open_in(at, name, own, view)
+		--: is(at, String); is(name, String); is(own, Own); is(view, Optional(String))
 		local into = own.tab_here()
 		o.open(at, name, nil, into, function(new, why)
 			if new and into then join(new, own, nil) elseif not new and why ~= "" then own.say(why) end
-		end)
+		end, view and { view = view } or nil)
 	end
-	--: is_function(open_in, { String, String, Own }, {})
+	--: is_function(open_in, { String, String, Own, Optional(String) }, {})
 	-- What a tab's state has besides its own: its place among the tabs, and the window's place.
 	local function added_for(own)
 		--: is(own, Own)
@@ -257,7 +258,7 @@ function M.new(o)
 			local own = text and o.own_of(tonumber(text) or -1)
 			if own then move_to(own, onto, index) end
 		end)
-	end, show = show, opens_in = o.opens_in, closes = closes, open = function(one, own) open_in(one.at, one.name, own) end, actions = function(own)
+	end, show = show, opens_in = o.opens_in, closes = closes, open = function(one, own, view) open_in(one.at, one.name, own, view) end, actions = function(own)
 		local out, all = {}, all_of(own) --: is(out, List(thing_window.TabAction))
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))
@@ -280,7 +281,7 @@ function M.new(o)
 		end)
 		return out
 	end } --: is(tabbing, thing_window.Tabbing)
-	return { tabbing = tabbing, open_at = open_in, join = join, left = left, hold = function(own)
+	return { tabbing = tabbing, open_at = function(at, name, own) open_in(at, name, own, nil) end, join = join, left = left, hold = function(own)
 		local group, at = place_of(own)
 		return group and { group = group, index = at } or nil
 	end, take = function(slot, new)

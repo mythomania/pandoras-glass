@@ -27,7 +27,7 @@ local NOT_KEPT = { visits = true, through = true, session = true, place = true, 
 --: Options = {
 --:   reach = reaching.Reach,
 --:   types = described.Types,
---:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own }, {}),
+--:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own, Optional(thing_window.Wanted) }, {}),
 --:   before = Function({ String }, { Optional(Json) }),
 --:   took = Function({ String }, {}),
 --:   quietly = Function({ Own, Boolean }, {}),
@@ -70,9 +70,9 @@ function M.new(o)
 		for _, ask in ipairs(queue) do in_turn(now, ask) end
 	end
 
-	-- entry: what the place was left as, or nil. done(): after it's there, with its new window.
-	local function go(own, at, name, entry, done)
-		--: is(own, Own); is(at, String); is(name, String); is(entry, Optional(visits.Entry)); is(done, Function({ Own, visits.Entry }, {}))
+	-- entry: what the place was left as, or nil. done(): after it's there, with its new window. view: as thing_window's Wanted has it.
+	local function go(own, at, name, entry, done, view)
+		--: is(own, Own); is(at, String); is(name, String); is(entry, Optional(visits.Entry)); is(done, Function({ Own, visits.Entry }, {})); is(view, Optional(String))
 		local into = own.again_here()
 		if not into then return false end
 		local now, state = fields_of(own.out()), {} --: is(state, Map(String, Json))
@@ -96,10 +96,10 @@ function M.new(o)
 			new.visits = before
 			done(new, left)
 			arrived(own, new)
-		end, own)
+		end, own, view and { view = view } or nil)
 		return true
 	end
-	--: is_function(go, { Own, String, String, Optional(visits.Entry), Function({ Own, visits.Entry }, {}) }, { Boolean })
+	--: is_function(go, { Own, String, String, Optional(visits.Entry), Function({ Own, visits.Entry }, {}), Optional(String) }, { Boolean })
 	local function left_by(new, left) if new.visits then new.visits.left(left) end end
 	--: is_function(left_by, { Own, visits.Entry }, {})
 
@@ -140,11 +140,11 @@ function M.new(o)
 	end
 	--: is_function(step, { Own, Boolean }, { Optional(Function({}, {})) })
 
-	return { into = function(one, own, is_any)
+	return { into = function(one, own, is_any, view)
 		if not is_place(own) or not is_any and not thing.part(o.types, one, KIND) then return false end
 		-- Pressed again while the first press is still being followed: that was meant once.
 		if waiting[own.id] then return true end
-		return go(own, one.at, one.name, nil, left_by)
+		return go(own, one.at, one.name, nil, left_by, view)
 	end, back = function(own) return step(own, false) end, forward = function(own) return step(own, true) end, up = function(own)
 		if not is_place(own) then return nil end
 		if not (parent_of(own.thing.at)) then return nil end
