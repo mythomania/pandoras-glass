@@ -3,11 +3,13 @@
 --   opening_boards.new({ tools, readers, read_picture, picture_of, font }) -> an Opener. readers: boards.reader's, by format. read_picture(bytes, side, done): done(image, why), at most so many pixels wide and high
 --     picture_of(list, w, h) -> a picture of what is in the list. font: as boards.drawn has it
 --     random(count) -> bytes. palette: the colors that the tools offer
+--     kind(path) -> "file", "dir" or nil if nothing is there. read_file(path) -> its content, or nil: for what is pasted
 --   opening_boards.changed(tools, reader, content, edits, told) -> a function that stops it: told(the content with these edits, those that don't fit it), or told(nil, {}, why)
 --   opening_boards.readers(tools) -> all that there are
 --   opening_boards.sliced(tools, work, told) -> a function that stops it: does work(pause), for at most SLICE_MS at a time, and then told()
 --     Tools: collect_for(ms): computer.lua's, or nil. With it, garbage is collected for COLLECT_MS after each slice. Reading or writing a board of 10 MB leaves 150 to 300 MB of it,
 --       and LuaJIT only begins to collect when the heap has doubled, and gives little of what it took back to the system
+local clipboards = require("drawings.clipboard")
 local board_way = require("everything.ways.board")
 local boards = require("boards.board")
 local display = require("draw.list")
@@ -20,6 +22,7 @@ local painting = require("boards.painting")
 local paints = require("draw.paint")
 local readers = require("boards.reader")
 local results = require("results")
+local taking = require("loose.taking")
 local way = require("everything.way")
 
 local M = {}
@@ -31,6 +34,10 @@ local COLLECT_MS = 1
 local MOST = 2048
 -- Around the board in a preview, as a part of its side.
 local BESIDE = 0.03
+-- Bytes: a larger picture isn't embedded in a board, where it's a third larger and is kept with every step.
+local MOST_EMBEDDED = 16 * 1024 * 1024
+-- As everything.program waits for a program that offers something and then doesn't give it.
+local ANSWER_MS = 1000
 
 --: Tools = {
 --:   now_ms = Function({}, { Number }),
@@ -47,6 +54,8 @@ local BESIDE = 0.03
 --:   read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
 --:   picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }),
 --:   font = Function({ Number }, { layouts.Wanted }),
+--:   kind = Function({ String }, { Optional(String) }),
+--:   read_file = Function({ String }, { Optional(String) }),
 --: }
 
 function M.readers(tools)
@@ -142,6 +151,42 @@ function M.new(o)
 			end, o.tools.now_ms())
 			return nil, ""
 		end, close = function() is_closed, all = true, {} end }
+	end, take = function(given, embeds, told)
+		taking.take(given, { is_there = function(path) return o.kind(path) ~= nil end, later = function(fn) o.tools.wake(fn, o.tools.now_ms() + ANSWER_MS) end }, function(came, why)
+			local out = {} --: is(out, List(clipboards.Came))
+			local function go(i)
+				--: is(i, Number)
+				local one = came[i]
+				if not one then return told(out, why) end
+				local path, bytes, kind = one.path, one.bytes, one.type
+				local name = path and path:match("[^/]+$") or one.name or ""
+				local function add(text, link, picture, wide, high)
+					--: is(text, Optional(String)); is(link, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
+					out[#out + 1] = { text = text, link = link, picture = picture, wide = wide, high = high, path = path, name = name }
+					go(i + 1)
+				end
+				--: is_function(add, { Optional(String), Optional(String), Optional(String), Number, Number }, {})
+				if path and embeds and o.kind(path) == "file" then
+					kind = clipboards.is_picture(name)
+					bytes = kind and o.read_file(path) or nil
+				end
+				if not bytes or not kind or not kind:find("^image/") then return add(one.text, one.link, nil, 0, 0) end
+				if #bytes > MOST_EMBEDDED then
+					why = why or ("Can't paste “%s”: larger than %d MB."):format(name ~= "" and name or "image", MOST_EMBEDDED / 1024 / 1024)
+					return add(nil, nil, nil, 0, 0)
+				end
+				local content, mime = bytes, kind:match("^[^;]+") or kind
+				o.read_picture(content, MOST, function(image, trouble)
+					if not image then
+						why = why or "Can't paste the image: " .. (trouble or "unknown format") .. "."
+						return add(nil, nil, nil, 0, 0)
+					end
+					add(nil, nil, "data:" .. mime .. ";base64," .. hash.base64(content), image.w, image.h)
+				end)
+			end
+			--: is_function(go, { Number }, {})
+			go(1)
+		end)
 	end, small = function(format, content, side, told)
 		--: is(side, Number); is(told, Function({ Optional(way.Small) }, {}))
 		read(format, content, function(board)

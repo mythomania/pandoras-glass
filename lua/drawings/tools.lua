@@ -13,6 +13,7 @@
 --     resize(by): the lines are so many of the offered sizes wider, or with less than 0 thinner
 --     choosers(): for the colors and the width (ui.chooser). They're those of what is selected, and of what is drawn next
 --     out(): these settings, to be kept. in_use(): the id of the tool, or nil
+--     text_item(text) -> an Item with this text as the text tool makes it now, at 0, 0. paste(source, x, y): as boards.selecting has it, with the letters of that tool
 local boards = require("boards.board")
 local changes = require("things.changes")
 local changing = require("boards.changing")
@@ -47,6 +48,8 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --:   choosers = Function({}, { List(choosers.Chooser) }),
 --:   out = Function({}, { Json }),
 --:   in_use = Function({}, { Optional(String) }),
+--:   text_item = Function({ String }, { Item }),
+--:   paste = Function({ Board, Number, Number }, { Number }),
 --: }
 -- What is being drawn: its points on the board. start: what it begins at. from, to: what the line holds on to: not where both ends are at the same.
 --: Draft = { is = String, points = List(Point), start = Optional(String), from = Optional(String), to = Optional(String) }
@@ -189,20 +192,30 @@ function M.new(o)
 		o.ask(label, text, { x = place.x - x, y = place.y - y, w = place.width, h = place.height }, got)
 	end
 	--: is_function(ask_for, { String, String, boards.Place, Function({ String }, {}) }, {})
+	-- A board without sizes of letters has cards instead of texts.
+	local function has_cards()
+		local board = o.board()
+		return board ~= nil and not boards.can_have(board, "text_size")
+	end
+	--: is_function(has_cards, {}, { Boolean })
+	local function text_item(text, x, y)
+		--: is(text, String); is(x, Number); is(y, Number)
+		local look, is_card, w, h = look_of("text"), has_cards(), CARD_WIDE, CARD_HIGH
+		if is_card then look.color, look.text_size = nil, nil else w, h = o.measure(text, look.text_size or 1) end
+		return { id = o.new_id(), place = { x = x, y = y, width = w, height = h, turned_radians = 0 }, look = look, belongs = { groups = {}, frame = nil, link = nil, is_locked = false }, what = { is = "text", text = text, is_markdown = is_card, is_wrapped = is_card } }
+	end
+	--: is_function(text_item, { String, Number, Number }, { Item })
 	-- A new text that begins here.
 	local function write_new(x, y)
 		--: is(x, Number); is(y, Number)
-		local board = o.board()
-		if not board then return end
-		local look, is_card = look_of("text"), not boards.can_have(board, "text_size")
+		local is_card = has_cards()
+		if not o.board() then return end
 		local high = is_card and CARD_HIGH or size * o.letters * 1.25
 		ask_for("Text", "", { x = x, y = y, width = is_card and CARD_WIDE or high * 6, height = high, turned_radians = 0 }, function(text)
 			if text == "" then return end
-			local w, h = CARD_WIDE, CARD_HIGH
-			if is_card then look.color, look.text_size = nil, nil else w, h = o.measure(text, look.text_size or 1) end
-			local id = o.new_id()
-			add({ id = id, place = { x = x, y = y, width = w, height = h, turned_radians = 0 }, look = look, belongs = { groups = {}, frame = nil, link = nil, is_locked = false }, what = { is = "text", text = text, is_markdown = is_card, is_wrapped = is_card } }, "add text")
-			if made_hands and (not using or using == "draw_select") then made_hands.choose({ id }) end
+			local item = text_item(text, x, y)
+			add(item, "add text")
+			if made_hands and (not using or using == "draw_select") then made_hands.choose({ item.id }) end
 		end)
 	end
 	--: is_function(write_new, { Number, Number }, {})
@@ -462,6 +475,10 @@ function M.new(o)
 	end, out = function() return { is = "object", fields = { stroke = stroke, fill = fill, size = size } } end, in_use = function()
 		noted:read("")
 		return using
+	end, text_item = function(text) return text_item(text, 0, 0) end, paste = function(source, x, y)
+		local count = hands.paste(source, x, y, size * o.letters)
+		changed()
+		return count
 	end }
 end
 --: is_function(M.new, { Options }, { Tools })

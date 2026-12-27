@@ -13,10 +13,13 @@
 --     shown() -> the board as it's seen, and a painting.Moved or nil. What a drag only shifts is still at its old place in that board, and is in the Moved: so a movement of very many items makes no new item.
 --       What a drag changes otherwise is as it's going to be: what is resized or turned, and lines of which one end stays
 --     chosen() -> the ids, those that still exist. Not to be changed: it's the same list until the selection or the board changes
---     choose(ids), choose_all(), remove(), duplicate()
+--     choose(ids), choose_all(), duplicate(). remove(verb): verb: how the step is called, "delete" if nil
+--     lift() -> a Board of what is selected and what is in it, for boards.copying; nil: nothing is selected
+--     paste(source, x, y, letters) -> how many of its items are on the board now, selected; the others it can't have. x, y, letters: as boards.copying's fit has them. Pasted there again, they lie beside the last ones
 --     draw(list, scale, accent, paper): the frame around what is selected, its handles, and the area
 local boards = require("boards.board")
 local changing = require("boards.changing")
+local copying = require("boards.copying")
 local display = require("draw.list")
 local painting = require("boards.painting")
 local planes = require("ui.plane")
@@ -36,7 +39,9 @@ local M = {}
 --:   chosen = Function({}, { List(String) }),
 --:   choose = Function({ List(String) }, {}),
 --:   choose_all = Function({}, {}),
---:   remove = Function({}, {}),
+--:   remove = Function({ Optional(String) }, {}),
+--:   lift = Function({}, { Optional(Board) }),
+--:   paste = Function({ Board, Number, Number, Number }, { Number }),
 --:   duplicate = Function({}, {}),
 --:   draw = Function({ display.DisplayList, Number, Number, Number }, {}),
 --: }
@@ -189,6 +194,8 @@ function M.new(o)
 	-- ids_known, box_known: the ids of of_items and the box around them, once they were asked for.
 	local selection, of_board, of_selection, of_items = 0, nil, -1, {} --: is(of_board, Optional(Board)); is(of_items, List(Item))
 	local ids_known, box_known = nil, nil --: is(ids_known, Optional(List(String))); is(box_known, Optional(Place))
+	-- Where the last paste was asked for, and how many there were in a row.
+	local pasted_at, pasted = nil, 0 --: is(pasted_at, Optional(Point)); is(pasted, Number)
 
 	local function chosen_in(board)
 		--: is(board, Board)
@@ -684,12 +691,30 @@ function M.new(o)
 		local board, out = o.board(), {} --: is(out, List(String))
 		for _, one in ipairs(board and board.items or {}) do if not one.belongs.is_locked then out[#out + 1] = one.id end end
 		choose(out)
-	end, remove = function()
+	end, remove = function(verb)
 		local board = o.board()
 		local items = board and chosen_in(board) or {}
 		if not board or not items[1] then return end
-		o.edit(changing.removed(board, ids_of(items)), items[2] and ("delete %d items"):format(#items) or "delete item")
+		o.edit(changing.removed(board, ids_of(items)), (verb or "delete") .. (items[2] and (" %d items"):format(#items) or " item"))
 		choose({})
+	end, lift = function()
+		local board = o.board()
+		local items = board and chosen_in(board) or {}
+		if not board or not items[1] then return nil end
+		local has, out = {}, {} --: is(has, Set(String)); is(out, List(Item))
+		for _, id in ipairs(changing.with_inside(board, ids_of(items))) do has[id] = true end
+		for _, one in ipairs(board.items) do if has[one.id] then out[#out + 1] = one end end
+		return { items = out, holds = board.holds, background = nil }
+	end, paste = function(source, x, y, letters)
+		local board, last = o.board(), pasted_at
+		if not board then return 0 end
+		pasted = last and last.x == x and last.y == y and pasted + 1 or 0
+		pasted_at = { x = x, y = y }
+		local edits, ids = copying.fit(source, board, o.new_id, x + pasted * BY, y + pasted * BY, letters)
+		if not edits[1] then return 0 end
+		o.edit(edits, ids[2] and ("paste %d items"):format(#ids) or "paste item")
+		choose(ids)
+		return #ids
 	end, duplicate = function()
 		local board = o.board()
 		local items = board and chosen_in(board) or {}

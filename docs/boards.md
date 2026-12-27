@@ -3,7 +3,7 @@
 The model and the view are built (stages 1 and 2), the rest is a design. The user asked for Excalidraw and tldraw files and "our own infinite and/or finite canvas". A format of our own is optional for now, so the app edits `.excalidraw` files and JSON Canvas (`.canvas`)
 in place. Collaboration isn't planned, but every change is data, so it could be sent elsewhere later.
 
-Both formats open as boards today, in windows and in the page. They can't be changed there yet, only as text (Ctrl+T).
+Both formats open as boards today, in windows and in the page, and can be changed there, or as text (Ctrl+T).
 
 ## What it comes down to
 
@@ -68,7 +68,14 @@ The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel 
   Measured with 20,000 items, all selected, in a window that shows all of them, drawn on the CPU: a movement with its frame took 118 ms and takes 100 ms, where scrolling the same board by a step takes 89 ms, so what is left is drawing 20,000 items. A frame while they are only selected took 30 ms and takes 3 ms. At the drop, recording the step took 420 ms and takes 10 ms; making its 20,000 edits before that wasn't measured by itself.
 - **Known limits:** a step with more than 2,000 edits can't be undone after a restart, though its result is kept. Each time the window's state is kept, all unsaved edits are written out again (`thing_window`), which takes about 130 ms for 20,000.
 
-Not built yet: copy and paste, Space+drag, the order, dashes and rounded corners, typing without a separate field.
+- **Copy, cut and paste** (Ctrl+C, Ctrl+X, Ctrl+V; `drawings/clipboard.lua`, `boards/copying.lua`), within a board, between boards and between a board and what is drawn over an image, in windows and in the page. Each is one step to undo.
+  - **On the clipboard** are the selected items, with what is in selected frames, as a `Board` in JSON (`application/x-everything-board`, written by `board_carried`), and their texts as plain text for other programs. The earlier plan was the board's own file format as text, read back by the computer for the page. It wasn't taken: an edit can only add what the model has, so the file format would carry nothing more into the board than the model does (a duplicate has the same limit); a page has to put something on the clipboard while the key is handled, which a round trip to the computer doesn't allow; and what is drawn over an image has no file format. So the page needs nothing from the computer to paste items.
+  - **Pasting** goes through `changing.copies`, with new ids, into the middle of the visible part. `copying.fit` first makes each item one that the target can have, by its `holds`, and leaves out the rest; how many were left out is said.
+  - **From another program:** a text becomes a text (a card on a JSON Canvas), a web address a link, an image an embedded image in Excalidraw, a file an image, a box with its name and a link, or a file node in the vault. Reading the clipboard is `loose/taking.lua` in windows, as for folders; the opener (`opening_boards`) makes the `Came` list for both.
+  - Ctrl+C and Ctrl+X mean the file while nothing is selected. Ctrl+V always means the board.
+  - Not tried: the clipboard of a real browser from a real key (the trial recorded what Ctrl+C set and sent it in a paste event), pasting into a drawing over an image in the page, items from the clipboard history, a board of 20,000 items.
+
+Not built yet: Space+drag, the order, dashes and rounded corners, typing without a separate field.
 
 **Drawing.** `drawings/tools.lua` has the tools for boards and for pictures: select, pen, rectangle, ellipse, arrow, text and eraser, with a color, a fill and a width. They make board edits. What is drawn over a picture is a board, too (`drawings/drawing.lua`), so there it can be resized, turned, duplicated and selected with several others, and arrows attach.
 

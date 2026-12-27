@@ -7,6 +7,7 @@
 --     change(around, format, edits, told): told(the content of the file with these edits, those that don't fit), or told(nil, {}, why). It isn't written yet
 --     new_id: boards.ids. palette: the colors that the tools offer
 --     small: as Way's, with the format; nil: there are no previews
+--     take: as drawings.clipboard has it
 --
 -- What isn't saved yet is kept as edits. They are applied to whatever is in the file, also if another program has changed it, and only what is in the file by then is written over.
 -- A step of more than WRITTEN_AT_ONCE edits is written down a moment later, in slices: until then, what is kept (out()) is without it, unless the window closes.
@@ -14,6 +15,7 @@
 -- The plane has no edge that anybody would reach: around what is on the board is as much space as that takes itself, and at least SPACE. What the plane fits into the window is only what is on it.
 local boards = require("boards.board")
 local board_carried = require("boards.board_carried")
+local clipboards = require("drawings.clipboard")
 local board_files = require("everything.board_files")
 local carried = require("web.carried")
 local changes = require("things.changes")
@@ -41,7 +43,7 @@ local M = {}
 --: extends(drawings.Tool, way.Tool)
 --: Pictures = { picture = Function({ String }, { Optional(paints.Image), String }), close = Function({}, {}) }
 --: Opener = { read = Function({ way.Around, String, Optional(String), Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) }), pictures = Function({ Function({}, {}) }, { Pictures }),
---:     change = Function({ way.Around, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(drawing_tools.Named), small = Optional(Function({ String, String, Number, Function({ Optional(way.Small) }, {}) }, {})) }
+--:     change = Function({ way.Around, String, List(Edit), Function({ Optional(String), List(Edit), Optional(String) }, {}) }, {}), new_id = Function({}, { String }), palette = List(drawing_tools.Named), small = Optional(Function({ String, String, Number, Function({ Optional(way.Small) }, {}) }, {})), take = Optional(clipboards.Take) }
 --: Options = { text = way.Way, opener = Opener, view_of = Function({ String }, { Optional(String) }), above = Function({ String }, { Optional(String) }) }
 -- The plane: x, y: the point of the board at its left upper corner. w, h: its size. inner: where on it everything is.
 --: Frame = { x = Number, y = Number, w = Number, h = Number, inner = planes.Area }
@@ -293,6 +295,10 @@ function M.new(o)
 				if ask then ask(label, words, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = max(120, area.w * scale), h = max(24, area.h * scale) } or nil, got) end
 			end })
 		local hands, tools = all.hands, {} --: is(tools, List(way.Tool))
+		-- The part of the board that was drawn last.
+		local seen_last = nil --: is(seen_last, Optional(painting.Box))
+		local clipboard = clipboards.new({ board = function() return board end, seen = function() return seen_last end, lift = hands.lift, remove = hands.remove, paste = all.paste, text_item = all.text_item,
+			measure = function(words, size) return painter.measure(words, size) end, copy = around.copy, copied = around.copied, say = around.say, take = o.opener.take, path_on = there.path_on })
 		for _, one in ipairs(all.tools) do tools[#tools + 1] = one end
 
 		-- content: of its text, if that is what counts; nil: the file.
@@ -323,7 +329,9 @@ function M.new(o)
 			local shown_at, seen = frame, status.seen
 			if not now or not shown_at or not seen then return end
 			local scale = w / shown_at.w
-			local is_whole = painter.draw(list, now, shown_at.x, shown_at.y, scale, { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale }, look_now(), moved)
+			local part = { x = shown_at.x + seen.x / scale, y = shown_at.y + seen.y / scale, w = seen.w / scale, h = seen.h / scale } --: is(part, painting.Box)
+			seen_last = part
+			local is_whole = painter.draw(list, now, shown_at.x, shown_at.y, scale, part, look_now(), moved)
 			local document = around.seen("board", around.thing).document
 			all.draw(list, scale, document.accent, is_dark(document) and 0xff121212 or 0xffffffff)
 			if is_whole or is_going_on then return end
@@ -482,10 +490,16 @@ function M.new(o)
 					end)
 				end
 				-- Also with nothing selected, so that their keys don't mean the file then.
-				out[#out + 1] = action("delete_items", hands.remove)
+				out[#out + 1] = action("delete_items", function() hands.remove(nil) end)
 				out[#out + 1] = action("duplicate_items", hands.duplicate)
 				out[#out + 1] = action("select_all_items", hands.choose_all)
 				local only = hands.chosen()
+				-- With nothing selected, their keys mean the file, as in any window.
+				if only[1] then
+					out[#out + 1] = action("copy_items", function() clipboard.copy() end)
+					out[#out + 1] = action("cut_items", function() clipboard.cut() end)
+				end
+				out[#out + 1] = action("paste_items", clipboard.paste)
 				local now, id = board, only[1]
 				local item = now and id and not only[2] and now.items[boards.numbers(now)[id] or 0] or nil
 				if item and item.belongs.link then out[#out + 1] = action("open_item_link", function() open_address(item) end) end

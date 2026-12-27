@@ -2,10 +2,13 @@
 --
 --   on_picture.new(options) -> a drawing.Drawing. Options: those of the tools that are its own matter, and
 --     items(), edit(edits, text): what is drawn over it now, and how that is changed: it has to be in items() afterwards. style: of letters, as boards.drawn has it. now_ms
+--     copy, copied: of everything.way's Around, for the clipboard
 --   Drawing: tools: Tools as in everything.way. over(w, h): what is seen over a plane of this size, for ui.things' Plane
---     resize, choosers, out: as drawings.tools has them. is_drawing(): whether one of the tools is in use; is_selecting(): the one for selecting. select_all(), duplicate(). boxes(): where the items are, in units of the plane
+--     resize, choosers, out: as drawings.tools has them. is_drawing(): whether one of the tools is in use; is_selecting(): the one for selecting. is_selected(): whether something is. select_all(), duplicate(). boxes(): where the items are, in units of the plane
+--     clipboard: drawings.clipboard's, for what is selected. Of what another program gives, only text becomes an item
 --   on_picture.COLORS, SOURCES: how boards.painting draws it: the colors are those of the items, whatever is behind them, and there is nothing of other files
 local boards = require("boards.board")
+local clipboards = require("drawings.clipboard")
 local display = require("draw.list")
 local drawings = require("drawings.drawing")
 local drawn = require("boards.drawn")
@@ -15,13 +18,14 @@ local layouts = require("text.layout")
 local paints = require("draw.paint")
 local painting = require("boards.painting")
 local planes = require("ui.plane")
+local selections = require("window.selections")
 local tools = require("drawings.tools")
 
 local M = {}
 
 --: local Item = boards.Item
 --: Options = { plane = planes.Plane, origin = Function({}, { Number, Number }), items = Function({}, { List(Item) }), edit = Function({ List(boards.Edit), String }, {}), drag_of = Function({ String }, { Optional(String) }), new_id = Function({}, { String }), style = Function({ Number }, { layouts.Wanted }), now_ms = Function({}, { Number }), size = Number,
---:   say = Function({ String }, {}), palette = List(tools.Named), ask = drawings.Ask, pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(json.Json) }
+--:   say = Function({ String }, {}), palette = List(tools.Named), ask = drawings.Ask, pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(json.Json), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}) }
 
 local BLACK, WHITE, ACCENT = 0xff000000, 0xffffffff, 0xff2f6fe0
 
@@ -50,10 +54,13 @@ function M.new(o)
 	local first_color = o.palette[1]
 	local all = tools.new({ plane = o.plane, origin = o.origin, board = now, edit = o.edit, changed = function() version = version + 1 end, drag_of = o.drag_of, new_id = o.new_id, only = nil, is_always = false, measure = function(text, size) return painter.measure(text, size) end, color = first_color and first_color.color or BLACK, size = o.size,
 		letters = drawings.LETTERS, is_free = false, palette = o.palette, ask = o.ask, say = o.say, open = function() end, pick_color = o.pick_color, saved = o.saved })
-	local function draw(list, w, h)
-		--: is(list, display.DisplayList); is(w, Number); is(h, Number)
+	-- The part of the board that was drawn last.
+	local seen_last = nil --: is(seen_last, Optional(painting.Box))
+	local function draw(list, w, h, seen)
+		--: is(list, display.DisplayList); is(w, Number); is(h, Number); is(seen, Optional(planes.Area))
 		local x, y = o.origin()
 		local scale = w / units
+		seen_last = seen and { x = x + seen.x / scale, y = y + seen.y / scale, w = seen.w / scale, h = seen.h / scale } or { x = x, y = y, w = units, h = h / scale }
 		local shown, moved = all.shown()
 		if not shown then return end
 		local area = { x = x, y = y, w = units, h = h / scale } --: is(area, painting.Box)
@@ -65,15 +72,20 @@ function M.new(o)
 		end
 		all.draw(list, scale, ACCENT, WHITE)
 	end
-	--: is_function(draw, { display.DisplayList, Number, Number }, {})
-	local function draws(list, w, h) draw(list, w, h) end
+	--: is_function(draw, { display.DisplayList, Number, Number, Optional(planes.Area) }, {})
+	local function draws(list, w, h, _, status)
+		local seen = status.seen
+		draw(list, w, h, seen and { x = seen.x, y = seen.y, w = seen.w, h = seen.h } or nil)
+	end
 	--: is(draws, elements.Draw)
-	return { tools = all.tools, resize = all.resize, choosers = all.choosers, out = all.out, over = function(w)
+	local clipboard = clipboards.new({ board = now, seen = function() return seen_last end, lift = all.hands.lift, remove = all.hands.remove, paste = all.paste, text_item = all.text_item, measure = function(text, size) return painter.measure(text, size) end,
+		copy = o.copy, copied = o.copied, say = o.say, take = nil, path_on = nil })
+	return { clipboard = clipboard, tools = all.tools, resize = all.resize, choosers = all.choosers, out = all.out, over = function(w)
 		units = w
 		all.in_use()
 		now()
 		return { draw = draws, version = version }
-	end, is_drawing = function() return all.in_use() ~= nil end, is_selecting = function() return all.in_use() == "draw_select" end, select_all = all.hands.choose_all, duplicate = all.hands.duplicate, boxes = function()
+	end, is_drawing = function() return all.in_use() ~= nil end, is_selecting = function() return all.in_use() == "draw_select" end, is_selected = function() return all.hands.chosen()[1] ~= nil end, select_all = all.hands.choose_all, duplicate = all.hands.duplicate, boxes = function()
 		local x, y = o.origin()
 		local out = {} --: is(out, List(planes.Area))
 		for _, one in ipairs(now().items) do

@@ -4,11 +4,13 @@
 --     file(path) -> boards.painting's There, the same one until something about it is new. Looks for the file when it's asked for the first time
 --     look() -> whether something about one of them is new. Asks for the previews of those that were found. While something is drawn or described, so that whoever does it is told of new ones
 --     open(path): opens the file in a window of its own. close()
+--     path_on(path, told): told(the path of JSON Canvas for the file with this path on the disk, or nil if it isn't in the vault or nobody knows where the board is)
 local links = require("everything.links")
 local painting = require("boards.painting")
 local percent = require("web.percent")
 local reaching = require("everything.reach")
 local results = require("results")
+local texts = require("unicode.texts")
 local thing = require("everything.thing")
 local way = require("everything.way")
 
@@ -19,7 +21,7 @@ M.VAULT = ".obsidian"
 local HIGHEST = 32
 
 --: One = { there = painting.There, thing = Optional(thing.Thing) }
---: BoardFiles = { file = Function({ String }, { painting.There }), look = Function({}, { Boolean }), open = Function({ String }, {}), close = Function({}, {}) }
+--: BoardFiles = { file = Function({ String }, { painting.There }), look = Function({}, { Boolean }), open = Function({ String }, {}), close = Function({}, {}), path_on = Function({ String, Function({ Optional(String) }, {}) }, {}) }
 
 -- The names on the way to it. None can lead out of the vault.
 local function names_of(path)
@@ -135,6 +137,15 @@ function M.new(around, above, told)
 			for i, one in ipairs(names) do to = to .. (i > 1 and "/" or "") .. percent.key(one):gsub("%?", "%%3F") end
 			-- Otherwise a name with a colon would be read as a scheme.
 			follow(links.is_followed(to) and to or "./" .. to)
+		end)
+	end, path_on = function(path, told)
+		local files = around.files
+		if not files or not above(around.at()) then return told(nil) end
+		with_root(function()
+			local vault = files.path:match("^(.*)/[^/]*$") or ""
+			for _ = 1, up do vault = vault:match("^(.*)/[^/]*$") or "" end
+			local inside = texts.after(path, vault .. "/")
+			told(inside ~= "" and inside or nil)
 		end)
 	end, close = function() is_closed, waiting = true, {} end }
 end

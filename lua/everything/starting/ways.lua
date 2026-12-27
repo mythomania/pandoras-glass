@@ -129,7 +129,7 @@ return function(o)
 		tools = { now_ms = sys.now_ms, wake = sys.wake, collect_for = sys.collect_for },
 		random = sys.random, palette = shipped.palette,
 		readers = opening_boards.readers({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, random = sys.random }),
-		font = letters,
+		font = letters, kind = function(path) return sys.files.kind(path) end, read_file = function(path) return sys.files.read_file(path) end,
 		read_picture = function(bytes, side, done) sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, done) end,
 		picture_of = o.picture_of,
 	}) }))

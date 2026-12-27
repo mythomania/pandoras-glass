@@ -372,7 +372,7 @@ return function(o)
 				end, drag_of = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, size = drawings.size_for(whole.width, whole.height), say = around.say, ask = function(label, text, area, got)
 					local scale = plane:shows()
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
-				end, pick_color = around.pick_color, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
+				end, pick_color = around.pick_color, copy = around.copy, copied = around.copied, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing() return drawing ~= nil and drawing.is_drawing() end
 				--: is_function(is_drawing, {}, { Boolean })
@@ -552,6 +552,21 @@ return function(o)
 								end }
 								list[#list + 1] = { id = "select_all_items", needs = {}, run = function(_, context)
 									now.select_all()
+									context.finish()
+								end }
+								-- With nothing selected, their keys mean the picture.
+								if now.is_selected() then
+									list[#list + 1] = { id = "copy_items", needs = {}, run = function(_, context)
+										now.clipboard.copy()
+										context.finish()
+									end }
+									list[#list + 1] = { id = "cut_items", needs = {}, run = function(_, context)
+										now.clipboard.cut()
+										context.finish()
+									end }
+								end
+								list[#list + 1] = { id = "paste_items", needs = {}, run = function(_, context)
+									now.clipboard.paste()
 									context.finish()
 								end }
 							end

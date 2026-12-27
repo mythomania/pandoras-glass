@@ -114,6 +114,10 @@
 --: Blobs = { new = Function({ List(ArrayBufferView), Optional(BlobOptions) }, { Blob }) }
 --: TextEncoder = { encode = Function({ String }, { TypedArray }) }
 --: TextEncoders = { new = Function({}, { TextEncoder }) }
+-- result: after readAsDataURL and "load", the data: URL.
+--: FileReaderEvents = { load = Listen(Event), error = Listen(Event) }
+--: FileReader = { result = Optional(String), readAsDataURL = Function({ Blob }, {}), listen = FileReaderEvents }
+--: FileReaders = { new = Function({}, { FileReader }) }
 --: Urls = { createObjectURL = Function({ Blob }, { String }), revokeObjectURL = Function({ String }, {}) }
 -- What is decoded, for a canvas or a texture. close: its memory is free at once.
 --: ImageBitmap = { width = Number, height = Number, close = Function({}, {}) }
@@ -240,7 +244,7 @@
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
 --:   Element = Elements, IntersectionObserver = IntersectionObservers, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
---:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
+--:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), encodeURIComponent = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }), FileReader = FileReaders,
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 
 return {}
