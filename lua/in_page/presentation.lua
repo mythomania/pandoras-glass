@@ -21,6 +21,7 @@ local parts = require("in_page.parts")
 local pictures_of = require("in_page.pictures")
 local presentations = require("everything.presentation")
 local selections = require("window.selections")
+local side_previews = require("in_page.side_preview")
 local sheets = require("in_page.sheets")
 local showing = require("in_page.showing")
 local styles = require("in_page.presentation_styles")
@@ -127,11 +128,13 @@ function M.new(browser, bridge, shared)
 	local next_named = nil --: is(next_named, Optional(parts.Named))
 	local count = 0
 
-	local function open(options)
-		--: is(options, presentations.Options)
-		local named = next_named or { id = "", above = function() return {} end, takes_files = false } --: is(named, parts.Named)
-		next_named, count = nil, count + 1
-		local id, view, passing, prefix = named.id, options.view, options.passing, "w" .. count .. ":"
+	local function open_as(named, options)
+		--: is(named, parts.Named); is(options, presentations.Options)
+		count = count + 1
+		-- id: of the window on the desk; what is docked in one goes with it.
+		local docked = named.docked
+		local id = docked and docked.owner or named.id
+		local view, passing, prefix = options.view, options.passing, "w" .. count .. ":"
 		local gone = browser.AbortController.new()
 		local signal = gone.signal
 		local root, title = document.createElement("article"), options.title
@@ -211,7 +214,7 @@ function M.new(browser, bridge, shared)
 			local function rule(name) return sheet[name] end
 			--: is_function(rule, { String }, { Optional(looks.Rule) })
 			chooser_noted:read("open")
-			local made = bar.of({ title = title, above = named.above(), controls = options.controls(), seen = seen, rule = rule, opened = chooser, open_chooser = open_chooser, close = close_it, menu = function() return items end })
+			local made = bar.of({ title = title, above = named.above(), controls = options.controls(), seen = seen, rule = rule, opened = chooser, open_chooser = open_chooser, close = not docked and close_it or nil, menu = function() return items end })
 			local main, side = own.main, own.side
 			local dialogs, top = {}, { made.group } --: is(dialogs, List(things.Dialog)); is(top, List(things.Thing))
 			for _, one in ipairs(own.dialogs or {}) do dialogs[#dialogs + 1] = one end
@@ -272,9 +275,15 @@ function M.new(browser, bridge, shared)
 			if type(x) == "number" and type(y) == "number" then known = { x = x, y = y, is_filling = remembered.fields.is_filling == true } end
 		else end
 		local first = options.first or { w = FIRST_W, h = FIRST_H }
-		local entry = desk.add(id, root, first.w, first.h, known)
+		local function entry_of()
+			if not docked then return desk.add(id, root, first.w, first.h, known) end
+			docked.inside.replaceChildren(root)
+			return { root = root, keep = function() end, moved = function() end, y = 0, is_shown = true }
+		end
+		--: is_function(entry_of, {}, { desks.Entry })
+		local entry = entry_of()
 		entry.moved = function()
-			local one = desk.stands(id)
+			local one = not docked and desk.stands(id) or nil
 			if one then options.remember("place", { is = "object", fields = { x = one.x, y = one.y, is_filling = one.is_filling } }) end
 		end
 		-- Outside of the panel of a chooser is its backdrop, which belongs to it.
@@ -335,14 +344,15 @@ function M.new(browser, bridge, shared)
 			shown.keep()
 			gone.abort()
 			browser.clearTimeout(timer)
-			local was_active = desk.remove(id)
+			local was_active = false
+			if docked then root.remove() else was_active = desk.remove(id) end
 			options.closed(is_lost)
 			desk.place()
 			if not was_active then return end
 			desk.focus()
 			shared.activated(desk.active())
 		end
-		root.focus({ preventScroll = true })
+		if not docked then root.focus({ preventScroll = true }) end
 		options.came_forward()
 		browser.queueMicrotask(function() if not signal.aborted and desk.active() == id then shared.activated(id) end end)
 
@@ -514,10 +524,11 @@ function M.new(browser, bridge, shared)
 				end)
 			end }
 		end
-		return { close = close_it, forget = function() end, go_to = function() desk.activate(id) end, come_forward = function() desk.activate(id) end, set_title = function(now)
+		return { close = docked and docked.close or close_it, forget = function() end, go_to = function() desk.activate(id) end, come_forward = function() desk.activate(id) end, set_title = function(now)
 			title = now
 			root.setAttribute("aria-label", title)
 		end, size = function()
+			if docked then return root.clientWidth, root.clientHeight end
 			local one = desk.stands(id)
 			return one and one.w or 0, one and one.h or 0
 		end,
@@ -558,9 +569,17 @@ function M.new(browser, bridge, shared)
 			-- The browser says itself when something is dragged.
 			drag = function() return false end, tools = tools }, nil
 	end
+	--: is_function(open_as, { parts.Named, presentations.Options }, { Optional(Window), Optional(String) })
+	local function open(options)
+		--: is(options, presentations.Options)
+		local named = next_named or { docked = nil, id = "", above = function() return {} end, takes_files = false } --: is(named, parts.Named)
+		next_named = nil
+		return open_as(named, options)
+	end
 	--: is_function(open, { presentations.Options }, { Optional(Window), Optional(String) })
+	local preview_beside = side_previews({ browser = browser, desk = desk, owner = function() return next_named and next_named.id or "" end, open = open_as })
 
-	return { colors = color_dialog.new(browser), own = { preview_beside = nil, REMEMBERED = { "place" }, open = open, open_palette = function(options) return palettes.open(browser, bridge, put_backdrop, shared.bindings, shared.log, options) end },
+	return { colors = color_dialog.new(browser), own = { preview_beside = preview_beside, REMEMBERED = { "place" }, open = open, open_palette = function(options) return palettes.open(browser, bridge, put_backdrop, shared.bindings, shared.log, options) end },
 		activate = desk.activate, active = desk.active, is_single = desk.is_single, name = function(named) next_named = named end }
 end
 --: is_function(M.new, { browsers.Window, parts.Bridge, parts.Shared }, { parts.Shown })

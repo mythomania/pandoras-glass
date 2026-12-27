@@ -33,7 +33,9 @@ local ways = require("everything.way")
 --: local Own = thing_windows.Own
 --: local Thing = thing.Thing
 --: Above = { name = String, to = String }
---: Named = { id = String, above = Function({}, { List(Above) }), takes_files = Boolean }
+-- For what is shown in a part of the window `owner`: `inside` has its place there. close(): closes that window.
+--: Docked = { owner = String, inside = browsers.Element, close = Function({}, {}) }
+--: Named = { docked = Optional(Docked), id = String, above = Function({}, { List(Above) }), takes_files = Boolean }
 --: Shared = { activated = Function({ Optional(String) }, {}), log = Function({ String }, {}), bindings = bindings.Bound }
 --: Shown = { colors = color_dialog.Dialogs, own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}) }
 -- One of the two ranges can be empty. Lines are counted from 0, and `to` isn't included.
