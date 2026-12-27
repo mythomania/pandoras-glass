@@ -7,7 +7,7 @@
 --   Opened: cameras: those of the file that one can stand at, with the matrix and the field of view. lacks: what isn't shown of it
 --     show(done): done(shown), or done(nil, why); once. close()
 --     surface(is, wants) -> a document (ui.shown) that shows the last frame. is(): what it is and does. wants(w, h): called when it gets this size, in device pixels
---   Shown: load: nil, or it's only a picture of the model, as loading it is much for this device, and load() loads it anyway. least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not). changed(hear): hear() when the same call would give another frame
+--   Shown: load: nil, or it's only a picture of the model, as loading it is much for this device, and load() loads it anyway; the Way says so and has the button. least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not). changed(hear): hear() when the same call would give another frame
 --
 -- A frame is asked for when the view or the size changes, never while one is on its way, so the window doesn't wait
 -- for the drawer: until the new frame is there, the last one is shown at the new size.
@@ -21,6 +21,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local shown = require("ui.shown")
 local texts = require("unicode.texts")
+local things = require("ui.things")
 local timing = require("ui.timer")
 local values = require("web.values")
 local way = require("everything.way")
@@ -46,6 +47,8 @@ local TURN, STEP = pi, pi / 12
 local SLOW_MS = 40
 -- After this time without a move (ms), the view is drawn at full size again.
 local RESTS_MS = 150
+-- Said above a picture that stands for the model (Shown.load), with the button that loads it.
+local STILL = "This model is large for this device, so this is a picture of it."
 
 local function is_model(name)
 	--: is(name, String)
@@ -331,7 +334,15 @@ function M.new(o)
 				local light, is_other = how.light, (how.smooth or 2) ~= smoothed
 				for i = 1, 6 do is_other = is_other or light[i] ~= lit[i] end
 				if is_other and #lit > 0 then request() end
-				return { title = name, look = around.seen("model", around.thing).picture(behind()), top = {}, main = { kind = "document", key = "model", document = "model", label = name } }
+				noted:read("says")
+				local sheet, top = around.seen("model", around.thing).picture(behind()), {} --: is(top, List(things.Thing))
+				local now = showing
+				local load = now and now.load
+				if load then
+					top[#top + 1] = { kind = "text", key = "still", look = sheet.trouble, text = STILL }
+					top[#top + 1] = { kind = "group", key = "still ways", look = sheet.both, children = { { kind = "button", key = "model_load_anyway", look = sheet.choice, text = around.label("model_load_anyway"), press = load } } }
+				end
+				return { title = name, look = sheet, top = top, main = { kind = "document", key = "model", document = "model", label = name } }
 			end, documents = function() return document end, size = function(w, h)
 				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)
 			end, zoom = function(by)
