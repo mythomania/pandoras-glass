@@ -111,6 +111,34 @@ Taken by the app's agent, not settled by the user.
 - **A background without a mode.** Taken: `cover`, as desktops do.
 - **A picture behind windows of other kinds,** such as folders and texts. Taken: only behind transparent pictures so far, as with the checkerboard.
 
+## Screenshots, the dialog for a place, and the portal
+Taken by the app's agent, not settled by the user. The design and its reasons are in docs/capture.md, section 5, with the same numbers.
+
+1. **Where a screenshot lives until it's saved.** Taken: as a draft in the app's state, not among the person's files. Built as a PNG file in the state folder (`drafts/`), so that opening, restoring and unsaved changes work as for any file.
+2. **Closing an unsaved screenshot.** Taken: closing keeps the draft, and the search lists closed ones ("draft" narrows to them). Like unsaved changes, a draft isn't forgotten after a time: it stays until somebody saves it or deletes it in its window. Open: whether drafts that nobody opened for long should go by themselves.
+3. **Whether the window closes after Copy or Save.** Taken: yes for one that the key from anywhere started, no otherwise, as one setting. Not built: no window closes after Copy. After Save, the draft's window is replaced by the saved file's.
+4. **An ordinary window, or the frozen screens with the editor on top.** Taken: the ordinary window first; the covering form later.
+5. **What is captured.** Taken: all screens, without the pointer. Screens with different scales are joined at the densest one's, the others enlarged, and the window says so.
+6. **Whether the app may write `portals.conf`.** Not taken: asked of the user.
+7. **Which portal interfaces, in what order.** Not taken: asked of the user.
+8. **Whether a program's request may start the app.** Not taken: asked of the user.
+9. **The app's own dialog or the system's.** Taken: its own, which is what is built. The system's as a choice isn't built.
+10. **The command line.** Taken: `bin/everything do <action id> [arguments as a JSON object]`, for actions that need no window. A file called `do` is opened with `everything -- do`.
+11. **The key.** Taken: Print is proposed, and nothing is bound by the app: `desktop.global_shortcuts` is empty until the person names an action in it, and then the desktop is asked. The app never writes a compositor's configuration; where a desktop has no such shortcuts, the person binds a key to `everything do capture_screen`. Open: an action that turns this on, as there is for search.
+12. **The wheel in Edit.** Taken: four actions (next and previous tool, thicker and thinner), the plain wheel changes the size while a drawing tool is active, Ctrl+wheel stays zoom. Not built.
+13. **A font for the text tool.** Taken: the app's font chooser, after everything else. Not built.
+- **A name that is taken.** Taken: "Save as…" replaces nothing; the new file gets a number, as everywhere in the app. Open: whether to ask about replacing, as other programs do.
+- **A name without a known ending.** Taken: a picture is saved as PNG and `.png` is added.
+## The shelf
+
+[shelf.md](shelf.md) has the reasons.
+
+- **The shelf inside the clipboard history,** as its pinned part. Taken: yes, one store.
+- **Opening it during a drag.** Taken: only a key, Ctrl+Alt+S. An edge of the screen could be added.
+- **A file dragged in from another program is moved when it's dragged out into a folder of ours.** Taken: yes, if that program allowed moving.
+- **Things stay on the shelf after they were copied somewhere.** Taken: yes; only moving takes them off.
+- **Ctrl copies and Shift moves.** Taken: yes, in every drag.
+
 ## Loading from the web and PDF
 - **Pictures from the web in a document:** the user wants to allow them, by conditions: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "a global whitelist + per file, folder etc although folder maybe cant be 100% reliable", and the conditions "eventually the same language as everything else". Taken: nothing is loaded until allowed (web_access.md). Lists of trackers aren't read yet.
 - **PDFium,** which reads PDF files: the user said "acceptable cost for now perhaps". Taken by the coordinating agent: it isn't in the repository, but downloaded after asking when a PDF is first opened, with its checksum in the repository.

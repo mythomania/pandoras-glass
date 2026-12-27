@@ -1,0 +1,111 @@
+-- Sharing with other devices, off until the person turns it on: the web page, and what each device sees of what is shared.
+--
+--   sharing({ sys, log, state, source, home, saving, settings, look, reach, types, disk, trash, models, ways, coloring, schemas, sources, notebook_folders, index_of }) -> sharing: everything.sharing. prepare(told): builds the page, told(why): why it can't be built, or nil.
+--     serve(now, bases, devices, keep) -> everything.web_page's Page, or nil and why
+--     models, ways, schemas, sources: of the modules here with these names. source: the folder of the program. disk: linux.system's disk_folders(). index_of(path): its index, or nil
+return function(o)
+	local sys, log, state, source, home, saving, settings, look = o.sys, o.log, o.state, o.source, o.home, o.saving, o.settings, o.look
+	local reach, types, disk, trash, coloring, notebook_folders = o.reach, o.types, o.disk, o.trash, o.coloring, o.notebook_folders
+	local model_opening, model_limit, loading = o.models.opening, o.models.limit, o.schemas.loading
+	local metadata, cropping, pixels_of = o.ways.metadata, o.ways.cropping, o.ways.pixels_of
+	local listed_schemas, read_kept_schema, reading_sources, note_sources = o.schemas.list, o.schemas.kept, o.sources.readings, o.sources.notes
+	local sharings, looking, hash = require("everything.sharing"), require("everything.looking"), require("web.hash")
+	local tiles
+	-- What each device has done, for as long as the program runs.
+	local histories, made_pictures, open_models = {}, {}, {}
+	local model_writer = nil
+	local function begin_shared(now, gives, device, is_private)
+		local shared_folder = require("everything.shared_folder")
+		histories[device] = histories[device] or shared_folder.history()
+		local change = nil
+		if sharings.may_change(now, gives, is_private) then
+			change = { only_saves = false, trash = trash, at = disk.at, copy = disk.copy, keep = now.keeps_versions and function(path, content, told)
+				trash.add(path, content, function(new_path, why) told(not new_path and why or nil) end)
+			end or nil }
+		end
+		local editing = require("everything.editing_pictures")
+		made_pictures[device] = made_pictures[device] or editing.made()
+		local function notebooks_in(outer, label, is_single)
+			return function() return require("everything.shared_notebooks").of(notebook_folders(), outer, label, is_single) end
+		end
+		local function edits_of(shared)
+			local originals = shared.originals
+			return originals and editing.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, open = sys.open_picture, cropping = cropping, pixels = pixels_of, made = made_pictures[device], originals = originals,
+				without = require("picture.metadata.removing")({ reading = metadata, open = sys.open_picture, png = require("draw.png_file")(sys.memory), cropping = cropping }) })
+		end
+		local function models_of(shared, is_alone)
+			if not model_opening then return nil end
+			local drawing_models, tools = require("everything.drawing_models"), { now_ms = sys.now_ms, wake = sys.wake }
+			open_models[device] = open_models[device] or drawing_models.kept()
+			model_writer = model_writer or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
+			return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device], most_bytes = function() return model_limit("max_geometry_mebibytes", 256) * 2 ^ 20 end,
+				page_limits = function() return { geometry_bytes = model_limit("max_web_page_geometry_mebibytes", 64) * 2 ^ 20, texture_bytes = model_limit("max_web_page_texture_memory_mebibytes", 64) * 2 ^ 20 } end,
+				set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
+		end
+		local function documents_of(shared)
+			return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake }, path_of = shared.path_of, can_change = change ~= nil,
+				web = loading and { may = loading.drawn.may, get = loading.get, allow = function(path, done) loading.access.allow(path, "file", "", done) end } or nil })
+		end
+		local function limited(folder, path, only_saves)
+			if change then change.only_saves = only_saves end
+			return shared_folder.new({ folder = folder, path = path, history = histories[device], tools = { now_ms = sys.now_ms, wake = sys.wake }, change = change })
+		end
+		local path = sharings.path_of(gives)
+		local kind = path and sys.files.kind(path)
+		local place, name = (path or ""):match("^(.*)/([^/]+)$")
+		if kind == "dir" then
+			local own = limited(disk.at(path), path, false)
+			return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), documents = documents_of(own) }
+		end
+		if kind == "file" and name then
+			place = place == "" and "/" or place
+			local own = limited(require("folders.single")(disk.at(place), name), place, true)
+			return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
+		end
+		return nil, (name or "What was shared") .. " isn't there anymore."
+	end
+	-- By where the sources are, as several versions can be installed.
+	local script_path = (sys.own_directory("cache") or state) .. "/page-" .. hash.hex(hash.sha256(sys.files.realpath(source) or source)):sub(1, 16) .. ".js"
+	local function prepare(told)
+		local stream, trouble = sys.build_page(script_path)
+		if not stream then return told("The web page can't be built: " .. tostring(trouble)) end
+		stream:watch(function()
+			local text, why = stream:read(65536)
+			if text == "" then return end
+			stream:close()
+			-- After an error, an older page is still there, which might not fit.
+			told(text ~= "done" and "The web page can't be built: " .. tostring(text or why) or nil)
+		end)
+	end
+	-- Search in a shared folder doesn't read metadata, because its results would tell others what is in it, such as prompts.
+	local function serve(now, bases, devices, keep)
+		local script = sys.files.read_file(script_path)
+		if not script then return nil, "The web page couldn't be built." end
+		local tools = { now_ms = sys.now_ms, wake = sys.wake }
+		tiles = tiles or require("picture.making_tiles").new({ tools = tools, open_picture = sys.open_picture, written = require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) }) })
+		return require("everything.web_page").serve({ web = sys.web, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
+			local others, places = reading_sources(), require("everything.shared_notebooks").new(tools, reach, one, shared)
+			local look = looking.new({ tools = tools, reach = reach, types = types, roots = places.roots, read_properties = nil, index = function(path) return o.index_of(path) end })
+			for _, source in ipairs(note_sources({ folders = places.folders, look = look, has_texts = function()
+				for _, notebook in ipairs(shared()) do if notebook.path and o.index_of(notebook.path) then return true end end
+				return false
+			end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
+			return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
+		end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
+			helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
+			look = settings.fields, background = function(path)
+				if path:sub(1, 2) == "~/" then path = home .. path:sub(2) end
+				local place, name = path:match("^(.*)/([^/]+)$")
+				place = place == "" and "/" or place or "/"
+				local shared_folder = require("everything.shared_folder")
+				return shared_folder.new({ folder = require("folders.single")(disk.at(place), name or ""), path = place, history = shared_folder.history(), tools = tools, change = nil }).folder
+			end })
+	end
+	local devices_path = state .. "/devices.json"
+	local sharing = sharings.new({ settings = settings, read_devices = function() return saving.read(devices_path) end, write_devices = function(text)
+		saving.replace(devices_path, text, function(ok, trouble)
+			if not ok then log("Can't save which devices are connected: " .. trouble) end
+		end)
+	end, prepare = prepare, serve = serve, addresses = sys.addresses, log = log })
+	return { sharing = sharing, prepare = prepare, serve = serve }
+end

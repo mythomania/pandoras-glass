@@ -124,7 +124,7 @@ For a calculation, a conversion, an address, a command line, and for offers such
 
 ### The list
 
-One record per source, in a list in `everything/start.lua`, the only file that selects implementations [C]. Defaults that the user can change are data in `everything/shipped.lua`, like labels and shortcuts.
+One record per source, in a list that `everything/start.lua` and `everything/starting/search_sources.lua` make [C]. Defaults that the user can change are data in `everything/shipped.lua`, like labels and shortcuts.
 
 | Field | Meaning | Reference [R] | Others [S] |
 |---|---|---|---|

@@ -123,14 +123,15 @@ end
 
 -- options.text is only used if there's no stored text. The callbacks of the last caller are used, so that a field
 -- can be continued in another UI.
-function Kept:field(name, options)
+function Kept:field(name, options, beside)
+	--: is(beside, Optional(fields.Field))
 	--: is(name, String)
 	--: is(options, fields.Options)
 	local store = self.store
 	name = self.inside .. name
 	local field = store.fields[name]
 	if not field then
-		field = fields.new(options, store.saved.fields[name])
+		field = fields.new(options, not beside and store.saved.fields[name] or nil, beside)
 		if not options.password then
 			local own = field
 			own.on.heard = function(how, edit)

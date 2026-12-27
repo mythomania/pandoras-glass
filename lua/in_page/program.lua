@@ -209,7 +209,7 @@ return function(browser, parts)
 	-- These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {} })
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
-	local without = { quit = true, edit_look = true, behind_picture = true } --: is(without, Set(String))
+	local without = { quit = true, edit_look = true, behind_picture = true, click_through = true, not_click_through = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
 	for _, id in ipairs(first.can_arrange and {} or { "take", "put", "upload", "save_copy", "save_without_metadata" }) do without[id] = true end
 	local people = {} --: is(people, Map(String, shipped.Person))
@@ -468,11 +468,13 @@ return function(browser, parts)
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
-	local program = { reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
-		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
-		restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
+	local program = { is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
+		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
+		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
+		-- A page's fields can't show the text of another one yet.
+		open_again = nil,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,
 		-- What a page doesn't have yet: where a file is from on the web, search in files, picking a color, the next file in the same window.
@@ -481,6 +483,8 @@ return function(browser, parts)
 		list = nil,
 		-- Copying out of an archive is only built for the computer that has the files (docs/archives.md).
 		unpack = nil,
+		-- A place for something new is asked in folder windows of the desktop (actions.places).
+		places = nil,
 		look = { seen = seen, is_dark = look.is_dark, by = here.by, again_from = function() return nil end, clearer = here.clearer, set_editor = here.set_editor, has_own = here.has_own, said = here.said, change = here.change, change_all = here.change_all, for_type = here.for_type, for_all = here.for_all, usual = here.usual, for_folders = here.for_folders },
 		follow_link = function(from, address, say)
 			if links.is_web(address) then
@@ -523,7 +527,7 @@ return function(browser, parts)
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
 		end, asked = nil, download = downloads.add, take = take, drops = drops, offer = function(things, verb)
-			if verb == "carry" then drops.carry(things, "move") end
+			if verb == "carry" then drops.carry(things, "move", true) end
 			return offering.offer(things, verb, parts.dragged(types, things))
 		end, takes = function(given)
 			if not first.can_arrange then return nil end
