@@ -518,14 +518,14 @@ local function read(parts)
 					local inner = child(one, "sdtContent")
 					if inner then one_by_one(inner) end
 				elseif one.name == "ins" or one.name == "customXml" then one_by_one(one)
-				elseif one.name == "altChunk" then out[#out + 1] = { is = "unknown", what = "a document of another kind in it" } end
+				elseif one.name == "altChunk" then out[#out + 1] = { is = "unknown", what = "an embedded document" } end
 			end
 		end
 		--: is_function(one_by_one, { Element }, {})
 		one_by_one(element)
 	end
 	local body = child(part(BODY), "body")
-	if not body then return nil, "there is no body" end
+	if not body then return nil, "it has no document body" end
 	reading.begin_at = { part = BODY, from_source = body.inner_from, to_source = body.inner_from, before = "" }
 	local go = blocks_in
 	if go then go(BODY, body, reading.blocks) end
@@ -910,7 +910,7 @@ function M.reader(tools)
 						return { reading = own, why = trouble }
 					end)
 					local got = ok and ok.reading
-					if not got then return told(results.failed("this isn't a document of Word that can be read: " .. (ok and ok.why or reading or ""))) end
+					if not got then return told(results.failed("it isn't a readable Word document: " .. (ok and ok.why or reading or ""))) end
 					local function packing(of)
 						--: is(of, archives.Archive)
 						return function(new_parts, changed, heard)
@@ -940,7 +940,7 @@ function M.reader(tools)
 					local path = paths[number]
 					local usual = EMPTY[number] or "<none></none>"
 					if not path or not archive.files[path] then
-						if number == BODY then return told(results.failed("there is no text in it")) end
+						if number == BODY then return told(results.failed("it has no document body")) end
 						parts[number] = usual
 						return read_next(number + 1)
 					end
@@ -974,13 +974,13 @@ function M.reader(tools)
 				end))
 			end
 			steps.now(archive.read("_rels/.rels", function(text)
-				if text.is ~= "done" then return told(results.failed("this isn't a document of Word")) end
+				if text.is ~= "done" then return told(results.failed("it isn't a Word document")) end
 				local tree = tags.read(text.value, false, false)
 				local top = tree and children(tree, nil)[1]
 				for _, one in ipairs(top and children(top, nil) or {}) do
 					if (tags.attribute(one, "Type") or ""):find("/officeDocument$") then return whole(((tags.attribute(one, "Target") or ""):gsub("^/", ""))) end
 				end
-				told(results.failed("this isn't a document of Word"))
+				told(results.failed("it isn't a Word document"))
 			end))
 		end))
 		return steps.running

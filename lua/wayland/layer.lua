@@ -34,8 +34,8 @@ function M.problem(global, where)
 	--: is(global, Optional(wire.Global))
 	--: is(where, places.Where)
 	if where.is == "ordinary" then return nil end
-	if not global then return "this desktop has no way to pin something to the screen" end
-	if where.keyboard == "when clicked" and global.version < ON_DEMAND then return "this desktop gives something that is pinned the keyboard never or all the time, and not when it's clicked" end
+	if not global then return "this desktop doesn't support the layer-shell protocol" end
+	if where.keyboard == "when clicked" and global.version < ON_DEMAND then return "this desktop's layer-shell is too old for keyboard focus on click" end
 	return places.problem(where)
 end
 --: is_function(M.problem, { Optional(wire.Global), places.Where }, { Optional(String) })

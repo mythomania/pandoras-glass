@@ -91,7 +91,7 @@ local function take_all(o, with_pointer, told)
 		local frame = conn:new_id()
 		local function copy()
 			local offer = output.offer
-			if not offer then return finish(nil, "the desktop offers no format for pictures of the screen that can be read") end
+			if not offer then return finish(nil, "the desktop offers no supported screenshot format") end
 			local room, why = o.shared_memory(offer.stride * offer.h)
 			if not room then return finish(nil, why) end
 			output.room = room
@@ -112,10 +112,10 @@ local function take_all(o, with_pointer, told)
 			elseif event == 2 then -- ready
 				local offer, room = output.offer, output.room
 				local channels, px = offer and FORMATS[offer.format], room and room:map()
-				if not offer or not channels or not px then return finish(nil, "the picture of the screen can't be read") end
+				if not offer or not channels or not px then return finish(nil, "the screenshot can't be read") end
 				output.picture = upright(o.memory, px, offer, channels, output.turn, output.is_upside_down)
 				look_if_done()
-			elseif event == 3 then finish(nil, "the desktop refused a picture of the screen") end -- failed
+			elseif event == 3 then finish(nil, "the desktop refused the screenshot") end -- failed
 		end)
 		conn:send(manager, 0, u32(frame) .. u32(with_pointer and 1 or 0) .. u32(output.id)) -- capture_output; overlay_cursor
 	end
@@ -124,7 +124,7 @@ local function take_all(o, with_pointer, told)
 	-- After the registry's first answer.
 	conn:after_all(function()
 		local manager, shm = conn:global(MANAGER), conn:global(SHM)
-		if not manager or not shm then return finish(nil, "this desktop has no pictures of the screen for programs") end
+		if not manager or not shm then return finish(nil, "this desktop doesn't support screenshots by apps") end
 		for _, global in ipairs(conn.globals) do if global.interface == OUTPUT then
 			if global.version < NAMED then return finish(nil, "this desktop doesn't name its screens") end
 			local output = { id = 0, name = "", turn = 0, offer = nil, is_upside_down = false, room = nil, picture = nil, x = 0, y = 0, scale = 1, logical = nil } --: is(output, Output)
@@ -139,7 +139,7 @@ local function take_all(o, with_pointer, told)
 			end)
 			outputs[#outputs + 1] = output
 		end end
-		if #outputs == 0 then return finish(nil, "there is no screen") end
+		if #outputs == 0 then return finish(nil, "no screen found") end
 		local places = conn:global(PLACES)
 		if places then
 			local places_id = conn:bind(places, 1)
@@ -205,7 +205,7 @@ function M.capturing(connect, shared_memory, memory)
 		--: is(wanted, capturing.Wanted); is(told, Function({ Optional(capturing.Taken), Optional(String) }, {}))
 		local nothing = { stop = function() end } --: is(nothing, results.Running)
 		if wanted.from ~= "screens" then
-			told(nil, "only all screens can be taken here")
+			told(nil, "only all screens together can be captured here")
 			return nothing
 		end
 		local conn, why = connect()

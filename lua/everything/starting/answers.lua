@@ -1,9 +1,12 @@
 -- What a start with `do` waits for (docs/asking.md): the result of its action, by the ticket that it handed over with the action. The connection is only for
 -- waiting, so each side learns when the other is gone; what is asked for travels as a file, as paths to open do (everything.asked).
 --
---   answers({ serve, path, wake, now_ms, log }) -> Answers. serve: linux.answering's; path: of the socket file
+--   answers({ serve, path, wake, now_ms, log, read_input, who_of }) -> Answers. serve: linux.answering's; path: of the socket file
+--     read_input(ticket): what the start with this ticket had on its standard input and handed over, or nil. who_of(process): which program a process is (Who), or nil if nobody knows
 --   expect(ticket) -> Expected: an action was asked for with this ticket. finish(status, text): its result, once; status: asked.EXIT, text: what the caller prints
 --     gone(heard): heard() once nobody waits for it any more: the caller ended, or never came
+--     input(): what read_input gave. who(): which program waits, known once it has connected; known(heard): heard() then
+--   Who: name: of the program. directory: where it works, or nil
 --   stop(): the program is over
 local asked = require("everything.asked")
 
@@ -13,10 +16,32 @@ local KEPT_MS = 30000
 
 local answering = require("linux.answering")
 
---: Options = { serve = Function({ String, Function({ String, answering.Waiter }, {}) }, { Optional(Function({}, {})), Optional(String) }), path = String, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
---: Expected = { finish = Function({ Number, String }, {}), gone = Function({ Function({}, {}) }, {}) }
+--: Who = { name = String, directory = Optional(String) }
+--: Options = {
+--:   serve = Function({ String, Function({ String, answering.Waiter }, {}) }, { Optional(Function({}, {})), Optional(String) }),
+--:   path = String,
+--:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
+--:   now_ms = Function({}, { Number }),
+--:   log = Function({ String }, {}),
+--:   read_input = Function({ String }, { Optional(String) }),
+--:   who_of = Function({ Number }, { Optional(Who) }),
+--: }
+--: Expected = {
+--:   finish = Function({ Number, String }, {}),
+--:   gone = Function({ Function({}, {}) }, {}),
+--:   input = Function({}, { Optional(String) }),
+--:   who = Function({}, { Optional(Who) }),
+--:   known = Function({ Function({}, {}) }, {}),
+--: }
 --: Answers = { expect = Function({ String }, { Expected }), stop = Function({}, {}) }
---: One = { result = Optional(String), waiter = Optional(answering.Waiter), heard = Optional(Function({}, {})), is_gone = Boolean }
+--: One = {
+--:   result = Optional(String),
+--:   waiter = Optional(answering.Waiter),
+--:   heard = Optional(Function({}, {})),
+--:   is_gone = Boolean,
+--:   who = Optional(Who),
+--:   known = Optional(Function({}, {})),
+--: }
 
 return function(o)
 	--: is(o, Options)
@@ -25,7 +50,7 @@ return function(o)
 		--: is(ticket, String)
 		local known = pending[ticket]
 		if known then return known end
-		local one = { result = nil, waiter = nil, heard = nil, is_gone = false } --: is(one, One)
+		local one = { result = nil, waiter = nil, heard = nil, is_gone = false, who = nil, known = nil } --: is(one, One)
 		pending[ticket] = one
 		o.wake(function()
 			if one.waiter or pending[ticket] ~= one then return end
@@ -39,7 +64,10 @@ return function(o)
 	local stop, why = o.serve(o.path, function(ticket, waiter)
 		--: is(ticket, String); is(waiter, answering.Waiter)
 		local one = of(ticket)
-		local result = one.result
+		local result, process, known = one.result, waiter.process, one.known
+		-- Now, while it waits: later the number can be another process's.
+		if process then one.who = o.who_of(process) end
+		if one.who and known then known() end
 		if result then
 			pending[ticket] = nil
 			return waiter.answer(result)
@@ -54,8 +82,12 @@ return function(o)
 	if not stop then o.log("Nobody can wait for an answer: " .. tostring(why)) end
 	local out = { expect = function(ticket)
 		--: is(ticket, String)
-		local one = of(ticket)
-		local expected = { finish = function(status, text)
+		local one, input = of(ticket), o.read_input(ticket)
+		local expected = { input = function() return input end, who = function() return one.who end, known = function(heard)
+			--: is(heard, Function({}, {}))
+			one.known = heard
+			if one.who then heard() end
+		end, finish = function(status, text)
 			--: is(status, Number); is(text, String)
 			if one.result or one.is_gone then return end
 			local result = ("%d\n"):format(status) .. text

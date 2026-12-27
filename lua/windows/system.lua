@@ -100,7 +100,7 @@ return function(opts)
 	local function own_path(which)
 		--: is(which, Which)
 		local base = files.about(which == "settings" and c.WIN_SHARED_DATA or c.WIN_LOCAL_DATA)
-		if not opts.name or not base then return nil, "this program has no directories of its own" end
+		if not opts.name or not base then return nil, "this app has no directories of its own" end
 		local own = path.join(base, opts.name)
 		return which == "settings" and own or path.join(own, which)
 	end
@@ -172,7 +172,7 @@ return function(opts)
 	local picture = pictures({ files = disk, memory = memory, root = opts.root, socket = socket, start = start_locked, now_ms = now_ms })
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = start, memory = memory, library = rows, wake = turns.wake, files = disk, random = random, unix_time = unix_time, now_ms = now_ms, log = log })
-		or function() return nil, "this program was started without what stores need" end
+		or function() return nil, "this app was started without SQLite" end
 	local index = indexes({ keeping = opts.index_keeping, start = start, wake = turns.wake, now_ms = now_ms, log = log })
 
 	local passing_of, desk = passings(c, memory, log), desks(c, memory, turns, log)

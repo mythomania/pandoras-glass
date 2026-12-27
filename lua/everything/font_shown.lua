@@ -13,11 +13,11 @@ local utf8 = require("unicode.utf8")
 local RULES = {
 	default = "It's the system's default font.",
 	only = "It's the only installed font with this character.",
-	color = "It has the character in color, or without, as the text needs it.",
+	color = "It has the glyph in the presentation the text asks for: color or monochrome.",
 	strong = "The system's font settings (fontconfig) prefer it.",
 	language = "It's made for the language of the text.",
 	weak = "Of the fonts for the language, the system's font settings (fontconfig) prefer it.",
-	rest = "It has most of the characters that follow, too.",
+	rest = "It also covers most of the following characters.",
 	style = "Its weight and width are the closest.",
 } --: is(RULES, Map(String, String))
 
@@ -39,7 +39,7 @@ return function(o)
 		--: is(inside, shows.Inside); is(at, Optional({ x = Number, y = Number }))
 		local list = inside.list()
 		local found = list and letter_at(list.contents, at and at.x or inside.input.x, at and at.y or inside.input.y)
-		if not found then return o.say("There's no text under the pointer.") end
+		if not found then return o.say("No text under the pointer.") end
 		local face, reason = found.face, found.fonts:reason(found.cp, found.face, found.language)
 		local file = o.shown(face.file) .. (face.index > 0 and "#" .. face.index + 1 or "")
 		local name = o.name_of(face)

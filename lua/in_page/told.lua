@@ -18,7 +18,7 @@ local M = {}
 --: Waiting = { ready = Function({}, {}), progress = Function({ Progress }, {}) }
 --: Told = { follow = Function({ String, String, Hear }, { results.Running }), wait_for = Function({ String, Function({ Progress }, {}), Optional(browsers.AbortSignal), Function({}, {}) }, {}) }
 
-local NO_CONNECTION, NOT_CONNECTED = "The computer can't be reached.", "This device isn't connected any more. Open a new link from the computer."
+local NO_CONNECTION, NOT_CONNECTED = "The computer can't be reached.", "This device is no longer connected. Open a new link from the computer."
 -- The computer says something at least every 25 s. Without anybody who listens, it's closed after a while.
 local SILENT_MS, UNUSED_MS = 60000, 10000
 local SOONEST_MS, LATEST_MS = 1000, 30000

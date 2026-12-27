@@ -594,13 +594,13 @@ function M.new(o)
 			return pick(line, options[at % #options + 1] or "")
 		end
 		if unset then
-			if what == "name" then return o.say("Not set yet. Edit its value to set it.") end
+			if what == "name" then return o.say("Not set. Edit its value to set it.") end
 			if line.is_open ~= nil and not descriptions.takes_value(line.type) then return toggle(line, not line.is_open) end
 			return type_at(one.key, "value", unset.holds or "", nil, nil, line)
 		end
 		if what == "name" then
 			local name = one.name
-			if not name then return o.say("List items have no name.") end
+			if not name then return o.say("Array items have no key.") end
 			return type_at(one.key, "name", name, one, nil)
 		end
 		if holds_others(one) then return toggle(line, not line.is_open) end
@@ -611,7 +611,7 @@ function M.new(o)
 			return
 		end
 		local said = o.language.typed_of(doc, one)
-		if one.kind == "same" then o.say("Replaces the reference " .. said .. " here only.") end
+		if one.kind == "same" then o.say("Replaces the alias " .. said .. " here only.") end
 		type_at(one.key, "value", said, one, nil)
 	end
 	--: is_function(change, { String }, {})
@@ -717,12 +717,12 @@ function M.new(o)
 		local new, why = o.language.pieces(text, inside.kind == "record")
 		if not new then return o.say(why or "") end
 		local edit, no = doc.add(inside.at, inside.key, after, new)
-		apply(edit, no, "paste entries", nil)
+		apply(edit, no, "paste items", nil)
 	end
 	local function names_of(all)
 		--: is(all, List(Entry))
 		local first = all[1]
-		return #all == 1 and first and title(first) or #all .. " entries"
+		return #all == 1 and first and title(first) or #all .. " items"
 	end
 	--: is_function(names_of, { List(Entry) }, { String })
 	-- What a removal does, in words.
@@ -909,7 +909,7 @@ function M.new(o)
 		local from, first = line and line.entry.value_from or -1, all[1]
 		if not first then
 			local unchecked = described and described.unchecked or {}
-			return o.say(top and top.why or #unchecked > 0 and "No errors. Rules of the schema that aren't checked: " .. table.concat(unchecked, ", ") .. "." or "No errors.")
+			return o.say(top and top.why or #unchecked > 0 and "No errors. Schema keywords not checked: " .. table.concat(unchecked, ", ") .. "." or "No errors.")
 		end
 		for _, one in ipairs(all) do
 			if one.at > from then

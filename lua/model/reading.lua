@@ -39,7 +39,7 @@ local SLICE, LOOK = 4, 1024
 -- How many bytes are fetched from the process at once, and how many are fetched ahead for numbers and for texts.
 local PIECE, AHEAD = 2 ^ 22, 2 ^ 16
 
-local TOO_LARGE = "Can't read this model: its description is too large."
+local TOO_LARGE = "Can't read this model: its JSON is too large."
 
 --: Options = { start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), memory = memories.Memory, root = String,
 --:     wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_made = Optional(Number),
@@ -156,11 +156,11 @@ return function(opts)
 		-- why: what locked.process says, or what was wrong with the answer.
 		local function fail_process(why)
 			--: is(why, Optional(String))
-			local said = why or "its reader failed"
+			local said = why or "the reader process failed"
 			if said == "it took too long" or said:find("not enough memory", 1, true) then return fail(TOO_LARGE) end
 			-- LuaJIT ends with 1 where it has no memory left even to say so. linux.programs and windows.locked have the words.
 			if said:find("^it ended") or said:find("^it was ended") or said:find("^signal %d+ ended it") then
-				return fail("Can't read this model: its reader ended before it was done, most likely because the description is too large.")
+				return fail("Can't read this model: the reader process ran out of memory or crashed.")
 			end
 			fail("Can't read this model: " .. said .. ".")
 		end
@@ -192,7 +192,7 @@ return function(opts)
 				late_at = now_ms() + SLICE
 				local state, trouble = attempt(function() return go_on() and "done" or "more" end)
 				local found = scene
-				if not state then return fail_process("its reader answered wrongly: " .. (trouble or "")) end
+				if not state then return fail_process("the reader process sent invalid data: " .. (trouble or "")) end
 				if state == "more" or not found then return later(go) end
 				leave()
 				done(new_model(file, found), nil)
@@ -210,12 +210,12 @@ return function(opts)
 			if is_scene == 0 then
 				local room = count == 0 and size >= 1 and size <= MOST_REASON and memory.Bytes(size)
 				local text = room and it:read(0, room) and room:text(0, size)
-				if not text or text:find("%c") or not json.is_utf8(text) then return fail_process("its reader answered wrongly") end
+				if not text or text:find("%c") or not json.is_utf8(text) then return fail_process("the reader process sent invalid data") end
 				return fail(text)
 			end
 			-- Before memory is taken for any of it.
 			if is_scene ~= 1 or count < 1 or count * 8 > most_described or size < 0 or size > most_described - count * 8 + most_made then
-				return fail_process("its reader answered wrongly: sizes that aren't allowed")
+				return fail_process("the reader process sent invalid data: sizes that aren't allowed")
 			end
 			take(it, count, size)
 		end
@@ -232,7 +232,7 @@ return function(opts)
 		local started, trouble = opts.start(work)
 		process = started
 		if not started then
-			later(function() fail("Can't read this model: " .. (trouble or "its reader can't be started") .. ".") end)
+			later(function() fail("Can't read this model: " .. (trouble or "the reader process can't be started") .. ".") end)
 			return request
 		end
 		started:ask({ size, most_made, most_described }, "read", opts.most_ms or MOST_MS, answered)

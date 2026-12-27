@@ -233,22 +233,22 @@ function M.new(o)
 		return { stop = function() end }
 	end, texture = function(wanted, told)
 		local image, size = wanted.image, wanted.size
-		if not (size >= 1 and size <= LARGEST and size % 1 == 0) then return results.later(tools, told, results.failed("There is no such picture.")) end
+		if not (size >= 1 and size <= LARGEST and size % 1 == 0) then return results.later(tools, told, results.failed("No such texture.")) end
 		hold(wanted.file, function(one, why)
 			if not one then return told(results.failed(why or UNREAD)) end
-			if not names(one, image) then return told(results.failed("There is no such picture.")) end
+			if not names(one, image) then return told(results.failed("No such texture.")) end
 			write_texture(wanted.file, one, image, size, function(bytes)
-				told(bytes ~= "" and results.done(bytes) or results.failed("This picture can't be read."))
+				told(bytes ~= "" and results.done(bytes) or results.failed("Can't read this texture."))
 			end)
 		end)
 		return { stop = function() end }
 	end, small = function(wanted, told)
 		local path, side, steps = o.path_of(wanted.file), wanted.side, results.steps()
-		if not path or not (side >= 1 and side <= MOST_SIDE) then return results.later(tools, told, results.failed("There is no preview.")) end
+		if not path or not (side >= 1 and side <= MOST_SIDE) then return results.later(tools, told, results.failed("No preview.")) end
 		-- With this computer's settings: what a browser changed for itself isn't known here.
 		o.opening.small(path, side, o.is_alone, o.opens(o.set_of(path)), function(image)
 			if steps.is_stopped() then return told({ is = "stopped" }) end
-			if not image then return told(results.failed("There is no preview.")) end
+			if not image then return told(results.failed("No preview.")) end
 			steps.now(o.written.write(image, told, true))
 		end)
 		return steps.running

@@ -252,7 +252,7 @@ function M.ask(side, at, name, does, given, kind, told)
 	--: is(told, results.Told(T))
 	return side.ask({ at = at, name = name, does = does, given = given, version = kind.version }, function(heard)
 		if heard.is ~= "done" then return told(heard) end
-		local result = results.failed("The computer answered with something that this page doesn't know.") --: is(result, results.Result(T))
+		local result = results.failed("Unexpected response from the computer.") --: is(result, results.Result(T))
 		attempt(function()
 			result = results.done(kind.read(heard.value))
 			return true

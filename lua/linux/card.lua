@@ -121,8 +121,8 @@ function Card:find()
 	local wanted = self.wanted
 	local card = cards.pick(cards.list({ list = self.opts.files.list, read_file = self.opts.files.read_file }), which, wanted and wanted[1], wanted and wanted[2])
 	self.card, self.drivers = card, card and cards.drivers(card, all) or {}
-	if not card then return which == "auto" and "No graphics card found" or "Graphics card " .. which .. " not found" end
-	if not self.drivers[1] then return "No Vulkan driver found for graphics card " .. (card.id ~= "" and card.id or card.driver) end
+	if not card then return which == "auto" and "No GPU found" or "GPU " .. which .. " not found" end
+	if not self.drivers[1] then return "No Vulkan driver found for GPU " .. (card.id ~= "" and card.id or card.driver) end
 	return nil
 end
 --: is_function(Card.find, { Card }, { Optional(String) })
@@ -131,13 +131,13 @@ end
 function Card:give_up(why)
 	--: is(why, String)
 	self.again_at = math.huge
-	self.opts.told(why .. ". The processor is used instead.")
+	self.opts.told(why .. ". Using the CPU instead.")
 end
 
 function Card:start()
 	local opts, driver = self.opts, self.drivers[self.which]
 	local c = opts.c
-	if not driver then return "there is no driver of Vulkan" end
+	if not driver then return "no Vulkan driver found" end
 	local starter, why = self.found.starter(driver)
 	if not starter then return why end
 	if starter.libc ~= "glibc" then return driver .. " is built for another C library" end
@@ -196,7 +196,7 @@ function Card:lose(why, is_missing)
 		opts.log("graphics card: " .. why)
 		self.tries = opts.now_ms() - self.ready_at > STEADY_MS and 1 or self.tries + 1
 		self.again_at = opts.now_ms() + AGAIN_MS * 4 ^ (self.tries - 1)
-		if self.tries >= TRIES then self:give_up("The graphics card failed repeatedly") end
+		if self.tries >= TRIES then self:give_up("The GPU failed repeatedly") end
 	end
 	for _, done in pairs(exports) do done(nil) end
 	for _, file in ipairs(self.files) do opts.c.close(file.fd) end
@@ -216,7 +216,7 @@ function Card:next_driver(why)
 		return
 	end
 	for _, one in ipairs(self.unfit) do self.opts.log("graphics card: " .. one) end
-	self:give_up("The graphics card can't be used")
+	self:give_up("The GPU can't be used")
 end
 
 local function fields_of(message)
@@ -446,7 +446,7 @@ function M.new(opts)
 	--: is(self.wanted, Optional(List(Number))); is(self.nodes, Optional(List(List(Number)))); is(self.fds, List(libc.Descriptor)); is(self.exports, Map(Number, Exported))
 	--: is(self.waiting, List(Sent)); is(self.files, List(File)); is(self.ids, Set(Number)); is(self.drivers, List(String)); is(self.unfit, List(String))
 	self.on_ready = function() self:receive() end
-	self.on_late = function() self:lose("it gives no answer", false) end
+	self.on_late = function() self:lose("it doesn't respond", false) end
 	return self
 end
 --: is_function(M.new, { Options }, { Card })

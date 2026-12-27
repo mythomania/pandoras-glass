@@ -382,7 +382,7 @@ local function look_inside(options, archive_file, listing)
 		--: is(next_, Function({ Raw }, {}))
 		local steps, before, in_pieces = results.steps_with_progress(), now, now.file.replace_in_pieces
 		local kept, why = begin()
-		if codec.needs_size and not new.size_bytes then why = "this type of archive requires knowing the size of a file in advance" end
+		if codec.needs_size and not new.size_bytes then why = "this archive format needs the file's size in advance" end
 		-- Results must come after this function has returned, but a codec may call back immediately.
 		tools.wake(function()
 			if why or not kept or not write or not in_pieces then return fail_told(results.failed(why or "this archive can't be written in parts")) end
@@ -790,7 +790,7 @@ function M.format(options)
 	return { name = codec.name, recognize = codec.recognize, look_inside = function(file, told)
 		local steps = results.steps()
 		codec.list(steps, file, told, function(listing)
-			if #listing.items > M.MOST_ITEMS then return told(results.failed(("it contains more than %.0f files, which is too many to show"):format(M.MOST_ITEMS))) end
+			if #listing.items > M.MOST_ITEMS then return told(results.failed(("it contains more than %.0f files"):format(M.MOST_ITEMS))) end
 			told(results.done(look_inside(options, file, listing)))
 		end)
 		return steps.running

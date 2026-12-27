@@ -27,7 +27,7 @@ function M.new(side, types)
 		return side.ask({ at = at, name = "", does = "reads", given = nil, version = "" }, function(heard)
 			if heard.is ~= "done" then return told(heard) end
 			local value = heard.value
-			if value == nil then return told(results.failed("The response can't be read.")) end
+			if value == nil then return told(results.failed("Invalid response.")) end
 			local own = type(value) == "table" and value.is == "object" and value.fields.at or nil
 			told({ is = "done", value = { at = type(own) == "string" and own or at, type = heard.type or "", value = value, holds = "content" } })
 		end)

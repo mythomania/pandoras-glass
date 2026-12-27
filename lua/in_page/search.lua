@@ -105,7 +105,7 @@ function M.new(o)
 					out[#out + 1] = { item = one }
 				end
 				for _, one in ipairs(from and from.actions() or {}) do offer(one) end
-				if o.look.has_any() then offer({ key = "do reset_look", label = "Reset the appearance in this browser", words = "look colors dark light opacity sort default", note = "", run = o.look.reset }) end
+				if o.look.has_any() then offer({ key = "do reset_look", label = "Reset appearance in this browser", words = "look colors dark light opacity sort default", note = "", run = o.look.reset }) end
 				add(out)
 				ended(nil)
 				return nil

@@ -47,7 +47,7 @@ function M.new(opener)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
 		if not is_pdf(around.thing.name) then return told(nil) end
 		if opener.state() == "none" then
-			around.refuse("PDF files can't be shown on this computer yet.")
+			around.refuse("PDF files aren't supported on this computer.")
 			return told(nil)
 		end
 		local noted, saved = changes.new(), around.saved
@@ -114,8 +114,8 @@ function M.new(opener)
 			if trouble then say("trouble", trouble)
 			elseif state == "missing" and about then
 				if why then say("why", why) end
-				say("missing", ("Opening PDF files needs a component from %s (%.0f MB)."):format(about.host, about.bytes / 1e6))
-				button("download", why and "Try Again" or "Download", opener.fetch)
+				say("missing", ("Opening PDF files requires PDFium, downloaded from %s (%.0f MB)."):format(about.host, about.bytes / 1e6))
+				button("download", why and "Try again" or "Download", opener.fetch)
 			elseif state == "fetching" then
 				say("fetching", "Downloading…")
 				button("stop", "Cancel", opener.stop)
@@ -163,7 +163,7 @@ function M.new(opener)
 			local now, ask = opened, around.ask_text
 			if not now or not ask then return {} end
 			return { { id = "go_to_page", needs = {}, run = function(_, context)
-				ask("Page (1 to " .. ("%d"):format(now.document.count) .. ")", ("%d"):format(now.shown:page()), nil, function(text)
+				ask("Page (1–" .. ("%d"):format(now.document.count) .. ")", ("%d"):format(now.shown:page()), nil, function(text)
 					local page = tonumber(text)
 					if page then now.shown:go(math.floor(page), 0) end
 				end)

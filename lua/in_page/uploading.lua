@@ -68,11 +68,11 @@ function M.new(o)
 		-- Goes on, unless it was stopped.
 		local function sent(count, told, go_on)
 			--: is(count, Number); is(told, Told); is(go_on, Function({}, {}))
-			if state.is_stopped then return told("Uploading was stopped.") end
+			if state.is_stopped then return told("Upload canceled.") end
 			done = done + count
 			if now_ms() - said >= PROGRESS_MS then
 				said = now_ms()
-				from.say("Uploading " .. what .. ": " .. math.floor(100 * done / math.max(1, total)) .. " %. To stop, press Esc.")
+				from.say("Uploading " .. what .. ": " .. math.floor(100 * done / math.max(1, total)) .. "%. Press Esc to cancel.")
 			end
 			go_on()
 		end
@@ -89,7 +89,7 @@ function M.new(o)
 			call(at, "add_file_in_pieces", object({ name = name, size_bytes = file.size }), function(writing, why)
 				if why then return told(why) end
 				local own_at = type(writing) == "table" and writing.is == "object" and writing.fields.at or nil
-				if type(own_at) ~= "string" then return told("The computer answered with something that this page doesn't know.") end
+				if type(own_at) ~= "string" then return told("Unexpected response from the computer.") end
 				local function give_up(trouble)
 					--: is(trouble, Optional(String))
 					call(own_at, "give_up", nil, function() told(trouble) end)

@@ -52,7 +52,7 @@ function M.film(begins)
 	if begins:sub(5, 8) == "ftyp" then
 		local brand = begins:sub(9, 12)
 		if brand == "qt  " then return kind("QuickTime", "mov") end
-		if brand == "M4A " or brand == "M4B " then return kind("MPEG-4 with sound alone", "m4a") end
+		if brand == "M4A " or brand == "M4B " then return kind("MPEG-4 audio", "m4a") end
 		return kind("MP4", "mp4")
 	end
 	-- The number of EBML, and the name of the kind of document in it (RFC 8794).
@@ -79,6 +79,6 @@ function M.film(begins)
 end
 --: is_function(M.film, { String }, { Optional(FilmKind) })
 
-M.FILMS = { "AVI", "Windows Media", "Flash Video", "MPEG program stream", "MPEG transport stream", "MP4", "MPEG-4 with sound alone", "QuickTime", "Matroska", "WebM", "MP3", "Opus", "Ogg", "FLAC", "WAV" } --: is(M.FILMS, List(String))
+M.FILMS = { "AVI", "Windows Media", "Flash Video", "MPEG program stream", "MPEG transport stream", "MP4", "MPEG-4 audio", "QuickTime", "Matroska", "WebM", "MP3", "Opus", "Ogg", "FLAC", "WAV" } --: is(M.FILMS, List(String))
 
 return M

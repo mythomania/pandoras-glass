@@ -74,7 +74,7 @@ function M.new(spoken, description)
 		local own_type, about = child(inside, within, name)
 		-- "$schema" and YAML's "<<" are about the file itself.
 		if name ~= "$schema" and name ~= "<<" then
-			if not own_type then why = not one.why and "Unknown name." or nil
+			if not own_type then why = not one.why and "Unknown key." or nil
 			elseif one.kind ~= "mistake" and one.kind ~= "same" then why = descriptions.wrong(own_type, one.kind, language.holds_others(one) and "" or (spoken.typed_of(now, one))) or missing(now, one, own_type) end
 		end
 		return own_type, about, why

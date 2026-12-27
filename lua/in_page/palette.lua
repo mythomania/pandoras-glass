@@ -21,7 +21,7 @@ function M.open(browser, bridge, put_backdrop, bound, log, options)
 	local document = browser.document
 	local dialog, root, gone = document.createElement("dialog"), document.createElement("article"), browser.AbortController.new()
 	local modal, signal = browser.HTMLDialogElement.of(dialog), gone.signal
-	if not modal then return nil, "This browser has no dialogs." end
+	if not modal then return nil, "This browser doesn't support dialogs." end
 	dialog.className = "palette"
 	dialog.setAttribute("aria-label", options.title)
 	dialog.append(root)

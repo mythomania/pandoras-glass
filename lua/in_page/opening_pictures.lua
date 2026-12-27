@@ -84,7 +84,7 @@ return function(o)
 		return function(told)
 			-- As it is by now, as each save makes another version of it.
 			now_of(around, around.part, function(now, _)
-				if not now then return told(nil, "The file isn't there anymore.") end
+				if not now then return told(nil, "The file no longer exists.") end
 				own.replace({ id = id, file = file_of(now) }, function(done)
 					if done.is ~= "done" then return told(nil, results.why(done)) end
 					told(replaces(own, done.value.id, around), done.value.is_in_trash and "The original is in the trash." or "")

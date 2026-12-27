@@ -23,8 +23,8 @@ local M = {}
 --: Buffers = { side = carried.Side, take = Function({ String }, { Optional(browsers.ArrayBuffer) }) }
 --: Asking = { side = carried.Side, buffers = Function({}, { Buffers }) }
 
-local NO_CONNECTION, NOT_CONNECTED, AGAIN_MS = "The computer can't be reached.", "This device isn't connected any more. Open a new link from the computer.", 1000
-local UNKNOWN = "The computer answered with something that this page doesn't know."
+local NO_CONNECTION, NOT_CONNECTED, AGAIN_MS = "The computer can't be reached.", "This device is no longer connected. Open a new link from the computer.", 1000
+local UNKNOWN = "Unexpected response from the computer."
 -- What a server takes at most is 16 KB, with the headers.
 local MOST = 8000
 -- What it takes at once with a change (bytes).
@@ -102,7 +102,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		local clock, wait = browser.performance, AGAIN_MS
 		local ends = clock.now() + LONGEST_MS
 		local go = function() end --: is(go, Function({}, {}))
-		local function unknown() hear({ is = "unclear", why = "The connection broke, so it isn't known whether this was done." }) end
+		local function unknown() hear({ is = "unclear", why = "Connection lost. This may not have been done." }) end
 		local function failed()
 			browser.setTimeout(function() go() end, wait)
 			wait = math.min(2 * wait, 10 * AGAIN_MS)
@@ -122,7 +122,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 				answer.text()["then"](function(text)
 					local said = json.read(text)
 					local knows = type(said) == "table" and said.is == "object" and said.fields.knows_ms or 0
-					if type(knows) == "number" and now_ms() - sent + CLOCKS_MS < knows then hear(not_now("It didn't reach the computer.")) else unknown() end
+					if type(knows) == "number" and now_ms() - sent + CLOCKS_MS < knows then hear(not_now("The request didn't reach the computer.")) else unknown() end
 				end, failed)
 			end, failed)
 		end
@@ -135,7 +135,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		-- A text that is all of it goes as its bytes, like one that comes.
 		local is_text = type(value) == "string"
 		local body = bytes.bytes_of(type(value) == "string" and value or given or "")
-		if body.length > MOST_SENT then return hear({ is = "failed", why = "This is too much to be sent at once." }) end
+		if body.length > MOST_SENT then return hear({ is = "failed", why = "Too large to send at once." }) end
 		if not browser.navigator.onLine and not HERE[browser.location.hostname] then return hear(not_now(NO_CONNECTION)) end
 		local sent, all = now_ms(), headers()
 		all.set("Idempotency-Key", key)

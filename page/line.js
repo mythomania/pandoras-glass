@@ -46,7 +46,7 @@ const MOST_AT_ONCE = 3_800_000;
 const WRONG = 4000, NOT_LET_IN = 4001, AGAIN = 4002, OTHER_STAMP = 4003;
 /** @type {{ is: "waiting" }} */
 const WAITING = { is: "waiting" };
-const NO_LINE = "There is no connection right now.", TOO_MUCH = "That is too much at once.", FAILED = "It failed. The program's log says why.";
+const NO_LINE = "No connection.", TOO_MUCH = "Too much data at once.", FAILED = "Failed. See the app's log.";
 
 /** @param {Options} o */
 export function line({ connect, stamp, new_id, now, later, soon, random, reload, say, log, latest = [], first = [] }) {

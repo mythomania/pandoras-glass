@@ -57,7 +57,7 @@ local function why_not(place)
 	if place.is_encrypted then return "it's on an encrypted disk" end
 	if place.is_removable then return "it's on a removable disk" end
 	if place.needs_password then return "it needs a password" end
-	if place.is_encrypted == nil or place.is_removable == nil or place.needs_password == nil then return "it can't be determined whether it's encrypted, removable or needs a password" end
+	if place.is_encrypted == nil or place.is_removable == nil or place.needs_password == nil then return "unknown whether it's encrypted, removable or needs a password" end
 	return nil
 end
 --: is_function(why_not, { Place }, { Optional(String) })
@@ -418,14 +418,14 @@ function M.new(options)
 				if #keys + #losses == 0 and go_on then return asking.now(go_on(hear(asking, tell, false))) end
 				if not go_on then
 					local since = own.looked_at_unix_seconds
-					if not since then losses[#losses + 1] = { what = "things that haven't been indexed yet", why = "the index is being created, and their number isn't known yet" } end
+					if not since then losses[#losses + 1] = { what = "items not indexed yet", why = "the index is being created" } end
 					if since and not now.is_known then losses[#losses + 1] = { what = "anything added or changed since the last check", why = now.why or "it's being checked again", since_unix_seconds = since }
-					elseif since and not now.is_heard then losses[#losses + 1] = { what = "anything added or changed since the last check", why = "it doesn't report changes, so it's only checked from time to time", since_unix_seconds = since } end
+					elseif since and not now.is_heard then losses[#losses + 1] = { what = "anything added or changed since the last check", why = "no change notifications; it's checked periodically", since_unix_seconds = since } end
 					for _, one in ipairs(own.unread) do
 						local depends = false
 						for _, wanted in ipairs(conditions) do depends = depends or property.depends_on(wanted, one.name) end
-						if depends and one.count > 0 then losses[#losses + 1] = { what = ('things whose "%s" hasn\'t been read yet: %d'):format(one.name, one.count), why = "the index is still being created" } end
-						if depends and one.count_failed > 0 then losses[#losses + 1] = { what = ('things whose "%s" can\'t be read: %d'):format(one.name, one.count_failed), why = "it's damaged, locked, too large, or you don't have permission to read it" } end
+						if depends and one.count > 0 then losses[#losses + 1] = { what = ('items whose "%s" hasn\'t been read yet: %d'):format(one.name, one.count), why = "the index is still being created" } end
+						if depends and one.count_failed > 0 then losses[#losses + 1] = { what = ('items whose "%s" can\'t be read: %d'):format(one.name, one.count_failed), why = "it's damaged, locked, too large, or you don't have permission to read it" } end
 					end
 				end
 				local at = 0
