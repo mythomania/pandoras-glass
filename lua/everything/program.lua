@@ -2516,7 +2516,8 @@ function M.new(o)
 			local there = at
 			if there then
 				local place = o.places[there]
-				name = place and place.name or name_of(disk.path_of(there) or there)
+				local remote = o.remote
+				name = place and place.name or remote and remote.name(there) or name_of(disk.path_of(there) or there)
 				open_kept(one, there, name, as, function(own)
 					waiting[i] = nil
 					if not own then not_shown[#not_shown + 1] = one end

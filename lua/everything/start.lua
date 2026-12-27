@@ -430,7 +430,11 @@ end
 tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end }
 tools[#tools + 1] = { id = "hide_all_windows", run = function() program.toggle_windows() end }
 local sound_connections = require("everything.starting.sound_connections").places({ sys = sys, saving = saving, state = state, log = log, open = function(at, title) program.open(at, title) end })
-local remote_search = remote_places.saved and shipped.sources.servers and require("everything.remote_source")({ id = "servers", label = shipped.sources.servers.label, scope = shipped.sources.servers.scope, saved = remote_places.saved, open = function(address, name) program.open(on_disk.place_at(reach, address), name) end })
+local remote_search = remote_places.saved and shipped.sources.servers and require("everything.remote_source")({ id = "servers", label = shipped.sources.servers.label, scope = shipped.sources.servers.scope, saved = remote_places.saved, open = function(address, name)
+	-- Only what the person asks for here logs in.
+	remote_places.remote.connect(address)
+	program.open(on_disk.place_at(reach, address), name)
+end })
 local listings = require("everything.starting.lists")({ sys = sys, sounds = sound_connections.listed, trash = trash, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of })
 for at, write in pairs(listings.begins) do begins[at] = write end
 for at, write in pairs(sound_connections.begins) do begins[at] = write end

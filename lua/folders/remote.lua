@@ -6,6 +6,8 @@
 --     read: net.sftp's Read. changed(server): the state of a machine is another one
 --   Remote:
 --     open(text, told) -> a Running: told(the folder.Folder at this address), once the machine has let the person in and has such a folder
+--     connect(text): the person wants the server of this address: the next thing that is asked of it logs in. Without it, a server is away ("Not connected") and open tells a
+--       folder that says so when it's listed, so that nothing asks for a password by itself, such as a window of the last run
 --     folder_at(text) -> a Folder for this address without asking the machine whether there is one, or nil if it isn't an address: what is asked of it fails if there is none
 --     folder_of(text) -> the Folder that open told for this address, or nil: for whoever copies with the folders themselves
 --     state(server) -> a State. server: remote_address.server_of's
@@ -36,7 +38,7 @@ local M = {}
 --: Options = { tools = Tools, program = Function({ List(String), String }, { streams.Reach }), read = sftp.Read, changed = Function({ String }, {}) }
 --: State = { is = OneOf("none", "connecting", "there", "away"), why = String }
 --: Server = { token = String, state = State, is_held = Boolean, inner = Optional(services.Connection), host = String }
---: Remote = { open = Function({ String, results.Told(folders.Folder) }, { results.Running }), folder_at = Function({ String }, { Optional(folders.Folder) }), folder_of = Function({ String }, { Optional(folders.Folder) }), state = Function({ String }, { State }), reconnect = Function({ String }, {}), disconnect = Function({ String }, {}), servers = Function({}, { List(String) }), server_of_token = Function({ String }, { Optional(String) }), close = Function({}, {}) }
+--: Remote = { open = Function({ String, results.Told(folders.Folder) }, { results.Running }), folder_at = Function({ String }, { Optional(folders.Folder) }), folder_of = Function({ String }, { Optional(folders.Folder) }), connect = Function({ String }, {}), state = Function({ String }, { State }), reconnect = Function({ String }, {}), disconnect = Function({ String }, {}), servers = Function({}, { List(String) }), server_of_token = Function({ String }, { Optional(String) }), close = Function({}, {}) }
 
 local NONE = { is = "none", why = "" } --: is(NONE, State)
 local NO_FIELDS = {} --: is(NO_FIELDS, Map(String, json.Json))
@@ -82,7 +84,7 @@ function Heard:close() self.stream:close() end
 function M.new(o)
 	--: is(o, Options)
 	local tools = o.tools
-	local servers, connections, by_token, opened = {}, {}, {}, {}
+	local servers, connections, by_token, opened, makers = {}, {}, {}, {}, {}
 	--: is(servers, Map(String, Server)); is(connections, Map(String, services.Connection)); is(by_token, Map(String, String)); is(opened, Map(String, folders.Folder))
 
 	local function arguments_of(address)
@@ -111,7 +113,8 @@ function M.new(o)
 		if known and connection then return known, connection end
 		local token = (tools.random(16):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
 		local reach = o.program(arguments_of(address), token)
-		local own = { token = token, state = NONE, is_held = false, inner = nil, host = address.host } --: is(own, Server)
+		-- Nobody is asked to log in before the person has said so (connect), so a window of the last run comes back without a question.
+		local own = { token = token, state = { is = "away", why = "Not connected to “" .. address.host .. "”." }, is_held = true, inner = nil, host = address.host } --: is(own, Server)
 		-- Each login is a Connection of its own, as one that has failed waits ever longer before it tries again (net.keeping), and here the person says when.
 		local function connect()
 			local is_current = true
@@ -166,6 +169,19 @@ function M.new(o)
 	end
 	--: is_function(server_for, { addresses.Address }, { Server, services.Connection })
 
+	-- The folder at a path of the server of this address. All of one server come from one call of folders.sftp, which only moves things between its own.
+	local function folder_on(address, connection, path)
+		--: is(address, addresses.Address); is(connection, services.Connection); is(path, String)
+		local name = addresses.server_of(address)
+		local make = makers[name]
+		if not make then
+			local _, at = sftp_folder({ tools = tools, connection = connection, path = "." })
+			make, makers[name] = at, at
+		end
+		return make(path)
+	end
+	--: is_function(folder_on, { addresses.Address, services.Connection, String }, { folders.Folder })
+
 	local function leave(own)
 		--: is(own, Server)
 		local inner = own.inner
@@ -179,6 +195,8 @@ function M.new(o)
 		local address, problem = addresses.read(text, true)
 		if not address then return results.later(tools, told, results.failed(problem or "Not a valid address.")) end
 		local own, connection = server_for(address)
+		-- While it's away, the folder is told without asking: what is asked of it says why not, and goes on after reconnect.
+		if own.is_held then return results.later(tools, told, results.done(folder_on(address, connection, address.path == "" and "." or address.path))) end
 		local is_over, call = false, nil --: is(call, Optional(services.Call))
 		local function fail(outcome, what)
 			--: is(outcome, services.Outcome); is(what, String)
@@ -203,7 +221,7 @@ function M.new(o)
 				if looked.is ~= "answer" then return fail(looked, path) end
 				if type(rights) == "number" and rights % KINDS - rights % RIGHTS ~= FOLDER then return told(results.failed("“" .. path .. "” on “" .. address.host .. "” isn't a folder.")) end
 				local key = addresses.write(address)
-				local folder = opened[key] or sftp_folder({ tools = tools, connection = connection, path = path })
+				local folder = opened[key] or folder_on(address, connection, path)
 				opened[key] = folder
 				told(results.done(folder))
 			end })
@@ -217,13 +235,22 @@ function M.new(o)
 		local address = addresses.read(text, true)
 		if not address then return nil end
 		local _, connection = server_for(address)
-		return sftp_folder({ tools = tools, connection = connection, path = address.path == "" and "." or address.path })
+		return folder_on(address, connection, address.path == "" and "." or address.path)
 	end, folder_of = function(text)
 		local address = addresses.read(text, true)
 		return address and opened[addresses.write(address)] or nil
 	end, state = function(name)
 		local own = servers[name]
 		return own and own.state or NONE
+	end, connect = function(text)
+		local address = addresses.read(text, true)
+		if not address then return end
+		local own = server_for(address)
+		if own.is_held then
+			leave(own)
+			own.is_held = false
+			be(addresses.server_of(address), own, NONE)
+		end
 	end, reconnect = function(name)
 		local own = servers[name]
 		if not own or not own.is_held then return end

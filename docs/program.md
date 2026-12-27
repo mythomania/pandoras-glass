@@ -279,7 +279,7 @@ PanelWindow { // one per screen, such as an existing background window
 **"History"** lists the steps of all open windows, and "Show history" those of one thing; a row goes back or forward to its step ([history.md](history.md)).
 ### Folders on servers
 
-"Connect to server…" in the search window takes an address: `sftp://[user@]host[:port][/path]`, `[user@]host:path` as `scp` writes it, or a host alone for the folder that the login leads to. An address with `sftp://` or `user@host:path` also works in the search window itself. The folder opens like any other, at the address `open/open_place={"address":…}/list/NAME…`, so a restart opens it again.
+"Connect to server…" in the search window takes an address: `sftp://[user@]host[:port][/path]`, `[user@]host:path` as `scp` writes it, or a host alone for the folder that the login leads to. An address with `sftp://` or `user@host:path` also works in the search window itself. The folder opens like any other, at the address `open/open_place={"address":…}/list/NAME…`, so a restart opens it again, saying "Not connected" until "Reconnect": only "Connect to server…", a saved server and "Reconnect" log in.
 
 The connection is the installed `ssh` program (`ssh -s … sftp`), one per server and user, so keys, the agent, `~/.ssh/config` and `known_hosts` are ssh's own, and a host name from the config is an address. Forwarding is off. What ssh asks (an unknown host key with its fingerprint, a password, a key's passphrase) comes through `bin/everything-askpass` to a question window; nothing that is typed there is kept. `lua/folders/remote.lua` keeps the logins, `lua/everything/starting/remote.lua` starts them.
 
