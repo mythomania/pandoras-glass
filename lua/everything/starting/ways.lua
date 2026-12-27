@@ -1,6 +1,7 @@
 -- The Ways in which things are shown, in the order in which they're asked. This and everything.start are the places that know which there are.
 --
 --   ways({ sys, character_names, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped, wave_color, log }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(items, area): what is drawn over a picture (drawings.drawing), as a picture.
+--     open(at, title): shows what is at an address. at_of_path(path) -> the address of a file or folder of the disk
 --     wave_color(): the color of an audio file's waveform on a tile, as the look has it now (0xAARRGGBB); everything.start makes those tiles again when it changes
 --     saving: a files.saving. letters(size): how text in a picture is written
 --     text_help: of everything.starting.checkers, or nil. run_way: of everything.starting.running, or nil. schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
@@ -239,6 +240,9 @@ return function(o)
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
 		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "history", shows = "everything.history_rows.Listing", row = "everything.history_rows.Row", kind = require("everything.list_kinds").history, labels = shipped.list_labels.history or {} }),
 		require("everything.ways.row")({ id = "history_step", shows = "everything.history_rows.Row", kind = require("everything.list_kinds").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "software", shows = "software.software_rows.Listing", row = "software.software_rows.Row", kind = require("everything.list_kinds").software, labels = shipped.list_labels.software or {} }),
+		require("everything.ways.software")({ id = "software_row", shows = "software.software_rows.Row", kind = require("everything.list_kinds").software, document = document_way, running_at = "programs", open = o.open, at_of_path = o.at_of_path,
+			read_icon = function(path, side, told) sys.read_picture({ path = path }, { fit = { width = side, height = side } }, function(image) told(image) end) end }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.

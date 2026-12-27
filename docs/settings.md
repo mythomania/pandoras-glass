@@ -89,7 +89,7 @@ Whether a window is over another one is only known where the desktop tells where
 
 ## Lists
 
-Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs, `services` for the services, `sounds` for the audio apps and devices, `history` for the history. It holds the sort order, the filter and the view:
+Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs, `services` for the services, `sounds` for the audio apps and devices, `history` for the history, `software` for the installed software. It holds the sort order, the filter and the view:
 
 ```toml
 [appearance.default.lists.folder]
