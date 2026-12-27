@@ -125,6 +125,7 @@ M.STOPPED = "It was stopped."
 --   small: a preview, nil until it's ready; whoever asks while drawing is notified. small_again: discards these previews
 --   seen(id, thing): the look for the Way with this id
 --   confirm(asked): asks the user before something that loses data (everything.confirm); nil: this can't be asked here
+--   change_files: copy(thing, folder, told) and remove(path, told), as everything.doing's: folder and path on the disk; remove moves it to the trash. nil: not possible here
 --   did(change): registers a change for undo. edited(so): turns editing on or off, as if the user had done it
 --   copy(offered): to the clipboard. copied(hear): the clipboard's content or nil, once the window has the keyboard focus
 --   click(p): the content was clicked where nothing else takes it; runs what is bound to "content:click" or "content:double"
@@ -150,6 +151,7 @@ M.STOPPED = "It was stopped."
 --: Content = OneOf(String, Function({ String, String, Function({ Optional(String) }, {}) }, {}))
 -- is_missing(thing): whether it's a link to something that isn't there; nil: that isn't known here
 -- empty_text: what a folder shows when nothing is in it; nil: the usual
+--: ChangeFiles = { copy = Function({ thing.Thing, String, Function({ Optional(Change), String }, {}) }, {}), remove = Function({ String, Function({ Optional(Change), String }, {}) }, {}) }
 --: Around = {
 --:   knows = Optional(Function({ String }, {})),
 --:   add_to = Optional(Function({ String, Content, String, Boolean, Function({ Boolean }, {}) }, {})),
@@ -161,6 +163,7 @@ M.STOPPED = "It was stopped."
 --:   pick_color = Optional(Function({ Function({ Number }, {}) }, {})),
 --:   ask_text = Optional(Function({ String, String, Optional(controls.Box), Function({ String }, {}) }, {})),
 --:   confirm = Optional(Function({ confirms.Asked }, {})),
+--:   change_files = Optional(ChangeFiles),
 --:   version = Optional(Function({}, { Optional(String) })),
 --:   is_still = Optional(Function({ String, Function({ Boolean }, {}) }, {})),
 --:   begin_edit = Optional(Function({}, {})),

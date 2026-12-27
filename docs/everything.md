@@ -246,6 +246,9 @@ The user went through docs/questions.md. Their words, by entry:
 - From using it: "the hover text on file name should be in a different window maybe otherwise it reflows so i cant click the i".
 - From using it: "hmm ctrl+i doesnt display \r\n in character card fields properly i think possibly?". The hover text that reflows is on the name in the row with the window's controls: "ya the one at the bottom".
 - Backlog: "low prio: token count with various tokenizers".
+- Where the token count goes: "card's fields for now mostly probably".
+- "ooh gguf/safetensors metadata readers?"
+- From using it: "hmm opening glb in zip no worky?"
 
 ## Status, December 27, 2026
 
