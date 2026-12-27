@@ -149,6 +149,37 @@ return function(o)
 	local executable_ways = require("everything.ways.facts")({ id = "executable", data = data_way, reading = executables, picture_of = function(bytes, side, told)
 		sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
 	end })
+	-- A VRM avatar: what it says about itself, and the thumbnail that it carries, decoded where images are.
+	local avatars = require("model.vrm")
+	-- A .glb can be an avatar too. Only the file of a window is looked at for that, once, as it's read while the window waits; one that isn't on a disk isn't.
+	local is_avatar, avatars_known = {}, 0
+	local avatar_ways = require("everything.ways.facts")({ id = "avatar", data = data_way, reading = avatars, picture_of = function(bytes, side, told)
+		sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
+	end, also_fits = function(name, at)
+		if not name:lower():find("%.glb$") then return false end
+		local known = is_avatar[at]
+		if known ~= nil then return known end
+		local path = on_disk.path_of(at)
+		local file = path and sys.files.kind(path) == "file" and sys.files.open(path)
+		local begins = file and file:read(avatars.LOOKED) or ""
+		if file then file:close() end
+		if avatars_known >= 1000 then is_avatar, avatars_known = {}, 0 end
+		is_avatar[at], avatars_known = avatars.is_avatar(begins), avatars_known + 1
+		return is_avatar[at]
+	end })
+	-- In a list, the avatar's own thumbnail stands for it, and the model is only drawn for one that has none: reading and drawing an avatar takes
+	-- far longer than decoding one image (docs/models.md, "Avatars").
+	local carried_small = avatar_ways.shown.small
+	if model_way and carried_small then
+		local drawn_small = model_way.small
+		model_way.small = function(begins, read, side, told, of)
+			if not drawn_small or not avatars.is_named(of.name) then return drawn_small and drawn_small(begins, read, side, told, of) or told(nil) end
+			carried_small(begins, read, side, function(found)
+				if found then return told(found) end
+				drawn_small(begins, read, side, told, of)
+			end, of)
+		end
+	end
 	local folder_way = require("everything.ways.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
@@ -169,9 +200,12 @@ return function(o)
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
 		-- Before the Way for data: a safetensors file begins with JSON, though it isn't named as one.
 		weights_ways.shown,
+		-- Only reached where models can't be drawn, or this one can't.
+		avatar_ways.shown,
 		also.new(data_way, { others = { card, chat }, back = "as_structure" }),
 		require("everything.ways.metadata")({ reading = metadata, read_font = require("font.metadata").new({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), data = data_way }),
 		weights_ways.asked,
+		avatar_ways.asked,
 		executable_ways.asked,
 		o.run_way,
 		require("everything.ways.link")(),
@@ -182,7 +216,7 @@ return function(o)
 		require("everything.ways.row")({ id = "program", shows = "running.program_rows.Row", kind = require("everything.list_kinds").programs, gone = "no longer running", data = data_way, leaves_out = { "title" }, parent = { property = "parent_key", label = "Started by", opens = "Open the program that started it" } }),
 		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "services", shows = "schedules.service_rows.Listing", row = "schedules.service_rows.Row", kind = require("everything.list_kinds").services, labels = shipped.list_labels.services or {} }),
 		require("everything.ways.row")({ id = "service", shows = "schedules.service_rows.Row", kind = require("everything.list_kinds").services, gone = "no longer exists", data = data_way, leaves_out = { "title" }, parent = nil }),
-		require("everything.ways.sound_connections")(),
+		require("everything.ways.sound_connections")(require("everything.starting.sound_connections").said(sys)),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.

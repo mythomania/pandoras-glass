@@ -287,6 +287,7 @@ M.people = {
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
 	sound_connections = { label = "Sound connections", words = "audio routing patchbay pipewire mixer output input microphone speakers record plug", is_here = true },
 	disconnect_audio = { label = "Disconnect", words = "audio sound unplug remove connection line", is_here = true },
+	forget_audio_connection = { label = "Forget this connection", words = "audio sound remembered stop reconnecting automatic restore", is_here = true },
 	disconnect_audio_from_outputs = { label = "Disconnect from outputs", words = "audio sound stop hearing speakers headphones", is_here = true },
 	disconnect_audio_inputs = { label = "Disconnect inputs", words = "audio sound microphone remove", is_here = true },
 	show_idle_audio = { label = "Show idle audio", words = "sound connections everything all devices apps monitors", is_here = true, slot_group = "idle_audio" },
@@ -786,6 +787,7 @@ M.groups = {
 		duplicate_items
 		delete_items
 		disconnect_audio
+		forget_audio_connection
 		disconnect_audio_from_outputs
 		disconnect_audio_inputs
 		cut_items
