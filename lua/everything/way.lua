@@ -13,6 +13,7 @@
 --     size(w, h): the preferred size in logical pixels. w, h: the available space, nil if unknown
 --     shape(): the aspect ratio (width / height) at any size; nil: any
 --     out(): the state to restore after a restart, passed as around.saved
+--     is_shared: other windows of the thing have the same changes, as they show the same (everything.open_text). Otherwise each window has its own
 --     unsaved(): whether there are changes that aren't in the thing yet. Only actions write them, usually `save`. Until then they're kept, even if the window is closed
 --     closing(): called before the window closes, to finish writes that don't need to be requested
 --     close(told): the view is no longer shown. told() is called when it has finished writing
@@ -233,6 +234,7 @@ M.STOPPED = "It was stopped."
 --: Place = { key = String, label = String, words = Optional(String), note = String, go = Function({}, {}) }
 -- about(): a line on what it is, such as the size of an image.
 --: View = {
+--:   is_shared = Optional(Boolean),
 --:   begins_editing = Optional(Boolean),
 --:   mode = Optional(Function({}, { Optional(String) })),
 --:   go_to_text = Optional(Function({}, { fields.Field })),
