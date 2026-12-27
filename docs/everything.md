@@ -364,6 +364,8 @@ The user went through docs/questions.md. Their words, by entry:
   although this is super niche so fine to not move up"; to my listing the per-program work as an obstacle: "irrelevant, if we dont
   do it who will. idk if you understand our goal here for `everything` as a whole"; to it being what lets the app manage a computer
   and not only its files: "possibly"
+- `~/git/rhizone/run-game`: "manages ren'py, nwjs etc runtimes; save editing; eventually 'native' running/saves for twine (sugarcube,
+  harlowe) by running it in somewhere we control"; "the motivating problem is some renpy games not coming with the linux part"
 
 ## Status, December 27, 2026
 
