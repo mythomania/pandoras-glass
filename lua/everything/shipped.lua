@@ -300,6 +300,7 @@ M.people = {
 	connect_to_server = { label = "Connect to server…", about = "Opens a folder on another computer over SFTP.", words = "sftp ssh remote network folder address host mount scp", is_here = true },
 	save_server = { label = "Add to saved servers", about = "The search window offers this folder by its name. No password is kept.", words = "sftp remote bookmark remember keep favorite", is_here = true },
 	forget_server = { label = "Remove from saved servers", words = "sftp remote bookmark forget delete favorite", is_here = true },
+	remove_saved_search = { label = "Remove saved search", words = "forget delete unsave smart folder", is_here = true },
 	reconnect_server = { label = "Reconnect", words = "sftp ssh remote server connection retry again log in", is_here = true },
 	disconnect_server = { label = "Disconnect from server", words = "sftp ssh remote connection close log out", is_here = true },
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
@@ -449,6 +450,7 @@ M.list_labels = {
 	drives = { layout_for_all = "Always use this view for drives", sort_for_all = "Always use this order for drives", filter_always = "Always open drives with this filter" },
 	sounds = { layout_for_all = "Always use this view for audio apps and devices", sort_for_all = "Always use this order for audio apps and devices", filter_always = "Always open audio apps and devices with this filter" },
 	trash = { layout_for_all = "Always use this view for the trash", sort_for_all = "Always use this order for the trash", filter_always = "Always open the trash with this filter" },
+	saved_search = { layout_for_all = "Always use this view for saved searches", sort_for_all = "Always use this order for saved searches", filter_always = "Always open saved searches with this filter" },
 	history = { layout_for_all = "Always use this view for the history", sort_for_all = "Always use this order for the history", filter_always = "Always open the history with this filter" },
 }
 --: is(M.list_labels, Map(String, Map(String, String)))
@@ -783,6 +785,8 @@ M.slots = {
 	["everything.sound_rows.Row"] = { "copy_path", "rename", "disconnect_all_audio", "close", "open", "remove", "undo", "find" },
 	-- The trash itself, with nothing chosen in it.
 	trash = { "copy_path", "reload", "redo", "close", "filter", "sort", "undo", "find" },
+	-- A saved search itself, with nothing chosen in it.
+	saved_search = { "remove_saved_search", "reload", "redo", "close", "filter", "sort", "undo", "find" },
 	["everything.history_rows.Row"] = { "copy_path", "rename", "go_to_step", "close", "open", "undo_from_step", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
@@ -1157,6 +1161,7 @@ M.look = values.fields(json.read_any([[
 M.sources = {
 	actions = { label = "Actions", scope = { "action", "actions" } },
 	properties = { label = "Properties", scope = { "property", "properties" } },
+	searches = { label = "Saved searches", scope = { "saved", "searches" } },
 	recent = { label = "Recently opened", scope = { "recent" } },
 	files = { label = "Files", scope = { "file", "files" } },
 	program = { label = "App", scope = { "program", "setting", "settings" } },
