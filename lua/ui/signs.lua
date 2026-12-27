@@ -38,6 +38,8 @@ M.SIGNS = {
 	step_back = sign(joined(arrow(9, -6, 4), { { 12, 4, 12, 12 } }), 1.4),
 	step_forward = sign(joined(arrow(7, 6, 4), { { 4, 4, 4, 12 } }), 1.4),
 	sound = sign(joined(speaker(), { { 10.5, 6, 11.5, 8, 10.5, 10 }, { 12.5, 4, 14, 8, 12.5, 12 } }), 1.4),
+	close = sign({ { 4.5, 4.5, 11.5, 11.5 }, { 11.5, 4.5, 4.5, 11.5 } }, 1.4),
+	levels = sign({ { 4, 12.5, 4, 8.5 }, { 8, 12.5, 8, 3.5 }, { 12, 12.5, 12, 6.5 } }, 1.8),
 	no_sound = sign(joined(speaker(), { { 10.5, 6, 14.5, 10 }, { 14.5, 6, 10.5, 10 } }), 1.4),
 } --: is(M.SIGNS, Map(String, Sign))
 

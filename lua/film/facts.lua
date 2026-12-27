@@ -1,7 +1,7 @@
 -- What a film's container says about it: length, dimensions, frame rate, codecs. Read from Matroska and WebM (RFC 9559) and from MP4 and QuickTime
 -- (ISO/IEC 14496-12) without a decoder, from a few parts of the file.
 -- Of files with sound alone, the length and the codec: MP3, FLAC, Ogg with Vorbis or Opus, and WAV, from at most 256 KiB at the beginning, 64 KiB behind a tag
--- and 64 KiB at the end.
+-- and 64 KiB at the end; of an MP3 whose bit rate changes and that doesn't say its length, 256 KiB more, from 32 places.
 --
 --   Facts: container: "WebM", "Matroska", "MP4", "QuickTime", "MP3", "FLAC", "Ogg" or "WAV". The rest is nil where the file doesn't say it. width_px, height_px: as shown, so turned and with the pixels' shape.
 --     frames_per_second: of the video track; video_codec, audio_codec: of the first track of each, as people call them ("H.264")
@@ -430,6 +430,9 @@ end
 
 -- Bytes. SOUND_HEAD: what is read where the sound begins, behind a tag. SOUND_TAIL: where an Ogg file's last page is looked for. MOST_CHUNKS: of a WAV file.
 local SOUND_HEAD, SOUND_TAIL, MOST_CHUNKS = 2 ^ 16, 2 ^ 16, 64
+-- Of an MP3 that doesn't say its length. PLACE: bytes read at one place, a few frames (one has at most 1441 bytes). PROBES: places where it's looked whether
+-- the bit rate changes. MOST_PLACES: places that are measured if it does.
+local PLACE, PROBES, MOST_PLACES = 2 ^ 13, 3, 32
 
 -- Little-endian, of `count` bytes from `at` (1-based). nil if they aren't there.
 local function little(s, at, count)
@@ -532,8 +535,15 @@ end
 local BIT_RATES = { { 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448 }, { 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384 }, { 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320 },
 	{ 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256 }, { 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160 } } --: is(BIT_RATES, List(List(Number)))
 local SAMPLE_RATES = { 44100, 48000, 32000 } --: is(SAMPLE_RATES, List(Number))
--- bytes: of the whole frame. samples: in it. tag_at: where a Xing header would be, from the frame's first byte (0-based).
---: Frame = { bytes = Number, samples = Number, rate = Number, layer = Number, tag_at = Number }
+-- bytes: of the whole frame. samples: in it. kilobits: its bit rate, per second. tag_at: where a Xing header would be, from the frame's first byte (0-based).
+--: Frame = {
+--:   bytes = Number,
+--:   samples = Number,
+--:   rate = Number,
+--:   layer = Number,
+--:   kilobits = Number,
+--:   tag_at = Number,
+--: }
 
 -- The frame whose header is at s[at]; nil if that isn't one.
 local function frame(s, at)
@@ -551,14 +561,37 @@ local function frame(s, at)
 	local samples = layer == 1 and 384 or (layer == 2 or is_first) and 1152 or 576
 	local bytes = layer == 1 and (floor(12000 * kilobits / rate) + padding) * 4 or floor(samples / 8 * 1000 * kilobits / rate) + padding
 	local is_mono = floor(d / 64) == 3
-	local out = { bytes = bytes, samples = samples, rate = rate, layer = layer, tag_at = 4 + (is_first and (is_mono and 17 or 32) or is_mono and 9 or 17) } --: is(out, Frame)
+	local out = { bytes = bytes, samples = samples, rate = rate, layer = layer, kilobits = kilobits, tag_at = 4 + (is_first and (is_mono and 17 or 32) or is_mono and 9 or 17) } --: is(out, Frame)
 	return out
 end
 --: is_function(frame, { String, Number }, { Optional(Frame) })
 
+-- The frames that follow each other in `s`, from the first place where three do and the first is like `like` (a header is 4 bytes, which encoded sound can
+-- look like): their bytes, their seconds, and their bit rate in kbit/s if all have the same, else 0. 0, 0, 0 if there are none.
+local function run(s, like)
+	--: is(s, String); is(like, Frame)
+	local at = s:find("\255", 1, true)
+	while at and at + 3 <= #s do
+		local one = frame(s, at)
+		local two = one and one.rate == like.rate and one.layer == like.layer and frame(s, at + one.bytes)
+		if one and two and frame(s, at + one.bytes + two.bytes) then break end
+		at = s:find("\255", at + 1, true)
+	end
+	local bytes, seconds, same = 0, 0, nil --: is(same, Optional(Number))
+	while at do
+		local one = frame(s, at)
+		if not one or at + one.bytes - 1 > #s then break end
+		if same and same ~= one.kilobits then same = 0 end
+		bytes, seconds, at, same = bytes + one.bytes, seconds + one.samples / one.rate, at + one.bytes, same or one.kilobits
+	end
+	return bytes, seconds, same or 0
+end
+--: is_function(run, { String, Frame }, { Number, Number, Number })
+
 -- from: where `part` is in the file. Its length is the number of frames in a Xing, Info or VBRI header, which is exact. Without one, as in most files of one
--- bit rate, it's the file's bytes by the bytes per second of the frames in `part`: exact to a frame if all frames have one bit rate, and otherwise as far off as
--- the bit rate of these first frames differs from that of the whole file.
+-- bit rate, it's the file's bytes by the bytes per second of the frames in `part`, exact to a frame, if those frames and the ones at PROBES places further on
+-- all have one bit rate. Otherwise the file is taken as MOST_PLACES spans of equal size, each as long as the bit rate of the PLACE bytes at its beginning
+-- says: 256 KiB are read whatever the file's size, and the length is off by as much as those frames differ from the rest of their span.
 local function mp3(size, need, from, part, told)
 	--: is(size, Number); is(need, Need); is(from, Number); is(part, String); is(told, Function({ Optional(Facts) }, {}))
 	local at, first = 1, nil --: is(first, Optional(Frame))
@@ -579,18 +612,47 @@ local function mp3(size, need, from, part, told)
 		out.length_seconds = frames * begins.samples / begins.rate
 		return told(out)
 	end
-	local bytes, seconds, now = 0, 0, at
-	while true do
-		local one = frame(part, now)
-		if not one or now + one.bytes - 1 > #part then break end
-		bytes, seconds, now = bytes + one.bytes, seconds + one.samples / one.rate, now + one.bytes
-	end
-	if bytes == 0 then bytes, seconds = begins.bytes, begins.samples / begins.rate end
+	local sound_from = from + at - 1
 	need(max(0, size - 128), 128, function(tail)
 		-- An ID3v1 tag.
-		local sound = size - from - at + 1 - (tail:sub(1, 3) == "TAG" and 128 or 0)
-		if sound > 0 then out.length_seconds = sound * seconds / bytes end
-		told(out)
+		local sound = size - sound_from - (tail:sub(1, 3) == "TAG" and 128 or 0)
+		if sound <= 0 then return told(out) end
+		local bytes, seconds, same = run(part:sub(at), begins)
+		if bytes == 0 then bytes, seconds, same = begins.bytes, begins.samples / begins.rate, begins.kilobits end
+		local function sample()
+			local places = max(1, math.min(MOST_PLACES, floor(sound / PLACE)))
+			local span, sum, counted = sound / places, 0, 0
+			local function look(i)
+				--: is(i, Number)
+				if i > places then
+					-- A span without frames, such as a tag in the middle, counts as the average of the others.
+					out.length_seconds = counted > 0 and sound * sum / counted or sound * seconds / bytes
+					return told(out)
+				end
+				need(sound_from + floor((i - 1) * span), PLACE, function(piece)
+					local piece_bytes, piece_seconds = run(piece, begins)
+					if piece_bytes > 0 then sum, counted = sum + piece_seconds / piece_bytes, counted + 1 end
+					look(i + 1)
+				end)
+			end
+			--: is_function(look, { Number }, {})
+			look(1)
+		end
+		local function probe(i)
+			--: is(i, Number)
+			if same == 0 then return sample() end
+			if i > PROBES then
+				out.length_seconds = sound * seconds / bytes
+				return told(out)
+			end
+			need(sound_from + floor(sound * i / (PROBES + 1)), PLACE, function(piece)
+				local piece_bytes, _, there = run(piece, begins)
+				if piece_bytes > 0 and there ~= same then same = 0 end
+				probe(i + 1)
+			end)
+		end
+		--: is_function(probe, { Number }, {})
+		probe(1)
 	end)
 end
 --: is_function(mp3, { Number, Need, Number, String, Function({ Optional(Facts) }, {}) }, {})
@@ -700,7 +762,7 @@ function M.found_by(others)
 	end
 	--: is(read, file_finding.ReadPropertiesOf)
 	-- Has to change when `read` returns something else for the same film.
-	local own = { version = others.version .. ", film 2", read = read } --: is(own, file_finding.ReadProperties)
+	local own = { version = others.version .. ", film 3", read = read } --: is(own, file_finding.ReadProperties)
 	return own
 end
 --: is_function(M.found_by, { file_finding.ReadProperties }, { file_finding.ReadProperties })

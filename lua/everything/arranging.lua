@@ -1,26 +1,37 @@
 -- In which order the things in a list are, which of them are shown, and what is said about each: as data for each kind of list, and what makes of it what everything.arranged files by. It doesn't draw anything.
 --
 --   Kind: what can be shown, sorted and filtered in one kind of list, such as folders (arranging.FOLDER). Nothing in it is a function
---     parts, groups, sort, layout: below. has_folders: some of its things contain others, which can come first. words_in: the property that the words of the filter have to be in; nil: any
+--     label: what such lists are called, as a plural. parts, groups, sort, layout: below. has_folders: some of its things contain others, which can come first. words_in: the property that the words of the filter have to be in; nil: any
+--     squares_by: the id of the part, a number, that is the area of each thing in the layout "squares" (everything.squares); nil: the kind has no such layout
 --   Part: something that is known about a thing, such as its size. It can be a column of the list, a line below the names of the tiles, and what the list is sorted by; "sort_by_" and "show_" with its id are
 --     the actions for it (shipped.people). name: as properties are called, with the unit at the end. wide: its column, in heights of the text.
 --     begins_down: people expect the newest and the largest first, but names from A
 --     of: it's inside the files of these kinds (files.kinds' ids, separated by spaces), so it's only known once a file was read (files.read_values); nil: the list says it of each.
+--       An entry with a dot is an ending instead (".gguf"), for files that have no kind of their own.
+--     is_count: a count that can be large, written short: "7.24 B", "495 M"
 --       It's offered where there are such files. with: another property that is said with it, as "1920 × 1080"; it's then sorted by the product of both
+--     measured: it's the thing with all that it contains, so it's only known once that was measured, which begins when somebody shows the part or sorts by it (everything.measuring)
 --   Group: choices of the filter, of which one or several can be on. id: what the filter calls it. name: the property that they are about
 --     is: "text": the property is one of the chosen. Each choice is shown with how many things have it, and those that none has aren't shown.
 --       "time": it's from `days` days before today on, and before `to_days`. "number": it's from `from` to `to`, both inclusive. Of these, one choice is on at most
+--     of: as a Part's: the property is inside the files of these kinds. The group is offered where there are such files, each choice with how many have it, once all of them are read
+--       While one of its choices is on, a file of these kinds that wasn't read yet is hidden, as nobody knows whether it fits
+--     A choice with has = false: the files of these kinds that were read and don't have the property
 --   Supply: what a list has, by key, for all of this. keys(), mark(key): as everything.arranged's Contents. name(key): what people call it. is_folder(key)
 --     value(key, part): what it has for the part with this id; nil: unknown. sorts(key, part): what it's sorted by. said(key, name): the text property with this name, for counting
 --     properties(key): what the filter compares. text(key, part, count): for people, where it isn't what `written` makes of the value; nil: it is. count: as in arranging.text
 --     want(key, part): somebody looks at this part of it, so if it has to be read, it's read before others. there(kinds): whether it has things of one of these kinds
---     reading: of parts that have to be read. left(part) -> how many things aren't read yet. all(part): reads them all. stop(): no more are read
---     want, there, reading: nil: nothing has to be read
+--     reading: of what has to be read. left(kinds) -> how many things of these kinds aren't read yet. all(kinds): reads them all. stop(): no more are read
+--     is_read(key): what is inside it is known
+--     want, there, reading, is_read: nil: nothing has to be read
 --   Read: what was read of the things of one list: known(key), want(key, is_first), stop(): as files.read_values has them, by the list's keys
 --   arranging.supply(listed, read) -> the Supply of what is in a folder (everything.listed), with its names as keys. read: a Read; nil: nothing is read
 --   arranging.offered(kind, supply) -> the parts that it has something for
+--   arranging.read_names(kind) -> the names of the properties that have to be read from inside files for its parts and groups
+--   arranging.read_kinds(kind, sort, filter) -> the kinds of files that have to be read to sort and filter like this, separated by spaces; "": none
+--   arranging.counts(group, supply) -> for a group with `of`: by the id of each choice, how many things that were read have it
 --   arranging.orders(kind, supply) -> the ids it can be sorted by: "name", and each offered part; without a supply, each part
---   Layout: a map: as: "tiles" or "list"; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in the kind's layout
+--   Layout: a map: as: "tiles", "list", or "squares" for a kind with squares_by; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in the kind's layout
 --   arranging.shown(kind, layout) -> the parts that it shows, in the order of the kind's
 --   arranging.text(part, supply, key, written, count) -> for people; "": unknown. written: ui words, as everything.words' of; nil: as it is. count: how many items a folder has, if known
 --   arranging.by_name(name, is_plain) -> the value for names. Digits count as numbers, so that "2" comes before "10", and a name comes before the same with more behind it, whatever its ending is.
@@ -51,6 +62,8 @@ local M = {}
 --:   begins_down = Boolean,
 --:   of = Optional(String),
 --:   with = Optional(String),
+--:   is_count = Optional(Boolean),
+--:   measured = Optional(Boolean),
 --: }
 --: Choice = {
 --:   id = String,
@@ -59,6 +72,7 @@ local M = {}
 --:   to_days = Optional(Number),
 --:   from = Optional(Number),
 --:   to = Optional(Number),
+--:   has = Optional(Boolean),
 --: }
 --: Group = {
 --:   id = String,
@@ -66,15 +80,18 @@ local M = {}
 --:   name = String,
 --:   is = OneOf("text", "time", "number"),
 --:   choices = List(Choice),
+--:   of = Optional(String),
 --: }
 --: Kind = {
 --:   id = String,
+--:   label = String,
 --:   parts = List(Part),
 --:   groups = List(Group),
 --:   sort = Map(String, String),
 --:   layout = Map(String, String),
 --:   has_folders = Boolean,
 --:   words_in = Optional(String),
+--:   squares_by = Optional(String),
 --: }
 --: Reading = {
 --:   left = Function({ String }, { Number }),
@@ -99,6 +116,7 @@ local M = {}
 --:   want = Optional(Function({ String, String }, {})),
 --:   there = Optional(Function({ String }, { Boolean })),
 --:   reading = Optional(Reading),
+--:   is_read = Optional(Function({ String }, { Boolean })),
 --: }
 --: extends(Supply, arranged.Contents)
 --: Written = Function({ String, Optional(Json) }, { Optional(String) })
@@ -139,9 +157,30 @@ M.SIZES = {
 M.SIZE_IDS = {} --: is(M.SIZE_IDS, List(String))
 for i, one in ipairs(M.SIZES) do M.SIZE_IDS[i] = one.id end
 
+-- Seconds. The bounds are those of video sites' own filter: under 4 minutes, 4 to 20, over 20.
+M.LENGTHS = {
+	{ id = "short", label = "Under 4 min", from = nil, to = 240 - 1e-6 },
+	{ id = "medium", label = "4 to 20 min", from = 240, to = 1200 },
+	{ id = "long", label = "Over 20 min", from = 1200 + 1e-6, to = nil },
+	{ id = "none", label = "No length", has = false },
+}
+--: is(M.LENGTHS, List(Choice))
+-- Megapixels: width times height, as the column of dimensions is sorted, so a portrait and a landscape image of the same size are in the same choice. The bounds are between
+-- common sizes: under 1 MP are icons, thumbnails and 720p video; up to 5 MP screenshots and 1080p to 1440p video; up to 20 MP 4K video and phone photos; above that, camera photos.
+M.RESOLUTIONS = {
+	{ id = "small", label = "Under 1 MP", from = nil, to = 1 - 1e-9 },
+	{ id = "medium", label = "1 to 5 MP", from = 1, to = 5 },
+	{ id = "large", label = "5 to 20 MP", from = 5 + 1e-9, to = 20 },
+	{ id = "huge", label = "Over 20 MP", from = 20 + 1e-9, to = nil },
+	{ id = "none", label = "No dimensions", has = false },
+}
+--: is(M.RESOLUTIONS, List(Choice))
+
 local file_kinds = {} --: is(file_kinds, List(Choice))
 for i, one in ipairs(kinds.all) do file_kinds[i] = { id = one.id, label = one.label, days = nil, to_days = nil, from = nil, to = nil } end
 
+-- Files of model weights (weights.reading), which files.kinds has no kind for.
+local WEIGHTS = ".gguf .safetensors"
 M.parts = {
 	{ id = "size", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true },
 	{ id = "date", name = "changed_at_unix_seconds", label = "Date modified", wide = 10, begins_down = true },
@@ -149,13 +188,22 @@ M.parts = {
 	{ id = "length", name = "length_seconds", label = "Length", wide = 5, begins_down = true, of = "video audio" },
 	{ id = "dimensions", name = "width_px", label = "Dimensions", wide = 7.5, begins_down = true, of = "image video", with = "height_px" },
 	{ id = "frame_rate", name = "frames_per_second", label = "Frame rate", wide = 5.5, begins_down = true, of = "video" },
+	{ id = "font_family", name = "font_family", label = "Family", wide = 11, begins_down = false, of = "font" },
+	{ id = "font_style", name = "font_style", label = "Style", wide = 8, begins_down = false, of = "font" },
+	{ id = "architecture", name = "architecture", label = "Architecture", wide = 9, begins_down = false, of = WEIGHTS },
+	{ id = "parameters", name = "parameter_count", label = "Parameters", wide = 6.5, begins_down = true, of = WEIGHTS, is_count = true },
+	{ id = "quantization", name = "quantization", label = "Quantization", wide = 7.5, begins_down = false, of = WEIGHTS },
+	{ id = "context_length", name = "context_length_tokens", label = "Context length", wide = 8, begins_down = true, of = WEIGHTS },
+	{ id = "contained", name = "contained_bytes", label = "Size with contents", wide = 9, begins_down = true, measured = true },
 }
 --: is(M.parts, List(Part))
 
-M.FOLDER = { id = "folder", parts = M.parts, sort = M.SORT, layout = M.LAYOUT, has_folders = true, words_in = property.names.title, groups = {
+M.FOLDER = { id = "folder", label = "Folders", parts = M.parts, sort = M.SORT, layout = M.LAYOUT, has_folders = true, words_in = property.names.title, squares_by = "contained", groups = {
 	{ id = "kinds", label = "Type", name = "kind", is = "text", choices = file_kinds },
 	{ id = "modified", label = "Date modified", name = "changed_at", is = "time", choices = M.TIMES },
 	{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = M.SIZES },
+	{ id = "length", label = "Length", name = "length_seconds", is = "number", choices = M.LENGTHS, of = "video audio" },
+	{ id = "resolution", label = "Resolution", name = "megapixels", is = "number", choices = M.RESOLUTIONS, of = "image video" },
 } }
 --: is(M.FOLDER, Kind)
 
@@ -185,6 +233,19 @@ M.by_name = by_name
 
 local places = {} --: is(places, Map(String, Number))
 for i, one in ipairs(kinds.all) do places[one.id] = i end
+
+-- Whether a word is one of those in a text of words with spaces between.
+local function is_among(word, words)
+	--: is(word, String); is(words, String)
+	return (" " .. words .. " "):find(" " .. word .. " ", 1, true) ~= nil
+end
+--: is_function(is_among, { String, String }, { Boolean })
+-- Whether a thing is one of those that a part's or a group's `of` says: by its kind, or by the ending of its name.
+local function is_of(kind, name, of)
+	--: is(kind, String); is(name, String); is(of, String)
+	return is_among(kind, of) or kind ~= "folder" and of:find(".", 1, true) ~= nil and is_among("." .. kinds.ending(name), of)
+end
+--: is_function(is_of, { String, String, String }, { Boolean })
 
 local read_parts = {} --: is(read_parts, Map(String, Part))
 for _, one in ipairs(M.parts) do if one.of then read_parts[one.id] = one end end
@@ -217,19 +278,18 @@ function M.supply(all, read)
 	--: is_function(value, { String, String }, { Optional(Value) })
 	local function has(key, part)
 		--: is(key, String); is(part, Part)
-		return (" " .. (part.of or "") .. " "):find(" " .. kind_of(key) .. " ", 1, true) ~= nil
+		return is_of(kind_of(key), key, part.of or "")
 	end
 	--: is_function(has, { String, Part }, { Boolean })
 	local kinds_there = nil --: is(kinds_there, Optional(Set(String)))
-	local reading = read and { left = function(part)
-		local one, n = read_parts[part], 0
-		if not one or not read then return 0 end
-		for _, key in ipairs(all.names) do if has(key, one) and not read.known(key) then n = n + 1 end end
+	local reading = read and { left = function(wanted)
+		local n = 0
+		if not read then return 0 end
+		for _, key in ipairs(all.names) do if is_of(kind_of(key), key, wanted) and not read.known(key) then n = n + 1 end end
 		return n
-	end, all = function(part)
-		local one = read_parts[part]
-		if not one or not read then return end
-		for _, key in ipairs(all.names) do if has(key, one) then read.want(key, false) end end
+	end, all = function(wanted)
+		if not read then return end
+		for _, key in ipairs(all.names) do if is_of(kind_of(key), key, wanted) then read.want(key, false) end end
 	end, stop = read.stop } or nil
 	--: is(reading, Optional(Reading))
 	local own = { keys = function() return all.names end, mark = function(key)
@@ -243,7 +303,11 @@ function M.supply(all, read)
 			local a, b = read_value(known, one.name), read_value(known, with)
 			return type(a) == "number" and type(b) == "number" and a * b or nil
 		end
-		if part ~= "type" then return value(key, part) end
+		if part ~= "type" then
+			-- A text from inside a file is sorted as it's searched: "bold" beside "Bold".
+			local own = value(key, part)
+			return one and type(own) == "string" and texts.fold(own) or own
+		end
 		return tostring(10 + (places[kind_of(key)] or 80)) .. " " .. (all.is_folder(all.index[key] or 0) and "" or kinds.ending(key))
 	end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
 		local i = all.index[key] or 0
@@ -269,15 +333,70 @@ function M.supply(all, read)
 		local there = kinds_there
 		if not there then
 			there = {}
-			for _, key in ipairs(all.names) do there[kind_of(key)] = true end
+			for _, key in ipairs(all.names) do
+				local kind = kind_of(key)
+				there[kind] = true
+				if kind ~= "folder" then there["." .. kinds.ending(key)] = true end
+			end
 			kinds_there = there
 		end
 		for kind in wanted:gmatch("%S+") do if there[kind] then return true end end
 		return false
-	end, reading = reading } --: is(own, Supply)
+	end, reading = reading, is_read = read and function(key) return read ~= nil and read.known(key) ~= nil end or nil } --: is(own, Supply)
 	return own
 end
 --: is_function(M.supply, { Listed, Optional(Read) }, { Supply })
+
+function M.read_names(kind)
+	--: is(kind, Kind)
+	local out, taken = {}, {} --: is(out, List(String)); is(taken, Set(String))
+	local function add(name)
+		--: is(name, Optional(String))
+		if name and not taken[name] then out[#out + 1], taken[name] = name, true end
+	end
+	--: is_function(add, { Optional(String) }, {})
+	for _, part in ipairs(kind.parts) do
+		if part.of then
+			add(part.name)
+			add(part.with)
+		end
+	end
+	for _, group in ipairs(kind.groups) do if group.of then add(group.name) end end
+	return out
+end
+--: is_function(M.read_names, { Kind }, { List(String) })
+
+function M.read_kinds(kind, sort, filter)
+	--: is(kind, Kind); is(sort, Map(String, String)); is(filter, Map(String, String))
+	local out, by = {}, sort.by or kind.sort.by --: is(out, List(String))
+	for _, part in ipairs(kind.parts) do if part.id == by then out[#out + 1] = part.of end end
+	for _, group in ipairs(kind.groups) do if (filter[group.id] or "") ~= "" then out[#out + 1] = group.of end end
+	return table.concat(out, " ")
+end
+--: is_function(M.read_kinds, { Kind, Map(String, String), Map(String, String) }, { String })
+
+-- Whether a number is what a choice of a "number" group says.
+local function is_within(one, number)
+	--: is(one, Choice); is(number, Optional(Number))
+	if one.has == false then return number == nil end
+	local from, to = one.from, one.to
+	return number ~= nil and (not from or number >= from) and (not to or number <= to)
+end
+--: is_function(is_within, { Choice, Optional(Number) }, { Boolean })
+
+function M.counts(group, supply)
+	--: is(group, Group); is(supply, Supply)
+	local counts, wanted, is_read = {}, group.of, supply.is_read --: is(counts, Map(String, Number))
+	if not wanted or not is_read then return counts end
+	for _, key in ipairs(supply.keys()) do
+		if not is_of(supply.said(key, "kind") or "", supply.name(key), wanted) or not is_read(key) then continue end
+		local value = read_value(supply.properties(key), group.name)
+		local number = type(value) == "number" and value or nil
+		for _, one in ipairs(group.choices) do if is_within(one, number) then counts[one.id] = (counts[one.id] or 0) + 1 end end
+	end
+	return counts
+end
+--: is_function(M.counts, { Group, Supply }, { Map(String, Number) })
 
 function M.offered(kind, supply)
 	--: is(kind, Kind); is(supply, Supply)
@@ -305,12 +424,20 @@ function M.shown(kind, layout)
 end
 --: is_function(M.shown, { Kind, Map(String, String) }, { List(Part) })
 
+-- As weights.tensor writes counts, without zeros at the end: thousands (k), millions (M), billions (B), trillions (T).
+local SHORT = { { from = 1e12, letter = "T" }, { from = 1e9, letter = "B" }, { from = 1e6, letter = "M" }, { from = 1e3, letter = "k" } }
 function M.text(part, supply, key, written, count)
 	--: is(part, Part); is(supply, Supply); is(key, String); is(written, Optional(Written)); is(count, Optional(Number))
 	local own = supply.text(key, part.id, count)
 	if own then return own end
 	local value = supply.value(key, part.id)
 	if value == nil then return "" end
+	if part.is_count and type(value) == "number" then
+		for _, one in ipairs(SHORT) do
+			local n = value / one.from
+			if n >= 1 then return json.number(n < 100 and math.floor(n * 100 + 0.5) / 100 or math.floor(n + 0.5)) .. " " .. one.letter end
+		end
+	end
 	return written and written(part.name, value) or tostring(value)
 end
 --: is_function(M.text, { Part, Supply, String, Optional(Written), Optional(Number) }, { String })
@@ -332,6 +459,11 @@ function M.conditions(kind, filter, clock)
 			if one.id ~= chosen then continue end
 			local from, to = one.days, one.to_days
 			if group.is == "time" then out[#out + 1] = { is = "time from before", name = group.name, from_unix_seconds = from and clock.midnight - from * DAY or nil, before_unix_seconds = to and clock.midnight - to * DAY or nil }
+			elseif one.has == false then
+				local any = {} --: is(any, List(property.Condition))
+				for word in (group.of or ""):gmatch("%S+") do any[#any + 1] = { is = "text is", name = "kind", text = word } end
+				if #any > 0 then out[#out + 1] = { is = "any of", conditions = any } end
+				out[#out + 1] = { is = "not", condition = { is = "has", name = group.name } }
 			else out[#out + 1] = { is = "number from to", name = group.name, from = one.from, to = one.to } end
 		end
 	end
@@ -345,6 +477,14 @@ function M.filing(kind, supply, sort, filter, clock)
 	local is_part = false
 	for _, part in ipairs(kind.parts) do is_part = is_part or part.id == by end
 	local conditions = M.conditions(kind, filter, clock)
+	-- The kinds of files whose insides the filter is about: one that wasn't read yet doesn't fit, whatever is chosen.
+	local read_kinds = M.read_kinds(kind, { by = "name" }, filter)
+	local function is_known(now, key)
+		--: is(now, Supply); is(key, String)
+		local is_read = now.is_read
+		return read_kinds == "" or not is_read or not is_of(now.said(key, "kind") or "", now.name(key), read_kinds) or is_read(key)
+	end
+	--: is_function(is_known, { Supply, String }, { Boolean })
 	local own = { is_down = sort.direction == "descending", filed_of = function(key)
 		local now = supply()
 		local name = by_name(now.name(key), is_plain)
@@ -352,7 +492,10 @@ function M.filing(kind, supply, sort, filter, clock)
 		-- The name is the value where it's sorted by, so that it goes the other way round too.
 		if not is_part then return is_folder, name, "" end
 		return is_folder, now.sorts(key, by), name
-	end, fits = function(key) return #conditions == 0 or property.fits_folded(property.folded(supply().properties(key)), conditions) == true end } --: is(own, arranged.Filing)
+	end, fits = function(key)
+		local now = supply()
+		return #conditions == 0 or is_known(now, key) and property.fits_folded(property.folded(now.properties(key)), conditions) == true
+	end } --: is(own, arranged.Filing)
 	return own
 end
 --: is_function(M.filing, { Kind, Function({}, { Supply }), Map(String, String), Map(String, String), Clock }, { arranged.Filing })

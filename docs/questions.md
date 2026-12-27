@@ -193,7 +193,9 @@ Taken by the agent that built it (docs/media.md, "Files with a flattened image i
 - **Which image for what.** Taken: `mergedimage.png` wherever the image is looked at; `preview.png` only for thumbnails and tiles that ask for at most 4/3 of its size (it's 256 px at most).
 - **A file without the full image** (`.krz`). Taken: its preview opens as the image, 256 px, with "Preview only: the file has no full-size image." kept beside the name. Open: whether it should rather open as an archive.
 - **A layer is one line:** "Paint layer · visible · 100% · normal". Taken: that. Open: whether kind, visibility, opacity and blend mode should be separate entries, which is four times the lines.
-- **"Show as archive" opens a window of its own,** as "Show metadata" does, and is offered by the file's ending. Taken: that. It has no key.
+- **Hover previews.** Resting on an item of a list for 0.5 s shows its small picture or the first lines of its text next to the pointer. Only what the list has loaded anyway, so no file is read for it. The pointer passes through; it goes on a key, a press, scrolling or leaving. Not in tiles, which show the same, nor beside an open side preview. It's opaque even if menus are transparent, as text over the text of other rows can't be read. `hover_previews = false` turns it off. Open: colors and links in texts, and whether tiles should show a larger one.
+- **A board opens for reading, as everything else.** Items can be selected and copied, links open, and a double click on an item or "Edit" (Ctrl+E) begins changing it; the first tool is "Select". Taken: that (before, a drag moved an item at once, and "Edit" only showed the tools). Open: whether boards should be an exception, as they are in Excalidraw.
+- **"Show as archive" is a view in the file's own window,** as "Show as text" is, on Ctrl+T with the other views, and is offered by the content. Taken: that (it was a second window before).
 - **Blend modes are shown as the file names them** (`normal`, `svg:multiply`), not translated.
 - **A full image over 256 MB** isn't shown, and the preview isn't shown instead. Taken: that, as the preview would pass for the image.
 - **A file whose full image can't be decoded** opens as an archive with the reason. Taken: that, not the preview.
@@ -206,7 +208,8 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
   - Space alone does nothing on a board today. If a key is bound to it (`key_bindings`), that runs when Space is let go, and not if a drag began while it was held. A click without a movement while Space is held counts as a drag here. Or should only a real movement count?
   - Letting Space go during the drag doesn't end the pan; the button does.
   - The pointer becomes a hand only once it moves after Space went down.
-  - Only boards and the drawing over a picture take the hold. A 3D model, a picture that isn't drawn on and a folder don't pan with Space; on a film Space still plays and pauses at the press. Should Space+drag pan everything that can be panned?
+  - Everything that can be moved in its window pans with it (the coordinator's word): images larger than their window, also while they're cropped, 3D models, folders, texts, PDFs. Where Space also does something, such as playing a sound in a folder, that happens when Space is let go, and not after a drag. On a video Space still acts at the press. Not in the page, except for boards, and not on Windows, which doesn't tell the app when a key is let go.
+  - In a table or tree that has the keyboard, Space selects, and in a text that is edited it types, so neither pans with it.
 - **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
 - **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button, or a drag with Space held.
 - **A finger** that drags from empty space pans, as a finger has no wheel. Taken: an area is only selected with a mouse or pen.
@@ -318,13 +321,11 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
 ## Audio played in a folder
 Built on the user's "we still cant play mp3s in file browser itself" (media.md, "Audio in a folder"). Taken without asking:
 
-- **Each folder window has its own player,** so two windows can play at once. Or one for the whole app, where starting a file anywhere stops the other?
-- **When a file ends** and `sound.after_playing` is `stop`, its row goes back to a plain row and the bar goes away. Paused, both stay.
-- **A file that plays in the folder and is then opened in its own window** plays twice: the folder doesn't stop its own. Taken: left so; stopping the folder's when the window opens needs the window to tell the folder.
-- **Keys in the folder:** only Space (and K) and M. Left, Right, Up, Down and Home keep moving through the folder, so seeking and volume are on the bar. Previous and next audio file have no keys yet.
+- **A video or audio file in its own window and a file that a folder plays** can play at the same time; only the folders' files end each other, and the window of the same file takes it over. Or does starting anything pause everything else?
+- **Keys in the folder:** Space (and K), M, and the media keys while a window of the app has the keyboard. Left, Right, Up, Down and Home keep moving through the folder, so seeking and volume are on the bar. **MPRIS** (media keys when another window has the keyboard, and the desktop's display of what plays) is not built: see media.md.
 - **In the list layout** an audio file's cover isn't shown, as the control is in its place.
 - **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.things` Button takes a text or a named picture.
-- **In a page:** nothing follows a file that ended and a file starts at full volume, as the computer's `sound` settings aren't sent to the page. Not confirmed that it plays there: the trial's pointer didn't reach Chromium, and Space on a chosen audio file did nothing.
+- **In a page** nothing moves with the sound yet (an AnalyserNode behind `Voice.look()` is missing), and a visualization chosen there couldn't be kept in the computer's settings.
 - **A renamed or moved file** that plays is stopped, as it's found by its name in the folder.
 
 ## Model weights and programs
@@ -337,3 +338,17 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **"Signed by"** names who the file says signed it. Taken: no check of the signature or the chain, and no word for "not verified" beside it.
 - **Programs on Linux have no ending,** so "Show metadata" isn't offered for them in a folder, where only the name is known; opening one shows it. Taken: left so.
 - **In a web page** none of this is shown: the page has no tree for data files and no image metadata either.
+
+## Shortcuts from the search window
+
+- **Where a shortcut is set.** Taken: only in the search window, which lists every action that applies now. The marking menu and ☰ show shortcuts, but a press there runs the action. An action that doesn't apply now, such as "Save" without changes, isn't listed, so its shortcut can only be set in the settings then.
+- **A new shortcut replaces all that the action had.** Several for one action are still possible in `settings.toml`.
+- **A shortcut that was taken from another action** doesn't go back by itself when the taker gives it up; Delete on the other action restores it. Taken: this, as in other programs.
+- **In a web page** the search window shows shortcuts but can't set them.
+
+## Comparing two files
+
+- **Which one is the base.** Taken: the older one, by when it was changed. There is no action to swap them.
+- **What is typed in the older file and not saved** isn't compared; what is on the disk is.
+- **One file with one from elsewhere** can't be chosen yet: both have to be selected in the same list. "Compare with…" could ask for the second.
+- **Images** aren't compared. **In a web page** there is no "Compare", as a file has one window there.

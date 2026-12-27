@@ -94,6 +94,10 @@ function M.new(o)
 			local window = o.window()
 			chooser = id
 			if window then window.open_chooser(key .. " " .. id) end
+		end, pan = function(is_on)
+			local window = o.window()
+			local pan = window and window.pan
+			return pan ~= nil and pan(is_on)
 		end, hide_controls = function()
 			local window = o.window()
 			return window ~= nil and window.hide_controls()
@@ -223,6 +227,12 @@ function M.route(options, all)
 			local there = one and one.given()
 			if there then return there.picks(inner) end
 			return options.picks(paths)
+		end,
+		hover = function(paths)
+			local one, inner = in_one(paths)
+			local there = one and one.given() or options
+			local ask = there.hover
+			return ask and ask(one and inner or paths) or nil
 		end,
 		passing = { under = function(paths, x, y)
 			local one, inner = in_one(paths)

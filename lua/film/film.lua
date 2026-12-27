@@ -44,6 +44,8 @@
 --     sound(n, from, count, done): samples of the n-th audio track, as
 --       bind.memory's Floats, those of one moment beside each other, from -1 to 1.
 --       Sample 0 is where the video begins. Where the track has none, there's silence
+--     peaks(n, told) -> a request: the waveform of the whole n-th audio track, from a process of its own, so that playing isn't held up. told(Peaks, why) is called
+--       several times, each time with more of the file, until is_complete, or once with nil and why
 --     lines(n, from, to, done): those of the n-th of texts, also if they are bitmaps, that are shown at some moment from one time to before the
 --       other: a list of Lines, in their order. One that began more than 10 seconds before `from` can be missing, as no file says that it's there
 --     give(px): pixels of a frame that nobody holds anymore. The next one of this size is written over them, as new memory of that size takes longer than
@@ -55,6 +57,8 @@
 --     { px, w, h, left, top, width, height }: px, w, h as draw.list's image takes them; and where that is on the video's frame, whose
 --     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a video's black bars were cropped. length: nil if the file doesn't say and no other
 --     line comes soon after `to`: then it's seen beyond that
+--   Peaks: pairs: `count` times two bytes, the least and the largest sample (int8, -127 to 127, all channels mixed) of each stretch of `per` samples from the start on;
+--     rate: samples a second. count is at most 4096
 --   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
 --     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels.
 --     With `planes`, it's draw.planes' Planes, already with the turn that the film needs, and px are their words
@@ -86,6 +90,8 @@ local MOST_TEXT, MOST_PROBLEMS = 2 ^ 24, 100
 local COLORS, SLICE = 256, 4
 -- As many pictures' memory is kept for the next ones.
 local GIVEN = 4
+-- film.peaks' MOST.
+local MOST_PEAKS = 4096
 
 local floor, max = math.floor, math.max
 
@@ -459,6 +465,47 @@ function Film:sound(n, from, count, done)
 end
 --: is_function(Film.sound, { Film, Number, Number, Number, Heard }, { Request })
 
+--: Peaks = {
+--:   pairs = String,
+--:   count = Number,
+--:   per = Number,
+--:   rate = Number,
+--:   is_complete = Boolean,
+--: }
+--: Measured = Function({ Optional(Peaks), Optional(String) }, {})
+
+function Film:peaks(n, told)
+	--: is(n, Number)
+	--: is(told, Measured)
+	local sound, listener = self.sounds[n], self.listening[n]
+	if not sound or not listener then error("this film has no sound " .. n) end
+	local worker = self.measuring[n] or worker_for("sound", listener.track, listener.num, listener.den)
+	self.measuring[n] = worker
+	local request = new_request()
+	local expected = floor((sound.length or self.length or 0) * sound.rate)
+	local function some()
+		ask(self, worker, request, "peaks", { expected }, MOST_MS, function(answer, why)
+			local process = worker.process
+			if not answer or not process then return told(nil, why) end
+			local numbers = answer.numbers
+			local count, per, rate = numbers[2] or 0, numbers[3] or 0, numbers[5] or 0
+			local is_right = count >= 0 and count <= MOST_PEAKS and count % 1 == 0 and per >= 1 and rate >= 1
+			local room = self.opts.memory.Bytes(is_right and 2 * count or 0)
+			if not is_right or count > 0 and not process:read(0, room) then
+				stop(worker)
+				return told(nil, "the audio can't be read")
+			end
+			local is_complete = numbers[4] == 1
+			if is_complete then stop(worker) end
+			told({ pairs = room:text(0, 2 * count), count = count, per = per, rate = rate, is_complete = is_complete })
+			if not is_complete and not request.is_cancelled then some() end
+		end)
+	end
+	some()
+	return request
+end
+--: is_function(Film.peaks, { Film, Number, Measured }, { Request })
+
 -- Subtitles -----------------------------------------------------------------
 
 --: Told = Function({ Optional(List(Line)), Optional(String) }, {})
@@ -613,6 +660,7 @@ function Film:close()
 	for _, worker in ipairs({ self.asking, self.looking or self.asking, self.covering or self.asking, self.indexing or self.asking }) do stop(worker) end
 	for _, worker in ipairs(self.listening) do stop(worker) end
 	for _, worker in ipairs(self.reading) do stop(worker) end
+	for _, worker in pairs(self.measuring) do stop(worker) end
 	local file = self.file
 	if file then file:close() end
 	self.file = nil
@@ -759,11 +807,11 @@ local function films(opts)
 			-- index, each sound and each of the texts. ticks: when each picture is seen.
 			local self = setmetatable({ opts = opts, library = library, file = file, is_closed = false, start = 0, length = nil, format = "", given = {}, pictures = nil, sounds = {}, texts = {},
 				chapters = {}, about = {}, has_cover = false, cover_size = nil, problems = {}, problem_count = 0, asking = worker_for("about", -1, 1, 1),
-				looking = nil, covering = nil, indexing = nil, listening = {}, reading = {}, ticks = nil }, Film)
+				looking = nil, covering = nil, indexing = nil, listening = {}, reading = {}, measuring = {}, ticks = nil }, Film)
 			--: is(self.length, Optional(Number)); is(self.pictures, Optional(Pictures)); is(self.sounds, List(Sound))
 			--: is(self.texts, List(Text)); is(self.chapters, List(Chapter)); is(self.about, Map(String, String)); is(self.problems, List(Problem))
 			--: is(self.cover_size, Optional(Size)); is(self.looking, Optional(Worker)); is(self.covering, Optional(Worker))
-			--: is(self.indexing, Optional(Worker)); is(self.listening, List(Worker)); is(self.reading, List(Worker)); is(self.ticks, Optional(memories.Doubles))
+			--: is(self.indexing, Optional(Worker)); is(self.listening, List(Worker)); is(self.reading, List(Worker)); is(self.measuring, Map(Number, Worker)); is(self.ticks, Optional(memories.Doubles))
 			local asking = self.asking
 			local is_small = library == small
 			ask(self, asking, new_request(), "about", { is_small and 1 or 0 }, MOST_MS, function(answer, why)

@@ -21,7 +21,7 @@
 --     ask: provides a parameter of an action directly on the thing, such as an area of a picture
 --     again(data): restores a change from Change.kept, after a restart
 --     tools: editing tools, the first one is the default; nil: it's read-only, or always editable, like a text
---     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to)
+--     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to). hover(paths): what is shown beside the pointer while it rests there; nil: nothing
 --     history: only for views with their own undo, such as texts
 --     behind(): the background for transparent parts, as in everything.look; nil: the thing isn't transparent
 --     mode(): how it fills its window (ui.filling), if that can be changed now; nil: it can't
@@ -76,6 +76,7 @@ local elements = require("ui.elements")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local listed = require("everything.listed")
+local listing = require("finding.listing")
 local keeping = require("ui.kept")
 local paints = require("draw.paint")
 local planes = require("ui.plane")
@@ -111,6 +112,8 @@ M.STOPPED = "It was stopped."
 --: SmallOf = { at = String, name = String, reach = reaching.Reach, types = described.Types, part = thing.Thing }
 -- What is dragged over a view, before it's there.
 --: Held = { name = String, small = Small }
+-- The item under the pointer, whose preview is known already and says more than the view shows of it.
+--: Hovered = { key = String, small = Small }
 -- One file for other programs. write tells its content.
 --: Given = { name = String, type = String, write = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- What a View gets from its window:
@@ -153,8 +156,9 @@ M.STOPPED = "It was stopped."
 --   keep(): out() has changed. sized(): size() has changed
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
+--   against: another file, whose text is the base that this one's is compared with for as long as the view is open. follow(told) -> stop(): told(bytes) once it's read and again when it changes; told(nil, why) if it can't be read
 -- change_model(f): f(its settings for models) -> the Change of one. nil: nothing can be written here.
--- arrange(arranged): what the settings say of this folder; what is nil in it stays. look_for_folders(what): what it says of that ("sort", "filter" or "layout") holds for all folders from now on. nil: nothing can be written here. clock(): nil: nobody knows it
+-- arrange(kind, arranged): what the settings say of this list, whose kind has that id (everything.list_kinds); what is nil in it stays. arrange_all(kind, what): what they say of that ("sort", "filter" or "layout") for this list holds for all lists of its kind from now on. nil: nothing can be written here. clock(): nil: nobody knows it
 -- A file that the program itself uses, such as its settings. While a window shows it, the text in the window applies, even if it isn't saved yet.
 --   description: the allowed content
 --   problem(): why it can't be written, or nil
@@ -170,6 +174,7 @@ M.STOPPED = "It was stopped."
 --:   summary = String,
 --: }
 --: Applied = { description = descriptions.Description, problem = Function({}, { Optional(String) }), copied = Function({ String, String }, { Optional(selections.Offered), List(String) }), open = Function({ Shown }, { Applying }) }
+-- measure(folder_at) -> a finding.listing Listing of what takes up the space below the folder there (disks.space_use's); nil, or no such function: it's measured through `list`
 -- is_cut(thing): it was cut and hasn't been pasted yet. sample(names, listed, folder_at): a list that stands for many things (Many); nil: things are there anyway
 --: Content = OneOf(String, Function({ String, String, Function({ Optional(String) }, {}) }, {}))
 -- is_missing(thing): whether it's a link to something that isn't there; nil: that isn't known here
@@ -181,10 +186,12 @@ M.STOPPED = "It was stopped."
 --:   enter = Function({}, {}),
 --:   close = Function({}, {}),
 --: }
+--: Against = { name = String, follow = Function({ Function({ Optional(String), String }, {}) }, { Function({}, {}) }) }
 --: Around = {
+--:   against = Optional(Against),
 --:   knows = Optional(Function({ String }, {})),
 --:   add_to = Optional(Function({ String, Content, String, Boolean, Function({ Boolean }, {}) }, {})),
---:   leave = Optional(Function({}, {})),
+--:   save_as = Optional(Function({ String, Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
 --:   is_draft = Boolean,
 --:   is_missing = Optional(Function({ thing.Thing }, { Boolean })),
 --:   empty_text = Optional(String),
@@ -207,11 +214,12 @@ M.STOPPED = "It was stopped."
 --:   timers = timers.Timers,
 --:   files = Optional(Files),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
+--:   measure = Optional(Function({ String }, { Optional(listing.Listing) })),
 --:   is_cut = Optional(Function({ String }, { Boolean })),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(thing.Thing) })),
---:   arrange = Optional(Function({ arranging.Arranged }, {})),
+--:   arrange = Optional(Function({ String, arranging.Arranged }, {})),
+--:   arrange_all = Optional(Function({ String, OneOf("sort", "filter", "layout") }, {})),
 --:   change_model = Optional(Function({ Function({ declared_settings.Model }, { declared.Change }) }, {})),
---:   look_for_folders = Optional(Function({ OneOf("sort", "filter", "layout") }, {})),
 --:   clock = Optional(Function({}, { arranging.Clock })),
 --:   written = Optional(arranging.Written),
 --:   opens = Function({ controls.Press }, { Boolean }),
@@ -273,7 +281,7 @@ M.STOPPED = "It was stopped."
 --: Many = { folder_at = String, status = Function({ Number }, { String }), is_folder = Function({ Number }, { Boolean }), count = Number, at = Function({ Number }, { String }), name = Function({ Number }, { String }), thing = Function({ Number }, { Optional(thing.Thing) }) }
 --: Manys = { of = Function({ List(thing.Thing) }, { Optional(Many) }), whole = Function({ List(thing.Thing), Function({ List(thing.Thing) }, {}) }, { Function({}, {}) }) }
 -- has(thing): it's one of the chosen ones.
---: Things = { has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}) }
+--: Things = { has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}), hover = Optional(Function({ List(String) }, { Optional(Hovered) })) }
 -- A preview beside the thing, of what is chosen in it. wide(): in logical pixels; nil: it's hidden. set_wide(wide): the user has changed it.
 --: SidePreview = { wide = Function({}, { Optional(Number) }), set_wide = Function({ Number }, {}) }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, { Boolean }), text = String }

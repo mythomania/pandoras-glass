@@ -95,7 +95,7 @@ What exists: `copy` on a picture offers the edited version as `image/png`, encod
 
 ### Ctrl+S, and the dialog
 
-What exists: `save` replaces the content of the thing's file; "Save a copy" and "Convert…" write next to the original under a name the app makes up [C]. Nothing takes a
+What exists: `save` replaces the content of the thing's file; "Convert…" writes next to the original under a name the app makes up [C]. Nothing takes a
 place. For asking, the app has: a text (`asks = "…"` in `shipped.lua`), one of a few values (`choosing.lua`, in the search window), and a folder (`pick_folder`: the search
 window with only folders, and while that question is open, a click on a folder in any folder window answers it, `thing_window.lua:1271`).
 
@@ -413,8 +413,8 @@ Where what was built differs from the above:
 - **Keys from anywhere:** `desktop.global_shortcuts` lists action ids; they're asked for together with the search key. Only the portal's GlobalShortcuts implements
   `keys.Keys`, and it wasn't tried here: the trial compositor has no portal.
 - **The place** (`actions/places.lua`): a Param that wants `"place"`. While one is asked, each folder window shows the name field; Enter there answers with that folder. It
-  begins in the thing's folder, or for a draft where the last one went, else home. Nothing is replaced: a taken name gets a number. Only pictures have "Save as…" so far, and
-  nothing asks for existing things (Open) yet.
+  begins in the thing's folder, or for a draft where the last one went, else home. Nothing is replaced: a taken name gets a number. Pictures, texts and
+  tables have "Save as…", after which the window shows the new file; a folder window that was only opened for the question closes. Nothing asks for existing things (Open) yet.
 - **Not built of the gaps:** J (wheel and tool keys), I (font), and closing after Copy (question 3).
 
 ## Not verified

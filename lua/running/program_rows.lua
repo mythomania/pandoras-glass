@@ -7,6 +7,7 @@
 --     command: what it was started with. It can have private things in it. process_number. parent_key: of the one that started it. user_name: whose it is. state: "running", "waiting", "paused", "ended"
 --     started_at: a time. processor_share: of one processor since the time before, so 2 is two of them in full. memory_bytes: its own, without what others would have to load anyway
 --     read_bytes_per_second, written_bytes_per_second: from and to disks since the time before. read_bytes, written_bytes: since it began
+--     started_count: how many programs that it started, or that those started, still run; not there if none
 local listing = require("finding.listing")
 local property = require("finding.property")
 local results = require("results")

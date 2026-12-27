@@ -296,6 +296,7 @@ local memory = require("bind.memory")
 --: 	posix_spawnattr_destroy = Function({ posix_spawnattr_t }, { Number }),
 --: 	posix_spawnattr_init = Function({}, { Number, posix_spawnattr_t }),
 --: 	posix_spawnattr_setflags = Function({ posix_spawnattr_t, Number }, { Boolean, Optional(Number) }),
+--: 	prctl_PR_SET_NAME = Function({ String }, { Boolean, Optional(Number) }),
 --: 	prctl_PR_SET_NO_NEW_PRIVS = Function({ Number, Number, Number, Number }, { Boolean, Optional(Number) }),
 --: 	prctl_PR_SET_PDEATHSIG = Function({ Number }, { Boolean, Optional(Number) }),
 --: 	prctl_PR_SET_SECCOMP = Function({ Number, sock_fprog }, { Boolean, Optional(Number) }),

@@ -17,6 +17,8 @@
 --     step(n): n pictures on, or back if n is negative, and stands there
 --     set_speed(speed): 1 is as it was made; from 0.25 to 4. The pitch stays
 --     set_volume(volume): from 0 to 1
+--     recent(count, out) -> out, rate: the `count` samples before the one that is heard now, the channels mixed to one, as out[1] to out[count]; nil if they
+--       aren't there, as after ten seconds of pause. Nothing is decoded for it: they are what was kept of the sound that went to the output
 --     listen(n): to the n-th of film.sounds, or to none if n is nil
 --     read(n, from): the n-th of film.texts, or none if n is nil. from (optional): another film that has them, such as a file of
 --       subtitles for this one, which stays open too
@@ -679,6 +681,29 @@ function Player:set_volume(volume)
 	self.volume = volume
 	if self.stream then self.stream:set_volume(volume) end
 end
+
+function Player:recent(count, out)
+	--: is(count, Number); is(out, List(Number))
+	local sound = self.film.sounds[self.track or 0]
+	if not sound then return nil, 0 end
+	local to, channels = floor(position(self) * sound.rate + 0.5), sound.channels
+	local from, filled = to - count, 0
+	for _, chunk in ipairs(self.chunks) do
+		local samples, first = chunk.samples, chunk.from
+		for at = max(from, first), min(to, first + chunk.count) - 1 do
+			local sum = 0
+			if samples then
+				local base = (at - first) * channels
+				for c = 0, channels - 1 do sum = sum + samples:get(base + c) end
+			end
+			out[at - from + 1] = sum / channels
+			filled = filled + 1
+		end
+	end
+	if filled < count then return nil, 0 end
+	return out, sound.rate
+end
+--: is_function(Player.recent, { Player, Number, List(Number) }, { Optional(List(Number)), Number })
 
 function Player:listen(n)
 	--: is(n, Optional(Number))

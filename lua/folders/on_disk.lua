@@ -2,6 +2,7 @@
 --
 --   folders({ start, wake, now_ms, watch, is_low }) -> { at(path) -> a folder.Folder, copy, outline, glance, close() }. outline(path, told): what is there, with little about each, for long lists; told(Outline) or told(nil, why)
 --     glance(path, most, told): how many names there are that aren't hidden, and the first of them by name.
+--     measure(path, share, most_depth, hear) -> stop(): what takes up the space below the folder there, as disks.space_use's walk tells it, measured by the disk's process
 -- copy(entry, place, told): of a file or folder from here to a folder from here, in a process of its own meanwhile, with all
 --     metadata and links. Until it's finished, it's called NAME.part, which remains if a folder is stopped or fails. nil: it isn't from here. start: of companions.lua. watch(path, heard) -> stop, or nil and why,
 --     heard: files.on_disk's Heard; or nil: then changes can't be followed. is_low: with low priority, for work that nobody waits for
@@ -24,6 +25,7 @@ local identities_of = require("files.identities")
 local named_texts = require("files.named_texts")
 local property = require("finding.property")
 local results = require("results")
+local space_use = require("disks.space_use")
 
 --: Options = { is_low = Optional(Boolean), start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), watch = Optional(Function({ String, on_disk.Heard }, { Optional(Function({}, {})), Optional(String) })) }
 --: local Running = results.Running
@@ -48,6 +50,8 @@ local PIECE = 4 * 2 ^ 20
 local LOOK_AGAIN_MS = 1000
 -- How long reading a list goes on before others have their turn.
 local TURN_MS = 8
+-- How often a measuring says what it has so far (ms).
+local USES_MS = 400
 local NONE = apart_values.NONE
 
 return function(options)
@@ -302,7 +306,7 @@ return function(options)
 			end
 			--: is_function(changed, { Status }, { files.File })
 			local known = { path = full, identity = identities.of(full), status = status } --: is(known, Known)
-			local own = { is_same_as = function(other) return is_same(known, known_files[other]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, version = ("%.0f %.0f.%09.0f"):format(status.number, status.ctime, status.ctime_ns), is_program = status.rights % 128 >= 64,
+			local own = { is_same_as = function(other) return is_same(known, known_files[other]) end, size_bytes = status.size, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, version = disk_work.version_of(status), is_program = status.rights % 128 >= 64,
 				unpacks_before_bytes = nil, loses_if_changed = {},
 				read = function(told) return read(full, nil, 0, nil, told) end,
 				read_part = function(range, told) return read(full, status, range.from_byte, range.count_bytes, told) end,
@@ -695,7 +699,61 @@ return function(options)
 	end
 	--: is_function(copy, { OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)), Optional(Boolean) }, { Optional(Running) })
 
-	return { copy = copy, at = function(path)
+	-- As space_use.walk, in the process of the disk. With what it has so far every USES_MS, as that is all that it keeps.
+	local function measure(path, share, most_depth, hear)
+		--: is(path, String); is(share, Number); is(most_depth, Number); is(hear, Function({ space_use.State }, {}))
+		local disk, is_over, told_at = start(), false, options.now_ms()
+		disk.hold()
+		local function finish(state)
+			--: is(state, space_use.State)
+			if is_over then return end
+			is_over = true
+			disk.let_go()
+			hear(state)
+		end
+		--: is_function(finish, { space_use.State }, {})
+		local function fail(why)
+			--: is(why, Optional(String))
+			finish({ uses = {}, files = 0, bytes = 0, is_done = true, why = why or "the process for disk access ended unexpectedly" })
+		end
+		--: is_function(fail, { Optional(String) }, {})
+		disk.ask("begin_measure", { path, disk_work.OUTERMOST, share, most_depth }, function(begun, why)
+			local id = begun and begun[1]
+			if not id then return fail(why) end
+			local function go_on()
+				if is_over then return disk.ask("stop_measuring", { id }, function() end) end
+				local with_uses = options.now_ms() - told_at >= USES_MS
+				disk.ask("go_on_measuring", { id, with_uses }, function(got, trouble)
+					if is_over then return end
+					if not got then return fail(trouble) end
+					local files_seen, bytes, packed = got[2], got[3], got[4]
+					if type(packed) ~= "string" or type(files_seen) ~= "number" or type(bytes) ~= "number" then return go_on() end
+					local uses, all = {}, apart_values.unpacked(packed) --: is(uses, List(space_use.Use))
+					for i = 1, #all - 6, 7 do
+						local key, is_folder, own, files_in, unknown, smaller_count, smaller_bytes = all[i], all[i + 1], all[i + 2], all[i + 3], all[i + 4], all[i + 5], all[i + 6]
+						if type(key) == "string" and type(own) == "number" and type(files_in) == "number" and type(unknown) == "number" and type(smaller_count) == "number" and type(smaller_bytes) == "number" then
+							uses[#uses + 1] = { key = key, is_folder = is_folder == true, bytes = own, files = files_in, unknown = unknown, smaller_count = smaller_count, smaller_bytes = smaller_bytes }
+						end
+					end
+					local state = { uses = uses, files = files_seen, bytes = bytes, is_done = got[1] == true, why = nil } --: is(state, space_use.State)
+					if state.is_done then return finish(state) end
+					told_at = options.now_ms()
+					hear(state)
+					go_on()
+				end)
+			end
+			--: is_function(go_on, {}, {})
+			go_on()
+		end)
+		return function()
+			if is_over then return end
+			is_over = true
+			disk.let_go()
+		end
+	end
+	--: is_function(measure, { String, Number, Number, Function({ space_use.State }, {}) }, { Function({}, {}) })
+
+	return { copy = copy, measure = measure, at = function(path)
 		--: is(path, String)
 		return on(start(), path)
 	end, outline = function(path, told)

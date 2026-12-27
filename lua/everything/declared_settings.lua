@@ -12,6 +12,8 @@ local effect_kinds = require("backdrop.kind")
 local effects = require("backdrop.effects")
 local filling = require("ui.filling")
 local format_names = require("data.format_names")
+local json = require("web.json")
+local list_kinds = require("everything.list_kinds")
 local notations = require("colors.notation")
 local web_rules = require("everything.web_rules")
 
@@ -19,8 +21,7 @@ local M = {}
 
 --: local At = declared.At
 --: local Known = declared.Known
-local setting, optional, entries, section, whole_section, cascade, named = declared.setting, declared.optional, declared.entries, declared.section, declared.whole_section, declared.cascade, declared.named
-local whole_table = declared.whole_table
+local setting, optional, entries, section, cascade, named = declared.setting, declared.optional, declared.entries, declared.section, declared.cascade, declared.named
 local SWITCH, TEXT, COLOR, number, whole, choice, list = declared.SWITCH, declared.TEXT, declared.COLOR, declared.number, declared.whole, declared.choice, declared.list
 
 M.MOST_EDGE = 65535
@@ -85,50 +86,70 @@ function BackdropEffects.read(at)
 	}, BackdropEffects)
 end
 
-local orders, parts = {}, {} --: is(orders, List(String)); is(parts, List(String))
-for i, id in ipairs(arranging.orders(arranging.FOLDER, nil)) do orders[i] = id end
-for i, one in ipairs(arranging.parts) do parts[i] = one.id end
-local ORDERS, PARTS = choice(orders), list(choice(parts)) --: is(PARTS, declared.Kind(List(String)))
+local DIRECTION, NAME_ORDER, FOLDER_POSITION, VIEW = choice({ "ascending", "descending" }), choice({ "natural", "plain" }), choice({ "mixed", "first" }), choice({ "tiles", "list" })
+local VIEW_WITH_SQUARES = choice({ "tiles", "list", "squares" })
 
-local FolderSort = {}
-FolderSort.__index = FolderSort
-function FolderSort.read(at)
-	--: is(at, At)
+local function words_of(text)
+	--: is(text, Optional(String))
+	local out = {} --: is(out, List(String))
+	for word in (text or ""):gmatch("%S+") do out[#out + 1] = word end
+	return out
+end
+--: is_function(words_of, { Optional(String) }, { List(String) })
+
+-- The filter groups of a kind of list (everything.arranging), by the group's id: the ids of the choices that are on. Not set and []: the group lets everything through.
+--: ListFilters = Map(String, declared.Setting(Optional(List(String))))
+local function read_list_filters(at, kind)
+	--: is(at, At); is(kind, arranging.Kind)
+	local out = {} --: is(out, ListFilters)
+	for _, group in ipairs(kind.groups) do
+		local ids = {} --: is(ids, List(String))
+		for i, one in ipairs(group.choices) do ids[i] = one.id end
+		local chosen = list(choice(ids), nil, group.is ~= "text" and 1 or nil) --: is(chosen, declared.Kind(List(String)))
+		out[group.id] = optional(at, "filter_" .. group.id, chosen, group.label .. (group.is == "text" and ": only items with one of these." or ": only items with this. One at most.") .. " []: all items.")
+	end
+	return out
+end
+--: is_function(read_list_filters, { At, arranging.Kind }, { ListFilters })
+
+-- The sort, filter and view of one kind of list. What can be said in each line, and what counts if it isn't, is the kind's data (everything.arranging's Kind).
+-- folder_position: nil for a kind without folders.
+local ListSettings = {}
+ListSettings.__index = ListSettings
+function ListSettings.read(at, kind)
+	--: is(at, At); is(kind, arranging.Kind)
+	local ids = {} --: is(ids, List(String))
+	for i, one in ipairs(kind.parts) do ids[i] = one.id end
+	local parts = list(choice(ids)) --: is(parts, declared.Kind(List(String)))
+	local sort, layout, wide, preview_wide = kind.sort, kind.layout, json.read(kind.layout.preview_wide or ""), 320
+	if type(wide) == "number" then preview_wide = wide end
+	local folder_position = nil --: is(folder_position, Optional(declared.Setting(String)))
+	if kind.has_folders then folder_position = setting(at, "folder_position", FOLDER_POSITION, sort.folders or "mixed", "mixed: folders among files. first: folders before files.") end
 	return setmetatable({
-		table = whole_table(at),
-		sort_by = setting(at, "sort_by", ORDERS, "name", "What folders are sorted by."),
-		direction = setting(at, "direction", choice({ "ascending", "descending" }), "ascending", ""),
-		name_order = setting(at, "name_order", choice({ "natural", "plain" }), "natural", "natural: 2 before 10. plain: 10 before 2."),
-		folder_position = setting(at, "folder_position", choice({ "mixed", "first" }), "mixed", "mixed: folders among files. first: folders before files."),
-	}, FolderSort)
+		sort_by = setting(at, "sort_by", choice(arranging.orders(kind, nil)), sort.by or "name", "What the list is sorted by."),
+		direction = setting(at, "direction", DIRECTION, sort.direction or "ascending", ""),
+		name_order = setting(at, "name_order", NAME_ORDER, sort.names or "natural", "natural: 2 before 10. plain: 10 before 2."),
+		folder_position = folder_position,
+		filter_words = optional(at, "filter_words", TEXT, kind.words_in and "Only items with these words in the name." or "Only items with these words in any property."),
+		filters = read_list_filters(at, kind),
+		view = setting(at, "view", kind.squares_by and VIEW_WITH_SQUARES or VIEW, layout.as or "tiles", "tiles: previews with details below the name. list: rows with columns." .. (kind.squares_by and " squares: rectangles sized by what each item contains." or "")),
+		columns = setting(at, "columns", parts, words_of(layout.list), "Columns of the list view, after the name."),
+		tile_details = setting(at, "tile_details", parts, words_of(layout.tiles), "Details below a tile's name."),
+		hover_previews = setting(at, "hover_previews", SWITCH, true, "Show a preview on hover in list view."),
+		side_preview = setting(at, "side_preview", SWITCH, layout.preview == "true", "Show a preview of the selected item beside the list."),
+		side_preview_width_pixels = setting(at, "side_preview_width_pixels", number(80, 4000), preview_wide, "Width of the side preview, in logical pixels."),
+	}, ListSettings)
 end
 
-local FolderFilter = {}
-FolderFilter.__index = FolderFilter
-function FolderFilter.read(at)
+-- By the id of the kind: one table for each kind of list there is.
+--: Lists = Map(String, ListSettings)
+local function read_lists(at)
 	--: is(at, At)
-	return setmetatable({
-		table = whole_table(at),
-		name_contains = optional(at, "name_contains", TEXT, "Words in the name."),
-		file_types = optional(at, "file_types", TEXTS, "File types, such as \"image\" and \"video\"."),
-		date_modified = optional(at, "date_modified", choice(arranging.TIME_IDS), "Date modified."),
-		file_size = optional(at, "file_size", choice(arranging.SIZE_IDS), "File size."),
-	}, FolderFilter)
+	local out = {} --: is(out, Lists)
+	for _, kind in ipairs(list_kinds.every) do out[kind.id] = ListSettings.read(section(at, kind.id, kind.label .. "."), kind) end
+	return out
 end
-
-local FolderLayout = {}
-FolderLayout.__index = FolderLayout
-function FolderLayout.read(at)
-	--: is(at, At)
-	return setmetatable({
-		table = whole_table(at),
-		view = setting(at, "view", choice({ "tiles", "list" }), "tiles", "How folders are shown."),
-		tile_details = setting(at, "tile_details", PARTS, { "size" }, "Details below a tile's name."),
-		list_columns = setting(at, "list_columns", PARTS, { "size", "date", "type" }, "Columns of the list."),
-		side_preview = setting(at, "side_preview", SWITCH, false, "Show a preview of the selected file beside the folder."),
-		side_preview_width_pixels = setting(at, "side_preview_width_pixels", number(80, 4000), 320, "Width of the side preview, in logical pixels."),
-	}, FolderLayout)
-end
+--: is_function(read_lists, { At }, { Lists })
 
 local TypingHelp = {}
 TypingHelp.__index = TypingHelp
@@ -194,15 +215,15 @@ function WindowControls.read(at)
 		action_buttons = setting(at, "action_buttons", SWITCH, true, "Buttons for the most used actions."),
 		menu_button = setting(at, "menu_button", SWITCH, true, "The menu with all actions."),
 		editing_tools = setting(at, "editing_tools", SWITCH, true, "The tools in edit mode, and “Done editing”."),
-		unsaved_changes_buttons = setting(at, "unsaved_changes_buttons", SWITCH, true, "“Save”, “Save a copy” and “Discard changes” while there are unsaved changes."),
+		unsaved_changes_buttons = setting(at, "unsaved_changes_buttons", SWITCH, true, "“Save”, “Save as…” and “Discard changes” while there are unsaved changes."),
 		playback_controls = setting(at, "playback_controls", SWITCH, true, "The playback controls."),
 		playback_speed = setting(at, "playback_speed", SWITCH, true, "The playback speed."),
 		audio_track = setting(at, "audio_track", SWITCH, true, "The audio track."),
 		subtitles = setting(at, "subtitles", SWITCH, true, "The subtitles."),
-		folder_filter = setting(at, "folder_filter", SWITCH, true, "The folder filter."),
+		list_filter = setting(at, "list_filter", SWITCH, true, "The filter of folders and other lists."),
 		table_filter = setting(at, "table_filter", SWITCH, true, "The table filter."),
 		sort_order = setting(at, "sort_order", SWITCH, true, "The sort order of folders and tables."),
-		folder_layout = setting(at, "folder_layout", SWITCH, true, "The view switch: tiles or list."),
+		list_layout = setting(at, "list_layout", SWITCH, true, "The view switch of folders and other lists: tiles or list."),
 	}, WindowControls)
 end
 
@@ -313,9 +334,7 @@ function Layer.read(at)
 		transparent_picture_background = setting(at, "transparent_picture_background", choice({ "nothing", "color", "checkerboard", "picture" }), "color", "What is behind transparent images. picture: the image in background_picture."),
 		opacity = Opacity.read(cascade(at, "opacity", "0: fully transparent, 1: opaque.")),
 		backdrop_effects = BackdropEffects.read(cascade(at, "backdrop_effects", "Effects on what is behind translucent windows and menus, such as blur, applied in order.")),
-		folder_sort = FolderSort.read(whole_section(at, "folder_sort", "How folders are sorted.")),
-		folder_filter = FolderFilter.read(whole_section(at, "folder_filter", "The filter that folders open with.")),
-		folder_layout = FolderLayout.read(whole_section(at, "folder_layout", "How folders are laid out.")),
+		lists = read_lists(section(at, "lists", "Sort order, filter and view of lists, by kind of list.")),
 		typing_help = TypingHelp.read(cascade(at, "typing_help", "Help while editing text.")),
 		text_editor = TextEditor.read(section(at, "text_editor", "Text and code.")),
 		window_controls = WindowControls.read(cascade(at, "window_controls", "Controls beside windows. Hidden ones stay available in the marking menu, by key and in the search window.")),
@@ -499,6 +518,11 @@ function Sound.read(at)
 		master_volume_percent = setting(at, "master_volume_percent", whole(0, 100), 100, "Scales everything the app plays. The system's volume isn't changed."),
 		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
 		after_playing = setting(at, "after_playing", choice({ "stop", "next", "repeat" }), "stop", "After an audio file played in a folder ends. next: the folder's next audio file plays. repeat: the same file plays again."),
+		visualization = setting(at, "visualization", choice({ "spectrum", "oscilloscope", "none" }), "spectrum", "What moves with the audio that plays. none: nothing is computed."),
+		spectrum_bars = setting(at, "spectrum_bars", whole(4, 128), 24, "Number of bars of the spectrum."),
+		spectrum_scale = setting(at, "spectrum_scale", choice({ "log", "mel" }), "log", "Frequency scale of the spectrum, 40 Hz–16 kHz."),
+		spectrum_fall_ms = setting(at, "spectrum_fall_ms", whole(0, 5000), 500, "Time a bar of the spectrum takes to fall from the top, in milliseconds. 0: bars don't fall slowly."),
+		spectrum_hold_ms = setting(at, "spectrum_hold_ms", whole(0, 5000), 700, "Time a peak mark of the spectrum stays before it falls, in milliseconds."),
 	}, Sound)
 end
 

@@ -56,7 +56,7 @@ end
 local is_passed = false
 -- An action is handed over with a ticket, and the start waits for its result at the program's socket (everything.starting.calling).
 if jit.os == "Linux" and action and not on_web then
-	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
+	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true, process_name = require("everything.starting.process_names").name("everything/start") })
 	local file = io.open(root .. "/source", "rb")
 	local from = file and file:read("*a") or root
 	if file then file:close() end
@@ -92,7 +92,7 @@ do
 		file:close()
 	end
 end
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" }, index_keeping = "everything/index_start.lua" })
+local sys = dofile(root .. "/lua/computer.lua")({ root = root, app_id = "everything", name = "everything", log = log, libraries = { "tls", "rows" }, index_keeping = "everything/index_start.lua", process_name = require("everything.starting.process_names").name("everything/start") })
 local home = sys.home
 if state then
 	state = assert(sys.files.written(state), "no folder can be called that")
@@ -204,7 +204,7 @@ local begins = { open = function(side) return require("everything.opener_carried
 local shelf_folder = require("everything.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, tools = tools_ })
 begins[require("everything.shelf").PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(shelf_folder.folder, require("everything.shelf").PLACE) end
 -- What an address can lead to: with more here, other kinds of things are there.
-local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types") })
+local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types") })
 
 -- Where things go that aren't put into a folder, and what is removed ------------------------------------
 
@@ -274,6 +274,8 @@ do
 		if not seen[one.id] then table.insert(known_names.commands, { name = one.id }) end
 		seen[one.id] = true
 	end end
+	-- Actions without a key can get one.
+	for id in pairs(shipped.people) do if not seen[id] then table.insert(known_names.commands, { name = id }) end end
 	table.sort(known_names.commands, function(a, b) return a.name < b.name end)
 end
 local settings = own_settings.new({ problem = function()
@@ -421,7 +423,7 @@ end, is_in_trash = trash.is_in, copies = copies.known, offered_of = copies.offer
 	say = function(text) program.say(text) end, later = function(fn) sys.wake(fn, sys.now_ms() + 1000) end })
 end
 tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end }
-local listings = require("everything.starting.lists")({ sys = sys, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end })
+local listings = require("everything.starting.lists")({ sys = sys, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of })
 for at, write in pairs(listings.begins) do begins[at] = write end
 -- In every window's search too, as the shelf is.
 for _, one in ipairs(listings.tools) do tools[#tools + 1] = one end
@@ -461,7 +463,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 	share = function(path, bound)
 		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
-	list = lists.list, move_all = disk.move_all, smalls = require("everything.smalls")({ glance = lists.glance, reach = reach, types = types, ways = ways.list, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
+	list = lists.list, measure = require("everything.starting.space")(disk), move_all = disk.move_all, smalls = require("everything.smalls")({ glance = lists.glance, reach = reach, types = types, ways = ways.list, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
 		-- Only a model's preview depends on settings.
 		local name = one.name:lower()
 		if not models.way or not (name:find("%.glb$") or name:find("%.gltf$")) then return "" end
@@ -485,6 +487,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 			local function open(at, title) program.open(at, title) end
 			for _, one in ipairs(sources.notes({ folders = notebooks.folders, look = look, has_texts = function(path) return has_index(path) end, path_of = on_disk.path_of, read = read, open = open })) do out[#out + 1] = one end
 		end
+		for _, one in ipairs(listings.sources) do out[#out + 1] = one end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications
 		if apps and sys.applications then

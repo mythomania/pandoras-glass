@@ -716,9 +716,9 @@ function M.new(o)
 			set(to, false)
 			return true
 		end } --: is(is, controls.Is)
-		local color = ink.color.value
+		local color, wave = ink.color.value, el.wave
 		return box(worn, mask, may, ink, { key = el.key, is = is, names = NO_NAMES, middle = true, own = { size * FIELD_LEAST, size * FIELD }, children = { { kind = "group", arrange = arranged, children = {
-			{ kind = "drawing", w = 0, h = 0, draw = toolbars.groove, args = { value, color, dresses.thin(color, 0.3), ink.halo and ink.halo.color or 0 } } } } } })
+			{ kind = "drawing", w = 0, h = 0, draw = wave and toolbars.wave_groove(wave) or toolbars.groove, args = { value, color, dresses.thin(color, 0.3), ink.halo and ink.halo.color or 0 } } } } } })
 	end
 	--: is_function(range_of, { Dress, Around, things.Range }, { elements.Element })
 
@@ -896,7 +896,9 @@ function M.new(o)
 				off = false, states = mark.states, above = kept.near }
 			--: is(near, Near)
 			local mask, may = met(worn, near)
-			children[#children + 1], places[#places + 1] = box(worn, mask, may, inked(kept.ink, rule_of(worn, mask)), { key = mark.key, names = NO_NAMES, children = {} }),
+			local ink, written, inside = inked(kept.ink, rule_of(worn, mask)), mark.text, {} --: is(inside, List(elements.Element))
+			if written and written ~= "" then inside[1] = { kind = "text", text = written, style = dresser.style(ink, nil), color = ink.color.value, halo = ink.halo, wide = true, whole = true } end
+			children[#children + 1], places[#places + 1] = box(worn, mask, may, ink, { key = mark.key, names = NO_NAMES, children = inside }),
 				{ x = mark.x, y = mark.y, w = mark.w, h = mark.h }
 		end
 		if area then
@@ -929,7 +931,7 @@ function M.new(o)
 		local out = {}
 		--: is(out, List(String))
 		for i, mark in ipairs(marks or {}) do
-			out[i] = ("%s\0%s\0%s\0%g %g %g %g"):format(mark.key, mark.look and mark.look.name or "", table.concat(mark.states or NO_NAMES, " "), mark.x, mark.y, mark.w, mark.h)
+			out[i] = ("%s\0%s\0%s\0%g %g %g %g\0%s"):format(mark.key, mark.look and mark.look.name or "", table.concat(mark.states or NO_NAMES, " "), mark.x, mark.y, mark.w, mark.h, mark.text or "")
 		end
 		return table.concat(out, "\0")
 	end

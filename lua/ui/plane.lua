@@ -72,7 +72,8 @@ local PATIENCE_MS = 200
 --: Grid = { x = Step, y = Step }
 --: Giving = { each = Optional(Function({ Area }, {})), grid = Optional(Grid), done = Function({ Optional(Area) }, {}), is_new = Boolean, area = Optional(Area), corner = Optional(Point), from = Optional(Point), was = Optional(Area), grip = Optional(Grip) }
 -- The marks on the plane. x, y, w, h: in whole units of the plane. look: a rule applied over the one for marks. states: as for ui.things.
---: Mark = { key = String, look = Optional(looks.Rule), states = Optional(List(String)), x = Number, y = Number, w = Number, h = Number }
+-- text: written in it on one line, from its start, as far as it has room; nil: nothing is.
+--: Mark = { key = String, look = Optional(looks.Rule), states = Optional(List(String)), x = Number, y = Number, w = Number, h = Number, text = Optional(String) }
 -- marks: later ones are above earlier ones. list: their selection, by key, and the behavior of a press.
 -- press: where there is no mark that does something.
 --: On = { label = String, marks = Optional(List(Mark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.Press }, {})) }
@@ -795,6 +796,11 @@ function Plane:is(on)
 			local scale, room = self.shown or 1, self.room
 			-- Everything is visible, so there's nothing to scroll.
 			return self.giving ~= nil or self.w * scale > room.w + 0.5 or self.h * scale > room.h + 0.5
+		end,
+		pan = function(dx, dy) self:move(-dx, -dy) end,
+		can_pan = function()
+			local scale, room = self.shown or 1, self.room
+			return self.w * scale > room.w + 0.5 or self.h * scale > room.h + 0.5
 		end,
 		drag = function(d)
 			local held, giving = self.held, self.giving

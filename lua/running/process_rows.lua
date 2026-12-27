@@ -5,7 +5,7 @@
 --
 -- Linux tells nobody without CAP_NET_ADMIN that a process began or ended, so each time is one pass over all of them: O(processes). Per process it reads `stat`. `status` and `io`
 -- are read when the process has used the processor since the time before, as one that didn't run has neither read nor written nor taken memory, the second time, and for one in EVERY passes
--- anyway, so that nothing stays wrong for long. `cmdline` is read once. Measured in docs/lists.md.
+-- anyway, so that nothing stays wrong for long. `cmdline` is read once, and again when the name in `stat` is another. Measured in docs/lists.md.
 --
 -- It looks only while somebody follows it, or once for a `list`. The first time has no shares and rates, which need a time before.
 -- What is counted: read_bytes and write_bytes of /proc/PID/io are what the process made the storage read and write, not what came from the cache; writes count when
@@ -24,11 +24,12 @@ local running = require("running.running_program")
 --:   user_name = Function({ Number }, { Optional(String) }),
 --:   interval_ms = Function({}, { Number }),
 --: }
--- began, ticks: as /proc/PID/stat has starttime and utime + stime. at_ms: when it was looked at. share, read_rate, written_rate: nil: there was no time before
+-- began, ticks: as /proc/PID/stat has starttime and utime + stime. kernel_name: as it has the name, from which `name` and `command` were made. at_ms: when it was looked at. share, read_rate, written_rate: nil: there was no time before
 --: Known = {
 --:   pid = Number,
 --:   began = Number,
 --:   key = String,
+--:   kernel_name = String,
 --:   name = String,
 --:   command = Optional(String),
 --:   parent = Number,
@@ -45,6 +46,8 @@ local running = require("running.running_program")
 --:   row = Optional(rows.Row),
 --:   pass = Number,
 --:   is_measured = Boolean,
+--:   started = Number,
+--:   counted = Number,
 --: }
 
 -- include/asm-generic/param.h: USER_HZ, in which /proc counts time on every architecture that this runs on.
@@ -65,6 +68,8 @@ local TAKES = { ["--library-path"] = true, ["--preload"] = true, ["--argv0"] = t
 
 -- The name of a program that was started through its dynamic loader ("ld-linux-x86-64.so.2 PROGRAM", as programs that bring their own libc are), where the kernel's name and the
 -- first argument are the loader's. arguments: as /proc has them, each ended by a zero byte. nil: it wasn't started so
+local DEEPEST = 64
+
 local function loaded(arguments)
 	--: is(arguments, String)
 	local parts = {} --: is(parts, List(String))
@@ -118,13 +123,18 @@ return function(options)
 	end
 	--: is_function(user_of, { Number }, { String })
 
+	-- Reads that process and tells its row, if something of it is another than before.
+	local look_again = function(_) end --: is(look_again, Function({ Known }, {}))
 	local function acts(own, act)
 		--: is(own, Known)
 		--: is(act, Function({ running.RunningProgram, results.Told(results.Nothing) }, { Optional(results.Running) }))
 		return function(told)
 			--: is(told, results.Told(results.Nothing))
 			local program = options.program(own.pid, own.began)
-			local running_now = program and act(program, told)
+			local running_now = program and act(program, function(result)
+				look_again(own)
+				told(result)
+			end)
 			return running_now or results.later(tools, told, results.failed(ENDED))
 		end
 	end
@@ -146,6 +156,7 @@ return function(options)
 		if own.written_rate then all[#all + 1] = number("written_bytes_per_second", own.written_rate) end
 		if own.read then all[#all + 1] = number("read_bytes", own.read) end
 		if own.written then all[#all + 1] = number("written_bytes", own.written) end
+		if own.started > 0 then all[#all + 1] = number("started_count", own.started) end
 		local before = own.row
 		local row = { key = own.key, name = own.name, properties = all,
 			pause = own.state ~= "paused" and acts(own, function(program, told) return program.pausing and program.pausing.pause(told) end) or nil,
@@ -157,6 +168,20 @@ return function(options)
 		return row
 	end
 	--: is_function(row_of, { Known }, { rows.Row })
+
+	-- What a process is called, and its command or nil, from the name that the kernel has for it.
+	local function name_process(pid, kernel_name)
+		--: is(pid, Number); is(kernel_name, String)
+		local arguments = read_file(("/proc/%d/cmdline"):format(pid)) or ""
+		-- The kernel keeps 15 bytes of the name of the file that was executed, which the first argument usually has whole. A name that is no beginning of that one is
+		-- what the process called itself (prctl(2), PR_SET_NAME), and says more than its arguments do.
+		local whole = (arguments:match("^[^%z]*") or ""):match("[^/]*$") or ""
+		local name = kernel_name
+		if whole:sub(1, #name) == name then name = loaded(arguments) or whole end
+		local command = arguments:gsub("%z$", ""):gsub("%z", " ")
+		return name, command ~= "" and command or nil
+	end
+	--: is_function(name_process, { Number, String }, { String, Optional(String) })
 
 	-- Whether it's there, and whether something of it is another than the time before.
 	local function look(pid, now_ms)
@@ -171,16 +196,17 @@ return function(options)
 			by_key[own.key] = nil
 			own = nil
 		end
+		local kernel_name = stat:match("^%d+ %((.*)%) %a ") or ""
+		-- A process that executes another program, or names itself, stays the same process.
+		local is_renamed = own ~= nil and own.kernel_name ~= kernel_name
+		if own and is_renamed then
+			own.kernel_name = kernel_name
+			own.name, own.command = name_process(pid, kernel_name)
+		end
 		if not own then
-			local name = stat:match("^%d+ %((.*)%) %a ") or ""
-			local arguments = read_file(("/proc/%d/cmdline"):format(pid)) or ""
-			-- The kernel keeps 15 bytes of the name.
-			local whole = (arguments:match("^[^%z]*") or ""):match("[^/]*$") or ""
-			local program = loaded(arguments)
-			if program then name = program elseif whole:sub(1, #name) == name then name = whole end
-			local command = arguments:gsub("%z$", ""):gsub("%z", " ")
-			own = { pid = pid, began = start, key = pid .. "-" .. start, name = name, command = command ~= "" and command or nil, parent = tonumber(parent) or 0, state = says, ticks = ticks, at_ms = now_ms,
-				user = nil, memory = nil, read = nil, written = nil, share = nil, read_rate = nil, written_rate = nil, row = nil, pass = passes, is_measured = false }
+			local name, command = name_process(pid, kernel_name)
+			own = { pid = pid, began = start, key = pid .. "-" .. start, kernel_name = kernel_name, name = name, command = command, parent = tonumber(parent) or 0, state = says, ticks = ticks, at_ms = now_ms,
+				user = nil, memory = nil, read = nil, written = nil, share = nil, read_rate = nil, written_rate = nil, row = nil, started = 0, counted = 0, pass = passes, is_measured = false }
 			--: is(own, Known)
 			if not known[pid] then count = count + 1 end
 			known[pid], is_new = own, true
@@ -190,7 +216,7 @@ return function(options)
 		local seconds = (now_ms - own.at_ms) / 1000
 		local used = ticks - own.ticks
 		local share = not is_new and seconds > 0 and used / TICKS / seconds or own.share
-		local is_other = is_new or says ~= own.state or share ~= own.share or (tonumber(parent) or 0) ~= own.parent
+		local is_other = is_new or is_renamed or says ~= own.state or share ~= own.share or (tonumber(parent) or 0) ~= own.parent
 		own.state, own.parent = says, tonumber(parent) or 0
 		if is_new or used > 0 or not own.is_measured or (pid + passes) % EVERY == 0 then
 			own.is_measured = not is_new
@@ -231,6 +257,12 @@ return function(options)
 		go_on()
 	end
 	--: is_function(tell, { rows.Changes }, {})
+	look_again = function(own)
+		if known[own.pid] ~= own or #followers == 0 then return end
+		local is_there, is_other = look(own.pid, tools.now_ms())
+		-- One that has ended is told by the next pass, which knows what it had started, too.
+		if is_there and is_other and known[own.pid] == own then tell({ rows = { row_of(own) }, gone = {} }) end
+	end
 
 	local again = function() end
 	-- One pass, others having their turn between its parts.
@@ -255,6 +287,24 @@ return function(options)
 								by_key[own.key] = nil
 								changes.gone[#changes.gone + 1] = own.key
 							end
+						end
+					end
+					-- How many each has started that still run, with what those started: what ends with it. DEEPEST bounds the way up, should /proc name parents in a circle.
+					for _, own in pairs(known) do own.counted = 0 end
+					for _, own in pairs(known) do
+						local above = known[own.parent]
+						for _ = 1, DEEPEST do
+							if not above then break end
+							above.counted = above.counted + 1
+							above = known[above.parent]
+						end
+					end
+					local is_listed = {} --: is(is_listed, Set(Known))
+					for _, own in ipairs(others) do is_listed[own] = true end
+					for _, own in pairs(known) do
+						if own.counted ~= own.started then
+							own.started = own.counted
+							if not is_listed[own] then others[#others + 1] = own end
 						end
 					end
 					-- After all are known, as a row names its parent by its key.

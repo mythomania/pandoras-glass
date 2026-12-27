@@ -889,6 +889,13 @@ function Window:resize(w, h)
 		else self.surface:resize(where.width or w, where.height or h) end
 		return false
 	end
+	if self.opened and self.placer then
+		-- Hyprland keeps a window at its size, whatever size its surface takes, and calls floating ones tiled as well. A "resize" follows, unless it really is.
+		self:reshape(function(room)
+			return { x = min(0, max(room.x, room.x + room.w - w)), y = min(0, max(room.y, room.y + room.h - h)), w = w, h = h }
+		end, nobody)
+		return false
+	end
 	if self.constrained then return false end
 	self.surface:resize(w, h)
 	return true

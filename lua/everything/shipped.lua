@@ -18,7 +18,12 @@ local M = {}
 --   about: what it does, for a label that doesn't tell it from another one: shown while the pointer is over its button, and beside it in the search
 --   words: more search words that find it in the search window, such as earlier labels. They aren't shown
 --   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
---: Person = { about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
+--   question: for a function of a thing that is_destructive: what is asked before it's called (everything.confirm): the text before and the text after the thing's name in quotes, or how many there are.
+--     `about` is what the question says below it
+--   question_counts: for such a question: a number property of the things (finding.property) that tells how many more go with each. If their sum is 1, `one` comes after
+--     the name, else `many`, around the sum
+--: Counts = { property = String, one = String, many = List(String) }
+--: Person = { question = Optional(List(String)), question_counts = Optional(Counts), about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -81,6 +86,9 @@ M.people = {
 	layout = { label = "View", words = "layout tiles icons list columns details", is_here = true },
 	layout_tiles = { label = "View as tiles", words = "icons grid layout", is_here = true },
 	layout_list = { label = "View as list", words = "details columns table layout", is_here = true },
+	layout_squares = { label = "View as squares", about = "Sizes are the files' own, not the space they take on the disk. A file with two names counts twice. Links aren't followed, and other file systems aren't counted.", words = "disk usage space treemap folder size layout", is_here = true },
+	go_into = { label = "Go into folder", words = "squares zoom in deeper folder disk usage", is_here = true, about = "Show the folder that leads to the selected item, or to the one under the pointer" },
+	go_out = { label = "Go out of folder", words = "squares zoom out up parent folder disk usage", is_here = true, about = "Show the folder that contains the one shown" },
 	side_preview = { label = "Side preview", words = "show hide pane panel selected file details", is_here = true },
 	layout_for_all = { label = "Use this view for all folders", words = "layout columns default", is_here = true },
 	show_size = { label = "Show or hide size", words = "column file size bytes", is_here = true },
@@ -89,6 +97,13 @@ M.people = {
 	show_length = { label = "Show or hide length", words = "column duration time video audio", is_here = true },
 	show_dimensions = { label = "Show or hide dimensions", words = "column width height resolution pixels image video", is_here = true },
 	show_frame_rate = { label = "Show or hide frame rate", words = "column fps video", is_here = true },
+	show_font_family = { label = "Show or hide font family", words = "column typeface name", is_here = true },
+	show_font_style = { label = "Show or hide font style", words = "column weight bold italic", is_here = true },
+	show_architecture = { label = "Show or hide architecture", words = "column weights gguf safetensors llama", is_here = true },
+	show_parameters = { label = "Show or hide parameters", words = "column weights gguf safetensors count size", is_here = true },
+	show_quantization = { label = "Show or hide quantization", words = "column weights gguf safetensors precision bits", is_here = true },
+	show_context_length = { label = "Show or hide context length", words = "column weights gguf tokens window", is_here = true },
+	show_contained = { label = "Show or hide size with contents", about = "Sizes are the files' own, not the space they take on the disk. A file with two names counts twice. Links aren't followed, and other file systems aren't counted.", words = "column folder size disk usage space", is_here = true },
 	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
 	filter_rows = { label = "Filter", words = "show only rows hide where", is_here = true },
 	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
@@ -98,8 +113,16 @@ M.people = {
 	sort_by_length = { label = "Sort by length", words = "duration longest shortest order", is_here = true },
 	sort_by_dimensions = { label = "Sort by dimensions", words = "resolution pixels largest smallest order", is_here = true },
 	sort_by_frame_rate = { label = "Sort by frame rate", words = "fps order", is_here = true },
+	sort_by_font_family = { label = "Sort by font family", words = "typeface name order", is_here = true },
+	sort_by_font_style = { label = "Sort by font style", words = "weight bold italic order", is_here = true },
+	sort_by_architecture = { label = "Sort by architecture", words = "weights gguf safetensors llama order", is_here = true },
+	sort_by_parameters = { label = "Sort by parameters", words = "weights gguf safetensors count largest smallest order", is_here = true },
+	sort_by_quantization = { label = "Sort by quantization", words = "weights gguf safetensors precision bits order", is_here = true },
+	sort_by_context_length = { label = "Sort by context length", words = "weights gguf tokens window order", is_here = true },
 	read_all = { label = "Read all", words = "sort length dimensions files inside whole folder", is_here = true },
 	stop_reading = { label = "Stop reading", words = "sort length dimensions files cancel", is_here = true },
+	sort_by_contained = { label = "Sort by size with contents", about = "Sizes are the files' own, not the space they take on the disk. A file with two names counts twice. Links aren't followed, and other file systems aren't counted.", words = "folder size disk usage space largest smallest order", is_here = true },
+	stop_measuring = { label = "Stop measuring", words = "disk usage space folder size cancel", is_here = true },
 	sort_ascending = { label = "Ascending order", words = "sort reverse", is_here = true },
 	sort_descending = { label = "Descending order", words = "sort reverse", is_here = true },
 	names_natural = { label = "Sort names naturally (2, 10)", words = "sort natural numbers by value", is_here = true },
@@ -139,8 +162,7 @@ M.people = {
 	show_changes = { label = "Show changes", words = "compare diff difference unsaved", is_here = true },
 	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
-	save_copy = { label = "Save a copy", about = "New file in the same folder. This window keeps the original.", is_here = true },
-	save_as = { label = "Save as…", about = "New file, with the name and folder you choose. This window keeps the original.", asks = "Save as", is_here = true },
+	save_as = { label = "Save as…", about = "New file, with the name and folder you choose. This window then shows the new file, and the original stays as it was last saved.", asks = "Save as", is_here = true },
 	convert = { label = "Convert…", about = "New file in another format or size. This window keeps the original.", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”", is_here = true },
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
@@ -179,12 +201,13 @@ M.people = {
 	copy_value = { label = "Copy value", is_here = true },
 	save_without_metadata = { label = "Save a copy without metadata", is_here = true },
 	show_metadata = { label = "Show metadata" },
+	compare = { label = "Compare" },
 	run_script = { label = "Run…", words = "execute start script program shebang" },
 	run_again = { label = "Run again", is_here = true },
 	stop_program = { label = "Stop", is_here = true },
 	as_card = { label = "Show as card", slot_group = "view", is_here = true },
 	as_chat = { label = "Show as chat", slot_group = "view", is_here = true },
-	show_as_archive = { label = "Show as archive" },
+	as_archive = { label = "Show as archive", slot_group = "view", is_here = true },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -237,9 +260,18 @@ M.people = {
 	waiting = { label = "Waiting for you", words = "asks asked apps programs questions answer pending editor", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
-	pause = { label = "Pause", words = "stop suspend freeze", of_interface = true },
-	go_on = { label = "Continue", words = "resume unfreeze", of_interface = true },
+	pause = { label = "Pause", slot_group = "pausing", words = "stop suspend freeze", of_interface = true },
+	go_on = { label = "Continue", slot_group = "pausing", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
+	services = { label = "Services", words = "systemd runit units daemons background init system manager", is_here = true },
+	start_service = { label = "Start service", words = "run launch", of_interface = true },
+	stop_service = { label = "Stop service…", question = { "Stop ", "?" }, about = "It ends now, and what uses it stops working until it's started again.", words = "end quit", is_destructive = true, of_interface = true },
+	restart_service = { label = "Restart service…", question = { "Restart ", "?" }, about = "It ends now and starts again. What uses it is interrupted.", words = "stop start again reload", is_destructive = true, of_interface = true },
+	enable_service = { label = "Enable service", words = "autostart startup boot login start with computer", of_interface = true },
+	disable_service = { label = "Disable service…", question = { "Disable ", "?" }, about = "It no longer starts with the computer or the login. It keeps running now.", words = "autostart startup boot login start with computer", is_destructive = true, of_interface = true },
+	end_now = { label = "End now…", question = { "End ", " now?" }, question_counts = { property = "started_count", one = " and the program it started", many = { " and the ", " programs it started" } }, about = "Unsaved work there is lost.", words = "kill force quit terminate stop", is_destructive = true, is_last = true, of_interface = true },
+	-- Worded by the Way that has it (everything.ways.row).
+	open_parent = { label = "Open the row above it", is_here = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
@@ -285,6 +317,8 @@ M.people = {
 	mute = { label = "Mute", words = "sound volume silent unmute", is_here = true },
 	previous_audio = { label = "Previous audio file", words = "sound song track back", is_here = true },
 	next_audio = { label = "Next audio file", words = "sound song track skip", is_here = true },
+	close_player = { label = "Close player", words = "stop audio sound", is_here = true },
+	next_visualization = { label = "Next visualization", words = "spectrum oscilloscope waveform analyzer bars none", is_here = true },
 	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
 	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
 	master_louder = { label = "Increase master volume", words = "sound louder everything app", is_here = true },
@@ -341,6 +375,14 @@ for _, kind in ipairs(list_kinds.all) do
 	end
 end
 
+-- The labels of the actions that name the kind of list they are about, for the lists that aren't folders: by the id of the kind (everything.list_kinds), then of the action. `people` has
+-- them as they are for folders.
+M.list_labels = {
+	programs = { layout_for_all = "Always use this view for running programs", sort_for_all = "Always use this order for running programs", filter_always = "Always open running programs with this filter" },
+	services = { layout_for_all = "Always use this view for services", sort_for_all = "Always use this order for services", filter_always = "Always open services with this filter" },
+}
+--: is(M.list_labels, Map(String, Map(String, String)))
+
 local WORDS = {
 	add_folder = "add create directory mkdir",
 	remove = "delete remove",
@@ -355,8 +397,7 @@ local WORDS = {
 	apply = "apply finish",
 	give_up_step = "leave as it is and forget the step",
 	discard = "go back to what is in the file revert",
-	save_copy = "save as a new file duplicate",
-	save_as = "save to another folder place name export",
+	save_as = "save a copy to another folder place name new file duplicate export",
 	convert = "save a copy as format export png jpeg jpg webp smaller picture image",
 	as_formatted = "preview rendered markdown document read",
 	as_structure = "structure",
@@ -373,10 +414,11 @@ local WORDS = {
 	make_number = "make the value a number",
 	copy_value = "copy text without quotes",
 	save_without_metadata = "remove strip clean exif location camera prompt privacy",
+	compare = "diff difference two files side",
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
 	as_card = "character card description scenario greeting first message sillytavern tavern chub",
 	as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
-	show_as_archive = "contents inside zip layers files open folder krita kra openraster ora",
+	as_archive = "contents inside zip layers files open folder krita kra openraster ora",
 	copy_entry_path = "copy where the entry is key",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -434,16 +476,14 @@ M.bindings = {
 	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, pointer = { "text:double" }, in_text = true },
 	-- In a text that is only read, where nothing else is bound to the key.
 	{ id = "say how to edit", scope = "thing", keys = { "character", "backspace", "delete", "enter" }, in_text = true, if_unused = true },
-	{ id = "as_formatted", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	-- Before as_text: in a tree with a graph, it's the next view.
-	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_board", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_picture", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	-- Whichever of the actions with the slot_group "view" comes next.
+	{ id = "next view", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
 	{ id = "layout_tiles", scope = "thing", keys = { "ctrl+2" } },
+	{ id = "layout_squares", scope = "thing", keys = { "ctrl+3" } },
+	-- In the squares view of a folder. The wheel goes one folder toward the target per step (everything.squares).
+	{ id = "go_into", scope = "thing", keys = { "alt+down" }, pointer = { "wheel:up" } },
+	{ id = "go_out", scope = "thing", keys = { "alt+up" }, pointer = { "wheel:down" } },
 	{ id = "side_preview", scope = "thing", keys = { "alt+p" }, in_text = true },
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	-- In a table, Ctrl+F searches. These keys are those of Excel.
@@ -458,11 +498,11 @@ M.bindings = {
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	{ id = "next_mistake", scope = "thing", keys = { "f8" }, in_text = true },
 	{ id = "save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
+	{ id = "say nothing to save", scope = "thing", keys = { "ctrl+s" }, in_text = true },
 	{ id = "show_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
-	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
+	{ id = "save_as", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
 	{ id = "convert", scope = "thing" },
-	{ id = "save_as", scope = "thing" },
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
 	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
 	-- While the window of a thing with a shape of its own is resized: it doesn't stay in shape.
@@ -473,9 +513,6 @@ M.bindings = {
 	{ id = "unpack", scope = "thing" },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
-	{ id = "as_card", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "as_chat", scope = "thing", keys = { "ctrl+t" }, in_text = true },
-	{ id = "show_as_archive", scope = "thing" },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
 	{ id = "show_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
@@ -524,7 +561,7 @@ M.bindings = {
 	{ id = "previous_tool", scope = "thing", keys = { "[" } },
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
 	-- As in mpv, VLC and browsers, as far as they agree. A click on the video plays or pauses and the wheel over it moves through it, as the user said. Not bound to anything yet: "content:double".
-	{ id = "play_pause", scope = "thing", keys = { "space", "k" }, pointer = { "content:click" } },
+	{ id = "play_pause", scope = "thing", keys = { "space", "k", "media_play" }, pointer = { "content:click" } },
 	{ id = "back", scope = "thing", keys = { "left" }, pointer = { "timeline:wheel:down", "wheel:down" } },
 	{ id = "forward", scope = "thing", keys = { "right" }, pointer = { "timeline:wheel:up", "wheel:up" } },
 	{ id = "back_short", scope = "thing", keys = { "shift+left" } },
@@ -535,8 +572,10 @@ M.bindings = {
 	{ id = "previous_picture", scope = "thing", keys = { "," } },
 	{ id = "next_picture", scope = "thing", keys = { "." } },
 	{ id = "mute", scope = "thing", keys = { "m" } },
-	{ id = "previous_audio", scope = "thing" },
-	{ id = "next_audio", scope = "thing" },
+	{ id = "previous_audio", scope = "thing", keys = { "media_previous" } },
+	{ id = "next_audio", scope = "thing", keys = { "media_next" } },
+	{ id = "close_player", scope = "thing" },
+	{ id = "next_visualization", scope = "thing" },
 	{ id = "louder", scope = "thing", keys = { "up" }, pointer = { "volume:wheel:up" } },
 	{ id = "quieter", scope = "thing", keys = { "down" }, pointer = { "volume:wheel:down" } },
 	{ id = "master_louder", scope = "thing", keys = { "ctrl+up" } },
@@ -597,6 +636,7 @@ M.bindings = {
 	{ id = "palette before", scope = "palette", keys = { "up" }, in_text = true },
 	{ id = "palette run", scope = "palette", keys = { "enter" }, in_text = true },
 	{ id = "palette close", scope = "palette", keys = { "escape", "ctrl+w", "ctrl+k" }, in_text = true },
+	{ id = "palette set key", scope = "palette", keys = { "ctrl+shift+k" }, in_text = true },
 	{ id = "put beside", scope = "palette", keys = { "ctrl+v" }, in_text = true },
 }
 --: is(M.bindings, List(bindings.Binding))
@@ -621,7 +661,9 @@ M.slots = {
 	font = { "copy_path", "rename", "redo", "close", "font_usual", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
 	-- A row of a list that isn't a folder, by the type of its rows.
-	["running.program_rows.Row"] = { "go_on", "rename", "pause", "close", "open", "remove", "ask_to_end", "find" },
+	["running.program_rows.Row"] = { "copy_path", "rename", "pause", "close", "open", "end_now", "ask_to_end", "find" },
+	program = { "copy_path", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
+	["schedules.service_rows.Row"] = { "start_service", "enable_service", "restart_service", "close", "open", "disable_service", "stop_service", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 
@@ -634,11 +676,11 @@ M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_ri
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
 M.most_buttons = 5
-M.changes = { "save", "save_copy", "discard", "undo", "redo" }
+M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
--- so what goes back is where the one was that led there.
-M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_text", "as_graph", "as_card", "as_chat" }
+-- so what goes back is where the one was that led there. "next view" goes through those that show it otherwise in this order.
+M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive" }
 --: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
@@ -706,6 +748,7 @@ M.groups = {
 	{ label = "File", ids = [[
 		open
 		open_again
+		compare
 		rename
 		move_to
 		add_folder
@@ -723,13 +766,12 @@ M.groups = {
 		stop_program
 		as_card
 		as_chat
-		show_as_archive
+		as_archive
 		unpack
 		share
 		save
 		save_all
 		save_as
-		save_copy
 		convert
 		save_without_metadata
 		discard
@@ -829,6 +871,9 @@ M.groups = {
 		layout
 		layout_tiles
 		layout_list
+		layout_squares
+		go_into
+		go_out
 		side_preview
 		layout_for_all
 		show_size
@@ -837,6 +882,13 @@ M.groups = {
 		show_length
 		show_dimensions
 		show_frame_rate
+		show_font_family
+		show_font_style
+		show_architecture
+		show_parameters
+		show_quantization
+		show_context_length
+		show_contained
 		filter
 		filter_rows
 		filter_none
@@ -849,8 +901,16 @@ M.groups = {
 		sort_by_length
 		sort_by_dimensions
 		sort_by_frame_rate
+		sort_by_font_family
+		sort_by_font_style
+		sort_by_architecture
+		sort_by_parameters
+		sort_by_quantization
+		sort_by_context_length
 		read_all
 		stop_reading
+		sort_by_contained
+		stop_measuring
 		sort_ascending
 		sort_descending
 		names_natural
@@ -960,6 +1020,7 @@ M.sources = {
 	waiting = { label = "Waiting for you", scope = { "asks", "asked" } },
 	notes = { label = "Notes", scope = { "note", "notes" } },
 	tasks = { label = "Tasks in notes", scope = { "task", "tasks", "todo" } },
+	programs = { label = "Running programs", scope = { "process", "processes" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
 } --: is(M.sources, Map(String, Source))
 

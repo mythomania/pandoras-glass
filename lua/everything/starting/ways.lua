@@ -37,17 +37,39 @@ return function(o)
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory),
 		flattened = require("picture.flattened_reading").new({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }) })
 	local weights, executables = require("weights.reading"), require("executables.reading").new({ is_there = function(path) return sys.files.status(path) ~= nil end })
-	local properties = require("everything.recognized").found_by(executables.find_by(weights.find_by(require("film.facts").found_by(metadata.properties))))
-	-- What the columns of folders say of what is inside files: of folders on the disk, a few files at a time.
-	local read_values = require("files.read_values")
-	local values = read_values.named(read_values.new({ reader = properties, at_once = 4, most_kept = 100000 }), function(at, name, give)
+	local properties = require("everything.file_properties").chain({ pictures = metadata.properties, executables = executables, memory = sys.memory })
+	-- What the columns of folders say of what is inside files, of folders on the disk: from the folder's index where it has read the file, else read a few files at a time and saved
+	-- beside the indexes, which only this user can read, as it has names of files.
+	local read_names = require("everything.arranging").read_names(require("everything.arranging").FOLDER)
+	local values_at = sys.own_path("cache")
+	if values_at and not sys.files.make_private(values_at .. "/columns") then values_at = nil end
+	local disk_work, changes = require("files.disk_work"), require("finding.changes")
+	-- The stamp that an index has of the file with this mark of a listing, if it's as it is now; "": the mark isn't a file's status on a disk, or the file is too new for a stamp.
+	local function stamp_of(mark, unix_seconds)
+		local ok, status = pcall(disk_work.from_text, mark)
+		if not ok or status.kind ~= "file" then return "" end
+		return changes.stamp_of(status.mtime + status.mtime_ns / 1e9, status.size, disk_work.version_of(status), unix_seconds)
+	end
+	local values = require("files.read_values").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reader = properties, names = read_names, at_once = 4, most_kept = 100000, most_saved = 20000, file_of = function(at, name, give)
 		local path = on_disk.path_of(at)
 		if not path then return give(nil) end
 		disk.at(path).find_one(name, function(found)
 			local entry = found.is == "done" and found.value or nil
 			give(entry and entry.is == "file" and entry.file or nil)
 		end)
-	end)
+	end, indexed = function(at, wanted, told)
+		local path = on_disk.path_of(at)
+		local place = path and o.index_of(path)
+		if not place then return told(nil) end
+		local paths, stamps, now = {}, {}, sys.unix_time()
+		for i, one in ipairs(wanted) do paths[i], stamps[i] = one.name, stamp_of(one.mark, now) end
+		place.index.look_up(place.below, paths, read_names, function(known)
+			if known.is ~= "done" then return told(nil) end
+			local found = {}
+			for i, one in ipairs(known.value) do if stamps[i] ~= "" and one.stamp == stamps[i] then found[i] = one.properties end end
+			told(found)
+		end)
+	end, saved = values_at and { read = function() return o.saving.read(values_at .. "/columns/values") end, write = function(bytes) o.saving.replace(values_at .. "/columns/values", bytes, function() end) end } or nil })
 	-- What a film's container says (film.facts), of a file of the disk.
 	local function film_facts(at, told)
 		local path = on_disk.path_of(at)
@@ -76,7 +98,17 @@ return function(o)
 			return {}
 		end)
 	end
-	local sound_voices = require("everything.sound_voices")({ open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end })
+	local stage = require("everything.one_playing").new()
+	require("everything.starting.media_controls")({ sys = sys, stage = stage, path_of = on_disk.path_of })
+	-- What moves with the sound that plays (everything.moving_levels).
+	local function sound_display()
+		local now = sound_now()
+		return { kind = now.visualization.value, bars = now.spectrum_bars.value, scale = now.spectrum_scale.value, fall_ms = now.spectrum_fall_ms.value, hold_ms = now.spectrum_hold_ms.value }
+	end
+	local function show_sound(kind) settings.change({ sound_now().visualization.to(kind) }) end
+	local cache = sys.own_path("cache")
+	local sound_peaks = require("everything.sound_peaks").new({ open = sys.open_film, files = sys.files, memory = sys.memory, place_of = sys.place_of, cache = cache, log = o.log })
+	local sound_voices = require("everything.sound_voices")({ peaks = sound_peaks.wave, open = sys.open_film, play = sys.play_film, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = sound_display, show = show_sound })
 	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.write_pictures })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size) return { fonts = person.style(16).fonts, size = size } end
@@ -105,16 +137,21 @@ return function(o)
 	local executable_ways = require("everything.ways.facts")({ id = "executable", data = data_way, reading = executables, picture_of = function(bytes, side, told)
 		sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
 	end })
+	local folder_way = require("everything.ways.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
+		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
+		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
+	end }, sound_voices, stage)
+	local archive_way = require("everything.ways.archive")({ folder = folder_way })
+	-- An image with layers is an archive as well, and opens as its flattened image.
+	local flattened = require("picture.flattened")
+	local contents = archive_way.other(function(begins) return flattened.recognize(begins) ~= nil end)
 	local ways = {
-		require("everything.ways.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
-			local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
-			return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
-		end }, sound_voices),
-		also.new(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { others = { also.text(text_way), card }, back = "as_picture" }),
+		folder_way,
+		also.new(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { others = { also.text(text_way), card, contents }, back = "as_picture" }),
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), sys.font_folder and require("everything.installing_fonts").new({ files = sys.files, home = home, folder = sys.font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),
-		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
+		require("everything.ways.film")({ peaks = sound_peaks.wave, peaks_of = sound_peaks.of, stage = stage, display = sound_display, show = show_sound, open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, volumes = volumes, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
@@ -128,17 +165,15 @@ return function(o)
 		require("everything.ways.link")(),
 		document_way,
 		text_way,
-		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "programs", shows = "running.program_rows.Listing", row = "running.program_rows.Row", kind = require("everything.list_kinds").programs }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "programs", shows = "running.program_rows.Listing", row = "running.program_rows.Row", kind = require("everything.list_kinds").programs, labels = shipped.list_labels.programs or {} }),
+		-- A row of such a list, opened: one Way for all kinds, as the list's is.
+		require("everything.ways.row")({ id = "program", shows = "running.program_rows.Row", kind = require("everything.list_kinds").programs, gone = "no longer running", data = data_way, leaves_out = { "title" }, parent = { property = "parent_key", label = "Started by", opens = "Open the program that started it" } }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "services", shows = "schedules.service_rows.Listing", row = "schedules.service_rows.Row", kind = require("everything.list_kinds").services, labels = shipped.list_labels.services or {} }),
+		require("everything.ways.row")({ id = "service", shows = "schedules.service_rows.Row", kind = require("everything.list_kinds").services, gone = "no longer exists", data = data_way, leaves_out = { "title" }, parent = nil }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
-	local archive_way = require("everything.ways.archive")({ folder = ways[1] })
-	table.insert(ways, #ways, archive_way)
-	-- An image with layers is an archive as well, and opens as its flattened image: "Show as archive" shows what is in it, in a window of its own.
-	local flattened = require("picture.flattened")
-	table.insert(ways, #ways, { id = "contents", shows = archive_way.shows, open = archive_way.open, asked = { action = "show_as_archive", control = nil, fits = function(name, shown_by)
-		return shown_by ~= "archive" and flattened.has_ending(name)
-	end, title = function(name) return "Contents of " .. name end } })
+	table.insert(ways, #ways, archive_way.way)
 	-- After the Way for archives: a program that unpacks itself opens as what is in it.
 	table.insert(ways, #ways, executable_ways.shown)
 	-- Before the Way for data, which would show them as JSON.
@@ -153,5 +188,5 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	return { list = ways, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, peaks_of = sound_peaks.of, metadata = { read = metadata.read, properties = properties }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end

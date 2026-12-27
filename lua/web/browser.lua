@@ -27,7 +27,7 @@
 --: PointerEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, buttons = Number, detail = Number, timeStamp = Number, clientX = Number, clientY = Number, pointerId = Number, pointerType = String, isPrimary = Boolean }
 --: extends(PointerEvent, MouseEvent)
 -- deltaMode: 0 if the deltas are in CSS pixels, 1 in lines, 2 in pages.
---: WheelEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, clientX = Number, clientY = Number, deltaX = Number, deltaY = Number, deltaMode = Number }
+--: WheelEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, clientX = Number, clientY = Number, deltaX = Number, deltaY = Number, deltaMode = Number, defaultPrevented = Boolean }
 --: Touch = { clientX = Number, clientY = Number }
 --: TouchList = { length = Number, item = Function({ Number }, { Optional(Touch) }) }
 --: TouchEvent = { target = Optional(EventTarget), cancelable = Boolean, preventDefault = Function({}, {}), touches = TouchList }
@@ -75,13 +75,35 @@
 -- href: the whole address, also of a relative one.
 --: HTMLAnchorElement = { href = String, download = String, click = Function({}, {}) }
 --: Anchors = { of = Function({ Optional(EventTarget) }, { Optional(HTMLAnchorElement) }) }
---: PlayerEvents = { loadedmetadata = Listen(Event), play = Listen(Event), pause = Listen(Event), volumechange = Listen(Event), error = Listen(Event), timeupdate = Listen(Event), ended = Listen(Event), durationchange = Listen(Event) }
+--: PlayerEvents = { loadedmetadata = Listen(Event), play = Listen(Event), playing = Listen(Event), pause = Listen(Event), volumechange = Listen(Event), error = Listen(Event), timeupdate = Listen(Event), ended = Listen(Event), durationchange = Listen(Event) }
 -- In seconds. videoWidth, videoHeight: 0 until it's known, and without pictures. readyState: 0 until its metadata is there. play(): fails if the browser doesn't let it.
 --: HTMLVideoElement = { src = String, controls = Boolean, preload = String, muted = Boolean, paused = Boolean, ended = Boolean, currentTime = Number, readyState = Number, videoWidth = Number, videoHeight = Number, error = Optional(MediaError), play = Function({}, { Promise(Boolean) }), pause = Function({}, {}), load = Function({}, {}), listen = PlayerEvents }
 --: MediaError = { code = Number }
 -- duration: in seconds; not a number until the metadata is there, and infinite for a stream. volume: from 0 to 1.
 --: HTMLAudioElement = { src = String, preload = String, muted = Boolean, paused = Boolean, ended = Boolean, currentTime = Number, duration = Number, volume = Number, playbackRate = Number, error = Optional(MediaError), play = Function({}, { Promise(Boolean) }), pause = Function({}, {}), load = Function({}, {}), listen = PlayerEvents }
 --: Audios = { of = Function({ Optional(EventTarget) }, { Optional(HTMLAudioElement) }) }
+-- Web Audio (https://webaudio.github.io/web-audio-api/). connect(to) gives `to`.
+--: AudioNode = { connect = Function({ AudioNode }, { AudioNode }) }
+-- getFloatTimeDomainData(array): the last fftSize samples, from -1 to 1. getFloatFrequencyData(array): fftSize / 2 levels in dB, of a Blackman window.
+--: AnalyserNode = {
+--:   fftSize = Number,
+--:   smoothingTimeConstant = Number,
+--:   connect = Function({ AudioNode }, { AudioNode }),
+--:   getFloatTimeDomainData = Function({ TypedArray }, {}),
+--:   getFloatFrequencyData = Function({ TypedArray }, {}),
+--: }
+--: extends(AnalyserNode, AudioNode)
+-- state: "suspended" until the person has done something in the page, then "running"; "closed". createMediaElementSource: once for an element, whose sound
+-- then only goes where the node is connected to.
+--: AudioContext = {
+--:   state = String,
+--:   sampleRate = Number,
+--:   destination = AudioNode,
+--:   resume = Function({}, { Promise(Boolean) }),
+--:   createAnalyser = Function({}, { AnalyserNode }),
+--:   createMediaElementSource = Function({ HTMLAudioElement }, { AudioNode }),
+--: }
+--: AudioContexts = { new = Function({}, { AudioContext }) }
 --: Videos = { of = Function({ Optional(EventTarget) }, { Optional(HTMLVideoElement) }) }
 --: Selection = { isCollapsed = Boolean, removeAllRanges = Function({}, {}) }
 --: ResizeEntry = { target = Element }
@@ -243,6 +265,7 @@
 --: StorageEvent = { key = Optional(String) }
 --: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(Listening) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Listen(Event), resize = Listen(Event), online = Listen(Event), blur = Listen(Event), copy = Listen(ClipboardEvent) }
 --: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
+--:   AudioContext = AudioContexts,
 --:   AbortController = AbortControllers, fetch = Function({ String, Optional(FetchOptions) }, { Promise(Response) }), Headers = HeadersClass, WebSocket = WebSockets, crypto = Crypto, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, OffscreenCanvas = OffscreenCanvases, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, HTMLAudioElement = Audios, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
