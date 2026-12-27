@@ -167,6 +167,7 @@ local around, days, looking, on_disk, shipped, zones = require("everything.aroun
 -- How large pictures in lists are (device pixels: 8 lines of text on a screen of 200 %), and of how large files (bytes).
 local SMALL, MOST_FOR_SMALL = 320, 64 * 2 ^ 20
 -- What the program saves for itself. So much may wait in memory before long texts wait instead (bytes).
+require("everything.starting.kept").before(sys.files, state, log)
 local saving, MOST_WAITING = sys.saving(), 8 * 2 ^ 20
 local journal = require("everything.journal").new({
 	read = function(name) return saving.read(state .. "/" .. name) end,
@@ -186,7 +187,9 @@ local journal = require("everything.journal").new({
 -- What there is ---------------------------------------------------------------------------------------
 --
 -- Each thing that is there from the start is a line in `begins`: what it's called in addresses, and what writes it. Only `open` is: nothing is there that nobody has opened.
-local disk = sys.disk_folders()
+-- What a folder's listing shows, for finding again what another program moved (everything.keeping), once that is there.
+local met = nil
+local disk = sys.disk_folders(nil, function(path, status) if met then met(path, status.device, status.number, status.born) end end)
 local trash = sys.trash(disk.at)
 -- Folders on other machines: made once there are settings, which have the saved ones.
 local remote_places
@@ -205,7 +208,10 @@ local begins = { open = function(side) return require("everything.opener_carried
 	[copying.PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(require("clipboard.history_folder").folder(history, tools_), copying.PLACE) end }
 -- What is at an address (everything.things_at), for whatever keeps things by their addresses; made once the addresses can be reached.
 local things
-local shelf_folder = require("everything.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, find = function(at, told) things.find(at, told) end, tools = tools_ })
+-- What keeps things by their keys (everything.starting.kept), once the addresses can be reached.
+local kept
+-- The shelf has a file as the address that it had when it was put there; where that file is by now is asked each time the shelf is read.
+local shelf_folder = require("everything.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, now = function(path) return kept and kept.on_disk.now_at(path) end, find = function(at, told) things.find(at, told) end, tools = tools_ })
 begins[require("everything.shelf").PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(shelf_folder.folder, require("everything.shelf").PLACE) end
 -- What an address can lead to: with more here, other kinds of things are there.
 local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("sounds.sound_graph_types"), require("sounds.connection_keeper_types"), require("everything.sound_rows_types"), require("everything.history_rows_types"), require("files.trashed_types"), require("everything.search_rows_types"), require("software.software_rows_types"), require("disks.drive_rows_types") })
@@ -243,6 +249,8 @@ things = require("everything.things_at").new({ reach = reach, types = types, tit
 local lists = require("everything.listed_here")({ disk = disk, reached = reached, reach = reach, types = types, path_of = on_disk.path_of })
 local given = require("everything.starting.given_files")({ sys = sys })
 local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, at_path = function(path) return on_disk.folder_at(reach, path) end, now_ms = sys.now_ms, wake = sys.wake })
+kept = require("everything.starting.kept").new({ sys = sys, state = state, saving = saving, reach = reach, follow = follow, log = log })
+met = kept.on_disk.met
 local fonts = require("everything.starting.fonts")({ sys = sys, root = root })
 local person_of = fonts.person_of
 local look
@@ -395,7 +403,10 @@ local function where_is(at)
 end
 local set_properties
 if clipboard.keeper then
-	local kept = require("finding.settable_in_store")({ store = clipboard.keeper.person, tools = tools_ })
+	local kept = require("everything.kept_places").in_store(require("finding.settable_in_store")({ store = clipboard.keeper.person, tools = tools_ }), kept.keeping, function(keys)
+		kept.on_disk.hold(keys)
+		kept.on_disk.sweep()
+	end)
 	kept_title = function(at, told)
 		kept.of(at).list(function(listed) told(listed.is == "done" and require("finding.property").texts(listed.value, require("finding.property").names.title)[1] or nil) end)
 	end
@@ -460,7 +471,12 @@ local shelf
 do
 -- Where files are put for a short time: other programs, or a restart, can remove them.
 local TEMPORARY = { "/tmp/", "/var/tmp/", (os.getenv("TMPDIR") or "/tmp"):gsub("/*$", "/") .. "" }
-shelf = require("everything.shelf").new({ history = history, folder = shelf_folder, reach = reach, things = things, place_of = function(path) return sys.place_of(path, state) end, kind = sys.files.kind, size = function(path)
+shelf = require("everything.shelf").new({ keep = function(paths)
+	local keys = {} --: is(keys, List(String))
+	-- What isn't there is either found again by the key that it has, or was never kept.
+	for _, path in ipairs(paths) do if sys.files.kind(path) then keys[#keys + 1] = kept.on_disk.key_for(path) end end
+	kept.on_disk.hold(keys)
+end, history = history, folder = shelf_folder, reach = reach, things = things, place_of = function(path) return sys.place_of(path, state) end, kind = sys.files.kind, size = function(path)
 	local there = sys.files.status(path)
 	return there and there.size or 0
 end, read_file = sys.files.read_file, lasts = function(path)
@@ -518,7 +534,7 @@ local endings = shipped.opens
 for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
 
 local versions = require("everything.versions").new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) os.execute(line) end, wake = sys.wake, now_ms = sys.now_ms, own_state = own_state })
-program = require("everything.program").new({ history = listings.history, versions = versions, stands = sys.stands, hiding = require("everything.hiding").new({ set_hidden = sys.set_windows_hidden, stage = ways.stage, sound = function() return settings.now().sound.while_windows_hidden.value end }), origin_of = require("everything.origins").new(sys.files), open_link = sys.open_address and function(address, told) sys.open_address(address, function(why) if why then told(why) end end) end, is_gone = things.is_gone,
+program = require("everything.program").new({ history = listings.history, versions = versions, stands = sys.stands, hiding = require("everything.hiding").new({ set_hidden = sys.set_windows_hidden, stage = ways.stage, sound = function() return settings.now().sound.while_windows_hidden.value end }), origin_of = require("everything.origins").new(sys.files), open_link = sys.open_address and function(address, told) sys.open_address(address, function(why) if why then told(why) end end) end, is_gone = things.is_gone, keeping = kept.keeping,
 	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = 256 * 1024 * 1024 --[[ they're held in memory until they're complete ]] }), target_of = target_of, palette = shipped.palette, pick_color = function(got) pick(function(color) if color then got(color) end end) end, lists = listings.tools, copy_color = function() copy_color(nil) end, copies = copies, places = (function(all)
 		places_known = all
 		return saved_searches and saved_searches.named(all) or all
@@ -662,6 +678,7 @@ repeat
 	end
 until is_over
 program.finish()
+kept.on_disk.settle()
 saving.finish()
 -- What failed until now is part of the session: a setting that couldn't be saved, for example.
 program.finish()
