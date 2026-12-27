@@ -13,7 +13,7 @@
 --     toolbars(), actions(), label(id): as way.View has them, for as long as something plays, is paused, or has ended without anything following it: the bar then
 --       has the file at its start until another one plays or the bar is closed
 --     close(): the view is gone
---   Voice: look(): the sound that is heard now (Look), or nil while there is none. peaks(): the waveform of the whole file as far as it's known, for the timeline; hear() when there is more. times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
+--   Voice: about(): what the file says of itself, as film.film's; nil: nothing is known. look(): the sound that is heard now (Look), or nil while there is none. peaks(): the waveform of the whole file as far as it's known, for the timeline; hear() when there is more. times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
 --
 -- Where a file stands and how loud it is are kept as its own window keeps them (everything.ways.film's Kept), so the window goes on from there.
 local changes = require("things.changes")
@@ -46,6 +46,7 @@ local M = {}
 --:   problem = Function({}, { Optional(String) }),
 --:   look = Function({}, { Optional(Look) }),
 --:   peaks = Function({}, { Optional(toolbars.Wave) }),
+--:   about = Optional(Function({}, { Map(String, String) })),
 --: }
 --: Wanted = {
 --:   at = Number,
@@ -92,6 +93,7 @@ local M = {}
 --:   said = String,
 --:   kept_ms = Number,
 --:   holder = Optional(one_playing.Holder),
+--:   told = Optional(one_playing.Told),
 --: }
 
 -- The position is kept this often while a file plays (ms), as everything.ways.film does.
@@ -137,13 +139,22 @@ function M.new(around, voices, host, stage)
 		write(now.at, { is = "object", fields = fields })
 	end
 	--: is_function(keep, { Current }, {})
+	-- Tells the controls outside the app's windows (the stage's Remote) that something about the file is different.
+	local function tell(now, is_seek)
+		--: is(now, Current); is(is_seek, Boolean)
+		local told = now.told
+		if told then told.changed(is_seek) end
+	end
+	--: is_function(tell, { Current, Boolean }, {})
+	local remote_of = nil --: is(remote_of, Optional(Function({ Current, one_playing.Holder }, { one_playing.Remote })))
 	local function stop()
 		local now = current
 		if not now then return end
 		keep(now)
 		current = nil
-		local voice, holder = now.voice, now.holder
+		local voice, holder, told = now.voice, now.holder, now.told
 		if holder then stage.leave(holder) end
+		if told then told.leave() end
 		if voice then voice.close() end
 		noted:wrote("now")
 		host.redraw(now.key)
@@ -166,6 +177,7 @@ function M.new(around, voices, host, stage)
 		now.said = said
 		noted:wrote("now")
 		host.redraw(now.key)
+		tell(now, false)
 		if is_over and not was_over then
 			local after = voices.after()
 			if after == "repeat" then return voice.play() end
@@ -194,7 +206,7 @@ function M.new(around, voices, host, stage)
 		end
 		--: is_function(number, { String, Number, Number, Number }, { Number })
 		local now = { key = key, at = one.at, name = one.name, fields = fields, position = number("at", 0, math.huge, 0), volume = number("volume", 0, 1, voices.first_volume()), is_muted = fields.is_muted == true,
-			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, is_ended = false, said = "", kept_ms = around.now_ms(), holder = nil } --: is(now, Current)
+			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, is_ended = false, said = "", kept_ms = around.now_ms(), holder = nil, told = nil } --: is(now, Current)
 		local holder = { at = one.at, state = function()
 			local voice = now.voice
 			local position, is_playing = now.position, now.is_wanted
@@ -204,6 +216,8 @@ function M.new(around, voices, host, stage)
 		now.holder = holder
 		current = now
 		stage.begin(holder)
+		local remote = remote_of
+		now.told = remote and stage.announce(remote(now, holder)) or nil
 		noted:wrote("now")
 		host.redraw(key)
 		voices.open(one, { at = now.position, volume = now.is_muted and 0 or now.volume, speed = now.speed }, hear, function(voice, why)
@@ -213,6 +227,8 @@ function M.new(around, voices, host, stage)
 			end
 			if not voice then
 				current = nil
+				local told = now.told
+				if told then told.leave() end
 				noted:wrote("now")
 				host.redraw(key)
 				return around.say("Can't play “" .. now.name .. "”: " .. why .. ".")
@@ -239,6 +255,7 @@ function M.new(around, voices, host, stage)
 		end
 		noted:wrote("now")
 		host.redraw(key)
+		tell(now, false)
 	end
 	--: is_function(toggle, { String }, {})
 	-- The next audio file in the shown order, or the one before: by rows, so as far as other files are between them.
@@ -276,6 +293,7 @@ function M.new(around, voices, host, stage)
 		local voice = now.voice
 		if voice then voice.set_volume(now.volume) end
 		noted:wrote("now")
+		tell(now, false)
 		if is_final then keep(now) end
 	end
 	--: is_function(set_volume, { Current, Number, Boolean }, {})
@@ -286,6 +304,7 @@ function M.new(around, voices, host, stage)
 		local voice = now.voice
 		if voice then voice.set_volume(now.is_muted and 0 or now.volume) end
 		noted:wrote("now")
+		tell(now, false)
 		keep(now)
 	end
 
@@ -347,9 +366,32 @@ function M.new(around, voices, host, stage)
 		end
 		noted:wrote("now")
 		host.redraw(now.key)
-		if not is_dragged then keep(now) end
+		if not is_dragged then
+			keep(now)
+			tell(now, true)
+		end
 	end
 	--: is_function(seek, { Current, Number, Boolean }, {})
+	remote_of = function(now, holder)
+		local function set_playing(is_on)
+			--: is(is_on, Boolean)
+			if current == now and is_playing(now) ~= is_on then toggle(now.key) end
+		end
+		--: is_function(set_playing, { Boolean }, {})
+		local new = { at = now.at, name = now.name, state = holder.state, length = function() return length(now) end, about = function()
+			local voice = now.voice
+			local about = voice and voice.about
+			return about and about() or {}
+		end, play = function() set_playing(true) end, pause = function() set_playing(false) end, go = function(at)
+			local whole = length(now)
+			if current == now and whole > 0 then seek(now, at / whole, false) end
+		end, set_volume = function(volume) if current == now then set_volume(now, volume, true) end end, stop = function() if current == now then stop() end end,
+			step = function(by)
+				local go = step
+				return current == now and go ~= nil and go(by)
+			end } --: is(new, one_playing.Remote)
+		return new
+	end
 	local timeline = { is = "slider", id = "timeline", label = "Position", value = function()
 		local now = current
 		return now and length(now) > 0 and min(1, position(now) / length(now)) or 0

@@ -77,6 +77,7 @@ return function(o)
 		end)
 	end
 	local stage = require("everything.one_playing").new()
+	require("everything.starting.media_controls")({ sys = sys, stage = stage, path_of = on_disk.path_of })
 	-- What moves with the sound that plays (everything.moving_levels).
 	local function sound_display()
 		local now = sound_now()
