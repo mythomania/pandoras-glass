@@ -383,7 +383,11 @@ local function read(parts)
 						end
 						reading.goes_with[what] = places
 					end
-				elseif one.name == "bookmarkStart" then name = name or tags.attribute(one, "name")
+				elseif one.name == "bookmarkStart" then
+					local own_name, ids = tags.attribute(one, "name"), reading.ids[number] or {}
+					name = name or own_name
+					reading.ids[number] = ids
+					if own_name then ids[own_name] = one.from end
 				elseif one.name == "sdt" then
 					local inner = child(one, "sdtContent")
 					if inner and go then go(inner, {}) end
@@ -943,7 +947,8 @@ function M.reader(tools)
 					end
 					--: is_function(packing, { archives.Archive }, { source.Pack })
 					local own_pack = packing(archive)
-					told(results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, parts = parts, reading = got, pack = own_pack, is_text = false, finish = function(document)
+					told(results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, parts = parts, reading = got, pack = own_pack, is_text = false, finish = function(document, its)
+						document.leads_to = source.leads_to(its, source.place_here)
 						document.read_picture = function(picture, heard)
 							local address = picture.address:gsub("^/", "")
 							return archive.read(archive.files[folder .. address] and folder .. address or address, heard)

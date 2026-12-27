@@ -166,8 +166,8 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			} else if (link?.getAttribute("href") === "#") {
 				e.preventDefault();
 				if (to.startsWith("?load=")) offer(to.slice("?load=".length));
-				// To another chapter, which is a part of the same page here.
-				else if (PACKED.has(format_now)) { if (!go(to.split("#")[1] ?? "")) around.say("This place isn't in the document."); }
+				// A link inside a book leads to a part of this page, or to nothing.
+				else if (PACKED.has(format_now)) around.say("This place isn't in the document.");
 				else around.follow_link?.(to);
 			}
 			// Everything else is the browser's.

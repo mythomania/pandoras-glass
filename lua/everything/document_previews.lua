@@ -34,7 +34,7 @@ local function shortened(document)
 	--: is(document, documents.Document)
 	local blocks = {} --: is(blocks, List(documents.Block))
 	for i = 1, math.min(MOST_BLOCKS, #document.blocks) do blocks[i] = document.blocks[i] end
-	local own = { format = document.format, content = "", title = document.title, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil } --: is(own, documents.Document)
+	local own = { format = document.format, content = "", title = document.title, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, leads_to = nil } --: is(own, documents.Document)
 	return own
 end
 --: is_function(shortened, { documents.Document }, { documents.Document })

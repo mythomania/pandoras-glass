@@ -78,7 +78,7 @@ function M.reader(options)
 				--: is_function(look, { tags.Element }, {})
 				look(top)
 				if not has_text then return done(results.failed("there is no text in it, only pictures")) end
-				local document = { format = original.format, content = original.content, title = title, author_names = names, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil }
+				local document = { format = original.format, content = original.content, title = title, author_names = names, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, leads_to = nil }
 				--: is(document, documents.Document)
 				local losses = { { what = "headings, lists, tables, links and pictures", why = "a PDF only says where each letter is" } }
 				--: is(losses, List(results.Loss))

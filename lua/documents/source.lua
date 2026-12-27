@@ -10,6 +10,7 @@
 --       kind: whatever the format has to know to write something there. before: what each of its lines begins with, such as "> "
 --     marks[mark]: a MarkPlace: from its beginning to its end, and what is inside. nil if it can't be taken away
 --     blocks_at[block]: a BlockPlace: all of it, with what separates it. nil if it can't be removed, or nothing added after it. before: for the format
+--     ids[part]: where in it is what a link can lead to, by its name
 --     goes_with[mark]: what is also gone if it's taken away, such as the text of a note
 --     begin_at: where blocks go that are to be the first
 --   Language: how the format is written. Each gives nil and why if it can't
@@ -27,8 +28,11 @@
 --   source.around(parts, block, place, mark, opening, closing): Edits that put these around a part of a text, or nil and why if it's only a part of what another mark is on
 --   source.instead(...): the same, but written there instead of the text
 --   source.unwrapped(parts, block, place, mark, has_text_kept): Edits
+--   source.leads_to(reading, place_of) -> a Document's leads_to. place_of(part, address): the part that this address leads to, seen from this one, and the name of a place in it, or nil: its beginning; nil: neither
+--   source.place_here: a place_of for links that begin with "#", to the same part
 --   source.where(place, at_byte) -> the part, a place in the source and the Piece that a text that is put there belongs to, or nil
 local documents = require("documents.document")
+local percent = require("web.percent")
 local results = require("results")
 
 local M = {}
@@ -42,14 +46,14 @@ local M = {}
 --: TextPlace = { pieces = List(Piece), part = Number, empty_at = Optional(Number), kind = String, before = String }
 --: BlockPlace = { part = Number, from_source = Number, to_source = Number, before = String }
 --: Edit = { part = Number, from_source = Number, to_source = Number, text = String, kind = Optional(String) }
---: Reading = { blocks = List(Block), title = Optional(String), author_names = List(String), texts = Map(TextBlock, TextPlace), marks = Map(Mark, MarkPlace), blocks_at = Map(Block, BlockPlace), begin_at = Optional(BlockPlace), goes_with = Map(Mark, List(MarkPlace)) }
+--: Reading = { blocks = List(Block), title = Optional(String), author_names = List(String), texts = Map(TextBlock, TextPlace), marks = Map(Mark, MarkPlace), blocks_at = Map(Block, BlockPlace), begin_at = Optional(BlockPlace), goes_with = Map(Mark, List(MarkPlace)), ids = Map(Number, Map(String, Number)) }
 --: Pack = Function({ List(String), Set(Number), results.Told(String) }, { results.Running })
 --: Language = { read = Function({ List(String) }, { Optional(Reading), Optional(String) }), escape = Function({ String, TextPlace, Piece }, { Optional(String), Optional(String) }), fresh = Function({ String, TextPlace }, { Optional(String), Optional(String) }), mark = Function({ List(String), TextBlock, TextPlace, Mark, Reading }, { Optional(List(Edit)), Optional(String) }), unmark = Function({ List(String), TextBlock, TextPlace, Mark, Reading, Boolean }, { Optional(List(Edit)), Optional(String) }), blocks = Function({ List(Block), Optional(BlockPlace) }, { Optional(String), Optional(String) }), suggest = Optional(Function({ List(String), TextBlock, TextPlace, documents.NewText, documents.Suggestion }, { Optional(List(Edit)), Optional(String) })), mend = Function({ List(String), List(Edit) }, { List(Edit) }) }
 --: Held = { content = String, parts = List(String), reading = Reading, pack = Pack, finish = Function({ Document, Reading }, {}), is_text = Boolean }
 --: Builder = { add = Function({ String, Number, Number, Boolean, String }, {}), mark = Function({ Mark, Number, Number, Number, Number }, {}), length = Function({}, { Number }), text = Function({}, { String }), marks = List(Mark), pieces = List(Piece), place = Function({ String, Optional(Number), String }, { TextPlace }), trim = Function({ String }, {}) }
 
 function M.reading()
-	return { blocks = {}, title = nil, author_names = {}, texts = {}, marks = {}, blocks_at = {}, begin_at = nil, goes_with = {} }
+	return { blocks = {}, title = nil, author_names = {}, texts = {}, marks = {}, blocks_at = {}, begin_at = nil, goes_with = {}, ids = {} }
 end
 --: is_function(M.reading, {}, { Reading })
 
@@ -529,14 +533,61 @@ function M.document(tools, format, language, held)
 			if not at then return results.later(tools, told, results.failed("this has no place of its own")) end
 			span.from_byte, span.to_byte = at, at
 			return results.later(tools, told, results.done(span))
-		end or nil }
+		end or nil, leads_to = nil }
 	--: is(own, Document)
 	held.finish(own, reading)
 	return own
 end
 --: is_function(M.document, { results.Tools, documents.Format, Language, Held }, { Document })
 
--- For formats that are one text.
+--: End = { to = Number, block = TextBlock }
+
+function M.leads_to(reading, place_of)
+	--: is(reading, Reading); is(place_of, Function({ Number, String }, { Optional(Number), Optional(String) }))
+	local out, ends = {}, {} --: is(out, List(documents.Lead)); is(ends, Map(Number, List(End)))
+	local blocks = documents.texts(reading.blocks)
+	for _, block in ipairs(blocks) do
+		local place = reading.texts[block]
+		local last = place and place.pieces[#place.pieces]
+		local to = last and last.to_source or place and place.empty_at
+		if place and to then
+			local those = ends[place.part] or {}
+			ends[place.part] = those
+			local own = { to = to, block = block } --: is(own, End)
+			those[#those + 1] = own
+		end
+	end
+	for _, those in pairs(ends) do table.sort(those, function(a, b) return a.to < b.to end) end
+	for _, block in ipairs(blocks) do for _, mark in ipairs(block.marks) do
+		local from = reading.texts[block]
+		if mark.is ~= "link" or not from or mark.address:find("^%a[%w+.-]*:") then continue end
+		local part, name = place_of(from.part, mark.address)
+		local ids = part and reading.ids[part]
+		local at = name and ids and ids[name] or not name and 0 or nil
+		local those = part and ends[part]
+		if not at or not those then continue end
+		-- The first that isn't over there yet.
+		local low, high = 1, #those
+		while low < high do
+			local middle = math.floor((low + high) / 2)
+			local one = those[middle]
+			if one and one.to < at then low = middle + 1 else high = middle end
+		end
+		local found = those[low]
+		if found then out[#out + 1] = { link = mark, block = found.block } end
+	end end
+	return out
+end
+--: is_function(M.leads_to, { Reading, Function({ Number, String }, { Optional(Number), Optional(String) }) }, { List(documents.Lead) })
+
+-- For formats that are one text. A link to a place in the same text.
+function M.place_here(part, address)
+	--: is(part, Number); is(address, String)
+	local name = address:match("^#(.+)$")
+	if not name then return nil, nil end
+	return part, percent.decoded(name)
+end
+--: is_function(M.place_here, { Number, String }, { Optional(Number), Optional(String) })
 function M.pack_text(tools)
 	--: is(tools, results.Tools)
 	return function(parts, _, told) return results.later(tools, told, results.done(parts[1] or "")) end
