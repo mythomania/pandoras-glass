@@ -140,6 +140,62 @@ its stamp, which has the file's status change time in it (`disk_work.version_of`
 - **"Show metadata" for what has no metadata view** (a text file, a folder): the action isn't offered there, so their set properties show in columns only.
 - **Sorting a very large folder by a set property** reads all of its things, without the question that sorting by a film's length asks above `most_files_read_to_sort`.
 
+
+## Conditions as tokens (December 27, 2026)
+
+The user asked of `tag:blue` in the search: "are we gonna get airtable/discord style pills? tbf sounds a bit difficult to get the ux right", and left it to the
+coordinator ("up to u"). Building it is the coordinator's pick; how it behaves is the pick of the agent that built it, by the patterns below, and is open with the
+user in questions.md.
+
+| Part | Does |
+|---|---|
+| `lua/everything/typed_names.lua` | the one reading of a typed text: where each word, name, colon and value is; the names that the search knows by itself |
+| `lua/everything/typed_conditions.lua` | which pieces are tokens, and how the piece at the caret could go on |
+| `lua/ui/field.lua` (`mark_tokens`, `replace`), `lua/text/editor.lua` (`tokens`), `lua/ui/tree.lua` | a field's tokens, drawn as plates under its letters |
+| `lua/ui/palette.lua`, `lua/everything/finder.lua` | the search window: tokens, and suggestions among its items |
+| `lua/ui/chooser.lua` (`fills`, `fill`), `lua/everything/list_view.lua`, `lua/everything/set_parts.lua` | a list's filter: the same tokens and suggestions |
+
+**A token is text.** The field's text stays what is typed, pasted, kept as a saved search and compared: a token is how the field draws a name, its colon and its
+value (a plate, darker under the name), read from the text anew whenever it changes. Nothing keeps conditions beside the text. So text with conditions that is
+pasted, or put there when the window opens, shows tokens at once; words and conditions mix in any order; and everything is done with the keys of a text field.
+
+**Keys.** Left and Right move by a character through a token, Ctrl+Left and Ctrl+Right by a word; Backspace deletes a character, and what is offered follows the
+piece as it is then. A token is edited by putting the caret in it and typing. No key treats a token as one thing.
+
+**Offered.** For the piece at the caret: before a colon, the names that begin as the word does, from its second letter: the declared ones with their type, those
+set lately, in the search also the names it knows by itself (`camera`, `taken`, …) and `in`. Behind the colon: the choices of a `OneOf`, yes and no, for a date
+today, yesterday, this and last month, this and last year; for every other name the values set under it lately (so for `tag` the tags set lately); behind `in:` the
+sources. A value with a blank is put in quotation marks.
+
+- **Search window.** They are items of its list, as the list is already the list of a combobox: a value for a typed name comes first, a name for a word is ranked
+  like a thing whose name begins with the word, behind the things. Enter or a press puts it in the text, with the caret behind it, and the window stays open.
+- **Filter.** They are rows right below the field in the filter's panel. Down goes from the field to them, Enter or a press puts one in and the keyboard is in the
+  field again. Here only the names that the filter compares are tokens and offered: the parts of the list that people set.
+
+**Where each behavior is from.**
+
+| Behavior | From |
+|---|---|
+| A name typed with its colon, or picked from the list, becomes a filter that is shown with a dark background on the word; filters stack and mix with words; a filter's values come as a list | Discord's search, as third parties describe it (its help page refuses automated readers, and nothing public describes its keys) |
+| The list belongs to the field; Down goes into it; Enter accepts and puts the value in the field with the caret behind it; Escape leaves; Left, Right and letters stay the field's | ARIA Authoring Practices, Combobox |
+| What is typed stays the value unless something is picked | the same, "list autocomplete with manual selection"; in the search window the first item is the one Enter runs, as for every item there |
+| Arrow keys, Backspace and editing inside a token | no pattern: the Combobox pattern has one value and says nothing of tokens, and the only pills in the Practices (Grid, "Pill List For a List of Message Recipients") are a list beside an input, each removed by its own button, never edited. Taken: a token is text |
+
+**What changed in the reading of a typed text.** In the search, nothing: `typed_search` reads through `typed_names.pieces` what it read itself before (40,000
+made-up texts gave the same conditions before and after). In a filter, one thing: a name that the filter compares takes a value in quotation marks as the search
+does (`for:"the harbor project"` is one condition; before, each word between blanks was read alone, and the marks were part of the value). `arranging`'s Supply
+has `pieces(text)` in place of `conditions(word)`, as a word alone can't say that.
+
+### Not in it
+
+- **A calendar for a date.** Days are offered as a list. Discord shows a calendar.
+- **All values that exist** for a name: only those set lately are offered (forty properties, `settable_in_store`).
+- **The search window's list follows the text, not the caret:** moving the caret into an older token offers nothing until a letter is typed or deleted there. The
+  filter's panel follows the caret.
+- **The page.** Its fields are the browser's, which can't draw a plate under part of their text; nothing is offered there either.
+- **The questions of "Set property…"** (name, then value) are lists of their own and have no tokens.
+- **A name with letters outside ASCII** can't be typed before a colon in the search (`typed_names`), as before.
+
 ## Not built
 
 - **Browser bookmarks by import** are built since: [bookmarks.md](bookmarks.md). The other programs' bookmark files (GTK's, KDE's) aren't read.

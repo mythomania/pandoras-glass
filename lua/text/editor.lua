@@ -31,6 +31,7 @@
 --     draw.list's text_line takes, where there is anything. colors: by the names of marks: who has none for "function.call" gets that of "function"
 --   ed.emphasis: which marks of its colors make text "bold", "italic" or "bold italic", by the names of marks as for colors, or nil
 --   ed.found: between(from, to) gives what a search has found there, to be marked (ui.field_search), or nil. ed.wants_sight: the caret is scrolled into view the next time it is drawn, also without the focus
+--   ed.tokens: between(from, to) gives the tokens there (ui.field's), or nil. ed:token_boxes(first, last) -> where they are in these lines, and where their names are
 --   ed.differs: a text.comparison whose differences are only marked beside the lines, or nil. ed:change_marks(first, last) -> for these lines, where they are: kind "added", "changed" or "removed", y, h (0 for "removed")
 --   ed.help: marks(from, to) gives the problems to mark (ui.field_help), or nil. ed:problem_marks(first, last) -> what to mark in these lines: kind, rects. ed:folded_problems(first, last) -> the FoldMarks whose hidden lines have problems, and their kinds
 --   ed:text_input(x, y, scale) -> the state a window's set_text_input takes,
@@ -90,6 +91,10 @@ local SURROUNDING = 4000
 
 --: Finding = { between = Function({ Number, Number }, { List(pattern.Match) }) }
 --: Marking = { marks = Method({ Number, Number }, { List(helped.Found) }) }
+-- A part of the text that is one thing to who reads it, such as a name with its value in a search: from, to: its bytes, the first and the one after its last, from 0.
+-- colon: the byte after its name. All of it stays text that is typed and deleted letter by letter.
+--: Token = { from = Number, colon = Number, to = Number }
+--: Tokens = { between = Function({ Number, Number }, { List(Token) }) }
 
 -- Where the text shows, in positions in the text itself: a layout, or what
 -- hides a password behind one.
@@ -273,8 +278,8 @@ function M.new(on, style)
 	local help = nil --: is(help, Optional(Marking))
 	local unit_of = nil --: is(unit_of, Optional(pieces.Pieces))
 	local found, words_selected = nil, nil --: is(found, Optional(Finding)); is(words_selected, Optional(List(edits.Selection)))
-	local self = setmetatable({ unit = "    ", unit_of = unit_of, help = help, found = found, words_selected = words_selected, wants_sight = false, on = on, folding = folding, comparison = comparison, differs = differs, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil, pointed_fold = nil }, Editor)
-	--: is(self.pointed_fold, Optional(Number))
+	local self = setmetatable({ unit = "    ", unit_of = unit_of, help = help, found = found, tokens = nil, words_selected = words_selected, wants_sight = false, on = on, folding = folding, comparison = comparison, differs = differs, removed = removed, compared = compared, is_beside = false, base_by = 0, base_edge = 0, base_chosen = base_chosen, tail = 0, coloring = coloring, emphasis = emphasis, marks_seen = marks_seen, pairs = false, tl = tl, layout = drawn, parts = parts, width = nil, preedit = nil, pressed = nil, pointed_fold = nil }, Editor)
+	--: is(self.pointed_fold, Optional(Number)); is(self.tokens, Optional(Tokens))
 	on.shown = {
 		before = function() self:drop_preedit() end,
 		replaced = function(from, to, s) self.tl:replace(from, to, s) end,
@@ -927,6 +932,20 @@ function Editor:found_boxes(first, last)
 	return out
 end
 --: is_function(Editor.found_boxes, { Editor, Number, Number }, { List(layout.Rect) })
+
+-- The tokens in these lines: where each is, and where its name is.
+function Editor:token_boxes(first, last)
+	--: is(first, Number); is(last, Number)
+	local whole, names, tokens, lines = {}, {}, self.tokens, self.layout.lines --: is(whole, List(layout.Rect)); is(names, List(layout.Rect))
+	local start, finish = lines[first], lines[last]
+	if not tokens or not start or not finish or self.preedit then return whole, names end
+	for _, one in ipairs(tokens.between(start.start, finish.finish)) do
+		for _, r in ipairs(self.tl:selection_rects(one.from, one.to, first, last)) do whole[#whole + 1] = r end
+		for _, r in ipairs(self.tl:selection_rects(one.from, one.colon, first, last)) do names[#names + 1] = r end
+	end
+	return whole, names
+end
+--: is_function(Editor.token_boxes, { Editor, Number, Number }, { List(layout.Rect), List(layout.Rect) })
 
 -- Text that is selected on one line is marked in other places, too, up to this many bytes. If it's a whole word, only as one.
 local MOST_SAME = 200

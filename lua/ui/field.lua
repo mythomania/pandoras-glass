@@ -15,6 +15,9 @@
 --   field:write_as(code): turns on code editing: Tab indents, new lines keep the indentation, matching brackets are highlighted, and lines can be commented out. nil: turns it off. field.code: the current value
 --     field.folding: which lines are folded (text.folding); nil if it isn't code
 --   field:help_with(help): from ui.field_help, for the same text: problems, suggestions and explanations. The previous one is closed. nil: none. field.help: the current one
+--   field:replace(from, to, text) -> whether it could: puts the text in place of these bytes, with the caret behind it, as one step to undo: for what completes a piece of it
+--   field:mark_tokens(read): read(text) -> the parts of it that are each one thing, such as a condition of a search (text.editor's Token), sorted. They're drawn as such, and
+--     read again for another text; the text itself stays what is typed, pasted and kept. nil: none. field.tokens: between(from, to), or nil
 --   field:shown() -> a number that changes with each edit; parts that read it are described again
 --   field:ask(): requests the focus; field.asks: true until it has it
 --   field:select(anchor, caret) -> whether these positions exist; if not, nothing changes. field:selection() -> anchor, caret. In bytes, also in web pages
@@ -104,7 +107,8 @@ function M.new(o, saved, beside)
 	--: is(help, Optional(field_help.Help))
 	local outline = nil
 	--: is(outline, Optional(Outline))
-	local new = setmetatable({ on = on, together = together, outline = outline, help = help, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
+	local tokens = nil --: is(tokens, Optional(editors.Tokens))
+	local new = setmetatable({ on = on, together = together, outline = outline, help = help, tokens = tokens, comparison = comparison, marks = marks, stop_marking = stop_marking, code = code, folding = folding, stamp = 0, coloring = coloring, unfollow = unfollow, color_stamp = 0, changes = changes.new(), changed = o.changed, before = on.content,
 		asks = false, sought = false, worn = worn, finds = finds, opens = opens, begins = begins }, Field)
 	if other and #together == 0 then together[1] = other end
 	if other then together[#together + 1] = new end
@@ -392,6 +396,34 @@ function Field:write_as(code)
 		self.folding = nil
 	end
 	self:touched()
+end
+
+function Field:replace(from, to, text)
+	--: is(from, Number); is(to, Number); is(text, String)
+	local on = self.on
+	if not on.can_change or from < 0 or to < from or to > on:length() then return false end
+	local after = { anchor = from + #text, caret = from + #text } --: is(after, edits.Selection)
+	on:change({ { pos = from, removed = on:between(from, to), inserted = text } }, "completion", { after })
+	self:touched()
+	return true
+end
+--: is_function(Field.replace, { Field, Number, Number, String }, { Boolean })
+
+function Field:mark_tokens(read)
+	--: is(read, Optional(Function({ String }, { List(editors.Token) })))
+	local content, known = nil, {} --: is(content, Optional(Version)); is(known, List(editors.Token))
+	local tokens = nil --: is(tokens, Optional(editors.Tokens))
+	if read then
+		tokens = { between = function(from, to)
+			local now = self.on.content
+			if now ~= content then content, known = now, read(self.on:text()) end
+			local out = {} --: is(out, List(editors.Token))
+			for _, one in ipairs(known) do if one.from <= to and one.to >= from then out[#out + 1] = one end end
+			return out
+		end }
+	end
+	self.tokens = tokens
+	self:recolored()
 end
 
 function Field:help_with(help)

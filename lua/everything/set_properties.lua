@@ -6,6 +6,7 @@
 --     path_of(at) -> the path on a disk of this computer, or nil. folder(path): the folder there (folders.folder)
 --     kinds: the kinds declared for names (finding.kinds_in_store); nil: every value is a text
 --     changed(): called after properties were set or removed, also by Undo and Redo; nil: nobody is told
+--     today() -> the day it is where the person is, for offering days; nil: none are offered
 --   SetProperties:
 --     of(thing) -> its Settable: of a file on a disk its own properties, and the kept ones for what the file doesn't take; of anything else the kept ones, by its address
 --     actions_of(things, told) -> "set_property" and "remove_property" for these things. told: everything.doing's Done
@@ -14,10 +15,12 @@
 --       remove_property takes `name`: every property of that name goes, and the one without a value that is called so
 --       With `kinds`: the value of a name with a declared kind is asked and read as that kind says, and "set_property_kind" declares one (everything.property_kinds)
 --     kind_of(name) -> the declared Kind, or nil. names() -> the names that a person may want to see of things: those with a kind, and those that were set lately
+--     suggest(knows_metadata, scopes) -> how a condition about them that is being typed could go on (everything.typed_conditions.new, with these names)
 --     follow(hear) -> stops it. hear(): properties of some things, or the kinds, are different now
 --     source(id, label, scope, open) -> a Source of the search window (everything.sources): the things whose properties are kept in the store, found by them as typed
 --       (everything.typed_search). open(at, name): shows what is at an address
 --     find_kept(words, told): told(all): the address and name of each thing whose properties in the store fit the words, as that source finds them, without a limit
+local days = require("times.days")
 local doing = require("everything.doing")
 local folders = require("folders.folder")
 local invoking = require("actions.invoking")
@@ -33,6 +36,8 @@ local settable_as_text = require("finding.settable_as_text")
 local settable_in_store = require("finding.settable_in_store")
 local sources = require("everything.sources")
 local thing = require("everything.thing")
+local finders = require("everything.finder")
+local typed_conditions = require("everything.typed_conditions")
 local typed_search = require("everything.typed_search")
 
 local M = {}
@@ -46,6 +51,7 @@ local M = {}
 --:   folder = Function({ String }, { folders.Folder }),
 --:   kinds = Optional(kinds_in_store.Kinds),
 --:   changed = Optional(Function({}, {})),
+--:   today = Optional(Function({}, { days.Day })),
 --: }
 --: Kept = {
 --:   at = String,
@@ -59,6 +65,7 @@ local M = {}
 --:   kind_of = Function({ String }, { Optional(property_kind.Kind) }),
 --:   names = Function({}, { List(String) }),
 --:   follow = Function({ Function({}, {}) }, { Function({}, {}) }),
+--:   suggest = Function({ Boolean, Optional(Function({}, { List(String) })) }, { finders.Conditions }),
 --: }
 -- One thing's part of a step: what it lost and what it got.
 --: Step = {
@@ -373,17 +380,19 @@ function M.new(o)
 	end
 	--: is_function(find_kept, { String, Function({ List(Kept) }, {}) }, {})
 
-	local own = { of = of, actions_of = actions_of, source = source, find_kept = find_kept, kind_of = kind_of, names = function()
+	local function names()
 		local out, has = kinds and kinds.names() or {}, {} --: is(has, Set(String))
 		for _, name in ipairs(out) do has[name] = true end
 		for _, one in ipairs(kept.recent()) do if not has[one.name] then out[#out + 1], has[one.name] = one.name, true end end
 		if not has[TAG] then out[#out + 1] = TAG end
 		table.sort(out)
 		return out
-	end, follow = function(hear)
+	end
+	--: is_function(names, {}, { List(String) })
+	local own = { of = of, actions_of = actions_of, source = source, find_kept = find_kept, kind_of = kind_of, names = names, follow = function(hear)
 		hearers[hear] = true
 		return function() hearers[hear] = nil end
-	end } --: is(own, SetProperties)
+	end, suggest = function(knows_metadata, scopes) return typed_conditions.new({ names = names, kind_of = kind_of, recent = kept.recent, today = o.today, knows_metadata = knows_metadata, scopes = scopes }) end } --: is(own, SetProperties)
 	return own
 end
 --: is_function(M.new, { Options }, { SetProperties })

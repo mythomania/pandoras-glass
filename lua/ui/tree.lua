@@ -1938,6 +1938,19 @@ local function dimmed(color)
 end
 --: is_function(dimmed, { Number }, { Number })
 
+-- How far the plate of a token reaches beyond its letters at each side, which is within the blank beside it, and how round its corners are (logical pixels).
+local TOKEN_OUT, TOKEN_ROUND = 1, 4
+
+local function fill_tokens(list, el, on, first, last, left)
+	--: is(list, display.DisplayList); is(el, elements.Text); is(on, editor.Editor); is(first, Number); is(last, Number); is(left, Number)
+	if not on.tokens then return end
+	local fill, line = code_colors.token(el.color)
+	local whole, names = on:token_boxes(first, last)
+	for _, r in ipairs(whole) do list:round_rect(r.x + left - TOKEN_OUT, r.y + 1, r.w + 2 * TOKEN_OUT, r.h - 2, TOKEN_ROUND, fill, 1, line) end
+	for _, r in ipairs(names) do list:round_rect(r.x + left - TOKEN_OUT, r.y + 1, r.w + TOKEN_OUT, r.h - 2, TOKEN_ROUND, fill) end
+end
+--: is_function(fill_tokens, { display.DisplayList, elements.Text, editor.Editor, Number, Number, Number }, {})
+
 -- Only draws the lines from node.top to node.bottom, because texts can have any length.
 local function draw_lines(list, node, el, on)
 	--: is(list, display.DisplayList)
@@ -1961,6 +1974,7 @@ local function draw_lines(list, node, el, on)
 		fill_selected(list, el, changes.base_selection, aside and aside.left or 0)
 		for _, row in ipairs(changes.rows) do draw_row(list, node, el, row, left) end
 	end
+	fill_tokens(list, el, on, shown.first, shown.last, left)
 	if on.found then
 		local found = code_colors.found(el.color)
 		for _, r in ipairs(on:found_boxes(shown.first, shown.last)) do list:fill(r.x + left, r.y, r.w, r.h, found) end
@@ -2059,6 +2073,7 @@ local function draw_text(list, node, el)
 	end
 	typing.slide = slide
 	local shown = on:visible(0, huge)
+	fill_tokens(list, el, on, shown.first, shown.last, -slide)
 	fill_selected(list, el, shown.selection, -slide)
 	list:text(layout, -slide, 0, el.color, nil, el.halo)
 	for _, r in ipairs(shown.underline) do list:fill(r.x - slide, r.y + r.h - 2, r.w, 1, el.color) end

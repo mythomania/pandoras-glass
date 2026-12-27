@@ -32,7 +32,9 @@
 --     want, there, reading, is_read: nil: nothing has to be read
 --     is_least(key, part): what value(key, part) says is a lower bound, as of a folder with parts that can't be read; nil: never
 --     offers(part): whether it has the part with this id, for a part that is `offered`; nil: none of them
---     conditions(word): what a word of the filter compares if the supply knows it as more than a word, such as "rating:>3" for a part that people set; nil: it's a word
+--     pieces(text): the pieces of the filter's text (TypedPiece), if the supply knows some of them as more than words, such as "rating:>3" for a part that people set
+--       (everything.set_parts); nil: it's words with blanks between them
+--     suggest(text, caret): how the piece of the filter's text at this byte could go on (a Suggestion), where `pieces` knows names; nil: nothing is offered
 --   More: parts that the kind doesn't say, as somebody else has them of the things of a list: the properties that people set (everything.set_parts)
 --     kind(base) -> the Kind with them, for one list. label(id): what the action "sort_by_" or "show_" with the id of such a part is called; nil: it isn't one
 --     open(kind, thing_of, came) -> an Opened, for a list that is shown. thing_of(key): the thing with this key of the list, or nil. came(key): what it has is known now
@@ -57,7 +59,8 @@
 --     Unknown values come last in both directions. What has equal values is sorted by name.
 --   Filter: a map as well: text: words that have to be in the name; and for each group its id: the ids of the choices that are on, separated by spaces. {} lets everything through
 --   arranging.filing(kind, supply, sort, filter, clock) -> an arranged.Filing. supply(): the one of now, each time. clock: now and the start of today, in Unix seconds
---   arranging.conditions(kind, filter, clock) -> conditions for finding.property, as the search has them
+--   arranging.conditions(kind, filter, clock, pieces) -> conditions for finding.property, as the search has them. pieces: a Supply's, or nil
+
 --   arranging.says(kind, filter) -> for people, such as: Images, Last 7 days, “sea”. "": it says nothing
 local arranged = require("everything.arranged")
 local kinds = require("files.kinds")
@@ -118,7 +121,25 @@ local M = {}
 --:   words_in = Optional(String),
 --:   squares_by = Optional(String),
 --: }
---: Typed = Function({ String }, { Optional(List(property.Condition)) })
+-- A piece of a filter's text. from, to: the first byte and the one after its last, as string.sub counts. conditions: what it compares, if the supply knows it as more than a
+-- word; colon: then, the byte after the colon behind its name. word: as it is typed.
+--: TypedPiece = {
+--:   from = Number,
+--:   to = Number,
+--:   colon = Optional(Number),
+--:   conditions = Optional(List(property.Condition)),
+--:   word = String,
+--: }
+-- How a piece that is being typed could go on. label: what the piece would be. note: what that is, or nil. from_byte, to_byte, text: `text` would stand in place of
+-- these bytes of the typed text, from 0. is_value: a value for a name that is typed, and not a name for a word that may be meant as a word.
+--: Suggestion = {
+--:   label = String,
+--:   note = Optional(String),
+--:   from_byte = Number,
+--:   to_byte = Number,
+--:   text = String,
+--:   is_value = Boolean,
+--: }
 --: Reading = {
 --:   left = Function({ String }, { Number }),
 --:   all = Function({ String }, {}),
@@ -144,7 +165,8 @@ local M = {}
 --:   reading = Optional(Reading),
 --:   is_read = Optional(Function({ String }, { Boolean })),
 --:   is_least = Optional(Function({ String, String }, { Boolean })),
---:   conditions = Optional(Typed),
+--:   pieces = Optional(Function({ String }, { List(TypedPiece) })),
+--:   suggest = Optional(Function({ String, Number }, { List(Suggestion) })),
 --:   offers = Optional(Function({ String }, { Boolean })),
 --: }
 --: extends(Supply, arranged.Contents)
@@ -574,13 +596,15 @@ end
 --: is_function(M.summed, { Kind, Supply, List(String), Optional(Written) }, { Summed })
 
 local DAY = 86400
-function M.conditions(kind, filter, clock, typed)
-	--: is(kind, Kind); is(filter, Map(String, String)); is(clock, Clock); is(typed, Optional(Typed))
+function M.conditions(kind, filter, clock, pieces)
+	--: is(kind, Kind); is(filter, Map(String, String)); is(clock, Clock); is(pieces, Optional(Function({ String }, { List(TypedPiece) })))
 	local out = {} --: is(out, List(property.Condition))
-	for word in (filter.text or ""):gmatch("%S+") do
-		local own = typed and typed(word)
-		if own then for _, one in ipairs(own) do out[#out + 1] = one end else out[#out + 1] = { is = "text has", name = kind.words_in, text = word } end
-	end
+	if pieces then
+		for _, piece in ipairs(pieces(filter.text or "")) do
+			local own = piece.conditions
+			if own then for _, one in ipairs(own) do out[#out + 1] = one end else out[#out + 1] = { is = "text has", name = kind.words_in, text = piece.word } end
+		end
+	else for word in (filter.text or ""):gmatch("%S+") do out[#out + 1] = { is = "text has", name = kind.words_in, text = word } end end
 	for _, group in ipairs(kind.groups) do
 		local chosen = filter[group.id] or ""
 		if group.is == "text" then
@@ -603,7 +627,7 @@ function M.conditions(kind, filter, clock, typed)
 	end
 	return property.folded_conditions(out)
 end
---: is_function(M.conditions, { Kind, Map(String, String), Clock, Optional(Typed) }, { List(property.Condition) })
+--: is_function(M.conditions, { Kind, Map(String, String), Clock, Optional(Function({ String }, { List(TypedPiece) })) }, { List(property.Condition) })
 
 -- Whether a condition compares the property of this name.
 local function is_about(condition, name)
@@ -622,14 +646,14 @@ function M.filing(kind, supply, sort, filter, clock)
 	local by, is_plain, is_first = sort.by or kind.sort.by or "name", sort.names == "plain", kind.has_folders and sort.folders == "first"
 	local is_part = false
 	for _, part in ipairs(kind.parts) do is_part = is_part or part.id == by end
-	local conditions, typed_by = M.conditions(kind, filter, clock, nil), nil --: is(typed_by, Optional(Typed))
+	local conditions, typed_by = M.conditions(kind, filter, clock, nil), nil --: is(typed_by, Optional(Function({ String }, { List(TypedPiece) })))
 	-- The parts that people set which the list is sorted by, and which the filter compares: they're read of each thing that is asked about.
 	local set_by, set_in = nil, {} --: is(set_by, Optional(String)); is(set_in, List(String))
 	for _, part in ipairs(kind.parts) do if part.set and part.id == by then set_by = part.id end end
 	-- What the supply makes of the filter's words is known once it's there, and is another with another supply.
 	local function conditions_of(now)
 		--: is(now, Supply)
-		local typed = now.conditions
+		local typed = now.pieces
 		if typed == typed_by then return conditions end
 		typed_by, conditions, set_in = typed, M.conditions(kind, filter, clock, typed), {}
 		for _, part in ipairs(kind.parts) do
