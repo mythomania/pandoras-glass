@@ -337,6 +337,13 @@ for _, kind in ipairs(list_kinds.all) do
 	end
 end
 
+-- The labels of the actions that name the kind of list they are about, for the lists that aren't folders: by the id of the kind (everything.list_kinds), then of the action. `people` has
+-- them as they are for folders.
+M.list_labels = {
+	programs = { layout_for_all = "Always use this view for running programs", sort_for_all = "Always use this order for running programs", filter_always = "Always open running programs with this filter" },
+}
+--: is(M.list_labels, Map(String, Map(String, String)))
+
 local WORDS = {
 	add_folder = "add create directory mkdir",
 	remove = "delete remove",

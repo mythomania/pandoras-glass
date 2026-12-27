@@ -8,7 +8,8 @@
 --     clearer(type, key, by): changes the transparency of windows for that type of thing, for everything without its own opacity
 --     set_editor(type, key, f): f(settings) -> whether a layer of text_editor has the setting, and the Change of it. It's changed in the most specific layer that has it, or for everything
 --     for_type(type, key), for_all(key): applies the settings of this thing to its type, or to everything
---     for_folders(key, what): what "sort", "filter" or "layout" says for this folder applies to all folders, replacing their own settings. arrange(key, arranged): sets those that aren't nil for this one
+--     arrange(key, kind, arranged): sets the sort, filter and layout of this list, those that aren't nil. kind: the id of its kind (everything.list_kinds), which is also the type that its look is asked by
+--     arrange_all(key, kind, what): what "sort", "filter" or "layout" says for this list applies to all lists of its kind, replacing their own settings
 --     usual(key): removes the thing's own settings. has_own(key). moved(f) -> why not, or nil. f(address) -> its new address, or nil
 --     again_from(kept) -> the Step
 --   Step: a change that was made. back(), forth(): undo and redo; they return why it isn't possible, or nil. kept(text): serializes it, with a label
@@ -37,8 +38,8 @@ local M = {}
 --:     set_editor = Function({ String, String, Function({ declared_settings.TextEditor }, { Boolean, Change }) }, { Optional(Step), String }),
 --:     for_type = Function({ String, String }, { Optional(Step), String }),
 --:     for_all = Function({ String }, { Optional(Step), String }),
---:     for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }),
---:     arrange = Function({ String, arranging.Arranged }, { Optional(Step), String }),
+--:     arrange = Function({ String, String, arranging.Arranged }, { Optional(Step), String }),
+--:     arrange_all = Function({ String, String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }),
 --:     usual = Function({ String }, { Optional(Step), String }),
 --:     has_own = Function({ String }, { Boolean }),
 --:     moved = Function({ Function({ String }, { Optional(String) }) }, { Optional(String) }),
@@ -87,37 +88,38 @@ local function words(text)
 end
 --: is_function(words, { String }, { List(String) })
 
--- As everything.arranging has it.
-local function arranged(layer, own)
-	--: is(layer, Layer); is(own, arranging.Arranged)
-	local out, sort, filter, layout = {}, own.sort, own.filter, own.layout --: is(out, List(Change))
+-- The Changes that say `own` (as everything.arranging has it) in a layer's table for lists of this kind. below: the filter that the layers under this one say; nil: nobody knows.
+-- A filter is said whole, as each line counts by itself over the layers below: a line that is off is taken away where nothing below says it, and said as empty where something does or may.
+local function arranged(layer, kind, own, below)
+	--: is(layer, Layer); is(kind, String); is(own, arranging.Arranged); is(below, Optional(Map(String, String)))
+	local out, to, sort, filter, layout = {}, layer.lists[kind], own.sort, own.filter, own.layout --: is(out, List(Change))
+	if not to then return out end
 	local function add(change)
 		--: is(change, Change)
 		out[#out + 1] = change
 	end
 	if sort then
-		local to = layer.folder_sort
-		add(to.table.to_empty)
+		local position = to.folder_position --: is(position, Optional(declared.Setting(String)))
 		if sort.by then add(to.sort_by.to(sort.by)) end
 		if sort.direction then add(to.direction.to(sort.direction)) end
 		if sort.names then add(to.name_order.to(sort.names)) end
-		if sort.folders then add(to.folder_position.to(sort.folders)) end
+		if sort.folders and position then add(position.to(sort.folders)) end
 	end
 	if filter then
-		local to = layer.folder_filter
-		add(to.table.to_empty)
-		if filter.text then add(to.name_contains.to(filter.text)) end
-		local kinds = filter.kinds
-		if kinds then add(to.file_types.to(words(kinds))) end
-		if filter.modified then add(to.date_modified.to(filter.modified)) end
-		if filter.size then add(to.file_size.to(filter.size)) end
+		local text, groups = filter.text or "", {} --: is(groups, List(String))
+		add(to.filter_words.to((text ~= "" or not below or below.text ~= nil) and text or nil))
+		for id in pairs(to.filters) do groups[#groups + 1] = id end
+		table.sort(groups)
+		for _, id in ipairs(groups) do
+			local one, chosen = to.filters[id], filter[id] or ""
+			if one then add(one.to((chosen ~= "" or not below or below[id] ~= nil) and words(chosen) or nil)) end
+		end
 	end
 	if layout then
-		local to, tiles, list = layer.folder_layout, layout.tiles, layout.list
-		add(to.table.to_empty)
+		local tiles, list = layout.tiles, layout.list
 		if layout.as then add(to.view.to(layout.as)) end
 		if tiles then add(to.tile_details.to(words(tiles))) end
-		if list then add(to.list_columns.to(words(list))) end
+		if list then add(to.columns.to(words(list))) end
 		if layout.preview then add(to.side_preview.to(layout.preview == "true")) end
 		local wide_text = layout.preview_wide
 		local wide = wide_text and json.read(wide_text)
@@ -125,7 +127,38 @@ local function arranged(layer, own)
 	end
 	return out
 end
---: is_function(arranged, { Layer, arranging.Arranged }, { List(Change) })
+--: is_function(arranged, { Layer, String, arranging.Arranged, Optional(Map(String, String)) }, { List(Change) })
+
+-- The Changes that take away the lines of one table for lists that say its sort, filter or layout.
+local function unsaid(to, what)
+	--: is(to, declared_settings.ListSettings); is(what, OneOf("sort", "filter", "layout"))
+	local position = to.folder_position --: is(position, Optional(declared.Setting(String)))
+	if what == "sort" then
+		local out = { to.sort_by.to(nil), to.direction.to(nil), to.name_order.to(nil) } --: is(out, List(Change))
+		if position then out[#out + 1] = position.to(nil) end
+		return out
+	elseif what == "layout" then return { to.view.to(nil), to.columns.to(nil), to.tile_details.to(nil), to.side_preview.to(nil), to.side_preview_width_pixels.to(nil) } end
+	local out = { to.filter_words.to(nil) } --: is(out, List(Change))
+	for _, one in pairs(to.filters) do out[#out + 1] = one.to(nil) end
+	return out
+end
+--: is_function(unsaid, { declared_settings.ListSettings, OneOf("sort", "filter", "layout") }, { List(Change) })
+
+-- Changes to the lines of one table, without those that take away what isn't there. If the others leave the table without lines, the table goes instead, and the one around it
+-- (`lists`) if it has nothing else: an empty table would still count as a setting of the place.
+local function tidied(fields, all)
+	--: is(fields, Fields); is(all, List(Change))
+	local first, out, at, around = all[1], {}, {}, {} --: is(out, List(Change)); is(at, List(String)); is(around, List(String))
+	if not first then return out end
+	for i = 1, #first.names - 1 do at[i] = first.names[i] or "" end
+	for i = 1, #at - 1 do around[i] = at[i] or "" end
+	for _, one in ipairs(all) do if one.value ~= nil or declared.at(fields, one.names) ~= nil then out[#out + 1] = one end end
+	if declared.at(fields, at) == nil or next(declared.fields_at(declared.applied(fields, out), at)) ~= nil then return out end
+	local has_others = false
+	for name in pairs(declared.fields_at(fields, around)) do has_others = has_others or name ~= at[#at] end
+	return { { names = has_others and at or around, value = nil } }
+end
+--: is_function(tidied, { Fields, List(Change) }, { List(Change) })
 
 function M.new(o)
 	--: is(o, Options)
@@ -215,17 +248,22 @@ function M.new(o)
 			local _, change = f(where(type_name, key, function(layer) return (f(layer.text_editor)) end).text_editor)
 			return step({ change })
 		end, for_type = function(type_name, key) return given_on(key, APPEARANCE.by_type.drop(type_name).names) end, for_all = function(key) return given_on(key, { "appearance", "default" }) end,
-		arrange = function(key, own) return step(arranged(mine().by_path.at(key), own)) end, for_folders = function(key, what)
-			local now, own, all = look.seen("folder", key), mine(), {} --: is(all, List(Change))
+		arrange = function(key, kind, own)
+			o.again()
+			local below = look.seen(kind, nil).lists[kind]
+			return step(tidied(o.fields(), arranged(mine().by_path.at(key), kind, own, below and below.filter)))
+		end, arrange_all = function(key, kind, what)
+			o.again()
+			local now, own, fields, all = look.seen(kind, key).lists[kind], mine(), o.fields(), {} --: is(all, List(Change))
+			if not now then return nil, "" end
 			for _, name in ipairs(own.by_path.names) do
 				local layer = own.by_path.at(name) --: is(layer, Layer)
-				local there = layer.folder_filter.table
-				if what == "sort" then there = layer.folder_sort.table elseif what == "layout" then there = layer.folder_layout.table end
-				if there.is_there then all[#all + 1] = there.drop end
+				local there = layer.lists[kind]
+				for _, one in ipairs(there and tidied(fields, unsaid(there, what)) or {}) do all[#all + 1] = one end
 			end
 			local new = { sort = nil, filter = nil, layout = nil } --: is(new, arranging.Arranged)
 			if what == "sort" then new.sort = now.sort elseif what == "layout" then new.layout = now.layout else new.filter = now.filter end
-			for _, one in ipairs(arranged(own.by_type.at("folder"), new)) do all[#all + 1] = one end
+			for _, one in ipairs(arranged(own.by_type.at(kind), kind, new, nil)) do all[#all + 1] = one end
 			return step(all)
 		end, usual = function(key) return step({ APPEARANCE.by_path.drop(key) }) end, has_own = function(key) return next(declared.fields_at(o.fields(), APPEARANCE.by_path.drop(key).names)) ~= nil end, moved = function(after)
 			local fields, all = o.fields(), {} --: is(all, List(Change))

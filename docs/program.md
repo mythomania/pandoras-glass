@@ -99,7 +99,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 
 `everything/nested.lua` shows a thing by its Way in a part of another window: with its own page, state, focus and actions, but without a window. Its toolbar, buttons and messages are around its part. The part is a *guest* of the window's UI ([ui.md](ui.md)).
 
-**The side preview** (Alt+P, `everything/side_preview.lua`) shows the selected file beside a folder that way. It's off by default, and whether it's shown and how wide it is are kept as settings of that folder (`folder_layout.side_preview`, `side_preview_width_pixels`). It follows the selection after 120 ms, so that moving through many files opens only the last one. Films don't start by themselves in it. What is typed in it is kept like in a window. It doesn't exist in the web page yet.
+**The side preview** (Alt+P, `everything/side_preview.lua`) shows the selected file beside a folder that way. It's off by default, and whether it's shown and how wide it is are kept as settings of that folder (`lists.folder.side_preview`, `side_preview_width_pixels`). It follows the selection after 120 ms, so that moving through many files opens only the last one. Films don't start by themselves in it. What is typed in it is kept like in a window. It doesn't exist in the web page yet.
 
 ### Common actions
 

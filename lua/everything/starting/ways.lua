@@ -128,7 +128,7 @@ return function(o)
 		require("everything.ways.link")(),
 		document_way,
 		text_way,
-		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "programs", shows = "running.program_rows.Listing", row = "running.program_rows.Row", kind = require("everything.list_kinds").programs }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "programs", shows = "running.program_rows.Listing", row = "running.program_rows.Row", kind = require("everything.list_kinds").programs, labels = shipped.list_labels.programs or {} }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
