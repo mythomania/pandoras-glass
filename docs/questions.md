@@ -272,6 +272,8 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
 - **Unbound letters in a text that is read** show "View only. Press Ctrl+E to edit.", as tables do. Taken: that, and no type-to-find, as Ctrl+F is there and letters can be bound.
 - **Delete in a text that is read** does the same and doesn't move the file to the trash, unlike in images. Taken: that, since somebody who selects a word and presses Delete means the word.
 - **Double click in a text that is read** begins editing, so it doesn't select a word there. Asked for so; selecting a word needs a drag then. Open: whether to select the word and leave editing to Ctrl+E.
+- **A copy of an SVG** is as large as it's shown, so zooming chooses the size. Taken: that, with the size in the list of formats and no field to type one.
+- **The width of a line drawn over an image** counts pixels of the file, so "2 px" over a 16 × 16 icon is an eighth of it. Taken: left so.
 
 ## Audio played in a folder
 Built on the user's "we still cant play mp3s in file browser itself" (media.md, "Audio in a folder"). Taken without asking:

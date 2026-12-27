@@ -15,17 +15,22 @@
 --     step needs for each of these: 1: it's never enlarged. finest: 0 if it's left out
 --   steps.place(width, height, tile) -> a Place: its upper left corner and its size in the original, which can go beyond the edge, and its size in its own pixels
 --   steps.in_sight(width, height, step, seen, number) -> the tiles that have a part of `seen`, a Box in the original; those in the middle first
+--   steps.enlargement(finest, shows, part, width, height) -> how many times as large a copy of this part is: 1 if the picture has pixels, otherwise as large as it's shown (shows: as scale), but not
+--     smaller than it is, and with at most MOST_ENLARGED pixels
+--   steps.enlarged(part, by, width, height) -> the part in the pixels of the picture so many times as large, which has this width and height
 --   steps.name(tile) -> a text that no other tile of the picture has
 local M = {}
 
 local TILE = 512
 M.TILE = TILE
 M.SMALL = 500000
+M.MOST_ENLARGED = 2 ^ 26
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 --: Tile = { step = Number, column = Number, row = Number, number = Number }
 --: Box = { x = Number, y = Number, w = Number, h = Number }
+--: Part = { x = Number, y = Number, width = Number, height = Number }
 --: Place = { x = Number, y = Number, w = Number, h = Number, across = Number, down = Number }
 
 function M.size(length, step) return ceil(length / 2 ^ step) end
@@ -85,6 +90,21 @@ function M.in_sight(width, height, step, seen, number)
 	return tiles
 end
 --: is_function(M.in_sight, { Number, Number, Number, Box, Number }, { List(Tile) })
+
+function M.enlargement(finest, shows, part, width, height)
+	--: is(finest, Number); is(shows, Number); is(part, Part); is(width, Number); is(height, Number)
+	if finest >= 0 then return 1 end
+	return max(1, min(shows, 2 ^ -finest, (M.MOST_ENLARGED / (part.width * part.height)) ^ 0.5, 2 ^ 20 / max(width, height)))
+end
+--: is_function(M.enlargement, { Number, Number, Part, Number, Number }, { Number })
+
+function M.enlarged(part, by, width, height)
+	--: is(part, Part); is(by, Number); is(width, Number); is(height, Number)
+	local function whole(v) return floor(v * by + 0.5) end
+	local x, y = min(whole(part.x), width - 1), min(whole(part.y), height - 1)
+	return { x = x, y = y, width = max(1, min(whole(part.x + part.width), width) - x), height = max(1, min(whole(part.y + part.height), height) - y) }
+end
+--: is_function(M.enlarged, { Part, Number, Number, Number }, { Part })
 
 function M.name(tile) return ("%d %d %d %d"):format(tile.number, tile.step, tile.column, tile.row) end
 --: is_function(M.name, { Tile }, { String })
