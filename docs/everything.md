@@ -350,6 +350,13 @@ The user went through docs/questions.md. Their words, by entry:
   whether the folder view gets its own gesture: "*for now* depends on how often users would want one vs the other"; whether a choice
   sticks: "??? for both questions it should depend on what users are actually doing in those cases no?"
 - "ooo imagine telemetry (esp. for things the app thinks are friction)"
+- The menu with all actions: "oh also btw the burger menu is like. bad. intractable kinda. its like command palette but everything in
+  one place. we gotta think about ui carefully. i guess its fine to leave the ui hanging around possibly but this is absolutely 100%
+  not ideal at all"
+- Trash and danger: "also idk why 'move to trash' isnt marked as destructive"; same red or a milder degree: "up to u but clearly for
+  normal people its basically delete right?"
+- The breadth list from another session (trash view with restore, drives, remote folders, bookmarks and tags, git status, printing,
+  help; then mail, calendar, chat, photo library, passwords, system settings), most useful first: "order most useful first: yeah"
 
 ## Status, December 27, 2026
 
