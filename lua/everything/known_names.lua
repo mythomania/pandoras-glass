@@ -54,6 +54,8 @@ local NEAR_S = 2
 local MOST_READ = 2 ^ 20
 -- A file that is written in place doesn't change its folder's time, so a folder with files that were read is listed again after so long (s), to see which of them changed.
 local READ_S = 30
+-- How long the names of one folder are worked on before other things have their turn (ms).
+local SLICE_MS = 4
 
 function M.new(o)
 	--: is(o, Options)
@@ -75,29 +77,41 @@ function M.new(o)
 			--: is(all, results.Result(List(folders.Entry)))
 			if all.is ~= "done" then return next_(all.is == "failed" and path ~= "") end
 			local entries = all.value
-			table.sort(entries, function(a, b) return a.name < b.name end)
 			local names, is_folder, lines, starts, at, inner = {}, {}, { "" }, {}, 2, {}
 			--: is(names, List(String)); is(is_folder, Set(Number)); is(lines, List(String)); is(starts, List(Number)); is(inner, List(folders.Subfolder))
 			local titles, versions, to_read, was_at, before = {}, {}, {}, {}, path == "" and "" or path .. "/"
 			--: is(titles, Map(Number, String)); is(versions, Map(Number, String)); is(to_read, List(ToRead)); is(was_at, Map(String, Number))
 			if was and titled then for i, name in ipairs(was.names) do was_at[name] = i end end
-			for i, entry in ipairs(entries) do
-				local folded = texts.fold(entry.name)
-				names[i], lines[i + 1], starts[i], at = entry.name, folded, at, at + #folded + 1
-				if entry.is == "folder" then is_folder[i], inner[#inner + 1] = true, entry
-				elseif entry.is == "file" and titled then
-					local file, rel = entry.file, before .. entry.name
-					titles[i] = titled.of(rel)
-					if titled.reads(rel) then
-						local k, version = was_at[entry.name], file.version or ("%.3f %d"):format(file.changed_at_unix_seconds or 0, file.size_bytes or 0)
-						versions[i] = version
-						if was and k and was.versions[k] == version then titles[i] = was.titles[k]
-						elseif (file.size_bytes or 0) <= MOST_READ then to_read[#to_read + 1] = { at = i, path = rel, file = file } end
+			local read_next
+			-- A folder can have any number of names, and nothing else runs in the meantime: SLICE_MS at a time.
+			local function fold(from)
+				--: is(from, Number)
+				local until_ms = tools.now_ms() + SLICE_MS
+				for i = from, #entries do
+					local entry = entries[i]
+					if not entry then break end
+					if i % 256 == 0 and tools.now_ms() >= until_ms then
+						return tools.wake(function() if steps.is_stopped() then next_(false) else fold(i) end end, tools.now_ms())
 					end
-				else end
+					local folded = texts.fold(entry.name)
+					names[i], lines[i + 1], starts[i], at = entry.name, folded, at, at + #folded + 1
+					if entry.is == "folder" then is_folder[i], inner[#inner + 1] = true, entry
+					elseif entry.is == "file" and titled then
+						local file, rel = entry.file, before .. entry.name
+						titles[i] = titled.of(rel)
+						if titled.reads(rel) then
+							local k, version = was_at[entry.name], file.version or ("%.3f %d"):format(file.changed_at_unix_seconds or 0, file.size_bytes or 0)
+							versions[i] = version
+							if was and k and was.versions[k] == version then titles[i] = was.titles[k]
+							elseif (file.size_bytes or 0) <= MOST_READ then to_read[#to_read + 1] = { at = i, path = rel, file = file } end
+						end
+					else end
+				end
+				if read_next then read_next(1) end
 			end
+			--: is_function(fold, { Number }, {})
 			local finish
-			local function read_next(k)
+			read_next = function(k)
 				--: is(k, Number)
 				local one = to_read[k]
 				if not one or not titled then return finish() end
@@ -137,7 +151,7 @@ function M.new(o)
 				--: is_function(go_on, { Boolean }, {})
 				go_on(true)
 			end
-			read_next(1)
+			fold(1)
 		end))
 	end
 

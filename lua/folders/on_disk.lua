@@ -574,22 +574,28 @@ return function(options)
 						ask("list", { path, was }, false, tell, function(values)
 							local found = values[1]
 							local packed = type(found) == "table" and found.kind == "items" and found.items or {} --: is(packed, List(Value))
-							-- In parts, since what is kept of an entry while it can be used is about 5 KB.
-							local function part(i)
-								--: is(i, Number)
-								local text, items = packed[i], {}
+							-- In parts, since what is kept of an entry while it can be used is about 5 KB, and making one takes some 25 µs: a part ends after TURN_MS, so that a folder
+							-- with many names doesn't hold up everything else. from: where in the i-th packed text it goes on; values: that text unpacked.
+							local function part(i, from, values)
+								--: is(i, Number); is(from, Number); is(values, Optional(List(Value)))
+								local text, items, until_ms = packed[i], {}, tools.now_ms() + TURN_MS
 								--: is(items, List(folders.Entry))
+								local all = values or type(text) == "string" and apart_values.unpacked(text) or {}
 								local name = nil --: is(name, Optional(String))
-								for _, one in ipairs(type(text) == "string" and apart_values.unpacked(text) or {}) do
+								for at = from, #all do
+									local one = all[at]
 									if type(one) ~= "string" then continue end
 									if not name then name = one continue end
 									items[#items + 1], name = entry_of(name, disk_work.from_text(one)), nil
+									if at < #all and #items % 32 == 0 and tools.now_ms() >= until_ms then
+										return results.part(items, function(next_told) return results.later(tools, next_told, part(i, at + 1, all)) end)
+									end
 								end
 								if i >= #packed then return results.part(items, nil) end
-								return results.part(items, function(next_told) return results.later(tools, next_told, part(i + 1)) end)
+								return results.part(items, function(next_told) return results.later(tools, next_told, part(i + 1, 1, nil)) end)
 							end
-							--: is_function(part, { Number }, { results.Done(results.Part(folders.Entry)) })
-							tell(part(1))
+							--: is_function(part, { Number, Number, Optional(List(Value)) }, { results.Done(results.Part(folders.Entry)) })
+							tell(part(1, 1, nil))
 						end)
 					end, told)
 				end,
