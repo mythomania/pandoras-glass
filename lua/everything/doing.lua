@@ -9,6 +9,7 @@
 --     move(things, folder_at, verb, told) -> a Running, with progress between file systems; copy(things, folder_at, told) -> a Running, folders with everything in them; remove(things, told)
 --     add(name, content, folder_at, told): told(change, "", at). content: a text, or a function that writes the file: content(folder_at, name, told); told(nil), or told(why). add_all(all, folder_at, told): the same for several, as one change; at: of the last one
 --       New: name, which gets a number if it's taken. write(name, told): writes it, with the name that it gets; told(nil), or told(why)
+--     unpack(thing, told) -> a Running: copies what an archive contains to where the archive is (docs/archives.md). One top entry comes as itself, several in a folder named after the archive
 --     again(data): restores a change from its `kept` (way.Change), after a restart; nil: it isn't from here
 --     put_in_trash(at, content, told): moves this content to the trash, as if the thing at that address had been deleted with it. told(nil), or told(why)
 --
@@ -17,6 +18,7 @@
 --     put_in_trash(thing, told): told(its address in the trash, ""), or told(nil, why). put_back(thing, folder_at, name, told): out of it; the name must be free. told(nil), or told(why)
 --     keep_in_trash(at, content, told): as Doing's put_in_trash
 --     carry(thing, folder_at, name, trouble, told): moves it to another file system, after the usual way has failed with this trouble. told as for `copy`; if told(why, …), nothing has changed. nil: that wasn't the reason
+--     inside_at(at) -> the address of what the file there contains, as a folder; nil: nothing here can look into it
 --     copy(thing, folder_at, name, told): with everything in it; the name must be free. told(nil, what it lost), or told(why, {}). Returns nil, and doesn't call told, if it can't copy between these places
 --
 --   Actions apply to the exact version that was displayed (Thing's `seen`), and fail if something else is there now. A folder counts as the same one however its content and its date have changed. Target folders go by their place. Copying is the exception: it uses the current content, since nothing can be lost.
@@ -43,14 +45,14 @@ local M = {}
 --: Put = Function({ Optional(String), String }, {})
 -- why not all of it, what is missing, and what a folder that isn't finished is called meanwhile; nil: there's nothing of it
 --: Copied = Function({ Optional(String), List(results.Loss), Optional(String) }, {})
---: Files = { carry = Function({ Thing, String, String, String, Copied }, { Optional(results.Running) }), key = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }), put_in_trash = Function({ Thing, Put }, {}), put_back = Function({ Thing, String, String, Told }, {}), keep_in_trash = Function({ String, String, Told }, {}), copy = Function({ Thing, String, String, Copied }, { Optional(results.Running) }) }
+--: Files = { inside_at = Function({ String }, { Optional(String) }), carry = Function({ Thing, String, String, String, Copied }, { Optional(results.Running) }), key = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }), put_in_trash = Function({ Thing, Put }, {}), put_back = Function({ Thing, String, String, Told }, {}), keep_in_trash = Function({ String, String, Told }, {}), copy = Function({ Thing, String, String, Copied }, { Optional(results.Running) }) }
 --: Done = Function({ Optional(Change), String }, {})
 --: New = { name = String, is_folder = Boolean, write = Function({ String, Told }, {}) }
 --: Mover = Function({ List(Thing), String, Done }, {})
 --: Added = Function({ Optional(Change), String, String }, {})
 --: Options = { files = Files, reach = reaching.Reach, types = described.Types, is_wanted = Function({ String }, { Boolean }), moved = Function({ String, String, String }, {}), changed = Function({ String }, {}), another = Function({ String }, {}) }
 --: Content = OneOf(String, Function({ String, String, Told }, {}))
---: Doing = { actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Running }), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), again = Function({ Json }, { Optional(Change) }) }
+--: Doing = { unpack = Function({ Thing, Done }, { results.Running }), actions_of = Function({ List(Thing), Done, Optional(Mover) }, { List(invoking.Action) }), move = Function({ List(Thing), String, String, Done }, { results.Running }), copy = Function({ List(Thing), String, Done }, { results.Running }), remove = Function({ List(Thing), Done }, {}), add = Function({ String, Content, String, Added, Optional(List(property.Text)) }, {}), add_all = Function({ List(New), String, Added }, {}), put_in_trash = Function({ String, String, Told }, {}), again = Function({ Json }, { Optional(Change) }) }
 -- One thing that was moved, and where it is now.
 -- is_back: it was already moved back when undoing the others failed. told_by: its version after the last move; nil: unknown.
 --: Step = { folder_at = String, name = String, to_folder_at = String, to_name = String, is_back = Optional(Boolean), told_by = Optional(String) }
@@ -540,8 +542,9 @@ function M.new(o)
 	end
 	--: is_function(copy_one, { results.ProgressingSteps, Thing, String, Function({ Optional(String), Optional(String) }, {}) }, {})
 
-	local function copy(all, folder_at, told)
-		--: is(all, List(Thing)); is(folder_at, String)
+	-- text: what undo calls it; nil: a copy.
+	local function copy_as(all, folder_at, text, told)
+		--: is(all, List(Thing)); is(folder_at, String); is(text, Optional(String))
 		--: is(told, Done)
 		local steps, names, marks = results.steps_with_progress(), {}, {} --: is(names, List(String)); is(marks, List(String))
 		in_turn(#all, function(i, done)
@@ -561,11 +564,39 @@ function M.new(o)
 			end)
 		end, function(why)
 			o.changed(thing.place(folder_at))
-			told(#names > 0 and added(called("copy", all), thing.place(folder_at), names, marks, nil) or nil, why or "")
+			told(#names > 0 and added(text or called("copy", all), thing.place(folder_at), names, marks, nil) or nil, why or "")
 		end)
 		return steps.running
 	end
+	--: is_function(copy_as, { List(Thing), String, Optional(String), Done }, { results.Running })
+	local function copy(all, folder_at, told) return copy_as(all, folder_at, nil, told) end
 	--: is_function(copy, { List(Thing), String, Done }, { results.Running })
+
+	local function unpack(one, told)
+		--: is(one, Thing); is(told, Done)
+		local steps = results.steps_with_progress()
+		local folder_at, inside_at = thing.place_of(one.at), files.inside_at(thing.place(one.at))
+		if not folder_at or not inside_at then
+			told(nil, "“" .. one.name .. "” can't be unpacked here.")
+			return steps.running
+		end
+		thing.list(reach, types, inside_at, function(all, why)
+			if not all then return told(nil, why) end
+			if steps.is_stopped() then return told(nil, "Unpacking was stopped.") end
+			local what = all --: is(what, List(Thing))
+			if #all ~= 1 then
+				-- "photos.tar.gz" is a "photos.tar" that was packed once more.
+				local stem = one.name:match("^(.+)%.[^.]+$") or one.name
+				what = { { at = inside_at, seen = inside_at, type = "folders.folder.Folder", name = stem:match("^(.+)%.tar$") or stem, value = {}, can = {} } }
+			end
+			local running = copy_as(what, folder_at, called("unpack", { one }), function(change, trouble) told(change, trouble == "Copying was stopped." and "Unpacking was stopped." or trouble) end)
+			local follow = running.follow_progress
+			if follow then follow(steps.tell_progress) end
+			steps.now(running)
+		end)
+		return steps.running
+	end
+	--: is_function(unpack, { Thing, Done }, { results.Running })
 
 	local function put_in_trash(at, content, told)
 		--: is(at, String); is(content, String)
@@ -758,7 +789,7 @@ function M.new(o)
 	end
 	--: is_function(actions_of, { List(Thing), Done, Optional(Mover) }, { List(invoking.Action) })
 
-	return { actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, add_all = add_all, put_in_trash = put_in_trash, again = again }
+	return { unpack = unpack, actions_of = actions_of, move = move, copy = copy, remove = remove, add = add, add_all = add_all, put_in_trash = put_in_trash, again = again }
 end
 --: is_function(M.new, { Options }, { Doing })
 

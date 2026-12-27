@@ -83,3 +83,15 @@ Taken by the app's agent, not settled by the user.
 - **When a part can't be moved,** such as a file that can't be read. Taken: nothing of that item is moved. Other items that were cut with it are.
 - **Undo** copies everything back. It shows no progress and can't be stopped yet.
 
+
+## Archives
+Taken by the agent that built docs/archives.md, not settled by the user.
+
+- **Changing an archive in the app** (dropping files on it, renaming and deleting inside). Taken: not possible, and the app says so; the readers could do it for ZIP, tar and asar, but it has no undo yet.
+- **A drag out of an archive without a key.** Taken: it copies, and the archive keeps the entry.
+- **Which files open as a folder.** Taken: every file that one of the formats recognizes and that no earlier view shows, so a docx, epub or jar opens as a folder of its parts. "Extract Here" is only offered by name (zip, tar, 7z, …) or in a window that shows an archive.
+- **The name of the action.** Taken: "Extract Here", found in the search as unpack, unzip and untar too.
+- **7z, RAR, xz, zstd and bzip2 need libarchive of the system.** Taken: found by the loader or `LD_LIBRARY_PATH`; no setting for its path, and it isn't shipped with the app. Open: ship it, or run installed programs (7z, unrar) for these and for proprietary formats.
+- **The limit against archives that unpack to too much.** Taken: the free space of the disk; no limit of its own and no question before a large one.
+- **Files for other programs** are unpacked into the app's cache folder when a program asks for them, and removed after a week. Open: whether that is soon enough, and Flatpak programs can't read them.
+- **The times of unpacked files** are those of unpacking, not those in the archive. Open: keep them.

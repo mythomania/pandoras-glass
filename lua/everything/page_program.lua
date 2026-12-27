@@ -453,7 +453,7 @@ return function(browser, parts)
 		local folder_at = thing.place_of(at)
 		if folder_at then looked(folder_at) end
 	end })
-	local pasted = pasting.new({ reach = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function() end, log = log, wake = wake, now_ms = now_ms,
+	local pasted = pasting.new({ is_inside = function() return false end, reach = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function() end, log = log, wake = wake, now_ms = now_ms,
 		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
 	local uploads = parts.uploading({ reach = reach, doing = work, now_ms = now_ms })
 	local downloads = parts.downloading({ types = types, file_of = file_of, now_ms = now_ms })

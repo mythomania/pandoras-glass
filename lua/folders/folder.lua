@@ -278,6 +278,8 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 					end))
 				elseif entry.is == "file" then
 					steps.now(M.add_copy(limited(entry.file), { folder = to, name = name }, function(copied)
+						-- Of thousands of files, which one it was.
+						if copied.is == "failed" then return told(results.failed(path .. name .. ": " .. copied.why)) end
 						if copied.is ~= "done" then return told(copied) end
 						count = count + 1
 						bytes = bytes + (copied.value.value.file.size_bytes or 0)
