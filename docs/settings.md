@@ -31,6 +31,7 @@ undo = ["ctrl+z"]
 | `web_access` | what is loaded from the web without asking, and what never is: lists of conditions ([web_access.md](web_access.md)) |
 | `clipboard_history`, `sharing`, `search_index`, `notebooks` | |
 | `sound` | master volume, and the volume a video or sound starts with |
+| `magnifier` | its magnification when opened, the largest, and per step |
 | `desktop` | global shortcuts for search and the shelf, running without windows, drops on the desktop |
 | `key_bindings`, `pointer_bindings` | by action; they replace the default ones of that action, and an empty list removes them |
 

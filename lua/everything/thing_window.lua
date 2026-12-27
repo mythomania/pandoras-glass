@@ -1495,7 +1495,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		--: is(out, List(presentations.Control))
 		local function button(id, is_on)
 			--: is(id, String); is(is_on, Optional(Boolean))
-			return { id = id, label = label_of(id), hint = key_of(id), is_on = is_on, is_destructive = is_destructive(id) }
+			return { id = id, label = label_of(id), about = people[id] and people[id].about, hint = key_of(id), is_on = is_on, is_destructive = is_destructive(id) }
 		end
 		--: is_function(button, { String, Optional(Boolean) }, { rows.Button })
 		local function press_one(id)
@@ -1718,7 +1718,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				local id, what = each.id, each.what
 				if id == "find" then continue end
 				local one = what[1]
-				out[#out + 1] = { key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), words = people[id] and people[id].words, note = one and (#what > 1 and count_of(what) .. " items" or one.name) or "", hint = key_of(id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
+				out[#out + 1] = { key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), words = people[id] and people[id].words, note = people[id] and people[id].about or one and (#what > 1 and count_of(what) .. " items" or one.name) or "", hint = key_of(id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
 			end
 			local places = view and view.places
 			for _, one in ipairs(places and places() or {}) do out[#out + 1] = { key = "go " .. one.key, label = one.label, words = one.words, note = one.note, run = one.go } end

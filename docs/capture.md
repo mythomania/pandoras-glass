@@ -40,7 +40,7 @@ What `~/git/qti/app/screenshot-editor/screenshot-editor.qml` (665 lines) and `pl
 | 10 | **Undo, redo:** Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, for crop, shapes and erasing. | Built, same keys, and the steps survive a restart. | none |
 | 11 | **Escape:** leaves the font field or a text; else, with nothing done, quits; with something done, shows "Press Escape again to discard your changes" for 2.5 s, and the second Escape quits. | Escape unselects a shape or cancels a tool. Closing a window loses nothing, since unsaved edits are kept by the thing's address and restored (`written.lua`). A capture has no address yet. | part of **G**: what closing an unsaved capture means. |
 | 12 | **Ctrl+C:** draws the cropped area with the shapes at the picture's own resolution (`grabToImage` at scale 1), puts it on the clipboard as an image, closes the window, and **stays alive without a window until another program copies something** (`copyDetection`), since a Wayland clipboard dies with its owner. | Copy of an edited picture offers the edited version as `image/png`, made when somebody pastes (`given` in `ways/picture.lua:378`). An unedited one is offered as its file. What happens after the window closes depends on the desktop and on the clipboard history (`docs/clipboard.md`). | **K.** Section 3, "Ctrl+C". |
-| 13 | **Ctrl+S:** Qt's file dialog (save, `.png` by default), writes the same picture there, quits. | `save` (Ctrl+S) replaces the file's content and only exists for a changed PNG or JPEG that has a file. "Save a copy" (Ctrl+Shift+S) and "Save a copy as…" write beside the original under a made-up name. Nothing asks where. | **L.** Section 3, "Ctrl+S". |
+| 13 | **Ctrl+S:** Qt's file dialog (save, `.png` by default), writes the same picture there, quits. | `save` (Ctrl+S) replaces the file's content and only exists for a changed PNG or JPEG that has a file. "Save a copy" (Ctrl+Shift+S) and "Convert…" write beside the original under a made-up name. Nothing asks where. | **L.** Section 3, "Ctrl+S". |
 | 14 | **After Copy or Save it's gone.** | Windows stay until closed. | **M.** Closing after Copy or Save: a question. |
 
 Where the app already does more than the reference: shapes can be moved and stay objects after a restart; JPEG and PNG with quality; metadata; an eyedropper that reads alpha; the
@@ -95,7 +95,7 @@ What exists: `copy` on a picture offers the edited version as `image/png`, encod
 
 ### Ctrl+S, and the dialog
 
-What exists: `save` replaces the content of the thing's file; "Save a copy" and "Save a copy as…" write next to the original under a name the app makes up [C]. Nothing takes a
+What exists: `save` replaces the content of the thing's file; "Save a copy" and "Convert…" write next to the original under a name the app makes up [C]. Nothing takes a
 place. For asking, the app has: a text (`asks = "…"` in `shipped.lua`), one of a few values (`choosing.lua`, in the search window), and a folder (`pick_folder`: the search
 window with only folders, and while that question is open, a click on a folder in any folder window answers it, `thing_window.lua:1271`).
 
@@ -112,7 +112,7 @@ gets a param of a kind from the person. What isn't given is asked for; what is g
 ```
 
 New actions, on every thing that has content: **"Save as…"** (`needs = { place }`; on a draft, Ctrl+S is this, as in every program whose document has no file yet) and, in
-general, **"Open…"** (`needs = { things }`), which today is the search window and stays that. "Save a copy as…" keeps asking for the format and gains nothing here; whether its
+general, **"Open…"** (`needs = { things }`), which today is the search window and stays that. "Convert…" keeps asking for the format and gains nothing here; whether its
 format question moves into the place question (the `kinds`) is a detail for building.
 
 **The Ask for a place is a folder window**, the ordinary one (`ways/folder.lua`), with a question attached:

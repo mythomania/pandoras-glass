@@ -454,6 +454,17 @@ function Notebook.read(at)
 	}, Notebook)
 end
 
+local Magnifier = {}
+Magnifier.__index = Magnifier
+function Magnifier.read(at)
+	--: is(at, At)
+	return setmetatable({
+		initial_magnification = setting(at, "initial_magnification", number(1, 64), 2, "Magnification when it's opened, relative to the content around it."),
+		max_magnification = setting(at, "max_magnification", number(1, 64), 16, "Largest magnification, relative to the content around it. The smallest is 1."),
+		magnification_step = setting(at, "magnification_step", number(1.01, 4), 1.25, "Factor per step of the wheel or press of a button."),
+	}, Magnifier)
+end
+
 local Sound = {}
 Sound.__index = Sound
 function Sound.read(at)
@@ -504,6 +515,7 @@ function Settings.read(at)
 		search_index = SearchIndex.read(section(at, "search_index", "Search in file contents.")),
 		notebooks = named(at, "notebooks", Notebook.read, {}, "Folders with notes, with the path as the name."),
 		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
+		magnifier = Magnifier.read(section(at, "magnifier", "The magnifier.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
 		key_bindings = entries(at, "key_bindings", TEXTS, commands, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Default: the built-in keys."),
 		pointer_bindings = entries(at, "pointer_bindings", TEXTS, commands, "The same for pointer inputs, such as [\"right:down\"]."),

@@ -12,9 +12,10 @@ local M = {}
 --   label: the action's label. begins_with: the field of the thing that the typed text starts as. asks: the prompt for the text to type. only_chosen: by a key it applies only to what is
 --   selected in something, never to all of it. is_here: by a key or the wheel it applies to the window, whatever is selected in it. of_interface: it's a function of the interfaces, as they have it
 --   is_apart: it never gets a slot in the marking menu or a button of its own, and comes after everything else in the search
+--   about: what it does, for a label that doesn't tell it from another one: shown while the pointer is over its button, and beside it in the search
 --   words: more search words that find it in the search window, such as earlier labels. They aren't shown
 --   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
---: Person = { is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), words = Optional(String) }
+--: Person = { about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -126,9 +127,9 @@ M.people = {
 	show_changes = { label = "Show changes", words = "compare diff difference unsaved", is_here = true },
 	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
-	save_copy = { label = "Save a copy", is_here = true },
-	save_as = { label = "Save as…", asks = "Save as", is_here = true },
-	save_copy_as = { label = "Save a copy as…", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”", is_here = true },
+	save_copy = { label = "Save a copy", about = "New file in the same folder. This window keeps the original.", is_here = true },
+	save_as = { label = "Save as…", about = "New file, with the name and folder you choose. This window keeps the original.", asks = "Save as", is_here = true },
+	convert = { label = "Convert…", about = "New file in another format or size. This window keeps the original.", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”", is_here = true },
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
@@ -315,7 +316,7 @@ local WORDS = {
 	discard = "go back to what is in the file revert",
 	save_copy = "save as a new file duplicate",
 	save_as = "save to another folder place name export",
-	save_copy_as = "convert format export png jpeg jpg picture image",
+	convert = "save a copy as format export png jpeg jpg webp smaller picture image",
 	as_formatted = "preview rendered markdown document read",
 	as_structure = "structure",
 	as_table = "grid rows columns",
@@ -409,7 +410,7 @@ M.bindings = {
 	{ id = "show_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
-	{ id = "save_copy_as", scope = "thing" },
+	{ id = "convert", scope = "thing" },
 	{ id = "save_as", scope = "thing" },
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
 	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
@@ -651,7 +652,7 @@ M.groups = {
 		save_all
 		save_as
 		save_copy
-		save_copy_as
+		convert
 		save_without_metadata
 		discard
 		keep_mine

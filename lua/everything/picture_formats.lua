@@ -1,6 +1,6 @@
 -- The formats that a copy of a picture can have, and how somebody chooses one with its quality (docs/converting.md).
 --
---   picture_formats.need(is_png, has_alpha, others) -> what "Save a copy as…" needs: one of the formats, the one that the file doesn't have first; and, if "closest", "smaller", "smallest", "exact" or
+--   picture_formats.need(is_png, has_alpha, others) -> what "Convert…" needs: one of the formats, the one that the file doesn't have first; and, if "closest", "smaller", "smallest", "exact" or
 --     a size such as "500 kB" is typed, the formats that can have that quality. others: those besides PNG and JPEG that can be written here
 --   picture_formats.ending(is_png, format) -> what the name of such a file ends in, without the dot; nil: as the file that it was made from
 --   picture_formats.read(value) -> a How, or nil if it isn't one. value: what was chosen, or what somebody wrote who calls the action: "png", "jpeg", or an object with format, step, most_bytes

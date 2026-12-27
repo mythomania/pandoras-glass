@@ -382,13 +382,10 @@ local sources = require("everything.starting.search_sources")({ sys = sys, shipp
 local shares = require("everything.starting.sharing")({ sys = sys, log = log, state = state, source = source, home = home, saving = saving, settings = settings, look = look, reach = reach, types = types, disk = disk, trash = trash, models = models, ways = ways, coloring = coloring, schemas = schemas, sources = sources,
 	notebook_folders = notebooks.folders, index_of = index_of })
 sharing = shares.sharing
-local people, tools = {}, {}
+local people = {}
 for id, one in pairs(shipped.people) do people[id] = one end
--- Another lens (lens.lens) is another line here.
-for i, kind in ipairs({ require("lens.kinds.magnifier").kind, require("lens.kinds.fisheye").kind, require("lens.kinds.glass").kind, require("lens.kinds.gravity").kind }) do
-	people[kind.id] = { label = kind.label, words = kind.words, is_here = true }
-	tools[i] = require("lens.over_windows")({ windows = windows, stands = sys.stands, person = person, now_ms = sys.now_ms, wake = sys.wake, log = log }, kind)
-end
+local tools, lens_names = require("everything.starting.lenses")({ sys = sys, windows = windows, person = person, settings = settings, log = log })
+for id, one in pairs(lens_names) do people[id] = one end
 -- What a text can do by keys. The text runs these itself (ui.typing); here they get their labels, and show their keys.
 local keys, commands = {}, require("ui.text_commands")
 for _, one in ipairs(shipped.bindings) do keys[#keys + 1] = one end

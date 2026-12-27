@@ -594,12 +594,12 @@ return function(o)
 							end } end
 							if add_to then
 								only[#only + 1] = { id = "save", needs = { place }, run = function(given, context) save_to(given, context, true) end }
-								only[#only + 1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()), place }, run = function(given, context) save_to(given, context, false) end }
+								only[#only + 1] = { id = "convert", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()), place }, run = function(given, context) save_to(given, context, false) end }
 							end
 							return with_sizes(only)
 						end
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
-						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()) }, run = function(given, context)
+						rest[1] = { id = "convert", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()) }, run = function(given, context)
 							local how = picture_formats.read(given.format)
 							if not how then
 								around.say("Not saved: unknown format.")
