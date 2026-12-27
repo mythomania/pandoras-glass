@@ -1,8 +1,11 @@
 -- The app's defaults, as data, and the only place that states them: the actions a person can run and their labels, their keys and pointer gestures, their slots in the marking menu, and
 -- what is around a thing. A person can change all of it: their changes are stored separately and override these.
 local bindings = require("ui.bindings")
+local color_choosers = require("ui.color_chooser")
 local declared = require("data.declared")
 local json = require("web.json")
+local list_kinds = require("everything.list_kinds")
+local texts = require("unicode.texts")
 local values = require("web.values")
 
 local M = {}
@@ -10,9 +13,12 @@ local M = {}
 -- The actions a person runs by hand, by the action's id: for a function of an interface that is its name; the others belong to the app and the Ways. An action that isn't here is only for code, and nobody sees it.
 --   label: the action's label. begins_with: the field of the thing that the typed text starts as. asks: the prompt for the text to type. only_chosen: by a key it applies only to what is
 --   selected in something, never to all of it. is_here: by a key or the wheel it applies to the window, whatever is selected in it. of_interface: it's a function of the interfaces, as they have it
+--   slot_group: only one of those with the same word is there most of the time, such as the ways to show a thing: they take turns in one slot of the marking menu
 --   is_apart: it never gets a slot in the marking menu or a button of its own, and comes after everything else in the search
+--   about: what it does, for a label that doesn't tell it from another one: shown while the pointer is over its button, and beside it in the search
 --   words: more search words that find it in the search window, such as earlier labels. They aren't shown
---: Person = { label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), words = Optional(String) }
+--   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
+--: Person = { about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -20,7 +26,7 @@ M.people = {
 	move_to = { label = "Move to folder…", of_interface = true },
 	add_folder = { label = "New folder", asks = "Folder name", is_here = true, of_interface = true },
 	remove = { label = "Move to trash", only_chosen = true },
-	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", only_chosen = true, is_last = true, is_apart = true },
+	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", is_destructive = true, only_chosen = true, is_last = true, is_apart = true },
 	copy = { label = "Copy" },
 	take = { label = "Cut", only_chosen = true },
 	put = { label = "Paste", is_here = true },
@@ -33,6 +39,7 @@ M.people = {
 	switch_window = { label = "Switch window…", words = "open windows list tabs go to", is_here = true },
 	switch_same = { label = "Switch to another window of this type…", words = "open windows list texts tabs go to", is_here = true },
 	restart = { label = "Restart to update", words = "new version upgrade quit reopen", is_here = true },
+	reopen_closed = { label = "Reopen closed window", about = "Repeat for more", words = "undo close recently closed restore tab back", is_here = true },
 	quit = { label = "Quit", is_here = true, is_last = true },
 	-- These are in the search window only, as they're about no window.
 	key_anywhere = { label = "Enable global shortcut for search", words = "key from anywhere open hotkey launcher summon desktop", is_here = true },
@@ -49,7 +56,7 @@ M.people = {
 	no_stay = { label = "Quit when all windows are closed", words = "stop running background launcher stay tray", is_here = true },
 	clipboard_on = { label = "Turn on clipboard history", words = "clipboard manager remember copies", is_here = true },
 	clipboard_off = { label = "Turn off clipboard history", words = "clipboard manager stop disable remember copies", is_here = true },
-	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_here = true },
+	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_destructive = true, is_here = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
 	unpack = { label = "Extract here", words = "unpack unzip untar decompress archive zip tar" },
@@ -126,18 +133,18 @@ M.people = {
 	stroke_color = { label = "Color", words = "drawing stroke line", is_here = true },
 	fill_color = { label = "Fill", words = "drawing background color", is_here = true },
 	stroke_size = { label = "Size", words = "drawing width thickness line font", is_here = true },
-	discard = { label = "Discard changes", is_here = true },
+	discard = { label = "Discard changes", is_destructive = true, is_here = true },
 	save = { label = "Save", is_here = true },
 	show_changes_since_commit = { label = "Show changes since last commit", words = "compare diff difference git version", is_here = true },
 	show_changes = { label = "Show changes", words = "compare diff difference unsaved", is_here = true },
 	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
-	save_copy = { label = "Save a copy", is_here = true },
-	save_as = { label = "Save as…", asks = "Save as", is_here = true },
-	save_copy_as = { label = "Save a copy as…", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”", is_here = true },
+	save_copy = { label = "Save a copy", about = "New file in the same folder. This window keeps the original.", is_here = true },
+	save_as = { label = "Save as…", about = "New file, with the name and folder you choose. This window keeps the original.", asks = "Save as", is_here = true },
+	convert = { label = "Convert…", about = "New file in another format or size. This window keeps the original.", asks = "Format, optionally with a quality: “smaller”, “60”, “500 kB”", is_here = true },
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
-	as_text = { label = "Show as text", is_here = true },
+	as_text = { label = "Show as text", slot_group = "view", is_here = true },
 	select_all_items = { label = "Select all", words = "everything items", is_here = true },
 	duplicate_items = { label = "Duplicate", words = "copy clone items", is_here = true },
 	delete_items = { label = "Delete", words = "remove erase items", is_here = true },
@@ -145,12 +152,13 @@ M.people = {
 	cut_items = { label = "Cut items", words = "clipboard selection move", is_here = true },
 	paste_items = { label = "Paste items", words = "clipboard insert image text file", is_here = true },
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
-	as_board = { label = "Show as board", words = "canvas excalidraw drawing", is_here = true },
-	as_formatted = { label = "Show formatted", is_here = true },
+	as_board = { label = "Show as board", slot_group = "view", words = "canvas excalidraw drawing", is_here = true },
+	as_picture = { label = "Show as image", slot_group = "view", words = "picture drawing", is_here = true },
+	as_formatted = { label = "Show formatted", slot_group = "view", is_here = true },
 	web_ask_again = { label = "Stop loading images from the web", words = "permission forget block remote images pictures", is_here = true },
-	as_structure = { label = "Show as tree", is_here = true },
-	as_table = { label = "Show as table", is_here = true },
-	as_graph = { label = "Show as graph", is_here = true },
+	as_structure = { label = "Show as tree", slot_group = "view", is_here = true },
+	as_table = { label = "Show as table", slot_group = "view", is_here = true },
+	as_graph = { label = "Show as graph", slot_group = "view", is_here = true },
 	-- One list in a file that is seen as a tree, where Ctrl+T is for the text.
 	list_as_table = { label = "Show as table", is_here = true },
 	change_value = { label = "Edit value", is_here = true },
@@ -170,7 +178,11 @@ M.people = {
 	copy_value = { label = "Copy value", is_here = true },
 	save_without_metadata = { label = "Save a copy without metadata", is_here = true },
 	show_metadata = { label = "Show metadata" },
-	show_as_card = { label = "Show as card" },
+	run_script = { label = "Run…", words = "execute start script program shebang" },
+	run_again = { label = "Run again", is_here = true },
+	stop_program = { label = "Stop", is_here = true },
+	as_card = { label = "Show as card", is_here = true },
+	as_chat = { label = "Show as chat", is_here = true },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -192,8 +204,8 @@ M.people = {
 	next_table = { label = "Next table", is_here = true },
 	previous_table = { label = "Previous table", is_here = true },
 	show_tables = { label = "Show all tables", is_here = true },
-	keep_mine = { label = "Keep my version" },
-	take_theirs = { label = "Load the version on disk" },
+	keep_mine = { label = "Keep my version", is_destructive = true },
+	take_theirs = { label = "Load the version on disk", is_destructive = true },
 	reload = { label = "Reload", is_here = true },
 	go_to_symbol = { label = "Go to symbol…", words = "functions classes methods headings outline table of contents definitions list", is_here = true },
 	show_line_numbers = { label = "Show line numbers", is_here = true },
@@ -231,9 +243,10 @@ M.people = {
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
 	delete_copy = { label = "Delete item", words = "remove clipboard copy", only_chosen = true },
-	erase_copy = { label = "Delete item permanently…", words = "erase remove clipboard history copy", only_chosen = true },
+	erase_copy = { label = "Delete item permanently…", words = "erase remove clipboard history copy", is_destructive = true, only_chosen = true },
 	leave_out_program = { label = "Don't remember clipboard items from this app…", words = "exclude ignore block application program clipboard history copies copy", only_chosen = true },
 	look_desktop = { label = "Use system theme", is_here = true },
+	background_color = { label = "Background color…", words = "behind transparent transparency solid fill picture image", is_here = true },
 	behind_nothing = { label = "Show image without background", is_here = true },
 	behind_color = { label = "Show image on solid color", is_here = true },
 	behind_checkerboard = { label = "Show image on checkerboard", is_here = true },
@@ -268,6 +281,8 @@ M.people = {
 	previous_picture = { label = "Previous frame", words = "step picture back", is_here = true },
 	next_picture = { label = "Next frame", words = "step picture forward", is_here = true },
 	mute = { label = "Mute", words = "sound volume silent unmute", is_here = true },
+	previous_audio = { label = "Previous audio file", words = "sound song track back", is_here = true },
+	next_audio = { label = "Next audio file", words = "sound song track skip", is_here = true },
 	louder = { label = "Increase volume", words = "sound louder up", is_here = true },
 	quieter = { label = "Decrease volume", words = "sound quieter down", is_here = true },
 	master_louder = { label = "Increase master volume", words = "sound louder everything app", is_here = true },
@@ -314,6 +329,15 @@ M.people = {
 	reset_zoom = { label = "Reset zoom", words = "actual original normal size 100%", is_here = true },
 }
 --: is(M.people, Map(String, Person))
+-- Sorting by a column and showing it, for the lists that aren't folders: worded from the column's label, where nothing above words it.
+for _, kind in ipairs(list_kinds.all) do
+	for _, part in ipairs(kind.parts) do
+		local first = texts.first(part.label, 1)
+		local name = part.label:find("^%u%l") and texts.fold(first) .. (texts.after(part.label, first) or "") or part.label
+		M.people["sort_by_" .. part.id] = M.people["sort_by_" .. part.id] or { label = "Sort by " .. name, words = "order column", is_here = true }
+		M.people["show_" .. part.id] = M.people["show_" .. part.id] or { label = "Show or hide " .. name, words = "column", is_here = true }
+	end
+end
 
 local WORDS = {
 	add_folder = "add create directory mkdir",
@@ -331,7 +355,7 @@ local WORDS = {
 	discard = "go back to what is in the file revert",
 	save_copy = "save as a new file duplicate",
 	save_as = "save to another folder place name export",
-	save_copy_as = "convert format export png jpeg jpg picture image",
+	convert = "save a copy as format export png jpeg jpg webp smaller picture image",
 	as_formatted = "preview rendered markdown document read",
 	as_structure = "structure",
 	as_table = "grid rows columns",
@@ -348,7 +372,8 @@ local WORDS = {
 	copy_value = "copy text without quotes",
 	save_without_metadata = "remove strip clean exif location camera prompt privacy",
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
-	show_as_card = "character card description scenario greeting first message sillytavern tavern chub",
+	as_card = "character card description scenario greeting first message sillytavern tavern chub",
+	as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
 	copy_entry_path = "copy where the entry is key",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -392,19 +417,26 @@ M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the m
 --: is(M.hands, Map(String, String))
 
 -- scope: "thing": a window with a thing; "menu" and "palette": while that is open. pointer: "right:down": that button goes down; "handle", "name": those controls beside a thing, with ":click"
--- or ":drag"; "thing:drag": what is under the pointer is pulled away. "mouse", "pen", "touch", "reader": with that, on something in the thing, with ":click" or ":double". A Way's page and its lists have the keys of their own kind (ARIA) besides.
+-- or ":drag"; "thing:drag": what is under the pointer is pulled away. "text:double": a double click in a text that is only read. "mouse", "pen", "touch", "reader": with that, on something in the thing, with ":click" or ":double". A Way's page and its lists have the keys of their own kind (ARIA) besides.
 M.bindings = {
 	{ id = "quit", scope = "thing", keys = { "ctrl+q" }, in_text = true },
 	{ id = "quit", scope = "palette", keys = { "ctrl+q" }, in_text = true },
+	{ id = "reopen_closed", scope = "thing", keys = { "ctrl+shift+t" }, in_text = true },
+	{ id = "reopen_closed", scope = "palette", keys = { "ctrl+shift+t" }, in_text = true },
 	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true },
+	{ id = "cancel", scope = "thing", keys = { "escape" }, in_text = true, if_unused = true },
 	-- The key that begins it is the first, as it also ends it where Enter has a use of its own.
-	{ id = "apply", scope = "thing", keys = { "ctrl+e", "enter" } },
-	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, in_text = true },
-	{ id = "as_formatted", scope = "thing", keys = { "ctrl+e", "ctrl+t" }, in_text = true },
+	{ id = "apply", scope = "thing", keys = { "ctrl+e" }, in_text = true },
+	{ id = "apply", scope = "thing", keys = { "enter" } },
+	{ id = "edit", scope = "thing", keys = { "ctrl+e" }, pointer = { "text:double" }, in_text = true },
+	-- In a text that is only read, where nothing else is bound to the key.
+	{ id = "say how to edit", scope = "thing", keys = { "character", "backspace", "delete", "enter" }, in_text = true, if_unused = true },
+	{ id = "as_formatted", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	-- Before as_text: in a tree with a graph, it's the next view.
 	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_board", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "as_picture", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
@@ -426,7 +458,7 @@ M.bindings = {
 	{ id = "show_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
-	{ id = "save_copy_as", scope = "thing" },
+	{ id = "convert", scope = "thing" },
 	{ id = "save_as", scope = "thing" },
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
 	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
@@ -438,7 +470,8 @@ M.bindings = {
 	{ id = "unpack", scope = "thing" },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
-	{ id = "show_as_card", scope = "thing" },
+	{ id = "as_card", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "as_chat", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
 	{ id = "show_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
@@ -498,6 +531,8 @@ M.bindings = {
 	{ id = "previous_picture", scope = "thing", keys = { "," } },
 	{ id = "next_picture", scope = "thing", keys = { "." } },
 	{ id = "mute", scope = "thing", keys = { "m" } },
+	{ id = "previous_audio", scope = "thing" },
+	{ id = "next_audio", scope = "thing" },
 	{ id = "louder", scope = "thing", keys = { "up" }, pointer = { "volume:wheel:up" } },
 	{ id = "quieter", scope = "thing", keys = { "down" }, pointer = { "volume:wheel:down" } },
 	{ id = "master_louder", scope = "thing", keys = { "ctrl+up" } },
@@ -567,10 +602,12 @@ M.slots = {
 	[""] = { "copy_path", "rename", "redo", "close", "put", "remove", "undo", "find" },
 	thing = { "copy_path", "rename", "close", "open", "show_metadata", "remove", "undo", "find" },
 	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
+	text = { "copy_path", "rename", "save", "close", "edit", "remove", "undo", "find" },
 	document = { "copy_path", "rename", "as_formatted", "close", "edit", "remove", "undo", "find" },
-	board = { "copy_path", "rename", "as_board", "close", "as_text", "remove", "undo", "find" },
+	board = { "copy_path", "rename", "as_text", "close", "edit", "remove", "undo", "find" },
 	card = { "copy_path", "rename", "as_formatted", "close", "as_text", "remove", "undo", "find" },
 	link = { "copy_link", "rename", "download_link", "close", "open_link", "remove", "undo", "find" },
+	run = { "copy_path", "rename", "run_again", "close", "stop_program", "remove", "undo", "find" },
 	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
 	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
 	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
@@ -579,6 +616,8 @@ M.slots = {
 	pdf = { "copy_path", "rename", "redo", "close", "go_to_page", "remove", "undo", "find" },
 	font = { "copy_path", "rename", "redo", "close", "font_usual", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
+	-- A row of a list that isn't a folder, by the type of its rows.
+	["running.program_rows.Row"] = { "go_on", "rename", "pause", "close", "open", "remove", "ask_to_end", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 
@@ -586,15 +625,16 @@ M.slots = {
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
 -- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another app asks, docs/asking.md) is
 -- before them: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
-M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" } }
+M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
 M.most_buttons = 5
 M.changes = { "save", "save_copy", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
--- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely.
-M.offers = { "restart", "download_original" }
+-- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
+-- so what goes back is where the one was that led there.
+M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_text", "as_graph" }
 --: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
@@ -610,7 +650,7 @@ M.signs = {
 --: is(M.signs, Map(String, List(List(Number))))
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
---: is(M.palette, List({ label = String, color = Number }))
+--: is(M.palette, List(color_choosers.Named))
 -- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
 -- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
 M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false } }
@@ -673,14 +713,18 @@ M.groups = {
 		copy_path
 		show_path
 		show_metadata
-		show_as_card
+		run_script
+		run_again
+		stop_program
+		as_card
+		as_chat
 		unpack
 		share
 		save
 		save_all
 		save_as
 		save_copy
-		save_copy_as
+		convert
 		save_without_metadata
 		discard
 		keep_mine
@@ -726,6 +770,7 @@ M.groups = {
 		as_formatted
 		as_text
 		as_board
+		as_picture
 		as_structure
 		as_table
 		as_graph
@@ -850,6 +895,7 @@ M.groups = {
 		behind_nothing
 		behind_color
 		behind_checkerboard
+		background_color
 		behind_picture
 		click_through
 		not_click_through
@@ -883,7 +929,7 @@ M.groups = {
 -- The appearance that is usual for a color scheme or a type of file, as in the table `appearance` of settings.toml. What is usual otherwise is in everything.declared_settings. In a folder, a click on empty space ends the selection, and things are dropped there.
 M.look = values.fields(json.read_any([[
 {
-	"dark": { "colors": { "background": "#15171c", "text": "#e6e9ef", "secondary_text": "#b4bcc9", "border": "#3a404b", "accent": "#5b93f5" } },
+	"dark": { "colors": { "background": "#15171c", "text": "#e6e9ef", "secondary_text": "#b4bcc9", "border": "#3a404b", "accent": "#5b93f5", "danger": "#ff8a85" } },
 	"by_type": {
 		"picture": { "transparent_picture_background": "nothing", "click_through_empty_space": true },
 		"film": { "transparent_picture_background": "nothing", "click_through_empty_space": true },
@@ -902,6 +948,7 @@ M.sources = {
 	program = { label = "App", scope = { "program", "setting", "settings" } },
 	calculator = { label = "Calculator", scope = { "calc", "=" } },
 	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
+	closed = { label = "Recently closed", scope = { "closed" } },
 	windows = { label = "Open windows", scope = { "window", "windows", "win" } },
 	drafts = { label = "Drafts", scope = { "draft", "drafts" } },
 	waiting = { label = "Waiting for you", scope = { "asks", "asked" } },

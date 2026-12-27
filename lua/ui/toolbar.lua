@@ -6,17 +6,19 @@
 --   Toolbar: id, label: as of an action. is_idle_hidden(): whether the controls go away when the pointer rests on the content, as while a film plays
 --     parts(): what is in it now, from left to right
 --   Part: least: how wide the toolbar has to be for it to be shown, in logical pixels; nil: it always is
---     button: id: of the action. sign: one of SIGNS. label: the action's, with its key
+--     button: id: of the action. sign: one of ui.signs'. label: the action's, with its key
 --     slider: from 0 to 1. wide: in logical pixels; nil: the remaining space. value(), text(): the current value, and as text. set(value, is_dragged): called while it's dragged, and at the end with false
 --       tip(value): what is at that place; nil: nothing is shown while pointing at it
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes
 --   Tip: text, picture: optional
+--   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
 local elements = require("ui.elements")
 local markings = require("ui.marking")
 local paints = require("draw.paint")
+local signs = require("ui.signs")
 
 local M = {}
 
@@ -50,37 +52,10 @@ local function lines(strokes, wide)
 	end
 end
 --: is_function(lines, { List(List(Number)), Number }, { elements.Draw })
--- A triangle that points to the right from x on, `long` wide and 2 * half high, in the middle of the square.
-local function arrow(x, long, half)
-	--: is(x, Number); is(long, Number); is(half, Number)
-	local out = {} --: is(out, List(List(Number)))
-	local count = math.ceil(half * 2)
-	for i = 0, count do
-		local y = -half + 2 * half * i / count
-		local reach = math.abs(long) * (1 - math.abs(y) / half)
-		out[#out + 1] = { x, 8 + y, x + (long < 0 and -reach or reach), 8 + y }
-	end
-	return out
-end
---: is_function(arrow, { Number, Number, Number }, { List(List(Number)) })
-local function joined(one, other)
-	--: is(one, List(List(Number))); is(other, List(List(Number)))
-	for _, each in ipairs(other) do one[#one + 1] = each end
-	return one
-end
---: is_function(joined, { List(List(Number)), List(List(Number)) }, { List(List(Number)) })
-local function speaker() return { { 2, 6.5, 5, 6.5 }, { 2, 8, 6, 8 }, { 2, 9.5, 5, 9.5 }, { 5, 6.5, 8, 4, 8, 12, 5, 9.5 }, { 6.5, 6, 6.5, 10 } } end
---: is_function(speaker, {}, { List(List(Number)) })
-local SIGNS = {
-	play = lines(arrow(4, 9, 5), 1.4),
-	pause = lines({ { 5, 3.5, 5, 12.5 }, { 11, 3.5, 11, 12.5 } }, 2.6),
-	again = lines(joined(arrow(8, -4, 3), { { 8, 5, 10, 5, 12.5, 7, 12.5, 10, 10, 12.5, 5, 12.5, 3, 11 } }), 1.4),
-	step_back = lines(joined(arrow(9, -6, 4), { { 12, 4, 12, 12 } }), 1.4),
-	step_forward = lines(joined(arrow(7, 6, 4), { { 4, 4, 4, 12 } }), 1.4),
-	sound = lines(joined(speaker(), { { 10.5, 6, 11.5, 8, 10.5, 10 }, { 12.5, 4, 14, 8, 12.5, 12 } }), 1.4),
-	no_sound = lines(joined(speaker(), { { 10.5, 6, 14.5, 10 }, { 14.5, 6, 10.5, 10 } }), 1.4),
-} --: is(SIGNS, Map(String, elements.Draw))
+local SIGNS = {} --: is(SIGNS, Map(String, elements.Draw))
+for name, one in pairs(signs.SIGNS) do SIGNS[name] = lines(one.strokes, one.wide) end
 
+-- args: the value, its color, that of the rest, and that of the outline or 0.
 local function groove(list, w, h, args, status)
 	local value, color, line, outline, y = args[1] or 0, args[2] or 0, args[3] or 0, args[4] or 0, h / 2 - GROOVE / 2
 	local long = max(0, w - 2 * KNOB)
@@ -93,6 +68,7 @@ local function groove(list, w, h, args, status)
 	list:round_rect(at - r, h / 2 - r, 2 * r, 2 * r, r, color)
 end
 --: is(groove, elements.Draw)
+M.groove = groove
 
 local function fixed(w, h, most)
 	--: is(w, Number); is(h, Number); is(most, Boolean)
@@ -131,14 +107,16 @@ end
 --: is_function(whole, { Number }, { elements.Arrange })
 local wholes = {} --: is(wholes, Map(Number, elements.Arrange))
 
+-- Which value is under the pointer.
+function M.value_at(p)
+	--: is(p, controls.Pointing)
+	return max(0, min(1, (p.x - KNOB) / max(1, p.w - 2 * KNOB)))
+end
+--: is_function(M.value_at, { controls.Pointing }, { Number })
+
 local function slider(part, o)
 	--: is(part, Slider); is(o, Options)
 	local colors, wide = o.colors, part.wide
-	local function value_at(p)
-		--: is(p, controls.Pointing)
-		return max(0, min(1, (p.x - KNOB) / max(1, p.w - 2 * KNOB)))
-	end
-	--: is_function(value_at, { controls.Pointing }, { Number })
 	local tip, left = part.tip, part.left
 	local is = { role = "slider", name = part.label, value = part.text(), cursor = "pointer", point = function(p)
 		if p.is == "wheel" then
@@ -146,7 +124,7 @@ local function slider(part, o)
 			return true
 		end
 		if p.is == "press" and p.button ~= "left" then return false end
-		local value = value_at(p)
+		local value = M.value_at(p)
 		if p.is == "press" or p.is == "move" and p.button == "left" then part.set(value, true) elseif p.is == "release" then part.set(value, false) end
 		if tip then o.over(function() return tip(value) end) end
 		return true

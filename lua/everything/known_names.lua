@@ -16,10 +16,11 @@
 --       title: what it's called, if that isn't its name
 --   is_titled(path): whether `titled` gives one for it
 --
--- What changed is found by the folders' own change times: a folder that has no folders in it and wasn't changed since it was listed isn't listed again. So a look costs a listing
+-- What changed is found by the folders' own change times, so whoever wraps a folder has to pass on its changed_at_unix_seconds; without it, everything is listed again at each look: a folder that has no folders in it and wasn't changed since it was listed isn't listed again. So a look costs a listing
 -- for each folder that has folders in it, for each that changed, and for each that has a .gitignore: where that says something else than before, everything in the folder is listed again.
 -- A name can be behind by CHECK_MS and the time such a look takes; whoever opens what is gone is told so there.
--- At most MOST folders are kept, those asked for last, and none with more than MOST_THINGS in it: more would take more memory than the search saves time.
+-- At most MOST folders are kept, those asked for last, and none with more than MOST_THINGS in it. 900,000 names made the app 150 MB larger. A folder with more is read from
+-- the disk for each text that somebody stops typing at, which took 10 s of processor time with 300,000 files.
 local files = require("files.file")
 local folders = require("folders.folder")
 local left_out = require("folders.left_out")
@@ -47,7 +48,7 @@ local M = {}
 --: ToRead = { at = Number, path = String, file = files.File }
 --: Counted = { count = Number }
 
-local MOST, MOST_THINGS, CHECK_MS = 8, 300000, 2000
+local MOST, MOST_THINGS, CHECK_MS = 8, 1000000, 2000
 -- A change in the second in which a folder was listed, or just before, may not show in its time.
 local NEAR_S = 2
 local MOST_READ = 2 ^ 20

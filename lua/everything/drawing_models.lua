@@ -1,6 +1,6 @@
 -- Has the ModelViews (everything.model_views) for the models of this computer: what a browser draws them from, and previews.
 --
---   drawing_models.new({ tools, memory, opening, written, path_of, is_alone, kept, most_bytes, set_of, opens }) -> a ModelViews. opening: model.opening's. written: picture.written's
+--   drawing_models.new({ tools, memory, opening, on_disk, written, path_of, is_alone, kept, most_bytes, set_of, opens }) -> a ModelViews. opening: model.opening's. on_disk: everything.model_files'. written: picture.written's
 --     path_of(file): where one of the files that the device got is, or nil. is_alone: only that file is shared with it, and not those that it names
 --     kept: of M.kept(), what this device's models are sent from: it stays when the page is loaded again
 --     most_bytes(): of the buffers of one model, which are in memory while it's sent
@@ -30,7 +30,7 @@ local UNREAD = "Can't read this model."
 -- One that a browser draws itself: what it is sent from. waits: who asked while it was read. key: its path, size and time.
 --: Held = { key = String, opened = Optional(model_opening.Opened), sent = Optional(sent.Sent), waits = List(Function({ Optional(Held), Optional(String) }, {})), used_ms = Number }
 --: All = { held = List(Held), is_watching = Boolean }
---: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
+--: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, on_disk = Function({ String }, { model_opening.File }), written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
 --:     most_bytes = Function({}, { Number }), page_limits = Function({}, { views.Limits }),
 --:     set_of = Function({ String }, { declared_settings.Model }), opens = Function({ declared_settings.Model }, { cameras.How }) }
 
@@ -127,7 +127,7 @@ function M.new(o)
 			for _, wait in ipairs(waits) do wait(not why and one or nil, why) end
 		end
 		--: is_function(answer, { Optional(String) }, {})
-		o.opening.open(path, o.is_alone, function(opened, why)
+		o.opening.open(o.on_disk(path), o.is_alone, function(opened, why)
 			if not opened then return answer(why or "Can't read this model.") end
 			one.opened = opened
 			sending.send(opened.scene, opened.source, function(now, trouble)
@@ -246,7 +246,7 @@ function M.new(o)
 		local path, side, steps = o.path_of(wanted.file), wanted.side, results.steps()
 		if not path or not (side >= 1 and side <= MOST_SIDE) then return results.later(tools, told, results.failed("No preview.")) end
 		-- With this computer's settings: what a browser changed for itself isn't known here.
-		o.opening.small(path, side, o.is_alone, o.opens(o.set_of(path)), function(image)
+		o.opening.small(o.on_disk(path), side, o.is_alone, o.opens(o.set_of(path)), function(image)
 			if steps.is_stopped() then return told({ is = "stopped" }) end
 			if not image then return told(results.failed("No preview.")) end
 			steps.now(o.written.write(image, told, true))

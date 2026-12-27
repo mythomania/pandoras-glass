@@ -44,6 +44,7 @@ local own = {
 			{ name = "step", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
 			{ name = "most_bytes", kind = { is = "optional", of = { is = "number" } } },
 			{ name = "number", kind = { is = "optional", of = { is = "number" } } },
+			{ name = "enlarged_by", kind = { is = "optional", of = { is = "number" } } },
 			{ name = "shapes", kind = { is = "optional", of = { is = "list", of = { is = "type", name = "boards.board.Item" } } } },
 		},
 		functions = {},

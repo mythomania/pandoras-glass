@@ -79,8 +79,9 @@ return function(o)
 		end)
 	end
 	--: is(glance, document_way.Glance)
-	local function draw(around, offer)
-		--: is(around, way.Around); is(offer, Function({ String }, {}))
+	local function draw(around, offer, place)
+		--: is(around, way.Around); is(offer, Function({ String }, {})); is(place, Optional(String))
+		local kept_place = place or "document"
 		-- Why pictures from the web couldn't be loaded, by their address.
 		local is_once, failures = false, {} --: is(failures, Map(String, String))
 		local try_again = function(_) end --: is(try_again, Function({ String }, {}))
@@ -103,7 +104,7 @@ return function(o)
 			local colors = code_colors.changed(now.ink)
 			local ink, pale, raised = css(now.ink), css(now.pale), css(now.raised)
 			local spoken = color_of(code_colors.on(now.ink), "string")
-			return { spoken = spoken and css(spoken) or nil, text = ink, faint = pale, back = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = style_of(GENERAL).size * now.letters * scale,
+			return { is_part = place ~= nil, spoken = spoken and css(spoken) or nil, text = ink, faint = pale, back = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = style_of(GENERAL).size * now.letters * scale,
 				fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = css(colors.added), removed = css(colors.removed), marked = raised }
 		end
 		--: is_function(look, {}, { from_document.Look })
@@ -181,7 +182,7 @@ return function(o)
 				local follow = around.follow_link
 				if follow then follow(address) end
 			end })
-		local part = parts.new(viewing, { name = function() return around.thing.name end, kept = around.kept, place = "document", ring = 0, screen = o.screen })
+		local part = parts.new(viewing, { name = function() return around.thing.name end, kept = around.kept, place = kept_place, ring = 0, screen = o.screen })
 		-- Once for all that fail at the same time, and not while it's laid out.
 		local is_due = false
 		restyle = function()
@@ -234,7 +235,7 @@ return function(o)
 			for i, one in ipairs(viewing:headings()) do out[i] = { level = one.level, name = one.name, id = one.id } end
 			return out
 		end, go = function(id) part:go(id) end, place = function(told)
-			local at, now = around.kept:place("document").key, document
+			local at, now = around.kept:place(kept_place).key, document
 			local block = viewing:block_at(at or viewing:keys()[1] or "")
 			local find = now and now.find_in_source
 			if not block or not find or block.text == "" then return end
@@ -260,6 +261,6 @@ return function(o)
 		end } --: is(own, document_way.Drawn)
 		return own
 	end
-	--: is_function(draw, { way.Around, Function({ String }, {}) }, { document_way.Drawn })
+	--: is_function(draw, { way.Around, Function({ String }, {}), Optional(String) }, { document_way.Drawn })
 	return { draw = draw, glance = glance }
 end

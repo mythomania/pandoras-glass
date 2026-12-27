@@ -9,12 +9,17 @@ local days = require("times.days")
 local property = require("finding.property")
 
 -- A name that can be typed is another line here. All of these come from picture.metadata.interpreting.
-local NAMES = { camera = "camera", lens = "lens", prompt = "prompt", model = "model", author = "author", keyword = "keywords", keywords = "keywords", description = "description", software = "software", taken = "taken_at" } --: is(NAMES, Map(String, String))
+local NAMES = { camera = "camera", lens = "lens", prompt = "prompt", model = "model", author = "author", keyword = "keywords", keywords = "keywords", description = "description", software = "software", taken = "taken_at",
+	-- Of weights.reading.
+	architecture = "architecture", quantization = "quantization", base = "base_model", format = "format",
+	-- Of executables.reading.
+	interpreter = "interpreter", subsystem = "subsystem", product = "product", company = "company", version = "version", signed = "signed_by" } --: is(NAMES, Map(String, String))
 
 local DAY = 86400
 
 -- Numbers of film.facts. slack: how far from a single typed number it may be.
-local NUMBERS = { length = { name = "length_seconds", slack = 0.5 }, width = { name = "width_px", slack = 0 }, height = { name = "height_px", slack = 0 }, fps = { name = "frames_per_second", slack = 0.5 } } --: is(NUMBERS, Map(String, { name = String, slack = Number }))
+local NUMBERS = { length = { name = "length_seconds", slack = 0.5 }, width = { name = "width_px", slack = 0 }, height = { name = "height_px", slack = 0 }, fps = { name = "frames_per_second", slack = 0.5 },
+	parameters = { name = "parameter_count", slack = 0 }, context = { name = "context_length_tokens", slack = 0 }, rank = { name = "network_rank", slack = 0 } } --: is(NUMBERS, Map(String, { name = String, slack = Number }))
 local UNITS = { [""] = 1, s = 1, sec = 1, min = 60, m = 60, h = 3600 } --: is(UNITS, Map(String, Number))
 
 -- "90", "90s", "10min", "1.5h", "1:30", "1:02:03" -> seconds; without a unit, the number as it is.

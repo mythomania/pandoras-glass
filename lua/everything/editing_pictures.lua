@@ -15,7 +15,10 @@ local pictures = require("picture.picture")
 local removing = require("picture.metadata.removing")
 local results = require("results")
 local sources = require("film.source")
+local steps_of = require("picture.steps")
 local text_files = require("everything.text_files")
+
+local floor = math.floor
 
 local M = {}
 
@@ -23,6 +26,9 @@ local M = {}
 local MOST_BYTES, LEAST_COUNT = 2 ^ 28, 2
 -- What a drawing can have, and how far it can reach (pixels).
 local MOST_SHAPES, MOST_POINTS, MOST_LETTERS, MOST_FAR = 10000, 200000, 100000, 2 ^ 20
+
+-- How many times as large as its file says a picture without pixels can become: that of `finest` in picture.steps.
+local MOST_BY = 512
 
 --: local Running = results.Running
 -- bytes: nil if it's to be made again. digest: of them. from: of what the file has to have for them to replace it. wanted: how it was made; nil: it's an original. trashed: where that is
@@ -32,7 +38,7 @@ local MOST_SHAPES, MOST_POINTS, MOST_LETTERS, MOST_FAR = 10000, 200000, 100000, 
 --: ToPut = { file = files.File, content = String, expects = String, trashes = Boolean }
 --: Originals = { put_over = Function({ ToPut, results.Told(Optional(String)) }, { Running }), read_trashed = Function({ String, results.Told(String) }, { Running }) }
 --: Rendered = { bytes = String, is_png = Boolean, format = Optional(String), said = Optional(String), from = String }
---: Options = { tools = results.Tools, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.Without, made = Made, originals = Originals, pixels = Function({ List(boards.Item), pictures.Part }, { memories.UInt32s }) }
+--: Options = { tools = results.Tools, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), cropping = crop_files.Cropping, without = removing.Without, made = Made, originals = Originals, pixels = Function({ List(boards.Item), pictures.Part, Number }, { memories.UInt32s }) }
 
 function M.made() return { count = 0, all = {}, order = {} } end
 --: is_function(M.made, {}, { Made })
@@ -66,12 +72,12 @@ function M.new(o)
 	local PNG = "\137PNG\r\n\26\n"
 
 	-- Calls run with the open picture and its content, unless it's stopped before. run has to close it.
-	local function open(file, steps, fail, run)
-		--: is(file, files.File); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(run, Function({ pictures.Picture, String }, {}))
+	local function open(file, enlarged, steps, fail, run)
+		--: is(file, files.File); is(enlarged, Optional(Number)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(run, Function({ pictures.Picture, String }, {}))
 		steps.now(file.read(function(got)
 			if got.is ~= "done" then return fail(got) end
 			local bytes = got.value
-			local request = o.open({ bytes = bytes }, function(picture, why)
+			local request = o.open({ bytes = bytes, enlarged = enlarged }, function(picture, why)
 				if not picture then return fail(results.failed(why or "Can't read the image.")) end
 				if steps.is_stopped() then
 					picture:close()
@@ -82,12 +88,12 @@ function M.new(o)
 			steps.now({ stop = function() request:cancel() end })
 		end))
 	end
-	--: is_function(open, { files.File, results.Steps, Function({ results.Trouble }, {}), Function({ pictures.Picture, String }, {}) }, {})
+	--: is_function(open, { files.File, Optional(Number), results.Steps, Function({ results.Trouble }, {}), Function({ pictures.Picture, String }, {}) }, {})
 
 	local function look(file, told)
 		--: is(file, files.File); is(told, results.Told(edits.Look))
 		local steps = results.steps()
-		open(file, steps, function(result) told(result) end, function(picture, bytes)
+		open(file, nil, steps, function(result) told(result) end, function(picture, bytes)
 			local jpeg = cropping.look(bytes)
 			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.count == 1, is_jpeg = cropping.is_jpeg(bytes), formats = cropping.formats(), jpeg = jpeg and { way = picture.way, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.Look)
 			picture:close()
@@ -98,8 +104,8 @@ function M.new(o)
 	--: is_function(look, { files.File, results.Told(edits.Look) }, { Running })
 
 	-- What is drawn over it, or nil, and why it can't be: it comes from another device.
-	local function over_of(shapes)
-		--: is(shapes, Optional(List(boards.Item)))
+	local function over_of(shapes, by)
+		--: is(shapes, Optional(List(boards.Item))); is(by, Number)
 		if not shapes or #shapes == 0 then return nil, nil end
 		local points, letters = 0, 0
 		-- False for what isn't a number, too.
@@ -123,15 +129,17 @@ function M.new(o)
 			if not is_good then return nil, "Can't read this drawing." end
 		end
 		if #shapes > MOST_SHAPES or points > MOST_POINTS or letters > MOST_LETTERS then return nil, "The drawing is too large." end
-		return function(area) return o.pixels(shapes, area) end, nil
+		return function(area) return o.pixels(shapes, area, by) end, nil
 	end
-	--: is_function(over_of, { Optional(List(boards.Item)) }, { Optional(crop_files.Over), Optional(String) })
+	--: is_function(over_of, { Optional(List(boards.Item)), Number }, { Optional(crop_files.Over), Optional(String) })
 
 	-- file: what to read; it can be a later version of wanted.file.
 	local function render(wanted, file, told)
 		--: is(wanted, edits.Wanted); is(file, files.File); is(told, results.Told(Rendered))
 		local steps, part = results.steps(), wanted.part
-		local over, wrong = over_of(wanted.shapes)
+		local by = wanted.enlarged_by or 1
+		if not (by >= 1 and by <= MOST_BY) then return results.later(tools, told, results.failed("The image can't have this size.")) end
+		local over, wrong = over_of(wanted.shapes, wanted.is_bare and 1 or by)
 		if wrong then return results.later(tools, told, results.failed(wrong)) end
 		if wanted.is_bare then
 			steps.now(file.read(function(got)
@@ -145,15 +153,22 @@ function M.new(o)
 			end))
 			return steps.running
 		end
-		open(file, steps, function(result) told(result) end, function(picture, bytes)
-			local x, y, w, h = part and part.x or 0, part and part.y or 0, part and part.width or picture.width, part and part.height or picture.height
+		open(file, by > 1 and by or nil, steps, function(result) told(result) end, function(picture, bytes)
+			local wide, high = floor(picture.width / picture.enlarged + 0.5), floor(picture.height / picture.enlarged + 0.5)
+			local x, y, w, h = part and part.x or 0, part and part.y or 0, part and part.width or wide, part and part.height or high
 			-- It comes from another device.
-			local is_inside = x >= 0 and y >= 0 and w >= 1 and h >= 1 and x + w <= picture.width and y + h <= picture.height
+			local is_inside = x >= 0 and y >= 0 and w >= 1 and h >= 1 and x + w <= wide and y + h <= high
 			if not is_inside or x % 1 + y % 1 + w % 1 + h % 1 > 0 then
 				picture:close()
 				return told(results.failed("The image has changed."))
 			end
-			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = x, y = y, width = w, height = h }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { step = wanted.step, most_bytes = wanted.most_bytes, number = wanted.number }, is_bare = false, over = over }, function(new, why)
+			local own_part = steps_of.enlarged({ x = x, y = y, width = w, height = h }, picture.enlarged, picture.width, picture.height)
+			-- Rounding can add a row and a column.
+			if picture.enlarged > 1 and (own_part.width - 1) * (own_part.height - 1) > steps_of.MOST_ENLARGED then
+				picture:close()
+				return told(results.failed("The image would be too large."))
+			end
+			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = own_part.x, y = own_part.y, width = own_part.width, height = own_part.height }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { step = wanted.step, most_bytes = wanted.most_bytes, number = wanted.number }, is_bare = false, over = over }, function(new, why)
 				picture:close()
 				if not new then return told(results.failed("Can't apply the edit" .. (why and ": " .. why or "."))) end
 				local out = { bytes = new.bytes, is_png = new.is_png, format = new.format, said = new.lost, from = text_files.digest(bytes) } --: is(out, Rendered)

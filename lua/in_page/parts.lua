@@ -1,4 +1,5 @@
 -- The types of what the program of a page (in_page.program) gets from page/, where it's written in JavaScript. No code.
+local color_dialog = require("in_page.color_dialog")
 local asking = require("in_page.asking")
 local bindings = require("ui.bindings")
 local browsers = require("web.browser")
@@ -12,6 +13,7 @@ local fields = require("ui.field")
 local files = require("files.file")
 local markings = require("ui.marking")
 local paints = require("draw.paint")
+local opening_fonts = require("in_page.opening_fonts")
 local pictures = require("in_page.pictures")
 local picture = require("everything.ways.picture")
 local presentations = require("everything.presentation")
@@ -33,14 +35,14 @@ local ways = require("everything.way")
 --: Above = { name = String, to = String }
 --: Named = { id = String, above = Function({}, { List(Above) }), takes_files = Boolean }
 --: Shared = { activated = Function({ Optional(String) }, {}), log = Function({ String }, {}), bindings = bindings.Bound }
---: Shown = { own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}) }
+--: Shown = { colors = color_dialog.Dialogs, own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}) }
 -- One of the two ranges can be empty. Lines are counted from 0, and `to` isn't included.
 --: Region = { from_before = Number, to_before = Number, from_after = Number, to_after = Number }
 --: Difference = { before = List(String), after = List(String), regions = List(Region) }
 -- What in_page.presentation needs. native: for in_page.showing. document_in: what a view has under that name, as in_page.showing takes it. addressed: the same pictures; those of a page have an address. difference: what was changed in a text, if that is to be shown. read_only: the text of a field that can't be changed. is_text: whether that is a field for text.
 -- show_line: selects that line of a textarea, counted from 1.
 --: Bridge = { picture_of = Function({ String, Number, Number }, { paints.Image }), native = showing.Native, addressed = Function({ Function({ String }, { Optional(paints.Image) }) }, { filling_css.Pictures }), document_in = Function({ ways.View, String }, { Optional(surfaces.Surface) }),
---:   difference = Function({ fields.Field }, { Optional(Difference) }), read_only = Function({ things.Field }, { things.Text }), is_text = Function({ Optional(browsers.EventTarget) }, { Boolean }), show_line = Function({ browsers.Element, Number }, {}) }
+--:   difference = Function({ fields.Field }, { Optional(Difference) }), read_only = Function({ things.Field }, { things.Text }), is_read_only = Function({ Optional(browsers.EventTarget) }, { Boolean }), is_text = Function({ Optional(browsers.EventTarget) }, { Boolean }), show_line = Function({ browsers.Element, Number }, {}) }
 -- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil. file_at(at, told): the file of the thing there, or nil. file_of(part): of a thing that is one
 --: FileAt = Function({ String, Function({ Optional(files.File) }, {}) }, {})
 --: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), pictures = pictures.Pictures, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}), file_at = FileAt, file_of = Function({ Thing }, { files.File }) }
@@ -50,6 +52,6 @@ local ways = require("everything.way")
 --: Color = Function({ text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
 --: local PictureAt = Function({ String, Number, Number }, { paints.Image })
 --: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), colorer = Function({ Color }, { colorers.Colorer }), picture_of = Function({ String, Number, Number }, { paints.Image }), bytes = asking.Bytes, is_old_wanted = Function({}, { Boolean }), bridge = Bridge,
---:   put_there = Function({ Function({ browsers.Element }, {}) }, { documents.Shown }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), help_with = Function({ fields.Field, Helping }, {}) }
+--:   put_there = Function({ Function({ browsers.Element }, {}) }, { documents.Shown }), canvas_shown = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.Shown }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

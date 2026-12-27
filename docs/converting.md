@@ -1,6 +1,6 @@
 # Converting between formats
 
-A design, written December 27, 2026. Built so far: "Save a copy as…" for a picture that is open, to PNG or JPEG (section 9). The user's words on it: "jpeg png etc... idk? some of it might be format conversion which we might want? ezgif, ffmpeg, magick, handbrake, batch conversion (automation)", and from the question list "converting: would be neat to ahve". Automation "probably would need a 'dsl' via interpreter pattern or something" and isn't designed here; section 6 says what this design leaves open for it.
+A design, written December 27, 2026. Built so far: "Convert…" for a picture that is open, to PNG or JPEG (section 9). The user's words on it: "jpeg png etc... idk? some of it might be format conversion which we might want? ezgif, ffmpeg, magick, handbrake, batch conversion (automation)", and from the question list "converting: would be neat to ahve". Automation "probably would need a 'dsl' via interpreter pattern or something" and isn't designed here; section 6 says what this design leaves open for it.
 
 Everything below was concluded by an LLM. The questions that depend on what the user wants are in section 8, each with what would be taken meanwhile.
 
@@ -39,7 +39,7 @@ Looked up in their documentation, forums and bug trackers. "Not found" means no 
 
 ## 2. What it is here
 
-A thing in the app is already a value independent of its file: an opened picture is a `Picture`, a film a `Film` (making.md), whatever format it came from. A file format only appears where a value is read and where it's written. So converting isn't an operation of its own: it is **saving a copy in a format that is chosen**, and "Save a copy as…" and "Convert to…" are the same action. It follows that
+A thing in the app is already a value independent of its file: an opened picture is a `Picture`, a film a `Film` (making.md), whatever format it came from. A file format only appears where a value is read and where it's written. So converting isn't an operation of its own: it is **saving a copy in a format that is chosen**, and "Convert…" and "Convert to…" are the same action. It follows that
 
 - a copy in another format includes what is shown: an unsaved crop or drawing is in it, as it is in "Save a copy" today;
 - resizing, trimming, turning, and choosing tracks are edits of the value, not options of converting. They are done before, with the tools that exist for them, and the dialog of converting doesn't repeat them. (For many files at once that needs composing, which is automation; see section 6. Section 8 asks about one exception, a size limit.)
@@ -59,7 +59,7 @@ In the terms of everything.md: reading is a projection `File => Picture`, writin
 What is added:
 
 1. **The app's own writers become `PictureSaver`s,** and the list of savers is given to the app in `start.lua`, in an order that can be changed: first one that can write a format does (`first_of`, as for painters). So ImageMagick, the installed FFmpeg and a library of our own are implementations of one interface, and none is named by the action.
-2. **One action, `save_copy_as`,** for one thing or many, with one need: the target. It is offered for things whose value has a saver. The target is plain data, `{ format = "WebP", quality = { is = "alike", similarity = 0.95 } }`, so it can be stored, named and passed on (section 6).
+2. **One action, `convert`,** for one thing or many, with one need: the target. It is offered for things whose value has a saver. The target is plain data, `{ format = "WebP", quality = { is = "alike", similarity = 0.95 } }`, so it can be stored, named and passed on (section 6).
 3. **`everything/converting.lua`,** which for each thing takes its value as shown, asks the saver, and adds the results through `Doing.add_all`, so they are one change. It returns a `Running` with progress. It knows nothing of pictures or films; it gets, per kind of value, how to get the value of a thing and the savers for it.
 
 No "converter" type, no registry of pairs of formats: n readers and m writers give n × m conversions.
@@ -108,7 +108,7 @@ Not designed. What this design does so that it can come later without changing i
 
 - **Converting is a function of values, not a window.** `converting` takes things and a target and returns a `Running`. The action, the menu and the search only call it. A language that the app interprets would call the same function.
 - **The target is data** and can be written down, named and stored: a "preset" is such a value with a name, not a type of its own. None are shipped beyond the formats' defaults.
-- **Edits are separate projections.** "Make everything in this folder at most 2000 pixels wide and save it as WebP" is `resized` then `save_copy_as` over a list. Today the first can be done by hand per picture; doing it for many is composing, which is what automation is. This design does not add a second, smaller way to compose inside a convert dialog (XnConvert's "Actions" tab, Shutter Encoder's panels), because that would be the language under another name, and would have to be removed again.
+- **Edits are separate projections.** "Make everything in this folder at most 2000 pixels wide and save it as WebP" is `resized` then `convert` over a list. Today the first can be done by hand per picture; doing it for many is composing, which is what automation is. This design does not add a second, smaller way to compose inside a convert dialog (XnConvert's "Actions" tab, Shutter Encoder's panels), because that would be the language under another name, and would have to be removed again.
 - **Watch folders, schedules and rules** ("every screenshot becomes a JPEG") are automation and stay out.
 
 ## 7. Encoders we don't have
@@ -158,7 +158,7 @@ Whether GPL code in a separate, sandboxed process that the app starts makes the 
 
 Each with what would be taken if nothing is said.
 
-1. **Is converting "Save a copy as…", one action for one thing or many,** rather than a converter window with a list and a queue? Taken: one action.
+1. **Is converting "Convert…", one action for one thing or many,** rather than a converter window with a list and a queue? Taken: one action.
 2. **No resize, trim or track choice in the conversion,** because they are edits and composing them over many files is automation. That leaves "resize 200 photos and make them JPEG" impossible until automation exists, though it is what batch converters are used for most. Taken: none; or one exception, a "longest side at most … pixels" beside the quality, if you'd rather have it now.
 3. **Where copies go.** Taken: beside the original, same name, new ending, a number if taken. Not: a folder asked for each time, or a name template.
 4. **The original** stays, always. Taken: yes; "convert and remove the original" isn't offered.
@@ -175,7 +175,7 @@ Each with what would be taken if nothing is said.
 
 ## 9. What is built
 
-- **"Save a copy as…"** (`save_copy_as`) for a picture that is open, changed or not: in the menu under File, and in the search ("save a copy as", "convert", "export", "jpeg"). It replaces "Save a copy as PNG". It needs a format, which is asked for as a list in the search window: PNG ("Exact") and JPEG ("Smaller, not exact", and "Transparent areas become white" if the picture can have some), the format that the file doesn't have first. Called with a format, as from a key binding with `format` given, it asks nothing.
+- **"Convert…"** (`convert`) for a picture that is open, changed or not: in the menu under File, and in the search ("save a copy as", "convert", "export", "jpeg"). It replaces "Save a copy as PNG". It needs a format, which is asked for as a list in the search window: PNG ("Exact") and JPEG ("Smaller, not exact", and "Transparent areas become white" if the picture can have some), the format that the file doesn't have first. Called with a format, as from a key binding with `format` given, it asks nothing.
 - **An action's need can have `choices`** (`actions/invoking.lua`), and a window asks for one of them in the search window (`everything/choosing.lua`). That is general, not for formats only.
 - **A JPEG from any picture that can be read** (`picture/crop_file.lua`, `is_jpeg`): with the app's own encoder, at the quality of `edited_jpeg_quality` in the settings (90 if unset), with the metadata that a JPEG can hold and the color profile. Transparent areas are put over white. What is lost is said after saving: transparency, more than 8 bits, the other images of an animation, a color space that isn't sRGB and has no profile.
 - **The copy** is beside the original, named as above; a number is added if the name is taken. Undo removes it.

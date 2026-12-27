@@ -317,6 +317,11 @@ local function press_field(node, field, x, y, count, extend, adds)
 	--: is(count, Number)
 	--: is(extend, Boolean)
 	x, y = tree.place_in(node, x, y)
+	local opens = count == 2 and not extend and not field.on.can_change and field.opens
+	if opens then
+		typing.of(field):press(x - node.sx + tree.slide_of(node), y - node.sy, "char", false, false)
+		if opens() then return field:touched() end
+	end
 	typing.of(field):press(x - node.sx + tree.slide_of(node), y - node.sy, count == 2 and "word" or count > 2 and "paragraph" or "char", extend, adds)
 	field:touched()
 end
@@ -945,6 +950,17 @@ function Input:by_pointer()
 	local hub = self.ui.hub
 	if hub.focus and hub.by_key then self.ui:set_focus(hub.focus, false) end
 end
+
+-- Whether the focus is in a text that gets this key before what is bound to it elsewhere: one that is edited gets all of them. One that is only read gets those for copying and pasting, and
+-- those that would delete something in it, so that nobody deletes the file by mistake. e: nil: no key.
+function Input:types(e)
+	--: is(e, Optional(controls.Key))
+	local is = is_of(node_of(self, self.ui.hub.focus))
+	local field = is and is.edit
+	if not field then return false end
+	return field.on.can_change or e ~= nil and (e.key == "delete" or e.key == "backspace" or self:uses(e))
+end
+--: is_function(Input.types, { Input, Optional(controls.Key) }, { Boolean })
 
 function Input:field()
 	local node = node_of(self, self.ui.hub.focus)

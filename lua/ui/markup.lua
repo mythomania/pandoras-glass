@@ -182,7 +182,7 @@ local function menu_of(on, items, name, id, top)
 	--: is(out, List(Piece))
 	for _, one in ipairs(items) do
 		if one.line then out[#out + 1] = element("li", { { "role", "separator" } }, {}) end
-		local all, more, opens, inner = attributes():add("role", one.checked and "menuitemcheckbox" or "menuitem"):add("type", "button"), one.items, one.opens, id .. "//" .. id_of(one.key)
+		local all, more, opens, inner = attributes():add("class", class(nil, one.states)):add("role", one.checked and "menuitemcheckbox" or "menuitem"):add("type", "button"), one.items, one.opens, id .. "//" .. id_of(one.key)
 		if one.checked then all:add("aria-checked", one.checked) end
 		if one.off then all:add("aria-disabled", "true")
 		elseif more then all:add("aria-haspopup", "menu"):add("popovertarget", inner)
@@ -407,11 +407,15 @@ local function thing(on, el)
 		return { element("a", all:add("tabindex", on.is_in_list and "-1" or nil):add("href", el.to):add("aria-label", el.label ~= el.text and el.label or nil).list, written_on(on, el.text, el.picture, false), from) }
 	elseif el.kind == "button" then
 		local keys, items, opens, closes = shortcuts(el.keys), el.menu, el.opens, el.closes
-		all:add("type", "button"):on("disabled", el.off):add("aria-label", el.label ~= el.text and el.label or nil):add("title", el.text == "" and el.label or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
+		all:add("type", "button"):add("tabindex", on.is_in_list and "-1" or nil):on("disabled", el.off):add("aria-label", el.label ~= el.text and el.label or nil):add("title", el.text == "" and el.label or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
 		if items then all:add("aria-haspopup", "menu"):add("popovertarget", "menu:" .. id)
 		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(on.options, opens))
 		elseif closes then all:add("command", "close"):add("commandfor", dialog_id(on.options, closes)) end
 		return with_menu(on, element("button", all.list, written_on(on, el.text, el.picture, items ~= nil), from), items, el.label or el.text, id)
+	elseif el.kind == "range" then
+		-- With 100 for all of it, an arrow key goes 1 further in every browser.
+		all:add("type", "range"):add("tabindex", on.is_in_list and "-1" or nil):add("min", "0"):add("max", "100"):add("step", "any"):add("value", ("%d"):format(math.floor(el.value * 100)))
+		return { element("input", all:add("aria-label", el.label):add("aria-valuetext", el.text):on("disabled", el.off).list, {}, from) }
 	elseif el.kind == "field" then return { field_of(on, el, id) }
 	elseif el.kind == "check" then
 		local states = {}

@@ -4,6 +4,7 @@ import { native } from "../native.js";
 import { bytes_of, text_of } from "../web/bytes.js";
 import { is_old_wanted } from "../web/kept.js";
 import drawing_documents from "./drawing_documents.js";
+import font_specimen from "./font_specimen.js";
 import framed_pdf from "./framed_pdf.js";
 /** @import { Parts } from "../in_page/program.js" */
 
@@ -17,6 +18,7 @@ const bridge = {
 	difference: (/** @type {import("../ui/field.js").Field} */ field) => field.difference(),
 	read_only: (/** @type {any} */ { key, look, letters, field }) => ({ kind: "text", key, look, letters, text: field.text(), coloring: field.coloring }),
 	is_text: (/** @type {EventTarget | undefined} */ node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement,
+	is_read_only: (/** @type {EventTarget | undefined} */ node) => (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) && node.readOnly,
 	show_line(/** @type {HTMLTextAreaElement} */ node, /** @type {number} */ line) {
 		const lines = node.value.split("\n"), from = lines.slice(0, line - 1).reduce((sum, one) => sum + one.length + 1, 0);
 		node.focus();
@@ -56,6 +58,7 @@ const parts = {
 	},
 	let_go: (/** @type {{ address: string }} */ { address }) => URL.revokeObjectURL(address),
 	drawing_documents,
+	font_specimen,
 	framed_pdf,
 };
 start(/** @type {any} */ (window), /** @type {Parts} */ (parts));

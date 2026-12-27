@@ -7,8 +7,8 @@ local clipboards = require("drawings.clipboard")
 local board_views = require("everything.board_views")
 local board_way = require("everything.ways.board")
 local carried = require("web.carried")
-local drawing_tools = require("drawings.tools")
 local browsers = require("web.browser")
+local color_choosers = require("ui.color_chooser")
 local files = require("files.file")
 local ids = require("boards.ids")
 local json = require("web.json")
@@ -19,7 +19,7 @@ local texts = require("unicode.texts")
 local thing = require("everything.thing")
 local transfer = require("in_page.transfer")
 
---: Options = { palette = List(drawing_tools.Named), boards = Function({ Function({ board_views.BoardViews }, {}) }, {}), side = carried.Side, file_of = Function({ thing.Thing }, { Optional(files.File) }), image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), browser = browsers.Window }
+--: Options = { palette = List(color_choosers.Named), boards = Function({ Function({ board_views.BoardViews }, {}) }, {}), side = carried.Side, file_of = Function({ thing.Thing }, { Optional(files.File) }), image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), browser = browsers.Window }
 --: Embedded = { image = Optional(paints.Image), why = String }
 
 -- Bytes: as everything.opening_boards has it.
