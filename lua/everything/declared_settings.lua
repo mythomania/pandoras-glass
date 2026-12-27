@@ -86,7 +86,7 @@ function BackdropEffects.read(at)
 end
 
 local orders, parts = {}, {} --: is(orders, List(String)); is(parts, List(String))
-for i, one in ipairs(arranging.orders) do orders[i] = one.id end
+for i, id in ipairs(arranging.orders(arranging.FOLDER)) do orders[i] = id end
 for i, one in ipairs(arranging.parts) do parts[i] = one.id end
 local ORDERS, PARTS = choice(orders), list(choice(parts)) --: is(PARTS, declared.Kind(List(String)))
 
