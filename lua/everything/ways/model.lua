@@ -32,7 +32,8 @@ local M = {}
 -- is_mark: a few words for the line beside the name, instead of a notice.
 --: Lack = { text = String, is_minor = Boolean, is_mark = Optional(Boolean) }
 --: Shown = { least = List(Number), most = List(Number), lacks = List(Lack), draw = Function({ cameras.Projection, Number, Number, Function({ Boolean, Optional(String) }, {}) }, {}), changed = Function({ Function({}, {}) }, {}), load = Optional(Function({}, {})) }
---: Opened = { cameras = List(cameras.Standing), lacks = List(Lack), show = Function({ Function({ Optional(Shown), Optional(String) }, {}) }, {}),
+-- front: a Scene's.
+--: Opened = { cameras = List(cameras.Standing), front = Number, lacks = List(Lack), show = Function({ Function({ Optional(Shown), Optional(String) }, {}) }, {}),
 --:     surface = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}) }, { shown.Shown }), close = Function({}, {}) }
 --: Opener = { open = Function({ way.Around, Function({ Optional(Opened), Optional(String) }, {}) }, {}), small = Function({ Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {}) }
 --: Options = { now_ms = Function({}, { Number }), opener = Opener }
@@ -60,7 +61,7 @@ local STILL = "Large model: shown as an image."
 local function is_model(name)
 	--: is(name, String)
 	local folded = texts.fold(name)
-	return folded:find("%.glb$") ~= nil or folded:find("%.gltf$") ~= nil
+	return folded:find("%.glb$") ~= nil or folded:find("%.gltf$") ~= nil or folded:find("%.vrm$") ~= nil
 end
 --: is_function(is_model, { String }, { Boolean })
 
@@ -363,7 +364,7 @@ function M.new(o)
 				showing = now
 				local set = around.seen("model", around.thing).model
 				local how = opens(set)
-				local first, camera = cameras.frame(now.least, now.most, how.field), opened.cameras[1]
+				local first, camera = cameras.frame(now.least, now.most, how.field, opened.front), opened.cameras[1]
 				local stored = view_of(around.saved, cameras.measure(now.least, now.most))
 				opening, view = first, stored or first
 				if camera and not stored and how.file_camera then

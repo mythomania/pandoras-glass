@@ -174,7 +174,7 @@ end
 -- size(), forget(), go_to(): as window.window's own_size, forget and go_to. reshape(within, cannot): as its reshape. come_forward(): in front of the others, in the name of who last used one of these windows, as far as the desktop lets it. pass_on(): what comes forward because of what is going on now does so in the name of this one, also when it's closed first
 -- add(options): something else is in the same window as well, and is what the window shows; what was shown stays, behind it. come(): the window shows this one of its contents. is_front(): whether it does. Closing one of several leaves the window open,
 --   and when it was the one shown, another one is.
--- replace(options): something else is in the same window from now on. What was in it is closed (options.closed), and its Opened does nothing to the window any more. nil and why: the window was closed, or something else has replaced this already
+-- replace(options): something else is in the same window from now on, which takes the size that options.size asks for if it holds nothing else. What was in it is closed (options.closed), and its Opened does nothing to the window any more. nil and why: the window was closed, or something else has replaced this already
 --: Opened = { add = Function({ Options }, { Optional(Opened), Optional(String) }), come = Function({}, {}), is_front = Function({}, { Boolean }), replace = Function({ Options }, { Optional(Opened), Optional(String) }), close = Function({}, {}), go_to = Function({}, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), size = Function({}, { Number, Number }), forget = Function({}, {}), come_forward = Function({}, {}), pass_on = Function({}, {}), put = Function({ places.Where }, { Boolean, Optional(String) }), set_title = Function({ String }, {}), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}) }
 
 -- The only way from here to the clipboard, so that all copies are heard of. Selected text ("primary") isn't.
@@ -750,6 +750,13 @@ local function opened_of(self, shown, title)
 		if self.reader then self.reader:add(new.ui, o.title) end
 		closed()
 		shown.native.count = shown.native.count - 1
+		-- Alone in the window, the new content gets the size that it asks for, as in a window of its own.
+		local size = o.size
+		if size and shown.native.count == 1 then
+			local w, h = size(win:room())
+			local now_w, now_h = win:own_size()
+			if w ~= now_w or h ~= now_h then win:reshape(function() return { x = 0, y = 0, w = w, h = h } end, function() end) end
+		end
 		self.has_freed = true
 		return opened_of(self, shown, o.title), nil
 	end, add = function(o)

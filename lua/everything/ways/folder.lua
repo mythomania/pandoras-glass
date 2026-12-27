@@ -75,6 +75,9 @@ return function(o, voices, stage)
 				if look_again then look_again() end
 			end, ask = function() if ask_again then ask_again() end end })
 
+		local steps_in, own_things = around.steps_in, shown.view.things
+		if steps_in and own_things then own_things.steps = function() return steps_in(folder_at, shown.how()) end end
+
 		-- The audio file that plays here belongs to the view: it goes on while the person does something else in the folder, and ends with the view.
 		if voices then
 			local view = shown.view

@@ -350,6 +350,7 @@ local function read_layer(at, is_state)
 		text_outline_scale = optional(at, "text_outline_scale", number(0, 4), "Width of the outline around text, relative to normal. 0: none. Default: 1 where the text has too little contrast."),
 		click_through_empty_space = setting(at, "click_through_empty_space", SWITCH, false, "Clicks on empty space go to the window behind."),
 		edit_on_open = setting(at, "edit_on_open", SWITCH, false, "Open files ready to edit. Otherwise editing begins with Edit or a double click in the text."),
+		button_content = setting(at, "button_content", choice({ "icon", "label", "icon_and_label" }), "icon", "What a button with an icon shows. Buttons without an icon always show their label."),
 		transparent_picture_background = setting(at, "transparent_picture_background", choice({ "nothing", "color", "checkerboard", "picture" }), "color", "What is behind transparent images. picture: the image in background_picture."),
 		opacity = Opacity.read(cascade(at, "opacity", "0: fully transparent, 1: opaque.")),
 		backdrop_effects = BackdropEffects.read(cascade(at, "backdrop_effects", "Effects on what is behind translucent windows and menus, such as blur, applied in order.")),
@@ -560,7 +561,7 @@ function Tabs.read(at)
 	--: is(at, At)
 	return setmetatable({
 		open_folder_in = setting(at, "open_folder_in", choice(OPENS_IN), "same_tab", "Where a folder opens from another window. same_tab: in its place, with Back leading there again."),
-		open_file_in = setting(at, "open_file_in", choice(OPENS_IN), "same_tab", "Where a file opens from a folder. same_tab: in the folder's place, with Back leading there again."),
+		open_file_in = setting(at, "open_file_in", choice(OPENS_IN), "new_window", "Where a file opens from a folder. same_tab: in the folder's place, with Back leading there again."),
 		strip_position = setting(at, "strip_position", choice({ "below_controls", "above_controls" }), "below_controls", "Where the tab strip is: between the window and the controls above it, or above those."),
 	}, Tabs)
 end

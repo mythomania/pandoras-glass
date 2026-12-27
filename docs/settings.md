@@ -39,6 +39,8 @@ undo = ["ctrl+z"]
 
 "Settings…" in the search window (Ctrl+K) opens the file like any other TOML file, with all settings, their defaults and what they mean.
 
+`button_content` in a layer of `appearance` says what a control with a sign shows: `icon` (the default; the name is shown under the pointer), `label` or `icon_and_label`.
+
 ## Said once, or by surface
 
 **`default` in a table whose lines are all the same kind of value counts for every line of that table that isn't there.** So one line says it for everything, and others only say what differs:
@@ -86,7 +88,7 @@ Whether a window is over another one is only known where the desktop tells where
 
 ## Lists
 
-Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs, `services` for the services. It holds the sort order, the filter and the view:
+Each kind of list has one table in every layer of `appearance`, `lists.<kind>`: `folder` for folders, `programs` for the running programs, `services` for the services, `sounds` for the audio apps and devices. It holds the sort order, the filter and the view:
 
 ```toml
 [appearance.default.lists.folder]
@@ -111,7 +113,7 @@ sort_by = "memory_bytes"
 | `hover_previews` | whether resting on an item in list view shows its preview |
 | `side_preview`, `side_preview_width_pixels` | the preview of the selected item beside the list |
 | `filter_words` | words that an item must contain: in its name for folders, in any property for other lists |
-| `filter_<group>` | one line per filter group of the kind, with the choices that are on: `filter_kinds`, `filter_modified`, `filter_size`, `filter_length`, `filter_resolution` for folders; `filter_state`, `filter_memory` for programs; `filter_state`, `filter_scope` for services. `[]` lets everything through |
+| `filter_<group>` | one line per filter group of the kind, with the choices that are on: `filter_kinds`, `filter_modified`, `filter_size`, `filter_length`, `filter_resolution` for folders; `filter_state`, `filter_memory` for programs; `filter_state`, `filter_scope` for services; `filter_direction`, `filter_kind` for audio apps and devices. `[]` lets everything through |
 
 - **The kind's data decides what is valid:** its columns, filter groups and choices, and what counts where nothing is set (`arranging.FOLDER` in `lua/everything/arranging.lua`, the others in `lua/everything/list_kinds.lua`). A column or sort order that the kind doesn't have is reported like any other wrong value. A new kind gets its table by being in `list_kinds.every`; nothing is declared for it by hand.
 - **Lines mix across layers** like everywhere else: a place that only says `direction` takes `sort_by` from the layers below. That is why a filter group can be `[]` and `filter_words` can be `""`: a place that opens without a filter says so over a layer below that has one.

@@ -12,6 +12,7 @@ local changes = require("things.changes")
 local display = require("draw.list")
 local elements = require("ui.elements")
 local nears = require("ui.near")
+local signs = require("ui.signs")
 
 local M = {}
 
@@ -22,8 +23,8 @@ M.SLOTS = SLOTS
 -- DEAD: the minimum length of a stroke; FAR: the distance of the entries from the center; in logical pixels. WAIT_MS: the delay before the menu is shown, a third of a second as in Kurtenbach's work.
 local DEAD, FAR, WAIT_MS = 16, 104, 333
 
--- hint: such as its key.
---: Item = { is_destructive = Optional(Boolean), id = String, label = String, hint = Optional(String) }
+-- hint: such as its key. sign: one of ui.signs', before the label.
+--: Item = { is_destructive = Optional(Boolean), id = String, label = String, hint = Optional(String), sign = Optional(String) }
 --: Colors = { fill = Number, line = Number, ink = Number, danger = Number, danger_halo = Optional(display.Halo), pale = Number, active = Number, active_line = Optional(Number), marked = Number, marked_line = Optional(Number), round = Number, halo = Optional(display.Halo) }
 --: Open = Function({ Function({ String }, { elements.Element }), Number, Number, nears.Pointer }, { Optional(nears.Near) })
 --: Chosen = Function({ String, String, Number }, {})
@@ -79,13 +80,19 @@ local BESIDE = { widths = function(children)
 	end
 	return w, w
 end, place = function(children, room)
-	local x, h = 0, 0
+	local x, h, highs = 0, 0, {} --: is(highs, List(Number))
 	for i = 1, children.count do
 		local child = children.at(i)
 		local _, wide = child:widths()
 		local _, high = child:measure(wide, nil)
-		child:put(x, 0)
-		x, h = x + wide + 12, max(h, high)
+		highs[i], h = high, max(h, high)
+	end
+	-- A sign is lower than the letters beside it: each stands in the middle of the line.
+	for i = 1, children.count do
+		local child = children.at(i)
+		local _, wide = child:widths()
+		child:put(x, (h - (highs[i] or h)) / 2)
+		x = x + wide + 12
 	end
 	return room.w, h
 end } --: is(BESIDE, elements.Arrange)
@@ -101,8 +108,13 @@ local function element(self)
 		local item = shown.slots[slot]
 		if item then
 			local is_active, hint = shown.active == slot, item.hint
-			local texts = { { kind = "text", key = "label", text = item.label, style = person.style(15), color = item.is_destructive and colors.danger or colors.ink, halo = item.is_destructive and colors.danger_halo or colors.halo, whole = true } } --: is(texts, List(elements.Element))
-			if hint then texts[2] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.pale, halo = colors.halo, whole = true } end
+			local ink, halo = colors.ink, colors.halo
+			if item.is_destructive then ink, halo = colors.danger, colors.danger_halo end
+			local texts = {} --: is(texts, List(elements.Element))
+			local sign = item.sign and signs.shown(item.sign, ink, halo and halo.color or 0)
+			if sign then texts[1] = sign end
+			texts[#texts + 1] = { kind = "text", key = "label", text = item.label, style = person.style(15), color = ink, halo = halo, whole = true }
+			if hint then texts[#texts + 1] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.pale, halo = colors.halo, whole = true } end
 			numbers[#numbers + 1] = slot
 			children[#children + 1] = { kind = "group", key = tostring(slot), arrange = PADDED, is = { role = "menuitem", name = item.label, selected = is_active }, children = {
 				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, is_active and colors.active_line or colors.line, colors.round }, ground = colors.round * 3 },
