@@ -370,7 +370,7 @@ function M.reader(tools)
 				if one.set.height and own.kind == "stickynote" then one.set.baseHeight = item.place.height end
 			else
 				local kind = type_of(item)
-				if not kind then return nil, what.is == "text" and "a text has no Markdown there" or ("Excalidraw has no %s"):format(what.is) end
+				if not kind then return nil, what.is == "text" and "Excalidraw has no Markdown text" or ("Excalidraw has no %s"):format(what.is) end
 				if #changing.points(item) == 1 then return nil, "a line needs two points" end
 				one.set = element(id, kind, fields)
 			end
