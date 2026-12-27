@@ -86,5 +86,5 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	return { list = ways, metadata = metadata, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, metadata = { read = metadata.read, properties = require("film.facts").found_by(metadata.properties) }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end
