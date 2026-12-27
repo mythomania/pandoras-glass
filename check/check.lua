@@ -36,7 +36,7 @@ local start = outside.clock()
 local hashes, seen = {}, {}
 local function read(path)
 	if seen[path] then
-		return seen[path]
+		return seen[path], hashes[path]
 	end
 	local source = outside.read(path)
 	local hash = outside.sha256(source)
@@ -45,7 +45,7 @@ local function read(path)
 	end
 	seen[path] = hashes[path] and source
 	hashes[path] = hash
-	return source
+	return source, hash
 end
 local cache = outside.cache()
 local check = checker(repository, outside.names, known, read, false, cache)

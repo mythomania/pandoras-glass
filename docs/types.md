@@ -310,7 +310,8 @@ packs just that into one flat list of numbers and strings, and everything else b
   files that require it.
 - The list names each field that it keeps (`FIELDS`). A type has no way back to the syntax tree: a place is a stub with the kind of its node, its
   first and last byte, and the little that messages ask for.
-- A type of another file is a reference to that file's list, so nothing is in two lists.
+- A type of another file is a reference to that file's list, by the unit that owns it there and its number in the unit (see "Units" below), so
+  nothing is in two lists.
 - Checking a file must not change the types of another one, or its result would depend on what was checked before. `closing.lua` closes everything
   that others can reach. Two things do add to foreign types: `extends`, and the ways between type parameters (`goes` in `generics.lua`). They are taken back
   when a file is packed, stored in its list, and added again when it is unpacked. They only count in files that require it, directly or not.
@@ -322,19 +323,84 @@ packs just that into one flat list of numbers and strings, and everything else b
 `check.lua` keeps results between runs in `~/.cache/everything-check` (or below `$XDG_CACHE_HOME`), so a run only walks files whose result can differ. The
 folder can be deleted at any time.
 
-- **What a result depends on:** the path and source of the file, the checker, LuaJIT, which files its `require`s find, and the *identity* of each of those. A hash of all
-  that is the name under which the result is kept, so an entry is never out of date and nothing has to be invalidated. Checkouts and
+- **What a result depends on:** the path and source of the file, the checker, LuaJIT, which files its `require`s find, and the parts of those files that it
+  used. A hash of all that is the name under which the result is kept, so an entry is never out of date and nothing has to be invalidated. Checkouts and
   simultaneous runs share the entries.
-- **Identity:** a hash of what `interface.lua` packs, without the places, and of the identities of the files whose types occur in it. If a file changes but its identity
-  doesn't, files that require it aren't walked again. The types of a file refer to nodes by number, so an error shows the current places even in a file that
-  wasn't walked.
 - **Errors are never kept.** A file with an error is walked in each run, and so are files in or above a cycle.
-- **What is read:** a run always reads and hashes all sources. The types of a file are only read when a file that requires it is walked.
-- **Size:** about 35 MB for the whole repository. Entries that are written or used are in `new`. When that exceeds 256 MB it replaces `old`, so there are never
+- **What is read:** a run always reads and hashes all sources, once. The types of a file are only read when a file that requires it is walked.
+- **Size:** about 60 MB for the whole repository. Entries that are written or used are in `new`. When that exceeds 256 MB it replaces `old`, so there are never
   more than two such generations. An entry begins with its own hash, and a damaged one counts as missing.
-- `kept.lua` decides what is looked up and kept, `cache.lua` stores it.
+- `kept.lua` decides what is looked up and kept, `cache.lua` stores it, `interface.lua` divides a file into units, `uses.lua` finds which fields a file reads.
 
 `to_js.lua` keeps nothing between runs, since it needs the types of all expressions.
+
+### Units
+
+Adding one type to a file that 600 others require must not walk those 600 again, so a file depends on parts of another one, not on all of it. `interface.lua`
+divides what it packs of a file into units:
+
+| Unit | What it is |
+|---|---|
+| `:Name` | a type that other files can name |
+| `.key` | a field of the table that the file returns. Only if it returns a table of its own with only string keys; otherwise the fields are part of `=` |
+| `=` | the value that the file returns, without those fields |
+| `+` | what the file adds to types of other files: `extends`, and the ways between type parameters |
+| `=*` | the keys of all fields |
+| `*` | the names of all types, and whether the fields are units |
+
+Each packed object belongs to exactly one unit: a unit owns its root, and everything reachable from there that no earlier unit owns. An object's name is its
+unit and its number within the unit. The packed lists of this file and of other files refer to it by that name, so the name survives changes to other units.
+A unit's *stream* is everything the list holds about its objects, in the order of their numbers, with every reference written as a name. Its *edges* are the
+units that the stream names. A stream holds no places, so moving code or changing a comment changes no unit.
+
+### What a file uses
+
+The walk of a file learns about a required file in three ways only, and `checker.lua` records each (`hand_out`):
+
+1. **The value of `require`.** `uses.lua` looks at the syntax. If the call is the value of `local name = require(...)`, and every use of `name` is `name.key`
+   with a key written out, read and not assigned, the file uses `=` and those `.key` units. Any other use (passing the value on, returning it, a method call,
+   an index that is computed, an assignment to a field, `require(...)` inside an expression) means it uses `*`, which leads to every unit of the file.
+2. **Types by name**, `module.Name` in an annotation. Each lookup goes through one function, which records the name: the file uses `:Name`. Asking for the list
+   of all names, which only error messages do, means `*`.
+3. **What the required file knows of the types of others** (`known_files`). The file uses the list of those files, and the `+` unit of each.
+
+A unit that doesn't exist is recorded as absent. So a file that read a missing field or named a missing type is walked again when it appears; such a file
+has an error anyway and is never kept, but the rule doesn't rest on that.
+
+The result is kept under a hash of the source and of the stream hashes of all used units *and all units reachable from them by edges*, in this file and in
+others. The list of what was used is kept with the source, so the next run can compute the same hash without walking.
+
+### Why that is enough
+
+A kept result may be used only if walking the file again would give the same result. The argument:
+
+1. The walk is deterministic, and besides the source it reads only objects of other files, which it reaches through the three ways above. (This was already
+   the premise of the cache: a result never depended on places or on the order of the checks.)
+2. From an object the walk gets to other objects only by following references that the packed list holds. Every such reference is in a stream, and the unit
+   it leads to is an edge. So everything the walk can reach from a used unit is in the units reachable by edges.
+3. If all those units have the same streams as when the result was made, the objects are the same: same contents, same references, and the same *identity*,
+   because a stream names each object it refers to. Two fields that share one object name the same unit and number; two equal copies have different names.
+   This is why a hash per unit is sound although types are compared by identity.
+4. So the walk would get the same answer to every question in the same order, ask the same questions, and produce the same result, including its packed list,
+   whose references to other files are names that still mean the same objects.
+
+Three places need more than "the reference is in a stream":
+
+- **A field read doesn't see the other fields.** Reading `name.key` goes through `types.read`, which looks at `fields[key]` and at the rest of the table
+  (whether it is open, its class, its index), never at other keys. The rest of the table is `=`. A missing field is an error.
+- **A reference to the returned table from inside the file** (a function that returns the module, a method's `self`) leads to `=*`, so whoever can reach the
+  table as a value depends on all its fields.
+- **`of.table`** is the exception, marked `WEAK` in `interface.lua`. Every variable below a field of the returned table points back to that table this way, so
+  that a message can say "field x of M". It leads to `=` only. This is sound because only `errors.lua` follows `of.table`, to word an error, and a file with an
+  error is never kept; its messages are always worded from the current objects. **Nothing that decides a type may follow `of.table` or `found_in`.**
+
+Whoever gives the walk a new way to learn about another file has to record it in `hand_out`, or make the file use `*`.
+
+### Identity
+
+The *identity* of a file is a hash of all its units and everything reachable from them. If the identities of all required files are unchanged, nothing the
+file could have used has changed, so its result is found by one lookup (`way` in `kept.lua`) without reading any units. Only when an identity changed are the
+units compared. A file whose result is reused this way keeps its identity, so files that require it are found by the one lookup again.
 
 ## Implementation and tests
 

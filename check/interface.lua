@@ -6,17 +6,32 @@
 --   library: the types of the global names, as in checker.lua
 --   pack(path, type, names) -> packed. type: of what the file returns. names: { name, type, is_listed }[]: the types that
 --     other files can name. Takes back what the file has added to the types of others, see state.extended in types.lua
---   unpack(packed, path) -> type, names. Afterwards the types of the file are known by their numbers in `packed`. All of
+--   unpack(packed, path) -> type, names. Afterwards the types of the file are known by their names in `packed`. All of
 --     packed.files have to be unpacked before
---   packed = { list, places, files }
---     list: strings, numbers and booleans. Two versions of a file with the same list, and the same for all of `files`, are
---       the same for the files that require them: an error depends on nothing else
+--   packed = { list, places, files, unit_keys, firsts, root, units? }
+--     list: strings, numbers and booleans
 --     places: the first and the last byte of each node, in the order of the nodes in the list. They only appear in messages
 --     files: the paths of those whose types are in it
+--     unit_keys, firsts: the units that own objects, and for each the number before that of its first object: those of a
+--       unit follow each other
+--     root: the number of the table that the file returns, if its fields are units of their own, or false
+--     units: { key, stream, edges }[], only after `pack`. kept.lua makes of them what a file that requires this one
+--       depends on; docs/types.md, "Checking only what changed", says why that is enough
 --
 -- Each object that is shared, or that something is known of by its identity, has a number: 1, 2, ... in the order in which
 -- they are found; those of other files have a negative one. A field that isn't listed in FIELDS is one that nothing needs
 -- after the file is checked.
+--
+-- Units. The objects of a list are divided among units, so that a file can depend on a part of another one:
+--   ":" .. name: a type that other files can name. "." .. key: a field of the table that the file returns, if that is a
+--   table of its own whose keys are all strings. "=": what it returns, without those fields. "+": what it adds to the types
+--   of others. "=*": the keys of all those fields. "*": the names of all types.
+-- A unit owns its root, and what is reached from there and has no owner yet, with the units taken in a fixed order. An
+-- object is named by its unit and its number in it, in this list and in those of other files, so its name stays when
+-- other units change. The stream of a unit is all that the list says of the objects it owns, in the order of their
+-- numbers, with each object named that way. edges: the units that the stream names, as { file or "" for this one, key },
+-- flat. If a set of units that has all its edges has the same streams in two states of the repository, it has the same
+-- objects in both, with the same contents: the names say which object is which, also where two units lead to one.
 local in_order = require("in_order")
 
 local EMPTY = {}
@@ -28,6 +43,7 @@ local FIELDS = {
 	site = { { "kind", "value" }, { "file", "file" }, { "node", "node" }, { "whole", "node" }, { "target_node", "node" },
 		{ "pattern", "node" }, { "since", "node" }, { "is_method", "value" }, { "is_missing", "value" },
 		{ "by_library", "value" }, { "path", "path" }, { "wanted", "whole" }, { "instances", "type" }, { "entry", "entry" } },
+	-- `table` is WEAK.
 	of = { { "table", "type" }, { "key", "value" }, { "node", "node" }, { "name", "value" }, { "within", "of" } },
 	entry = { { "tag", "value" }, { "is_method", "value" }, { "is_fixed", "value" }, { "get", "type" }, { "set", "type" },
 		{ "call", "type" }, { "value", "type" }, { "stated", "type" }, { "own", "type" }, { "set_at", "site" },
@@ -59,15 +75,24 @@ local FIELDS = {
 	constructor = { { "name", "value" }, { "file", "file" }, { "is_table", "value" }, { "is_record", "value" },
 		{ "is_wrong", "value" }, { "params", "types" }, { "body", "type" }, { "parents", "types" } },
 }
+-- WEAK[kind][key]: a field that only errors.lua follows, to word a message. Where it leads to the table that a file
+-- returns, the unit that has it depends on "=" of that file and not on all its fields; every variable below a field of
+-- that table leads back to it this way. Nothing else may follow such a field: a file with an error is never kept, so
+-- its messages are always worded from what the files are now, but a file without one is kept by what its units say.
+local WEAK = { of = { table = true } }
 -- What a variable that isn't of a finished file is only asked for while its own file is checked.
 local ONLY_CLOSED = { file = true, of = true, found_in = true, origin = true, is_settled = true }
 
 return function(state, types, library)
-	-- numbers[path], paths[number]; objects[number] = { [id] = object }; home[object] = number * MANY + id
+	-- numbers[path], paths[number]; home[object] = number * MANY + id
+	-- objects[number] = { [id] = object }
+	-- addresses[number] = { unit_keys, firsts, root, before = { [unit key] = the id before its first } }. The library is
+	--   one unit, ""
 	local MANY = 2 ^ 26
-	local numbers, paths, objects, home = {}, {}, {}, {}
+	local numbers, paths, objects, home, addresses = {}, {}, {}, {}, {}
 	-- made_again: { [id] = true }: those that anybody makes who needs them, such as `Optional(T)`. They belong to no file.
-	local function add_file(path, list, made_again)
+	-- packed?: of the file, or nil for the library
+	local function add_file(path, list, made_again, packed)
 		local number = #paths + 1
 		numbers[path], paths[number], objects[number] = number, path, list
 		for id = 1, #list do
@@ -75,6 +100,30 @@ return function(state, types, library)
 				home[list[id]] = home[list[id]] or number * MANY + id
 			end
 		end
+		local before = { [""] = 0 }
+		for index, key in ipairs(packed and packed.unit_keys or {}) do
+			before[key] = packed.firsts[index]
+		end
+		if packed and packed.root then
+			before["=*"] = packed.root - 1
+		end
+		addresses[number] = { unit_keys = packed and packed.unit_keys or { "" }, firsts = packed and packed.firsts or { 0 },
+			root = packed and packed.root, before = before }
+	end
+	-- The unit of an object of a file, and its number in it.
+	local function address_of(address, id)
+		local firsts = address.firsts
+		-- The last unit that begins before it: one that owns nothing begins where the next one does.
+		local low, high = 1, #firsts
+		while low < high do
+			local middle = math.ceil((low + high) / 2)
+			if firsts[middle] < id then
+				low = middle
+			else
+				high = middle - 1
+			end
+		end
+		return address.unit_keys[low], id - firsts[low]
 	end
 
 	-- Whether nobody will ever copy it for a scheme either, which would be a table that isn't finished.
@@ -95,7 +144,186 @@ return function(state, types, library)
 			add_library(entry.get)
 		end
 	end
-	add_file("", once, EMPTY)
+	add_file("", once, EMPTY, nil)
+
+	-- The units of a list that `pack` has made, from what it knows of it: -> { unit_keys, firsts, root, units }, and
+	-- the number that each object gets, so that those of a unit follow each other.
+	local function divide(found)
+		local list, marks, special, others, files = found.list, found.marks, found.special, found.others, found.files
+		local root_id = list[1]
+		local fields_at = found.fields_at
+		local is_split = root_id > 0 and fields_at ~= nil
+		for at = fields_at and fields_at[1] + 1 or 1, fields_at and fields_at[2] or 0, 2 do
+			is_split = is_split and type(list[at]) == "string"
+		end
+
+		-- units[index] = { key, stream, edges, has = { [edge] = true }, queue, count }
+		local units, by_key, owner, number = {}, {}, {}, {}
+		local function add_unit(key)
+			local unit = { key = key, stream = {}, edges = {}, has = {}, queue = {}, count = 0, index = #units + 1 }
+			units[#units + 1], by_key[key] = unit, unit
+			return unit
+		end
+		local function own(unit, id)
+			unit.count = unit.count + 1
+			owner[id], number[id], unit.queue[unit.count] = unit, unit.count, id
+		end
+		local function add_edge(unit, file, key)
+			local name = #file .. " " .. file .. key
+			if not unit.has[name] and not (file == "" and key == unit.key) then
+				unit.has[name] = true
+				unit.edges[#unit.edges + 1], unit.edges[#unit.edges + 2] = file, key
+			end
+		end
+		-- How a stream names an object: 0 none; 1 one of its unit; 2 one of another unit of this file; 3 one of another
+		-- file; 4 one of the library. What follows each is of a fixed length, so two streams are only equal if their names are.
+		local function name(unit, out, id, mark)
+			if id == 0 then
+				out[#out + 1] = 0
+			elseif id < 0 then
+				local file, key, index = files[others[-3 * id - 2]], others[-3 * id - 1], others[-3 * id]
+				if file == "" then
+					out[#out + 1], out[#out + 2] = 4, index
+				else
+					out[#out + 1], out[#out + 2], out[#out + 3], out[#out + 4] = 3, file, key, index
+					add_edge(unit, file, key)
+				end
+			elseif is_split and id == root_id then
+				local key = mark == 2 and "=" or "=*"
+				out[#out + 1], out[#out + 2], out[#out + 3] = 2, key, 1
+				add_edge(unit, "", key)
+			else
+				if not owner[id] then
+					own(unit, id)
+				end
+				if owner[id] == unit then
+					out[#out + 1], out[#out + 2] = 1, number[id]
+				else
+					out[#out + 1], out[#out + 2], out[#out + 3] = 2, owner[id].key, number[id]
+					add_edge(unit, "", owner[id].key)
+				end
+			end
+		end
+		-- Values of the list from..to, each as itself or as the name of the object that it stands for.
+		local function copy(unit, values, value_marks, from, to, skip)
+			local out = unit.stream
+			for at = from, to do
+				if skip and at >= skip[1] and at <= skip[2] then
+				elseif value_marks[at] then
+					name(unit, out, values[at], value_marks[at])
+				else
+					out[#out + 1] = values[at]
+				end
+			end
+		end
+
+		-- Roots first, so that a unit owns its own whatever leads there before. The table goes to "=" also where a type is it.
+		local returned = add_unit("=")
+		if root_id > 0 then
+			own(returned, root_id)
+		end
+		local roots = { [returned] = 1 }
+		local at, seen = found.names_at + 1, {}
+		for _ = 1, list[found.names_at] do
+			local key = ":" .. list[at]
+			-- The first of a name is the one that is found by it.
+			if not seen[key] then
+				seen[key] = true
+				roots[add_unit(key)] = at + 1
+			end
+			at = at + 3
+		end
+		for at = is_split and fields_at[1] + 1 or 1, is_split and fields_at[2] or 0, 2 do
+			roots[add_unit("." .. list[at])] = at + 1
+		end
+		for index = 2, #units do
+			local id = list[roots[units[index]]]
+			if id > 0 and not owner[id] then
+				own(units[index], id)
+			end
+		end
+		local adds, all = add_unit("+"), add_unit("*")
+
+		for _, unit in ipairs(units) do
+			local out = unit.stream
+			if unit == adds then
+				copy(unit, list, marks, found.extended_at, found.extended_to)
+			elseif unit == all then
+				-- All names, also a second one of the same name, which nothing finds by it.
+				out[1] = is_split
+				copy(unit, list, marks, found.names_at, found.extended_at - 1)
+			elseif unit == returned and is_split then
+				out[1], out[2] = 1, 1
+			else
+				name(unit, out, list[roots[unit]], 1)
+				if unit ~= returned and unit.key:sub(1, 1) == ":" then
+					-- is_listed
+					out[#out + 1] = list[roots[unit] + 1]
+				end
+			end
+			local done, schemes, schemes_done = 0, {}, 0
+			repeat
+				while done < unit.count do
+					done = done + 1
+					local id = unit.queue[done]
+					local in_special = found.special_at[id]
+					if in_special then
+						out[#out + 1] = special[in_special[1]]
+						copy(unit, special, found.special_marks, in_special[1] + 2, in_special[2])
+					end
+					if found.starts[id] then
+						copy(unit, list, marks, found.starts[id] + 1, found.stops[id], is_split and id == root_id and fields_at)
+					end
+					schemes[#schemes + 1] = found.generic[id] and id or nil
+				end
+				-- A scheme says what is generic in it once all that it leads to has a name, so that the names don't follow
+				-- from the numbers in the list.
+				while schemes_done < #schemes do
+					schemes_done = schemes_done + 1
+					local parts = {}
+					for index, part in ipairs(found.generic[schemes[schemes_done]]) do
+						local one = {}
+						name(unit, one, part, 1)
+						for position, value in ipairs(one) do
+							one[position] = #tostring(value) .. " " .. tostring(value)
+						end
+						parts[index] = table.concat(one)
+					end
+					table.sort(parts)
+					out[#out + 1], out[#out + 2] = "generic", number[schemes[schemes_done]]
+					out[#out + 1] = #parts
+					for _, part in ipairs(parts) do
+						out[#out + 1] = part
+					end
+				end
+			until done == unit.count and schemes_done == #schemes
+		end
+
+		local unit_keys, firsts, renamed, first = {}, {}, {}, 0
+		for index, unit in ipairs(units) do
+			unit_keys[index], firsts[index], unit.first = unit.key, first, first
+			first = first + unit.count
+		end
+		for id = 1, found.count do
+			if not owner[id] then
+				error("an object of the list is in no unit: " .. id)
+			end
+			renamed[id] = owner[id].first + number[id]
+		end
+		if is_split then
+			local all_fields = add_unit("=*")
+			for at = fields_at[1] + 1, fields_at[2], 2 do
+				all_fields.stream[#all_fields.stream + 1] = list[at]
+				add_edge(all_fields, "", "." .. list[at])
+			end
+			add_edge(all_fields, "", "=")
+		end
+		for index, unit in ipairs(units) do
+			add_edge(all, "", unit.key)
+			units[index] = { key = unit.key, stream = unit.stream, edges = unit.edges }
+		end
+		return { unit_keys = unit_keys, firsts = firsts, root = is_split and renamed[root_id], units = units }, renamed
+	end
 
 	local function pack(path, root, names)
 		local list, places, files = {}, {}, {}
@@ -104,18 +332,27 @@ return function(state, types, library)
 			size = size + 1
 			list[size] = value
 		end
-		-- ids[object]: negative for one of another file, which others = { index in files, id }[] has. kinds[id]: as in FIELDS
-		local ids, count, own, kinds, others, other_count, file_ids = {}, 0, {}, {}, {}, 0, {}
+		-- marks[position in list]: 1 where the number there stands for an object, 2 where a WEAK field has it
+		local marks = {}
+		-- ids[object]: negative for one of another file, which others = { index in files, unit key, number in the unit }[]
+		-- has. weak_ids: the same for the table that another file returns, where a WEAK field leads to it. kinds[id]: as in FIELDS
+		local ids, weak_ids, count, own, kinds, others, other_count, file_ids = {}, {}, 0, {}, {}, {}, 0, {}
 		-- Those that have to exist before the rest is read, each after those that it is made of: see `read_special`.
-		local special = {}
+		-- special_at[id] = { first, last } in it. special_marks: as `marks`
+		local special, special_at, special_marks = {}, {}, {}
 		-- Sites that say the same are one.
 		local plain_sites = {}
 
 		local ref
-		local function add_special(...)
-			for index = 1, select("#", ...) do
-				special[#special + 1] = select(index, ...)
+		-- refs: how many of the last values stand for objects
+		local function add_special(refs, what, id, ...)
+			local from, more = #special + 1, select("#", ...)
+			special[from], special[from + 1] = what, id
+			for index = 1, more do
+				special[from + 1 + index] = select(index, ...)
+				special_marks[from + 1 + index] = index > more - refs and 1 or nil
 			end
+			special_at[id] = { from, from + 1 + more }
 		end
 		local function is_plain(site)
 			for key in pairs(site) do
@@ -125,22 +362,42 @@ return function(state, types, library)
 			end
 			return site.node ~= nil
 		end
-		function ref(object, kind)
+		function ref(object, kind, is_weak)
 			if not object then
 				return 0
-			elseif ids[object] then
-				return ids[object]
+			end
+			local known = ids[object]
+			if known and (known > 0 or not is_weak) then
+				return known
 			end
 			local at = home[object]
 			if at then
-				local file = math.floor(at / MANY)
+				local file, id = math.floor(at / MANY), at % MANY
+				local address = addresses[file]
+				local is_root = address.root == id
+				is_weak = is_weak and is_root
+				if not is_weak and known then
+					return known
+				elseif is_weak and weak_ids[object] then
+					return weak_ids[object]
+				end
 				if not file_ids[file] then
 					files[#files + 1] = paths[file]
 					file_ids[file] = #files
 				end
 				other_count = other_count + 1
-				others[2 * other_count - 1], others[2 * other_count] = file_ids[file], at % MANY
-				ids[object] = -other_count
+				local unit, index
+				if is_root then
+					unit, index = is_weak and "=" or "=*", 1
+				else
+					unit, index = address_of(address, id)
+				end
+				others[3 * other_count - 2], others[3 * other_count - 1], others[3 * other_count] = file_ids[file], unit, index
+				if is_weak then
+					weak_ids[object] = -other_count
+				else
+					ids[object] = -other_count
+				end
 				return -other_count
 			end
 			local same
@@ -163,22 +420,30 @@ return function(state, types, library)
 			end
 			kind = object.kind
 			if kind == "literal" then
-				add_special("literal", id, object.value)
+				add_special(0, "literal", id, object.value)
 				return id
 			elseif kind == "table" and object.args then
 				local constructor, args = ref(object.constructor, "type"), {}
 				for index, one in ipairs(object.args) do
 					args[index] = ref(one, "type")
 				end
-				add_special("applied", id, constructor, #args, unpack(args))
+				-- The constructor is named behind its arguments, so that the count is the only number among them that isn't one.
+				args[#args + 1] = constructor
+				add_special(#args, "applied", id, #args - 1, unpack(args))
 				return id
 			elseif kind == "constructor" then
-				add_special("constructor", id, object.name, object.file or false, object.is_table or false)
+				add_special(0, "constructor", id, object.name, object.file or false, object.is_table or false)
 			elseif kind == "union" and object.base and object.base.optional == object then
-				add_special("optional", id, ref(object.base, "type"))
+				add_special(1, "optional", id, ref(object.base, "type"))
 			end
 			kinds[id] = kind
 			return id
+		end
+
+		local function put_ref(object, kind, is_weak)
+			local id = ref(object, kind, is_weak)
+			size = size + 1
+			list[size], marks[size] = id, is_weak and 2 or 1
 		end
 
 		local write = {}
@@ -201,7 +466,7 @@ return function(state, types, library)
 		end
 		for _, kind in ipairs({ "type", "node", "site", "of", "entry" }) do
 			write[kind] = function(value)
-				put(ref(value, kind))
+				put_ref(value, kind)
 			end
 		end
 		write.value = put
@@ -214,7 +479,7 @@ return function(state, types, library)
 		end
 		function write.pack(value)
 			write_list(value, write.type)
-			put(ref(value.rest, "type"))
+			put_ref(value.rest, "type")
 			put(value.sure or false)
 			put((value.is_stated and 1 or 0) + (value.is_partial and 2 or 0) + (value.is_exact and 4 or 0)
 				+ (value.is_never and 8 or 0))
@@ -223,8 +488,8 @@ return function(state, types, library)
 			local from = object[key == "lower" and "lower_from" or "upper_from"]
 			put(#value)
 			for index = 1, #value do
-				put(ref(value[index], "type"))
-				put(ref(from[index], "site"))
+				put_ref(value[index], "type")
+				put_ref(from[index], "site")
 			end
 		end
 		function write.packs(value)
@@ -247,7 +512,7 @@ return function(state, types, library)
 		end
 		-- Those of a library function, which are always the same list.
 		function write.forms(value)
-			put(ref(value, "forms"))
+			put_ref(value, "forms")
 		end
 		function write.sites(value)
 			write_map(value, write.site)
@@ -263,14 +528,18 @@ return function(state, types, library)
 			write.entry(value.value)
 		end
 		function write.completed(value, object)
-			put(is_final(object) and true or ref(value, "site"))
+			if is_final(object) then
+				put(true)
+			else
+				put_ref(value, "site")
+			end
 		end
 		function write.literals(value, object)
 			if is_final(object) then
 				return put(0)
 			end
 			write_list(value, function(one)
-				put(ref(one, "made"))
+				put_ref(one, "made")
 			end)
 		end
 		-- Functions that are defined in a table, and that are missing in it all the same.
@@ -311,32 +580,42 @@ return function(state, types, library)
 		end
 		-- The type of a list or a map, if a message can be about one of its items.
 		function write.whole(value)
-			put(value.kind == "table" and value.index and ref(value, "type") or 0)
+			if value.kind == "table" and value.index then
+				put_ref(value, "type")
+			else
+				put(0)
+			end
 		end
 
 		local polys = {}
 		-- What others see of this file. The rest follows from it.
-		put(ref(root, "type"))
+		put_ref(root, "type")
+		local names_at = size + 1
 		write_list(names, function(one)
 			put(one.name)
-			put(ref(one.type, "type"))
+			put_ref(one.type, "type")
 			put(one.is_listed)
 		end)
+		local extended_at = size + 1
 		write_list(state.extended, function(one)
-			put(ref(one.type or one.param, "type"))
+			put_ref(one.type or one.param, "type")
 			if one.type then
-				put(ref(one.parent, "type"))
+				put_ref(one.parent, "type")
 			else
 				put(0)
 				write.goes({ { to = one.goes.to, use = one.goes.use, grows = one.goes.grows } })
 			end
 		end)
+		-- starts[id], stops[id]: where an object is in the list. fields_at = { first, last }: where the fields of `root` are
+		local starts, stops, fields_at, generic = {}, {}, nil, {}
+		local extended_to = size
 		local id = 0
 		while id < count do
 			id = id + 1
 			local kind, object = kinds[id], own[id]
 			-- A special one can be complete already.
 			if kind then
+				starts[id] = size + 1
 				put(id)
 				put(kind)
 				local at, mask = size + 1, 0
@@ -346,13 +625,24 @@ return function(state, types, library)
 					local key = field[1]
 					local value = object[key]
 					if value and not (is_open and ONLY_CLOSED[key]) and not (key == "own" and value == (object.value or object.get))
-						and not (key == "file" and value == path) then
+						and not (key == "file" and value == path)
+						-- The value of an Item is a node, which a list can't hold and nothing asks for.
+						and not (kind == "node" and key == "value" and type(value) == "table") then
 						mask = mask + 2 ^ (index - 1)
-						write[field[2]](value, object, key)
+						local before = size
+						if WEAK[kind] and WEAK[kind][key] then
+							put_ref(value, field[2], true)
+						else
+							write[field[2]](value, object, key)
+						end
+						if object == root and kind == "table" and key == "fields" then
+							fields_at = { before + 1, size }
+						end
 					end
 				end
 				-- Most have the file that they are in.
 				list[at] = object.file == path and -mask - 1 or mask
+				stops[id] = size
 				if kind == "poly" then
 					polys[#polys + 1] = object
 				elseif kind == "node" then
@@ -362,26 +652,50 @@ return function(state, types, library)
 		end
 		put(0)
 		-- What is generic in a scheme only counts where something leads to it.
-		write_list(polys, function(poly)
-			put(ids[poly])
+		for _, poly in ipairs(polys) do
 			local found = {}
 			for part in pairs(poly.generic) do
 				found[#found + 1] = ids[part]
 			end
+			-- In an order that is the same in each run: `divide` gives a number to what nothing has led to before.
 			table.sort(found)
-			write_list(found, put)
-		end)
+			generic[ids[poly]] = found
+		end
 
 		for _, one in ipairs(state.extended) do
 			types.take_back(one, path)
 		end
+		local packed, renamed = divide({ list = list, marks = marks, special = special, special_at = special_at,
+			special_marks = special_marks, others = others, files = files, count = count, starts = starts, stops = stops,
+			fields_at = fields_at, generic = generic, names_at = names_at, extended_at = extended_at, extended_to = extended_to })
+		-- Each object gets the number that its unit gives it.
+		for _, part in ipairs({ { list, marks, starts, 0 }, { special, special_marks, special_at, 1 } }) do
+			local values, value_marks = part[1], part[2]
+			for at in pairs(value_marks) do
+				values[at] = values[at] > 0 and renamed[values[at]] or values[at]
+			end
+			for id, at in pairs(part[3]) do
+				at = type(at) == "table" and at[1] or at
+				values[at + part[4]] = renamed[id]
+			end
+		end
+		write_list(polys, function(poly)
+			put(renamed[ids[poly]])
+			local found = generic[ids[poly]]
+			for index, part in ipairs(found) do
+				found[index] = part > 0 and renamed[part] or part
+			end
+			table.sort(found)
+			write_list(found, put)
+		end)
 		local whole = { count, #special, other_count }
 		for _, part in ipairs({ others, special, list }) do
 			for index = 1, #part do
 				whole[#whole + 1] = part[index]
 			end
 		end
-		return { list = whole, places = places, files = files }
+		packed.list, packed.places, packed.files = whole, places, files
+		return packed
 	end
 
 	local function unpack_file(packed, path)
@@ -393,8 +707,11 @@ return function(state, types, library)
 		local count, special_count, other_count = get(), get(), get()
 		local others, own = {}, {}
 		for index = 1, other_count do
-			local file, id = get(), get()
-			others[index] = objects[numbers[packed.files[file]]][id]
+			local file, unit, id = get(), get(), get()
+			local number = numbers[packed.files[file]]
+			local before = addresses[number].before[unit]
+			others[index] = before and objects[number][before + id]
+				or error(("the kept types of %s name what %s doesn't have: %s %d"):format(path, packed.files[file], unit, id))
 		end
 		local function object()
 			local id = get()
@@ -413,11 +730,11 @@ return function(state, types, library)
 			if what == "literal" then
 				own[id] = types.literal(get())
 			elseif what == "applied" then
-				local constructor, args = object(), {}
+				local args = {}
 				for index = 1, get() do
 					args[index] = object()
 				end
-				own[id] = types.applied(constructor, args)
+				own[id] = types.applied(object(), args)
 			elseif what == "constructor" then
 				own[id] = own[id] or {}
 				types.begin_constructor(own[id], get(), get(), get())
@@ -573,7 +890,7 @@ return function(state, types, library)
 				poly.generic[object()] = true
 			end
 		end
-		add_file(path, own, made_again)
+		add_file(path, own, made_again, packed)
 		for _, one in ipairs(extended) do
 			types.add_again(one, path)
 		end
