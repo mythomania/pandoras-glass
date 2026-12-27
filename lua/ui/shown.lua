@@ -28,6 +28,7 @@ local selects = require("ui.select")
 local surfaces = require("ui.plane")
 local texts = require("unicode.texts")
 local things = require("ui.things")
+local toolbars = require("ui.toolbar")
 local tree = require("ui.tree")
 local typing = require("ui.typing")
 
@@ -77,6 +78,8 @@ local FIELD_LEAST, FIELD, LINES, OPTIONS, TABLE = 3, 12, 10, 15, 20
 local GAP = 0.5
 -- A box that can be ticked.
 local BOX = 1.125
+-- How high a slider is.
+local RANGE = 1.5
 
 local NONE = {}
 --: is(NONE, looks.Rule)
@@ -471,7 +474,7 @@ function M.new(o)
 		--: is(out, List(menus.Item))
 		for i, one in ipairs(items) do
 			local more = one.items
-			out[i] = { key = one.key, name = one.text, run = one.press, checked = one.checked, disabled = one.off, line = one.line,
+			out[i] = { states = one.states, key = one.key, name = one.text, run = one.press, checked = one.checked, disabled = one.off, line = one.line,
 				items = more and function() return items_of(more()) end or nil }
 		end
 		return out
@@ -501,7 +504,8 @@ function M.new(o)
 
 	-- One item of a menu or of what can be chosen. mark: "" for only its room.
 	-- letters: the family of fonts that the text is written in; nil: that of everything else. one_line: cut off if it doesn't fit, for rows that are all as high as each other
-	local function item_of(dress, inside, path, key, text, mark, is, off, chosen, above, letters, one_line)
+	local function item_of(dress, inside, path, key, text, mark, is, off, chosen, above, letters, one_line, states)
+		--: is(states, Optional(List(String)))
 		--: is(one_line, Boolean)
 		--: is(letters, Optional(String))
 		--: is(dress, Dress)
@@ -514,7 +518,7 @@ function M.new(o)
 		--: is(off, Boolean)
 		--: is(chosen, Boolean)
 		--: is(above, Optional(elements.Element))
-		local worn, near = wear(dress, "item", nil), near_of("item", nil, inside, path .. "/" .. tree.step(key), off, nil)
+		local worn, near = wear(dress, "item", nil), near_of("item", nil, inside, path .. "/" .. tree.step(key), off, states)
 		near.chosen, near.open = chosen, above ~= nil
 		local mask, may = met(worn, near)
 		local ink = inked(inside.ink, rule_of(worn, mask))
@@ -527,7 +531,7 @@ function M.new(o)
 		children[#children + 1] = above
 		return box(worn, mask, may, ink, { key = key, is = is, names = NO_NAMES, middle = true, children = children })
 	end
-	--: is_function(item_of, { Dress, Around, String, String, String, Optional(String), controls.Is, Boolean, Boolean, Optional(elements.Element), Optional(String), Boolean }, { elements.Element })
+	--: is_function(item_of, { Dress, Around, String, String, String, Optional(String), controls.Is, Boolean, Boolean, Optional(elements.Element), Optional(String), Boolean, Optional(List(String)) }, { elements.Element })
 
 	-- A menu that is open, above everything else. path: of what it belongs to.
 	local function menu_of(dress, around, menu, path)
@@ -554,7 +558,7 @@ function M.new(o)
 			local below = sub and sub:opened() and menu_of(dress, inside, sub, inside.path .. "/" .. tree.step(one.key)) or nil
 			local mark = sub and "beside" or one.checked and (one.checked == "true" and "tick" or "") or nil
 			children[#children + 1], names[#names + 1] = item_of(dress, inside, inside.path, one.key, one.name, mark, menu:item(one),
-				one.disabled or false, one.checked == "true", below, nil, false), "item"
+				one.disabled or false, one.checked == "true", below, nil, false, one.states), "item"
 		end
 		local _, x, y = menu:opened()
 		local function away()
@@ -607,7 +611,7 @@ function M.new(o)
 		-- For lines that aren't wrapped.
 		local across = several and el.shows and not el.shows.wraps and bar_of(path .. "/across") or nil
 		local text = { kind = "text", key = "field", text = several and "" or field.on:text(), style = style, color = ink.color.value, halo = ink.halo, editor = ed,
-			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = selection, selection_line = selection_line, caret = ink.color.value, across = across, shows = several and el.shows or nil, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
+			stamp = field:shown(), colored = field:colored(), colors = field.coloring and (el.colors or code_colors.on(ink.color.value)) or nil, selection = selection, selection_line = selection_line, caret = field:can_change() and ink.color.value or nil, across = across, shows = several and el.shows or nil, numbers = several and el.numbers and dresses.thin(ink.color.value, 0.6) or nil,
 			is = typing.edit({ name = el.label, field = field, done = el.done }) }
 		--: is(text, elements.Element)
 		local own = { style.size * FIELD_LEAST, style.size * FIELD }
@@ -661,6 +665,41 @@ function M.new(o)
 		return box(worn, mask, may, inside.ink, { key = d.key, is = d.is, names = names, middle = true, children = children })
 	end
 	--: is_function(check_of, { Dress, Around, Checking }, { elements.Element })
+
+	local range_sizes = {} --: is(range_sizes, Map(Number, elements.Arrange))
+	local function range_of(dress, around, el)
+		--: is(dress, Dress); is(around, Around); is(el, things.Range)
+		local path = around.path .. "/" .. tree.step(el.key)
+		local worn = wear(dress, "range", el.look)
+		local mask, may = met(worn, near_of("range", el.look, around, path, el.off or false, el.states))
+		local ink = inked(around.ink, rule_of(worn, mask))
+		local size, set, value = ink.size * em, el.set, el.value
+		local arranged = range_sizes[size]
+		if not arranged then
+			local made = { widths = function() return FIELD_LEAST * size, FIELD * size end, place = function(children, room)
+				local h = RANGE * size
+				children.at(1):measure(room.w, h)
+				children.at(1):put(0, 0)
+				return room.w, h
+			end } --: is(made, elements.Arrange)
+			arranged, range_sizes[size] = made, made
+		end
+		local is = { role = "slider", name = el.label, value = el.text, disabled = el.off, focusable = true, cursor = "pointer", point = function(p)
+			if el.off or p.is ~= "press" and p.is ~= "move" and p.is ~= "release" or p.is == "press" and p.button ~= "left" then return false end
+			if p.is ~= "move" or p.button == "left" then set(toolbars.value_at(p), p.is ~= "release") end
+			return true
+		end, key = function(e)
+			local by = e.key == "left" and (rtl and 0.01 or -0.01) or e.key == "right" and (rtl and -0.01 or 0.01) or nil
+			local to = e.key == "home" and 0 or e.key == "end" and 1 or by and max(0, min(1, value + by))
+			if el.off or not to or e.ctrl or e.alt or e.shift then return false end
+			set(to, false)
+			return true
+		end } --: is(is, controls.Is)
+		local color = ink.color.value
+		return box(worn, mask, may, ink, { key = el.key, is = is, names = NO_NAMES, middle = true, own = { size * FIELD_LEAST, size * FIELD }, children = { { kind = "group", arrange = arranged, children = {
+			{ kind = "drawing", w = 0, h = 0, draw = toolbars.groove, args = { value, color, dresses.thin(color, 0.3), ink.halo and ink.halo.color or 0 } } } } } })
+	end
+	--: is_function(range_of, { Dress, Around, things.Range }, { elements.Element })
 
 	-- Text and mark: the text gets all the room but that for the mark, and what doesn't fit isn't seen.
 	local shut = {}
@@ -1325,6 +1364,8 @@ function M.new(o)
 				is = behaviors.checkbox({ name = el.label or el.text, checked = el.checked, set = el.set, disabled = el.off }) })
 		elseif el.kind == "one_of" then
 			return choose_of(dress, around, el)
+		elseif el.kind == "range" then
+			return range_of(dress, around, el)
 		elseif el.kind == "unfold" then
 			return unfold_of(dress, around, el)
 		elseif el.kind == "group" then

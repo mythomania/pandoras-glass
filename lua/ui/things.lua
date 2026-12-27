@@ -21,7 +21,7 @@ local M = {}
 -- to: an address starting with http:, https:, mailto:, /, # or ?. picture: shown before the text; `lay` in the rule can arrange them as "picture" and "text".
 --: Link = { kind = "link", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), picture = Optional(String), to = String }
 -- An item of a menu. checked: "true" or "false" for toggles. line: a separator above it. items: a submenu. opens, keys: as for buttons; keys only work in the menu of a page.
---: Item = { keys = Optional(List(String)), key = String, text = String, press = Optional(Function({}, {})), off = Optional(Boolean), checked = Optional(String), line = Optional(Boolean), items = Optional(Function({}, { List(Item) })), opens = Optional(String) }
+--: Item = { states = Optional(List(String)), keys = Optional(List(String)), key = String, text = String, press = Optional(Function({}, {})), off = Optional(Boolean), checked = Optional(String), line = Optional(Boolean), items = Optional(Function({}, { List(Item) })), opens = Optional(String) }
 -- label: its name, if it isn't the text. off: disabled. keys: shortcuts such as "ctrl+shift+z" that work regardless of focus, unless a text field uses them.
 -- menu: opens a menu instead of calling press. opens, closes: the key of the dialog that `press` opens or closes, so that a page can do it without the program. The dialog belongs to the
 -- first button that opens it, and returns the focus there.
@@ -34,6 +34,8 @@ local M = {}
 --: Check = { kind = "check", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), checked = String, set = Function({ Boolean }, {}), off = Optional(Boolean) }
 -- One item of source: a dropdown list, or with `spread` in its rule, radio buttons, which are styled as checks in the state "one".
 --: Choose = { kind = "one_of", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, source = controls.Source, value = Optional(String), set = Function({ String }, {}), off = Optional(Boolean) }
+-- A slider for a value from 0 to 1. text: the value in words, such as "1:02 of 3:40". set(value, is_dragged): is_dragged while the pointer moves it, and at the end false.
+--: Range = { kind = "range", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, value = Number, text = String, set = Function({ Number, Boolean }, {}), off = Optional(Boolean) }
 -- A collapsible section. The content only exists while it's open.
 --: Unfold = { kind = "unfold", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, open = Boolean, set = Function({ Boolean }, {}), inside = Thing }
 -- is_navigation: links to elsewhere, a landmark for screen readers. menu: a context menu. It makes the group focusable, so that it can be opened with the keyboard.
@@ -43,9 +45,10 @@ local M = {}
 --: Cell = { look = looks.Rule, states = Optional(List(String)), text = Optional(String), thing = Optional(Thing) }
 --: Column = { name = String }
 -- Any number of rows, by key. As the page's `main` it uses the available height of a window; elsewhere it's as high as its rows, up to the rule's most_h, or 20.
+-- like: cells with every look that one in a row can have. A page needs it where the rows aren't known when its style is made (in_page.sheets); nil: they have no look of their own.
 -- row(key, is_unseen): the cells. is_unseen: nobody can see it yet, so what costs something to get can be left out; it's asked for again later. can_drag: in a page, all of a row can be dragged, not only a link or picture in it. shows: identifies the current content if that can change; each has its own scroll position.
 -- list: selection and keyboard handling; without it nothing can be selected. keys: shortcuts beyond those of every list. menu(): actions for the selection.
---: Table = { kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source, shows = Optional(String), row = Function({ String, Boolean }, { List(Cell) }), can_drag = Optional(Boolean), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
+--: Table = { like = Optional(List(Cell)), kind = "table", key = String, look = Optional(looks.Rule), states = Optional(List(String)), row_look = Optional(looks.Rule), name = String, columns = List(Column), source = controls.Source, shows = Optional(String), row = Function({ String, Boolean }, { List(Cell) }), can_drag = Optional(Boolean), row_states = Optional(Function({ String }, { List(String) })), list = Optional(lists.ListBox), keys = Optional(List(String)), menu = Optional(Function({}, { List(Item) })) }
 -- A zoomable surface that scrolls both ways. w, h: its size in whole units, one of which is a logical pixel at 100 %. picture: stretched to fill it. plane: the zoom state, from ui.kept.
 -- Its look can't have padding.
 -- fills: pictures behind it that fill what is seen of it, however it's scrolled; another list whenever anything of them has changed, also what a name stands for.
@@ -58,7 +61,7 @@ local M = {}
 -- A document from elsewhere, such as HTML, with its own styles and scrolling. As the page's main it fills the page; elsewhere it's as high as its content, up to 20.
 -- document: a name that the program resolves for ui.shown (pages.part) and ui.page (a frame address, pages.framed).
 --: Document = { kind = "document", key = String, look = Optional(looks.Rule), states = Optional(List(String)), document = String, label = String }
---: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Unfold, Group, Table, Plane, Document)
+--: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Range, Unfold, Group, Table, Plane, Document)
 
 -- A modal dialog. close(): called for Escape.
 --: Dialog = { kind = "dialog", key = String, look = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(Thing) }

@@ -41,7 +41,8 @@ local LEAVE_MS = 200
 local LOOK_MS, STILL_MS, START_STILL_MS = 1000, 30000, 300000
 local LEAST_MS = 10
 
---: Limits = { memory = Number, file = Number }
+-- compiles: whether LuaJIT may compile in it, which needs memory that can be executed. Only for a module in Lua without a C library: docs/media.md, "What it may still do"
+--: Limits = { memory = Number, file = Number, compiles = Optional(Boolean) }
 --: Other = { hear = Function({ Optional(Function({}, {})) }, {}), read = Function({ Number }, { Optional(String) }), write = Function({ String }, {}), settle = Function({ String }, { Boolean }), progress = Function({}, { Optional(Number), Number }), look = Function({ Number, memories.Bytes }, { Boolean }), leave = Function({ Optional(Number), Function({ String }, {}) }, {}), close = Function({}, {}) }
 --: StartOther = Function({ Work }, { Optional(Other), Optional(String) })
 --: Options = { start = StartOther, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }

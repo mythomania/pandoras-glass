@@ -102,7 +102,8 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 -- The window's current surface, for objects that were created with an earlier one.
 --: Here = { surface = Surface }
 -- What the pointer is on; popup: nil for the window.
---: Target = { surface = Surface, popup = Optional(Popup) }
+-- is_outside: the pointer has not been within the surface since it entered.
+--: Target = { surface = Surface, popup = Optional(Popup), is_outside = Boolean }
 
 -- The delay between events that can mean that the window was moved and requesting its position (ms), and the maximum time that tell_place() waits for the answer.
 local PLACE_MS, TELL_MS = 400, 250
@@ -1140,6 +1141,9 @@ function Window:pointer_moved(m, o, time)
 	self.pointer_x, self.pointer_y = read_fixed(m, o), read_fixed(m, o + 4)
 	local on, asked_at = self:pointed(), self.move_asked_at
 	if not on then return end
+	local at_x, at_y, surface = self.pointer_x, self.pointer_y, on.surface
+	if on.is_outside and (at_x < 0 or at_y < 0 or at_x >= surface.logical_w or at_y >= surface.logical_h) then return end
+	on.is_outside = false
 	if asked_at and time and self.system.now_ms() - asked_at >= REFUSED_MS then
 		self.move_asked_at = nil
 		push(self.queue, { type = "move_answered", is_moving = false, popup = nil })
@@ -1164,7 +1168,9 @@ function Window:pointer_event(seat, opcode, m)
 		-- A surface that was just closed isn't found.
 		self.on = nil
 		if surface then
-			local on = { surface = surface, popup = popup }
+			-- Hyprland 0.57 lets the pointer enter each new window, wherever it is.
+			local x, y = read_fixed(m, 8), read_fixed(m, 12)
+			local on = { surface = surface, popup = popup, is_outside = x < 0 or y < 0 or x >= surface.logical_w or y >= surface.logical_h }
 			--: is(on, Target)
 			self.on = on
 		end

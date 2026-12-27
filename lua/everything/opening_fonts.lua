@@ -1,6 +1,7 @@
 -- Opens font files for everything.ways.font in a window.
 --
 --   opening_fonts({ reader, path_of, names, memory }) -> an Opener. reader: font.reading's. names(): unicode.names'
+local faces = require("font.face")
 local characters = require("font.view")
 
 local font_way = require("everything.ways.font")
@@ -21,7 +22,7 @@ return function(o)
 		o.reader.open(path, function(font, why)
 			if not font then return told(nil, why) end
 			local nothing = { family = "", style = "", version = "", manufacturer = "", designer = "", description = "", license = "", license_url = "", copyright = "", glyphs = 0, characters = 0, units = 1000, ascender = 0, descender = 0,
-				ranges = {}, axes = {}, styles = {}, features = {}, sample = "", letters = "", is_incomplete = false } --: is(nothing, readings.Face)
+				ranges = {}, axes = {}, styles = {}, features = {}, sample = "", letters = "", is_incomplete = false } --: is(nothing, faces.Face)
 			local function seen() return around.seen("font", around.thing) end
 			local view = characters.new({ font = font, face = nothing, names = o.names(), timers = around.timers, person = around.person, colors = function()
 				local now = seen()

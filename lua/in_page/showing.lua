@@ -139,6 +139,14 @@ function M.new(browser, native, o)
 		return nil
 	end
 	--: is_function(thing_at, { Optional(browsers.EventTarget) }, { Optional(things.Thing) })
+	local function range_of(target)
+		--: is(target, Optional(Element))
+		local thing = thing_at(target)
+		if thing and thing.kind == "range" then return thing end
+		return nil
+	end
+	--: is_function(range_of, { Optional(Element) }, { Optional(things.Range) })
+
 	local function field_of(target)
 		--: is(target, Optional(browsers.EventTarget))
 		local thing = thing_at(target)
@@ -386,20 +394,36 @@ function M.new(browser, native, o)
 	--: is_function(row_at, { Optional(browsers.EventTarget) }, { Optional(Row) })
 	-- pressed: the button that a press began on, and where it was. What the press took the focus from can move it, and what others do.
 	local is_closing, pressed = false, nil --: is(pressed, Optional(Pressed))
+	local began_on = nil --: is(began_on, Optional(Element))
+	-- What has presses of its own, also in a line of a list.
+	local function is_control(at)
+		--: is(at, matching.Origin)
+		local from = at.from
+		return from.is == "thing" and (from.thing.kind == "button" or from.thing.kind == "range")
+	end
+	--: is_function(is_control, { matching.Origin }, { Boolean })
 	root.listen.pointerdown(function(e)
 		if is_updating then return end
 		is_by_key = false
 		local node = browser.Element.of(e.target)
+		began_on = node
 		local button = node and node.closest("button")
 		pressed = button and { node = button, box = button.getBoundingClientRect() } or nil
 		is_closing = all_menus.pressed(e)
 		settle()
 	end, seen)
+	-- A browser would drag the line instead of moving the slider in it.
+	root.listen.dragstart(function(e)
+		if not (began_on and range_of(began_on)) then return end
+		e.preventDefault()
+		e.stopPropagation()
+	end, { capture = true, signal = signal })
 	root.listen.mousedown(function(e)
 		if is_updating then return end
 		local at, row = origin(e.target), row_at(e.target)
 		local from = at and at.from
 		if is_closing or all_menus.is_held() or from and from.is == "item" and from.item.off then e.preventDefault()
+		elseif at and is_control(at) then
 		elseif row and row.table.list and (e.shiftKey or e.detail >= 2) then
 			-- Shift and a second press would select text.
 			e.preventDefault()
@@ -424,7 +448,7 @@ function M.new(browser, native, o)
 		local at, row = origin(node), row_at(node)
 		if not at then return end
 		local from = at.from
-		if row then
+		if row and not is_control(at) then
 			-- With these keys, a link is the browser's.
 			local is_link, list = from.is == "thing" and from.thing.kind == "link", row.table.list
 			if is_link and (e.ctrlKey or e.metaKey or e.altKey) then return end
@@ -469,8 +493,17 @@ function M.new(browser, native, o)
 		local field = node and node.localName == "input" and field_of(node) or nil
 		if node and field and keys.is_typing(keys.of(e), false, field:can_change()) then port.uncover(node) end
 	end, {})
+	-- Sets what a slider stands for.
+	local function slide(node, is_dragged)
+		--: is(node, Optional(Element)); is(is_dragged, Boolean)
+		local range, input = range_of(node), browser.HTMLInputElement.of(node)
+		if range and input then range.set(input.valueAsNumber / 100, is_dragged) end
+		return range ~= nil
+	end
+	--: is_function(slide, { Optional(Element), Boolean }, { Boolean })
 	root.listen.input(function(e)
 		local node = browser.Element.of(e.target)
+		if slide(node, true) then return settle() end
 		local field = field_of(node)
 		if not node or not field or not is_text(node) then return end
 		port.uncover(node)
@@ -524,6 +557,7 @@ function M.new(browser, native, o)
 	-- What the browser shows already is taken back; the description says whether it is so.
 	root.listen.change(function(e)
 		if is_updating then return end
+		if slide(browser.Element.of(e.target), false) then return settle() end
 		local at, input = origin(e.target), browser.HTMLInputElement.of(e.target)
 		local from = at and at.from
 		if from and from.is == "one" then
@@ -569,6 +603,16 @@ function M.new(browser, native, o)
 		settle()
 	end, seen)
 
+	-- Where a text is only read, that begins editing. The browser has selected the word by then.
+	root.listen.dblclick(function(e)
+		local node, area = browser.Element.of(e.target), browser.HTMLTextAreaElement.of(e.target)
+		local field = field_of(node)
+		local opens = field and not field:can_change() and field.opens
+		if not area or not opens or not opens() then return end
+		area.setSelectionRange(area.selectionStart, area.selectionStart, "none")
+		settle()
+	end, seen)
+
 	-- Keys --------------------------------------------------------------------------------------------------------------------
 
 	-- How many items further the key goes in that table.
@@ -601,6 +645,8 @@ function M.new(browser, native, o)
 		elseif thing.kind == "plane" then
 			if all_planes.key({ node = node, el = thing }, key) then return true, true end
 			return false, not key.ctrl and not key.alt and not key.super and all_planes.has_way(node, name)
+		elseif thing.kind == "range" then
+			return false, MOVES[name] or name == "home" or name == "end"
 		elseif thing.kind == "button" then
 			if thing.menu and not thing.off and (name == "up" or name == "down") then return all_menus.button_key(thing, node.id, before, key), true end
 		else end

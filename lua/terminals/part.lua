@@ -4,6 +4,7 @@
 --     said(what): what happened, for whoever has put it there; nothing of it has been done yet
 --   part:element(key, grows) -> the element. grows: it is as high as the terminal; else the terminal gets as many rows and columns as there's room for, once it's shown and each time
 --     that somebody uses it, as others can look at the same one with another size. ui.shown takes a Part as it is
+--   part:ask(): it wants the keyboard, until it has it
 --   part:state() -> State: trouble: why it isn't known at the moment what is shown. Whoever calls it inside changes.reading is told when it's another
 --   part.bar: a scroll bar's (ui.bar). part.searched: for ui.search, which ui.shown opens with Ctrl+F: all that scrolled away, too
 --   part:close(): it looks no more
@@ -13,7 +14,7 @@
 --     "would run lines": the program couldn't tell what is pasted from typing, so each line would be run: paste_anyway() does it
 --     "did not arrive": why: what was typed or pasted
 -- While something is searched, all stands still, until somebody types to the program again.
--- Ctrl+F searches, unless a program has all of the screen, which then gets it as any other key. All other keys are the program's, but those with Super, Ctrl+Shift+C and Ctrl+Shift+V, Ctrl+Insert and Shift+Insert, the menu key, and Ctrl+Tab and Ctrl+Shift+Tab, which go to the next element, as in GTK's
+-- After the program's end, no key is kept from whoever shows this. Ctrl+F searches, unless a program has all of the screen, which then gets it as any other key. All other keys are the program's, but those with Super, Ctrl+Shift+C and Ctrl+Shift+V, Ctrl+Insert and Shift+Insert, the menu key, and Ctrl+Tab and Ctrl+Shift+Tab, which go to the next element, as in GTK's
 -- texts. Shift with Page Up, Page Down, Home and End looks at what scrolled away, unless a program has all of the screen. The pointer selects text if the program doesn't
 -- want it, or with Shift; Ctrl with a press follows a link.
 -- While somebody looks at what scrolled away, all stands still. What ran by while that was fetched can be missing between it and the screen, or be there twice.
@@ -803,7 +804,7 @@ end
 function M.new(terminal, options)
 	--: is(terminal, Terminal)
 	--: is(options, Options)
-	local self = setmetatable({ terminal = terminal, options = options, drawn = drawing.new(options.style, options.colors), bar = bars.new(), changes = changes.new(), latest = nil, shown = nil, above = {}, more = nil, is_all = false,
+	local self = setmetatable({ asks = false, terminal = terminal, options = options, drawn = drawing.new(options.style, options.colors), bar = bars.new(), changes = changes.new(), latest = nil, shown = nil, above = {}, more = nil, is_all = false,
 		fetching = nil, up = 0, wanted_up = 0, turn = 0, finding = nil, found_before = nil, hits = {}, sought = 0, version = 0, at = nil, origin = nil, began = nil, searched = nil, first = 1, left = 0, w = 0, h = 0, room_rows = 24, under = 1, grows = false, is_used = false, sizing = nil, dragging = nil, selection = nil, start = nil, is_theirs = false, finger_y = nil, has_moved = false,
 		wheel_x = 0, wheel_y = 0, last_row = 0, last_column = 0, seen = {}, draws = {}, images = weak_map(), last_image = 0, below = layer(), over = layer(), trouble = nil, is = nil, make = nil, following = nil, arrange = nil }, Part)
 	--: is(self.latest, Optional(Screen)); is(self.shown, Optional(Screen)); is(self.above, List(Row)); is(self.more, Optional(Function({ results.Told(results.Part(terminals.Line)) }, { results.Running })))
@@ -836,6 +837,8 @@ function M.new(terminal, options)
 	})
 	return self
 end
+
+function Part:ask() self.asks = true end
 
 function Part:close()
 	local following, fetching, sizing = self.following, self.fetching, self.sizing
@@ -949,10 +952,15 @@ end
 
 local function is_of(self)
 	--: is(self, Part)
-	return { role = "terminal", name = self.terminal.name, focusable = true, cursor = "text", keeps = keeps, key = function(e) return key(self, e) end, point = function(p) return point(self, p) end,
+	return { role = "terminal", name = self.terminal.name, focusable = true, asks = self.asks, cursor = "text", keeps = function(e)
+		-- Once the program has ended, nobody is there to take a key, so the keys are those of whatever shows this.
+		local latest = self.latest
+		return not (latest and latest.ending) and keeps(e)
+	end, key = function(e) return key(self, e) end, point = function(p) return point(self, p) end,
 		copy = function() return self:selected_text() end, paste = function(text) paste(self, text) end,
 		focused = function(got)
 			self.is_used = got
+			if got then self.asks = false end
 			local tell = self.terminal.tell_focus
 			local focus = { is_in_front = got }
 			--: is(focus, terminals.Focus)

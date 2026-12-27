@@ -119,10 +119,20 @@ JPEGs and PNGs just below the new limit were tested with a build that checks for
 | HEIC with overlaid pictures that are transparent | shown as opaque, and `picture.problem` says so | compositing in `lua/picture/work.lua` |
 | Gain maps, depth maps, the second eye and bursts in HEIC | ignored | an interface to request them, and HDR output for gain maps |
 | JPEG XL | an error | libjxl (5.9 MB with the encoder) and its dependencies |
-| SVG | an error | librsvg (7.6 MB), Cairo and Pango, or our own reader that uses `draw.list` |
 | TGA | not recognized, as it has no signature | passing on the file extension |
 | PSD | the only file tested, made by ImageMagick, fails in FFmpeg | tests with files from Photoshop. FFmpeg only reads the merged picture |
 | TIFF with several pages | the first one | libtiff or our own page list |
+
+### SVG
+
+`lua/svg/` is a renderer of our own, in Lua, in a locked process for each file. The rest of the program sees one more `Picture`: what it asks for is a part at a size, and only `picture.finest` differs, the first step that it has. It's 0 for pictures with pixels and -9 for SVG, so an SVG is sharp up to 512 times its own size.
+
+- **Texts and pictures inside** need fonts and FFmpeg, which that process doesn't have. It says which ones it needs, the program shapes the texts and has the pictures read in processes of their own, and the process starts again with both (`lua/svg/prepared.lua`).
+- **Shown:** shapes, strokes with dashes and markers, gradients, patterns, `clip-path`, `mask`, groups with opacity and blend modes, `use`, `<style>`, text with `textLength` and on a path, `foreignObject` with plain text, pictures in `data:` addresses, and the filters for blurring, moving, merging, flooding, combining and changing colors.
+- **Not shown:** scripts, animations, pictures at other addresses, `feTurbulence`, lighting and other rare filters, and fonts inside the file. The window says which of the first four a file has. `.svgz` isn't recognized.
+- **Limits:** 200,000 elements, including those that `use` repeats; a depth of nesting; expanded entities; memory for layers, on which filters, masks and groups are drawn; 2 GB of addresses and 20 s for one question. A file with too many elements or entities opens as text and says why. One that needs too much while it's drawn, such as for filters, says so in its window.
+- **Copies in other formats have the size at which the image is shown,** in logical pixels, never smaller than the file's own size and with at most 67 million pixels (`steps.enlargement`). The list of formats says the size. What is drawn over it is enlarged with it and stays sharp. "Save a copy without metadata" keeps the file's own size. The picture is opened a second time for it with `enlarged` in `From`, and is then one with whole pixels like any other.
+- **Compared with librsvg 2.63:** of 400 icons at 200 pixels, all differ by less than 0.01 (root mean square, 0 to 1); of 558 other files at 400 pixels, 548 differ by less than 0.01, and the others by at most 0.04, except two that librsvg refuses.
 
 ## Pictures in steps
 
@@ -158,6 +168,7 @@ Loading order:
 
 `lua/picture/tiles.lua` is the interface: `look`, `read_small` and `read_tile`.
 
+- **SVG files up to 500 KB are drawn by the browser,** in an `<img>` with the file's address, which runs no scripts and loads nothing from outside (web.md). The file is read here first, so one with too many elements opens as text there, too. For filters, masks and groups the browser's own limits apply. Larger files come as tiles, like large pictures.
 - **Small files are sent whole:** those in a format that all browsers support, with up to 500 KB (`steps.SMALL`) and 33 megapixels. Up to that size, the file costs about as much as opening it in a 1200×800 window and zooming in once: at most 210 KB more, and nothing for further zooming. Animations are always sent whole, since the browser plays them.
 - **`read_small`** returns the last step, for lists, without a previous request. It returns the file itself unless the step has less than 4/5 of its bytes.
 - **Tiles are JPEG, or PNG if they contain transparency.** They're encoded in short slices in the program (27 ms for a JPEG tile, 100 ms for a PNG tile in total), at most 6 at a time. In the sandboxed process it would take 2.2 s, because LuaJIT's compiler is off there, and our FFmpeg build has no encoders.
@@ -232,6 +243,8 @@ Modules for the process have the whole C library until it locks itself. So `sys`
 - **Descriptors can't be sent or received.** `F_DUPFD_CLOEXEC` is allowed, as FFmpeg duplicates its file.
 - **If `seccomp` isn't available,** for example in some containers, opening a file fails with an error. It's never opened without protection.
 - **LuaJIT's compiler is switched off** after the libraries are loaded, so no memory has to become executable afterwards. Loading FFmpeg takes 23 ms with the compiler and 700 ms without.
+- **The process for SVG keeps the compiler** (`compiles` in `Limits` of `lua/locked/process.lua`), a choice that the user has agreed to. Its lock also allows `mmap` and `mprotect` with `PROT_EXEC`, which no other reader's does. So someone who finds a bug in LuaJIT there can run machine code of their own instead of having to combine what is already loaded; the system calls, and what they can reach, are the same. In exchange, no library reads the file, only Lua, which checks its bounds. On Windows the compiler stays off.
+  Opening and drawing 43 files, with the process start: at 256 pixels, a median of 23 ms with the compiler and 141 ms without; at 1024 pixels, 58 ms and 2 s, with 4.1 s for the slowest.
 - **It ends with the program,** also if that is killed.
 
 Someone who takes over the process could still look for bugs in the kernel through the allowed calls, show something other than the film, and use CPU time while the film is open. They couldn't send its content anywhere.
@@ -348,6 +361,20 @@ Those 4 ms are, at 1920×1080: 0.9 to 1.5 for reading the picture from the decod
 
 Picture and sound in the app, measured with a film that has a flash and a click each second (1280×720, 60 pictures per second), from when a picture was drawn and when the sound came out of a null sink of PulseAudio, to about 10 ms: the picture is drawn 13 ms after the sound at normal speed (2 to 17), 9 ms at half speed (4 to 14) and 1 ms at double speed (−12 to 14).
 It doesn't drift: over 60 s, both halves have the same mean. The compositor shows it up to one refresh later. After a jump, the first picture was at most 31 ms late, and the next ones 13 ms again. After the decoder was stopped for 0.5 to 3 s, the sound went on, and the first flash after that was in step again; the next picture came as soon as the decoder went on, and pictures moved normally again 0.1 to 0.5 s after that, as the decoder has to go through what was left out, or through everything since the last key frame.
+
+## Audio in a folder
+
+An audio file plays in the folder's view, without a window of its own (`lua/everything/playing_here.lua`). The user asked for it ("we still cant play mp3s in file browser itself"); how it works was decided by an LLM.
+
+- **One file at a time per folder view.** The view owns it, as a window never shows another thing: it goes on while the selection moves, another file's control ends it, and it ends when the view closes. Each view has its own, so two folder windows can play at once.
+- **On the row:** a control (`control` and `progress` of `everything.list_view`'s `Feed`, data for any list) that is seen while the pointer is over the row, the row is chosen, or its file plays or is paused; and a bar that can be dragged, which seeks when it's let go. In the list layout the control is in the icon's place.
+- **Space** plays or pauses the chosen audio file, or else the one that plays. M mutes it. The arrows and Home keep their meaning in the folder, so seeking and volume are on the bar.
+- **The bar** of a video's window (`View.toolbars`) is shown for it: play or pause, previous and next audio file of the folder in the shown order, the timeline, the time, mute, volume, the name.
+- **`sound.after_playing`:** `stop` (default), `next` or `repeat`.
+- **Position and volume** are kept in the record of the file's own window (`kept_view`, `keep_view` of `way.Around`): on pause, on a seek, every 30 s, and when it ends or another file begins. The window then opens there. `sound.default_volume_percent` and `sound.master_volume_percent` apply.
+- **What plays it** is behind `playing_here.Voices`: FFmpeg and the sound server in a window (`everything/sound_voices.lua`, only files on a disk), the browser's `<audio>` in a page (`in_page/playing_here.lua`).
+- **Length** of MP3, FLAC, Ogg (Vorbis, Opus) and WAV comes from `lua/film/facts.lua`, without a decoder. An MP3 without a Xing, Info or VBRI header gets its length from the bit rate of the frames in its first 64 KiB: exact to a frame at a constant bit rate, and otherwise off by as much as those frames differ from the rest.
+- **Tried** in a hidden sway with a null sink of PulseAudio: control, Space, the bar, seeking, previous and next, `after_playing = "next"`, both layouts, WAV, MP3, FLAC and Ogg, and the own window going on from the kept position. After a seek there are about 1.5 s of silence. In a page, the control is shown; that it plays was not confirmed (see questions.md).
 
 ## The FFmpeg builds
 ## The FFmpeg builds

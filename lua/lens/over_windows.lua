@@ -1,6 +1,6 @@
 -- A lens across all windows of this program, on desktops that tell where those are (window.stands) and let a program pin something to the screen (window.places). Elsewhere it stays inside of one window (lens.in_window).
 --
---   over_windows({ windows, stands, person, now_ms, wake, log }, kind) -> Tool: run(inside) opens it over that window, or closes it if it's open
+--   over_windows({ windows, stands, person, now_ms, wake, log, own }, kind) -> Tool: run(inside) opens it over that window, or closes it if it's open. own(): as lens.in_window has it
 --
 -- It lies above all windows, in a window of its own on each screen that it reaches: as small as the lens, or as large as the screen where the desktop would animate its moves. It shows the content of this program's windows, in the order in which they lie. Everywhere else it's clear and lets the pointer
 -- through: over other programs and the background. Beside another program's window it also shows what that hides of ours. This program's popups stay as they are, and get the pointer themselves. The windows leave out what lies under it, since most of them aren't opaque, and it would be seen twice.
@@ -23,7 +23,7 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: local Screen = standings.Screen
 --: local Stand = standings.Stand
 --: local Standing = standings.Standing
---: Options = { windows = shows.Windows, stands = Function({}, { Optional(standings.Stands) }), person = elements.Person, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}) }
+--: Options = { windows = shows.Windows, stands = Function({}, { Optional(standings.Stands) }), person = elements.Person, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Number }, {}), log = Function({ String }, {}), own = Function({}, { lenses.Own }) }
 -- Its window on one screen. x, y: where the top left of that is. at_x, at_y: of the lens's box, as it was drawn last. dirty: what of the lens is to be drawn again. count: of the lens, as it was drawn last. taken: where it gets the pointer, as text
 --: Pane = { screen = Screen, opened = Optional(shows.Opened), inside = Optional(shows.Inside), x = Number, y = Number, at_x = Number, at_y = Number, dirty = List(standings.Stand), count = Number, taken = String, is_stale = Boolean }
 -- What a window leaves out: a circle around x, y in it, as it's to be and as it was drawn last. is_in: whether that reaches into it. stand: nil: it isn't visible
@@ -94,7 +94,7 @@ local function empty() return { kind = "drawing", w = 0, h = 0, draw = function(
 -- closed(): it's gone. failed(why, inside): it can't go on, and is gone; inside: the window that it was over, if there is one. -> close
 local function open(o, kind, desktop, first, x, y, closed, failed)
 	--: is(o, Options); is(kind, lenses.Kind); is(desktop, standings.Stands); is(first, Standing); is(x, Number); is(y, Number); is(closed, Function({}, {})); is(failed, Function({ String, Optional(shows.Inside) }, {}))
-	local lens, standing = lenses.new(kind, x, y, RADIUS), first --: is(standing, Standing)
+	local lens, standing = lenses.new(kind, x, y, RADIUS, o.own()), first --: is(standing, Standing)
 	local panes, holes = {}, {} --: is(panes, Map(String, Pane)); is(holes, Map(shows.Inside, Hole))
 	-- mine: the windows of this program by tag. clear: where the lens shows what is really there. above: the popups that lie under the lens. Both let the pointer through. shown: the content, made again when it's nil.
 	local mine, clear, clear_text, above, shown = {}, {}, "", {}, nil --: is(mine, Map(String, shows.Inside)); is(clear, List(Stand)); is(above, List(Popup)); is(shown, Optional(display.DisplayList))
@@ -372,6 +372,9 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	local function draw(pane, win)
 		--: is(pane, Pane); is(win, windows.Window)
 		local screen, changed = pane.screen, {} --: is(changed, List(regions.Rect))
+		-- What is at the center says how large it is.
+		local under, stand = window_at(lens.x, lens.y)
+		lens:say(under and stand and under.scale_at((lens.x - stand.x) * under.win.scale, (lens.y - stand.y) * under.win.scale))
 		local x, y = begins(screen)
 		local at_x, at_y = corner()
 		if x ~= pane.x or y ~= pane.y then changed = { { 0, 0, win.w, win.h } }
@@ -685,7 +688,7 @@ local PINNED = { is = "pinned", level = "above all", edges = { top = true, right
 
 return function(o, kind)
 	--: is(o, Options); is(kind, lenses.Kind)
-	local inner = in_window(kind)
+	local inner = in_window(kind, o.own)
 	local close = nil --: is(close, Optional(Function({}, {})))
 	-- is_inside: it has failed once, and stays inside of windows.
 	local is_asked, is_inside = false, false

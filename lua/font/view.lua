@@ -6,6 +6,7 @@
 --     copy(text): to the clipboard. said(text): tells the user
 --   View: element, bar, searched: as ui.shown has them. set_text(text). set(axes, features): as font.reading's. set_face(face): after the font has another one. trouble(): why it can't be drawn, or nil. close(): the font's as well
 --     changes: "" when that has changed
+local faces = require("font.face")
 local arrange = require("ui.arrange")
 local bars = require("ui.bar")
 local changes = require("things.changes")
@@ -29,7 +30,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --: Colors = { ink = Number, pale = Number, line = Number, over = Number, fill = Number }
 --: Options = {
 --:   font = readings.Font,
---:   face = readings.Face,
+--:   face = faces.Face,
 --:   names = names.Names,
 --:   timers = timers.Timers,
 --:   person = elements.Person,
@@ -316,7 +317,7 @@ end
 
 -- The slider of an axis, with its name before it and where it is behind it.
 local function axis_row(self, axis)
-	--: is(self, View); is(axis, readings.Axis)
+	--: is(self, View); is(axis, faces.Axis)
 	self.changes:read("epoch")
 	local value, range = self.axes[axis.tag] or axis.default, axis.max - axis.min
 	local label, widest = axis.name ~= "" and axis.name or axis.tag, "" --: is(widest, String)
@@ -330,7 +331,7 @@ local function axis_row(self, axis)
 	end } --: is(bar, toolbars.Toolbar)
 	return toolbars.shown(bar, { person = self.options.person, colors = self.options.controls(), wide = max(200, min(SLIDER, self.w - 2 * MARGIN)), run = function() end, over = function() end, wheel = function() end })
 end
---: is_function(axis_row, { View, readings.Axis }, { elements.Element })
+--: is_function(axis_row, { View, faces.Axis }, { elements.Element })
 
 local function item(self, key)
 	--: is(self, View); is(key, String)
@@ -421,7 +422,7 @@ end
 --: is_function(View.set, { View, Map(String, Number), Map(String, Number) }, {})
 
 function View:set_face(face)
-	--: is(face, readings.Face)
+	--: is(face, faces.Face)
 	self.face, self.chunks, self.over, self.axes, self.features = face, {}, nil, {}, {}
 	for _, one in ipairs(self.sizes) do one.laid = nil end
 	self.sections = characters.sections(face.ranges, self.options.names.blocks)
@@ -429,7 +430,7 @@ function View:set_face(face)
 	self.changes:wrote("rows")
 	again(self)
 end
---: is_function(View.set_face, { View, readings.Face }, {})
+--: is_function(View.set_face, { View, faces.Face }, {})
 
 function View:trouble()
 	self.changes:read("")

@@ -2,7 +2,7 @@
 -- since a broken file may have taken this over.
 --
 -- Questions, each a word and numbers. `->`: the numbers of the answer. Written: what is in the shared memory then, from its first byte on. Faces and glyphs count from 0.
---   "open" size -> 1, count of faces; or 0, why: NO_FONT, FAILED or WOFF2. size: of the file in bytes
+--   "open" size -> 1, count of faces; or 0, why: NO_FONT or FAILED. size: of the file in bytes
 --   "face" index -> bytes. All that follows is about this face, at the defaults of its axes and features. Written: a JSON object, see `described`
 --   "names" -> bytes. Written: a JSON list with the name of each face, as many as SLICE_MS is enough for
 --   "axis TAG" value, "feature TAG" value -> nothing. TAG: its four bytes in hex. An axis in 65536ths. "usual" -> nothing: all at their defaults again
@@ -14,6 +14,7 @@
 --   "forget" -> nothing: all outlines are written again when they're needed
 --   "color" glyph, size, color -> w, h, left, top; or 0: a glyph that has colors of its own, size pixels per em, with text color 0xAARRGGBB. Written: its pixels, premultiplied. left, top: where they are from its origin, y up
 -- Outlines: how many glyphs there are; for each its number, how many contours it has, or COLORED; for each contour how many points; for each point x, y and its kind, as text.harfbuzz has them, in units of the face
+local brotli = require("brotli")
 local child = require("locked.child")
 local c_harfbuzz = require("c.harfbuzz")
 local font_file = require("text.font_file")
@@ -30,6 +31,7 @@ local png = require("draw.png")
 local samples = require("font.samples")
 local tables_of = require("font.tables")
 local woff = require("font.woff")
+local woff2 = require("font.woff2")
 
 --: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.Place, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { harfbuzz = c_harfbuzz.Library } }
 -- list: of the face with these axes and features, made when it's needed. tables: of the file. ranges: its characters, count: how many. given: the glyphs whose outlines were written
@@ -37,7 +39,7 @@ local woff = require("font.woff")
 --: local Json = json.Json
 --: extends(fonts.FontList, layouts.Fonts)
 
-local NO_FONT, FAILED, WOFF2 = 1, 2, 3
+local NO_FONT, FAILED = 1, 2
 local COLORED = -1
 local SLICE_MS = 20
 -- What a file that means harm could make endless: the points of a glyph, all doubles of an answer, a text in bytes, one name, and the pixels of a glyph's side.
@@ -225,6 +227,15 @@ local function work(sys)
 	end
 	--: is_function(bytes_of, { String }, { String })
 
+	-- Brotli's, from the first readable file.
+	local function dictionary()
+		local packed = sys.readable[1]
+		if not packed then return nil end
+		local room = memory.Bytes(packed.size)
+		return packed.read(0, room) == packed.size and (inflater.decompress(room:text(0, packed.size))) or nil
+	end
+	--: is_function(dictionary, {}, { Optional(String) })
+
 	local function load(size)
 		--: is(size, Number)
 		local film = sys.film
@@ -232,11 +243,11 @@ local function work(sys)
 		local whole = of_film(memory, film, size)
 		local head = whole:bytes(0, 4)
 		local tag = head and head:size() == 4 and head:text(0, 4) or ""
-		if tag == "wOF2" then return WOFF2 end
-		if tag == "wOFF" then
+		if tag == "wOFF" or tag == "wOF2" then
 			if size > MOST_PACKED then return FAILED end
 			local bytes = whole:bytes(0, size)
-			local unpacked = bytes and bytes:size() == size and woff.read(bytes, inflater)
+			if not bytes or bytes:size() ~= size then return FAILED end
+			local unpacked = tag == "wOFF" and woff.read(bytes, inflater) or tag == "wOF2" and woff2.read(bytes, brotli(memory, dictionary), memory) or nil
 			if not unpacked then return FAILED end
 			whole = in_memory(memory.view(unpacked))
 		end

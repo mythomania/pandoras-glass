@@ -13,7 +13,7 @@ local clipboards = require("drawings.clipboard")
 local board_way = require("everything.ways.board")
 local boards = require("boards.board")
 local display = require("draw.list")
-local drawing_tools = require("drawings.tools")
+local color_choosers = require("ui.color_chooser")
 local drawn = require("boards.drawn")
 local hash = require("web.hash")
 local ids = require("boards.ids")
@@ -47,7 +47,7 @@ local ANSWER_MS = 1000
 --: extends(Tools, results.Tools)
 --: Embedded = { image = Optional(paints.Image), why = String }
 --: Options = {
---:   palette = List(drawing_tools.Named),
+--:   palette = List(color_choosers.Named),
 --:   random = Function({ Number }, { String }),
 --:   tools = Tools,
 --:   readers = Map(String, readers.Reader),

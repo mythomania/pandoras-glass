@@ -11,6 +11,7 @@ local from_document = require("pages.from_document")
 local html = require("pages.html")
 local in_memory = require("files.in_memory")
 local links = require("everything.links")
+local recognizing = require("media.recognizing")
 
 local rendered_texts = require("everything.rendered_texts")
 local results = require("results")
@@ -41,7 +42,7 @@ local PICTURES = { "\137PNG", "\255\216\255", "GIF8", "BM" } --: is(PICTURES, Li
 local function is_picture(bytes)
 	--: is(bytes, String)
 	for _, one in ipairs(PICTURES) do if bytes:sub(1, #one) == one then return true end end
-	return bytes:sub(1, 4) == "RIFF" and bytes:sub(9, 12) == "WEBP" or bytes:sub(5, 8) == "ftyp"
+	return bytes:sub(1, 4) == "RIFF" and bytes:sub(9, 12) == "WEBP" or bytes:sub(5, 8) == "ftyp" or recognizing.picture(bytes) == "SVG"
 end
 
 return function(o)

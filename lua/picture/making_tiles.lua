@@ -12,8 +12,8 @@ local writtens = require("picture.written")
 
 local M = {}
 
--- What every browser shows, as FFmpeg calls it.
-local SHOWN = { mjpeg = true, png = true, apng = true, gif = true, webp = true, webp_anim = true, bmp = true, av1 = true } --: is(SHOWN, Map(String, Boolean))
+-- What every browser shows, by what a Picture calls it, and its media type.
+local SHOWN = { mjpeg = "image/jpeg", png = "image/png", apng = "image/png", gif = "image/gif", webp = "image/webp", webp_anim = "image/webp", bmp = "image/bmp", av1 = "image/avif", svg = "image/svg+xml" } --: is(SHOWN, Map(String, String))
 -- Up to so many pixels, a file of steps.SMALL is shown itself, as a browser decodes all of it.
 local SMALL_PIXELS = 2 ^ 25
 -- A small look is taken where it has less than this part of the bytes of the file.
@@ -130,7 +130,7 @@ function M.new(o)
 		--: is(size, Number)
 		if not SHOWN[opened.format] then return false end
 		-- A browser plays what moves, and a tile of each of its pictures would be far more.
-		return opened.count > 1 or size <= steps.SMALL and opened.width * opened.height <= SMALL_PIXELS
+		return opened.count > 1 or size <= steps.SMALL and (opened.finest < 0 or opened.width * opened.height <= SMALL_PIXELS)
 	end
 	--: is_function(is_shown, { picture.Picture, Number }, { Boolean })
 
@@ -138,7 +138,7 @@ function M.new(o)
 		--: is(file, files.File)
 		--: is(told, results.Told(tiles.Look))
 		return with(file, told, function(opened, content, _, tell)
-			local seen = { width = opened.width, height = opened.height, count = opened.count, has_alpha = opened.has_alpha, is_small = is_shown(opened, #content) }
+			local seen = { width = opened.width, height = opened.height, count = opened.count, has_alpha = opened.has_alpha, is_small = is_shown(opened, #content), media_type = SHOWN[opened.format] or "", finest = opened.finest }
 			--: is(seen, tiles.Look)
 			tell(results.done(seen))
 		end)
@@ -155,9 +155,11 @@ function M.new(o)
 		return with(file, told, function(opened, content, own, tell)
 			local w, h = opened.width, opened.height
 			local all_of_it = { step = steps.last(w, h), column = 0, row = 0, number = 0 } --: is(all_of_it, tiles.Tile)
+			-- Without pixels, it's as sharp in a list as that needs.
+			while all_of_it.step > opened.finest and steps.size(math.max(w, h), all_of_it.step - 1) <= steps.TILE do all_of_it.step = all_of_it.step - 1 end
 			local one = tile or all_of_it
 			local step = one.step
-			local is_there = step >= 0 and step <= steps.last(w, h) and step % 1 == 0 and one.number >= 0 and one.number < opened.count and one.number % 1 == 0
+			local is_there = step >= opened.finest and step <= steps.last(w, h) and step % 1 == 0 and one.number >= 0 and one.number < opened.count and one.number % 1 == 0
 				and one.column >= 0 and one.row >= 0 and one.column % 1 == 0 and one.row % 1 == 0
 				and one.column * steps.TILE < steps.size(w, step) and one.row * steps.TILE < steps.size(h, step)
 			if not is_there then return tell(results.failed("This tile doesn't exist.")) end
@@ -170,7 +172,7 @@ function M.new(o)
 				own.now(written.write(image, function(made)
 					if made.is == "done" then
 						local bytes = made.value
-						if not tile and SHOWN[opened.format] and opened.count == 1 and #bytes >= CLEARLY * #content then bytes = content end
+						if not tile and SHOWN[opened.format] and opened.finest == 0 and opened.count == 1 and #bytes >= CLEARLY * #content then bytes = content end
 						written.keep(file, keeps, bytes)
 						return tell(results.done(bytes))
 					end

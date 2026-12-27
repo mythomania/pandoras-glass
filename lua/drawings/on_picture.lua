@@ -7,6 +7,7 @@
 --     resize, choosers, out: as drawings.tools has them. is_drawing(): whether one of the tools is in use; is_selecting(): the one for selecting. is_selected(): whether something is. select_all(), duplicate(). boxes(): where the items are, in units of the plane
 --     clipboard: drawings.clipboard's, for what is selected. Of what another program gives, only text becomes an item
 --   on_picture.COLORS, SOURCES: how boards.painting draws it: the colors are those of the items, whatever is behind them, and there is nothing of other files
+local color_choosers = require("ui.color_chooser")
 local boards = require("boards.board")
 local clipboards = require("drawings.clipboard")
 local display = require("draw.list")
@@ -25,7 +26,7 @@ local M = {}
 
 --: local Item = boards.Item
 --: Options = { plane = planes.Plane, origin = Function({}, { Number, Number }), items = Function({}, { List(Item) }), edit = Function({ List(boards.Edit), String }, {}), drag_of = Function({ String }, { Optional(String) }), new_id = Function({}, { String }), style = Function({ Number }, { layouts.Wanted }), now_ms = Function({}, { Number }), size = Number,
---:   say = Function({ String }, {}), palette = List(tools.Named), ask = drawings.Ask, pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(json.Json), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}) }
+--:   say = Function({ String }, {}), palette = List(color_choosers.Named), ask = drawings.Ask, color_dialog = Optional(color_choosers.Dialog), pick_color = Optional(color_choosers.Pick), saved = Optional(json.Json), copy = Function({ selections.Offered }, {}), copied = Function({ selections.Hear }, {}) }
 
 local BLACK, WHITE, ACCENT = 0xff000000, 0xffffffff, 0xff2f6fe0
 
@@ -53,7 +54,7 @@ function M.new(o)
 	local painter = drawn.new(o.style, o.now_ms)
 	local first_color = o.palette[1]
 	local all = tools.new({ plane = o.plane, origin = o.origin, board = now, edit = o.edit, changed = function() version = version + 1 end, drag_of = o.drag_of, new_id = o.new_id, only = nil, is_always = false, measure = function(text, size) return painter.measure(text, size) end, color = first_color and first_color.color or BLACK, size = o.size,
-		letters = drawings.LETTERS, is_free = false, palette = o.palette, ask = o.ask, say = o.say, open = function() end, pick_color = o.pick_color, saved = o.saved })
+		letters = drawings.LETTERS, is_free = false, palette = o.palette, ask = o.ask, say = o.say, open = function() end, color_dialog = o.color_dialog, pick_color = o.pick_color, saved = o.saved })
 	-- The part of the board that was drawn last.
 	local seen_last = nil --: is(seen_last, Optional(painting.Box))
 	local function draw(list, w, h, seen)

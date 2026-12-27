@@ -43,7 +43,7 @@ local function items_of(items)
 	local out = {} --: is(out, List(menus.Item))
 	for i, one in ipairs(items) do
 		local inner = one.items
-		out[i] = { key = one.key, name = one.text, run = one.press, disabled = one.off, checked = one.checked, line = one.line, items = inner and function() return items_of(inner()) end or nil }
+		out[i] = { states = one.states, key = one.key, name = one.text, run = one.press, disabled = one.off, checked = one.checked, line = one.line, items = inner and function() return items_of(inner()) end or nil }
 	end
 	return out
 end
