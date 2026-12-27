@@ -31,7 +31,7 @@ local huge = math.huge
 --: Face = { id = Number, file = String, index = Number, variations = Optional(Variations), hb = harfbuzz.Face, font = harfbuzz.Font, units = Number, ascender = Number, descender = Number, line_gap = Number, color = Boolean, has = Map(Number, Boolean), ink = Map(Number, Box), langs = Optional(Map(String, Number)), wanted = Optional(choices.Choice) }
 
 --: local Axis = harfbuzz.Axis
---: Record = { file = String, index = Number, families = List(String), weight = Number, width = Number, italic = Boolean, fixed = Optional(Boolean), langs = Map(String, Number), color = Boolean, axes = List(Axis), has = Method({ Number }, { Boolean }), has_any = Method({ Number, Number }, { Boolean }) }
+--: Record = { file = String, index = Number, families = List(String), style = String, weight = Number, width = Number, italic = Boolean, fixed = Optional(Boolean), langs = Map(String, Number), color = Boolean, axes = List(Axis), has = Method({ Number }, { Boolean }), has_any = Method({ Number, Number }, { Boolean }) }
 --: Database = { faces = List(Record), by_family = Map(String, List(Record)) }
 -- A family, and whether it is preferred strongly.
 --: Preference = { String, Boolean }
@@ -718,6 +718,16 @@ return function(opts)
 		return out
 	end
 	--: is_function(M.families, {}, { List(Family) })
+
+	-- The files of the system's fonts with this family and style.
+	function M.files_of(family, style)
+		--: is(family, String); is(style, String)
+		local out = {} --: is(out, List(String))
+		if not opts.system then return out end
+		for _, rec in ipairs(opts.system.database().by_family[describe.family_key(family)] or {}) do if rec.style == style then out[#out + 1] = rec.file end end
+		return out
+	end
+	--: is_function(M.files_of, { String, String }, { List(String) })
 
 	-- What a font calls itself, with its style, or with where on its axes it is.
 	function M.name(face)

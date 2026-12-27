@@ -10,6 +10,8 @@ local own = {
 			{ name = "count", kind = { is = "number" } },
 			{ name = "has_alpha", kind = { is = "yes or no" } },
 			{ name = "is_small", kind = { is = "yes or no" } },
+			{ name = "media_type", kind = { is = "text", holds = "nothing private" } },
+			{ name = "finest", kind = { is = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },

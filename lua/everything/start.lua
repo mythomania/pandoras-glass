@@ -360,8 +360,11 @@ local function picture_of(list, w, h, scale)
 	return surface
 end
 local models = require("everything.starting.models")({ sys = sys, look = look, settings = settings, path_of = on_disk.path_of })
-local ways = require("everything.starting.ways")({ sys = sys, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
+local character_names = require("everything.character_names")({ read_file = function(path) return (sys.files.read_file(path)) end, memory = sys.memory, root = root })
+local ways = require("everything.starting.ways")({ sys = sys, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
 	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped,
+	run_way = require("everything.starting.running")({ sys = sys, path_of = on_disk.path_of }),
+	text_help = require("everything.starting.checkers")({ sys = sys, settings = settings, languages = sys.languages, path_of = on_disk.path_of, getenv = os.getenv }),
 	above = function(at)
 		local place = (on_disk.path_of(at) or "/"):match("^(.*)/[^/]+$")
 		return place and on_disk.folder_at(reach, place == "" and "/" or place)
@@ -379,7 +382,7 @@ indexes = require("everything.starting.indexes")({ sys = sys, log = log, state =
 		if so then collectgarbage() end
 	end })
 local sources = require("everything.starting.search_sources")({ sys = sys, shipped = shipped, zone = zone })
-local shares = require("everything.starting.sharing")({ sys = sys, log = log, state = state, source = source, home = home, saving = saving, settings = settings, look = look, reach = reach, types = types, disk = disk, trash = trash, models = models, ways = ways, coloring = coloring, schemas = schemas, sources = sources,
+local shares = require("everything.starting.sharing")({ sys = sys, character_names = character_names, log = log, state = state, source = source, home = home, saving = saving, settings = settings, look = look, reach = reach, types = types, disk = disk, trash = trash, models = models, ways = ways, coloring = coloring, schemas = schemas, sources = sources,
 	notebook_folders = notebooks.folders, index_of = index_of })
 sharing = shares.sharing
 local people = {}

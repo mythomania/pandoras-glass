@@ -1,9 +1,11 @@
--- Shows the metadata of an image as a tree. It's converted to JSON, which the Way for data files displays (docs/metadata.md).
+-- Shows the metadata of an image or a font as a tree. It's converted to JSON, which the Way for data files displays (docs/metadata.md).
 --
---   metadata({ reading, data }) -> a Way. reading: picture.metadata.reading's. data: everything.ways.data's Way
+--   metadata({ reading, read_font, data }) -> a Way. reading: picture.metadata.reading's. read_font: of font.metadata; nil: fonts aren't read here. data: everything.ways.data's Way
 local entries = require("picture.metadata.entries")
+local font_metadata = require("font.metadata")
 local interpreting = require("picture.metadata.interpreting")
 local json = require("web.json")
+local kinds = require("files.kinds")
 local readings = require("picture.metadata.reading")
 local recognizing = require("media.recognizing")
 local results = require("results")
@@ -11,7 +13,7 @@ local thing = require("everything.thing")
 local way = require("everything.way")
 
 --: local Entry = entries.Entry
---: Options = { reading = readings.Reading, data = way.Way }
+--: Options = { reading = readings.Reading, read_font = Optional(font_metadata.Read), data = way.Way }
 
 -- For files in a folder, whose content hasn't been read yet.
 local ENDINGS = {} --: is(ENDINGS, Set(String))
@@ -41,15 +43,32 @@ local function expanded(sections)
 end
 --: is_function(expanded, { List(Entry) }, { List(json.Json) })
 
+-- Of a font: what is short.
+local function opened_of(sections)
+	--: is(sections, List(Entry))
+	local out = {} --: is(out, List(json.Json))
+	for _, one in ipairs(sections) do if one.entries then out[#out + 1] = "/0/" .. one.name end end
+	return out
+end
+--: is_function(opened_of, { List(Entry) }, { List(json.Json) })
+
 return function(o)
 	--: is(o, Options)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
+		local read_font = kinds.of(around.thing.name) == "font" and o.read_font or nil
 		around.begins(function(begins)
-			if begins.is ~= "done" or not recognizing.picture(begins.value) then return told(nil) end
+			if begins.is ~= "done" or not read_font and not recognizing.picture(begins.value) then return told(nil) end
 			local sections = {} --: is(sections, List(Entry))
 			local function read_with(read, hear)
 				--: is(read, Function({ results.Told(String) }, {})); is(hear, results.Told(String))
+				if read_font then
+					return read_font(around.at(), function(all, why)
+						if not all then return hear(results.failed("Can't read this font: " .. (why or "it can't be read") .. ".")) end
+						sections = all
+						hear(results.done(entries.write(all)))
+					end)
+				end
 				read(function(content)
 					if content.is ~= "done" then return hear(content) end
 					o.reading.read(content.value, function(found)
@@ -63,7 +82,7 @@ return function(o)
 				if first.is ~= "done" then return told(nil) end
 				local text = first.value
 				local saved = around.saved --: is(saved, Optional(json.Json))
-				if saved == nil then saved = { is = "object", fields = { as = "tree", open = { is = "list", items = expanded(sections) } } } end
+				if saved == nil then saved = { is = "object", fields = { as = "tree", open = { is = "list", items = read_font and opened_of(sections) or expanded(sections) } } } end
 				local function part_of(one)
 					--: is(one, thing.Thing)
 					return { at = one.at, seen = one.seen, type = one.type, name = one.name .. ".json", value = {}, can = {} }
@@ -79,7 +98,7 @@ return function(o)
 	end
 	--: is_function(open, { way.Around, Function({ Optional(way.View) }, {}) }, {})
 	local own = { id = "metadata", shows = "files.file.File", open = open, asked = { action = "show_metadata", control = "info", fits = function(name, shown_by)
-		return shown_by == "picture" or shown_by == nil and ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] == true
+		return shown_by == "picture" or o.read_font ~= nil and kinds.of(name) == "font" and (shown_by == "font" or shown_by == nil) or shown_by == nil and ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] == true
 	end, title = function(name) return "Metadata of " .. name end } } --: is(own, way.Way)
 	return own
 end

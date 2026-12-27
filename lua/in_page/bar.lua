@@ -17,8 +17,10 @@ local paints = require("draw.paint")
 local parts = require("in_page.parts")
 local presentations = require("everything.presentation")
 local seens = require("everything.seen")
+local signs = require("ui.signs")
 local texts = require("unicode.texts")
 local things = require("ui.things")
+local toolbars = require("ui.toolbar")
 local weak = require("web.weak")
 
 local M = {}
@@ -60,6 +62,9 @@ function M.with_rules(sheet, seen)
 	for name, rule in pairs(sheet) do all[name] = rule end
 	all.bar = { lay = { kind = "across", gap = 0.25 }, across = 0.5, down = 0.25 }
 	all.bar_buttons = { lay = { kind = "across", gap = 0.25 } }
+	all.bar_toolbar = { lay = { kind = "across", gap = 0.5 } }
+	all.bar_range = { least_w = 8 }
+	all.bar_short_range = { most_w = 5 }
 	all.bar_path = { lay = { kind = "across", gap = 0.25 } }
 	all.bar_above = { down = 0.25, when = { { hovered = true, solid = 0.7 } } }
 	all.bar_between = { down = 0.25, solid = 0.5 }
@@ -198,16 +203,21 @@ function M.new(picture_of)
 		if not drawn[name] then drawn[name] = picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="' .. side .. '" height="' .. side .. '">' .. inside .. "</svg>", side, side) end
 		return name
 	end
-	-- lines: as in lua/ui/buttons.lua
-	local function sign_picture(id, lines, color)
-		--: is(id, String); is(lines, List(List(Number))); is(color, Number)
+	local function polylines(lines, color, wide, transform)
+		--: is(lines, List(List(Number))); is(color, Number); is(wide, Number); is(transform, String)
 		local all = {} --: is(all, List(String))
 		for i, line in ipairs(lines) do
 			local numbers = {} --: is(numbers, List(String))
 			for at, number in ipairs(line) do numbers[at] = tostring(number) end
 			all[i] = '<polyline points="' .. table.concat(numbers, " ") .. '"/>'
 		end
-		return draw("sign " .. id .. " " .. color, 16, '<g transform="translate(1 1)" fill="none" stroke="' .. looks.hex(color) .. '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' .. table.concat(all) .. "</g>")
+		return "<g" .. transform .. ' fill="none" stroke="' .. looks.hex(color) .. '" stroke-width="' .. tostring(wide) .. '" stroke-linecap="round" stroke-linejoin="round">' .. table.concat(all) .. "</g>"
+	end
+	--: is_function(polylines, { List(List(Number)), Number, Number, String }, { String })
+	-- lines: as in lua/ui/buttons.lua
+	local function sign_picture(id, lines, color)
+		--: is(id, String); is(lines, List(List(Number))); is(color, Number)
+		return draw("sign " .. id .. " " .. color, 16, polylines(lines, color, 1.5, ' transform="translate(1 1)"'))
 	end
 	-- One that is transparent is crossed out.
 	local function swatch(color)
@@ -216,10 +226,30 @@ function M.new(picture_of)
 		return draw("swatch " .. hex, 16, (color < 2 ^ 24 and '<path d="M3 13L13 3" stroke="#888" stroke-width="1.5"/>' or '<circle cx="8" cy="8" r="7" fill="' .. hex .. '"/>') .. '<circle cx="8" cy="8" r="7" fill="none" stroke="#888"/>')
 	end
 
+	-- What a View's toolbar has in it now, as things.
+	local function tools_of(own, run, rule, color)
+		--: is(own, toolbars.Toolbar); is(run, Optional(Function({ String }, {}))); is(rule, Rule); is(color, Number)
+		local out = {} --: is(out, List(things.Thing))
+		for _, part in ipairs(own.parts()) do
+			if part.is == "button" then
+				local id, sign = part.id, signs.SIGNS[part.sign]
+				out[#out + 1] = { kind = "button", key = id, look = rule("bar_button"), text = sign and "" or part.label, label = part.label, press = function() if run then run(id) end end,
+					picture = sign and draw("tool " .. part.sign .. " " .. color, 16, polylines(sign.strokes, color, sign.wide, "")) or nil }
+			elseif part.is == "slider" then
+				local slider = part --: is(slider, toolbars.Slider)
+				local value, text, set = slider.value, slider.text, slider.set
+				out[#out + 1] = { kind = "range", key = slider.id, look = rule(slider.wide and "bar_short_range" or "bar_range"), label = slider.label, value = value(), text = text(), set = set }
+			else out[#out + 1] = { kind = "text", key = part.id, look = rule("bar_line"), text = part.text } end
+		end
+		return { kind = "group", key = "toolbar " .. own.id, look = rule("bar_toolbar"), label = own.label, children = out }
+	end
+	--: is_function(tools_of, { toolbars.Toolbar, Optional(Function({ String }, {})), Rule, Number }, { things.Group })
+
 	return { pictures = function(name) return drawn[name] end, of = function(o)
 		local rule, seen, open_chooser = o.rule, o.seen, o.open_chooser
 		local path, bar, tools, first, choices, actions, last = {}, {}, {}, {}, {}, {}, {}
 		--: is(path, List(things.Thing)); is(bar, List(things.Thing)); is(tools, List(things.Thing)); is(first, List(things.Thing)); is(choices, List(things.Thing)); is(actions, List(things.Thing)); is(last, List(things.Thing))
+		local playing = {} --: is(playing, List(things.Thing))
 		local panels, has_name = {}, false --: is(panels, List(things.Dialog))
 		for _, one in ipairs(o.above) do
 			path[#path + 1] = { kind = "link", key = one.to, look = rule("bar_above"), text = one.name, to = one.to }
@@ -230,6 +260,7 @@ function M.new(picture_of)
 		if not has_name then path[#path + 1] = { kind = "heading", key = "name", look = rule("bar_name"), text = o.title } end
 		for _, one in ipairs(o.controls) do
 			local field, done, chooser, buttons, run = one.field, one.done, one.chooser, one.buttons, one.run
+			local toolbar = one.toolbar
 			if one.id == "name" then
 				path[#path + 1] = { kind = "heading", key = "name", look = rule("bar_name"), text = one.label }
 				if #one.lines > 0 then bar[#bar + 1] = { kind = "text", key = "lines", look = rule("bar_line"), text = table.concat(one.lines, "\n") } end
@@ -241,6 +272,7 @@ function M.new(picture_of)
 					if how == "enter" then text = field:text() end
 					if done then done(text) end
 				end }
+			elseif toolbar then playing[#playing + 1] = tools_of(toolbar, run, rule, seen.colors.ink)
 			elseif chooser then
 				local id, label, says, is_all = chooser.id, chooser.label, chooser.says(), chooser.id == "more"
 				local color, text, picture = chooser.color and chooser.color(), "", nil --: is(picture, Optional(String))
@@ -267,6 +299,7 @@ function M.new(picture_of)
 		bar[#bar + 1] = { kind = "button", key = "close", look = rule("bar_button"), text = "×", label = "Close", press = o.close }
 		-- The menu that a right click opens, wherever that was.
 		bar[#bar + 1] = { kind = "group", key = "menu", label = "Menu", menu = o.menu, children = {} }
+		for _, one in ipairs(playing) do bar[#bar + 1] = one end
 		-- The settings of a tool have to stay within reach, so these have a line of their own, or two.
 		local with_choices = #tools > 0 and tools or first
 		for _, one in ipairs(choices) do with_choices[#with_choices + 1] = one end

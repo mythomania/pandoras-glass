@@ -4,6 +4,7 @@ import { native } from "../native.js";
 import { bytes_of, text_of } from "../web/bytes.js";
 import { is_old_wanted } from "../web/kept.js";
 import drawing_documents from "./drawing_documents.js";
+import font_specimen from "./font_specimen.js";
 import framed_pdf from "./framed_pdf.js";
 /** @import { Parts } from "../in_page/program.js" */
 
@@ -56,6 +57,7 @@ const parts = {
 	},
 	let_go: (/** @type {{ address: string }} */ { address }) => URL.revokeObjectURL(address),
 	drawing_documents,
+	font_specimen,
 	framed_pdf,
 };
 start(/** @type {any} */ (window), /** @type {Parts} */ (parts));
