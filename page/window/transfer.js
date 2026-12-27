@@ -8,7 +8,8 @@ export const FILES = "Files";
 
 /**
  * A file, or a folder with what list() gives.
- * @typedef {{ name: string, file: File, list?: undefined } | { name: string, file?: undefined, list: () => Promise<Came[]> }} Came
+ * is_bare: only bytes are on the clipboard, which the browser gives the name "image.png".
+ * @typedef {{ name: string, file: File, list?: undefined, is_bare?: boolean } | { name: string, file?: undefined, list: () => Promise<Came[]>, is_bare?: undefined }} Came
  */
 /** @typedef {Given & { files: Came[] }} GivenFiles */
 
@@ -58,7 +59,7 @@ export function given_of(data, event) {
 		if (item.kind !== "file") continue;
 		const entry = item.webkitGetAsEntry(), file = item.getAsFile();
 		if (entry && is_folder(entry)) files.push({ name: entry.name, list: () => list(entry) });
-		else if (file) files.push({ name: file.name, file });
+		else if (file) files.push({ name: file.name, file, is_bare: !event && /^image\.\w+$/.test(file.name) && Date.now() - file.lastModified < 60_000 });
 	}
 	/** @type {Partial<Given>} */
 	const of_drag = event ? {

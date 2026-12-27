@@ -47,8 +47,8 @@ const parts = {
 	help_with: (/** @type {import("../ui/field.js").Field} */ field, /** @type {any} */ helping) => field.help_with(helping),
 	uploading(/** @type {Parameters<typeof uploading>[0]} */ o) {
 		const own = uploading(o);
-		return { stop: own.stop, add_from(/** @type {Partial<import("../window/transfer.js").GivenFiles>} */ { files = [] }, /** @type {string} */ folder_at, /** @type {any} */ from) {
-			if (files.length > 0) own.add(files, folder_at, from);
+		return { stop: own.stop, add_from(/** @type {Partial<import("../window/transfer.js").GivenFiles>} */ { files = [] }, /** @type {string} */ folder_at, /** @type {any} */ from, /** @type {string} */ picture_name) {
+			if (files.length > 0) own.add(files.map((one) => one.is_bare && one.file ? { ...one, name: picture_name + one.name.replace(/^[^.]*/, "") } : one), folder_at, from);
 			return files.length > 0;
 		} };
 	},

@@ -118,6 +118,10 @@ local function arranged(layer, own)
 		if layout.as then add(to.view.to(layout.as)) end
 		if tiles then add(to.tile_details.to(words(tiles))) end
 		if list then add(to.list_columns.to(words(list))) end
+		if layout.preview then add(to.side_preview.to(layout.preview == "true")) end
+		local wide_text = layout.preview_wide
+		local wide = wide_text and json.read(wide_text)
+		if type(wide) == "number" then add(to.side_preview_width_pixels.to(wide)) end
 	end
 	return out
 end
