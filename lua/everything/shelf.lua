@@ -27,6 +27,7 @@ local indexed = require("finding.indexed")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local manys = require("everything.many")
+local link_files = require("files.link_files")
 local naming = require("loose.naming")
 local percent = require("web.percent")
 local reaching = require("everything.reach")
@@ -209,13 +210,13 @@ function M.new(o)
 			return history.put(source_of({ type_ }, whole_of({ [type_] = bytes }), origin, nil), { name = own, title = came.title or own, only_copies = true, at = nil }, told)
 		end
 		if link then
-			local name = naming.of_link(link, came.title)
-			return history.put(source_of({ formats.LINK, formats.TEXT }, whole_of({ [formats.LINK] = naming.link_file(link), [formats.TEXT] = link }), origin, nil), { name = name, title = came.title or link, only_copies = true, at = nil }, told)
+			local name = link_files.name(link, came.title)
+			return history.put(source_of({ formats.LINK, formats.TEXT }, whole_of({ [formats.LINK] = link_files.content(link), [formats.TEXT] = link }), origin, nil), { name = name, title = came.title or link, only_copies = true, at = nil }, told)
 		end
 		if not text then return told(nil, "it's empty") end
-		local own, types = text, { formats.TEXT } --: is(types, List(String))
-		for _, one in ipairs(RICH) do if given.types[one] then types[#types + 1] = one end end
-		history.put(source_of(types, function(type_, give) if type_ == formats.TEXT then give(own) else given.read(type_, give) end end, origin, nil), { name = nil, title = nil, only_copies = true, at = nil }, told)
+		local own, types = text, { came.type or formats.TEXT } --: is(types, List(String))
+		if not came.type then for _, one in ipairs(RICH) do if given.types[one] then types[#types + 1] = one end end end
+		history.put(source_of(types, function(type_, give) if type_ == types[1] then give(own) else given.read(type_, give) end end, origin, nil), { name = nil, title = nil, only_copies = true, at = nil }, told)
 	end
 	--: is_function(put_came, { selections.Given, taking.Came, Boolean, Kept }, {})
 	local function take(given, told)

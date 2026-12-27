@@ -28,6 +28,7 @@ local percent = require("web.percent")
 local pieces = require("text.pieces")
 local place = require("ui.place")
 local states = require("ui.state")
+local texts = require("unicode.texts")
 local region = require("draw.region")
 local shapes = require("draw.shape")
 
@@ -54,8 +55,9 @@ Node.__index = Node
 --   wants: which element has requested the focus; show: which one has got it by keyboard and has to be scrolled into view. child(node): the node as seen by arrangements.
 --   tops: the groups above the others, oldest first. opened: a modal one that is new.
 --   wholes: the number of groups that are drawn as one picture.
+--   guests: the parts with a ui.kept of their own, by path.
 --   is_anew: the root or the page was rebuilt since the last update. sized: the number of resizes.
---: Hub = { opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
+--: Hub = { guests = Map(String, elements.Guest), opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
 
 -- State of views.
 --   items: the existing item nodes, by key. at: the scroll position; place: the same, shared with others. version: the last processed version of the place's
@@ -275,6 +277,27 @@ local function unfit(node)
 	end
 end
 
+-- The innermost guest that the element at path is in, the path of its part, and the path from there on.
+local function guest_at(hub, path)
+	--: is(hub, Hub)
+	--: is(path, String)
+	local found, at = nil, "" --: is(found, Optional(elements.Guest))
+	for of, guest in pairs(hub.guests) do
+		if (not found or #of > #at) and texts.starts(path, of .. "/") then found, at = guest, of end
+	end
+	return found, at, path:sub(#at + 1)
+end
+--: is_function(guest_at, { Hub, String }, { Optional(elements.Guest), String, String })
+
+-- Whether an element at path may get the focus because it asks for it.
+local function may_ask(hub, path)
+	--: is(hub, Hub)
+	--: is(path, String)
+	local guest, at = guest_at(hub, path)
+	return not guest or not guest.is_quiet or hub.focus ~= nil and texts.starts(hub.focus, at .. "/")
+end
+--: is_function(may_ask, { Hub, String }, { Boolean })
+
 -- The node is now above the others, or no longer is.
 local function raise(node, up)
 	--: is(node, Node)
@@ -303,9 +326,13 @@ local function drop(node)
 	if as_of(node.el) then hub.wholes = hub.wholes - 1 end
 	if node.reader then changes.forget(node.reader) end
 	if node.drawn then spoil(hub, node.drawn) end
-	if hub.by_path[node.path] == node then
+	local is_last = hub.by_path[node.path] == node
+	if is_last then
 		hub.by_path[node.path] = nil
-		if seen then hub.kept:let_go(node.path) end
+		local guest, _, name = guest_at(hub, node.path)
+		if seen then
+			if guest then guest.let_go(name) else hub.kept:let_go(node.path) end
+		end
 	end
 	hub.made = hub.made - 1
 	node.parent = nil
@@ -314,7 +341,15 @@ local function drop(node)
 	else
 		for _, child in ipairs(node.nodes) do drop(child) end
 	end
+	if is_last and node.el.kind == "part" then hub.guests[node.path] = nil end
 end
+
+local function guest_of(el)
+	--: is(el, elements.Element)
+	if el.kind == "part" then return el.guest end
+	return nil
+end
+--: is_function(guest_of, { elements.Element }, { Optional(elements.Guest) })
 
 local function same_args(a, b)
 	--: is(a, List(Number))
@@ -335,7 +370,7 @@ local function node_for(hub, parent, old, key, el)
 	--: is(old, Optional(Node))
 	--: is(key, String)
 	--: is(el, elements.Element)
-	if old and old.el.kind == el.kind and old.key == key then
+	if old and old.el.kind == el.kind and old.key == key and guest_of(old.el) == guest_of(el) then
 		local before = old.el
 		if before ~= el then
 			old.el = el
@@ -396,7 +431,7 @@ local function make(node)
 	local result, why = changes.reading(reader, function() return el.make(el.given) end)
 	-- A window puts a frame around its page, so that isn't always the root.
 	local is_page = false --: is(is_page, Boolean)
-	if result and result.kind == "part" then is_page = result.is_page == true else end
+	if result and result.kind == "part" then is_page = result.is_page == true and not guest_at(hub, node.path .. "/") else end
 	if not node.parent or is_page then hub.is_anew = true end
 	if not result then
 		hub.errors[#hub.errors + 1] = node.path .. ": " .. (why or "")
@@ -508,7 +543,9 @@ local function settle_view(node, el, old)
 	--: is(node, Node)
 	--: is(el, elements.View)
 	--: is(old, Optional(elements.Element))
-	local spot, is, seen, was = el.place or node.hub.kept:place(node.path), el.is, node.seen, old and old.is
+	local is, seen, was = el.is, node.seen, old and old.is
+	local guest, _, name = guest_at(node.hub, node.path)
+	local spot = el.place or guest and guest.place(name) or node.hub.kept:place(node.path)
 	if old and (tells(el) or tells(old)) and not same_way(el, old) then unfit(node) end
 	local item = seen and seen.items.all
 	if el.only and seen and item then
@@ -583,9 +620,11 @@ function settle(node, old)
 	elseif el.kind == "view" then
 		settle_view(node, el, old)
 	else
+		local guest = el.guest
+		if guest then hub.guests[node.path], guest.at = guest, node.path end
 		if not same_way(el, old) then make(node) end
 	end
-	if is and is.asks and hub.focus ~= node.path then hub.wants = node.path end
+	if is and is.asks and hub.focus ~= node.path and may_ask(hub, node.path) then hub.wants = node.path end
 end
 
 -- The editor of a text element, only if it has several lines.
@@ -1134,7 +1173,8 @@ function M.new(o)
 	--: is(o, Options)
 	local kept = o.kept
 	local focus = kept:focus()
-	local hub = { opens = o.opens == true, is_anew = false, sized = 0, wholes = 0, tops = {}, opened = nil, person = o.person, kept = kept, waiting = {}, unfilled = {}, by_path = {}, damage = {}, spoiled = 0, stale = true,
+	local guests = {} --: is(guests, Map(String, elements.Guest))
+	local hub = { guests = guests, opens = o.opens == true, is_anew = false, sized = 0, wholes = 0, tops = {}, opened = nil, person = o.person, kept = kept, waiting = {}, unfilled = {}, by_path = {}, damage = {}, spoiled = 0, stale = true,
 		scale = o.scale, focus = focus and focus.path, by_key = focus ~= nil and focus.by_key, active = true, hovered = nil, pressed = nil, came_from = {},
 		errors = {}, twins = {}, wants = nil, show = nil, made = 0, longs = {}, child = as_child, state = kept:state() }
 	--: is(hub, Hub)
@@ -1190,6 +1230,16 @@ local function around(hub, path)
 end
 --: is_function(around, { Hub, Optional(String) }, { states.Names })
 
+-- Those of the names that are in the part at this path, from there on.
+local function names_in(names, at)
+	--: is(names, states.Names)
+	--: is(at, String)
+	local out = {} --: is(out, states.Names)
+	for name in pairs(names) do if texts.starts(name, at .. "/") then out[name:sub(#at + 1)] = true end end
+	return out
+end
+--: is_function(names_in, { states.Names, String }, { states.Names })
+
 -- over, held: the innermost hovered and pressed elements, whether or not they react to it.
 function UI:point(hovered, pressed, over, held)
 	--: is(hovered, Optional(String))
@@ -1197,7 +1247,9 @@ function UI:point(hovered, pressed, over, held)
 	--: is(over, Optional(String))
 	--: is(held, Optional(String))
 	local hub = self.hub
-	hub.state:point(around(hub, over), around(hub, held))
+	local names_over, names_held = around(hub, over), around(hub, held)
+	hub.state:point(names_over, names_held)
+	for at, guest in pairs(hub.guests) do guest.state:point(names_in(names_over, at), names_in(names_held, at)) end
 	if hub.hovered ~= hovered then
 		restate(hub, hub.hovered)
 		restate(hub, hovered)
@@ -1232,6 +1284,9 @@ local function tell_focus(hub)
 	local name = node and node.name
 	if name and node and node.seen and is and is.active then name = name .. "/" .. step(is.active) end
 	hub.state:go(name, hub.by_key)
+	for at, guest in pairs(hub.guests) do
+		guest.state:go(name and texts.starts(name, at .. "/") and name:sub(#at + 1) or nil, hub.by_key)
+	end
 end
 
 -- Views keep the focused item in place, so the view that had the focus has to choose another item.
@@ -1552,7 +1607,36 @@ end
 local ROUNDS = 10
 
 -- Processes requests that were made while handling an event (ui.asking). For ui.input, and other code that dispatches presses.
-function UI:answer() self.hub.kept:asking():answer() end
+function UI:answer()
+	self.hub.kept:asking():answer()
+	for _, guest in pairs(self.hub.guests) do guest.asking:answer() end
+end
+
+-- As ui.timer's run, for all timers in this UI.
+function UI:run_timers(now)
+	--: is(now, Number)
+	local least, all = self.hub.kept:timers():run(now), {} --: is(all, List(elements.Guest))
+	for _, guest in pairs(self.hub.guests) do all[#all + 1] = guest end
+	for _, guest in ipairs(all) do
+		local next_ms = guest.timers:run(now)
+		if next_ms and (not least or next_ms < least) then least = next_ms end
+	end
+	return least
+end
+--: is_function(UI.run_timers, { UI, Number }, { Optional(Number) })
+
+-- What the guests know of their size and want of the focus.
+local function ask_guests(hub)
+	--: is(hub, Hub)
+	for at, guest in pairs(hub.guests) do
+		local node, state = hub.by_path[at], guest.state
+		if node and state.w ~= node.w then state:resize(node.w) end
+		local wants = state.wanted
+		state.wanted = nil
+		if wants and may_ask(hub, at .. wants) then hub.wants = at .. wants end
+	end
+end
+--: is_function(ask_guests, { Hub }, {})
 
 function UI:update()
 	local hub, root = self.hub, self.root
@@ -1592,6 +1676,7 @@ function UI:update()
 				if wanted then reveal(node, wanted) end
 			end
 		end
+		ask_guests(hub)
 		local wants, focus = hub.wants or hub.state.wanted, hub.focus
 		hub.wants, hub.state.wanted = nil, nil
 		if wants and hub.by_path[wants] then

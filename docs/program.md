@@ -57,6 +57,12 @@ These present the actions, and can be replaced without changing things, Ways or 
 
 Differences from ~/git/interact: actions report their end by a callback, since there are no promises here, and pending work is an object with `cancel` (`actions/pending.lua`). The menu only appears after a third of a second, or on a click. Bindings have no releases, holds, sequences or gamepads. Search results aren't ranked by use, only actions are.
 
+### A thing inside another window
+
+`everything/nested.lua` shows a thing by its Way in a part of another window: with its own page, state, focus and actions, but without a window. Its toolbar, buttons and messages are around its part. The part is a *guest* of the window's UI ([ui.md](ui.md)).
+
+**The side preview** (Alt+P, `everything/side_preview.lua`) shows the selected file beside a folder that way. It's off by default, and whether it's shown and how wide it is are kept as settings of that folder (`folder_layout.side_preview`, `side_preview_width_pixels`). It follows the selection after 120 ms, so that moving through many files opens only the last one. Films don't start by themselves in it. What is typed in it is kept like in a window. It doesn't exist in the web page yet.
+
 ### Common actions
 
 | Action | Shortcut | |
@@ -156,6 +162,10 @@ If another program has changed the file, it isn't overwritten: the window offers
 - Deleted files go to the system's trash (`files/trash.lua`).
 - "Delete permanently" (`deleting.lua`) counts what goes before it can be confirmed, and also removes unsaved changes, undo steps and index entries of it. Links are deleted themselves, except in a window that was opened through one: there the original is deleted, and the question says so. Folders that contain another file system are refused.
 - **Copied content stays available after its window closes,** because the window's Wayland connection stays open until something else is copied. It's lost when the program ends. clipboard.md is the design for keeping it.
+
+**Pasting into a folder** adds one file for what is on the clipboard, as one step to undo: files under their own names, a picture as "Picture <date> <time>.png", a text as .txt, a web address by itself as a link file (.url, `files/link_files.lua`). HTML is pasted as its plain text; if the other program offers none, as .html. The web page can do the same, except that HTML without plain text isn't pasted.
+
+**The name of one new item is offered to be changed:** the field for it is shown, but the folder keeps the keyboard. A key that types a character begins the name, and Left, Right, Home and End go into the field if the folder has no use for them, as Left and Right in a list. Any other key and a press elsewhere do what they always do, and end the offer. The keys are those of "begin rename" in `key_bindings`; with an empty list, nothing is offered.
 
 **Dropping from other programs** (`loose/taking.lua`, `everything/pasting.lua`). Of several types, the file's own bytes come before converted ones, and a picture before its address. The page and the address are kept as properties (`xdg.origin.url`, `everything/origins.lua`).
 - Dropped on a folder it's saved there, on a folder's item in that folder. On a window that has no use for it, it opens as its own window.

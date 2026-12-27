@@ -13,7 +13,7 @@
 --     properties(key): what the filter compares. text(key, part, count): for people, where it isn't what `written` makes of the value; nil: it is. count: as in arranging.text
 --   arranging.supply(listed) -> the Supply of what is in a folder (everything.listed), with its names as keys
 --   arranging.orders(kind) -> the ids it can be sorted by: "name", and each part
---   Layout: a map: as: "tiles" or "list"; tiles, list: the ids of the parts that each shows, separated by spaces. What isn't said is as in the kind's layout
+--   Layout: a map: as: "tiles" or "list"; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in the kind's layout
 --   arranging.shown(kind, layout) -> the parts that it shows, in the order of the kind's
 --   arranging.text(part, supply, key, written, count) -> for people; "": unknown. written: ui words, as everything.words' of; nil: as it is. count: how many items a folder has, if known
 --   arranging.by_name(name, is_plain) -> the value for names. Digits count as numbers, so that "2" comes before "10", and a name comes before the same with more behind it, whatever its ending is.
@@ -93,7 +93,7 @@ local M = {}
 
 M.SORT = { by = "name", direction = "ascending", names = "natural", folders = "mixed" }
 --: is(M.SORT, Map(String, String))
-M.LAYOUT = { as = "tiles", tiles = "size", list = "size date type" }
+M.LAYOUT = { as = "tiles", tiles = "size", list = "size date type", preview = "false", preview_wide = "320" }
 --: is(M.LAYOUT, Map(String, String))
 
 M.TIMES = {
