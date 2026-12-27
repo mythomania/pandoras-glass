@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "39b3453b"
+local VERSION = "62d827f6"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Levels_of = weak.create() --: is(Levels_of, weak.Weak(carried.Entry, sound_views.Levels))
@@ -56,18 +56,97 @@ function M.Line(_)
 end
 --: is_function(M.Line, { carried.Side }, { carried.Carried(sound_views.Line) })
 
+function M.Identity(_)
+	local function write(value, way)
+		--: is(value, sound_views.Identity)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("gives", carried.boolean.write(value.gives, way .. "/gives")), carried.field("kind", carried.text.write(value.kind, way .. "/kind")), carried.field("application", carried.text.write(value.application, way .. "/application")), carried.field("about", carried.optional(carried.text).write(value.about, way .. "/about")), carried.field("program_file", carried.optional(carried.text).write(value.program_file, way .. "/program_file")), carried.field("icon_name", carried.optional(carried.text).write(value.icon_name, way .. "/icon_name")), carried.field("said", carried.optional(carried.text).write(value.said, way .. "/said")) }) .. "}"
+	end
+	--: is_function(write, { sound_views.Identity, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { gives = carried.boolean.read(f.gives), kind = carried.text.read(f.kind), application = carried.text.read(f.application), about = carried.optional(carried.text).read(f.about), program_file = carried.optional(carried.text).read(f.program_file), icon_name = carried.optional(carried.text).read(f.icon_name), said = carried.optional(carried.text).read(f.said) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { sound_views.Identity })
+	local function key() return nil end
+	--: is_function(key, { sound_views.Identity }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Identity, { carried.Side }, { carried.Carried(sound_views.Identity) })
+
+function M.Remembered(side)
+	--: is(side, carried.Side)
+	local function write(value, way)
+		--: is(value, sound_views.Remembered)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("from", M.Identity(side).write(value.from, way .. "/from")), carried.field("to", M.Identity(side).write(value.to, way .. "/to")), carried.field("from_keys", carried.list(carried.text, side).write(value.from_keys, way .. "/from_keys")), carried.field("to_keys", carried.list(carried.text, side).write(value.to_keys, way .. "/to_keys")) }) .. "}"
+	end
+	--: is_function(write, { sound_views.Remembered, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { from = M.Identity(side).read(f.from), to = M.Identity(side).read(f.to), from_keys = carried.list(carried.text, side).read(f.from_keys), to_keys = carried.list(carried.text, side).read(f.to_keys) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { sound_views.Remembered })
+	local function key() return nil end
+	--: is_function(key, { sound_views.Remembered }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Remembered, { carried.Side }, { carried.Carried(sound_views.Remembered) })
+
+function M.Kept(side)
+	--: is(side, carried.Side)
+	local function write(value, way)
+		--: is(value, sound_views.Kept)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("from", M.Identity(side).write(value.from, way .. "/from")), carried.field("to", M.Identity(side).write(value.to, way .. "/to")) }) .. "}"
+	end
+	--: is_function(write, { sound_views.Kept, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { from = M.Identity(side).read(f.from), to = M.Identity(side).read(f.to) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { sound_views.Kept })
+	local function key() return nil end
+	--: is_function(key, { sound_views.Kept }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Kept, { carried.Side }, { carried.Carried(sound_views.Kept) })
+
+function M.Remembering(side)
+	--: is(side, carried.Side)
+	local function write(value, way)
+		--: is(value, sound_views.Remembering)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("kept", M.Kept(side).write(value.kept, way .. "/kept")), carried.field("is_new", carried.boolean.write(value.is_new, way .. "/is_new")) }) .. "}"
+	end
+	--: is_function(write, { sound_views.Remembering, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { kept = M.Kept(side).read(f.kept), is_new = carried.boolean.read(f.is_new) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { sound_views.Remembering })
+	local function key() return nil end
+	--: is_function(key, { sound_views.Remembering }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Remembering, { carried.Side }, { carried.Carried(sound_views.Remembering) })
+
 function M.Graph(side)
 	--: is(side, carried.Side)
 	local function write(value, way)
 		--: is(value, sound_views.Graph)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("things", carried.list(M.Thing(side), side).write(value.things, way .. "/things")), carried.field("lines", carried.list(M.Line(side), side).write(value.lines, way .. "/lines")) }) .. "}"
+		return "{" .. carried.join({ carried.field("things", carried.list(M.Thing(side), side).write(value.things, way .. "/things")), carried.field("lines", carried.list(M.Line(side), side).write(value.lines, way .. "/lines")), carried.field("remembered", carried.list(M.Remembered(side), side).write(value.remembered, way .. "/remembered")) }) .. "}"
 	end
 	--: is_function(write, { sound_views.Graph, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { things = carried.list(M.Thing(side), side).read(f.things), lines = carried.list(M.Line(side), side).read(f.lines) }
+		return { things = carried.list(M.Thing(side), side).read(f.things), lines = carried.list(M.Line(side), side).read(f.lines), remembered = carried.list(M.Remembered(side), side).read(f.remembered) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { sound_views.Graph })
 	local function key() return nil end
@@ -231,6 +310,21 @@ function M.SoundViews(side)
 			local own_given = M.Pair(side).read(given)
 			return carried.give(function(told) return own_disconnect(own_given, told) end, carried.nothing, own_way, hear)
 		end }
+		local own_remember = value.remember
+		calls["remember"] = { does = "can repeat", call = function(given, own_way, hear)
+			local own_given = M.Pair(side).read(given)
+			return carried.give(function(told) return own_remember(own_given, told) end, M.Remembering(side), own_way, hear)
+		end }
+		local own_remember_kept = value.remember_kept
+		calls["remember_kept"] = { does = "can repeat", call = function(given, own_way, hear)
+			local own_given = M.Kept(side).read(given)
+			return carried.give(function(told) return own_remember_kept(own_given, told) end, carried.nothing, own_way, hear)
+		end }
+		local own_forget = value.forget
+		calls["forget"] = { does = "can repeat", call = function(given, own_way, hear)
+			local own_given = M.Kept(side).read(given)
+			return carried.give(function(told) return own_forget(own_given, told) end, carried.nothing, own_way, hear)
+		end }
 		local own_levels = value.levels
 		if own_levels then
 			calls["levels"] = { does = "reads", lasts = true, call = function(given, own_way, hear)
@@ -257,6 +351,9 @@ function M.SoundViews(side)
 			follow = function(follower) return carried.follow(side, at, "follow", M.SomethingChanged(side), follower) end,
 			connect = function(given, told) return carried.ask(side, at, "connect", "can repeat", M.Pair(side).write(given, ""), carried.nothing, told) end,
 			disconnect = function(given, told) return carried.ask(side, at, "disconnect", "can repeat", M.Pair(side).write(given, ""), carried.nothing, told) end,
+			remember = function(given, told) return carried.ask(side, at, "remember", "can repeat", M.Pair(side).write(given, ""), M.Remembering(side), told) end,
+			remember_kept = function(given, told) return carried.ask(side, at, "remember_kept", "can repeat", M.Kept(side).write(given, ""), carried.nothing, told) end,
+			forget = function(given, told) return carried.ask(side, at, "forget", "can repeat", M.Kept(side).write(given, ""), carried.nothing, told) end,
 			levels = can["levels"] and function(given, told) return carried.ask(side, at, "levels", "reads", M.Keys(side).write(given, ""), M.Levels(side), told) end or nil,
 		} --: is(own, sound_views.SoundViews)
 		SoundViews_at.set(own, at)

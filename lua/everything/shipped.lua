@@ -288,6 +288,7 @@ M.people = {
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
 	sound_connections = { label = "Sound connections", words = "audio routing patchbay pipewire mixer output input microphone speakers record plug", is_here = true },
 	disconnect_audio = { label = "Disconnect", words = "audio sound unplug remove connection line", is_here = true },
+	forget_audio_connection = { label = "Forget this connection", words = "audio sound remembered stop reconnecting automatic restore", is_here = true },
 	disconnect_audio_from_outputs = { label = "Disconnect from outputs", words = "audio sound stop hearing speakers headphones", is_here = true },
 	disconnect_audio_inputs = { label = "Disconnect inputs", words = "audio sound microphone remove", is_here = true },
 	show_idle_audio = { label = "Show idle audio", words = "sound connections everything all devices apps monitors", is_here = true, slot_group = "idle_audio" },
@@ -557,8 +558,8 @@ M.bindings = {
 	{ id = "go_to_symbol", scope = "thing", keys = { "ctrl+shift+o" }, in_text = true },
 	{ id = "switch_window", scope = "thing", keys = { "ctrl+shift+a" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
-	{ id = "open_again", scope = "thing", keys = { "shift+enter" } },
-	{ id = "open_in_new_tab", scope = "thing", keys = { "ctrl+enter" }, pointer = { "item:middle" } },
+	{ id = "open_again", scope = "thing", keys = { "shift+enter" }, pointer = { "mouse:shift+double", "pen:shift+double" } },
+	{ id = "open_in_new_tab", scope = "thing", keys = { "ctrl+enter" }, pointer = { "item:middle", "mouse:ctrl+double", "pen:ctrl+double" } },
 	-- Ctrl+T is "next view" here, so a new tab has the key that opens something new elsewhere.
 	{ id = "new_tab", scope = "thing", keys = { "ctrl+n" }, in_text = true },
 	{ id = "next_tab", scope = "thing", keys = { "ctrl+tab", "ctrl+page_down" }, in_text = true },
@@ -771,6 +772,7 @@ M.groups = {
 		duplicate_items
 		delete_items
 		disconnect_audio
+		forget_audio_connection
 		disconnect_audio_from_outputs
 		disconnect_audio_inputs
 		cut_items

@@ -3,7 +3,7 @@
 --   pasting.new(options) -> Pasting. options:
 --     work: everything.doing's Doing. key(at): the same for all addresses of a thing
 --     cancel_key(): how the shortcut for canceling is shown, or nil. busy(by): that many more things are being done, or fewer, for which the program goes on
---     own_folder(told): the address of the folder for what is pasted without a target: told(address, ""), or told(nil, why). open(at, name, told, spot): in a window
+--     own_folder(told): the address of the folder for what is pasted without a target: told(address, ""), or told(nil, why). open(at, name, told, spot, onto): in a window. onto: the window it was dropped on
 --   Pasting: cut: thing_window's Cutting. stop_copying(from): what was started in that window -> whether there was anything
 --     add(name, content, folder_at, from, told, said, properties, spot, opens): a new file. spot: where its window should be, if it's opened. Without a folder, it's added to own_folder and opened. opens: it's opened in any case. told: its window, if it was opened, or why not; or nil. said: as in thing_window's Program
 --     copy(things, folder_at, from, told), move(things, folder_at, from, told): with the progress shown in that window
@@ -28,7 +28,7 @@ local M = {}
 --: local Own = thing_windows.Own
 --: Opened = Function({ Optional(Own), String }, {})
 -- stays(thing): it's copied even when it's to be moved. nil: nothing is
---: Options = { stays = Optional(Function({ Thing }, { Boolean })), many = Optional(way.Manys), reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Running })), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot) }, {}) }
+--: Options = { stays = Optional(Function({ Thing }, { Boolean })), many = Optional(way.Manys), reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Running })), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot), Optional(Own) }, {}) }
 --: Pasting = { put_list = Function({ List(Thing), String, String, Optional(Own), Optional(String) }, {}), unpack = Function({ List(Thing), Optional(Own), doing.Done }, {}), download = Optional(Function({ String, String, Own, Boolean }, {})), cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {}) }
 --: Downloaded = { name = String, content = String, properties = List(property.Text) }
 --: Copying = { from = Optional(Own), running = results.Running, told = doing.Done }
@@ -272,7 +272,7 @@ function M.new(o)
 				end)
 			elseif verb == "carry" then
 				-- Dropped where there's no folder, they only open.
-				for _, one in ipairs(found) do o.open(one.at, one.name, function(own, why) if not own then told(nil, why) end end, spot) end
+				for _, one in ipairs(found) do o.open(one.at, one.name, function(own, why) if not own then told(nil, why) end end, spot, from) end
 			elseif verb == "take" then told(nil, "Files can only be moved into a folder.") end
 			if #lost > 0 then told(nil, table.concat(lost, " ")) end
 		end

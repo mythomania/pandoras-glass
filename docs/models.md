@@ -284,6 +284,20 @@ where a file brings no lights, or go.
   address (`everything.file_at`): that one is read as a whole and handed to the reader as bytes, so only up to 256 MiB, and a `.gltf`'s buffers and
   textures are the entries beside it in the same archive, found by `file_at.beside`. Any Way can read a file and what is beside it like this; PDFs and
   database tables still need a path and don't open from an archive. A web page doesn't show the inside of an archive at all yet.
+- **Avatars (VRM)** (the user: ".vrm/.vroid previews how hard"). A `.vrm` is a binary glTF with the extension `VRM` (version 0.x) or `VRMC_vrm` (1.0), so the
+  model Way shows it like a `.glb`: tile, side preview, window, in an archive, in a web page. What differs:
+  - *The front.* 0.x faces -Z, 1.0 faces +Z as glTF does. `Scene.front` is the angle around Y from +Z to the front, and the opening view stands
+    before it (`camera.frame`), so both versions look at the viewer.
+  - *MToon materials* (`VRMC_materials_mtoon`, or `"VRM/MToon"` in `materialProperties` of 0.x) are drawn in their base color and texture without
+    light, the stand-in that the MToon specification allows. Not drawn: shade color, rim, matcap, outline. The shade color would need three more
+    numbers in each draw's record, both shaders, the reader's transport and the page's types, and a faithful one a second texture per draw.
+  - *Nothing moves:* expressions, spring bones, look-at and constraints are counted in the metadata ("Expressions: 12, not animated") and give no notice.
+  - *Metadata* (Ctrl+I, and the search) is read by `lua/model/vrm.lua`; [metadata.md](metadata.md) has it. A `.glb` that is an avatar gets "Show metadata"
+    too: the window's own file is looked at once for that (its first 8 MiB), if it's on a disk.
+  - *The tile* is the thumbnail that the avatar carries, if it has one, and the drawn model otherwise. Measured with a made-up avatar of 9 MB (58,000
+    triangles, a 2048 px texture, a 1024 px thumbnail), drawn by the CPU: the thumbnail took about 0.1 s, drawing 0.85 to 1.1 s. The side preview and the
+    window always draw. In a web page tiles are always drawn.
+  - `.vroid` (a VRoid Studio project) isn't shown: see [questions.md](questions.md).
 - **After a restart** the window has the same view: `out()` holds the camera, the scene and, later, the animation and its time.
 - **If the file changes,** it's read again and the view stays (`View.looked`, `reload`).
 - **If the card's process is lost,** the last frame stays, the window says so, and the next view starts a new one and sends the buffers again from

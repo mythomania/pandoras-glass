@@ -316,6 +316,40 @@ The user went through docs/questions.md. Their words, by entry:
 - With next and previous: "what about a scrubber and count"
 - With a scrubber and count: "what if no known index and count"
 - A fault: "a failed drag onto one of our windows seems to... force the cursor to the center?"
+- Opening a .kra: "how can i open a kra as folder without opening preview"
+- Tabs and opening: "did we ever establish when to open the file in the same tab"; to my asking when the same tab is the right place:
+  "???? new tab should be ctrl+click no?"; to middle click and Ctrl+double click, since Ctrl+click toggles the selection in a list:
+  "possibly both yes. whatever's intuitive right?"
+- Icons: "also why almost everything names instead of icons"; to icons for the handful everyone knows with the name on hover and
+  words for everything else: "yes sounds about right"; on list/tiles/squares: "these could be a radio button bar sorta thing with
+  icons maybe but up to u"
+- Windows over other windows: "is it possible to make stacked windows non transparent"; windows lying on top of each other on
+  screen: "not opaque just more opaque (configurable)"
+- Avatars: ".vrm/.vroid previews how hard"
+- Unfocused windows: "also potentially configurable transparency or other effect(s) for unfocused windows"
+- A folder in pieces: "splitting a folder down the middle into two windows would be funny"; "i was thinking like a split kb so it'd
+  be one 'synced' window with two discontinuous halves"; "it's a thought experiment for now. how hard would it be for e.g. resizes
+  and moves and scroll state etc to be synced for example without ad hoc everything"; "what about splitting folders into a deck and
+  animated shuffle"; "uhh i mean a deck of windows not a deck of items"; not one window per item: "no, e.g. 2/3/6/13/52 subsets of
+  the folder"
+- Windows over windows, continued: "i would maybe like to think about uhh as an alternative to the darkening stacked windows, also
+  considering clipping windows below (we'd have to track our own geomety tho)"; to files under a dragged image vanishing: "only if
+  image counts as ui that would make things unreadable!"; per view or per region: "up to u :)", "possibly. i think in the end every
+  possible interpretation should be possible, and a lot of what we're implementing would be stepping stones to full generality"
+- The sound player: "mp3 scrubber too choppy? and why's its waveform made of little rectangles", "spectrum inconsistently sometimes
+  works and sometimes doesnt", "smooth vs pars", "etc etc"
+- Priorities, to my taking full generality as the measure for briefs: "maybe. i think our goal more or less for this initial stretch
+  is breadth in the sense of usefulness. 'what is/are the most useful tasks that we still can't do'"
+- The disk, December 27: agents' made-up trees of millions of small files filled the btrfs metadata of the user's root file system
+  until renames failed. Since then: no trial tree over 100,000 files, run folders deleted when a run ends, no run above 21 GiB of
+  metadata used.
+- Same tab is for places, not for every file. I had made a plain open of any file go in the same tab; the user: "when did i say
+  ????", "wtf, it was about opening folders no??? who made it about everything", "its about folders and folder-like things bc what
+  if you wanted to open something 7 levels deep"
+- A thing that is both itself and a place: ".kra are both images and folders no? not sure how to open as image vs poen as folder";
+  whether the folder view gets its own gesture: "*for now* depends on how often users would want one vs the other"; whether a choice
+  sticks: "??? for both questions it should depend on what users are actually doing in those cases no?"
+- "ooo imagine telemetry (esp. for things the app thinks are friction)"
 
 ## Status, December 27, 2026
 

@@ -666,7 +666,7 @@ return function(o)
 	
 					local all = {} --: is(all, List(cameras.Standing))
 					for i, camera in ipairs(d.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose, half = camera.half } end
-					local opened = { cameras = all, lacks = lacks, show = function(done)
+					local opened = { cameras = all, front = d.front, lacks = lacks, show = function(done)
 						local out = { least = d.least, most = d.most, lacks = lacks, draw = draw, changed = function(hear) hears[#hears + 1] = hear end, load = nil } --: is(out, model_way.Shown)
 						if is_heavy then
 							out.load = function()
