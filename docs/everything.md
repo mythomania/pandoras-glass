@@ -432,6 +432,13 @@ The user went through docs/questions.md. Their words, by entry:
 - Whether where a verb shows up is learned about each person and fixed by nobody in advance: "hm. possibly, not sure how but
   that's a problem for later"
 
+- On the cost of changing one thing in a program today: "also imagine downloading an entire rust toolchain and learning rust to
+  change 1 thing. and then probably never use rust for the next half a year"
+- On the app's own interface being authored by agents on the user's word: "it's not ideal yes. but there's a long way to go just
+  to get the important functionality in. testing DIP is important too". On typed verb-named functions, calls kept apart from
+  triggers, handed abilities and history as values happening to fit all this: "may or may not have been extremely intentional".
+  On key and pointer bindings being the one composition a person can change: "1 > 0"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
