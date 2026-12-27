@@ -275,6 +275,51 @@ build_rows() {
 		-DSQLITE_OMIT_DEPRECATED -DSQLITE_OMIT_SHARED_CACHE -Wl,-z,defs "$src/sqlite3.c" "$here/rows.c" -lm
 }
 
+# libwebp, libavif and libaom behind write.c, whose functions are all that is exported: it writes WebP, AVIF and GIF
+# (docs/converting.md, section 7). It isn't built unless it's asked for by name, as it's too large to come with the program:
+# tools/pictures.sh builds it on the person's computer. Of libaom there is only the encoder, for 8 bits. Nothing in it starts a
+# thread. Needs cmake, nasm and perl, too.
+#
+# Builds are reproducible: stripped, and without the build directory in __FILE__ or in what libaom says of how it was built.
+build_write() {
+	[ "$target" = linux-x86_64 ] && [ "$host" = "$target" ] || { echo "native.sh: write can only be built on and for linux-x86_64 so far" >&2; exit 1; }
+	for name in libwebp libaom libavif; do eval "$name=\$(fetch $name \"\$work\")"; done
+	# A download that fails doesn't end this by itself.
+	[ -e "$libwebp/src/webp/encode.h" ] && [ -e "$libaom/CMakeLists.txt" ] && [ -e "$libavif/include/avif/avif.h" ] ||
+		{ echo "native.sh: the sources of write couldn't be fetched" >&2; exit 1; }
+	flags="-O2 -fPIC -fvisibility=hidden -ffunction-sections -fdata-sections -DNDEBUG -ffile-prefix-map=$work=."
+	mkdir "$work/webp" "$work/aom" "$work/avif" "$work/yuv"
+	cd "$work/webp"
+	# What needs more than every x86_64 processor has is in files of its own, and is only called where the processor has it.
+	ls "$libwebp"/src/dec/*.c "$libwebp"/src/dsp/*.c "$libwebp"/src/enc/*.c "$libwebp"/src/utils/*.c "$libwebp"/src/mux/*.c "$libwebp"/sharpyuv/*.c |
+		grep -v -e _sse41.c -e _avx2.c | xargs -P "$jobs" -n 8 $cc -c $flags -I"$libwebp" -DWEBP_HAVE_SSE41 -DWEBP_HAVE_AVX2
+	$cc -c $flags -msse4.1 -I"$libwebp" "$libwebp"/src/dsp/*_sse41.c
+	$cc -c $flags -mavx2 -I"$libwebp" "$libwebp"/src/dsp/*_avx2.c
+	cd "$work/aom"
+	# In the environment, as libaom keeps the options that cmake is given in the library.
+	CFLAGS="-fvisibility=hidden -ffunction-sections -fdata-sections -ffile-prefix-map=$work=." cmake "$libaom" -DCMAKE_BUILD_TYPE=Release \
+		-DCONFIG_PIC=1 -DENABLE_NASM=1 -DCONFIG_AV1_DECODER=0 -DCONFIG_AV1_HIGHBITDEPTH=0 -DCONFIG_MULTITHREAD=0 -DCONFIG_WEBM_IO=0 \
+		-DCONFIG_LIBYUV=0 -DCONFIG_DENOISE=0 -DENABLE_DOCS=0 -DENABLE_EXAMPLES=0 -DENABLE_TESTS=0 -DENABLE_TOOLS=0 >&2
+	make -j "$jobs" aom >&2
+	cd "$work/avif"
+	set --
+	for each in "$libavif"/src/*.c; do
+		case "${each##*/}" in codec_aom.c) ;; codec_*) continue ;; esac
+		set -- "$@" "$each"
+	done
+	printf '%s\n' "$@" | xargs -P "$jobs" -n 4 $cc -c $flags -I"$libavif/include" -I"$libavif" -I"$libavif/third_party/libyuv/include" \
+		-I"$libaom" -I"$work/aom" -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_ENCODE=1
+	# The part of libyuv that libavif has in it, for scaling, which it refers to.
+	cd "$work/yuv"
+	$cc -c $flags -I"$libavif/third_party/libyuv/include" "$libavif"/third_party/libyuv/source/*.c
+	echo "{ global: write_*; local: *; };" >"$work/public"
+	# -s: as for FFmpeg.
+	shared libwrite.so -Wl,-s -Wl,--gc-sections -Wl,-Bsymbolic -Wl,-z,defs -Wl,--version-script="$work/public" -fvisibility=hidden \
+		-DWRITE_WEBP -DWRITE_AVIF -I"$here/../data/c/write" -I"$libwebp/src" -I"$libavif/include" "$here/write.c" \
+		"$work"/webp/*.o "$work"/avif/*.o "$work"/yuv/*.o "$work/aom/libaom.a" -lm
+	rm -r "$libwebp" "$libaom" "$libavif" "$work/webp" "$work/aom" "$work/avif" "$work/yuv"
+}
+
 # Tree-sitter behind colors.c, whose functions are all that is exported, and what unpacks grammars.
 build_colors() {
 	src=$(fetch tree-sitter "$work")

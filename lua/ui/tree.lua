@@ -57,7 +57,8 @@ Node.__index = Node
 --   wholes: the number of groups that are drawn as one picture.
 --   guests: the parts with a ui.kept of their own, by path.
 --   is_anew: the root or the page was rebuilt since the last update. sized: the number of resizes.
---: Hub = { guests = Map(String, elements.Guest), opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
+--   page: the path of the part that has the page: how much room that has is what a look's `below` and `above` mean.
+--: Hub = { page = Optional(String), guests = Map(String, elements.Guest), opens = Boolean, is_anew = Boolean, sized = Number, wholes = Number, tops = List(Node), opened = Optional(Node), person = elements.Person, kept = keeping.Kept, waiting = List(Node), unfilled = List(Node), by_path = Map(String, Node), damage = List(region.Rect), spoiled = Number, stale = Boolean, scale = Number, focus = Optional(String), by_key = Boolean, active = Boolean, hovered = Optional(String), pressed = Optional(String), came_from = Map(String, String), errors = List(String), twins = List(Twins), wants = Optional(String), show = Optional(String), made = Number, longs = Set(Node), child = Function({ Node }, { elements.Child }), state = states.State }
 
 -- State of views.
 --   items: the existing item nodes, by key. at: the scroll position; place: the same, shared with others. version: the last processed version of the place's
@@ -432,6 +433,7 @@ local function make(node)
 	-- A window puts a frame around its page, so that isn't always the root.
 	local is_page = false --: is(is_page, Boolean)
 	if result and result.kind == "part" then is_page = result.is_page == true and not guest_at(hub, node.path .. "/") else end
+	if is_page then hub.page = node.path end
 	if not node.parent or is_page then hub.is_anew = true end
 	if not result then
 		hub.errors[#hub.errors + 1] = node.path .. ": " .. (why or "")
@@ -1190,8 +1192,10 @@ function UI:resize(w, h, scale)
 	local hub = self.hub
 	-- One to the same size doesn't reach the views inside, as nothing is measured again.
 	if w ~= self.w or h ~= self.h then hub.sized = hub.sized + 1 end
+	local by_w = w - self.w
 	self.w, self.h, hub.scale, hub.stale = w, h, scale, true
-	hub.state:resize(w)
+	-- What is beside the page keeps its width until it has been arranged again.
+	hub.state:resize(hub.state.w + by_w)
 	hub.damage = { { 0, 0, ceil(w * scale), ceil(h * scale) } }
 end
 
@@ -1625,9 +1629,11 @@ function UI:run_timers(now)
 end
 --: is_function(UI.run_timers, { UI, Number }, { Optional(Number) })
 
--- What the guests know of their size and want of the focus.
+-- What the page and the guests know of their size, and what guests want of the focus.
 local function ask_guests(hub)
 	--: is(hub, Hub)
+	local page = hub.page and hub.by_path[hub.page]
+	if page and page.w ~= hub.state.w then hub.state:resize(page.w) end
 	for at, guest in pairs(hub.guests) do
 		local node, state = hub.by_path[at], guest.state
 		if node and state.w ~= node.w then state:resize(node.w) end

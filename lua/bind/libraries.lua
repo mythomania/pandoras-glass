@@ -59,6 +59,11 @@ return function(root)
 			directories = { c .. "colors/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/colors/looked-up.claims" }, platforms = all,
 			root = root, kept = c .. "kept/colors.PLATFORM", builds = {} },
+		-- Not in native/: tools/pictures.sh builds it on the person's computer, always the same, and this is that build.
+		write = { name = "write", version = "write 1", headers = { "write.h" },
+			directories = { c .. "write/", c .. "LIBC/" }, defines = {},
+			claims = { c .. "claims/write/looked-up.claims" }, platforms = { "linux-x86_64" },
+			root = root, kept = c .. "kept/write.PLATFORM", builds = { ["linux-x86_64"] = { ["8eaa5ca8e20637ea"] = "write 1" } } },
 		win = { name = "win", version = "win 1", headers = { "win.h" },
 			directories = { c .. "win/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/win/looked-up.claims" }, platforms = { "windows-x86_64" },
