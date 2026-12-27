@@ -670,7 +670,7 @@ local function begin_shared(now, gives, device, is_private)
 		local drawing_models, tools = require("everything.drawing_models"), { now_ms = sys.now_ms, wake = sys.wake }
 		open_models[device] = open_models[device] or drawing_models.kept()
 		model_writer = model_writer or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
-		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device],
+		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device], most_bytes = function() return model_limit("max_geometry_mebibytes", 256) * 2 ^ 20 end,
 			set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
 	end
 	local function limited(folder, path, only_saves)
