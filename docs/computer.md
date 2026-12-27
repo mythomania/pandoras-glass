@@ -42,12 +42,13 @@ if the crontab is writable, cron's log is readable and the shell supports the tr
 | latency and sample rate chosen by | the program | the server | the server, on request | the server, on request |
 | free routing | no | yes | yes | no, only moving a stream to another device |
 
-There are four interfaces, independent of the backend:
+There are five interfaces, independent of the backend:
 
 - **`SoundOutput`** plays several sounds, each with its own sample rate. `lua/sound/output.lua` implements it for the PulseAudio protocol. Playback time continues without a server, so video keeps running.
 - **`SoundLine`** is one stream with a fixed sample rate, for playback or recording (ALSA, JACK, PipeWire). `mixed_output` turns any of them into a `SoundOutput` by mixing and resampling. All three use ALSA's library in a separate process (`lua/apart/alsa.lua`), so no Lua runs in real-time threads.
 - **`SoundDevices`** lists devices, volumes, playing and recording programs. `levels` is `nil` where there's no volume control.
 - **`Connections`** are the ports and links of JACK and PipeWire, for audio and MIDI.
+- **`SoundGraph`** (`lua/sounds/sound_graph.lua`) is the same without ports, for showing and changing who hears whom: things that give or take sound (a program's stream, a device, a device's monitor), one line between two of them, `connect`, `disconnect`, and `follow_levels`. `lua/sounds/pipewire_graph.lua` implements it in PipeWire's own protocol (`pipewire_native.lua`, `pipewire_pod.lua`: the registry, each node's description, links by `link-factory`, removal through the registry), without a library or the `pw-*` tools; `linux.system` hands it out as `sys.sound_graph`. A line is all links between two nodes: channels of the same position are linked, and a single channel with all of the other side. What the session manager linked is `made_by = "system"`. Levels are `lua/sounds/pulse_levels.lua`: one peak-detect recording stream per thing through the PulseAudio protocol (25 values a second), which PipeWire's own protocol can't give without shared memory and a realtime thread. Measured in a box with a null sink: four meters cost the server's two processes about 0.75% of a core together. Tried against PipeWire 1.6.11 with WirePlumber 0.5.18 only.
 
 Behavior:
 
