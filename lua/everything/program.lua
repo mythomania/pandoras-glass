@@ -927,10 +927,13 @@ function M.new(o)
 	local trash_place = nil --: is(trash_place, Optional(trash_places.TrashPlace))
 	-- Asked for here, as this function has as many of the file's modules as LuaJIT lets it use.
 	local TRASH = require("everything.trash_place").PLACE
-	local travel = travels.new({ is_place = function(at) return at == TRASH or require("everything.list_kinds").places[at] == true end, above = function(at)
-		if trash_place then return trash_place.above(at) end
-		return nil, ""
-	end, reach = reach, types = o.types, open = function(at, name, state, into, told, from, wanted)
+	local on_disk = require("everything.travel_disk")
+	local travel = travels.new({ is_place = function(at) return at == TRASH or require("everything.list_kinds").places[at] == true or on_disk.is_place(at) end, parent_of = function(at)
+		return on_disk.parent_of(reach, at, function(inside)
+			if trash_place then return trash_place.above(inside) end
+			return nil, ""
+		end)
+	end, types = o.types, open = function(at, name, state, into, told, from, wanted)
 		-- It takes the place among the tabs that the one before it has.
 		local slot = tab_groups.hold(from)
 		local apart, asked = wanted and wanted.apart, wanted --: is(asked, Optional(thing_windows.Wanted))

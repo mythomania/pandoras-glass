@@ -35,9 +35,11 @@ local ways = require("everything.way")
 --: Above = { name = String, to = String }
 -- For what is shown in a part of the window `owner`: `inside` has its place there. close(): closes that window.
 --: Docked = { owner = String, inside = browsers.Element, close = Function({}, {}) }
+-- Shown: name(named): what the next window that is opened is called, also one that takes another's place in its window (its id stays the window's then). owner_of(node): the id of the window that this element is in, or nil
 --: Named = { docked = Optional(Docked), id = String, above = Function({}, { List(Above) }), takes_files = Boolean }
---: Shared = { activated = Function({ Optional(String) }, {}), log = Function({ String }, {}), bindings = bindings.Bound }
---: Shown = { colors = color_dialog.Dialogs, own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}) }
+-- tabs_above(): whether the tab strip is above the rest of the bar, and not between it and what the window shows.
+--: Shared = { tabs_above = Function({}, { Boolean }), activated = Function({ Optional(String) }, {}), log = Function({ String }, {}), bindings = bindings.Bound }
+--: Shown = { colors = color_dialog.Dialogs, own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}), owner_of = Function({ browsers.Element }, { Optional(String) }) }
 -- One of the two ranges can be empty. Lines are counted from 0, and `to` isn't included.
 --: Region = { from_before = Number, to_before = Number, from_after = Number, to_after = Number }
 --: Difference = { before = List(String), after = List(String), regions = List(Region) }
