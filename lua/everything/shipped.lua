@@ -36,7 +36,7 @@ M.people = {
 	switch_window = { label = "Switch window…", words = "open windows list tabs go to", is_here = true },
 	switch_same = { label = "Switch to another window of this type…", words = "open windows list texts tabs go to", is_here = true },
 	restart = { label = "Restart to update", words = "new version upgrade quit reopen", is_here = true },
-	reopen_closed = { label = "Reopen closed window", about = "Repeat for earlier ones.", words = "undo close recently closed restore tab back", is_here = true },
+	reopen_closed = { label = "Reopen closed window", about = "Repeat for more", words = "undo close recently closed restore tab back", is_here = true },
 	quit = { label = "Quit", is_here = true, is_last = true },
 	-- These are in the search window only, as they're about no window.
 	key_anywhere = { label = "Enable global shortcut for search", words = "key from anywhere open hotkey launcher summon desktop", is_here = true },
