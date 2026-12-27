@@ -126,6 +126,11 @@
 -- getContext("webgl2", options): nil where there is none.
 --: HTMLCanvasElement = { width = Number, height = Number, getContext = Function({ String, Optional(WebGLOptions) }, { Optional(WebGL2RenderingContext) }), listen = CanvasEvents }
 
+-- Tells when an element begins and ends to be seen in the page. new(hear): hear(entries), of which the last one is how it is now.
+--: IntersectionEntry = { isIntersecting = Boolean }
+--: IntersectionObserver = { observe = Function({ HTMLCanvasElement }, {}), disconnect = Function({}, {}) }
+--: IntersectionObservers = { new = Function({ Function({ List(IntersectionEntry) }, {}) }, { IntersectionObserver }) }
+
 -- Months count from 0.
 --: Date = { getTime = Function({}, { Number }), getFullYear = Function({}, { Number }), getMonth = Function({}, { Number }), getDate = Function({}, { Number }), getHours = Function({}, { Number }), getMinutes = Function({}, { Number }), getSeconds = Function({}, { Number }) }
 -- One of now without arguments.
@@ -147,7 +152,7 @@
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
---:   Element = Elements, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
+--:   Element = Elements, IntersectionObserver = IntersectionObservers, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
 --:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 

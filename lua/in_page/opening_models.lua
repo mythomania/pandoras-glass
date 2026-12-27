@@ -38,6 +38,8 @@ local USUAL = { geometry_bytes = 64 * 1024 * 1024, texture_bytes = 64 * 1024 * 1
 -- The side of the picture that stands for a model that isn't loaded.
 local STILL = 1024
 local HEAVY = "This model is large for this device, so this is a picture of it. “Load anyway” in the menu loads it."
+-- For so long a model isn't seen when its context is given back (ms).
+local HIDDEN_MS = 5000
 -- The nearest that is drawn, as a part of the farthest.
 local NEAREST = 1e-3
 
@@ -280,7 +282,9 @@ return function(o)
 					for i, lack in ipairs(d.lacks) do lacks[i] = { text = lack.text, is_minor = lack.is_minor } end
 					local canvas, card, trouble = nil, nil, nil
 					--: is(canvas, Optional(browsers.HTMLCanvasElement)); is(card, Optional(Card)); is(trouble, Optional(String))
-					local is_closed, is_lost, round = false, false, 0
+					local is_closed, is_lost, round, is_started = false, false, 0, false
+					local unwatch = function() end
+					--: is(unwatch, Function({}, {}))
 					-- Too much for this device to load by itself: a picture from the computer stands for it until the user wants it loaded.
 					local is_heavy, still = d.vertex_bytes + d.index_bytes > limits.geometry_bytes, nil
 					--: is(still, Optional(Still))
@@ -486,11 +490,40 @@ return function(o)
 					--: is_function(load, { browsers.WebGL2RenderingContext }, {})
 					local function start()
 						local on = canvas
-						if not on or card or trouble then return end
+						if not on or is_started or trouble then return end
+						is_started = true
 						local gl = on.getContext("webgl2", { alpha = true, antialias = false, depth = false, premultipliedAlpha = true })
 						if not gl then
 							trouble = "Can't show this model: this browser has no WebGL 2."
 							return
+						end
+						-- A browser has few contexts for all its pages. One that isn't seen for a while is given back, and what it had is asked for again
+						-- when it's seen, from what the browser kept of the answers.
+						local loser, waits, is_let_go = gl.getExtension("WEBGL_lose_context"), nil, false
+						--: is(waits, Optional(browsers.Timer))
+						local watching = browser.IntersectionObserver.new(function(entries)
+							local last = entries[#entries]
+							local is_seen = last ~= nil and last.isIntersecting
+							browser.clearTimeout(waits)
+							waits = nil
+							if not loser or is_closed then return end
+							if is_seen then
+								if is_let_go then
+									is_let_go = false
+									loser.restoreContext()
+								end
+								return
+							end
+							waits = browser.setTimeout(function()
+								if is_closed or is_lost or is_let_go then return end
+								is_let_go = true
+								loser.loseContext()
+							end, HIDDEN_MS)
+						end)
+						watching.observe(on)
+						unwatch = function()
+							browser.clearTimeout(waits)
+							watching.disconnect()
 						end
 						on.listen.webglcontextlost(function(event)
 							event.preventDefault()
@@ -661,6 +694,7 @@ return function(o)
 						end)
 					end, close = function()
 						is_closed = true
+						unwatch()
 						round = round + 1
 						local now = card
 						card = nil

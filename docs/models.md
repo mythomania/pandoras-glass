@@ -313,7 +313,9 @@ the computer for both (`limits` of `everything.model_views`). A picture is drawn
 around, no far end. Elsewhere it is WebGL's usual depth between a near and a far distance around the scene, and the nearest thousandth of the far
 distance isn't drawn. Seen with pairs of surfaces 1e-3 to 1e-7 of the scene's size apart, from the opening view: Firefox tells four of the five
 apart, as far as 32-bit floats go. Chrome's software renderer (SwiftShader) tells two apart, with either kind of depth and also in a bare canvas
-without this module, so that is its own interpolation; Chrome on a real card wasn't tried. **Not built yet:** a hidden window letting go of its context.
+without this module, so that is its own interpolation; Chrome on a real card wasn't tried. A model that isn't seen in the page for five seconds gives its context back
+(`WEBGL_lose_context`) and asks for everything again when it's seen, which is also what happens after a context is lost otherwise; seen in Chrome by
+hiding the canvas and showing it again.
 What a browser can't take as stored is left out and said: a stride above 255, indices that aren't one after the other, and indices that could have the
 value that restarts a strip.
 
