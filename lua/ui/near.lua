@@ -82,6 +82,12 @@ function M.open(o)
 end
 --: is_function(M.open, { Options }, { Optional(Near), Optional(String) })
 
+local function show_cursor(self)
+	--: is(self, Near)
+	self.o.cursor(self.input:cursor())
+end
+--: is_function(show_cursor, { Near }, {})
+
 function Near:event(e)
 	--: is(e, windows.Event)
 	local popup, input, tell = self.popup, self.input, self.o.pointer
@@ -103,7 +109,7 @@ function Near:event(e)
 		if is_new then told("enter", e.x, e.y) end
 		if not told("move", e.x, e.y) then
 			input:move(e.x / popup.scale, e.y / popup.scale)
-			self.o.cursor(input:cursor())
+			show_cursor(self)
 		end
 	elseif e.type == "pointer_leave" then
 		self.is_inside = false
@@ -180,6 +186,8 @@ function Near:show()
 	if not list then return end
 	popup:show(list, changed)
 	self.input:hover()
+	-- Another element may lie under the pointer now.
+	if self.is_inside then show_cursor(self) end
 end
 
 function Near:is_drawn() return self.gone or not (self.ui.hub.stale and self.popup:ready()) end
