@@ -284,6 +284,9 @@ The user went through docs/questions.md. Their words, by entry:
 - A compositor that stacks a window's popups above other windows (sway), and replacing popups by another kind of surface: "can be
   popups on compositors that arent wrong right"
 - Agents deleting their own scratch files, under "anything we for sure no longer need, you're free to delete": "yes can confirm"
+- Which end of Discord a game's sound goes to: "true but i mean discord stream capture"
+- Dead controls while a folder was measured: the row above the window; the pointer "idk, probably tried both"; "visible but dead yes.
+  the other controls worked iirc"; later "hmm seems fine now". Measuring the home folder: "im only getting 60k/s on ~"
 
 ## Status, December 27, 2026
 
