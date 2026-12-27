@@ -628,17 +628,18 @@ export function presentation(shared) {
 		}, { signal });
 		root.addEventListener("dragover", (e) => {
 			if (!e.dataTransfer) return;
-			const type = passing.takes(given_of(e.dataTransfer), true);
-			if (type === undefined) return;
+			const given = given_of(e.dataTransfer, e);
+			// Over what isn't a folder; otherwise takes() says it.
+			e.dataTransfer.dropEffect = e.dataTransfer.types.includes(FILES) ? "copy" : "move";
+			if (passing.takes(given, true) === undefined) return;
 			e.preventDefault();
-			e.dataTransfer.dropEffect = type === FILES ? "copy" : "move";
 			passing.over(true);
 			under(e);
 		}, { signal });
 		root.addEventListener("dragleave", ({ relatedTarget }) => { if (!(relatedTarget instanceof Node && root.contains(relatedTarget))) passing.over(false); }, { signal });
 		root.addEventListener("drop", (e) => {
 			if (!e.dataTransfer) return;
-			const given = given_of(e.dataTransfer);
+			const given = given_of(e.dataTransfer, e);
 			if (passing.takes(given, true) === undefined) return;
 			e.preventDefault();
 			activate(id);

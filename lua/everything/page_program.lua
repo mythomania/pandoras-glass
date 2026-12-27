@@ -26,6 +26,7 @@ local folder_carried = require("folders.folder_carried")
 local folder_types = require("folders.folder_types")
 local folders = require("folders.folder")
 local following = require("everything.following")
+local dropping = require("everything.dropping")
 local handed = require("everything.handed")
 local json = require("web.json")
 local languages = require("writing.languages")
@@ -200,6 +201,8 @@ local function writing(browser)
 end
 --: is_function(writing, { browsers.Window }, { arranging.Written })
 
+-- One table, as a function can only use 60 names from outside.
+local asked_first = { Search = search_carried.Search, Tiles = tiles_carried.Tiles }
 local function two(number) return (number < 10 and "0" or "") .. number end
 --: is_function(two, { Number }, { String })
 
@@ -476,13 +479,15 @@ return function(browser, parts)
 		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
 	local uploads = parts.uploading({ reach = reach, doing = work, now_ms = now_ms })
 	local downloads = parts.downloading({ types = types, file_of = file_of, now_ms = now_ms })
+	local drops = dropping.new({ keys = shipped.drops, can_link = false })
 	local function take(given, to, from)
 		--: is(given, selections.Given); is(to, Optional(Thing)); is(from, Optional(Own))
 		-- Beside a file whose window it is.
 		local folder_at = to and to.seen
+		local does = drops.verb(given, to)
 		local beside = from and thing.place_of(from.thing.at)
 		if given.types[handed.OWN] then
-			given.read(handed.OWN, function(own) if own then pasted.put(own, folder_at, from) end end)
+			given.read(handed.OWN, function(own) if own then pasted.put(own, folder_at, from, nil, does) end end)
 		elseif not (from and uploads.add_from(given, folder_at or beside or SHARED, from)) then
 			selections.read_text(given, function(content)
 				if not content or content == "" then return end
@@ -705,7 +710,10 @@ return function(browser, parts)
 			local many = 0
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
-		end, asked = nil, download = downloads.add, take = take, offer = function(things, verb) return parts.offer(things, verb, types) end, takes = function(given)
+		end, asked = nil, download = downloads.add, take = take, drops = drops, offer = function(things, verb)
+			if verb == "carry" then drops.carry(things, "move") end
+			return parts.offer(things, verb, types)
+		end, takes = function(given)
 			if not first.can_arrange then return nil end
 			return given.types[handed.OWN] and handed.OWN or given.types[parts.FILES] and parts.FILES or selections.text_type(given.types)
 		end, gone = function(own)
@@ -835,8 +843,8 @@ return function(browser, parts)
 		end })
 	end
 
-	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then search = found.value else log(results.why(found)) end end)
-	carried.ask(side, "tiles", "", "reads", nil, tiles_carried.Tiles(side), function(found)
+	carried.ask(side, "search", "", "reads", nil, asked_first.Search(side), function(found) if found.is == "done" then search = found.value else log(results.why(found)) end end)
+	carried.ask(side, "tiles", "", "reads", nil, asked_first.Tiles(side), function(found)
 		if found.is ~= "done" then
 			local node = document.createElement("p")
 			node.textContent = results.why(found)
