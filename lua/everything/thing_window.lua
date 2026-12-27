@@ -1162,7 +1162,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 	-- The action is already asking for the name, but the folder keeps the keyboard, so that everything else can be done as if it weren't.
 	offer_name = function(name)
 		--: is(name, String)
-		if not bindings.is_bound(program.bindings, "begin rename") then return end
+		if not program.bindings.by_id["begin rename"] then return end
 		local tries, last = 0, nil --: is(last, Optional(presentations.Box))
 		local function look()
 			local window, own_things = opened, view and view.things

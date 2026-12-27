@@ -188,8 +188,10 @@ function M.route(options, all)
 			for _, each in ipairs(options.controls()) do if not has[each.id] then out[#out + 1] = each end end
 			return out
 		end,
+		-- While the focus is in one, a key is its own first, then its content's, and only then the window's: Ctrl+F in a text searches the text, and doesn't filter the folder around it.
 		press = function(name, is_in_text, event)
 			--: is(name, String); is(is_in_text, Boolean); is(event, bindings.Event)
+			local is_inside = false
 			for _, one in ipairs(all()) do
 				local there, box = one.given(), one.box()
 				if not there or not box then continue end
@@ -203,9 +205,18 @@ function M.route(options, all)
 					if is_on then return there.press(name, is_in_text, event) end
 				elseif x and y then
 					if x >= box.x and y >= box.y and x < box.x + box.w and y < box.y + box.h then return there.press(name, is_in_text, event) end
-				elseif (is_asking or one.has_focus()) and there.press(name, is_in_text, event) then return true end
+				else
+					if (is_asking or one.has_focus()) and there.press(name, is_in_text, event) then return true end
+					is_inside = is_inside or one.has_focus()
+				end
 			end
-			return options.press(name, is_in_text, event)
+			if not is_inside then return options.press(name, is_in_text, event) end
+			if not event.is_unused then return false end
+			if options.press(name, is_in_text, event) then return true end
+			event.is_unused = false
+			local is_taken = options.press(name, is_in_text, event)
+			event.is_unused = true
+			return is_taken
 		end,
 		picks = function(paths)
 			local one, inner = in_one(paths)

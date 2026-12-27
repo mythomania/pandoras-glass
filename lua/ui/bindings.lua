@@ -12,7 +12,6 @@
 --   bindings.of_text(key) -> the key by the character it types, without Shift, or nil if that isn't different: "ctrl++" for Ctrl+Shift+1 where that types +. nil for letters, since bindings for those
 --     include Shift. Look it up after of_key
 --   bindings.presses(key) -> all that it can be bound as, in the order in which they are to be tried. bindings.is_modifier(key): it's only held for others
---   bindings.is_bound(bound, id): whether there is any input for the command
 --   bindings.bind(list, own, own_pointer) -> bound, for lookups. own: the user's keys, by id, which replace the defaults; none if the list is empty. own_pointer: the same for pointer inputs, or nil
 --   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command handled it. press: a key in this notation, or a pointer input
 --   bindings.has(bound, id, scope, press): whether this input is bound to this command
@@ -110,13 +109,6 @@ function M.has(bound, id, scope, press)
 	return false
 end
 --: is_function(M.has, { Bound, String, String, String }, { Boolean })
-
-function M.is_bound(bound, id)
-	--: is(bound, Bound); is(id, String)
-	for _, there in pairs(bound.by_press) do for _, one in ipairs(there) do if one.id == id then return true end end end
-	return false
-end
---: is_function(M.is_bound, { Bound, String }, { Boolean })
 
 function M.run(bound, commands, scope, press, is_in_text, event)
 	--: is(bound, Bound)
