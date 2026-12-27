@@ -216,6 +216,7 @@ The user went through docs/questions.md. Their words, by entry:
 - An idea, nothing ordered: "ooo maybe sync, s3, backup etc". On the typed quality's row: "unnecessarily wordy", "or quality 60/100"; on a number meaning JPEG's scale for other formats: "what." (it is the format's own).
 - Asked whether that means their files in a bucket like a folder, or the app's own data kept in step across machines: "both probably? like think of them as general capabilities".
 - Ideas, nothing ordered: "hmm i guess maybe also being able to save and load window arrangements and have multiple open at a time and/or groups and arbitrary metadata for filtering etc"; "also thinking about adapters for the user's data like pad/lumens goals"; "standard things too like todo, calendar, alarm, stopwatch etc idk like a home assistant".
+- And as examples of such adapters: "e.g. categorizing bookmarks and/or browser history and viewing them in something that isn't big list. YouTube and Spotify history idk how impossible to fetch, possibly doable if we open the folders although iirc Spotify has an api and for YouTube we can handle pc using similar approach as web scrobbler".
 
 ## Status, December 27, 2026
 
