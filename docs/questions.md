@@ -415,3 +415,16 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Movement:** stripes run along a line, faster and stronger with the level; each tile has a meter. Pulses or one of the two alone may read better.
 - **Lines are chosen with the pointer only;** arrow keys go through tiles and lines in one order, and nothing shows which line the keyboard is on.
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
+
+## Painting a value (December 27, 2026)
+
+The user asked: "should e.g. drag on a list of checkbox controls toggle them all to whatever value the first one was? too ad-hoc?". Built on the coordinator's design (docs/ui.md, "Painting a value"); the user has said nothing on these.
+
+- **Which value.** Taken: the one the pressed checkbox gets from the press, so a drag that begins on an unchecked one checks. "whatever value the first one was" can also be read as the value it had before.
+- **Which checkboxes.** Taken: those at the same place in a sibling of a keyed element around the pressed one, so the other checkboxes of a group (also side by side, as the options of Find) or the same checkbox in the other rows of a list or table. Rows of a table with two checkboxes are painted along the row or down the column, whichever the pointer reaches first.
+- **A checkbox that shows "mixed"** isn't painted and doesn't start a stroke. Taken: this, as only undo could put it back, and not everything has undo.
+- **After Escape, redo brings a stroke in a text-backed tree (JSON, TOML, YAML) back.** Taken: left so.
+- **The list doesn't scroll** when the pointer reaches its edge during a stroke; the wheel works meanwhile. Taken: not built.
+- **Filters of a list where one choice excludes the others** (a group that isn't text) are painted like checkboxes, and the last one crossed stays on. Taken: left so.
+- **In a web page** checkboxes are the browser's, and nothing is painted.
+- **Columns and filters of a list aren't undone at all** (Ctrl+Z does nothing after choosing one, painted or clicked; that was so before). Taken: left so; a stroke there can only be taken back with Escape while it's made.

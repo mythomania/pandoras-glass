@@ -25,6 +25,8 @@
 --     together with neighbors of their kind; any other stands alone. Without anchor and caret, the caret goes after s.
 --   on:change(parts, kind, after): several places as one edit, which is undone as one. parts: in the order of the text, which each speaks of as it is before the edit, and none overlaps another. after: the selections then
 --   on:undo(), on:redo()
+--   on:together(is_on, is_back): from now on, each edit that doesn't touch a place of the one before it becomes one edit with that, which is undone as one, whatever their kinds and whenever they're made;
+--     or no longer, and is_back: that one edit is undone, if it's still the last. For several changes that one gesture makes (ui.kept's stroke). Twins share it
 --   on:know(content): a version of the text that is in memory anyway, as the file has it. What undoing brings back shares it, so that it isn't there twice and comparing the two is fast. nil: none
 --   on.stuck(is_forth): a step couldn't be undone (or, is_forth, redone), as its long text can't be read any more; nothing has changed
 --   on.heard(how, edit): what was done just now, for whoever writes that down; there can be one. "new": this edit; "more": the last one goes on, and is this by now; "undo", "redo": of this one; "anew": it started over, and the edit says nothing
@@ -75,6 +77,8 @@ M.one_line = one_line
 
 -- The text as one string, and what it was put together from.
 --: Joined = { of = pieces.Pieces, text = String }
+-- Edits are becoming one (together). edit: the one they have become so far, which is in `done`.
+--: Joining = { edit = Optional(Edit) }
 
 local Text = {}
 Text.__index = Text
@@ -132,12 +136,13 @@ local function new_text(opts)
 	--: is(following, List(Hearing))
 	-- Closed, as the times of saved edits are of another clock.
 	local joined = nil --: is(joined, Optional(Joined))
+	local joining = nil --: is(joining, Optional(Joining))
 	local twins = {} --: is(twins, List(Text))
 	local finish = content.bytes
 	local anchor, caret, affinity = saved and saved.anchor or finish, saved and saved.caret or finish, saved and saved.affinity or "down"
 	local selected = { { anchor = anchor, caret = caret, affinity = affinity } }
 	--: is(selected, List(Selection))
-	return setmetatable({ content = content, joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, is_fixed = opts.can_change == false, now_ms = opts.now_ms,
+	return setmetatable({ joining = joining, content = content, joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, is_fixed = opts.can_change == false, now_ms = opts.now_ms,
 		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, stuck = stuck, following = following, twins = twins }, Text)
 end
 
@@ -359,13 +364,41 @@ local function continues(e, last)
 end
 --: is_function(continues, { Edit, Edit }, { Boolean })
 
+-- The parts of an edit that does what `last` did and then what e did, or nil if a place of e touches one of last, or one of them has a long text.
+local function parts_with(last, e)
+	--: is(last, Edit)
+	--: is(e, Edit)
+	local own, out, i = last.parts, {}, 1 --: is(out, List(Part))
+	for _, one in ipairs(own) do if one.removed_held or one.inserted_held then return nil end end
+	-- How much further the text is by what last did before a place.
+	local shift = 0
+	for _, one in ipairs(e.parts) do
+		if one.removed_held or one.inserted_held or #one.removed >= HELD or #one.inserted >= HELD then return nil end
+		local before = own[i]
+		while before and before.pos + shift + #before.inserted < one.pos do
+			out[#out + 1], shift, i = before, shift + #before.inserted - #before.removed, i + 1
+			before = own[i]
+		end
+		if before and before.pos + shift <= one.pos + #one.removed then return nil end
+		out[#out + 1] = { pos = one.pos - shift, removed = one.removed, inserted = one.inserted }
+	end
+	for j = i, #own do out[#out + 1] = own[j] end
+	return out
+end
+--: is_function(parts_with, { Edit, Edit }, { Optional(List(Part)) })
+
 local function record(self, e)
 	--: is(self, Text)
 	--: is(e, Edit)
 	clear(self.undone)
 	local done = self.done
 	local last = done[#done]
-	if last and not self.closed and continues(e, last) then
+	local joining = self.joining
+	local both = joining and last and joining.edit == last and parts_with(last, e)
+	if joining and last and both then
+		last.parts, last.after, last.at = both, e.after, e.at
+		tell(self, "more", last)
+	elseif last and not joining and not self.closed and continues(e, last) then
 		for i, own in ipairs(last.parts) do
 			local one = e.parts[i]
 			if one and e.kind == "type" then
@@ -389,6 +422,7 @@ local function record(self, e)
 		e.parts = parts
 		done[#done + 1] = e
 		if #done > UNDO_LIMIT then table.remove(done, 1) end
+		if joining then joining.edit = e end
 		tell(self, "new", e)
 	end
 	self.closed = false
@@ -644,6 +678,17 @@ function Text:undo()
 	self.undone[#self.undone + 1] = e
 	tell(self, "undo", e)
 end
+
+function Text:together(is_on, is_back)
+	--: is(is_on, Boolean)
+	--: is(is_back, Boolean)
+	local was, now = self.joining, is_on and { edit = nil } or nil --: is(now, Optional(Joining))
+	self.joining = now
+	for _, one in ipairs(self.twins) do one.joining = now end
+	local e = was and was.edit
+	if is_back and e and self.done[#self.done] == e then self:undo() end
+end
+--: is_function(Text.together, { Text, Boolean, Boolean }, {})
 
 function Text:redo()
 	before_all(self)

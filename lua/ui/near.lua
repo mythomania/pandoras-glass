@@ -6,7 +6,7 @@
 --       passes: the pointer goes to what is below it
 --     pointer(what, x, y, e) -> whether the event was handled: called for pointer events before the content gets them: "enter", "move", "leave", "press", "release". x, y: from the window's top left corner, in
 --       logical pixels. cursor(shape): called when the pointer's shape changes
---   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
+--   near:event(e) -> whether the event was for it. near:key(e) -> whether the content handled it. near:give_up(): as ui.input's. near:ime(e). near:field() -> the field in it that has the focus, as in ui.input
 --     backdrop(): what is done to what lies behind its backgrounds (elements' ground). near:backs(out): adds where they lie over the window, as backdrop.behind has it
 --   near:box() -> where it is, in device pixels from the window's top left corner; nil: the compositor hasn't said yet
 --   near:lead(by): this much after its end belongs to it when it's fitted to the screen, but is empty and lets the pointer through (logical pixels): for what follows it
@@ -131,6 +131,9 @@ function Near:key(e)
 	--: is(e, controls.Key)
 	return self.input:key(e)
 end
+
+function Near:give_up() return self.input:give_up() end
+--: is_function(Near.give_up, { Near }, { Boolean })
 
 function Near:field()
 	local field, x, y = self.input:field()
