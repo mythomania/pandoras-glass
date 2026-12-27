@@ -639,7 +639,7 @@ The view of undo steps ([history.md](history.md)), after "btw no undo history vi
 - **Not handled:** notes without an item and items without a note in a trash's folders (they aren't shown and "Empty trash…" leaves them), the `directorysizes` file of the specification, a search source for what is in the trash, the page, Windows.
 - **Cost:** each row is carried as any list row (about a third of a millisecond), then its folder is listed; a trash with tens of thousands of items wasn't tried.
 ## Controls beside a window on Sway (December 27, 2026)
-The user settled: popups stay where the compositor stacks them with their window, another way only where it doesn't; an adapter per compositor, and a setting that overrides it (screens.md, "Part of the window"). Taken without asking:
+The user said: "can be popups on compositors that arent wrong right". The adapter per compositor and the setting that overrides it came from the coordinating agent's brief, not from the user (screens.md, "Part of the window"). Also taken without asking:
 
 - **The other way is a part of the window** (a subsurface), and only for a floating window that draws its own frame: sway cuts it off at the edge of any other window. A tiled window on sway keeps popups, which are drawn over a floating window that lies on it. Open: whether its controls should be inside the window there instead; that is the choice of inside or outside that the user is still thinking about.
 - **Everything beside or over a window that has no grab goes that way**, not only the controls: tips, notices, panels such as the filter's. Menus stay popups.
