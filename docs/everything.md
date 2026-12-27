@@ -248,6 +248,7 @@ The user went through docs/questions.md. Their words, by entry:
 - Backlog: "low prio: token count with various tokenizers".
 - Where the token count goes: "card's fields for now mostly probably".
 - "ooh gguf/safetensors metadata readers?"
+- From using it: "hmm opening glb in zip no worky?"
 
 ## Status, December 27, 2026
 
