@@ -4,11 +4,14 @@
 --   SoundGraph:
 --     look(told): everything as it is now
 --     follow(follower): heard({}) when anything of it is different; what, look says
---     connect(from, to, told): from the key of a thing that gives to the key of one that takes. Done if they are connected already. The channels of the same place are connected
+--     connect(pair, told): from the key of a thing that gives to the key of one that takes. Done if they are connected already. The channels of the same place are connected
 --       (left to left); one with a single channel gives it to all of the other's, and gets all of them. Nothing else of either is changed: what the taker got before, it still gets
---     disconnect(from, to, told): done if they aren't connected
---     follow_levels(keys, follower): how loud these things that give are, while it is followed and only then: each costs the server a listener. A thing that isn't told gave
---       nothing new. nil: nothing here can listen
+--     disconnect(pair, told): done if they aren't connected
+--     levels(keys, told): told(Levels) of these things that give. nil: nothing here can listen
+--   Levels: follow(follower): how loud they are, while it is followed and only then: each costs the server a listener. A thing that isn't told gave nothing new
+--
+-- Every function takes one value before its `told` and a follower hears one record, so that web.carried can hand a SoundGraph to a window or a page
+-- (sound_graph_carried.lua, made by tools/carried/write.lua; made again after every change here).
 --   Thing:
 --     key: the same for the same thing while it exists, and never another's while the server runs
 --     gives: whether sound comes from it; otherwise it takes sound. A device that plays and whose sound can be recorded is two things
@@ -27,10 +30,12 @@ local results = require("results")
 
 --: local Running = results.Running
 --: local Nothing = results.Nothing
+--: Kind = OneOf("program", "device", "monitor", "made here")
+--: MadeBy = OneOf("system", "person")
 --: Thing = {
 --:   key = results.Key(String),
 --:   gives = Boolean,
---:   kind = OneOf("program", "device", "monitor", "made here"),
+--:   kind = Kind,
 --:   name = String,
 --:   about = Optional(String),
 --:   icon_name = Optional(String),
@@ -44,7 +49,7 @@ local results = require("results")
 --:   from = String,
 --:   to = String,
 --:   is_busy = Boolean,
---:   made_by = OneOf("system", "person"),
+--:   made_by = MadeBy,
 --: }
 --: Graph = {
 --:   things = List(Thing),
@@ -54,13 +59,26 @@ local results = require("results")
 --:   key = String,
 --:   peak = Number,
 --: }
+--: Heard = {
+--:   levels = List(Level),
+--: }
 --: SomethingChanged = {}
+--: Pair = {
+--:   from = String,
+--:   to = String,
+--: }
+--: Keys = {
+--:   keys = List(String),
+--: }
+--: Levels = {
+--:   follow = results.ReadOnly(Function({ results.Follower(Heard) }, { Running })),
+--: }
 --: SoundGraph = {
 --:   look = results.ReadOnly(Function({ results.Told(Graph) }, { Running })),
 --:   follow = results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running })),
---:   connect = results.Idempotent(Function({ String, String, results.Told(Nothing) }, { Running })),
---:   disconnect = results.Idempotent(Function({ String, String, results.Told(Nothing) }, { Running })),
---:   follow_levels = Optional(results.Unwatched(Function({ List(String), results.Follower(List(Level)) }, { Running }))),
+--:   connect = results.Idempotent(Function({ Pair, results.Told(Nothing) }, { Running })),
+--:   disconnect = results.Idempotent(Function({ Pair, results.Told(Nothing) }, { Running })),
+--:   levels = Optional(results.Lasting(Function({ Keys, results.Told(Levels) }, { Running }))),
 --: }
 
 return {}
