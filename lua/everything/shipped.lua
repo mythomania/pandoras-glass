@@ -38,6 +38,8 @@ M.people = {
 	key_anywhere = { label = "Open search with a key from anywhere", words = "global shortcut hotkey launcher summon desktop", is_here = true },
 	no_key_anywhere = { label = "Stop opening search with a key from anywhere", words = "global shortcut hotkey launcher", is_here = true },
 	shelf_key = { label = "Open the shelf with a key from anywhere", words = "global shortcut hotkey desktop drag", is_here = true },
+	capture_screen_key = { label = "Take a screenshot with a key from anywhere", words = "global shortcut hotkey print screen capture", is_here = true },
+	no_capture_screen_key = { label = "Stop taking a screenshot with a key from anywhere", words = "global shortcut hotkey print screen capture", is_here = true },
 	no_shelf_key = { label = "Stop opening the shelf with a key from anywhere", words = "global shortcut hotkey", is_here = true },
 	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	notes_here = { label = "Search this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
@@ -523,7 +525,8 @@ M.signs = {
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
 --: is(M.palette, List({ label = String, color = Number }))
 -- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
-M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false } }
+-- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
+M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false } }
 --: is(M.anywhere, Map(String, { key = String, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }))
 -- The menu with all actions. Those that aren't here are in the first group.
 M.groups = {
