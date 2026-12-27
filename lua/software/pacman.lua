@@ -70,7 +70,7 @@ return function(o)
 				if virtual then by_name[virtual] = by_name[virtual] or name end
 			end
 			all[#all + 1] = { key = name, name = name, version = first(one, "VERSION"), about = first(one, "DESC"), size_bytes = tonumber(first(one, "SIZE") or ""),
-				installed_unix_seconds = tonumber(first(one, "INSTALLDATE") or ""), is_requested = reason ~= "1", origin = first(one, "PACKAGER"), folders = {}, settings = nil, needs = {},
+				installed_unix_seconds = tonumber(first(one, "INSTALLDATE") or ""), is_requested = reason ~= "1", is_request_guessed = nil, origin = first(one, "PACKAGER"), folders = {}, settings = nil, needs = {},
 				program = nil, entry = nil }
 			read_all[#all] = one
 		end

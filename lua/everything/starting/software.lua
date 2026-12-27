@@ -62,15 +62,25 @@ return function(o)
 			local nix = require("software.nix")
 			-- docs/software.md: what is installed on NixOS follows from the configuration, which is edited and built as root.
 			local declared = { privileges = true, declaration = "the NixOS configuration", restart = nil }
+			local user = getenv("USER")
+			-- What the configuration names, read once for each time the sources are listed: the system's source asks first.
+			local configuration
+			local function named_by(of_user)
+				return function(built_unix_seconds)
+					if not of_user then configuration = require("software.nixos_configuration").read({ disk = disk, root = root, built_unix_seconds = built_unix_seconds }) end
+					if not configuration then return nil end
+					if not of_user then return configuration.system end
+					return configuration.by_user[of_user]
+				end
+			end
 			local free = { privileges = false, declaration = nil, restart = nil }
 			if files.kind(root .. "/run/current-system/sw") then
-				all[#all + 1] = nix({ tools = tools, disk = disk, ask = ask, id = "nix-system", name = "NixOS", root = root, store = "/nix/store", top = root .. "/run/current-system", environment = root .. "/run/current-system/sw",
+				all[#all + 1] = nix({ tools = tools, disk = disk, ask = ask, id = "nix-system", name = "NixOS", root = root, store = "/nix/store", top = root .. "/run/current-system", environment = root .. "/run/current-system/sw", named = named_by(nil),
 					origin = "NixOS configuration", install = declared, remove = declared, update = declared })
 			end
-			local user = getenv("USER")
 			local per_user = user and "/etc/profiles/per-user/" .. user
 			if per_user and files.kind(root .. per_user) then
-				all[#all + 1] = nix({ tools = tools, disk = disk, ask = ask, id = "nix-user", name = "NixOS-user", root = root, store = "/nix/store", top = root .. per_user, environment = root .. per_user,
+				all[#all + 1] = nix({ tools = tools, disk = disk, ask = ask, id = "nix-user", name = "NixOS-user", root = root, store = "/nix/store", top = root .. per_user, environment = root .. per_user, named = user and named_by(user) or nil,
 					origin = "NixOS configuration", install = declared, remove = declared, update = declared })
 			end
 			-- A person's profile is in their home folder, whatever the root is; what it links to is in the store.

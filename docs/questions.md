@@ -555,7 +555,11 @@ Decided by the coordinator of this work, not by the user.
 The list (lists.md, "As built: installed software"; software.md) was ordered by the coordinator from the user's "why cant we edit and manage every os' settings/packages", "we wouldnt specialcase nix" and "install kde plasma. how? pray". Taken without asking:
 
 - **Everything installed is a row, pulled-in software too,** and the list opens unfiltered: on this NixOS computer that is about 2,800 rows of which about 250 were asked for. Open: whether it should open with "Requested" only.
-- **"Asked for by a person" on NixOS is a guess from links** (what the system's environment links into directly), as the configuration isn't read. A package that a module brought counts as asked for. Open: whether the app may read (later: edit) the configuration to know, and where it is (`/etc/nixos`, a flake elsewhere).
+- **"Asked for by a person" on NixOS.** Answered: the app may read the NixOS configuration ("sure", everything.md). Built: it reads `/etc/nixos` (or the copy in `/run/current-system`) as text and takes the packages listed by name; the others that the system links to stay a guess, and the row says so (software.md, "The NixOS configuration"). Taken without asking:
+  - A configuration changed after the system was built is set aside whole, and everything is a guess again.
+  - A package that a module brings (`programs.X.enable`) stays a guess; the option's name isn't taken for the package's.
+  - The list shows a column "Guessed", and the opened row "Requested (a guess)". Open: the words, and whether the column belongs in the usual view.
+  - Open: a configuration that isn't in `/etc/nixos` (a flake elsewhere) isn't found. A setting that names it? Reading a standalone home-manager configuration? And still open: whether the app may run `nix` to evaluate, which is the only way to know all of it; and editing the configuration.
 - **The row is called as its desktop entry is** ("Firefox"), and as its package where there is none or several ("coreutils"); the package name is a hidden column. The search finds a row by that one name only.
 - **The same program from two sources is two rows;** the same store path in the system and in a profile is one row with both sources.
 - **Outputs of one Nix package are one row** (`-man`, `-dev`); single files in the store are no rows.

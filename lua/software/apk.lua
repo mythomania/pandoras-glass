@@ -46,7 +46,7 @@ return function(o)
 			elseif field == "P" then
 				local is_requested = nil --: is(is_requested, Optional(Boolean))
 				if requested then is_requested = requested[value] == true end
-				local new = { key = value, name = value, version = nil, about = nil, size_bytes = nil, installed_unix_seconds = nil, is_requested = is_requested, origin = nil, folders = {},
+				local new = { key = value, name = value, version = nil, about = nil, size_bytes = nil, installed_unix_seconds = nil, is_requested = is_requested, is_request_guessed = nil, origin = nil, folders = {},
 					settings = nil, needs = {}, program = nil, entry = nil } --: is(new, sources.Package)
 				all[#all + 1], needed[#all + 1], now, by_name[value] = new, "", new, value
 			elseif not now then continue
