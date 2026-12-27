@@ -16,6 +16,7 @@ local filling_css = require("ui.filling_css")
 local looks = require("ui.looks")
 local planes = require("ui.plane")
 local things = require("ui.things")
+local toolbars = require("ui.toolbar")
 
 local M = {}
 
@@ -214,6 +215,48 @@ end
 
 
 -- The style of a plane's element, which base.css uses: its size, and the width at which it's shown.
+-- The last waves and their outlines: the same one is asked for each time its slider moves.
+--: Outline = {
+--:   wave = toolbars.Wave,
+--:   shape = String,
+--: }
+local outlines = {} --: is(outlines, List(Outline))
+-- The outline of a waveform as a CSS polygon() in shares of the slider: along the largest samples and back along the least ones; a thin line where the
+-- sound is silent or not known.
+function M.wave_shape(wave)
+	--: is(wave, toolbars.Wave)
+	for _, one in ipairs(outlines) do
+		if one.wave == wave then return one.shape end
+	end
+	local columns, above, below = wave.columns or {}, {}, {} --: is(above, List(String)); is(below, List(String))
+	local count = math.floor(#columns / 2)
+	local function percent(share)
+		--: is(share, Number)
+		return math.floor(share * 1000 + 0.5) / 10 .. "%"
+	end
+	--: is_function(percent, { Number }, { String })
+	for i = 1, count do
+		local x = (i - 0.5) / count * wave.share
+		if x > 1 then break end
+		local low, high = columns[2 * i - 1] or 0, columns[2 * i] or 0
+		above[#above + 1] = percent(x) .. " " .. percent(math.min(0.48, 0.5 - high / 254))
+		below[#below + 1] = percent(x) .. " " .. percent(math.max(0.52, 0.5 - low / 254))
+	end
+	local points = { "0% 48%" } --: is(points, List(String))
+	for _, point in ipairs(above) do points[#points + 1] = point end
+	if wave.share < 1 then points[#points + 1] = percent(wave.share) .. " 48%" end
+	points[#points + 1] = "100% 48%"
+	points[#points + 1] = "100% 52%"
+	if wave.share < 1 then points[#points + 1] = percent(wave.share) .. " 52%" end
+	for i = #below, 1, -1 do points[#points + 1] = below[i] or "" end
+	points[#points + 1] = "0% 52%"
+	local shape = "polygon(" .. table.concat(points, ", ") .. ")"
+	if #outlines >= 4 then table.remove(outlines, 1) end
+	outlines[#outlines + 1] = { wave = wave, shape = shape }
+	return shape
+end
+--: is_function(M.wave_shape, { toolbars.Wave }, { String })
+
 function M.plane_style(el, pictures)
 	--: is(el, things.Plane); is(pictures, Optional(filling_css.Pictures))
 	local plane, wide = el.plane, ""
@@ -415,6 +458,9 @@ local function thing(on, el)
 	elseif el.kind == "range" then
 		-- With 100 for all of it, an arrow key goes 1 further in every browser.
 		all:add("type", "range"):add("tabindex", on.is_in_list and "-1" or nil):add("min", "0"):add("max", "100"):add("step", "any"):add("value", ("%d"):format(math.floor(el.value * 100)))
+		-- Its waveform: ui.styles clips the track with --wave and colors it up to --at.
+		local wave = el.wave
+		if wave and wave.columns then all:add("data-wave", "1"):add("style", "--at: " .. math.floor(el.value * 1000 + 0.5) / 10 .. "%; --wave: " .. M.wave_shape(wave)) end
 		return { element("input", all:add("aria-label", el.label):add("aria-valuetext", el.text):on("disabled", el.off).list, {}, from) }
 	elseif el.kind == "field" then return { field_of(on, el, id) }
 	elseif el.kind == "check" then
