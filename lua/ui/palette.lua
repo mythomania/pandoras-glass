@@ -5,12 +5,16 @@
 --     ask(words, add) -> a Running, or nil: called after each change of the text. add(items) can be called any number of times, now or later. Results for previous texts are ignored
 --     close(): called before the selected item runs, or when the palette is dismissed. nothing(words): the message if there are no results. help: what can be typed, shown while the field is empty
 --   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette run in tab", "palette run in window", "palette close". palette.active() -> the item, or nil. palette.items() -> all that are listed now, in their order: not to be changed
+--     tokens(text): the parts of the text that the field shows as one thing each (ui.field's mark_tokens); nil: none
+--   palette.caret() -> where the caret is in the text, in bytes from 0. palette.replace(from, to, text): puts this in place of these bytes, with the caret behind it, as
+--     an item does that completes what is typed (ARIA's combobox: accepting a suggestion puts it in the field, with the caret behind it); the search runs for the new text
 --   palette.again(): repeats the current search
 --     key_button(item) -> what a press on the last column of the selected item does, which then says how; nil: that column only shows the hint. add_key: its words where there is no hint. hint(item): what is shown instead of the item's own hint, as it can change while the list is open. says(item): said in place of its note now, such as what to press
 --   Item: key: of items with the same one, only the first is shown, or the one with `replaces`, whenever it's added; the better rank of both applies. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing. Its `mark` stands before the label where a picture would, such as "✓" on the one that is set. run_in(where): for what opens something: runs it so that this opens in a "new_tab" or a "new_window"; nil: it has one place only
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local controls = require("ui.control")
+local editors = require("text.editor")
 local fields = require("ui.field")
 local keeping = require("ui.kept")
 local lists = require("ui.list")
@@ -28,8 +32,8 @@ local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 --: Item = { is_destructive = Optional(Boolean), replaces = Optional(Boolean), is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}), run_in = Optional(Function({ String }, {})) }
 -- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
 --: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
---: Options = { key_button = Optional(Function({ Item }, { Optional(Function({}, {})) })), add_key = Optional(String), hint = Optional(Function({ Item }, { Optional(String) })), says = Optional(Function({ Item }, { Optional(String) })), kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
---: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), items = Function({}, { List(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), select_all = Function({}, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}) }
+--: Options = { key_button = Optional(Function({ Item }, { Optional(Function({}, {})) })), add_key = Optional(String), hint = Optional(Function({ Item }, { Optional(String) })), says = Optional(Function({ Item }, { Optional(String) })), kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}), tokens = Optional(Function({ String }, { List(editors.Token) })) }
+--: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), items = Function({}, { List(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), select_all = Function({}, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}), caret = Function({}, { Number }), replace = Function({ Number, Number, String }, {}) }
 
 -- The delay after the last key (ms), to avoid searching while the user is still typing.
 local PAUSE = 90
@@ -153,6 +157,7 @@ function M.new(o)
 		ask(text(), true)
 	end })
 	own = field
+	field:mark_tokens(o.tokens)
 	field:ask()
 	ask(field:text(), false)
 	local function go(by)
@@ -195,6 +200,8 @@ function M.new(o)
 	return { active = active, items = function() return order end, stop = stop, text = function() return field:text() end, set_text = function(text)
 		field.on:set_text(text)
 		field:touched()
+	end, caret = function() return field.on.caret end, replace = function(from, to, text)
+		if field:replace(from, to, text) then field:ask() end
 	end, select_all = function() field.on:select_all() end, again = function() ask(field:text(), false) end, changed = function() noted:wrote("all") end, page = function()
 		noted:read("all")
 		local look = o.look()
