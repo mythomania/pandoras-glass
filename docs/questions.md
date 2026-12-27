@@ -187,6 +187,18 @@ Taken by the agent that built docs/archives.md, not settled by the user.
 - **Files for other programs** are unpacked into the app's cache folder when a program asks for them, and removed after a week. Open: whether that is soon enough, and Flatpak programs can't read them.
 
 
+## Krita and OpenRaster files
+Taken by the agent that built it (docs/media.md, "Files with a flattened image inside"), not settled by the user.
+
+- **Which image for what.** Taken: `mergedimage.png` wherever the image is looked at; `preview.png` only for thumbnails and tiles that ask for at most 4/3 of its size (it's 256 px at most).
+- **A file without the full image** (`.krz`). Taken: its preview opens as the image, 256 px, with "Preview only: the file has no full-size image." kept beside the name. Open: whether it should rather open as an archive.
+- **A layer is one line:** "Paint layer · visible · 100% · normal". Taken: that. Open: whether kind, visibility, opacity and blend mode should be separate entries, which is four times the lines.
+- **"Show as archive" opens a window of its own,** as "Show metadata" does, and is offered by the file's ending. Taken: that. It has no key.
+- **Blend modes are shown as the file names them** (`normal`, `svg:multiply`), not translated.
+- **A full image over 256 MB** isn't shown, and the preview isn't shown instead. Taken: that, as the preview would pass for the image.
+- **A file whose full image can't be decoded** opens as an archive with the reason. Taken: that, not the preview.
+- **`.kra` files that older versions of this program couldn't show** had that remembered among the thumbnails. Taken: all remembered failures are tried once more (`READS` in `picture.thumbnails`).
+
 ## Boards
 Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
 
