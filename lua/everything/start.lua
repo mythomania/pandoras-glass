@@ -313,7 +313,7 @@ end
 look = require("everything.look").new({ first = shipped.look, settings = settings, usual_font = fonts.usual })
 -- changed: told when a machine comes or goes, once the windows are there to say it.
 remote_places = require("everything.starting.remote")({ sys = sys, root = root, state = state, log = log, confirm = function(asked) program.confirm(asked) end, changed = function(server) if program then program.remote_changed(server) end end,
-	settings = function() return settings end, again = function() if program then program.look_again() end end })
+	settings = function() return settings end, again = function(server) if program then program.look_again(server) end end })
 -- For other editors, which know settings.toml from this file (docs/settings.md). After the start, as nobody waits for it.
 sys.wake(function()
 	local folder = sys.own_path("cache")

@@ -7,6 +7,7 @@
 --     shown(at) -> where the thing is, as people write it; nil: it isn't on another machine
 --     says(at) -> what somebody has to know about its connection now, or nil
 --     actions(at, name, is_folder, say) -> what can be done about its place: id and run. name: of the thing. Only a folder can be saved. say(text): tells the person
+--     server_of(at) -> which login it is reached by (remote_address.server_of), or nil
 --     address_of(at) -> the address of the thing itself, as remote_address writes it, or nil
 --     folder(address) -> the folders.folder Folder at this address, which isn't looked for until something is asked of it; nil: not an address
 local addresses = require("folders.remote_address")
@@ -17,7 +18,7 @@ local remotes = require("folders.remote")
 --: Saved = { name = String, address = String }
 --: Options = { remote = remotes.Remote, saved = Function({}, { List(Saved) }), save = Function({ String, String }, { Optional(String) }), forget = Function({ String }, { Optional(String) }), again = Function({ String }, {}) }
 --: Action = { id = String, run = Function({}, {}) }
---: Places = { shown = Function({ String }, { Optional(String) }), says = Function({ String }, { Optional(String) }), actions = Function({ String, String, Boolean, Function({ String }, {}) }, { List(Action) }), address_of = Function({ String }, { Optional(String) }), folder = Function({ String }, { Optional(folders.Folder) }) }
+--: Places = { shown = Function({ String }, { Optional(String) }), says = Function({ String }, { Optional(String) }), actions = Function({ String, String, Boolean, Function({ String }, {}) }, { List(Action) }), address_of = Function({ String }, { Optional(String) }), server_of = Function({ String }, { Optional(String) }), folder = Function({ String }, { Optional(folders.Folder) }) }
 
 return function(o)
 	--: is(o, Options)
@@ -33,6 +34,9 @@ return function(o)
 	local places = { shown = function(at)
 		local own = read(at)
 		return own and addresses.shown(own)
+	end, server_of = function(at)
+		local own = read(at)
+		return own and addresses.server_of(own)
 	end, address_of = function(at)
 		local own = read(at)
 		return own and addresses.write(own)

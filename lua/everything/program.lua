@@ -241,7 +241,7 @@ local M = {}
 --: extends(thing_windows.Own, deleting.From)
 --: Program = {
 --:   remote_changed = Function({ String }, {}),
---:   look_again = Function({}, {}),
+--:   look_again = Function({ String }, {}),
 --:   act = Function({ String, String, Optional(String), asking.Asker, Function({}, {}) }, {}),
 --:   capture_screen = Function({}, {}),
 --:   show_waiting = Function({}, {}),
@@ -2527,7 +2527,13 @@ function M.new(o)
 		for _, path in ipairs(paths) do to_open[#to_open + 1] = path end
 		if not is_starting then open_asked() end
 	end, remote_changed = function() for _, own in ipairs(all) do own.placing() end end,
-		look_again = function() for _, own in ipairs(all) do if not disk.path_of(own.thing.at) then own.looked() end end end,
+		-- A server is asked again: the previews that failed while it was away are made, and its windows look.
+		look_again = function(server)
+			local remote = o.remote
+			if not remote then return end
+			o.smalls.again_where(function(at) return remote.server_of(at) == server end)
+			for _, own in ipairs(all) do if remote.server_of(own.thing.at) == server then own.looked() end end
+		end,
 		toggle_windows = toggle_windows, show_shelf = function(token)
 		if is_starting then shows_shelf, shelf_token = true, token else show_shelf(token) end
 	end, dropped = function(given, spot)
