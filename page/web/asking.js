@@ -140,7 +140,7 @@ async function change(address, given, key, progress, content) {
 	return ending_of(key, progress, sent, content);
 }
 
-/** What this function gives, for whoever fetches it without this page. @param {string} at @param {string} name */
+/** What this function gives. @param {string} at @param {string} name */
 export const address_there = (at, name) => `to/${encodeURIComponent(at)}${name && `/${name}`}`;
 
 /**

@@ -131,8 +131,8 @@ export function match(node, piece) {
 		if (node.textContent !== first.text && !(before && node instanceof HTMLTextAreaElement)) node.textContent = first.text;
 	} else {
 		if (before?.children[0]?.kind === "words" && !(node instanceof HTMLTextAreaElement)) node.replaceChildren();
-		// The lines of a table are those of rows.js, the tiles of a picture those of tiles.js, and what is in an SVG that of planes.js.
-		if (piece.tag === "picture" || piece.tag === "svg") return;
+		// The lines of a table are those of rows.js, the tiles of a picture those of tiles.js, what is in an SVG that of planes.js, and what is in a document whose surface put it there (drawn.js).
+		if (piece.tag === "picture" || piece.tag === "svg" || (piece.from?.is === "thing" && piece.from.thing.kind === "document")) return;
 		const is_table = piece.from?.is === "thing" && piece.from.thing.kind === "table";
 		match_all(node, is_table ? piece.children.slice(0, 1) : piece.children, is_table ? node.children[1] : null);
 	}

@@ -12,6 +12,7 @@
 --   calls:stop(key)
 --   calls:wait(key, { ready(), progress(Progress) }) -> a function that ends it. ready: it's there, or nobody knows it
 --   calls:follow(at, name, hear) -> a Running, as reached:follow
+--   calls:content(at, told) -> a Running, as reached:content
 --   calls:used(): the device is there. calls:turn() -> after how many ms it has to be called again, or nil. calls:is_gone(): nobody was there for an hour, and nothing is under way
 --   calls:close(): what a page began to write and didn't finish is given up
 local hash = require("web.hash")
@@ -213,6 +214,8 @@ end
 --: is_function(Calls.wait, { Calls, String, Waiting }, { Function({}, {}) })
 
 function Calls:follow(at, name, hear) return self.reached:follow(at, name, hear) end
+
+function Calls:content(at, told) return self.reached:content(at, told) end
 
 function Calls:used() self.used_at = self.now_ms() end
 
