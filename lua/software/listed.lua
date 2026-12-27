@@ -54,6 +54,7 @@ local M = {}
 --:   needs = List(Joined),
 --:   needed_by = List(Joined),
 --:   is_requested = Optional(Boolean),
+--:   is_guessed = Boolean,
 --: }
 --: Listed = {
 --:   listing = rows.Listing,
@@ -136,13 +137,18 @@ function M.listing(o)
 				local joined = folder and by_folder[folder]
 				if not joined then
 					local new = { key = key_of(member.source.id .. "/" .. member.package.key), name = member.package.name, members = {}, ids = {}, shown = 0, icon = nil, about = member.package.about,
-						needs = {}, needed_by = {}, is_requested = nil } --: is(new, Joined)
+						needs = {}, needed_by = {}, is_requested = nil, is_guessed = false } --: is(new, Joined)
 					all[#all + 1], by_key[new.key], joined = new, new, new
 					if folder then by_folder[folder] = new end
 				end
 				joined.members[#joined.members + 1] = member
 				by_member[member.source.id .. "/" .. member.package.key] = joined
 				local is_requested = member.package.is_requested
+				if is_requested then
+					-- Asked for in one source without a guess counts over a guess in another.
+					local guessed = member.package.is_request_guessed == true
+					if not joined.is_requested or not guessed then joined.is_guessed = guessed end
+				end
 				if is_requested ~= nil then joined.is_requested = joined.is_requested or is_requested end
 			end
 		end
@@ -154,7 +160,7 @@ function M.listing(o)
 			-- A launcher of a program that a package has is that package's own entry, found among the menu's below, or a person's shortcut, which names nothing.
 			if owner then continue end
 			local joined = { key = key_of(member.source.id .. "/" .. package.key), name = package.name, members = { member }, ids = {}, shown = 0, icon = nil, about = package.about,
-				needs = {}, needed_by = {}, is_requested = package.is_requested } --: is(joined, Joined)
+				needs = {}, needed_by = {}, is_requested = package.is_requested, is_guessed = package.is_request_guessed == true } --: is(joined, Joined)
 			all[#all + 1], by_key[joined.key], by_member[member.source.id .. "/" .. package.key] = joined, joined, joined
 			if entry then take_entry(joined, entry) end
 		end
@@ -254,6 +260,7 @@ function M.listing(o)
 		if installed then all[#all + 1] = { is = "time", name = "installed", unix_seconds = installed } end
 		local is_requested, about, icon = joined.is_requested, joined.about, joined.icon
 		if is_requested ~= nil then all[#all + 1] = text("installed_as", is_requested and "requested" or "dependency") end
+		if is_requested and joined.is_guessed then all[#all + 1] = { is = "yes or no", name = "installed_as_guessed", is_so = true } end
 		if about then all[#all + 1] = text("note", about) end
 		if origin then all[#all + 1] = text("origin", origin) end
 		if icon then all[#all + 1] = text("icon", icon) end

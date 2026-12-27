@@ -7,7 +7,8 @@
 --       that a row is a thing with an address, as the rows of the other lists are, which the list's view tells rows apart by
 --   Properties, of which a row has those that are known:
 --     package: the name that its source has for it. version. source: the source's name; one for each source that has it. size_bytes. installed: a time
---     installed_as: "requested": a person asked for it. "dependency": other software needs it. note: what it is. origin: where it came from. icon: the path of its icon's file
+--     installed_as: "requested": a person asked for it. "dependency": other software needs it. installed_as_guessed: that "requested" is what its source takes
+--       to be likely, not what is written down anywhere. note: what it is. origin: where it came from. icon: the path of its icon's file
 --   And of a row that was asked for by its key (find_one), as they take more reading:
 --     files: where its files are, one path per line. settings: where it keeps its settings. settings_guessed: that this folder was only found by its name
 --     needs, needed_by: other rows, one per line as key, a tab and name. running: its processes, one per line as the key that the list of running programs has, a tab

@@ -88,7 +88,7 @@ return function(o)
 				if virtual then by_name[virtual] = by_name[virtual] or key end
 			end
 			all[#all + 1] = { key = key, name = name, version = one.Version, about = (one.Description or ""):match("^[^\n]+"), size_bytes = size and size * 1024 or nil,
-				installed_unix_seconds = disk.changed(file), is_requested = is_requested, origin = nil, folders = {}, settings = nil, needs = {}, program = nil, entry = nil }
+				installed_unix_seconds = disk.changed(file), is_requested = is_requested, is_request_guessed = nil, origin = nil, folders = {}, settings = nil, needs = {}, program = nil, entry = nil }
 			fields[#all] = one
 		end
 		for i, package in ipairs(all) do
