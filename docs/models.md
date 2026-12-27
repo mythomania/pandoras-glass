@@ -266,8 +266,9 @@ where a file brings no lights, or go.
   a drag (WCAG 2.5.7). "Reset view" is an action and a visible button. All bindings are data in `shipped.lua`, like the others.
 - **Dragging a picture moves its window or drags the file** when all of it is visible [R]. On a model the drag turns it, and the file is dragged by its
   name beside the window. That differs from pictures, and the user hasn't seen it.
-- **Background:** none, as for pictures ("i prefer transparent background"), and `transparent_picture_background` applies. In step 1 the whole window takes the
-  pointer. Passing clicks through where the frame is transparent, as pictures do, is possible from the frame's alpha.
+- **Background:** none, as for pictures ("i prefer transparent background"), and `transparent_picture_background` applies. Where nothing of the
+  model is drawn, the pointer goes to what is behind the window, as for pictures (`click_through_empty_space`, on for models unless the settings say otherwise). With that
+  off, the whole window is the model's, and a drag that turns it can begin on the empty space beside it. In a web page there is nothing behind, so it always can.
 - **After a restart** the window has the same view: `out()` holds the camera, the scene and, later, the animation and its time.
 - **If the file changes,** it's read again and the view stays (`View.looked`, `reload`).
 - **If the card's process is lost,** the last frame stays, the window says so, and the next view starts a new one and sends the buffers again from
@@ -306,8 +307,8 @@ the page is a thin client that is "not fucking vnc". So in a page the browser dr
 design. **Built:** `lua/model/sent.lua` (the two runs of bytes and the description), `lua/everything/drawing_models.lua` (the computer's answers, by the
 file), `lua/in_page/opening_models.lua` (the page's side, WebGL 2, Lua compiled for the page) and `lua/model/shading.lua` (the shading text that the
 card's `solid.frag` and the browser's shader share). Seen in headless Chrome and Firefox with made-up models: a textured scene with a translucent
-part, and a torus of a million triangles (24 MB in six pieces). A model with more geometry than `max_web_page_geometry_mebibytes` isn't loaded by itself: the page shows the computer's picture of it, says so, and
-the menu has "Load anyway". The textures of one model stay under `max_web_page_texture_memory_mebibytes`; the largest are asked for smaller. The page asks
+part, and a torus of a million triangles (24 MB in six pieces). A model with more geometry than `max_web_page_geometry_mebibytes` isn't loaded by itself: the page shows the computer's picture of it, says so above the picture, and
+has the button "Load anyway" there; the menu has it too. The textures of one model stay under `max_web_page_texture_memory_mebibytes`; the largest are asked for smaller. The page asks
 the computer for both (`limits` of `everything.model_views`). A picture is drawn into a frame of the module's own (multisampled where
 `supersampling_per_axis` is above 1) and copied to the canvas. Where the browser has `EXT_clip_control`, the depth is the card's: 32-bit floats, turned
 around, no far end. Elsewhere it is WebGL's usual depth between a near and a far distance around the scene, and the nearest thousandth of the far
