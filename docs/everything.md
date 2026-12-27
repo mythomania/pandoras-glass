@@ -255,6 +255,7 @@ The user went through docs/questions.md. Their words, by entry:
 - Reversed, December 27: text was to be editable by default; after a JSON shown as text had a caret ("why is in edit mode (or at least has cursor)"): "uhhh hmm i guess nothing editable by default skull". So nothing starts in edit mode; editing is begun on purpose.
 - ".kra's have preview.png and mergedimage.png? idk which is relevant"
 - The player: "thoughts on visualization? waveform, fft or whatever etc idk"; offered a waveform as the timeline and a spectrogram first, live displays last: "i dont mind, i do mean live kind BUT useful kind important too". On the choices left open in running a file and playing in a folder: "up to u".
+- On four open choices ("Save as…" replacing "Save a copy", the video library for crop and trim, whether the page opens archives, deleting five old page files): "idrc tbh i think". So they're the coordinator's, not the user's: "Save as…" on Ctrl+Shift+S, after which the window shows the new file, and "Save a copy" goes; the video library gets muxers and an AV1 encoder; the page opens archives as folders; the old page files go once it's checked that nothing else uses them.
 
 ## Status, December 27, 2026
 
