@@ -303,6 +303,8 @@ The user went through docs/questions.md. Their words, by entry:
   windows but less ass) hover contextual actions and stuff (info, open in x/y/z, i guess kinda like a marking menu + info and stuff)"
 - Several things in one window, to my "the missing sibling: a split": "*layout? grid, rows, cols, canvas/freeform etc etc? timeline?
   idk what timeline is tbf"
+- Next and previous: "should left/right on an image preview go to next/prev item? is it ad hoc for it to bring its directory context?"
+- Layouts, after timeline: "possibly calendar too. idk of course not exhaustive"
 
 ## Status, December 27, 2026
 
