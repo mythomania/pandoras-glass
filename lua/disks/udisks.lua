@@ -1,8 +1,13 @@
--- udisks({ tools, bus, folder_at, room_at }) -> the disks.disk.Disks that UDisks has. bus: the system's. folder_at(path): the Folder there, for what was opened. room_at(path): the space of the file
--- system there, or nil and why, as linux.machine has it
+-- udisks({ tools, bus, user_id, folder_at, room_at, open_image, users_of }) -> the disks.disk.Disks that UDisks has. bus: the system's. folder_at(path): the Folder there, for what
+-- was opened. room_at(path): the space of the file system there, or nil and why, as linux.machine has it. user_id: of this process
+--   open_image(path) -> a descriptor of the file there, opened for reading, which the bus closes, or nil and why. nil: no file can be shown as a disk
+--   users_of(path) -> the names of the programs that use something below this folder, as far as this user can see them
 --
--- Loop devices, which show a file as a disk, are among them; taking one out ends it, and the file stays. What a desktop shouldn't show, as UDisks says, isn't. A volume that belongs to
--- something bigger, such as LVM or a RAID, can't be opened by itself. If the person has to allow something, polkit asks them, and that takes as long as it takes.
+-- Loop devices, which show a file as a disk, are among them if this user set them up; taking one out ends it, and the file stays. What a desktop shouldn't show, as UDisks
+-- says (HintIgnore), isn't, and neither is a part of a disk with no file system and no encryption, such as swap. A volume that belongs to something bigger, such as LVM or a RAID,
+-- can't be opened by itself. If the person has to allow something, polkit asks them, and that takes as long as it takes.
+--
+-- The file system that the computer runs from can't be closed here: UDisks would only refuse.
 local block_made = require("dbus.made.org_freedesktop_UDisks2_Block")
 local bus_objects = require("services.bus_objects")
 local bus_outcomes = require("services.bus_outcomes")
@@ -12,6 +17,7 @@ local drive_made = require("dbus.made.org_freedesktop_UDisks2_Drive")
 local encrypted_made = require("dbus.made.org_freedesktop_UDisks2_Encrypted")
 local filesystem_made = require("dbus.made.org_freedesktop_UDisks2_Filesystem")
 local folders = require("folders.folder")
+local libc = require("c.libc")
 local looked_again = require("services.looked_again")
 local loop_made = require("dbus.made.org_freedesktop_UDisks2_Loop")
 local manager_made = require("dbus.made.org_freedesktop_UDisks2_Manager")
@@ -25,7 +31,17 @@ local values = require("dbus.values")
 --: local Nothing = results.Nothing
 --: Variants = Map(String, values.Variant)
 --: Room = { size = Number, free = Number, available = Number }
---: Options = { tools = results.Tools, bus = services.Bus, folder_at = Function({ String }, { folders.Folder }), room_at = Function({ String }, { Optional(Room), Optional(String) }) }
+--: Options = {
+--:   tools = results.Tools,
+--:   bus = services.Bus,
+--:   user_id = Number,
+--:   folder_at = Function({ String }, { folders.Folder }),
+--:   room_at = Function({ String }, { Optional(Room), Optional(String) }),
+--:   open_image = Optional(Function({ String }, { Optional(libc.Descriptor), Optional(String) })),
+--:   users_of = Function({ String }, { List(String) }),
+--: }
+-- What is closed for a volume. path: of the block device with the file system. at: where it's mounted
+--: Mounted = { path = String, at = String }
 -- A volume and where it is. path: of the partition, or of the disk that isn't divided. identity: what it's compared by, to see whether it's still the same
 --: Place = { path = String, identity = String, part = division.Part }
 
@@ -36,6 +52,10 @@ local LONG = { within = 600000, may_ask = true } --: is(LONG, services.Options)
 local FOR_WINDOWS, FOR_LINUX = "ebd0a0a2-b9e5-4433-87c0-68b6b72699c7", "0fc63daf-8483-4772-8e79-3d69d8477de4"
 local WINDOWS_FORMATS = { vfat = true, exfat = true, ntfs = true } --: is(WINDOWS_FORMATS, Set(String))
 local NONE = {} --: is(NONE, Variants)
+-- udisks(8), "Loop": the file is opened for reading only, so nothing mounted from it can change it.
+local READ_ONLY = { ["read-only"] = values.variant("b", values.flag(true)) } --: is(READ_ONLY, Variants)
+-- The kinds of content (Block's IdUsage, as libblkid has them) that a person can open.
+local OPENED = { filesystem = true, crypto = true } --: is(OPENED, Set(String))
 
 -- A path as the kernel has it ends with a zero.
 local function place_text(bytes)
@@ -61,7 +81,7 @@ return function(options)
 		--: is(path, String)
 		--: is(tell, results.Told(disks.Opened))
 		bus_outcomes.ask(steps, true, function(done) return filesystem_made.call.Mount(service.object(path), NONE, LONG, done) end, tell, function(answer)
-			local open = { is = "open", folder = options.folder_at(answer.mount_path) } --: is(open, disks.IsOpen)
+			local open = { is = "open", folder = options.folder_at(answer.mount_path), place = answer.mount_path } --: is(open, disks.IsOpen)
 			tell(results.done(open))
 		end)
 	end
@@ -91,15 +111,24 @@ return function(options)
 	-- What is closed for a volume: the file system, and the encryption around it.
 	local function close_all(steps, paths, crypts, fail, next_)
 		--: is(steps, results.Steps)
-		--: is(paths, List(String))
+		--: is(paths, List(Mounted))
 		--: is(crypts, List(String))
 		--: is(fail, Function({ results.Trouble }, {}))
 		--: is(next_, Function({}, {}))
 		local at = 0
 		local function next_one()
 			at = at + 1
-			local path, crypt = paths[at], crypts[at - #paths]
-			if path then return bus_outcomes.ask(steps, true, function(done) return filesystem_made.call.Unmount(service.object(path), NONE, LONG, done) end, fail, function() next_one() end) end
+			local mounted, crypt = paths[at], crypts[at - #paths]
+			if mounted then
+				return bus_outcomes.ask(steps, true, function(done) return filesystem_made.call.Unmount(service.object(mounted.path), NONE, LONG, done) end, function(trouble)
+					-- umount(2)'s EBUSY, which UDisks passes on as org.freedesktop.UDisks2.Error.DeviceBusy with mount's own words.
+					if (trouble.is == "failed" or trouble.is == "not now") and trouble.why:find("busy", 1, true) then
+						local users = options.users_of(mounted.at)
+						return fail({ is = "not now", why = #users > 0 and "in use by " .. table.concat(users, ", ") or "in use", again_in_ms = nil })
+					end
+					fail(trouble)
+				end, function() next_one() end)
+			end
 			if crypt then return bus_outcomes.ask(steps, true, function(done) return encrypted_made.call.Lock(service.object(crypt), NONE, LONG, done) end, fail, function() next_one() end) end
 			next_()
 		end
@@ -119,6 +148,11 @@ return function(options)
 			end
 		end
 		local at, can_mount = mounted_at(inner), inner[filesystem_made.NAME] ~= nil
+		-- What the computer runs from: closing it would be refused.
+		local can_close = at ~= "/"
+		local device = place_text(bus_objects.text(block, "Device")) or path
+		local uuid = bus_objects.text(block, "IdUUID")
+		local id = uuid and uuid ~= "" and uuid .. "-" .. (device:match("[^/]*$") or "") or device:match("[^/]*$") or path
 		local label, format = bus_objects.text(inner[block_made.NAME], "IdLabel") or bus_objects.text(all[partition_made.NAME], "Name"), bus_objects.text((is_unlocked and inner or all)[block_made.NAME], "IdType")
 		local open = nil --: is(open, Optional(Function({ results.Told(disks.Opened) }, { results.Running })))
 		if is_encrypted and not is_unlocked then open = function(told) return unlock(path, nil, told) end
@@ -127,27 +161,37 @@ return function(options)
 			mount(steps, inner_path, told)
 			return steps.running
 		end end
-		local volume = { label = label, format = format, size_bytes = size, folder = at and options.folder_at(at) or nil, find_space = at and function(told)
+		local volume = { id = id, label = label, format = format, is_encrypted = is_encrypted, is_locked = is_encrypted and not is_unlocked, size_bytes = size, place = at, folder = at and options.folder_at(at) or nil, find_space = at and function(told)
 			local room, why = options.room_at(at)
 			if not room then return results.later(tools, told, results.failed(why or "unknown error")) end
 			local space = { total_bytes = room.size, free_bytes = room.available } --: is(space, disks.Space)
 			return results.later(tools, told, results.done(space))
-		end or nil, open = open, close = (at or is_unlocked) and function(told)
+		end or nil, open = open, close = (at or is_unlocked) and can_close and function(told)
 			local steps = results.steps()
-			close_all(steps, at and { inner_path } or {}, is_unlocked and { path } or {}, told, function() told(results.nothing) end)
+			close_all(steps, at and { { path = inner_path, at = at } } or {}, is_unlocked and { path } or {}, told, function() told(results.nothing) end)
 			return steps.running
 		end or nil }
 		--: is(volume, disks.Volume)
-		return volume, (at or is_unlocked) and true or false, at and inner_path or nil, is_unlocked and path or nil
+		local mounted = at and { path = inner_path, at = at } or nil --: is(mounted, Optional(Mounted))
+		return volume, (at or is_unlocked) and true or false, mounted, is_unlocked and path or nil
 	end
-	--: is_function(volume_of, { bus_objects.Objects, String }, { disks.Volume, Boolean, Optional(String), Optional(String) })
+	--: is_function(volume_of, { bus_objects.Objects, String }, { disks.Volume, Boolean, Optional(Mounted), Optional(String) })
+
+	-- Whether a person can do something with what is on this block device.
+	local function is_shown(objects, path)
+		--: is(objects, bus_objects.Objects)
+		--: is(path, String)
+		local block = (objects[path] or {})[block_made.NAME]
+		return not bus_objects.flag(block, "HintIgnore") and OPENED[bus_objects.text(block, "IdUsage") or ""] == true
+	end
+	--: is_function(is_shown, { bus_objects.Objects, String }, { Boolean })
 
 	-- The volumes of a disk, in their order, and whether it has a partition table.
 	local function places_of(objects, path)
 		--: is(objects, bus_objects.Objects)
 		--: is(path, String)
 		local own, all, is_open, mounted, unlocked = objects[path] or {}, {}, false, {}, {}
-		--: is(all, List(Place)); is(mounted, List(String)); is(unlocked, List(String))
+		--: is(all, List(Place)); is(mounted, List(Mounted)); is(unlocked, List(String))
 		local function add(at, offset)
 			--: is(at, String)
 			--: is(offset, Number)
@@ -169,7 +213,7 @@ return function(options)
 		else add(path, 0) end
 		return { places = all, is_divided = is_divided, is_open = is_open, mounted = mounted, unlocked = unlocked }
 	end
-	--: is_function(places_of, { bus_objects.Objects, String }, { { places = List(Place), is_divided = Boolean, is_open = Boolean, mounted = List(String), unlocked = List(String) } })
+	--: is_function(places_of, { bus_objects.Objects, String }, { { places = List(Place), is_divided = Boolean, is_open = Boolean, mounted = List(Mounted), unlocked = List(String) } })
 	local function identity_of(places)
 		--: is(places, List(Place))
 		local all = {} --: is(all, List(String))
@@ -257,8 +301,11 @@ return function(options)
 		if name == "" then name = device end
 		local is_removable = is_loop or bus_objects.flag(drive, "Removable")
 		local can_power_off, can_eject = bus_objects.flag(drive, "CanPowerOff"), bus_objects.flag(drive, "Ejectable")
+		local kind = "internal" --: is(kind, disks.Kind)
+		if is_loop then kind = "image" elseif bus_objects.flag(drive, "Optical") or (bus_objects.text(drive, "Media") or ""):find("^optical") then kind = "optical" elseif is_removable or bus_objects.flag(drive, "MediaRemovable") then kind = "removable" end
+		-- Only what a person can open; dividing a disk still sees all of its parts (now.places).
 		local volumes = {} --: is(volumes, List(disks.Volume))
-		for i, one in ipairs(now.places) do volumes[i] = one.part.volume end
+		for _, one in ipairs(now.places) do if is_shown(objects, one.path) then volumes[#volumes + 1] = one.part.volume end end
 
 		local function plan_division(wanted, told)
 			--: is(wanted, List(disks.Wanted))
@@ -315,7 +362,7 @@ return function(options)
 		end
 		--: is_function(take_out, { results.Told(Nothing) }, { results.Running })
 
-		return { name = name, size_bytes = size, is_removable = is_removable, volumes = volumes, plan_division = not bus_objects.flag(block, "ReadOnly") and plan_division or nil, take_out = is_removable and take_out or nil }
+		return { id = device:match("[^/]*$") or path, name = name, kind = kind, size_bytes = size, is_removable = is_removable, volumes = volumes, plan_division = not bus_objects.flag(block, "ReadOnly") and plan_division or nil, take_out = is_removable and take_out or nil }
 	end
 	--: is_function(disk_of, { bus_objects.Objects, String }, { disks.Disk })
 
@@ -326,7 +373,10 @@ return function(options)
 			local all = {} --: is(all, List(disks.Disk))
 			for _, one in ipairs(bus_objects.each(objects, block_made.NAME)) do
 				local is_whole = not one.all[partition_made.NAME] and not bus_objects.text(one.own, "CryptoBackingDevice")
-				if is_whole and (bus_objects.text(one.own, "Drive") or one.all[loop_made.NAME]) and (bus_objects.number(one.own, "Size") or 0) > 0 and not bus_objects.flag(one.own, "HintIgnore") then all[#all + 1] = disk_of(objects, one.path) end
+				local loop = one.all[loop_made.NAME]
+				-- A loop device of somebody else, such as a container's, isn't this person's to take out.
+				local is_own = loop ~= nil and bus_objects.number(loop, "SetupByUID") == options.user_id
+				if is_whole and (bus_objects.text(one.own, "Drive") or is_own) and (bus_objects.number(one.own, "Size") or 0) > 0 and not bus_objects.flag(one.own, "HintIgnore") then all[#all + 1] = disk_of(objects, one.path) end
 			end
 			told(results.done(all))
 		end)
@@ -334,5 +384,20 @@ return function(options)
 	end
 	--: is_function(list, { results.Told(List(disks.Disk)) }, { results.Running })
 
-	return { list = list, follow = function(follower) return looked_again.follow(tools, list, bus_objects.listen(root), disks.written, follower) end }
+	local open_image = options.open_image
+	local function add_image(path, told)
+		--: is(path, String)
+		--: is(told, results.Told(String))
+		local fd, why = nil, nil --: is(fd, Optional(libc.Descriptor)); is(why, Optional(String))
+		if open_image then fd, why = open_image(path) end
+		if not fd then return results.later(tools, told, results.failed(why or "it can't be opened")) end
+		local own = fd
+		return bus_outcomes.tell(true, function(done) return manager_made.call.LoopSetup(service.object(PATH .. "/Manager"), own, READ_ONLY, LONG, done) end, function(result)
+			if result.is ~= "done" then return told(result) end
+			told(results.done(result.value.resulting_device:match("[^/]*$") or result.value.resulting_device))
+		end)
+	end
+	--: is_function(add_image, { String, results.Told(String) }, { results.Running })
+
+	return { list = list, follow = function(follower) return looked_again.follow(tools, list, bus_objects.listen(root), disks.written, follower) end, add_image = open_image and add_image or nil }
 end

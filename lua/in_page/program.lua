@@ -587,6 +587,8 @@ return function(browser, parts)
 		asking = nil, closing = nil,
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
+		-- Drives are this computer's (docs/lists.md): a page has neither their list nor "Mount" for a disk image.
+		lead = nil, mount_image = nil,
 		-- A page's fields can't show the text of another one yet.
 		compare = nil, -- A file has one window in a page.
 		open_again = nil,

@@ -206,7 +206,7 @@ local begins = { open = function(side) return require("everything.opener_carried
 local shelf_folder = require("everything.shelf_folder").new({ history = history, folder_at = disk.at, path_of = on_disk.path_of, tools = tools_ })
 begins[require("everything.shelf").PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(shelf_folder.folder, require("everything.shelf").PLACE) end
 -- What an address can lead to: with more here, other kinds of things are there.
-local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("sounds.sound_graph_types"), require("sounds.connection_keeper_types"), require("everything.sound_rows_types"), require("everything.history_rows_types"), require("files.trashed_types"), require("software.software_rows_types") })
+local types = described.with({}, { require("folders.folder_types"), require("files.file_types"), require("everything.opener_types"), require("running.program_rows_types"), require("schedules.service_rows_types"), require("sounds.sound_graph_types"), require("sounds.connection_keeper_types"), require("everything.sound_rows_types"), require("everything.history_rows_types"), require("files.trashed_types"), require("software.software_rows_types"), require("disks.drive_rows_types") })
 
 -- Where things go that aren't put into a folder, and what is removed ------------------------------------
 
@@ -437,8 +437,11 @@ local remote_search = remote_places.saved and shipped.sources.servers and requir
 	remote_places.remote.connect(address)
 	program.open(on_disk.place_at(reach, address), name)
 end })
-local listings = require("everything.starting.lists")({ sys = sys, sounds = sound_connections.listed, software = require("everything.starting.software")({ sys = sys, home = home, getenv = os.getenv }), trash = trash, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of })
+local listings = require("everything.starting.lists")({ sys = sys, sounds = sound_connections.listed, software = require("everything.starting.software")({ sys = sys, home = home, getenv = os.getenv }), trash = trash, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of,
+	say = say, notify = function(text, clicked) program.notify(text, clicked) end, notifies_drives = function() return settings.now().notify_connected_drives.value end })
 for at, write in pairs(listings.begins) do begins[at] = write end
+-- After the windows are there: it connects to the system's bus.
+if listings.watch_drives then sys.wake(listings.watch_drives, sys.now_ms() + 3000) end
 for at, write in pairs(sound_connections.begins) do begins[at] = write end
 -- Among the lists' actions, which also work without a window.
 for _, one in ipairs(sound_connections.tools) do listings.tools[#listings.tools + 1] = one end
@@ -484,7 +487,7 @@ program = require("everything.program").new({ history = listings.history, versio
 	share = function(path, bound)
 		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
-	list = lists.list, measure = require("everything.starting.space")(disk), move_all = disk.move_all, smalls = require("everything.smalls")({ kept = require("everything.starting.thumbnails")({ sys = sys, settings = settings, log = log, path_of = on_disk.path_of, ways = ways.list }), glance = lists.glance, reach = reach, types = types, ways = ways.list, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
+	list = lists.list, measure = require("everything.starting.space")(disk), mount_image = listings.mount_image, move_all = disk.move_all, smalls = require("everything.smalls")({ kept = require("everything.starting.thumbnails")({ sys = sys, settings = settings, log = log, path_of = on_disk.path_of, ways = ways.list }), glance = lists.glance, reach = reach, types = types, ways = ways.list, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
 		-- A model's preview depends on settings, and the waveform of an audio file without a cover has the look's color (wave_color of starting.ways).
 		local name = one.name:lower()
 		if require("files.kinds").of(name) == "audio" then return ("%08x"):format(look.seen(nil, nil).colors.pale) end

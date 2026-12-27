@@ -93,6 +93,7 @@
 --     staying(path, saving) -> files.staying's Staying: which disks stay, as the person says, kept in that file
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above, or nil. most_bytes(): so much of what this program made stays
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
+--     drives(folder_at) -> the disks.disk.Disks of this computer, from UDisks on the system's bus (linux.drives); folder_at(path): the Folder there. The bus is connected at the call
 --     process_rows(interval_ms) -> a running.program_rows.Listing of all processes that this user can see (linux.running_rows); interval_ms(): between two times of looking
 --     windows(told): told(the windows of all programs: title, process number and application id, as wayland.other_windows has them), or told(nil) where the desktop doesn't say them
 --     sound_graph: a sounds.sound_graph.SoundGraph of the user's PipeWire server (sounds.pipewire_graph), which is only looked for when it's first used; its levels come through the
@@ -665,6 +666,7 @@ return function(opts)
 		most_followed = capacity.most_followed,
 		sound_graph = require("sounds.pipewire_graph")({ connect = connect_pipewire, watch = socket.watch, memory = memory, close = function(fd) opts.c.close(fd) end, tools = { now_ms = process.now_ms, wake = socket.wake },
 			name = opts.app_id, listen = require("sounds.pulse_levels").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.app_id, id = opts.app_id }) }),
+		drives = require("linux.drives")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, bus = function() return open_bus("system") end }),
 		process_rows = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
 		build_page = function(to)
 			--: is(to, String)

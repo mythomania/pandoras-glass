@@ -243,6 +243,9 @@ return function(o)
 		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "software", shows = "software.software_rows.Listing", row = "software.software_rows.Row", kind = require("everything.list_kinds").software, labels = shipped.list_labels.software or {} }),
 		require("everything.ways.software")({ id = "software_row", shows = "software.software_rows.Row", kind = require("everything.list_kinds").software, document = document_way, running_at = "programs", open = o.open, at_of_path = o.at_of_path,
 			read_icon = function(path, side, told) sys.read_picture({ path = path }, { fit = { width = side, height = side } }, function(image) told(image) end) end }),
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "drives", shows = "disks.drive_rows.Listing", row = "disks.drive_rows.Row", kind = require("everything.list_kinds").drives, labels = shipped.list_labels.drives or {}, is_place = true }),
+		-- A row of that list is opened as its folder (everything.program's lead); this shows what is known of it where it's opened as itself, such as a window from the last run.
+		require("everything.ways.row")({ id = "drive", shows = "disks.drive_rows.Row", kind = require("everything.list_kinds").drives, gone = "no longer connected", data = data_way, leaves_out = { "title" }, parent = nil }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.

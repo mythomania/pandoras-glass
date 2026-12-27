@@ -73,6 +73,7 @@ local M = {}
 --:   with = Optional(String),
 --:   is_count = Optional(Boolean),
 --:   measured = Optional(Boolean),
+--:   bar = Optional(Boolean),
 --:   summed = Optional(Boolean),
 --:   whole = Optional(String),
 --: }
