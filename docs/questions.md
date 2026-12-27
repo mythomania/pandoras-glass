@@ -249,3 +249,15 @@ From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts 
 - **Upload progress in a web page is a sentence** with a percentage and "Press Esc to cancel." There is no progress bar and no Cancel button, which a phone needs, as it has no Esc. Taken: nothing built.
 - **A limit that was hit has no way to the setting.** "… Using the CPU instead." (the GPU setting), "some folders are rescanned every 15 minutes: inotify watch limit reached" (a system limit, with nowhere to say how to raise it), the model limits (`max_texture_memory_mebibytes` and the others), and a read-only settings file ("Changes apply and are kept, but not in this file.", with nowhere to say where they are kept). An action on the notice that opens the settings file at that setting would do for those that are settings. Taken: the texts name no setting.
 - **The link for a browser on this computer says when it expires in a sentence:** "It works once and expires after 5 minutes." A countdown beside the link would replace it. Taken: nothing built.
+
+## Audio played in a folder
+Built on the user's "we still cant play mp3s in file browser itself" (media.md, "Audio in a folder"). Taken without asking:
+
+- **Each folder window has its own player,** so two windows can play at once. Or one for the whole app, where starting a file anywhere stops the other?
+- **When a file ends** and `sound.after_playing` is `stop`, its row goes back to a plain row and the bar goes away. Paused, both stay.
+- **A file that plays in the folder and is then opened in its own window** plays twice: the folder doesn't stop its own. Taken: left so; stopping the folder's when the window opens needs the window to tell the folder.
+- **Keys in the folder:** only Space (and K) and M. Left, Right, Up, Down and Home keep moving through the folder, so seeking and volume are on the bar. Previous and next audio file have no keys yet.
+- **In the list layout** an audio file's cover isn't shown, as the control is in its place.
+- **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.things` Button takes a text or a named picture.
+- **In a page:** nothing follows a file that ended and a file starts at full volume, as the computer's `sound` settings aren't sent to the page. Not confirmed that it plays there: the trial's pointer didn't reach Chromium, and Space on a chosen audio file did nothing.
+- **A renamed or moved file** that plays is stopped, as it's found by its name in the folder.

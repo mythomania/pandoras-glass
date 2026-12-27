@@ -63,7 +63,8 @@ local M = {}
 --:   close = Function({}, {}),
 --: }
 -- The one that plays or is paused. at: the file's address when it began. fields: what was kept of it before, with what a window of it has more.
--- voice: nil until the file is open. is_wanted: it plays once it is.
+-- voice: nil until the file is open. is_wanted: it plays once it is. dragged: where the person holds it while dragging; the voice goes there when they let go, as sound has
+-- nothing to show on the way.
 --: Current = {
 --:   key = String,
 --:   at = String,
@@ -74,6 +75,7 @@ local M = {}
 --:   is_muted = Boolean,
 --:   speed = Number,
 --:   voice = Optional(Voice),
+--:   dragged = Optional(Number),
 --:   is_wanted = Boolean,
 --:   said = String,
 --:   kept_ms = Number,
@@ -174,7 +176,7 @@ function M.new(around, voices, host)
 		end
 		--: is_function(number, { String, Number, Number, Number }, { Number })
 		local now = { key = key, at = one.at, name = one.name, fields = fields, position = number("at", 0, math.huge, 0), volume = number("volume", 0, 1, voices.first_volume()), is_muted = fields.is_muted == true,
-			speed = number("speed", 0.25, 4, 1), voice = nil, is_wanted = true, said = "", kept_ms = around.now_ms() } --: is(now, Current)
+			speed = number("speed", 0.25, 4, 1), voice = nil, dragged = nil, is_wanted = true, said = "", kept_ms = around.now_ms() } --: is(now, Current)
 		current = now
 		noted:wrote("now")
 		host.redraw(key)
@@ -280,7 +282,7 @@ function M.new(around, voices, host)
 	local function position(now)
 		--: is(now, Current)
 		local voice = now.voice
-		return voice and voice.position() or now.position
+		return now.dragged or voice and voice.position() or now.position
 	end
 	--: is_function(position, { Current }, { Number })
 	local function length(now)
@@ -293,7 +295,9 @@ function M.new(around, voices, host)
 		--: is(now, Current); is(share, Number); is(is_dragged, Boolean)
 		local voice, whole = now.voice, length(now)
 		if not voice or whole <= 0 then return end
-		voice.go(max(0, min(1, share)) * whole, is_dragged)
+		local at = max(0, min(1, share)) * whole
+		now.dragged = is_dragged and at or nil
+		if not is_dragged then voice.go(at, false) end
 		noted:wrote("now")
 		host.redraw(now.key)
 		if not is_dragged then keep(now) end
