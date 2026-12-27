@@ -187,7 +187,7 @@ return function(browser, parts)
 		local faults = {} --: is(faults, List(String))
 		local read, why = attempt(function() return looking.read(values.fields(json.read(own_look)), faults) end)
 		if read then computer = read else log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
-		if #faults > 0 then log("Ignored in the settings: " .. table.concat(faults, "; ")) end
+		if #faults > 0 then log("Mistake in the settings: " .. table.concat(faults, "; ")) end
 	end
 	-- All browsers can.
 	look.blurs(true)
@@ -513,7 +513,7 @@ return function(browser, parts)
 			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.Saved))
 			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} } end
 			return out
-		end, adopt = function() end, open_look = function() end, open_as = function() end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
+		end, adopt = function() end, open_look = function() end, open_licenses = nil, open_as = function() end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
 		doing = work, small = smalls.small, small_again = smalls.again, usage = usage, slots = slots.new({ is_apart = function(id)
 			local one = people[id]
 			return one ~= nil and one.is_apart == true

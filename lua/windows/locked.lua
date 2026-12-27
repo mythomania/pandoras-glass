@@ -39,7 +39,16 @@ return function(opts)
 		-- LuaJIT opens files by the names of Windows.
 		local root = opts.root:sub(2)
 		local words = { root .. "/lua/locked/start.lua", root, work.directory:gsub("^/(%a:)", "%1"), work.module, "0", ("%d"):format(work.limits.memory), ("%d"):format(work.limits.file) }
-		for _, library in ipairs(work.libraries) do words[#words + 1] = library end
+		for _, library in ipairs(work.libraries) do
+			local name, path = library:match("^([^=]*)=(.*)$")
+			if name and path then
+				-- Beside the program, so nothing has let containers read it yet.
+				local ok, why = c.win_let_ours_read(path:match("^(.*)/[^/]*$") or path)
+				if not ok then opts.log("the list of who may read " .. path .. " can't be changed: " .. why_of(why)) end
+				library = name .. "=" .. path:sub(2)
+			end
+			words[#words + 1] = library
+		end
 		local made, reason, wrong = nil, nil, nil --: is(made, Optional(win.win_program)); is(reason, Optional(Number)); is(wrong, Optional(String))
 		local function begin(film)
 			--: is(film, Optional(win.win_file))

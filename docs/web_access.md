@@ -12,6 +12,8 @@ Nothing is loaded unless a rule allows it. A server that is asked learns the net
 A rule has **conditions** on the request, a **scope**, and allows or blocks. A request is what would be loaded and for which thing.
 
 - If any rule that applies blocks, it isn't loaded. Otherwise it's loaded if any allows it.
+- An entry with a mistake is reported. In `allow` it's left out. In `block` it blocks everything in its scope until it's corrected, as what it was meant to block isn't known.
+- A picture that is allowed but can't be loaded shows why in its place, with "Try again".
 - **Conditions are those of the search** (finding.property), as filters of folders are, too, and property.fits decides. For that, a request is described by properties:
 
   | property | of `https://img.example.org/badges/a.png` |
@@ -72,8 +74,8 @@ Possible later: a separate process for loading, which can reach the network and 
 
 ## Built
 
-- The rules, with the scopes "file", "folder", "host" and "everything" (everything.web_access, everything.web_rules), for pictures in Markdown files and for schemas. Blocking works by the settings file; there's no button for it.
-- Loading (everything.remote_pictures), at most 20 MB and 30 seconds each, six at a time.
+- The rules, with the scopes "file", "folder", "host" and "everything" (everything.web_access, everything.web_rules), for pictures in documents and for schemas. Blocking works by the settings file; there's no button for it.
+- Loading (everything.remote_pictures), at most 20 MB and 30 seconds each, six at a time. A server that sends nothing for 20 seconds counts as not answering.
 - "Always in this file" and "Always in this folder" are taken back with the action "Stop loading pictures from the web", in windows. Pages don't have that action yet.
 - A page offers "Load once" and "Always in this file". The other two choices change the computer's settings, so they're only there.
 

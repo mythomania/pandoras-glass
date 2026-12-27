@@ -179,7 +179,7 @@ function M.new(o)
 	--: is_function(text_now, {}, { String })
 	local function tell_ignored(faults)
 		--: is(faults, List(String))
-		if #faults > 0 then o.told("Ignored in " .. M.NAME .. ": " .. table.concat(faults, "; ") .. ".") end
+		if #faults > 0 then o.told("Mistake in " .. M.NAME .. ": " .. table.concat(faults, "; ") .. ".") end
 	end
 	-- is_told: whether to tell the user about problems.
 	local function apply(is_told)

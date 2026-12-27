@@ -5,6 +5,7 @@ local arranging = require("everything.arranging")
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
+
 local elements = require("ui.elements")
 local invoking = require("actions.invoking")
 local json = require("web.json")
@@ -30,6 +31,7 @@ local way = require("everything.way")
 -- key: the name for its state in `kept`. size: of the letters. high: the height. Both in logical pixels
 --: Small = { person = elements.Person, kept = keeping.Kept, key = String, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
 -- search: finding and replacing in files (everything.finding_in_files); nil: not supported here
+--: extends(Small, way.Drawing)
 --: Options = { search = Optional(Function({ way.Around, way.Files, Optional(Json), Function({}, {}) }, { way.Searching })), blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
 
 -- Logical pixels.
@@ -187,10 +189,11 @@ return function(o)
 		local drawn = {} --: is(drawn, Map(String, { small = way.Small, size = Number, shown = shown.Shown }))
 		local function cells_of(key, small)
 			--: is(key, String); is(small, way.Small)
-			local known, first, draw = drawn[key], small.table, o.draw_table
+			local known, first, draw, draw_itself = drawn[key], small.table, o.draw_table, small.drawn
 			if known and known.small == small and known.size == scale then return known.shown end
-			if not first or not draw then return nil end
-			local new = draw(first, { person = around.person, kept = kept, key = key, size = CELLS * scale, high = seens.SIDE * scale * around.person.style(16).size - 2, seen = function() return around.seen("table", around.thing) end })
+			local own = { person = around.person, kept = kept, key = key, size = CELLS * scale, high = seens.SIDE * scale * around.person.style(16).size - 2, seen = function() return around.seen(first and "table" or "document", around.thing) end } --: is(own, Small)
+			local new = first and draw and draw(first, own) or draw_itself and draw_itself(own) or nil
+			if not new then return nil end
 			drawn[key] = { small = small, size = scale, shown = new }
 			return new
 		end
@@ -218,7 +221,7 @@ return function(o)
 				local rounded = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or nil --: is(rounded, Optional(looks.Rule))
 				seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule(rounded and "middle_rounded" or "middle"), children = { { kind = "picture", key = "picture", look = rounded or rule("seen"), picture = key, label = "" } } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then seen = { look = rule("place"), text = small and small.text or "" }
-			elseif small and small.table and o.draw_table then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
+			elseif small and (small.table and o.draw_table or small.drawn) then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
 			elseif small and small.text then seen = { look = rule("words"), text = small.text }
 			else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
 			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)

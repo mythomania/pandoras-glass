@@ -43,7 +43,7 @@ return function(o)
 				set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
 		end
 		local function documents_of(shared)
-			return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake }, path_of = shared.path_of, can_change = change ~= nil,
+			return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, path_of = shared.path_of, can_change = change ~= nil,
 				web = loading and { may = loading.drawn.may, get = loading.get, allow = function(path, done) loading.access.allow(path, "file", "", done) end } or nil })
 		end
 		local function limited(folder, path, only_saves)

@@ -368,7 +368,7 @@ local function picture_of(list, w, h, scale)
 	return surface
 end
 local models = require("everything.starting.models")({ sys = sys, look = look, path_of = on_disk.path_of })
-local ways = require("everything.starting.ways")({ sys = sys, look = look, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
+local ways = require("everything.starting.ways")({ sys = sys, saving = saving, look = look, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
 	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped })
 
 -- What is searched, and what is shared -----------------------------------------------------------------
@@ -510,7 +510,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		layout = around.all[shipped.around],
 		blank = ways.blank,
 	},
-	look = look, settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
+	look = look, licenses = source .. "/licenses", settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
 	file_system_of = function(path)
 		local there = sys.files.status(path)
 		return there and there.device

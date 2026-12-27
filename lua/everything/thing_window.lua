@@ -141,6 +141,7 @@ local M = {}
 --: }
 --: extends(everything_looks.Looks, Look)
 --: Program = {
+--:   open_licenses = Optional(Function({ Own }, {})),
 --:   open_again = Optional(Function({ Thing, Optional(Own) }, {})),
 --:   places = Optional(Places),
 --:   is_draft = Function({ String }, { Boolean }),
@@ -787,6 +788,11 @@ function M.open(program, first, saved, told, as, spot)
 			if own then program.open_look(own) end
 			context.finish()
 		end)
+		local open_licenses = program.open_licenses
+		if open_licenses then add("licenses", function(context)
+			if own then open_licenses(own) end
+			context.finish()
+		end) end
 		local with = program.open_with
 		if with then
 			local is_on = with.is_on()

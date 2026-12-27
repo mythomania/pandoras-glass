@@ -3,6 +3,7 @@
 --   web_rules.none() -> Settings without rules
 --   A Rule maps names of the properties of a request to the text that one of them has to be; {} matches everything
 --   web_rules.read_rules(value, wrong), web_rules.rules_json(rules): as JSON
+--   web_rules.read_blocks(value, wrong): the same for rules that forbid something: if there's a mistake in them, they forbid everything until it's corrected, as nobody knows what else was meant
 local json = require("web.json")
 
 local M = {}
@@ -44,6 +45,17 @@ function M.read_rules(value, wrong)
 	return out
 end
 --: is_function(M.read_rules, { Optional(Json), Function({ String }, {}) }, { List(Rule) })
+function M.read_blocks(value, wrong)
+	--: is(value, Optional(Json)); is(wrong, Function({ String }, {}))
+	local is_wrong = false
+	local out = M.read_rules(value, function(why)
+		is_wrong = true
+		wrong("everything is blocked until this is corrected: " .. why)
+	end)
+	if is_wrong then out[#out + 1] = {} end
+	return out
+end
+--: is_function(M.read_blocks, { Optional(Json), Function({ String }, {}) }, { List(Rule) })
 function M.rules_json(rules)
 	--: is(rules, List(Rule))
 	local items = {} --: is(items, List(Json))
