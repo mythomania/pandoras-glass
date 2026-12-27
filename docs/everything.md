@@ -504,6 +504,22 @@ The user went through docs/questions.md. Their words, by entry:
 - Search conditions as pills like Airtable's or Discord's: "damn. are we gonna get airtable/discord style pills? tbf sounds a bit
   difficult to get the ux right"; whether to build them once property kinds exist: "up to u"
 
+- December 28, on a window whose thing went to the trash: "i mean, if it still exists... is the window expected to know its item is
+  in the trash? does the user viewing the window expect it?"; and on showing where a thing is: "but 'where it is' shouldn't be a
+  property of the file/window". Asked what "location" means when it was called a relation: "what do you mean location".
+- Thinking aloud on identity, December 28. "raw bytes cant be identity either imo". "identity is related to semantics right?".
+  "what distinguishes something from a copy or something that happens to be identical": what happens next, "not identity"; where
+  it came from, "ditto"; what someone means by it ("A backup is 'the same document' to me"), "not wrong"; that a thing has no
+  identity of its own and gets one from outside, "can't immediately disagree with that at least. things aren't in a contextual
+  vacuum".
+- On the file tree (the user had said earlier "me not liking tree based fs"): "dont i dislike the file tree". Stated: "folders are
+  containers, paths are optional properties". What is disliked about the tree: "how do you find things". "who said a folder has a
+  path". "what about a tag". That tags being a subset of arbitrary metadata is a point "about filtering", not about containers.
+  "well arbitrary metdata includes what character(s) are in the image"; "arbitrary metadata also includes e.g. clothes, colors,
+  expressions, dialogue etc. if someone fills it in at least."
+- The type checker's speed, December 28 (a full check took 28.7 s in another session's audit): "might as well at least take a
+  look right? i imagine the checker is a nontrivial part of iteration speed". How far the look goes was not said.
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
