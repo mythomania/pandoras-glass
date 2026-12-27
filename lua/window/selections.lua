@@ -7,10 +7,11 @@
 local latin1 = require("window.latin1")
 
 -- Offered by this program. types: MIME types, the best first. write(type, give): must call give(bytes) once, now or later; nil if the data isn't available
--- after all. ended(is_taken): of a drag: it was dropped, and whether anything accepted it. On the clipboard: something else is there now.
+-- after all. ended(is_taken, is_let_go): of a drag: it's over, and whether anything accepted it. is_let_go: it was let go where nothing is; only desktops that tell say so (Hyprland), on
+-- others that ends like a drag that was canceled. On the clipboard: something else is there now.
 -- can_move: of a drag of files: other programs may move them if the person asks for that. nil: they may only copy.
 -- keeps: the types from which the others can be produced again, for a clipboard history; nil: all of them.
---: Offered = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), ended = Optional(Function({ Boolean }, {})), can_move = Optional(Boolean), keeps = Optional(List(String)) }
+--: Offered = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), ended = Optional(Function({ Boolean, Boolean }, {})), can_move = Optional(Boolean), keeps = Optional(List(String)) }
 -- Received from any program. read(type, fn): fn(bytes or nil) from within poll.
 -- read_part(type, most, fn) -> stop: the same, but fn(nil) as soon as there are more than `most` bytes; not called after stop(). nil: not supported here.
 -- Only for drags: take(type): it would be accepted here, as that type; nil: it wouldn't. done(): everything needed has been read.
