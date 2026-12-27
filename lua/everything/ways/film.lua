@@ -188,6 +188,16 @@ return function(o)
 				changed = function() seen_changes:wrote("") end }) or nil
 			-- As it's seen: the film's own size, turned.
 			local wide, high = 1, 1
+			-- Whether an audio file without a cover shows what moves, by the setting as it is now: the window is the small one with the name while the kind is none.
+			local function settle_levels()
+				local own = film
+				local shows = own ~= nil and not own.pictures and not own.has_cover and own.sounds[1] ~= nil and display ~= nil and display().kind ~= "none"
+				if shows == shows_levels then return end
+				shows_levels = shows
+				if shows then wide, high = LEVELS_W, LEVELS_H end
+				noted:wrote("")
+				seen_changes:wrote("")
+			end
 			local function position()
 				local now = player
 				if not now then return state.at end
@@ -212,6 +222,7 @@ return function(o)
 			local function hear()
 				local now, own = player, film
 				if not now or not own then return end
+				settle_levels()
 				local new, at = now:now(SEEN)
 				local new_lines, time = now:lines(SEEN), now_ms()
 				if new and new ~= picture or new_lines ~= lines then
@@ -549,6 +560,7 @@ return function(o)
 					out[#out + 1] = button("mute", (state.is_muted or state.volume == 0) and "no_sound" or "sound")
 					out[#out + 1] = volume
 				end
+				if not own.pictures and own.sounds[1] and display and o.show then out[#out + 1] = button("next_visualization", "levels", 400) end
 				return out
 			end } --: is(bar, toolbars.Toolbar)
 			local function chooser(id, says, choices, pick)
@@ -640,7 +652,10 @@ return function(o)
 				--: is_function(speed_says, {}, { String })
 				add("faster", function() next_speed(true) end, speed_says)
 				local show = o.show
-				if display and show and not own.pictures then add("next_visualization", function() show(moving_levels.next_kind(display().kind)) end, function() return "Visualization: " .. display().kind end) end
+				if display and show and not own.pictures then add("next_visualization", function()
+					show(moving_levels.next_kind(display().kind))
+					settle_levels()
+				end, function() return "Visualization: " .. display().kind end) end
 				add("slower", function() next_speed(false) end, speed_says)
 				if state.speed ~= 1 then add("usual_speed", function() set_speed(1) end, speed_says) end
 				if #own.sounds > 1 then add("next_sound_track", function() set_sound((state.sound + 1) % #own.sounds) end, function() return "Audio track: " .. sound_label(state.sound) end) end
@@ -692,7 +707,7 @@ return function(o)
 								done(nil)
 							end)
 						else
-							if display and new.sounds[1] and display().kind ~= "none" then wide, high, shows_levels = LEVELS_W, LEVELS_H, true end
+							settle_levels()
 							begin()
 						end
 					end
@@ -735,7 +750,7 @@ return function(o)
 				end, shape = function()
 					noted:read("")
 					return has_picture() and placed.shape(wide, high) or nil
-				end, zoom = not is_plain and placed.zoom or nil, large = function()
+				end, zoom = (not is_plain or film ~= nil and film.sounds[1] ~= nil and display ~= nil) and placed.zoom or nil, large = function()
 					noted:read("")
 					return has_picture() and large or nil
 				end, about = function()

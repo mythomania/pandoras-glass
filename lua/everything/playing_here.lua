@@ -429,10 +429,12 @@ function M.new(around, voices, host, stage)
 			{ is = "text", id = "time", text = clock(position(now)) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") },
 			button("mute", (now.is_muted or now.volume == 0) and "no_sound" or "sound", now.is_muted and "Unmute" or around.label("mute"), nil), volume,
 			{ is = "text", id = "name", text = now.name, widest = now.name, least = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.Part))
+		-- A click on what moves plays or pauses, as in the file's own window; the button beside it goes to the next kind, also from none.
 		local kind = voices.display().kind
 		if kind ~= "none" then
-			table.insert(out, #out - 1, { is = "levels", id = "next_visualization", label = around.label("next_visualization"), kind = kind, wide = WIDE, values = moving.values, least = 760 })
+			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", kind = kind, wide = WIDE, values = moving.values, least = 760 })
 		end
+		table.insert(out, #out - 1, button("next_visualization", "levels", around.label("next_visualization"), 560))
 		return out
 	end } --: is(bar, toolbars.Toolbar)
 	local function actions()

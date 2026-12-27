@@ -14,7 +14,7 @@
 --     below 1 while only the beginning is known. The same table as long as nothing is different
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes
 --     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum": values() are bars from 0 to 1, from left to right, followed by as many marks of
---       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `id`
+--       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `action`, or else `id`
 --   Tip: text, picture: optional
 --   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders. toolbar.wave_groove(wave): like groove, with that waveform
 local arranges = require("ui.arrange")
@@ -47,6 +47,7 @@ local floor, max, min = math.floor, math.max, math.min
 --:   wide = Number,
 --:   values = Function({}, { List(Number) }),
 --:   least = Optional(Number),
+--:   action = Optional(String),
 --: }
 --: Part = OneOf(Button, Slider, Text, Levels)
 --: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), parts = Function({}, { List(Part) }) }
@@ -270,8 +271,8 @@ function M.shown(bar, o)
 			children[#children + 1] = slider(part, o)
 			if not part.wide then flexible = #children end
 		elseif part.is == "levels" then
-			local id, wide = part.id, part.wide
-			local is = behaviors.button({ name = part.label, press = function() o.run(id) end }) --: is(is, controls.Is)
+			local id, wide, action = part.id, part.wide, part.action or part.id
+			local is = behaviors.button({ name = part.label, press = function() o.run(action) end }) --: is(is, controls.Is)
 			is.cursor = "pointer"
 			local args = { part.kind == "spectrum" and 1 or 0, colors.ink, colors.line } --: is(args, List(Number))
 			for _, value in ipairs(part.values()) do args[#args + 1] = value end
