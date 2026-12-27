@@ -1571,7 +1571,13 @@ function Window:close()
 	else self.surface.pool:close() end
 	local dmabuf = self.surface.shared.dmabuf
 	if dmabuf then dmabuf:close() end
-	if stays and chosen then conn:stay(function() return chosen:is_owner() end) else conn:close() end
+	if stays and chosen then
+		conn.lends = chosen:lends()
+		conn:stay(function()
+			conn.lends = chosen:lends()
+			return chosen:is_owner()
+		end)
+	else conn:close() end
 end
 --: extends(Window, windows.Window)
 

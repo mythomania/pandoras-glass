@@ -8,6 +8,7 @@
 --   conn:stay(is_wanted): used instead of close if the connection still has to answer the compositor, such as for the clipboard. It stays open without a window, and closes when
 --     is_wanted() is false. conn:serve(): processes what has arrived for such a connection; call it when its socket is readable. It does nothing for others
 --   conn.dead: why the connection ended, or nil while it works.
+--   conn.lends: it stays because something that was copied in its window is still a selection: the program has to go on for that
 local libc = require("c.libc")
 local sockets = require("linux.sockets")
 local wire = require("wayland.wire")
@@ -211,7 +212,7 @@ return function(socket, close_fd)
 	--: is(socket, sockets.Socket)
 	--: is(close_fd, Function({ Descriptor }, {}))
 	local self = setmetatable({ socket = socket, close_fd = close_fd, dead = nil, input = "", fds = {}, last_id = REGISTRY,
-		is_ready = false, free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {}, is_wanted = nil }, Connection)
+		is_ready = false, free_ids = {}, handlers = {}, fd_events = {}, globals = {}, watchers = {}, is_wanted = nil, lends = false }, Connection)
 	--: is(self.is_wanted, Optional(Function({}, { Boolean })))
 	self.handlers[DISPLAY] = function(opcode, payload) self:display_event(opcode, payload) end
 	self.handlers[REGISTRY] = function(opcode, payload) self:registry_event(opcode, payload) end
