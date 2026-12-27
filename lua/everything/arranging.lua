@@ -7,12 +7,12 @@
 --     column of the list, a line below the names of the tiles, and what a folder is sorted by. It has to be in the listing of the folder already, as nothing is read for it
 --     name: as properties are called, with the unit at the end. value(all, i). sorts(all, i): what it's sorted by, if that's something else. wide: its column, in heights of the text
 --   arranging.orders: by name, and by each part
---   Layout: a map, as in look.json: as: "tiles" or "list"; tiles, list: the ids of the parts that each shows, separated by spaces. What isn't said is as in arranging.LAYOUT
+--   Layout: a map: as: "tiles" or "list"; tiles, list: the ids of the parts that each shows, separated by spaces. What isn't said is as in arranging.LAYOUT
 --   arranging.shown(layout) -> the parts that it shows, in the order of arranging.parts
 --   arranging.text(part, all, i, written, count) -> for people; "": unknown. written: ui words, as everything.words' of; nil: as it is. count: how many items a folder has, if known
 --   arranging.by_name(name, is_plain) -> the value for names. Digits count as numbers, so that "2" comes before "10", and a name comes before the same with more behind it, whatever its ending is.
 --     is_plain: lexicographic instead, byte by byte
---   Sort: a map, as in look.json: by: the id of an order; direction: "ascending" or "descending"; names: "natural" or "plain"; folders: "mixed" or "first". What isn't said is as in arranging.SORT
+--   Sort: a map: by: the id of an order; direction: "ascending" or "descending"; names: "natural" or "plain"; folders: "mixed" or "first". What isn't said is as in arranging.SORT
 --   Filter: a map as well: text: words that have to be in the name; kinds: ids of files.kinds, separated by spaces, one of which it has to be; modified: an id of arranging.TIMES; size: one of
 --     arranging.SIZES. {} lets everything through
 --   arranging.sorter(sort) -> a function(all, numbers) that sorts the numbers in place

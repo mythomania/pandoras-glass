@@ -119,7 +119,7 @@ return function(o)
 			local film, player, trouble, gone, is_closed = nil, nil, nil, nil, false
 			--: is(film, Optional(films.Film)); is(player, Optional(players.Player)); is(trouble, Optional(String)); is(gone, Optional(String)); is(is_closed, Boolean)
 			local texts, others = {}, {} --: is(texts, List(Text)); is(others, List(films.Film))
-			local placed = on_plane.new(around, "film")
+			local placed = on_plane.new(around, "film", nil)
 
 			local function from()
 				--: is_function(from, {}, { films.From })

@@ -35,6 +35,7 @@ local looking = require("everything.look_layers")
 local looks = require("ui.looks")
 local markings = require("ui.marking")
 local model_views = require("everything.model_views")
+local values = require("web.values")
 local model_views_carried = require("everything.model_views_carried")
 local model_way = require("everything.ways.model")
 local offered = require("everything.offered")
@@ -92,7 +93,7 @@ local way = require("everything.way")
 --: DownloadOptions = { types = described.Types, file_of = Function({ Thing }, { files.File }), now_ms = Function({}, { Number }) }
 --: Uploads = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 --: UploadOptions = { reach = reaching.Reach, doing = doing.Doing, now_ms = Function({}, { Number }) }
---: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}) }
+--: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Side }
 -- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil
 --: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), tiles = tiles.Tiles, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}) }
 --: ModelOptions = { models = Function({ Function({ model_views.ModelViews }, {}) }, {}), file_of = Function({ Thing }, { files.File }) }
@@ -111,7 +112,7 @@ local MOST_LINKS = 10
 -- Where the computer gives out the folder that is shared, what does things with its files, and what was moved to the trash from here (everything.web_page).
 local SHARED, REMOTE_FILES, REMOVED = "shared", "files", "removed"
 
--- What the computer says in the page. look: the person's look.json. begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called.
+-- What the computer says in the page. look: the appearance settings of the computer, as JSON (everything.web_page). begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called.
 -- can_change: this device can change files; can_arrange: also add, move and remove them. has_models: the computer draws 3D models.
 --: First = { look = Optional(String), begins = String, name = String, can_change = Boolean, can_arrange = Boolean, has_models = Boolean }
 
@@ -242,15 +243,15 @@ return function(browser, parts)
 
 	-- Look ---------------------------------------------------------------------------------------------------------------
 
-	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if look.json says so.
+	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if the settings say so.
 	shipped.look.all.blur = false
 	local look, computer = looking.new(shipped.look), looking.empty()
 	local own_look = first.look
 	if own_look then
 		local faults = {} --: is(faults, List(String))
-		local read, why = attempt(function() return looking.read(own_look, faults) end)
-		if read then computer = read else log("Can't read look.json, so the usual appearance is shown. " .. (why or "")) end
-		if #faults > 0 then log("Ignored in look.json: " .. table.concat(faults, "; ")) end
+		local read, why = attempt(function() return looking.read(values.fields(json.read(own_look)), faults) end)
+		if read then computer = read else log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
+		if #faults > 0 then log("Ignored in the settings: " .. table.concat(faults, "; ")) end
 	end
 	-- All browsers can.
 	look.blurs(true)
@@ -272,7 +273,7 @@ return function(browser, parts)
 	-- These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
 	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {} })
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
-	local without = { quit = true, edit_look = true } --: is(without, Set(String))
+	local without = { quit = true, edit_look = true, behind_picture = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
 	for _, id in ipairs(first.can_arrange and {} or { "take", "put", "upload", "save_copy", "save_without_metadata" }) do without[id] = true end
 	local people = {} --: is(people, Map(String, shipped.Person))
@@ -855,7 +856,7 @@ return function(browser, parts)
 		ways[#ways + 1] = picture({ draw = first.can_change and function(wanted_by)
 			--: is(wanted_by, picture.Drawn)
 			return drawing_tools.new({ plane = wanted_by.plane, origin = wanted_by.origin, shapes = wanted_by.shapes, edit = wanted_by.edit, style = parts.letters, size = wanted_by.size, say = wanted_by.say, palette = palette, ask = wanted_by.ask, pick_color = wanted_by.pick_color, saved = wanted_by.saved })
-		end or nil, opener = parts.opening_pictures({ tiles = found.value, file_of = file_of, edits = first.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
+		end or nil, opener = parts.opening_pictures({ side = side, tiles = found.value, file_of = file_of, edits = first.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
 			reach.find(at, function(there)
 				if there.is == "done" then told(folder_kind.read(there.value.value), "") else told(nil, results.why(there)) end
 			end)
