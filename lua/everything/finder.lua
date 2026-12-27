@@ -108,6 +108,7 @@ function M.open(o)
 		end
 	end, nothing = function(words) return list and list.nothing(words) or words == "" and "No recent items" or is_searching and "Searching…" or said or status() or "No results for “" .. words .. "”" end, status = function() return not list and status() or nil end, ask = function(words, add, later)
 		if list then return list.ask(words, add, later) end
+		said, looking, failed, asked_at, is_slow, is_searching = nil, {}, {}, o.now_ms(), false, false
 		local complete = o.complete
 		if complete and (words:find("^[~/\"']") or words:find("^%.%.?/") or words:find("^file://")) then
 			later(function() complete(words, function(all)
@@ -122,7 +123,6 @@ function M.open(o)
 		for word in texts.fold(rest):gmatch("%S+") do folded[#folded + 1] = word end
 		local place_of = {} --: is(place_of, Map(String, Number))
 		for place, source in ipairs(o.sources) do place_of[source.id] = place end
-		said, looking, failed, asked_at, is_slow = nil, {}, {}, o.now_ms(), false
 		for _, source in ipairs(asked) do
 			local now = opened_by[source.id]
 			if not now and not whys[source.id] then

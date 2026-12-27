@@ -286,7 +286,23 @@ function M.new(o)
 			if is_path then there.open(address) elseif follow then follow(address) end
 		end
 		--: is_function(open_address, { Item }, {})
-		local all = drawing_tools.new({ plane = plane, new_id = o.opener.new_id, board = function() return board end, origin = function()
+		-- As everything that opens, a board is only viewed until it's edited.
+		local function refused()
+			local key = around.key("edit")
+			around.say("View only. " .. (key and "Press " .. key .. " to edit." or "Choose “" .. around.label("edit") .. "” to edit."))
+		end
+		--: is_function(refused, {}, {})
+		local viewing = { refused = refused, open = function(item)
+			--: is(item, Optional(Item))
+			if item and painting.address(item) then
+				open_address(item)
+				return true
+			end
+			local press = around.press
+			if not press or not press("text:double") then refused() end
+			return false
+		end } --: is(viewing, drawing_tools.Viewing)
+		local all = drawing_tools.new({ viewing = viewing, plane = plane, new_id = o.opener.new_id, board = function() return board end, origin = function()
 			local now = frame
 			if not now then return 0, 0 end
 			return now.x, now.y
@@ -460,7 +476,7 @@ function M.new(o)
 				fields.edits = is_late and kept_before or kept
 				fields.drawing = all.out()
 				return { is = "object", fields = fields }
-			end, tools = tools_now(), choosers = function()
+			end, tools = tools_now(), begins_editing = around.is_draft, choosers = function()
 				noted:read("as")
 				local own = other()
 				local of = own and own.choosers
@@ -495,17 +511,22 @@ function M.new(o)
 						around.keep()
 					end)
 				end
-				-- Also with nothing selected, so that their keys don't mean the file then.
-				out[#out + 1] = action("delete_items", function() hands.remove(nil) end)
-				out[#out + 1] = action("duplicate_items", hands.duplicate)
+				local only, is_edited = hands.chosen(), all.in_use() ~= nil
+				local function changing(id, run)
+					--: is(id, String); is(run, Function({}, {}))
+					-- While it's edited, also with nothing selected, so that their keys don't mean the file then.
+					if is_edited or only[1] then out[#out + 1] = action(id, function() if all.in_use() then run() else refused() end end) end
+				end
+				--: is_function(changing, { String, Function({}, {}) }, {})
+				changing("delete_items", function() hands.remove(nil) end)
+				changing("duplicate_items", hands.duplicate)
 				out[#out + 1] = action("select_all_items", hands.choose_all)
-				local only = hands.chosen()
 				-- With nothing selected, their keys mean the file, as in any window.
 				if only[1] then
 					out[#out + 1] = action("copy_items", function() clipboard.copy() end)
-					out[#out + 1] = action("cut_items", function() clipboard.cut() end)
 				end
-				out[#out + 1] = action("paste_items", clipboard.paste)
+				if only[1] then changing("cut_items", function() clipboard.cut() end) end
+				changing("paste_items", clipboard.paste)
 				local now, id = board, only[1]
 				local item = now and id and not only[2] and now.items[boards.numbers(now)[id] or 0] or nil
 				if item and item.belongs.link then out[#out + 1] = action("open_item_link", function() open_address(item) end) end

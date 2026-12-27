@@ -213,7 +213,7 @@ function WindowControls.read(at)
 		action_buttons = setting(at, "action_buttons", SWITCH, true, "Buttons for the most used actions."),
 		menu_button = setting(at, "menu_button", SWITCH, true, "The menu with all actions."),
 		editing_tools = setting(at, "editing_tools", SWITCH, true, "The tools in edit mode, and “Done editing”."),
-		unsaved_changes_buttons = setting(at, "unsaved_changes_buttons", SWITCH, true, "“Save”, “Save a copy” and “Discard changes” while there are unsaved changes."),
+		unsaved_changes_buttons = setting(at, "unsaved_changes_buttons", SWITCH, true, "“Save”, “Save as…” and “Discard changes” while there are unsaved changes."),
 		playback_controls = setting(at, "playback_controls", SWITCH, true, "The playback controls."),
 		playback_speed = setting(at, "playback_speed", SWITCH, true, "The playback speed."),
 		audio_track = setting(at, "audio_track", SWITCH, true, "The audio track."),

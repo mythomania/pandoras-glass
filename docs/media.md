@@ -148,7 +148,7 @@ A Krita document (`.kra`, `.krz`) and an OpenRaster image (`.ora`) are zips that
 - **Which image:** for a thumbnail or a tile, the small one if its width or height is at least 3/4 of what's asked (the rule of `picture.thumbnails`), and then only the first 24 bytes of the full one are read, for the size the image really has. Otherwise the full one. A file without a full image (`.krz` by design) shows the small one, and its window says "Preview only: the file has no full-size image." for as long as it's open.
 - **Recognized by content,** by the ending only where a name is all there is (`files.kinds`, which files get metadata read for search). The `mimetype` entry has to be the first one and stored, as both formats require. A file with the ending but without that entry opens as the archive it is.
 - **The facts** (docs/metadata.md) are read from the XML with `net.xml`: size, resolution, color model, depth and profile, title, author, dates, and the tree of layers.
-- **"Show as archive"** opens the entries as a folder in a window of its own, as for any zip.
+- **"Show as archive"** (Ctrl+T) shows the entries as a folder in the same window, as for any zip.
 - **Read only.** "Save a copy as…" writes an ordinary image.
 - **Hostile files:** the zip reader's limits hold as for any archive (docs/archives.md). The full image is read whole, up to 256 MB, the small one up to 16 MB, the XML up to 32 MB, 256 levels deep; 10,000 layers are listed and the rest counted. The PNG is decoded in the locked process. When it can't be decoded the file opens as an archive and says why.
 - **What else fits the same entry,** not built:
