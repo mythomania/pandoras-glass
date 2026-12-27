@@ -6,7 +6,7 @@
 --   state:active(name) -> whether it has the focus, and whether it got it by Tab; also for the active item of a view
 --   state:holds(name): whether it or something in it has the focus
 --   state:ask(name): requests the focus for it; state.wanted: the name until it gets the focus
---   state:below(w): whether the window is narrower than w logical pixels
+--   state:below(w): whether the page has less width than w logical pixels. That is less than the window has if something is beside it
 --   Names are those of ui.tree's nodes: the keys from the outermost element on, each with "/" before it.
 local changes = require("things.changes")
 local texts = require("unicode.texts")

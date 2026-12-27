@@ -454,6 +454,8 @@ function Window:look_at_place(told)
 	self.place_at = nil
 	if not own or not session or self.remembered or self.to_place or not self.is_shown then return told() end
 	own.place(function(now)
+		-- Hyprland says "maximized" to every window, so only its answer has the size of a floating one.
+		if now and now.floats then self.free = { w = now.w, h = now.h } end
 		if now and own == self.placer and not self.to_place and not placed.is_same(now, self.place) then
 			self.place = now
 			session.moved(now)
@@ -507,7 +509,11 @@ function Window:reshape(within, cannot)
 	if self.where.is ~= "ordinary" or self.maximized then return cannot() end
 	if own then
 		self.shaped_at = self.system.now_ms() + PLACE_MS
-		return own.reshape(within, cannot)
+		return own.reshape(function(room)
+			local box = within(room)
+			if box then self.free = { w = box.w, h = box.h } end
+			return box
+		end, cannot)
 	end
 	if self.constrained then return cannot() end
 	local surface = self.surface
