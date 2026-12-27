@@ -2,17 +2,20 @@
 --
 --   shelf.new(options) -> OnShelf; options:
 --     history: the clipboard history. folder: everything.shelf_folder's. reach
+--     things: everything.things_at's: what is at an address, for what is kept by an address that has no path (a row of a list, a web address)
 --     place_of(path): whether it's on an encrypted or a removable disk. kind(path), size(path): of a file on the disk. read_file(path). lasts(path): "stays"; "unsure": another program can remove it at any time; "removed": this program unpacked it for others, and removes it later. is_in_trash(path)
 --     copies(things): the copies in the history that these things are, or nothing if one isn't. offered_of(copy): what it gives on the clipboard. file_with(name, content) -> the address of a file with it, or nil
 --     offer(things, verb): as everything.handed. say(text)
 --     later(fn): when nobody waits for an answer of another program any more
 --   OnShelf:
 --     holds(at): whether what is dropped into the folder at this address goes on the shelf: the shelf, or the clipboard history
---     real(thing) -> the file or folder itself instead of its entry on the shelf; everything else stays as it is. real_at(at) -> its address
+--     real(thing) -> the file or folder itself instead of its entry on the shelf; everything else stays as it is. real_at(at) -> its address: of the file or folder, or the one
+--       that the entry was kept by
+
 --     can_cut(thing): whether it's a file or folder on the shelf
 --     offered(things, verb) -> what they give when they're copied, cut or dragged, and what dragging does ("move" or "copy"); or nil: they aren't on the shelf
 --     take(given, told): what was dropped on it. told(change), or told(nil, why)
---     add(things, told): files, folders and copies
+--     add(things, told): copies, and anything else by its address: a file or folder as what is at its path, the rest as a link to the address under the name it has now
 --     actions_of(things, told, whole). whole(things, told): as of everything.many
 --     handed(text, does): what was offered here as shelf.MARK is moved or copied now ("take": it was cut), and what is moved leaves the shelf. stays(thing): it's only copied, even if the others are moved. It's asked once for each after handed
 --     moved(from, to, after): a file or folder has another path. after(path, from, to): as in everything.program
@@ -28,6 +31,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local manys = require("everything.many")
 local link_files = require("files.link_files")
+local links = require("everything.links")
 local naming = require("loose.naming")
 local percent = require("web.percent")
 local reaching = require("everything.reach")
@@ -36,12 +40,13 @@ local selections = require("window.selections")
 local shelf_folders = require("everything.shelf_folder")
 local taking = require("loose.taking")
 local thing = require("everything.thing")
+local things_at = require("everything.things_at")
 
 local M = {}
 
 --: local Copy = clipboard_shelves.Copy
 --: local Thing = thing.Thing
---: Options = { history = histories.History, folder = shelf_folders.ShelfFolder, reach = reaching.Reach, place_of = Function({ String }, { indexed.Place }), kind = Function({ String }, { Optional(String) }), size = Function({ String }, { Number }), read_file = Function({ String }, { Optional(String), Optional(String) }), lasts = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }),
+--: Options = { history = histories.History, folder = shelf_folders.ShelfFolder, reach = reaching.Reach, things = things_at.ThingsAt, place_of = Function({ String }, { indexed.Place }), kind = Function({ String }, { Optional(String) }), size = Function({ String }, { Number }), read_file = Function({ String }, { Optional(String), Optional(String) }), lasts = Function({ String }, { String }), is_in_trash = Function({ String }, { Boolean }),
 --:   copies = Function({ List(Thing) }, { List(Copy) }), offered_of = Function({ Copy }, { selections.Offered }), file_with = Function({ String, String }, { Optional(String) }), offer = Function({ List(Thing), String }, { selections.Offered }), say = Function({ String }, {}), later = Function({ Function({}, {}) }, {}) }
 --: Whole = Function({ List(Thing), Function({ List(Thing) }, {}) }, { Function({}, {}) })
 --: OnShelf = { holds = Function({ String }, { Boolean }), real = Function({ Thing }, { Thing }), real_at = Function({ String }, { String }), can_cut = Function({ Thing }, { Boolean }), offered = Function({ List(Thing), String }, { Optional(selections.Offered), String }), take = Function({ selections.Given, doing.Done }, {}), add = Function({ List(Thing), doing.Done }, {}),
@@ -73,8 +78,8 @@ function M.new(o)
 	local function real_at(at)
 		--: is(at, String)
 		local item, rest = item_at(at)
-		local path = item and item.path
-		return path and disk.at_of(o.reach, path) .. rest or at
+		local path, kept_at = item and item.path, item and item.at
+		return path and disk.at_of(o.reach, path) .. rest or kept_at and kept_at .. rest or at
 	end
 	--: is_function(real_at, { String }, { String })
 	local function real(one)
@@ -132,9 +137,9 @@ function M.new(o)
 		end
 	end
 	--: is_function(whole_of, { Map(String, String) }, { Function({ String, Function({ Optional(String) }, {}) }, {}) })
-	local function reference(path)
-		--: is(path, String)
-		return json.write_any({ is = "object", fields = { verb = "copy", at = { is = "list", items = { disk.at_of(o.reach, path) } } } })
+	local function reference(at)
+		--: is(at, String)
+		return json.write_any({ is = "object", fields = { verb = "copy", at = { is = "list", items = { at } } } })
 	end
 	--: is_function(reference, { String }, { String })
 	--: Kept = Function({ Optional(Copy), Optional(String) }, {})
@@ -147,9 +152,21 @@ function M.new(o)
 			if bytes and bytes ~= "" then return history.put(source_of({ type_ }, whole_of({ [type_] = bytes }), origin, o.place_of(path)), { name = name, title = name, only_copies = true, at = at }, told) end
 		end
 		if lasts == "removed" then return told(nil, "“" .. name .. "” is a folder or a large file in an archive. Extract it first.") end
-		history.put(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(path) }), origin, o.place_of(path)), { name = name, title = name, only_copies = only_copies, at = at }, told)
+		history.put(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(disk.at_of(o.reach, path)) }), origin, o.place_of(path)), { name = name, title = name, only_copies = only_copies, at = at }, told)
 	end
 	--: is_function(put_path, { String, String, Boolean, Optional(Number), Kept }, {})
+	-- What has no path is kept as its address, under the name that it has now; name: the one that the caller knows, or "". It stays on the shelf when it's dragged out,
+	-- as nothing moves it. An entry of a folder has no "/" in its name, so the division slash stands for one.
+	local function put_address(at, name, told)
+		--: is(at, String); is(name, String); is(told, Kept)
+		o.things.find(at, function(found)
+			if found.is == "gone" then return told(nil, "no longer there") end
+			local called = ((name ~= "" and name or found.name):gsub("[/%z]", "∕"))
+			if called == "" then called = "Item" end
+			history.put(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(at) }), rules.THIS, nil), { name = called, title = called, only_copies = true, at = nil }, told)
+		end)
+	end
+	--: is_function(put_address, { String, String, Kept }, {})
 
 	-- One after the other: each(i, told).
 	local function put_all(count, each, name, told)
@@ -171,17 +188,18 @@ function M.new(o)
 		go_on(1)
 	end
 	--: is_function(put_all, { Number, Function({ Number, Kept }, {}), Optional(String), doing.Done }, {})
-	local function add_addresses(addresses, told)
-		--: is(addresses, List(String)); is(told, doing.Done)
-		local paths = {} --: is(paths, List(String))
-		for _, one in ipairs(addresses) do
-			local path = disk.path_of(thing.place(one))
-			if path then paths[#paths + 1] = path end
-		end
-		if #paths == 0 then return told(nil, "This can't be put on the shelf.") end
-		put_all(#paths, function(i, hear) put_path(paths[i] or "", rules.THIS, false, nil, hear) end, (paths[1] or ""):match("([^/]+)/*$"), told)
+	-- names: what the things are called, as far as the caller knows, in the same order.
+	local function add_addresses(addresses, names, told)
+		--: is(addresses, List(String)); is(names, List(String)); is(told, doing.Done)
+		if #addresses == 0 then return told(nil, "This can't be put on the shelf.") end
+		local first = disk.path_of(thing.place(addresses[1] or ""))
+		put_all(#addresses, function(i, hear)
+			local at = thing.place(addresses[i] or "")
+			local path = disk.path_of(at)
+			if path then put_path(path, rules.THIS, false, nil, hear) else put_address(at, names[i] or "", hear) end
+		end, first and first:match("([^/]+)/*$") or nil, told)
 	end
-	--: is_function(add_addresses, { List(String), doing.Done }, {})
+	--: is_function(add_addresses, { List(String), List(String), doing.Done }, {})
 	local function add(all, told)
 		--: is(all, List(Thing)); is(told, doing.Done)
 		local copies = o.copies(all)
@@ -191,9 +209,9 @@ function M.new(o)
 				change_of(copies, true, copies[1] and copies[1].name, told)
 			end)
 		end
-		local addresses = {} --: is(addresses, List(String))
-		for i, one in ipairs(all) do addresses[i] = one.at end
-		add_addresses(addresses, told)
+		local addresses, names = {}, {} --: is(addresses, List(String)); is(names, List(String))
+		for i, one in ipairs(all) do addresses[i], names[i] = real_at(one.at), one.name end
+		add_addresses(addresses, names, told)
 	end
 	--: is_function(add, { List(Thing), doing.Done }, {})
 
@@ -247,12 +265,18 @@ function M.new(o)
 					given.done()
 					return add(all, told)
 				end
-				-- What is in an archive has no path until it's unpacked for this.
+				-- What is in an archive has no path until it's unpacked for this. What no file can be made of is kept by its address.
 				given.read("text/uri-list", function(list)
 					given.done()
 					local paths = taking.addresses(list or "")
-					if #paths == 0 then return told(nil, "This can't be put on the shelf.") end
-					put_all(#paths, function(i, hear) put_path(paths[i] or "", rules.THIS, true, nil, hear) end, (paths[1] or ""):match("([^/]+)/*$"), told)
+					if #paths == 0 then return add(all, told) end
+					-- Those among them that are neither files, nor in an archive, nor copies came with no path: they follow as one more part of the same step.
+					local others = {} --: is(others, List(Thing))
+					for _, one in ipairs(all) do if not disk.path_of(one.at) and not disk.inside_of(one.at) and not one.at:find("^" .. HISTORY .. "/") then others[#others + 1] = one end end
+					put_all(#paths + #others, function(i, hear)
+						local other = others[i - #paths]
+						if other then put_address(other.at, other.name, hear) else put_path(paths[i] or "", rules.THIS, true, nil, hear) end
+					end, (paths[1] or ""):match("([^/]+)/*$"), told)
 				end)
 			end)
 		end
@@ -292,9 +316,10 @@ function M.new(o)
 		--: is(items, List(shelf_folders.Item))
 		local out = {} --: is(out, List(String))
 		for _, item in ipairs(items) do
-			local path, first = item.path, item.copy.formats[1]
-			local bytes = not path and (first and first.type ~= formats.TEXT and first.read(0, first.size) or item.copy.text) or nil
-			local address = path and percent.file(path) or bytes and o.file_with(item.name, bytes) or nil
+			local path, kept_at, first = item.path, item.at, item.copy.formats[1]
+			local bytes = not path and not kept_at and (first and first.type ~= formats.TEXT and first.read(0, first.size) or item.copy.text) or nil
+			-- Of what is kept by an address, another program gets the address if it's one of the web, and nothing otherwise.
+			local address = path and percent.file(path) or kept_at and (links.is_web(kept_at) and kept_at or nil) or bytes and o.file_with(item.name, bytes) or nil
 			out[#out + 1] = address
 		end
 		return table.concat(out, "\r\n") .. "\r\n"
@@ -408,12 +433,8 @@ function M.new(o)
 			end }
 			return out
 		end
-		local are_right = #o.copies(all) > 0
-		if not are_right then
-			are_right = true
-			for _, one in ipairs(all) do are_right = are_right and disk.path_of(one.at) ~= nil end
-		end
-		if are_right then
+		-- Anything has an address to be kept by; only the clipboard history itself, which is where the shelf's things are, isn't put on it.
+		if first.at ~= HISTORY then
 			out[1] = { id = "put_on_shelf", needs = {}, run = function(_, context)
 				if manys.count(all) > M.MOST then
 					told(nil, "The shelf holds up to " .. M.MOST .. " items. To keep more together, put their folder on it.")

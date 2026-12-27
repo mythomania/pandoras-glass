@@ -349,7 +349,95 @@ The coordinator's pick of a topic, after the user's "not everything is a file. p
 
 **Not changed, and why:**
 
-- **The shelf, a board and a folder keep files.** A row on any of them needs one thing that doesn't exist: a reference to what is at an address, kept where a path is kept now. The shelf is closest: it already keeps a file as the address it was dragged with (`shelf_folder.lua`, `path_of`), and shows what isn't at its path as a link that leads nowhere. What such a reference is once the program has ended or the drive is gone is the user's (questions.md).
+- **The shelf, a board and a folder keep files.** (Since then the shelf and a board keep anything by its address: "Things kept by their address", below. A folder of the disk still keeps files.) A row on any of them needs one thing that doesn't exist: a reference to what is at an address, kept where a path is kept now. The shelf is closest: it already keeps a file as the address it was dragged with (`shelf_folder.lua`, `path_of`), and shows what isn't at its path as a link that leads nowhere. What such a reference is once the program has ended or the drive is gone is the user's (questions.md).
 - **Undo.** `take_back` (above, "Actions that need care") isn't built, and what Undo means for a paused program or a mounted drive is the user's (questions.md).
 - **The trash and the services have no search source.** A source lists once per typed text. For services that is two calls to systemd and one per running service; for the trash, each item's note is read. Both need the list kept between two texts first.
 - **A list that changes by itself says "“NAME” is hidden by the filter"** for every new row that the filter hides, as a folder does for a file that somebody just made. In "Running programs" with a filter that is each program that starts.
+
+## Things kept by their address (December 27, 2026)
+
+The coordinator's pick: a web address, a row of a list (a running program, a drive, an installed package, a history step), anything with an address can be on the shelf, on a board,
+in a saved search's place and in the search's results, by one mechanism and with no case per kind. Everything below was chosen by the agent that built it, except what is
+marked as the coordinator's. What is the user's to decide is in [questions.md](questions.md) ("Things kept by their address").
+
+**The rule that was wrong.** Every place that keeps or lists things took a thing to be a path on a disk. Each turned the address that it was handed into a path
+(`disk.path_of`) and dropped or refused what had none: the shelf ("This can't be put on the shelf."), the action "Put on shelf" (offered only if every chosen thing had a
+path), the saved search (a found thing without a path wasn't a row), the Way that shows a saved search (a row was a path, shown by listing its folder), a board's paste (only
+what another program could give: files, bytes, text), and opening itself (an address was looked up in the app, so a web address needed its own branch where it was opened from).
+The address is what all of them are handed, and it is what a thing is kept by now. A path is one thing that an address can turn out to be.
+
+**The mechanism** is `lua/everything/things_at.lua`, made once in `start.lua` and handed to each place:
+
+- `find(at, told)` says what is at an address now: `web` (a web address: nothing is asked, as whether it leads somewhere is the browser's to find out), `there` (with the
+  thing, as any window gets it: its type, name, properties, functions), or `gone` (with the list's reason).
+- `is_gone(at)` says whether the last look found nothing. The list view's "Missing" mark (`way.Around`'s `is_missing`, which was there for a file that is deleted
+  while it's on the shelf) asks this for a link that has no path. So a gone thing looks the same in every place: its name, dimmed, with "Missing".
+- `things_at.link(at, name)` is what stands for a thing where only its address and name are known: a link (`folders.folder`'s Link, the type that a symbolic link has)
+  that leads to the address.
+
+A kept thing is its address and the name that it had when it was kept. Nothing of its properties is copied.
+
+| Place | Kept as | Shown as |
+|---|---|---|
+| **Shelf** (`shelf.lua`, `shelf_folder.lua`) | the address, in the entry of the clipboard history that the shelf is, as a file's was already (`handed.OWN`); the name beside it | a file or folder: itself, as before. Anything else: a link under its name; "Missing" if nothing is there. Enter opens what is there |
+| **Saved search** (`saved_searches.lua`, `ways/trash.lua`) | nothing is kept: a row has the `address` of a found thing that has no path (`search_rows.AT`) | a thing that is there: itself, with its own menu, actions and preview. A web address: a link under its title, with the URL as its path. A gone thing: a link, "Missing" |
+| **Board** (`opening_boards.lua`) | a link item with the address in it (`links.to`): a web address as it is, an address of the app as `everything:` and the address | what a link is on that kind of board: on a JSON Canvas the address, in Excalidraw the thing's name as a text with the link behind it. Following it opens what is there |
+| **Search results** (`set_properties.lua`, `listing_source.lua`) | nothing is kept | a row of a list by its list's source, as before; a thing that the store has properties of, by "Properties": called as what is at its address is called now, and noted "Missing" if nothing is there |
+
+**Opening** is one function for all of them (`program.lua`, `open_at`): a web address goes to the browser through the way that was there (`open_link`), anything else is
+looked up in the app. The branch for web addresses where the search opens a result (`start.lua`) is gone. A link on a board that begins with `everything:`
+opens the thing at the address behind it (`links.own`, `follow_link`). In a document such a link isn't followed: the viewer lets only `http:`, `https:`, `mailto:` and
+addresses without a scheme through (`pages/viewing.lua`), and widening that is a decision about what a document from anywhere may open (questions.md).
+
+**Changed for every kind at once:**
+
+- **"Put on shelf" is offered for every thing,** as shelf.md's design had it ("an action on every thing and copy"). Dropping onto the shelf keeps what no file can be made of
+  by its address; before, a drop that came with no path was refused.
+- **A saved search lists what it finds, whatever it is:** `bookmark:` lists the imported bookmarks, all of them (the search window shows 20), and `tag:watch` a running
+  program that has that tag. A found thing is called by its title if it has one (`find_kept`).
+- **"Set property…" on a web address:** a bookmark is a row in a saved search now, so it can be chosen, and what can be done with any thing can be done with it.
+
+**Known limits:**
+
+- **"Missing" is as old as the last look** (questions.md): the shelf looks when it's listed, a saved search when it searches or is reloaded. Neither follows the list
+  that a kept thing is in.
+- **A gone thing that a saved search finds is called by the end of its address** (a program: its process number and start time), as the store has its properties
+  and not its name. On the shelf and on a board in Excalidraw the name is kept.
+- **A link on a JSON Canvas shows the address,** not the thing's name: that format's link has only a URL. A board doesn't mark a link as missing; following it says so.
+- **Dragged to another program,** a kept web address is given as a URL; a row of a list gives nothing that another program can take.
+- **What opening a gone thing says** is what opening anything that isn't there says: "trial-clock: It no longer exists." (`find_thing` in `program.lua`, for every
+  kind of thing; texts.md's form would be "Can't open “trial-clock”: no longer there.").
+- **Not built:** a thing dropped into a folder of the disk (it opens, as before); the web page (it has no shelf and lists no saved searches); a board's link by a drop
+  (things come onto a board by pasting, as before).
+
+**Tried** in a private box (Hyprland, a made-up home, no network, no session bus), with keys and the pointer, seen in screenshots. Running programs: a made-up program
+that only waits. Bookmarks: an exported file written for the run. Drives: the stand-in for the disk service on a private bus. Installed software and its history
+step: a made-up system from `tools/software/trial_root.js` behind `EVERYTHING_SYSTEM_ROOT`.
+
+- **Saved search:** `bookmark:` saved from the search lists the three imported bookmarks by their titles with their URLs. On one: the menu (Open, "Open as…"), Enter
+  (the browser is asked; the box has none, and a notice says "Can't open the link: …"), "Set property…" with `sea` ("Done: set “sea” on “Kite shop”"). A running
+  program given the property `watch`: `tag:watch` saved lists it as "trial-clock" with "Running programs" as its path. An installed package given `keep`: `tag:keep`
+  lists it under "Installed software", and is back after Quit and a new start.
+- **Shelf:** "Put on shelf" as an action on a running program, an installed package, a drive and a history step; a bookmark and a running program dragged onto it (the
+  bookmark is called by its title). Enter on the program's entry opens its window; Enter on the bookmark's asks the browser. After the program ended and "Reload":
+  dimmed, "Missing". After the stand-in's card was taken out and "Reload": "CARD", "Missing". After Quit and a new start: the package still there, the drive and the
+  history step "Missing"; Enter on a missing one: "trial-clock: It no longer exists."
+- **Search results:** `tag:watch` offers "trial-clock" with "watch", `tag:keep` "libtrial1" with "keep": called by what is at the address, not by the end of it.
+- **A gone thing in a saved search:** the program in `tag:watch` has its own actions in the menu (End, Pause, "End now…", Open). After it ended and "Reload": the row
+  is "97-251680424" (the end of its address), dimmed, "Missing"; Enter says "97-251680424: It no longer exists."; the search offers it as "97-251680424" with
+  "Missing · watch".
+- **Board:** a running program's row copied (Ctrl+C) and pasted (Ctrl+V) on a JSON Canvas in editing; saved, the file has one item
+  `{"type":"link","url":"everything:programs/list/98-251675511",…}`, and the folder's picture of the board shows the address.
+- **A link in a Markdown file** (`[Running programs](everything:programs)`), pressed: nothing opens, as described above.
+
+**Not tried:**
+
+- **Following a pasted link on a board,** live or gone (`follow_link` with `links.own`): in the box the pasted item was not in the visible part of the board's
+  window (the folder's picture shows it), a double click hit nothing, and "Open link" wasn't offered with all selected. Whether the item is where it should be after
+  a paste was not found out. Only the written file was read.
+- **Pasting onto an Excalidraw board,** and pasting a bookmark or a mixed copy (files and rows) onto any board.
+- **A mixed drop on the shelf** (files and rows in one drag), and a drop out of an archive together with rows.
+- **A thing by its address dragged from the shelf** to a folder, a board or another program.
+- **Opening a web address with a browser there:** the box has no portal; only the failure notice was seen.
+- **More than a few rows:** a saved search with thousands of bookmarks, the 2000 remembered gone addresses.
+- **The web page,** and sound lists (the box has no sound server).

@@ -6,6 +6,8 @@
 --     path_of(at) -> the path on a disk of this computer, or nil. folder(path): the folder there (folders.folder)
 --     kinds: the kinds declared for names (finding.kinds_in_store); nil: every value is a text
 --     changed(): called after properties were set or removed, also by Undo and Redo; nil: nobody is told
+--     find(at, told): everything.things_at's. With it, the source calls a found thing that has no path and no title as what is at its address is called now, and
+--       notes one that isn't there any more as missing; nil: it's called by the end of its address
 --     today() -> the day it is where the person is, for offering days; nil: none are offered
 --   SetProperties:
 --     of(thing) -> its Settable: of a file on a disk its own properties, and the kept ones for what the file doesn't take; of anything else the kept ones, by its address
@@ -19,7 +21,8 @@
 --     follow(hear) -> stops it. hear(): properties of some things, or the kinds, are different now
 --     source(id, label, scope, open) -> a Source of the search window (everything.sources): the things whose properties are kept in the store, found by them as typed
 --       (everything.typed_search). open(at, name): shows what is at an address
---     find_kept(words, told): told(all): the address and name of each thing whose properties in the store fit the words, as that source finds them, without a limit
+--     find_kept(words, told): told(all): the address and name of each thing whose properties in the store fit the words, as that source finds them, without a limit.
+--       name: its title if it has one, else the end of its address
 local days = require("times.days")
 local doing = require("everything.doing")
 local folders = require("folders.folder")
@@ -36,6 +39,7 @@ local settable_as_text = require("finding.settable_as_text")
 local settable_in_store = require("finding.settable_in_store")
 local sources = require("everything.sources")
 local thing = require("everything.thing")
+local things_at = require("everything.things_at")
 local finders = require("everything.finder")
 local typed_conditions = require("everything.typed_conditions")
 local typed_search = require("everything.typed_search")
@@ -51,7 +55,13 @@ local M = {}
 --:   folder = Function({ String }, { folders.Folder }),
 --:   kinds = Optional(kinds_in_store.Kinds),
 --:   changed = Optional(Function({}, {})),
+--:   find = Optional(Function({ String, Function({ things_at.Found }, {}) }, {})),
 --:   today = Optional(Function({}, { days.Day })),
+--: }
+-- A result of the source whose name is still to be asked for.
+--: Unnamed = {
+--:   item = palettes.Item,
+--:   at = String,
 --: }
 --: Kept = {
 --:   at = String,
@@ -332,7 +342,7 @@ function M.new(o)
 				local is_stopped = false
 				kept.list_all(function(all)
 					if is_stopped then return end
-					local out = {} --: is(out, List(sources.Entry))
+					local out, unnamed = {}, {} --: is(out, List(sources.Entry)); is(unnamed, List(Unnamed))
 					for _, held in ipairs(all) do
 						local at = held.key
 						local _, last = thing.place_of(at)
@@ -347,12 +357,28 @@ function M.new(o)
 						end
 						if title then said[#said + 1] = at end
 						if #out < MOST_FOUND and property.fits(known, conditions) == true then
-							local item = { key = "set " .. at, label = name, note = table.concat(said, " · "), run = function() open(at, name) end } --: is(item, palettes.Item)
+							local item = { key = "set " .. at, label = name, note = table.concat(said, " · "), run = function() end } --: is(item, palettes.Item)
+							item.run = function() open(at, item.label) end
 							out[#out + 1] = { item = item, fit = 5, opens = at }
+							if not title and not o.path_of(at) then unnamed[#unnamed + 1] = { item = item, at = at } end
 						end
 					end
-					add(out)
-					ended()
+					local function name_from(i)
+						--: is(i, Number)
+						local one, find = unnamed[i], o.find
+						if is_stopped then return end
+						if not one or not find then
+							add(out)
+							return ended()
+						end
+						find(one.at, function(found)
+							if found.is == "there" and found.name ~= "" then one.item.label = found.name
+							elseif found.is == "gone" then one.item.note = "Missing · " .. (one.item.note or "") end
+							name_from(i + 1)
+						end)
+					end
+					--: is_function(name_from, { Number }, {})
+					name_from(1)
 				end)
 				return { stop = function() is_stopped = true end }
 			end }, nil
@@ -373,7 +399,8 @@ function M.new(o)
 				local name = percent.decoded(last or at:match("([^/]*)$") or at)
 				local known = { property.title(name) } --: is(known, List(property.Property))
 				for _, one in ipairs(held.properties) do known[#known + 1] = one end
-				if property.fits(known, conditions) == true then out[#out + 1] = { at = at, name = name } end
+				-- Called by its title, as the source calls it.
+				if property.fits(known, conditions) == true then out[#out + 1] = { at = at, name = property.texts(held.properties, property.names.title)[1] or name } end
 			end
 			told(out)
 		end)

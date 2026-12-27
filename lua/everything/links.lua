@@ -2,6 +2,9 @@
 --
 --   links.is_web(address) -> whether a browser or a mail program opens it: http:, https:, mailto: and "//host"
 --   links.is_followed(address) -> whether it's one of these, or has no scheme: what runs something, such as javascript:, isn't
+--   links.own(address) -> the address of a thing in this program (everything.thing's `at`) that the link leads to, or nil. links.to(at) -> the link that leads to the thing
+--     at an address: a web address as it is, an address of this program with links.OWN before it, so that it can be told from the path of a file.
+--     Such a link is followed where a person put it, on a board; in a document it isn't (is_followed, and pages.viewing lets no other scheme through)
 --   links.names(address) -> the names on the way to a file, and whether it begins at the root; nil: the address has another scheme, or leads nowhere. ".." is one folder up. What is behind "?" or "#" is left out
 --   links.path(from, address) -> the path of the file, seen from the one with the path `from`, or nil
 --   links.loaded(address) -> the whole address of a picture on the web, or nil
@@ -18,6 +21,19 @@ function M.is_web(address)
 	scheme = scheme and texts.fold(scheme)
 	return scheme == "http" or scheme == "https" or scheme == "mailto" or texts.starts(address, "//")
 end
+
+M.OWN = "everything:"
+function M.own(address)
+	--: is(address, String)
+	local at = texts.after(address, M.OWN)
+	return at ~= "" and at or nil
+end
+--: is_function(M.own, { String }, { Optional(String) })
+function M.to(at)
+	--: is(at, String)
+	return M.is_web(at) and at or M.OWN .. at
+end
+--: is_function(M.to, { String }, { String })
 
 function M.is_followed(address)
 	--: is(address, String)

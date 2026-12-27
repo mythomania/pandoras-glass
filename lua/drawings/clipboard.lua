@@ -20,6 +20,7 @@ local M = {}
 
 --: local Board = boards.Board
 --: local Item = boards.Item
+-- text beside a link: what the link is called, where the board can say that.
 --: Came = { text = Optional(String), link = Optional(String), picture = Optional(String), wide = Number, high = Number, path = Optional(String), name = String }
 --: Take = Function({ selections.Given, Boolean, Function({ List(Came), Optional(String) }, {}) }, {})
 --: Options = {
@@ -134,7 +135,7 @@ function M.new(o)
 			elseif path and can("shape") and can("shape text") and can("links") then
 				local w, h = o.measure(one.name, LETTERS)
 				add({ is = "shape", shape = "rectangle", text = one.name }, w + 2 * EDGE, h + 2 * EDGE, link_to(path))
-			elseif link and can("links") then add_text(link, link)
+			elseif link and can("links") then add_text(text and text ~= "" and text or link, link)
 			elseif link and can("address") then add({ is = "address", address = link }, LINK_WIDE, LINK_HIGH, nil)
 			elseif text and text ~= "" then add_text(text, nil)
 			else left_out = left_out + 1 end

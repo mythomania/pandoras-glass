@@ -221,8 +221,9 @@ and back after a restart; its rows are the things themselves; removing it goes t
 - **The place.** Its address is `saved_search_` and the words as hexadecimal digits; its window is called by the words. It is a place as the trash is (`is_place`), so it opens where
   a folder would. A row is the file or folder at its path: it opens, is dragged, has its menu and its properties as in its folder.
 - **What it finds** is what the search window's "Files" finds for the words at that moment (`everything.looking`, contents only from an index), so in the folders that were
-  opened recently, and with that search's limits (300 by content, 200 names of each rank); and the things whose properties the store keeps (`set_properties.find_kept`), if
-  they are files or folders of a disk.
+  opened recently, and with that search's limits (300 by content, 200 names of each rank); and the things whose properties the store keeps (`set_properties.find_kept`),
+  whatever they are: a file or folder is a row by its path, anything else (a bookmark's web address, a row of a list) by its address, shown as what is there now
+  (lists.md, "Things kept by their address"; until then only files and folders of a disk were rows).
 - **Live.** While a window shows it, it searches again after properties were set or removed in the app (also by Undo and Redo), and after a change in a searched folder itself
   or in a folder that has something found (the first 64; an extended attribute set by another program is such a change). Something new in a subfolder that has nothing found
   yet, made by another program, is found at the next search or "Reload". A search is a whole search each time: it waits 300 ms, and at least as long as the last one took.
