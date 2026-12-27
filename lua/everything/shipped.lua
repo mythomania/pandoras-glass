@@ -159,6 +159,9 @@ M.people = {
 	copy_value = { label = "Copy value", is_here = true },
 	save_without_metadata = { label = "Save a copy without metadata", is_here = true },
 	show_metadata = { label = "Show metadata" },
+	run_script = { label = "Run…", words = "execute start script program shebang" },
+	run_again = { label = "Run again", is_here = true },
+	stop_program = { label = "Stop", is_here = true },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -544,6 +547,7 @@ M.slots = {
 	document = { "copy_path", "rename", "as_formatted", "close", "edit", "remove", "undo", "find" },
 	board = { "copy_path", "rename", "as_board", "close", "as_text", "remove", "undo", "find" },
 	link = { "copy_link", "rename", "download_link", "close", "open_link", "remove", "undo", "find" },
+	run = { "copy_path", "rename", "run_again", "close", "stop_program", "remove", "undo", "find" },
 	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
 	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
 	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
@@ -642,6 +646,9 @@ M.groups = {
 		copy_path
 		show_path
 		show_metadata
+		run_script
+		run_again
+		stop_program
 		unpack
 		share
 		save

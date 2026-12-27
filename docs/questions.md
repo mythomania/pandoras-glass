@@ -225,7 +225,15 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **The first line of a script is always checked;** only `problem_markers` turns its marks off. A switch of its own?
 - **ShellCheck itself wasn't run:** it isn't installed here. Built against shellcheck(1) (`--format=json1`), tried with a stand-in that prints one finding in that format.
 - **The web page** gets neither yet. The path exists (`everything/device_helpers.lua` gives a Helper by file name, `page/helped.js` marks what it finds). Needed: these Helpers added there, and a decision, as a device's text would be checked by programs of this computer: the first line tells the device which programs this computer has, and a checker would have to run with no folder at all.
-- **Run** (a script started from the app) is designed, not built: see the report of December 27.
+- **Run starts a file with all that the person may do,** not shut in: a script is run to do something on this computer. So "Run…" is only an action, never what opening a file does, and it asks first. A setting to shut runs in?
+- **The question is asked once per version of a file** (its size and times), and again after the app restarts. Enter is on Cancel. Taken: agreement isn't kept on disk. The question isn't marked as dangerous yet: that marking (`is_destructive`, commit 7704509e) isn't in `together`.
+- **What runs is the file on disk.** With unsaved changes the question says so and its button is "Save and run"; nothing is saved without that.
+- **A run ends with its window, and with the app.** The program is told that its terminal is gone, and ended 3 seconds later if it's still there. The keeper process that lets terminals outlive the app isn't used. Should a run go on when its window closes?
+- **A window that comes back after a restart starts nothing:** it says "Not running." and has "Run again", which asks.
+- **Which files get "Run…":** in a folder those that can be executed (their rights only, no file is read for a menu); in a file's own window also one whose first line starts with `#!`. No arguments, no `.desktop` entries, no file without a `#!` line that can't be executed.
+- **While a program runs, its window has the keyboard,** Ctrl+K too, as in any terminal; "Stop" is a button above the window. After the end the keys are the app's again.
+- **The web page** has no "Run…": it would start programs on this computer from a device.
+- **"Move to trash" and "Rename" are offered in a run's window** as in every window of a file, and mean the file.
 
 ## Texts that are long because the interface lacks something
 From the rewrite of the app's texts ([texts.md](texts.md)). Each of these texts was cut to the fact; what would let it be shorter, or say more where the person asks for it, isn't built. Most valuable first.

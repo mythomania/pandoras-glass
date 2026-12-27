@@ -976,7 +976,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		for _, by in ipairs(program.ways) do
 			local asked, fits, id = by.asked, #what > 0 and not as, by.id
 			if asked then
-				for _, one in ipairs(what) do fits = fits and thing.part(types, one, by.shows) ~= nil and asked.fits(one.name, one == mine and view_way and view_way.id or nil) end
+				for _, one in ipairs(what) do fits = fits and thing.part(types, one, by.shows) ~= nil and asked.fits(one.name, one == mine and view_way and view_way.id or nil, one.at) end
 				if fits then add(asked.action, now(function() each(function(one) program.open_as(one, id, own) end) end)) end
 			end
 		end
@@ -1579,7 +1579,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		for _, by in ipairs(not as and program.ways or {}) do
 			local asked = by.asked
 			local id = asked and asked.control
-			if asked and id and thing.part(types, mine, by.shows) and asked.fits(mine.name, view_way and view_way.id or nil) then
+			if asked and id and thing.part(types, mine, by.shows) and asked.fits(mine.name, view_way and view_way.id or nil, mine.at) then
 				local person = people[asked.action]
 				out[#out + 1] = { id = id, label = person and person.label or "", lines = {}, is_kept = false }
 			end
