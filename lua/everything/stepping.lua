@@ -12,8 +12,8 @@
 --   stepping.fixed(list, is_there, is_cut) -> a Stepping through these, in this order. is_there(at): whether it still exists; one that doesn't is passed over.
 --     is_cut: the place had more than these, and nobody knows how many, as a search that was ended early
 --   stepping.says(steps, from, position) -> where `from` is, for people: "14 of 230". position: instead of the one of `from`, such as while a slider is dragged. "": nothing is known
---   stepping.toolbar(steps, label, from, go, changed) -> a ui.toolbar's Toolbar with buttons for the actions "previous_item" and "next_item", where it is, and a slider through the place if it can go to
---     a position and has a count that doesn't grow. from(): what is shown now. go(to): shows that instead. changed(): the slider is held somewhere else, so the row is to be drawn again
+--   stepping.toolbar(steps, label, key, from, go, changed) -> a ui.toolbar's Toolbar with buttons for the actions "previous_item" and "next_item", where it is, and a slider through the place if it can go to
+--     a position and has a count that doesn't grow. label(id): what an action is called. key(id): the key it is bound to, as people read it; nil: none. from(): what is shown now. go(to): shows that instead. changed(): the slider is held somewhere else, so the row is to be drawn again
 local json = require("web.json")
 local toolbars = require("ui.toolbar")
 
@@ -83,12 +83,20 @@ function M.says(steps, from, position)
 end
 --: is_function(M.says, { Stepping, Known, Optional(Number) }, { String })
 
-function M.toolbar(steps, label, from, go, changed)
-	--: is(steps, Stepping); is(label, Function({ String }, { String })); is(from, Function({}, { Known })); is(go, Function({ Known }, {})); is(changed, Function({}, {}))
+function M.toolbar(steps, label, key, from, go, changed)
+	--: is(steps, Stepping); is(label, Function({ String }, { String })); is(key, Function({ String }, { Optional(String) })); is(from, Function({}, { Known })); is(go, Function({ Known }, {})); is(changed, Function({}, {}))
 	-- Where the slider is held, while it is.
 	local dragged = nil --: is(dragged, Optional(Number))
+	-- A toolbar's button shows only its sign, and its label is all that the pointer over it is told: the key has to be in the label, as on the player's buttons.
+	local function button(id, sign)
+		--: is(id, String); is(sign, String)
+		local text, bound = label(id), key(id)
+		local new = { is = "button", id = id, sign = sign, label = bound and text .. " (" .. bound .. ")" or text } --: is(new, toolbars.Button)
+		return new
+	end
+	--: is_function(button, { String, String }, { toolbars.Button })
 	local out = { id = "items", label = "Items", is_idle_hidden = function() return false end, parts = function()
-		local parts = { { is = "button", id = "previous_item", sign = "step_back", label = label("previous_item") }, { is = "button", id = "next_item", sign = "step_forward", label = label("next_item") } } --: is(parts, List(toolbars.Part))
+		local parts = { button("previous_item", "step_back"), button("next_item", "step_forward") } --: is(parts, List(toolbars.Part))
 		local now = from()
 		local says = M.says(steps, now, dragged)
 		local count, grows = nil, false --: is(count, Optional(Number))
@@ -119,6 +127,6 @@ function M.toolbar(steps, label, from, go, changed)
 	end } --: is(out, toolbars.Toolbar)
 	return out
 end
---: is_function(M.toolbar, { Stepping, Function({ String }, { String }), Function({}, { Known }), Function({ Known }, {}), Function({}, {}) }, { toolbars.Toolbar })
+--: is_function(M.toolbar, { Stepping, Function({ String }, { String }), Function({ String }, { Optional(String) }), Function({}, { Known }), Function({ Known }, {}), Function({}, {}) }, { toolbars.Toolbar })
 
 return M
