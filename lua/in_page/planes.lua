@@ -1,0 +1,389 @@
+-- The planes on the page (ui.things' Plane). The browser scrolls them; how large one is shown is said by ui.plane, as in a window, and also what is seen of it once that has changed.
+--
+--   planes.new({ browser, native, matcher, root, prefix, signal, kept, soon, settle, large, share, pictures }) -> a Planes
+--     native: what it needs that is written in JavaScript. draw_over(svg, over, w, h, seen): draws that into an SVG (page/drawings/over.js); seen: the part that is wanted, if it asks for that. coalesced(e): the moves that the browser has joined into this one, without itself
+--     prefix: what the ids in it begin with. soon(): called when update() has something to do. settle(): called after something was done. large(name): a picture that comes in tiles, or a part of one, by the names that pages have for them
+--     planes.at(target) -> the plane that something is on, and its element. planes.has_way(node, key): whether the browser can scroll it for that key. planes.key(at, key): whether it has taken the key
+--     planes.press(at, e, press): something on it was pressed, if the pointer didn't move it. planes.update(): brings all of them up to date. planes.keep(): where each is goes into what is kept
+local browsers = require("web.browser")
+local changes = require("things.changes")
+local controls = require("ui.control")
+local filling_css = require("ui.filling_css")
+local keeping = require("ui.kept")
+local markup = require("ui.markup")
+local matching = require("in_page.matching")
+local planes = require("ui.plane")
+local spots = require("ui.place")
+local things = require("ui.things")
+local tiles = require("in_page.tiles")
+local texts = require("unicode.texts")
+
+local M = {}
+
+--: local Element = browsers.Element
+--: local PointerEvent = browsers.PointerEvent
+--: DrawOver = Function({ Element, planes.Over, Number, Number, Optional(controls.Box) }, {})
+--: Native = { draw_over = DrawOver, coalesced = Function({ PointerEvent }, { List(PointerEvent) }) }
+--: Options = { browser = browsers.Window, native = Native, matcher = matching.Matcher, root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, soon = Function({}, {}), settle = Function({}, {}), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), pictures = Optional(filling_css.Pictures) }
+--: At = { node = Element, el = things.Plane }
+--: Planes = { at = Function({ Optional(browsers.EventTarget) }, { Optional(At) }), has_way = Function({ Element, String }, { Boolean }), key = Function({ At, controls.Key }, { Boolean }), press = Function({ At, browsers.MouseEvent, controls.Press }, {}), update = Function({}, {}), keep = Function({}, {}) }
+-- at: where it was when it was as wide as that. drawn: which version of what lies over it was drawn, and how large. seen: the part that was drawn, of what is drawn only where it's seen.
+--: One = { node = Element, reader = changes.Reader, style = String, at = Optional(spots.At), wide = Number, tiles = Optional(tiles.Shown), drawn = String, seen = Optional(controls.Box) }
+-- The pointer that was put down on one last. is_hand: it's for the tool in use.
+--: Held = { node = Element, id = Number, from = PointerEvent, moved = Boolean, up = Boolean, is_hand = Boolean }
+-- The press before that, for those that follow at once.
+--: Last = { time = Number, x = Number, y = Number, count = Number }
+-- How far two fingers are apart, and where their middle is.
+--: Pinch = { apart = Number, x = Number, y = Number }
+
+-- How soon and how close a press has to come to count as the next one of a double click (ms, CSS pixels).
+local AGAIN_MS, AGAIN_AT = 500, 5
+-- How far a pointer moves before it is a drag, as in ui.input.
+local SLOP = { mouse = 4, pen = 6, touch = 10 } --: is(SLOP, Map(String, Number))
+local USUAL_SLOP = 4
+
+local abs, max = math.abs, math.max
+
+local function holds(a, b)
+	--: is(a, controls.Box); is(b, controls.Box)
+	return a.x <= b.x and a.y <= b.y and a.x + a.w >= b.x + b.w and a.y + a.h >= b.y + b.h
+end
+
+-- Where a pointer is in what is seen of the plane.
+local function inside(node, x, y)
+	--: is(node, Element); is(x, Number); is(y, Number)
+	local box = node.getBoundingClientRect()
+	return x - box.left - node.clientLeft, y - box.top - node.clientTop
+end
+--: is_function(inside, { Element, Number, Number }, { Number, Number })
+
+-- Tells it where it is, as the browser may have scrolled it.
+local function stand(at)
+	--: is(at, At)
+	local node = at.node
+	local around, all = node.getBoundingClientRect(), (node.firstElementChild or node).getBoundingClientRect()
+	at.el.plane:stands(all.left - around.left - node.clientLeft, all.top - around.top - node.clientTop)
+end
+
+function M.new(o)
+	--: is(o, Options)
+	local browser, root, signal, settle = o.browser, o.root, o.signal, o.settle
+	local document, all = browser.document, {} --: is(all, List(One))
+
+	local function plane_at(target)
+		--: is(target, Optional(browsers.EventTarget))
+		local one = browser.Element.of(target)
+		local node = one and one.closest("figure")
+		local origin = node and o.matcher.origin(node)
+		local from = origin and origin.from
+		if not node or not from or from.is ~= "thing" then return nil end
+		local thing = from.thing
+		if thing.kind == "plane" then return { node = node, el = thing } end
+		return nil
+	end
+	--: is_function(plane_at, { Optional(browsers.EventTarget) }, { Optional(At) })
+	local function name_of(node)
+		--: is(node, Element)
+		return texts.after(node.id, o.prefix) or node.id
+	end
+	local function known_of(node)
+		--: is(node, Element)
+		for _, one in ipairs(all) do if one.node == node then return one end end
+		return nil
+	end
+	--: is_function(known_of, { Element }, { Optional(One) })
+	-- As in a window: where it begins from the top, and from the side where the person begins to read.
+	local function place_of(node, on)
+		--: is(node, Element); is(on, Element)
+		local box, around = on.getBoundingClientRect(), node.getBoundingClientRect()
+		local left = around.left + node.clientLeft
+		local x = document.dir == "rtl" and left + node.clientWidth - box.right or box.left - left
+		return { key = nil, index = 1, offset = box.top - around.top - node.clientTop, x = x }
+	end
+	--: is_function(place_of, { Element, Element }, { spots.At })
+
+	-- What lies over the picture, and the pointer of the tool in use, which a finger would scroll away from.
+	local function draw(one, el)
+		--: is(one, One); is(el, things.Plane)
+		local node, hand, over = one.node, el.plane.hand, el.over
+		local cursor = hand and (el.plane.pointer or hand.cursor(nil) or ""):gsub("_", "-") or ""
+		local style = node.style
+		if style.cursor ~= cursor then style.cursor = cursor end
+		local touch = hand and "none" or ""
+		if style.touchAction ~= touch then style.touchAction = touch end
+		local svg = over and node.querySelector(":scope > span > svg")
+		if not svg or not over then return end
+		local box = svg.getBoundingClientRect()
+		local w, h = box.width, box.height
+		local function key() return over.version .. " " .. w .. " " .. h .. " " .. svg.children.length end
+		local visible, was, wide = nil, one.seen, nil --: is(visible, Optional(controls.Box)); is(wide, Optional(controls.Box))
+		if over.parted then
+			local around = node.getBoundingClientRect()
+			visible = { x = around.left + node.clientLeft - box.left, y = around.top + node.clientTop - box.top, w = node.clientWidth, h = node.clientHeight }
+		end
+		if w == 0 or one.drawn == key() and (not visible or was and holds(was, visible)) then return end
+		-- Half as much again on each side, so that it isn't drawn for every step while it's scrolled.
+		if visible then wide = { x = visible.x - visible.w / 2, y = visible.y - visible.h / 2, w = 2 * visible.w, h = 2 * visible.h } end
+		one.seen = wide
+		svg.setAttribute("viewBox", "0 0 " .. w .. " " .. h)
+		o.native.draw_over(svg, over, w, h, wide)
+		one.drawn = key()
+	end
+
+	-- is_resized: the browser has scrolled it already, if there is less of it now.
+	local function put(node, is_resized)
+		--: is(node, Element); is(is_resized, Boolean)
+		local at, on, one = plane_at(node), node.firstElementChild, known_of(node)
+		if not at or not on then return end
+		local el = at.el
+		local plane, before = el.plane, nil --: is(before, Optional(spots.At))
+		if not one then
+			before = o.kept:place(name_of(node)):out()
+			local new = { node = node, reader = changes.reader(o.soon), style = "", at = nil, wide = 0, tiles = nil, drawn = "", seen = nil } --: is(new, One)
+			one = new
+			all[#all + 1] = new
+		elseif is_resized then before = one.at end
+		local where, style = before or place_of(node, on), markup.plane_style(el, o.pictures)
+		local name = el.picture
+		local of, shown = name and o.large(name) or nil, one.tiles
+		if (shown and shown.of) ~= of then
+			if shown then shown.stop() end
+			one.tiles = of and tiles.new(browser, of, o.share) or nil
+		end
+		changes.reading(one.reader, function()
+			plane.changes:read("wanted")
+			plane:follow(el)
+			if of then
+				of.changes:read("")
+				o.share()
+			end
+			return true
+		end)
+		if one.style ~= style then
+			one.style = style
+			node.style.cssText = style
+		end
+		-- Its bars take up room, and are there as long as it is so large. To the fraction, which clientWidth hasn't.
+		local box, is_rtl = node.getBoundingClientRect(), document.dir == "rtl"
+		local room = { w = box.width - node.offsetWidth + node.clientWidth, h = box.height - node.offsetHeight + node.clientHeight } --: is(room, planes.Room)
+		local _, top, start = plane:put(el.w, el.h, room, is_rtl, where.x or 0, where.offset)
+		local left, down = max(0, -start) * (is_rtl and -1 or 1), max(0, -top)
+		if abs(node.scrollLeft - left) >= 1 or abs(node.scrollTop - down) >= 1 then node.scrollTo({ left = left, top = down, behavior = "instant" }) end
+		stand(at)
+		one.at, one.wide = place_of(node, on), on.getBoundingClientRect().width
+		local now = one.tiles
+		if now then now.draw(node) end
+		draw(one, el)
+		if plane.asks then
+			plane.asks = false
+			node.focus({ preventScroll = true })
+		end
+	end
+	--: is_function(put, { Element, Boolean }, {})
+
+	local sizes = browser.ResizeObserver.new(function(entries)
+		for _, entry in ipairs(entries) do if entry.target.isConnected then put(entry.target, true) end end
+	end)
+	signal.listen.abort(function() sizes.disconnect() end)
+	root.listen.scroll(function(e)
+		local node = browser.Element.of(e.target)
+		local one, on = node and known_of(node), node and node.firstElementChild
+		if not node or not one then return end
+		if on and abs(on.getBoundingClientRect().width - one.wide) < 0.5 then one.at = place_of(node, on) end
+		local shown = one.tiles
+		if shown then shown.draw(node) end
+		local at = one.seen and plane_at(node)
+		if at then draw(one, at.el) end
+	end, { capture = true, passive = true, signal = signal })
+
+	-- The pointer -----------------------------------------------------------------------------------------------------------
+
+	local held, last = nil, { time = 0, x = 0, y = 0, count = 0 } --: is(held, Optional(Held)); is(last, Last)
+	-- Tells the tool in use what the pointer does. Whether it took it.
+	local function hand_on(at, is, e)
+		--: is(at, At); is(is, controls.PointingKind); is(e, PointerEvent)
+		local node = at.node
+		local x, y = inside(node, e.clientX, e.clientY)
+		stand(at)
+		local point, button = at.el.plane:is(at.el).point, nil --: is(button, Optional(String))
+		if is == "press" then button = "left" end
+		return point ~= nil and point({ is = is, button = button, x = x, y = y, w = node.clientWidth, h = node.clientHeight, dx = 0, dy = 0, count = last.count, shift = e.shiftKey, ctrl = e.ctrlKey or e.metaKey, device = e.pointerType })
+	end
+	--: is_function(hand_on, { At, controls.PointingKind, PointerEvent }, { Boolean })
+	local function drag(node, e, starts, ends)
+		--: is(node, Element); is(e, PointerEvent); is(starts, Boolean); is(ends, Boolean)
+		local at = plane_at(node)
+		if not at then return end
+		local x, y = inside(node, e.clientX, e.clientY)
+		stand(at)
+		local by = at.el.plane:is(at.el).drag
+		if by then by({ x = x, y = y, w = node.clientWidth, h = node.clientHeight, start = starts, ends = ends, ctrl = e.ctrlKey, device = e.pointerType }) end
+		settle()
+	end
+	-- A second finger came, or the browser took the pointer away.
+	local function give_up()
+		if not held or held.up then return end
+		held.up = true
+		local at = plane_at(held.node)
+		if at then at.el.plane:let_go() end
+		settle()
+	end
+	root.listen.wheel(function(e)
+		-- Browsers also say so of two fingers on a touchpad.
+		local at = e.ctrlKey and plane_at(e.target) or nil
+		if not at then return end
+		e.preventDefault()
+		local zoom, x, y = at.el.plane:is(at.el).zoom, inside(at.node, e.clientX, e.clientY)
+		if zoom then zoom(e.deltaY, x, y) end
+		settle()
+	end, { capture = true, passive = false, signal = signal })
+	root.listen.pointerdown(function(e)
+		if held and not held.up and held.id ~= e.pointerId then return give_up() end
+		held = nil
+		local at = plane_at(e.target)
+		if not at or e.button ~= 0 then return end
+		local node, plane = at.node, at.el.plane
+		local is_hand = plane.hand ~= nil
+		-- A finger scrolls it by itself, as long as it has nothing to draw.
+		if e.pointerType == "touch" and not plane:gives() and not is_hand then return end
+		local x, y = inside(node, e.clientX, e.clientY)
+		-- Not on its bars.
+		if x < 0 or y < 0 or x >= node.clientWidth or y >= node.clientHeight then return end
+		held = { node = node, id = e.pointerId, from = e, moved = false, up = false, is_hand = is_hand }
+		if not is_hand then return end
+		local is_again = e.timeStamp - last.time < AGAIN_MS and abs(e.clientX - last.x) < AGAIN_AT and abs(e.clientY - last.y) < AGAIN_AT
+		last = { time = e.timeStamp, x = e.clientX, y = e.clientY, count = is_again and last.count + 1 or 1 }
+		node.setPointerCapture(e.pointerId)
+		hand_on(at, "press", e)
+		settle()
+	end, { capture = true, signal = signal })
+	root.listen.pointermove(function(e)
+		local own = held
+		if not own or own.id ~= e.pointerId or own.up then
+			local over = nil --: is(over, Optional(At))
+			if e.pointerType ~= "touch" then over = plane_at(e.target) end
+			if over and over.el.plane.hand and not hand_on(over, "move", e) then settle() end
+			return
+		end
+		if own.is_hand then
+			local at = plane_at(own.node)
+			if at then
+				-- So that a fast line stays round.
+				for _, one in ipairs(o.native.coalesced(e)) do hand_on(at, "move", one) end
+				hand_on(at, "move", e)
+			end
+			return settle()
+		end
+		if not own.moved then
+			-- Until then what lies under the pointer is pressed.
+			if max(abs(e.clientX - own.from.clientX), abs(e.clientY - own.from.clientY)) < (SLOP[e.pointerType] or USUAL_SLOP) then return end
+			own.moved = true
+			own.node.setPointerCapture(e.pointerId)
+			drag(own.node, own.from, true, false)
+		end
+		drag(own.node, e, false, false)
+	end, { capture = true, signal = signal })
+	root.listen.pointerup(function(e)
+		local own = held
+		if not own or own.id ~= e.pointerId or own.up then return end
+		own.up = true
+		local at = plane_at(own.node)
+		if own.is_hand and at then
+			hand_on(at, "release", e)
+			return settle()
+		end
+		if own.moved then drag(own.node, e, false, true) end
+	end, { capture = true, signal = signal })
+	root.listen.pointercancel(function(e) if held and held.id == e.pointerId then give_up() end end, { capture = true, signal = signal })
+	-- The browser would carry the picture away.
+	root.listen.dragstart(function(e) if plane_at(e.target) then e.preventDefault() end end, { capture = true, signal = signal })
+
+	-- Two fingers -----------------------------------------------------------------------------------------------------------
+
+	local pinch = nil --: is(pinch, Optional(Pinch))
+	local function between(node, touches)
+		--: is(node, Element); is(touches, browsers.TouchList)
+		local a, b = touches.item(0), touches.item(1)
+		if touches.length ~= 2 or not a or not b then return nil end
+		local x, y = inside(node, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2)
+		local across, along = a.clientX - b.clientX, a.clientY - b.clientY
+		return { apart = max(1, math.sqrt(across * across + along * along)), x = x, y = y }
+	end
+	--: is_function(between, { Element, browsers.TouchList }, { Optional(Pinch) })
+	local function begin(e)
+		--: is(e, browsers.TouchEvent)
+		local at = plane_at(e.target)
+		pinch = at and between(at.node, e.touches) or nil
+	end
+	root.listen.touchstart(begin, { capture = true, passive = true, signal = signal })
+	root.listen.touchend(begin, { capture = true, passive = true, signal = signal })
+	root.listen.touchcancel(begin, { capture = true, passive = true, signal = signal })
+	root.listen.touchmove(function(e)
+		local at, before = plane_at(e.target), pinch
+		if not at or not before or e.touches.length ~= 2 then return end
+		if e.cancelable then e.preventDefault() end
+		local now = between(at.node, e.touches)
+		pinch = now
+		if not now then return end
+		at.el.plane:by(now.apart / before.apart, now.x, now.y)
+		at.el.plane:move(before.x - now.x, before.y - now.y)
+		settle()
+	end, { capture = true, passive = false, signal = signal })
+
+	return { at = plane_at, has_way = function(node, key)
+		local across, is_rtl = abs(node.scrollLeft), document.dir == "rtl"
+		local more = across + node.clientWidth < node.scrollWidth - 1
+		if key == "up" or key == "page_up" or key == "home" then return node.scrollTop > 0 end
+		if key == "down" or key == "page_down" or key == "end" then return node.scrollTop + node.clientHeight < node.scrollHeight - 1 end
+		if key == "left" or key == "right" then
+			if (key == "left") == is_rtl then return more end
+			return across > 0
+		end
+		return false
+	end, key = function(at, key)
+		stand(at)
+		local hear = at.el.plane:is(at.el).key
+		return hear ~= nil and hear(key)
+	end, press = function(at, e, press)
+		local node, own = at.node, held
+		local x, y = inside(node, e.clientX, e.clientY)
+		if own and (own.moved or own.is_hand) or x >= node.clientWidth or y >= node.clientHeight then return end
+		stand(at)
+		local hear = at.el.plane:is(at.el).press
+		if hear then hear({ x = x, y = y, w = node.clientWidth, h = node.clientHeight, count = press.count, shift = press.shift, ctrl = press.ctrl, device = press.device }) end
+	end, update = function()
+		for i = #all, 1, -1 do
+			local one = all[i]
+			if one and not one.node.isConnected then
+				local shown = one.tiles
+				if shown then shown.stop() end
+				changes.forget(one.reader)
+				sizes.unobserve(one.node)
+				table.remove(all, i)
+			end
+		end
+		local nodes = root.querySelectorAll("figure")
+		for i = 0, nodes.length - 1 do
+			local node = nodes.item(i)
+			local at, one = node and plane_at(node), node and known_of(node)
+			if node and at then
+				if not one or one.reader.changed or one.style ~= markup.plane_style(at.el, o.pictures) then
+					put(node, false)
+					if not one then sizes.observe(node) end
+				else draw(one, at.el) end
+			end
+		end
+	end, keep = function()
+		for _, one in ipairs(all) do
+			local on = one.node.firstElementChild
+			if on and one.node.isConnected then
+				local name = name_of(one.node)
+				o.kept:place(name):set(place_of(one.node, on))
+				o.kept:let_go(name)
+			end
+		end
+	end }
+end
+--: is_function(M.new, { Options }, { Planes })
+
+return M

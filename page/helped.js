@@ -3,7 +3,7 @@
 import * as code_colors from "./ui/code_colors.js";
 import * as looks from "./ui/looks.js";
 import { lay_over, places_in, put_behind } from "./colored.js";
-import { guests } from "./match.js";
+import { guests } from "./in_page/matching.js";
 /** @import { Choice, Part, Problem, TextHelping } from "./everything/text_helping.js" */
 /** @import { Colors } from "./ui/marking.js" */
 /** @import { Result, Running } from "./results.js" */
@@ -123,12 +123,12 @@ class HelpedField {
 		this.#over.className = "helped_text";
 		this.#over.ariaHidden = "true";
 		this.#over.inert = true;
-		guests.add(this.#over);
+		guests.set(this.#over, true);
 		const popup = this.#popup_node, { signal } = this.#ended;
 		popup.className = "help_popup";
 		popup.id = `help_popup_${++count}`;
 		popup.popover = "manual";
-		guests.add(popup);
+		guests.set(popup, true);
 		// The field keeps the focus.
 		popup.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") e.preventDefault(); });
 		popup.addEventListener("mousedown", (e) => e.preventDefault());

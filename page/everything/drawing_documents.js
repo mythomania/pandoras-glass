@@ -10,7 +10,7 @@ import * as looks from "../ui/looks.js";
 /** @import { DocumentOptions } from "../in_page/parts.js" */
 /** @import { Drawn } from "./ways/document.js" */
 /** @import { Around } from "./way.js" */
-/** @import { Surface } from "../drawn.js" */
+/** @import { Surface } from "../in_page/drawn.js" */
 /** @import { Running } from "../results.js" */
 /** @import { File } from "./rendered_texts.js" */
 
