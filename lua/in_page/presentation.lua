@@ -9,6 +9,7 @@ local changes = require("things.changes")
 local copying = require("in_page.copying")
 local desks = require("in_page.desk")
 local fonts = require("in_page.fonts")
+local controls = require("ui.control")
 local keys = require("in_page.keys")
 local looks = require("ui.looks")
 local markings = require("ui.marking")
@@ -150,11 +151,24 @@ function M.new(browser, bridge, shared)
 		local on_bar = nil --: is(on_bar, Optional(browsers.PointerEvent))
 		local moves = false
 
-		local function press(name, is_in_text, text, is_unused)
-			--: is(name, String); is(is_in_text, Boolean); is(text, Optional(String)); is(is_unused, Optional(Boolean))
-			return options.press(name, is_in_text, { is_held = false, text = text, is_unused = is_unused })
+		-- The keys of held bindings that are down in this view. key: the key that was pressed, for those.
+		local holding = bindings.holding()
+		local function press(name, is_in_text, text, is_unused, key)
+			--: is(name, String); is(is_in_text, Boolean); is(text, Optional(String)); is(is_unused, Optional(Boolean)); is(key, Optional(controls.Key))
+			return options.press(name, is_in_text, { is_held = false, text = text, is_unused = is_unused, holding = key and holding or nil, key = key and key.key, again = key and key.again })
 		end
-		--: is_function(press, { String, Boolean, Optional(String), Optional(Boolean) }, { Boolean })
+		--: is_function(press, { String, Boolean, Optional(String), Optional(Boolean), Optional(controls.Key) }, { Boolean })
+		-- The release comes to the document, also when the focus has left this view meanwhile.
+		-- settled: what was set going by a key that is held or let go begins, as in_page.showing has had its turn before.
+		local settled = function() end --: is(settled, Function({}, {}))
+		document.listen.keyup(function(e)
+			bindings.release(holding, keys.of(e).key)
+			settled()
+		end, { capture = true, signal = signal })
+		browser.listen.blur(function()
+			bindings.release(holding, nil)
+			settled()
+		end, { signal = signal })
 		-- What ends the offer of a field, if one is offered.
 		local function offered()
 			for _, one in ipairs(options.controls()) do if one.id == "typed" then return one.offer_ends end end
@@ -301,6 +315,7 @@ function M.new(browser, bridge, shared)
 			options.press("right:down", false, { x = own_x, y = own_y, is_held = false })
 		end })
 		entry.keep = shown.keep
+		settled = shown.settle
 
 		close = function(is_lost)
 			if signal.aborted then return end
@@ -363,8 +378,17 @@ function M.new(browser, bridge, shared)
 			local is_in_text, selected = bridge.is_text(e.target), browser.getSelection()
 			-- What is selected is the browser's to copy, and it says itself what is pasted.
 			if name == "ctrl+v" or name == "ctrl+c" and not (selected and selected.isCollapsed) then return end
+			-- Only a held binding can have a key that changes others.
+			local own = key.key
+			if bindings.is_modifier(key) and own then
+				if not key.again then press(own, is_in_text, nil, nil, key) end
+				return settled()
+			end
 			for _, one in ipairs(bindings.presses(key)) do
-				if press(one, is_in_text, key.text) then return e.preventDefault() end
+				if press(one, is_in_text, key.text, nil, key) then
+					settled()
+					return e.preventDefault()
+				end
 			end
 		end, { capture = true, signal = signal })
 		-- After what has the focus.

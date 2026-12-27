@@ -141,7 +141,7 @@ function M.new(o)
 		local bytes, most_bytes = 0, o.most_bytes()
 		for _, buffer in ipairs(scene.buffers) do bytes = bytes + buffer.size end
 		if bytes > most_bytes then
-			return told(nil, ("its geometry is %.0f MB, and the limit is %.0f MB"):format(bytes / 1e6, most_bytes / 1e6))
+			return told(nil, ("its geometry is %.0f MiB, and the limit is %.0f MiB"):format(bytes / 2 ^ 20, most_bytes / 2 ^ 20))
 		end
 		local views, lacks, is_closed = {}, {}, false
 		--: is(views, Map(Number, memories.View)); is(lacks, List(scenes.Lack))

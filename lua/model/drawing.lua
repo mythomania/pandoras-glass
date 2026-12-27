@@ -18,7 +18,7 @@ local scenes = require("model.scene")
 local M = {}
 
 --: Source = { fill = Function({ Number, memories.Bytes, Function({ Optional(String) }, {}) }, {}),
---:     picture = Function({ Number, Function({ Optional(raster.Image) }, {}) }, {}) }
+--:     picture = Function({ Number, Function({ Optional(raster.Image), Optional(Number), Optional(Number) }, {}) }, {}) }
 --: Shown = { least = List(Number), most = List(Number), lacks = List(scenes.Lack),
 --:     draw = Function({ cameras.Projection, Number, Number, Function({ Optional(raster.Image), Optional(String) }, {}) }, {}),
 --:     changed = Function({ Function({}, {}) }, {}), is_whole = Function({}, { Boolean }), close = Function({}, {}) }

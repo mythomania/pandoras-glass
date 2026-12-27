@@ -13,6 +13,7 @@
 --     `field` only says how far away the viewer stands
 --   camera.turn(view, by_yaw, by_pitch) -> a View
 --   camera.move(view, right, up) -> a View moved by these parts of the frame's height
+--   camera.fly(view, right, up, forward) -> a View moved by these lengths in the scene's units: to the viewer's right, up in the scene (+Y) and along the view. The point it circles moves with it
 --   camera.zoom(view, by, x, y) -> a View `by` times closer (by > 1) toward what is at x, y: -1 to 1 from the middle,
 --     x to the right and y down, y in halves of the height and x in the same unit
 --   camera.project(view, w, h, least, most) -> a Projection for a frame of w x h that cuts nothing of the box away
@@ -154,6 +155,13 @@ function M.move(view, right, up)
 	return moved(view, add(add(point(view.target, 1), size * right, across), size * up, above), view.distance, view.half)
 end
 --: is_function(M.move, { View, Number, Number }, { View })
+
+function M.fly(view, right, up, forward)
+	--: is(view, View); is(right, Number); is(up, Number); is(forward, Number)
+	local across, _, back = axes(view)
+	return moved(view, add(add(add(point(view.target, 1), right, across), up, { x = 0, y = 1, z = 0 }), -forward, back), view.distance, view.half)
+end
+--: is_function(M.fly, { View, Number, Number, Number }, { View })
 
 function M.zoom(view, by, x, y)
 	--: is(view, View); is(by, Number); is(x, Number); is(y, Number)

@@ -49,11 +49,12 @@ local LIGHT, LIGHT_MUCH, ABOVE, BELOW = { -0.371, 0.743, 0.557 }, 0.8, 0.35, 0.1
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
-local function megabytes(bytes)
+-- As the limits in the settings count: 2^20 bytes.
+local function mebibytes(bytes)
 	--: is(bytes, Number)
-	return ("%.0f MB"):format(bytes / 1e6)
+	return ("%.0f MiB"):format(bytes / 2 ^ 20)
 end
---: is_function(megabytes, { Number }, { String })
+--: is_function(mebibytes, { Number }, { String })
 
 return function(o)
 	--: is(o, Options)
@@ -64,7 +65,7 @@ return function(o)
 		if not layout then return told(nil, why) end
 		local most_bytes = o.most_bytes()
 		if layout.words * 4 > most_bytes then
-			return told(nil, "its geometry is " .. megabytes(layout.words * 4) .. ", and the limit is " .. megabytes(most_bytes))
+			return told(nil, "its geometry is " .. mebibytes(layout.words * 4) .. ", and the limit is " .. mebibytes(most_bytes))
 		end
 		local words = o.memory.UInt32s(layout.words)
 		local bytes, views = words:bytes(), {}
@@ -285,8 +286,9 @@ return function(o)
 				end
 			end
 			table.sort(wanted)
-			local missing, lessened, held, most = {}, {}, 0, o.most_textures()
-			--: is(missing, List(String)); is(lessened, Set(Number))
+			-- whole: how wide and high each picture is in the file.
+			local missing, whole, held, most = {}, {}, 0, o.most_textures()
+			--: is(missing, List(String)); is(whole, Map(Number, List(Number)))
 			local function name_of(image)
 				local of = scene.images[image]
 				return of and of.name ~= "" and of.name or "picture " .. image
@@ -296,10 +298,11 @@ return function(o)
 			local function ask()
 				local image = wanted[#wanted - awaited + 1]
 				if not image then return end
-				source.picture(image, function(pixels)
+				source.picture(image, function(pixels, wide, high)
 					awaited = awaited - 1
 					if is_closed then return end
 					if pixels and pixels.w * pixels.h <= MOST_PIXELS then
+						whole[image] = { wide or pixels.w, high or pixels.h }
 						textures[image], pictures[image], is_pictured, held = pixels, { id = 0, w = pixels.w, h = pixels.h }, false, held + 4 * pixels.w * pixels.h
 						while held > most do
 							local largest, size = 0, 1
@@ -310,7 +313,7 @@ return function(o)
 							local before = textures[largest]
 							if not before then break end
 							local half = smaller.halve(o.memory, before)
-							textures[largest], lessened[largest], held = half, true, held - 4 * size + 4 * half.w * half.h
+							textures[largest], held = half, held - 4 * size + 4 * half.w * half.h
 							local known, own = pictures[largest], o.card.writer()
 							if known and known.id ~= 0 and own and own == process then orders.code.gone(own.steps, known.id) end
 							pictures[largest], is_pictured = { id = 0, w = half.w, h = half.h }, false
@@ -320,11 +323,22 @@ return function(o)
 					end
 					if awaited > 0 then return ask() end
 					lack("texture", #missing == 1 and "1 texture can't be loaded." or #missing .. " textures can't be loaded.", missing)
-					local smaller = {}
+					-- Those that are shown smaller than the file has them: the reader fits each to the longest side that is allowed, and the largest are halved here until all fit the memory.
+					-- least, largest: the longer side that they have now.
+					local smaller, least, largest = {}, math.huge, 0
 					--: is(smaller, List(String))
-					for _, at in ipairs(wanted) do if lessened[at] then smaller[#smaller + 1] = name_of(at) end end
+					for _, at in ipairs(wanted) do
+						local was, now = whole[at], textures[at]
+						local wide, high = was and was[1] or 0, was and was[2] or 0
+						if now and (now.w < wide or now.h < high) then
+							smaller[#smaller + 1] = ("%s: %d × %d → %d × %d"):format(name_of(at), wide, high, now.w, now.h)
+							least, largest = math.min(least, math.max(now.w, now.h)), math.max(largest, math.max(now.w, now.h))
+						end
+					end
 					if #smaller > 0 then
-						lacks[#lacks + 1] = { kind = "texture size", text = (#smaller == 1 and "1 texture downscaled." or #smaller .. " textures downscaled."), count = #smaller, is_minor = false, details = smaller }
+						-- Minor: the Way says it beside the name, not at every opening.
+						lacks[#lacks + 1] = { kind = "texture size", text = (#smaller == 1 and "1 texture" or #smaller .. " textures") .. " downscaled to " .. (least == largest and ("%d px"):format(largest) or ("%d–%d px"):format(least, largest)),
+							count = #smaller, is_minor = true, details = smaller }
 					end
 					for _, hear in ipairs(hears) do hear() end
 				end)
