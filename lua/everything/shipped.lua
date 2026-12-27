@@ -520,11 +520,11 @@ M.bindings = {
 	{ id = "go_out", scope = "thing", keys = { "alt+up" }, pointer = { "wheel:down" } },
 	{ id = "go_back", scope = "thing", keys = { "alt+left" }, pointer = { "button:back" } },
 	{ id = "go_forward", scope = "thing", keys = { "alt+right" }, pointer = { "button:forward" } },
-	-- Through the place that the thing was opened from (everything.stepping). Left and Right only where what is shown has no use for them, as an image has none.
+	-- Through the place that the thing was opened from (everything.stepping). Left and Right only where what is shown has no use for them, as an image has none, and never in a text, where they are the caret's once it's edited.
 	{ id = "previous_item", scope = "thing", keys = { "alt+page_up" }, in_text = true },
 	{ id = "next_item", scope = "thing", keys = { "alt+page_down" }, in_text = true },
-	{ id = "previous_item", scope = "thing", keys = { "left" }, if_unused = true },
-	{ id = "next_item", scope = "thing", keys = { "right" }, if_unused = true },
+	{ id = "previous item by arrow", scope = "thing", keys = { "left" }, if_unused = true },
+	{ id = "next item by arrow", scope = "thing", keys = { "right" }, if_unused = true },
 	{ id = "go_to_parent", scope = "thing", keys = { "alt+up", "backspace" } },
 	{ id = "side_preview", scope = "thing", keys = { "alt+p" }, in_text = true },
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
@@ -730,7 +730,7 @@ M.slots = {
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
 -- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another app asks, docs/asking.md) is
 -- before them: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
-M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
+M.beside = { { id = "player", side = "bottom" }, { id = "items", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "info", side = "bottom_left" }, { id = "name", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.

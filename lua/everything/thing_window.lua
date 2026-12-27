@@ -1061,25 +1061,27 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		--: is_function(each, { Function({ Thing }, {}) }, {})
 		local travel, here = program.travel, own
 		local tabbing = not inside and program.tabs or nil
-		-- What is opened from here can go to its neighbors here.
+		-- What is opened from here can go to its neighbors here: -> for(one): the stepping that goes along with that one. A folder gets none, as it's a place itself.
 		local function steps_here()
 			local own_things = not is_self and view and view.things or nil
-			local steps = own_things and own_things.steps
-			return steps and steps() or nil
+			local make = own_things and own_things.steps
+			local steps = make and make() or nil
+			return function(one) return not thing.part(types, one, KIND) and steps or nil end
 		end
-		--: is_function(steps_here, {}, { Optional(neighbors.Stepping) })
+		--: is_function(steps_here, {}, { Function({ Thing }, { Optional(neighbors.Stepping) }) })
 		if not is_self then add("open", now(function()
-			local only, steps = #what == 1 and what[1], steps_here()
+			local only, steps_for = #what == 1 and what[1], steps_here()
+			local steps = only and steps_for(only) or nil
 			local where = only and tabbing and tabbing.opens_in(only) or nil
 			if only and here and tabbing and where == "new_tab" then return tabbing.open(only, here, steps) end
 			if only and travel and here and not inside and where ~= "new_window" and travel.into(only, here, where == "same_tab", steps) then return end
-			each(function(one) program.open(one, steps) end)
+			each(function(one) program.open(one, steps_for(one)) end)
 		end)) end
 		if tabbing and here then
 			local tabs = tabbing
 			if here.tab_here() then add("open_in_new_tab", now(function()
-				local steps = steps_here()
-				each(function(one) tabs.open(one, here, steps) end)
+				local steps_for = steps_here()
+				each(function(one) tabs.open(one, here, steps_for(one)) end)
 			end)) end
 			for _, one in ipairs(tabs.actions(here)) do add(one.id, now(one.run)) end
 		end
@@ -1094,8 +1096,8 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		end
 		local open_again = program.open_again
 		if open_again then add("open_again", now(function()
-			local steps = steps_here()
-			each(function(one) open_again(one, own, steps) end)
+			local steps_for = steps_here()
+			each(function(one) open_again(one, own, steps_for(one)) end)
 		end)) end
 		local compare, one_file, other_file = program.compare, what[1], what[2]
 		if compare and #what == 2 and one_file and other_file and may_be_text(types, one_file) and may_be_text(types, other_file) then
@@ -1675,6 +1677,13 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 			local id = next_view()
 			return id ~= nil and run(id, { mine }, { via = "key", at = nil }, nil)
 		end }
+		for id, action in pairs({ ["previous item by arrow"] = "previous_item", ["next item by arrow"] = "next_item" }) do
+			out[id] = { run = function()
+				local here = own
+				if not here or here.text() then return false end
+				return run(action, { mine }, { via = "key", at = nil }, nil)
+			end }
+		end
 		out["say nothing to save"] = { run = function()
 			local unsaved = view and view.unsaved
 			if not unsaved or unsaved() or actions_for({ mine }).save then return false end
@@ -1895,7 +1904,7 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 				end, function(to)
 					local here = own
 					if here then travel.show(here, to) end
-				end)
+				end, function() noted:wrote("name") end)
 				local follow = steps.follow
 				local stop = follow and follow(function() noted:wrote("name") end)
 				if stop then items_end, stops[#stops + 1] = stop, stop end

@@ -1604,7 +1604,8 @@ function M.new(o)
 				end)
 				return
 			end
-			local steps = among or path and o.kind(path) ~= "dir" and places.named(path) or nil
+			-- A folder is a place itself.
+			local steps = (not path or o.kind(path) ~= "dir") and (among or path and places.named(path)) or nil
 			if wants == "tab" and from then return tab_groups.open_at(at, name, from, steps) end
 			open_at(at, name, nil, function(new, trouble)
 				if new and steps then new.hand(steps) end

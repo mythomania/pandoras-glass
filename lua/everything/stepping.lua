@@ -12,8 +12,8 @@
 --   stepping.fixed(list, is_there, is_cut) -> a Stepping through these, in this order. is_there(at): whether it still exists; one that doesn't is passed over.
 --     is_cut: the place had more than these, and nobody knows how many, as a search that was ended early
 --   stepping.says(steps, from, position) -> where `from` is, for people: "14 of 230". position: instead of the one of `from`, such as while a slider is dragged. "": nothing is known
---   stepping.toolbar(steps, label, from, go) -> a ui.toolbar's Toolbar with buttons for the actions "previous_item" and "next_item", where it is, and a slider through the place if it can go to
---     a position and has a count that doesn't grow. from(): what is shown now. go(to): shows that instead
+--   stepping.toolbar(steps, label, from, go, changed) -> a ui.toolbar's Toolbar with buttons for the actions "previous_item" and "next_item", where it is, and a slider through the place if it can go to
+--     a position and has a count that doesn't grow. from(): what is shown now. go(to): shows that instead. changed(): the slider is held somewhere else, so the row is to be drawn again
 local json = require("web.json")
 local toolbars = require("ui.toolbar")
 
@@ -83,8 +83,8 @@ function M.says(steps, from, position)
 end
 --: is_function(M.says, { Stepping, Known, Optional(Number) }, { String })
 
-function M.toolbar(steps, label, from, go)
-	--: is(steps, Stepping); is(label, Function({ String }, { String })); is(from, Function({}, { Known })); is(go, Function({ Known }, {}))
+function M.toolbar(steps, label, from, go, changed)
+	--: is(steps, Stepping); is(label, Function({ String }, { String })); is(from, Function({}, { Known })); is(go, Function({ Known }, {})); is(changed, Function({}, {}))
 	-- Where the slider is held, while it is.
 	local dragged = nil --: is(dragged, Optional(Number))
 	local out = { id = "items", label = "Items", is_idle_hidden = function() return false end, parts = function()
@@ -106,11 +106,10 @@ function M.toolbar(steps, label, from, go)
 			local glance = steps.glance
 			parts[#parts + 1] = { is = "slider", id = "item_position", label = "Position", value = function() return ((dragged or position(from()) or 1) - 1) / last end, text = function() return M.says(steps, from(), dragged) end, set = function(value, is_dragged)
 				local to = at_of(value)
-				if is_dragged then
-					dragged = to
-					return
-				end
-				dragged = nil
+				local before = dragged
+				dragged = is_dragged and to or nil
+				if before ~= dragged then changed() end
+				if is_dragged then return end
 				-- One step for a whole drag: what was passed on the way was never shown.
 				if to ~= position(from()) then go_to(to, function(one) if one then go(one) end end) end
 			end, tip = glance and function(value) return { text = glance(at_of(value)) or "" } end or nil }
@@ -120,6 +119,6 @@ function M.toolbar(steps, label, from, go)
 	end } --: is(out, toolbars.Toolbar)
 	return out
 end
---: is_function(M.toolbar, { Stepping, Function({ String }, { String }), Function({}, { Known }), Function({ Known }, {}) }, { toolbars.Toolbar })
+--: is_function(M.toolbar, { Stepping, Function({ String }, { String }), Function({}, { Known }), Function({ Known }, {}), Function({}, {}) }, { toolbars.Toolbar })
 
 return M

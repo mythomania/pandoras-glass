@@ -400,11 +400,11 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 The user's words are in everything.md; these were taken while building and nobody has said anything on them.
 - **Keys:** Alt+Page Down and Alt+Page Up in every view; Right and Left where the view has no use for them.
 - **The order and filter are those of the moment of opening.** Sorting the folder's window otherwise afterwards doesn't change where an open image steps to; opening another one from it does.
-- **A folder that is opened from a folder's list** is handed that list too, so it has "Next item" (the next sibling) and the row with the count. Is that wanted, or only for files?
+- **A folder that is opened from a list** is handed nothing, as it is a place itself: only files (archives among them) get "Next item". Stepping from a file still arrives at a folder that is its neighbor, and goes on from there.
 - **A file whose window exists already** and is opened again from another place steps through that place from then on.
 - **From the command line and a typed path** only files are handed the folder that their path names; a folder that is named is the place itself. The path is taken as it was typed, so a link steps through the folder that the link is in.
 - **After a restart and "Reopen closed window":** a folder's stepping is made again from its address, sort and filter; if the folder is gone, there is no next item. A search's results aren't kept.
-- **The slider opens the item when the drag ends,** not while it rests: the controls belong to the content, which is replaced by each step.
+- **The slider opens the item when the drag ends,** not while it rests on one. Reason: the row with the slider belongs to the content of the window, and each step replaces that content and makes its controls anew, so a drag that opened something on the way would lose its slider. Opening while it rests needs the slider to live outside of the content.
 - **While the slider is dragged, only the name is shown,** no small picture: a folder that isn't shown has none loaded, and the app's previews read the file when asked.
 - **A count that grows:** the search window closes when something is picked and ends its search, so the count stays "at least" for that window. No place is followed while it still searches.
 - **The audio player's next and previous** weren't changed: they act on the folder's own window and skip what isn't audio.
