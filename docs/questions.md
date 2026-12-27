@@ -430,3 +430,18 @@ The user asked: "should e.g. drag on a list of checkbox controls toggle them all
 - **Filters of a list where one choice excludes the others** (a group that isn't text) are painted like checkboxes, and the last one crossed stays on. Taken: left so.
 - **In a web page** checkboxes are the browser's, and nothing is painted.
 - **Columns and filters of a list aren't undone at all** (Ctrl+Z does nothing after choosing one, painted or clicked; that was so before). Taken: left so; a stroke there can only be taken back with Escape while it's made.
+
+## Several selected, and "Compress…"
+Taken by the agent that built them, not settled by the user.
+
+- **Two to four previews** are laid out in a grid that fits the pane (two beside each other, four as two by two), not always in one row.
+- **"Read all" in the side preview** reads the selected files that weren't read, not the whole folder.
+- **Texts of a column** are only said when all selected share one; numbers and dates as "from – to".
+- **In the squares layout and in search results** the side preview only says how many are selected. Open: the grid and the sums there too.
+- **Formats of "Compress…":** ZIP, tar.gz, and tar.zst through the system's libarchive. 7z isn't offered, as the app can't write it. tar.xz and tar.bz2 would come with the same libarchive; left out, as nobody asked.
+- **tar.zst is offered wherever the system object for libarchive exists,** also where the library itself can't be loaded (NixOS without `LD_LIBRARY_PATH`); choosing it there says "Can't compress: libarchive can't be used: …" and leaves nothing behind. Open: ask the library first and leave the format out.
+- **The proposed name:** one item gives its name without the ending ("clip.mp4" gives "clip.zip"), several give the name of their folder. Open: the ending kept ("clip.mp4.zip").
+- **Two questions,** the format and then the name. Open: one question with both.
+- **Everything is packed with "deflate",** also films and pictures that don't get smaller. Taken: simple; about 8 MB a second here.
+- **Owners and exact modes aren't kept,** only whether a file is a program; links are stored as links; special files are left out and counted in what is said afterwards.
+- **Where the archive goes** when the selection is from several folders (search results): beside the first. Two items of the same name stop it with a message.

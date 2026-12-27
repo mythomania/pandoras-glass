@@ -14,6 +14,7 @@ The formats were already read by `lua/files/inside.lua` and its Formats, which r
 | An archive shown as a folder | the Way `everything/ways/archive.lua`, which hands the inside to the Way for folders |
 | Copying out | `everything/files_here.lua`: a source that isn't on the disk is copied with `folders.copy_folder` and `folders.add_copy`, which work for any Folder |
 | Unpack | `doing.unpack`, the action `unpack` |
+| Pack | `files/packing.lua`, `files_here.pack`, `doing.pack`, the action `compress` |
 | Files for other programs | `everything/handed.lua`: `text/uri-list` for things that have no path, unpacked when a program asks for it |
 
 **Addresses.** `open/open_inside={"path":"/a/b.zip","within":[]}/list/docs/list/readme.txt`. `within` names archives inside the archive, each by its path in the one before, so nesting has no limit and nothing is opened that nobody asked for. `disk.inside_of(at)` reads such an address.
@@ -74,8 +75,15 @@ A thing inside an archive has no path, and other programs take files by path (`t
 - **Windows:** the same model exists there as delayed rendering of `CF_HDROP`, which is how 7-Zip does it. Whether `lua/windows` asks for the data that late wasn't tried.
 - **Sandboxed programs** (Flatpak) can't read the cache folder. That needs the portal's file transfer, which no drag of the program uses yet.
 
-## Not built
+## Compress…
 
-- **Packing** a selection into an archive. The Formats can already write ZIP and tar an entry at a time, which copies the whole archive for each entry. Packing needs a writer that takes a list of entries and writes once, an action that asks for the format and the name, and the same care as unpacking (a `.part` name, progress, stop, undo as one step).
+"Compress…" (`compress`) makes one archive of the selected files and folders, beside the first of them. It asks for the format, then for the name, which is proposed: one item gives its own name without the ending, several give the name of the folder they're in. A name that is taken gets a number. Progress and stopping are those of copying (`pasting.transfer`), and undo removes the archive.
+
+- **The writer** (`files/packing.lua`) takes the items and writes once, from the first byte to the last, a piece of a file at a time, so nothing holds a whole file or archive. Folders are written with everything in them, in the order of their names; links as links; anything else is left out and said afterwards.
+- **Formats** are those the app could already write: ZIP ("deflate", sizes behind the content, ZIP64 for files above 2 GB) and tar inside gzip with code of our own, and tar inside Zstandard through the system's libarchive, as `files/formats/packed.lua` already packed with it. 7z isn't offered, because nothing here writes it. What the two kinds of writers share is in `files/formats/zip_parts.lua`, `tar_heads.lua` and `gzip_packer.lua`.
+- **Nothing of it is there until all of it is**: the archive is written under a hidden `.NAME.part-…` name (`folder.add_file_in_pieces`) and removed when it fails or is stopped.
+- Only for what is on a disk of this computer; not in a web page, and not for what is inside an archive.
+
+## Not built
 - Changing an archive in place (see above), passwords, RAR in several parts.
 - A page in a browser shows an archive as a folder and opens what is in it, but copying out is only built for the computer that has the files.

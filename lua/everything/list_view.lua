@@ -616,6 +616,8 @@ function M.new(o, around, feed)
 	local function took(keys)
 		--: is(keys, Optional(List(String)))
 		version = version + 1
+		-- What is said of several chosen ones is of what they have now.
+		noted:wrote("taken")
 		if is_still then
 			-- Each is drawn again where it is, with what it has now; what is gone keeps its row until the order is made again.
 			for _, key in ipairs(keys or {}) do
@@ -1024,6 +1026,7 @@ function M.new(o, around, feed)
 	local function several()
 		noted:read("page")
 		noted:read("all")
+		noted:read("taken")
 		if searching or is_squares() then return nil end
 		local keys = made:chosen()
 		if #keys < 2 then return nil end
