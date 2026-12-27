@@ -7,6 +7,10 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **An edited JPEG that is encoded again** loses a little quality each time it's saved. Taken: it isn't announced, and the quality follows the file unless `edited_jpeg_quality` is set.
 
 
+## Files
+- **Keys while dragging, on empty space of the desktop or on something that isn't a folder.** Taken: they do nothing there, and the drop opens the thing. Open: whether Ctrl should put a copy into the folder for pasted things.
+- **A link to something in the same folder** gets a number, like a copy ("a 2.txt"). Taken: that; other file managers write "Link to a.txt".
+
 ## Texts and code
 - **Pictures from the network in a Markdown file** aren't loaded, so their description is shown. Taken: no action loads them yet. Open: whether there should be "Load pictures" for a file or a site.
 - **HTML in a Markdown file** is shown as far as it can be read (tables, pictures, `<details>`, `<kbd>`), not as source text. Taken: sizes, alignment, sound, video and comments are left out without a message.

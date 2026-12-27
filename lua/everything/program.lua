@@ -39,7 +39,9 @@ local elements = require("ui.elements")
 local finders = require("everything.finder")
 local folders = require("folders.folder")
 local following = require("everything.following")
+local dropping = require("everything.dropping")
 local handed = require("everything.handed")
+local manys = require("everything.many")
 local hash = require("web.hash")
 local journals = require("everything.journal")
 local json = require("web.json")
@@ -94,7 +96,7 @@ local M = {}
 --: local Json = json.Json
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
---: Shipped = { signs = Map(String, List(List(Number))), sources = Map(String, shipped.Source), most_buttons = Number, changes = List(String), offers = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
+--: Shipped = { signs = Map(String, List(List(Number))), sources = Map(String, shipped.Source), most_buttons = Number, changes = List(String), offers = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), drops = Map(String, String), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
 -- indexes: folders: everything.indexed_folders'. open(bindings, pending): opens everything.indexed_window -> nil, or why it can't
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
 -- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept has_texts(path): whether the texts of its files are found, too, as it has an index
@@ -107,7 +109,7 @@ local M = {}
 -- stands(): window.stands' Stands, or nil
 -- versions: check(told): told() once the program's files are newer than what runs. restart(): it's to start again once it has ended. nil: neither is possible
 --: Versions = { check = Function({ Function({}, {}) }, {}), restart = Function({}, {}) }
---: Options = { given_place = Function({ String }, { Optional(String) }), open_inside = Function({ opener.Inside, results.Told(folders.Folder) }, { results.Running }), room = Function({ String }, { Optional(Number) }), list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}), file_system_of = Function({ String }, { Optional(Number) }), versions = Optional(Versions), stands = Function({}, { Optional(stands.Stands) }), origin_of = Optional(Function({ String }, { Optional(thing_windows.Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })), target_of = Function({ String }, { String }), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), copy_color = Optional(Function({}, {})), notebooks = Optional(Notebooks), anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, settings_file = Function({}, { Optional(String), String }), settings = own_settings.Settings, applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, person_of = Optional(Function({ Function({}, { seens.Seen }) }, { elements.Person })), trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
+--: Options = { move_all = Optional(Function({ String, String, List(way.ToMove), Function({ List(way.MovedItem), String }, {}) }, {})), given_place = Function({ String }, { Optional(String) }), open_inside = Function({ opener.Inside, results.Told(folders.Folder) }, { results.Running }), room = Function({ String }, { Optional(Number) }), list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}), file_system_of = Function({ String }, { Optional(Number) }), versions = Optional(Versions), stands = Function({}, { Optional(stands.Stands) }), origin_of = Optional(Function({ String }, { Optional(thing_windows.Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })), target_of = Function({ String }, { String }), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), copy_color = Optional(Function({}, {})), notebooks = Optional(Notebooks), anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, settings_file = Function({}, { Optional(String), String }), settings = own_settings.Settings, applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, person_of = Optional(Function({ Function({}, { seens.Seen }) }, { elements.Person })), trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look, Function({}, {}) }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: extends(thing_windows.Own, deleting.From)
 --: Program = { dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}), stays = Function({}, { Boolean }), start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
@@ -379,7 +381,14 @@ function M.new(o)
 		go_on(1)
 	end
 	--: is_function(files_of, { List(Thing), Function({ Optional(List(String)) }, {}) }, {})
-	local work = doing.new({ files = here, reach = reach, types = o.types, is_wanted = function(name)
+	local tools = { now_ms = o.now_ms, wake = o.wake, unix_time = o.unix_time } --: is(tools, manys.Tools)
+	local many = { of = manys.of, whole = function(list, told) return manys.whole(list, tools, told) end } --: is(many, way.Manys)
+	local move_all = o.move_all
+	local work = doing.new({ many = many, move_all = move_all and function(from_at, to_at, items, told)
+		local from, to = disk.path_of(from_at), disk.path_of(to_at)
+		if not from or not to then return told({}, "Files can't be moved together here.") end
+		move_all(from, to, items, told)
+	end or nil, path_of = disk.path_of, files = here, reach = reach, types = o.types, is_wanted = function(name)
 		local person = o.shipped.people[name]
 		return person ~= nil and person.of_interface == true
 	end, moved = function(from_at, to_at)
@@ -581,8 +590,9 @@ function M.new(o)
 		told(disk.folder_at(reach, path), "")
 	end
 	--: is_function(own_folder, { Function({ Optional(String), String }, {}) }, {})
-	local pasted = pasting.new({ is_inside = function(at) return disk.inside_of(thing.place(at)) ~= nil end, download = o.download, reach = reach, types = o.types, work = work, key = function(at) return disk.path_of(at) or at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function(by) opening = opening + by end, log = o.log, wake = o.wake, now_ms = o.now_ms, own_folder = own_folder, open = function(at, name, told, spot) open_at(at, name, nil, told, nil, spot) end })
+	local pasted = pasting.new({ many = many, download = o.download, reach = reach, types = o.types, work = work, key = function(at) return disk.path_of(at) or at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function(by) opening = opening + by end, log = o.log, wake = o.wake, now_ms = o.now_ms, own_folder = own_folder, open = function(at, name, told, spot) open_at(at, name, nil, told, nil, spot) end })
 	local add, copy = pasted.add, pasted.copy
+	local dropping_here = dropping.new({ keys = o.shipped.drops, can_link = true })
 	local function small_of(path, told)
 		--: is(path, String); is(told, Function({ way.Small }, {}))
 		local at, ask = disk.at_of(reach, path), nothing --: is(ask, Function({}, {}))
@@ -603,17 +613,25 @@ function M.new(o)
 	-- spot: where what is opened should be.
 	local function take(given, folder, from, is_read, spot)
 		--: is(spot, Optional(presentations.Spot))
+		local does = dropping_here.verb(given, folder)
 		given = held.of(given)
 		--: is(given, selections.Given)
 		--: is(folder, Optional(Thing))
 		--: is(from, Optional(Own))
 		--: is(is_read, Optional(Function({}, {})))
 		local folder_at = folder and folder.seen
+		local many_ones, many_verb = manys.given(given.types)
+		if many_ones and folder_at then
+			given.done()
+			pasted.put_list(many_ones, many_verb, folder_at, from, does)
+			if is_read then is_read() end
+			return
+		end
 		if given.types[handed.OWN] then
 			opening = opening + 1
 			return given.read(handed.OWN, function(text)
 				given.done()
-				if text then pasted.put(text, folder_at, from, spot) end
+				if text then pasted.put(text, folder_at, from, spot, does) end
 				opening = opening - 1
 				if is_read then is_read() end
 			end)
@@ -646,7 +664,10 @@ function M.new(o)
 						local there = result.is == "done" and thing.read(o.types, result.value.type, result.value.value) or nil
 						if there then found[#found + 1] = { at = at, seen = result.is == "done" and result.value.at or at, type = there.type, name = name_of(path), value = there.value, can = there.can }
 						else told(nil, name_of(path) .. ": " .. (result.is ~= "done" and results.why(result) or "can't read the file.")) end
-						if left == 0 and #found > 0 then copy(found, folder_at, from, told) end
+						if left > 0 or #found == 0 then return end
+						if does == "move" then pasted.move(found, folder_at, from, told)
+						elseif does == "link" then work.link(found, folder_at, told)
+						else copy(found, folder_at, from, told) end
 					end)
 				elseif bytes then
 					local source = one.from
@@ -1088,7 +1109,7 @@ function M.new(o)
 		local out = work.actions_of(all_of_them, tell, mover)
 		for _, one in ipairs(o.copies.actions_of(all_of_them, tell)) do out[#out + 1] = one end
 		return out
-	end, unpack = work.unpack, move = work.move, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
+	end, unpack = work.unpack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
 	local share = o.share
 	-- Windows, by id, whose things were permanently deleted, so nothing may be kept of them.
 	local is_deleted = {} --: is(is_deleted, Map(Number, Boolean))
@@ -1251,7 +1272,13 @@ function M.new(o)
 			local out = 0
 			for _, one in ipairs(all) do if one.folder() then out = out + 1 end end
 			return out
-		end, asked = nil, offer = function(what, verb) return o.copies.offered(what) or handed.offer(what, verb, disk.path_of, o.shown, o.read_file, files_of) end, takes = takes, take = take, path_of = function(at)
+		end, asked = nil, many = many, sample = function(names, all_there, folder_at) return manys.sample(names, all_there, reach, folder_at) end, drops = dropping_here, offer = function(what, verb)
+			-- Archives are read-only (docs/archives.md).
+			local from_archive = false
+			for _, one in ipairs(what) do from_archive = from_archive or disk.inside_of(thing.place(one.at)) ~= nil end
+			if verb == "carry" then dropping_here.carry(what, from_archive and "copy" or "move") end
+			return not manys.of(what) and o.copies.offered(what) or manys.offer(what, verb, tools, from_archive, function(all) return handed.offer(all, verb, disk.path_of, o.shown, o.read_file, files_of) end)
+		end, takes = takes, take = take, path_of = function(at)
 			local path = disk.path_of(at)
 			return path and o.shown(path)
 		end, says_of = function(at)

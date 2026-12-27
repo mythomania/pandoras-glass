@@ -15,9 +15,9 @@ local file_carried = require("files.file_carried")
 local file_types = require("files.file_types")
 local files = require("files.file")
 local files_there = require("everything.files_there")
-local finders = require("everything.finder")
 local folder_types = require("folders.folder_types")
 local following = require("everything.following")
+local dropping = require("everything.dropping")
 local handed = require("everything.handed")
 local in_page = require("in_page.parts")
 local json = require("web.json")
@@ -32,13 +32,12 @@ local page_presentations = require("in_page.presentation")
 local page_reach = require("in_page.reach")
 local pasting = require("everything.pasting")
 local results = require("results")
+local search = require("in_page.search")
 local search_carried = require("everything.search_carried")
-local searches = require("everything.search")
 local selections = require("window.selections")
 local shipped = require("everything.shipped")
 local slots = require("actions.slots")
 local smalls_of = require("everything.smalls")
-local sources = require("everything.sources")
 local symbols = require("everything.symbols")
 local text = require("everything.ways.text")
 local texts = require("unicode.texts")
@@ -70,7 +69,6 @@ local SHARED, REMOTE_FILES, REMOVED = "shared", "files", "removed"
 --: First = { look = Optional(String), begins = String, name = String, can_change = Boolean, can_arrange = Boolean, has_models = Boolean }
 
 --: Open = { id = String, own = Own }
---: Found = { at = String, name = String, is_folder = Boolean, note = String }
 
 local function field_of(value, name)
 	--: is(value, Optional(Json))
@@ -418,17 +416,19 @@ return function(browser, parts)
 		local folder_at = thing.place_of(at)
 		if folder_at then looked(folder_at) end
 	end })
-	local pasted = pasting.new({ is_inside = function() return false end, reach = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function() end, log = log, wake = wake, now_ms = now_ms,
+	local pasted = pasting.new({ reach = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function() end, log = log, wake = wake, now_ms = now_ms,
 		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
 	local uploads = parts.uploading({ reach = reach, doing = work, now_ms = now_ms })
 	local downloads = parts.downloading({ types = types, file_of = file_of, now_ms = now_ms })
+	local drops = dropping.new({ keys = shipped.drops, can_link = false })
 	local function take(given, to, from)
 		--: is(given, selections.Given); is(to, Optional(Thing)); is(from, Optional(Own))
 		-- Beside a file whose window it is.
 		local folder_at = to and to.seen
+		local does = drops.verb(given, to)
 		local beside = from and thing.place_of(from.thing.at)
 		if given.types[handed.OWN] then
-			given.read(handed.OWN, function(own) if own then pasted.put(own, folder_at, from) end end)
+			given.read(handed.OWN, function(own) if own then pasted.put(own, folder_at, from, nil, does) end end)
 		elseif not (from and uploads.add_from(given, folder_at or beside or SHARED, from)) then
 			selections.read_text(given, function(content)
 				if not content or content == "" then return end
@@ -442,169 +442,27 @@ return function(browser, parts)
 
 	-- Search -------------------------------------------------------------------------------------------------------------
 
-	local search, finder = nil, nil --: is(search, Optional(searches.Search)); is(finder, Optional(finders.Finder))
-	-- As everything.looking does on the computer. ended(whether there are contents that "all" would search besides)
-	local function look_for(words, add, ended, reads)
-		--: is(words, String); is(add, Function({ List(searches.Match) }, {})); is(ended, Function({ Boolean }, {})); is(reads, String)
-		local steps = results.steps()
-		local function hear(result)
-			--: is(result, results.Result(results.Part(searches.Match)))
-			if result.is ~= "done" then return ended(false) end
-			local is_left_out, list_more = false, result.value.list_more
-			add(result.value.items)
-			if list_more then return steps.now(list_more(hear)) end
-			for _, loss in ipairs(result.value.losses) do is_left_out = is_left_out or loss.what == "contents" end
-			ended(is_left_out)
-		end
-		--: is(hear, results.Told(results.Part(searches.Match)))
-		if search then steps.now(search.find({ words = words, reads = reads }, hear)) else ended(false) end
-		return steps.running
+	local function known(at)
+		--: is(at, String)
+		local there, names = window_at(at), {} --: is(names, List(String))
+		for _, one in ipairs(above(at)) do names[#names + 1] = one.name end
+		return { at = at, name = name_of(at), is_folder = at == SHARED or there ~= nil and there.own.folder() ~= nil, note = table.concat(names, " / ") }
 	end
-	--: is_function(look_for, { String, Function({ List(searches.Match) }, {}), Function({ Boolean }, {}), String }, { results.Running })
-
-	-- Asks a source of the search window that only the computer has.
-	local function ask_there(source, words, copy, add, ended)
-		--: is(source, String); is(words, String); is(copy, Function({ String }, {})); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
-		local there = search
-		if not there or not words:find("%S") then
-			ended(nil)
-			return nil
+	--: is_function(known, { String }, { search.Found })
+	local searching = search.new({ windows = function()
+		local out = {} --: is(out, List(Own))
+		for i, one in ipairs(windows) do out[i] = one.own end
+		return out
+	end, recent = function()
+		local out = {} --: is(out, List(String))
+		for i = #windows, 1, -1 do
+			local one = windows[i]
+			if one and kept[one.own.thing.at] == nil then out[#out + 1] = one.own.thing.at end
 		end
-		local steps = results.steps()
-		local function hear(result)
-			--: is(result, results.Result(results.Part(searches.Row)))
-			if result.is ~= "done" then return ended(results.why(result)) end
-			local rows, list_more = {}, result.value.list_more --: is(rows, List(sources.Entry))
-			for _, row in ipairs(result.value.items) do
-				local opens, copies, small = row.opens, row.copies, nil --: is(small, Optional(Function({}, { Optional(palettes.Small) })))
-				if opens then small = function() return small_of(opens) end end
-				-- A note is the file it opens, so it and that file among the files are one row: here a file is known by its address.
-				rows[#rows + 1] = { fit = row.fit, item = { key = source == "notes" and opens or row.key, label = row.label, note = row.note, is_first = row.is_first or nil, small = small, run = function()
-					if opens then go(opens) elseif copies then copy(copies) end
-				end } }
-			end
-			if #rows > 0 then add(rows) end
-			if list_more then steps.now(list_more(hear)) else ended(nil) end
-		end
-		--: is(hear, results.Told(results.Part(searches.Row)))
-		steps.now(there.ask({ source = source, words = words }, hear))
-		return steps.running
-	end
-	--: is_function(ask_there, { String, String, Function({ String }, {}), Function({ List(sources.Entry) }, {}), Function({ Optional(String) }, {}) }, { Optional(results.Running) })
-
-	-- got(address): a folder is wanted. list: only what is in it.
-	local function find(from, got, list)
-		--: is(from, Optional(Own)); is(got, Optional(Function({ Optional(String) }, {}))); is(list, Optional(finders.Listed))
-		if finder then finder.close() end
-		local function known(at)
-			--: is(at, String)
-			local there, names = window_at(at), {} --: is(names, List(String))
-			for _, one in ipairs(above(at)) do names[#names + 1] = one.name end
-			return { at = at, name = name_of(at), is_folder = at == SHARED or there ~= nil and there.own.folder() ~= nil, note = table.concat(names, " / ") }
-		end
-		--: is_function(known, { String }, { Found })
-		local function item_of(one, is_first)
-			--: is(one, Found); is(is_first, Boolean)
-			return { is_first = is_first, key = one.at, label = one.name, note = one.note, small = function() return small_of(one.at) end, run = function()
-				if got then got(one.at) else go(one.at) end
-			end }
-		end
-		--: is_function(item_of, { Found, Boolean }, { palettes.Item })
-		-- As everything.program has them on the computer.
-		local searched = {} --: is(searched, List(sources.Source))
-		local function add_source(id, is_at_once, begin)
-			--: is(id, String); is(is_at_once, Boolean); is(begin, Function({ sources.Tools }, { sources.Ask }))
-			local said = shipped.sources[id]
-			searched[#searched + 1] = { id = id, label = said and said.label or id, scope = said and said.scope or {}, asked = "always", is_at_once = is_at_once, open = function(tools) return { ask = begin(tools) }, nil end }
-		end
-		if not got then
-			add_source("actions", true, function() return function(typed, add, ended)
-				local out = {} --: is(out, List(sources.Entry))
-				local function offer(one)
-					--: is(one, palettes.Item)
-					if not finders.begins(one.label .. " " .. (one.words or ""), typed) then return end
-					if typed == "" then one.is_first = not one.is_last else one.is_last = nil end
-					out[#out + 1] = { item = one }
-				end
-				for _, one in ipairs(from and from.actions() or {}) do offer(one) end
-				if here.has_any() then offer({ key = "do reset_look", label = "Reset the appearance in this browser", words = "look colors dark light opacity sort default", note = "", run = here.reset }) end
-				add(out)
-				ended(nil)
-				return nil
-			end end)
-			add_source("windows", true, function() return function(typed, add, ended)
-				local out = {} --: is(out, List(sources.Entry))
-				for i = #windows, 1, -1 do
-					local one = windows[i]
-					local own = one and one.own
-					if own and typed:find("%S") and own ~= from and finders.matches(own.thing.name, typed) then
-						local at, name = own.thing.at, own.thing.name
-						local note = known(at).note
-						out[#out + 1] = { item = { key = at, label = name, note = (note ~= "" and note .. " · " or "") .. "Open window" .. (own.is_unsaved() and " · Unsaved" or ""), run = function() go(at) end } }
-					end
-				end
-				add(out)
-				ended(nil)
-				return nil
-			end end)
-		end
-		add_source("recent", true, function() return function(typed, add, ended)
-			local out, is_in = {}, {} --: is(out, List(sources.Entry)); is(is_in, Set(String))
-			local function offer(at)
-				--: is(at, String)
-				local one = known(at)
-				if is_in[at] or not finders.matches(one.name, typed) or got and not one.is_folder then return end
-				is_in[at] = true
-				out[#out + 1] = { item = item_of(one, typed == "") }
-			end
-			for i = #windows, 1, -1 do
-				local one = windows[i]
-				if one and kept[one.own.thing.at] == nil then offer(one.own.thing.at) end
-			end
-			for i = #order, 1, -1 do
-				local at = order[i]
-				if at then offer(at) end
-			end
-			local home = known(first.begins)
-			if finders.begins(home.name, typed) then out[#out + 1] = { item = item_of(home, typed == "") } end
-			add(out)
-			ended(nil)
-			return nil
-		end end)
-		-- Once somebody has asked for contents, all searches until this closes include them.
-		local reads_all = false
-		add_source("files", false, function() return function(typed, add, ended, again)
-			if not typed:find("%S") then
-				ended(nil)
-				return nil
-			end
-			return look_for(typed, function(found)
-				local out = {} --: is(out, List(sources.Entry))
-				for _, one in ipairs(found) do
-					if one.is_folder or not got then
-						out[#out + 1] = { item = item_of({ at = one.at, name = one.name, is_folder = one.is_folder, note = one.line or table.concat(one.places, " / ") }, false), fit = one.rank >= 4 and one.rank or nil }
-					end
-				end
-				add(out)
-			end, function(is_left_out)
-				if is_left_out and not got then
-					add({ { item = { is_offer = true, stays = true, key = "contents", label = "Search file contents for “" .. (typed:match("^%s*(.-)%s*$") or typed) .. "”", note = "", run = function()
-						reads_all = true
-						again()
-					end } } })
-				end
-				ended(nil)
-			end, got and "names" or reads_all and "all" or "indexed")
-		end end)
-		for _, id in ipairs(search and not got and search.sources or {}) do
-			add_source(id, false, function(tools) return function(typed, add, ended) return ask_there(id, typed, tools.copy, add, ended) end end)
-		end
-		local mine, why = finders.open({ list = list, show = shown.own.open_palette, wants = got and "folder" or "all", words = "", sources = searched, open = function(at) go(at) end, picked = function(at) if got then got(at) end end, small = small_of,
-			seen = function() return seen(nil, nil) end, blank = blank, now_ms = now_ms, wake = wake, takes = function() return nil end, take = function() end, closed = function() finder = nil end })
-		if not mine then log(why or "") end
-		finder = mine
-	end
-	--: is_function(find, { Optional(Own), Optional(Function({ Optional(String) }, {})), Optional(finders.Listed) }, {})
+		for i = #order, 1, -1 do out[#out + 1] = order[i] end
+		return out
+	end, begins = first.begins, known = known, small_of = small_of, go = go, look = here, show = shown.own.open_palette, seen = function() return seen(nil, nil) end, blank = blank, now_ms = now_ms, wake = wake, log = log })
+	local find = searching.find
 
 	-- What windows can ask for -------------------------------------------------------------------------------------------
 
@@ -613,6 +471,8 @@ return function(browser, parts)
 	local program = { reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
 		restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
+		-- The things of a folder are all there anyway (everything.many).
+		many = nil, sample = nil,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,
 		-- What a page doesn't have yet: where a file is from on the web, search in files, picking a color, the next file in the same window.
@@ -662,7 +522,10 @@ return function(browser, parts)
 			local many = 0
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
-		end, asked = nil, download = downloads.add, take = take, offer = function(things, verb) return offering.offer(things, verb, parts.dragged(types, things)) end, takes = function(given)
+		end, asked = nil, download = downloads.add, take = take, drops = drops, offer = function(things, verb)
+			if verb == "carry" then drops.carry(things, "move") end
+			return offering.offer(things, verb, parts.dragged(types, things))
+		end, takes = function(given)
 			if not first.can_arrange then return nil end
 			return given.types[handed.OWN] and handed.OWN or given.types[parts.FILES] and parts.FILES or selections.text_type(given.types)
 		end, gone = function(own)
@@ -751,7 +614,7 @@ return function(browser, parts)
 
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
-	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then search = found.value else log(results.why(found)) end end)
+	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then searching.set_there(found.value) else log(results.why(found)) end end)
 	views.new({ browser = browser, parts = parts, side = side, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, view_of = function(format) return computer.views[format] end, types = types, now_ms = now_ms, log = log }, function(all_ways, why)
 		if not all_ways then
 			local node = document.createElement("p")

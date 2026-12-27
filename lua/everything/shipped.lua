@@ -321,6 +321,10 @@ end
 -- The endings of files that it's offered for by the system, with those of the languages.
 M.opens = "mp4 m4v mkv webm mov avi wmv flv mpg mpeg ts mts m2ts ogv 3gp mp3 m4a m4b flac ogg oga opus wav png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
 
+-- What a drop into a folder does with these keys held, as in Windows' Explorer (everything.dropping).
+M.drops = { ctrl = "copy", shift = "move", alt = "link", ["ctrl+shift"] = "link" }
+--: is(M.drops, Map(String, String))
+
 -- What only a window can do with a control beside a thing, for whoever points at the control.
 M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window", copy_path = "Click to copy the path", show_metadata = "Click to show the metadata" }
 --: is(M.hands, Map(String, String))

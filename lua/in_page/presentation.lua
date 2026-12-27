@@ -317,7 +317,7 @@ function M.new(browser, bridge, shared)
 		root.listen.paste(function(e)
 			local data = e.clipboardData
 			if not data then return end
-			pasted = bridge.given_of(data)
+			pasted = bridge.given_of(data, nil)
 			if press("ctrl+v", bridge.is_text(e.target)) then e.preventDefault() end
 			pasted = nil
 		end, { signal = signal })
@@ -342,10 +342,11 @@ function M.new(browser, bridge, shared)
 		root.listen.dragover(function(e)
 			local data = e.dataTransfer
 			if not data then return end
-			local mime = passing.takes(bridge.given_of(data), true)
-			if not mime then return end
+			local given = bridge.given_of(data, e)
+			-- Over what isn't a folder; otherwise takes() says it.
+			data.dropEffect = given.types[bridge.FILES] and "copy" or "move"
+			if not passing.takes(given, true) then return end
 			e.preventDefault()
-			data.dropEffect = mime == bridge.FILES and "copy" or "move"
 			passing.over(true)
 			under(e)
 		end, { signal = signal })
@@ -353,7 +354,7 @@ function M.new(browser, bridge, shared)
 		root.listen.drop(function(e)
 			local data = e.dataTransfer
 			if not data then return end
-			local given = bridge.given_of(data)
+			local given = bridge.given_of(data, e)
 			if not passing.takes(given, true) then return end
 			e.preventDefault()
 			desk.activate(id)
