@@ -42,7 +42,7 @@ return function(o)
 		read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
 		picture = function(from, done)
 			local side = limits().max_texture_size_pixels.value
-			sys.read_picture(from, { fit = { width = side, height = side } }, done)
+			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) done(image, image and image.width, image and image.height) end)
 		end,
 		drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms,
 			most_bytes = function() return limits().max_geometry_mebibytes.value * 2 ^ 20 end, longest_ms = function() return limits().max_draw_seconds_per_frame.value * 1000 end,

@@ -36,7 +36,7 @@ end
 local function lacks_of(all)
 	--: is(all, List(scenes.Lack))
 	local out = {} --: is(out, List(model_way.Lack))
-	for i, one in ipairs(all) do out[i] = { text = one.text, is_minor = one.is_minor } end
+	for i, one in ipairs(all) do out[i] = { text = one.text, is_minor = one.is_minor, is_mark = one.kind == "texture size" } end
 	return out
 end
 --: is_function(lacks_of, { List(scenes.Lack) }, { List(model_way.Lack) })

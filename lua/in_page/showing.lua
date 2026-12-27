@@ -6,6 +6,7 @@
 --     options: root: the element that has the page in it; prefix: what all ids in that begin with; signal: aborted when it's gone. wear(page): puts the style sheet of its look in place, as in in_page.sheets
 --       pictures: as for ui.markup. large, share: as in in_page.planes. drawn(name): a document, as in in_page.drawn. noted(): something may have changed that is worth keeping
 --       menu(x, y): opens another menu where what is there has none of its own; not on fields, links and selected text, whose menus are the browser's
+--     showing.settle(): something was done outside of it that may have set a timer, which begins with this
 --     showing.keep(): puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and what is selected in fields. What was kept before is there again at the start
 --     showing.open_menu(id, x, y): the menu of the thing with that id, there in the browser's window
 local browsers = require("web.browser")
@@ -41,7 +42,7 @@ local M = {}
 --: extends(Native, matching.Native)
 --: extends(Native, planes.Native)
 --: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})) }
---: Showing = { keep = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
+--: Showing = { keep = Function({}, {}), settle = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
 -- A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
 --: Shown = { rows = rows.Rows, el = Table, reader = changes.Reader, shows = Optional(String), asked = Number, active = Optional(String), first = Optional(Number) }
 --: Described = { page = things.Page, pieces = List(markup.Piece) }
@@ -683,7 +684,7 @@ function M.new(browser, native, o)
 			local field = field_of(one)
 			if field then native.note(one, field) end
 		end)
-	end, open_menu = function(id, x, y)
+	end, settle = function() settle() end, open_menu = function(id, x, y)
 		local at = origin(document.getElementById(id))
 		local from = at and at.from
 		if from and from.is == "thing" then all_menus.open(from.thing, id, from.before, x, y) else end
