@@ -480,6 +480,7 @@ function Settings.read(at)
 		graphics_card = setting(at, "graphics_card", card, "none", "Graphics card that draws windows. none: the processor draws them. auto: the card that the desktop uses. Or the PCI ID of a card."),
 		color_notation = setting(at, "color_notation", choice(NOTATIONS), notations.by_id(nil).id, "How picked colors are written: " .. table.concat(SHOWN, ", ") .. "."),
 		model_limits = ModelLimits.read(section(at, "model_limits", "Limits for 3D models.")),
+		live_list_interval_seconds = setting(at, "live_list_interval_seconds", number(0.5, 60), 2, "How often a list that measures, such as the running programs, looks again while it's open, in seconds."),
 		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest picture, in MB, that is previewed in a folder while it's dragged from another application. 0: never."),
 		edited_jpeg_quality = optional(at, "edited_jpeg_quality", whole(1, 100), "Quality of an edited JPEG picture that has to be encoded again as a whole, as when its left or top edge was cropped. 100: best, and largest.", { unset = "as the file" }),
 		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency, and how things are shown. What is said of a type counts more than the default, and of a path more than of its type.")),

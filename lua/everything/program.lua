@@ -126,7 +126,7 @@ local M = {}
 -- by: the same as run, with what lets its window come to the front (window.window's ask_to_show)
 --: General = { id = String, run = Function({}, {}), first = Optional(Function({ Function({}, {}) }, {})), by = Optional(Function({ Optional(String) }, {})) }
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
--- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
+-- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window. lists: actions that open lists that aren't folders (everything.starting.lists)
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
 -- drafts(): the path of the folder for things that have no place yet, which is created if necessary, or nil and why. drafts_path: the same path, whether or not it exists
 -- origin_of: everything.origins'. open_link(address, told): in the browser. told(why) if it can't. download: everything.downloads'
@@ -153,6 +153,7 @@ local M = {}
 --:   target_of = Function({ String }, { String }),
 --:   pick_color = Optional(Function({ Function({ Number }, {}) }, {})),
 --:   copy_color = Optional(Function({}, {})),
+--:   lists = Optional(List(General)),
 --:   notebooks = Optional(Notebooks),
 --:   anywhere = Optional(Anywhere),
 --:   sources = Optional(List(sources.Source)),
@@ -1132,6 +1133,7 @@ function M.new(o)
 		out[#out + 1] = { id = "shelf", run = function() show_shelf(nil) end, by = function(token) if is_starting then shows_shelf, shelf_token = true, token else show_shelf(token) end end }
 		add("clipboard_history", o.copies.show)
 		if o.copy_color then add("pick_color", o.copy_color) end
+		for _, one in ipairs(o.lists or {}) do out[#out + 1] = one end
 		if o.capture_screen then out[#out + 1] = { id = "capture_screen", run = function() capture_screen(nothing) end, first = capture_screen } end
 		local indexes, with, look = o.indexes, o.open_with, o.look
 		if indexes then add("indexed_folders", function()
