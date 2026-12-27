@@ -21,6 +21,7 @@ local outlines = require("writing.outlines")
 local paints = require("draw.paint")
 local picture = require("everything.ways.picture")
 local picture_edits_carried = require("everything.picture_edits_carried")
+local rendered_texts = require("everything.rendered_texts")
 local rendered_texts_carried = require("everything.rendered_texts_carried")
 local results = require("results")
 local shipped = require("everything.shipped")
@@ -127,17 +128,36 @@ function M.new(o, told)
 		local model_buffers = parts.buffers()
 		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = opening_models({ browser = o.browser, buffers = model_buffers, file_of = file_of, canvas_shown = parts.canvas_shown, picture_at = parts.picture_at, models = coming("models", model_views_carried.ModelViews(model_buffers.side), model_buffers.side, log) }) }) end
 		local text_way = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
-		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, draw = parts.drawing_documents({ documents = coming("documents", rendered_texts_carried.RenderedTexts(side), side, log), color = color, tiles = found.value, language_of = function(name)
-			local one = languages.called(known_languages, name)
-			return one and one.name or nil
-		end, picture_at = function(from, address, told)
-			local at = not links.is_web(address) and o.linked(from, address) or nil
-			if not at then return told(nil) end
+		local documents = coming("documents", rendered_texts_carried.RenderedTexts(side), side, log)
+		local function file_at(at, told)
+			--: is(at, String); is(told, Function({ Optional(files.File) }, {}))
 			reach.find(at, function(there)
 				local one = there.is == "done" and thing.read(o.types, there.value.type, there.value.value) or nil
 				local part = one and thing.part(o.types, one, "files.file.File")
 				told(part and file_of(part) or nil)
 			end)
+		end
+		--: is(file_at, in_page.FileAt)
+		-- What is loaded from the web for all files is up to the computer's own settings.
+		local web = { is_general = false, has_file = function(_) return true end, has_own = function(_) return false end, forget = function(_, done) done(nil) end, allow = function(at, _, _, done)
+			file_at(at, function(file)
+				documents(function(there)
+					--: is(there, rendered_texts.RenderedTexts)
+					local allow = there.allow_pictures
+					if not file or not allow then return done("This can't be remembered for this file.") end
+					allow(file, function(result)
+						--: is(result, results.Result(results.Nothing))
+						if result.is == "done" then done(nil) else done(results.why(result)) end
+					end)
+				end)
+			end)
+		end } --: is(web, document_way.Web)
+		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, draw = parts.drawing_documents({ documents = documents, file_at = file_at, color = color, tiles = found.value, language_of = function(name)
+			local one = languages.called(known_languages, name)
+			return one and one.name or nil
+		end, picture_at = function(from, address, told)
+			local at = not links.is_web(address) and o.linked(from, address) or nil
+			if at then file_at(at, told) else told(nil) end
 		end }) })
 		ways[#ways + 1] = text_way
 		ways[#ways + 1] = unknown()

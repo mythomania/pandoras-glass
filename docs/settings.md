@@ -27,6 +27,7 @@ undo = ["ctrl+z"]
 | `appearance` | `color_scheme`, and the same settings in five layers, where later ones override earlier ones: `default`, `light` or `dark`, `by_type`, `by_path` |
 | `model_limits` | memory and time for 3D models |
 | `default_view`, `json_schemas` | how files open, by format, and what is known of data files |
+| `web_access` | what is loaded from the web without asking, and what never is: lists of conditions ([web_access.md](web_access.md)) |
 | `clipboard_history`, `sharing`, `search_index`, `notebooks` | |
 | `desktop` | global search shortcut, running without windows, drops on the desktop |
 | `key_bindings`, `pointer_bindings` | by action; they replace the default ones of that action, and an empty list removes them |
@@ -44,10 +45,10 @@ Changes in the browser stay in that browser ([web.md](web.md)). The page only ge
 ## Reading and writing
 
 - **`everything/settings.lua` is the only module that opens the file.** Each feature adds a function that gets the values, at the start and whenever they change.
-- **What isn't set has its default,** and the program writes only what was changed. A change from the program edits that line, or adds one; comments, order and everything else stay as they are.
+- **What isn't set has its default,** and the program writes only what was changed. A change from the program edits that line, or adds one, also in a list; comments, order and everything else stay as they are.
 - **The file is reloaded when it changes,** and everything in it applies at once.
 - **Values that can't be used are ignored,** one by one, and named in a message beside the window. A name from before is reported with its new one. If the file isn't valid TOML, the previous settings stay, and the program doesn't write to it until it is.
-- **Read-only files,** such as Home Manager's links, aren't replaced; the program says that it can't save.
+- **Read-only files,** such as Home Manager's links, aren't replaced. A change still applies, also after a restart: the program keeps it in its state and says once that it isn't in the file. The settings window shows it as unsaved, so it can be copied to where the file is made. When that file changes, the kept change is applied to the new one.
 - **TOML rather than JSON:** one setting per line gives small diffs, it has comments, and adding a line doesn't change the one before. The price is long table names for deep settings (`[appearance.by_type.text.text_editor]`).
 
 ## The files before
@@ -60,7 +61,7 @@ A TOML file can name its JSON Schema as in VS Code with Even Better TOML (Taplo)
 
 ## As one program of a settings manager
 
-`~/git/rhizone/settings` describes a program's settings in a manifest. This file fits one: a TOML store in the config folder with `live = { type = "watch" }`, a stable path for each key, a known default, and no value for what the user hasn't set. Collections are tables whose keys are the identity (`notebooks."/path"`, `search_index.folders."/path"`, `appearance.by_type.text`), not lists. The exception is `clipboard_history.rules`, where the order counts. State isn't in the file, so nothing in it has to be left out. The manifest itself isn't written yet; its keys, types and defaults can come from `settings_described.lua`.
+`~/git/rhizone/settings` describes a program's settings in a manifest. This file fits one: a TOML store in the config folder with `live = { type = "watch" }`, a stable path for each key, a known default, and no value for what the user hasn't set. Collections are tables whose keys are the identity (`notebooks."/path"`, `search_index.folders."/path"`, `appearance.by_type.text`), not lists. The exceptions are `clipboard_history.rules`, where the order counts, and the conditions in `web_access`, which have no name. State isn't in the file, so nothing in it has to be left out. The manifest itself isn't written yet; its keys, types and defaults can come from `settings_described.lua`.
 
 ## Names
 
@@ -73,7 +74,8 @@ Each name is to be understood alone, with the standard term where there is one, 
 | `all`, `light`, `dark` | `appearance.default`, `.light`, `.dark` |
 | `types`, `things` | `appearance.by_type`, `.by_path` |
 | `views` | `default_view` |
-| `schemas`: `on`, `formats`, `files`, `sites` | `json_schemas`: `enabled`, `enabled_by_format`, `by_file_name`, `allowed_hosts` |
+| `schemas`: `on`, `formats`, `files` | `json_schemas`: `enabled`, `enabled_by_format`, `by_file_name` |
+| `schemas`: `sites` | `web_access.allow`, each as `{ host = "example.org", kind = "schema" }` |
 | `preview_drops_mb`, `jpeg_quality` | `max_drag_preview_megabytes`, `edited_jpeg_quality` |
 | **clipboard.json** | `clipboard_history` |
 | `on`, `other_programs` | `enabled`, `record_other_programs` |

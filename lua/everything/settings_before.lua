@@ -111,7 +111,8 @@ function M.look(from, faults)
 			for key, each in pairs(fields_of(one)) do all[key] = M.partial(each, faults, name .. "." .. key .. ".") end
 			put(look, name == "types" and "by_type" or "by_path", all)
 		elseif name == "views" then out.default_view = one
-		elseif name == "schemas" then put(out, "json_schemas", renamed(fields_of(one), { on = "enabled", formats = "enabled_by_format", files = "by_file_name", sites = "allowed_hosts" }, "schemas.", faults))
+		elseif name == "schemas" then put(out, "json_schemas", renamed(fields_of(one), { on = "enabled", formats = "enabled_by_format", files = "by_file_name", sites = "sites" }, "schemas.", faults))
+		elseif name == "web_access" then out.web_access = one
 		elseif name == "model_limits" then
 			local limits = {} --: is(limits, Fields)
 			for key, each in pairs(fields_of(one)) do limits[look_layers.LIMITS_BEFORE[key] or key] = each end
@@ -121,6 +122,18 @@ function M.look(from, faults)
 		else faults[#faults + 1] = name end
 	end
 	put(out, "appearance", look)
+	-- The hosts that schemas were loaded from are rules now, for schemas alone.
+	local schemas, web = fields_of(out.json_schemas), fields_of(out.web_access)
+	local hosts, rules = {}, items_of(web.allow) --: is(hosts, List(String))
+	for host, so in pairs(fields_of(schemas.sites)) do if so == true then hosts[#hosts + 1] = host end end
+	table.sort(hosts)
+	if #hosts > 0 then
+		for _, host in ipairs(hosts) do rules[#rules + 1] = object({ host = host, kind = "schema" }) end
+		web.allow = { is = "list", items = rules }
+		out.web_access = object(web)
+	end
+	schemas.sites, out.json_schemas = nil, nil
+	put(out, "json_schemas", schemas)
 	return out
 end
 --: is_function(M.look, { Fields, List(String) }, { Fields })

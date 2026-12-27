@@ -15,7 +15,10 @@ local M = {}
 --: local Block = documents.Block
 --: local Mark = documents.Mark
 -- colored: how the text of a block of code is built, nil: it isn't known, or not yet.
---: Options = { colored = Function({ documents.Code }, { Optional(syntax.Node) }) }
+-- instead(address): a link that stands where the picture with that address would be: what it says after the text of the picture, and where it leads, or nil: nowhere; nil: the picture is there. nil: always.
+--: Options = { colored = Function({ documents.Code }, { Optional(syntax.Node) }), instead = Optional(Instead) }
+--: Instead = Function({ String }, { Optional(Offer) })
+--: Offer = { says = String, to = Optional(String) }
 -- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text around it, 0.9 if nil.
 --: Look = { fixed_part = Optional(Number), text = String, faint = String, back = String, raised = String, line = String, accent = String, text_px = Number, families = String, fixed_families = String, word = String, number = String, comment = String, name = String, added = String, removed = String, marked = String }
 
@@ -94,7 +97,14 @@ function M.page(document, options)
 			if title then own.title = title end
 			return new("a", own), false
 		elseif mark.is == "picture" then
-			local title = mark.title
+			local title, instead = mark.title, options.instead
+			local other = instead and instead(mark.address)
+			if other then
+				local to = other.to
+				local link = to and new("a", { href = to, title = mark.address }) or new("span", { class = "said", title = mark.address })
+				tree.add(link, tree.text((text ~= "" and text .. " · " or "") .. other.says))
+				return link, true
+			end
 			local own = { src = mark.address, alt = text }
 			--: is(own, Map(String, String))
 			if title then own.title = title end
