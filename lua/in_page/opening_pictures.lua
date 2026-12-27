@@ -109,7 +109,7 @@ return function(o)
 			--: is_function(shown_of, { Optional(tiled.Part) }, { shown.Large })
 			-- The same one for all of it, so that the elements that show it stay.
 			local all_of_it = shown_of(nil)
-			local opened = { problem = nil, width = width, height = height, count = whole.count, has_alpha = whole.has_alpha, content = "", is_png = false, grid = nil, close = whole.close, can_save = function() return false end, formats = function() return look and look.formats or {} end,
+			local opened = { problem = whole.problem, shows_preview = whole.shows_preview, width = width, height = height, count = whole.count, has_alpha = whole.has_alpha, content = "", is_png = false, grid = nil, close = whole.close, can_save = function() return false end, formats = function() return look and look.formats or {} end,
 				show = function(_, _, _) return { large = all_of_it, solid = nil, why = nil, stop = nothing } end,
 				fill = function(area, shapes, mode, is_named_nine)
 					local is_mirrored = mode == "mirrored_tile"

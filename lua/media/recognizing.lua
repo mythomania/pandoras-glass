@@ -1,7 +1,9 @@
 -- What format a file has, by how it begins, as a File has no name that would say it.
 --
---   recognizing.picture(begins) -> ImageMagick's name of it, or nil. Only of what is pixels or SVG: other formats of ImageMagick are scripts, or are read by further programs
+--   recognizing.picture(begins) -> ImageMagick's name of it, or nil. Only of what is pixels or SVG, or holds a flattened image (picture.flattened): other formats of ImageMagick are scripts, or are read by further programs
 --   recognizing.film(begins) -> a FilmKind, or nil. begins: recognizing.MOST_BYTES of it, or all if it has fewer
+local flattened = require("picture.flattened")
+
 local M = {}
 
 --: FilmKind = { name = String, ending = String }
@@ -24,6 +26,8 @@ function M.picture(begins)
 		if first and begins:sub(1, #first) == first then return one[2] end
 	end
 	if begins:sub(1, 4) == "RIFF" and begins:sub(9, 12) == "WEBP" then return "WEBP" end
+	local packed = flattened.recognize(begins)
+	if packed then return packed.name end
 	if begins:sub(5, 8) == "ftyp" then
 		local size = (begins:byte(3) or 0) * 256 + (begins:byte(4) or 0)
 		local brands = begins:sub(9, size)

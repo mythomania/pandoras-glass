@@ -134,6 +134,28 @@ JPEGs and PNGs just below the new limit were tested with a build that checks for
 - **Copies in other formats** have the size that the file gives.
 - **Compared with librsvg 2.63:** of 400 icons at 200 pixels, all differ by less than 0.01 (root mean square, 0 to 1); of 558 other files at 400 pixels, 548 differ by less than 0.01, and the others by at most 0.04, except two that librsvg refuses.
 
+## Files with a flattened image inside
+A Krita document (`.kra`, `.krz`) and an OpenRaster image (`.ora`) are zips that hold the layers and, beside them, the whole image as a PNG, written by the program that saved the file. That PNG is what's shown. Layers aren't drawn.
+
+- **One entry per format** in `lua/picture/flattened.lua` says it all: the `mimetype` entry it's recognized by, its endings, where the full image is, where the small one is, which entries hold the facts, and a function that makes the facts from their texts (`lua/picture/flattened/krita.lua`, `openraster.lua`).
+
+  | | recognized by | full image | small image | facts |
+  |---|---|---|---|---|
+  | Krita | `application/x-krita` | `mergedimage.png` | `preview.png` (at most 256 px) | `maindoc.xml`, `documentinfo.xml` |
+  | OpenRaster | `image/openraster` | `mergedimage.png` | `Thumbnails/thumbnail.png` (at most 256 px) | `stack.xml` |
+
+- **The rest of the program sees one more `Picture`.** `picture.picture` gets `containers` (`lua/picture/flattened_reading.lua`): when a file begins as one of these, the image inside replaces the file before the locked process starts, in memory, so that process decodes a PNG as any other and nothing is written to disk. Thumbnails, the window, the side preview, the magnifier, copies in other formats and the tiles for a page follow from that. `picture.is_packed` says that the file itself isn't an image a browser shows, so a page gets tiles and never the file.
+- **Which image:** for a thumbnail or a tile, the small one if its width or height is at least 3/4 of what's asked (the rule of `picture.thumbnails`), and then only the first 24 bytes of the full one are read, for the size the image really has. Otherwise the full one. A file without a full image (`.krz` by design) shows the small one, and its window says "Preview only: the file has no full-size image." for as long as it's open.
+- **Recognized by content,** by the ending only where a name is all there is (`files.kinds`, which files get metadata read for search). The `mimetype` entry has to be the first one and stored, as both formats require. A file with the ending but without that entry opens as the archive it is.
+- **The facts** (docs/metadata.md) are read from the XML with `net.xml`: size, resolution, color model, depth and profile, title, author, dates, and the tree of layers.
+- **"Show as archive"** opens the entries as a folder in a window of its own, as for any zip.
+- **Read only.** "Save a copy as…" writes an ordinary image.
+- **Hostile files:** the zip reader's limits hold as for any archive (docs/archives.md). The full image is read whole, up to 256 MB, the small one up to 16 MB, the XML up to 32 MB, 256 levels deep; 10,000 layers are listed and the rest counted. The PNG is decoded in the locked process. When it can't be decoded the file opens as an archive and says why.
+- **What else fits the same entry,** not built:
+  - Zips with only a small image: Procreate (`QuickLook/Thumbnail.png`), Sketch (`previews/preview.png`), OpenDocument (`Thumbnails/thumbnail.png`), 3MF (`Metadata/thumbnail.png`). These need recognizing by something other than a `mimetype` entry in some cases (Procreate and Sketch have none), so `Format` would get a second way to be recognized.
+  - Photoshop (`.psd`): the flattened image is a section of the file, not a zip entry, and FFmpeg has a decoder for it (whether our build includes it wasn't looked at), so it needs no entry here, only facts about its layers.
+  - GIMP (`.xcf`) has no flattened image and no preview inside. It needs its layers drawn (tiles, RLE or zlib, the blend modes), which is a renderer, not an entry.
+
 ## Pictures in steps
 
 Large pictures are shown from tiles at several resolutions, so a window or page only loads the visible part, and nothing again when zooming back.

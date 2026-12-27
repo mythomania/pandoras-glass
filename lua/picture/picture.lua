@@ -3,7 +3,7 @@
 --
 --   pictures(opts) -> { open, read }; opts: { files, memory, socket, root, start, now_ms, libraries }: as film.film has them. The small FFmpeg reads
 --     all pictures. The full one is only for the first picture of a film, which can be had here, too. drawings: what draws files without pixels, or nil: a Drawings, whose module of a locked process
---     answers the same questions as picture.work
+--     answers the same questions as picture.work. containers: what takes the image out of a file that holds one in another format, or nil: a picture.flattened_reading
 --   open(from, done): from: { path } or { bytes }. done(picture, why) gets the Picture, or nil and why. Whoever has one closes it: it
 --     has an open file, and it can have a process that keeps the picture decoded
 --     open(from, done, known): with what is known of it from an earlier time, a Known, done has it at once, and it's only decoded when something is read. If it turns out to be another one,
@@ -23,7 +23,9 @@
 --     profile: the ICC profile, a String, or nil
 --     bits: per color, as it's stored, 32 for numbers with a point; is_gray: it has no other colors
 --     numbers: its colors by the numbers of ITU-T H.273, "primaries curve", if they aren't sRGB and no profile says what they are; or nil
---     problem: that a part of it may be broken, of the first one if there are several, or why its colors aren't exact; or nil
+--     problem: that a part of it may be broken, of the first one if there are several, or why its colors aren't exact, or what of the file isn't shown; or nil
+--     shows_preview: it's only a small preview of the image, as its file holds no other; `problem` says so
+--     is_packed: it's the image inside a file of another format (opts.containers), so the file itself isn't one that the reader of `format` takes
 --     read(options, done): done(image, why). options, all optional:
 --       number: which of its pictures, from 0
 --       part: { x, y, width, height }: only this part of it
@@ -66,7 +68,10 @@ local MOST_TEXT = 2 ^ 25
 -- Of a drawing. With it, a tile of picture.steps is made of whole pixels.
 local FINEST = -9
 
---: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries), drawings = Optional(Drawings) }
+--: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries), drawings = Optional(Drawings), containers = Optional(Containers) }
+-- begins: whether a file that begins with these bytes holds an image. take(file, fit, done): done(bytes, why, taken): the file of that image. fit: of a Picture that is read once: a small one is enough for this
+--: Taken = { note = Optional(String), width = Optional(Number), height = Optional(Number) }
+--: Containers = { begins = Function({ String }, { Boolean }), take = Function({ files.File, Optional(Size), Function({ Optional(String), Optional(String), Optional(Taken) }, {}) }, {}) }
 -- begins: whether a file that begins with these bytes is one. prepare: its process has said what it lacks: puts it together with the file, for another process. read: for pictures in it, or nil if it is itself
 -- in another one, as that could go on without end
 --: ReadInside = Function({ String, Size, Function({ Optional(Image) }, {}) }, {})
@@ -226,9 +231,10 @@ local function begin(self)
 	end
 	local its_file = file
 	--: is(its_file, files.File)
-	local drawings = pool.opts.drawings
-	local first = drawings and not self.is_drawn and file:bytes(0, 4096)
-	if first and drawings and drawings.begins(first:text(0, first:size())) then self.is_drawn = true end
+	local drawings, containers = pool.opts.drawings, pool.opts.containers
+	local first = (drawings and not self.is_drawn or containers and not self.is_packed) and file:bytes(0, 4096)
+	local begins = first and first:text(0, first:size()) or ""
+	if drawings and not self.is_drawn and drawings.begins(begins) then self.is_drawn = true end
 	local libraries = pool.opts.libraries
 	local small = libraries and libraries.small
 	local function full_one()
@@ -279,17 +285,38 @@ local function begin(self)
 				if lacks == 2 then problem = missing end
 			end
 			if problem then return fail(problem) end
+			self.problem = self.note or self.problem
 			if wants and not self.is_prepared and not is_ended and not job.request.is_cancelled then return prepare(wants) end
 			if job.request.is_cancelled then return finish() end
 			job.run(new, finish)
 		end)
 	end
 	--: is_function(start_with, { String }, {})
-	if self.is_drawn then return start_with("") end
-	local library, missing = self.library or small, nil
-	if not library then library, missing = full_one() end
-	if not library then return fail(missing) end
-	start_with(library)
+	local function start()
+		if self.is_drawn then return start_with("") end
+		local library, missing = self.library or small, nil
+		if not library then library, missing = full_one() end
+		if not library then return fail(missing) end
+		start_with(library)
+	end
+	--: is_function(start, {}, {})
+	if not containers or self.is_packed or not containers.begins(begins) then return start() end
+	-- From here on the file is the image that was in it.
+	containers.take(its_file, self.is_once and job.fit or nil, function(bytes, why, taken)
+		--: is(taken, Optional(Taken))
+		if is_ended then return end
+		if self.is_closed or job.request.is_cancelled then return finish() end
+		local new, trouble = nil, why --: is(new, Optional(files.File))
+		if bytes then new, trouble = pool.opts.files.in_memory("film", bytes) end
+		if not new then return fail(trouble) end
+		its_file:close()
+		its_file, self.file, self.is_packed = new, new, true
+		local width, height = taken and taken.width, taken and taken.height
+		local outer = width and height and { width = width, height = height } or nil --: is(outer, Optional(Size))
+		self.note, self.outer = taken and taken.note, outer
+		self.shows_preview = self.note ~= nil
+		start()
+	end)
 end
 
 function go_on(pool)
@@ -459,9 +486,9 @@ function read_with(self, process, options, request, done)
 	local band = max(1, floor(BAND / ask_w))
 
 	local function finish_all()
-		local number, lengths = options.number or 0, self.lengths
-		done({ deep = deep, px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, width = self.width, height = self.height,
-			of = { width = self.width, height = self.height, count = self.count, has_alpha = self.has_alpha, finest = self.finest } })
+		local number, lengths, outer = options.number or 0, self.lengths, self.outer
+		done({ deep = deep, px = px, w = w, h = h, number = number, length = lengths and lengths[number + 1] or nil, lengths = lengths, width = outer and outer.width or self.width, height = outer and outer.height or self.height,
+			of = not outer and { width = self.width, height = self.height, count = self.count, has_alpha = self.has_alpha, finest = self.finest } or nil })
 	end
 	-- Goes through count rows, a few at a time.
 	local function rows(count, row, wide, after)
@@ -579,14 +606,14 @@ local function new(pool, from, is_once, is_inside)
 	-- running: whose job it does now, if is_busy.
 	-- from: what it's opened from, when it's its turn; file: once it is. is_once: closed after its first job. stored_w, stored_h, way: how
 	-- large it's stored, and how it's turned (picture.finish). alpha_apart: its alpha is another picture. change: of its colors
-	-- (picture.colors). is_drawn: it's one of opts.drawings, whose file is_prepared once it has what its process lacks. is_inside: it's in another one. is_mixed: it has pixels that are partly transparent when it's made smaller.
+	-- (picture.colors). is_drawn: it's one of opts.drawings, whose file is_prepared once it has what its process lacks. note: what opts.containers said isn't shown of its file. outer: the size of the image in its file, if this is a smaller one of it: then the size and what else is known of this one aren't the image's. is_inside: it's in another one. is_mixed: it has pixels that are partly transparent when it's made smaller.
 	local jobs = {}
 	--: is(jobs, List(Job))
 	local self = setmetatable({ pool = pool, from = from, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
 		width = 0, height = 0, stored_w = 0, stored_h = 0, way = 1, format = "", count = 1, lengths = nil, has_alpha = false, bits = 8, is_gray = false, numbers = nil,
-		alpha_apart = false, finest = 0, is_drawn = false, is_prepared = false, is_inside = is_inside, read_inside = nil, step_ms = STEP_MS, is_mixed = false, profile = nil, change = nil, problem = nil, known = nil }, Picture)
+		alpha_apart = false, finest = 0, is_drawn = false, is_prepared = false, is_inside = is_inside, read_inside = nil, step_ms = STEP_MS, is_mixed = false, profile = nil, change = nil, problem = nil, known = nil, is_packed = false, shows_preview = false, note = nil, outer = nil }, Picture)
 	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.Process)); is(self.lengths, Optional(List(Number)))
-	--: is(self.numbers, Optional(String)); is(self.read_inside, Optional(ReadInside))
+	--: is(self.numbers, Optional(String)); is(self.read_inside, Optional(ReadInside)); is(self.note, Optional(String)); is(self.outer, Optional(Size))
 	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String)); is(self.known, Optional(Known))
 	return self
 end

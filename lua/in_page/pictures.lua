@@ -2,7 +2,7 @@
 --
 --   pictures.new({ browser, tiles, bytes, side }) -> a Pictures. bytes: as in in_page.asking
 --     pictures.small(file, told) -> stop(). told(address), which is the caller's to revoke, or told(nil, why)
---     pictures.open(file, told) -> stop(). told(an Opened), or told(nil, why). opened.close(): nobody shows it any more
+--     pictures.open(file, told) -> stop(). told(an Opened), or told(nil, why). opened.close(): nobody shows it any more. problem, shows_preview: as picture.tiles' Look has them
 --     pictures.fitting(file, wide, told) -> stop(): one image of it that isn't smaller than it's seen: for pictures between text. wide: in device pixels, at most. told({ address, width }): width: of the original. The address is the caller's to revoke
 --   pictures.give(shown) -> the Large of ui.shown for what a page shows; given back, pictures.of(large) is that again. What is seen of it is a Shown: exactly one of the two: picture: as ui.markup takes it. large: as in_page.tiles takes it
 --   pictures.load(browser, address, told): told(the <img>), once it can be drawn, or told(nil, why)
@@ -29,7 +29,7 @@ local M = {}
 --: local Tile = steps.Tile
 --: local Stop = Function({}, {})
 -- Exactly one of the two: address: of all of it. tiles: it comes in these.
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, address = Optional(String), tiles = Optional(stepped.Stepped(String)), close = Stop }
+--: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, address = Optional(String), tiles = Optional(stepped.Stepped(String)), close = Stop, problem = Optional(String), shows_preview = Optional(Boolean) }
 --: Found = { address = String, width = Number }
 --: Shown = { picture = Optional(paints.Image), large = Optional(tiled.Large) }
 --: Options = { browser = browsers.Window, tiles = tiles_of.Tiles, bytes = asking.Bytes, side = carried.Side }
@@ -169,7 +169,7 @@ function M.new(o)
 			if look.is_small then
 				stop = whole(file, look, function(address, trouble)
 					if not address then return told(nil, trouble) end
-					told({ width = width, height = height, count = count, has_alpha = has_alpha, address = address, tiles = nil, close = function() end }, nil)
+					told({ width = width, height = height, count = count, has_alpha = has_alpha, address = address, tiles = nil, close = function() end, problem = look.problem, shows_preview = look.shows_preview }, nil)
 				end)
 				return
 			end
@@ -184,7 +184,7 @@ function M.new(o)
 				local at = steps.place(width, height, tile)
 				return at.across * at.down * 4
 			end } }) --: is(of, stepped.Stepped(String))
-			told({ width = width, height = height, count = count, has_alpha = has_alpha, address = nil, tiles = of, close = function() of.stop() end }, nil)
+			told({ width = width, height = height, count = count, has_alpha = has_alpha, address = nil, tiles = of, close = function() of.stop() end, problem = look.problem, shows_preview = look.shows_preview }, nil)
 		end)
 		return function() stop() end
 	end, fitting = function(file, wide, told)

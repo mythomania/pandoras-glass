@@ -34,7 +34,8 @@ return function(o)
 		table.sort(out, function(a, b) return a.name < b.name end)
 		return out
 	end
-	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
+	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory),
+		flattened = require("picture.flattened_reading").new({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }) })
 	local properties = require("film.facts").found_by(metadata.properties)
 	-- What the columns of folders say of what is inside files: of folders on the disk, a few files at a time.
 	local read_values = require("files.read_values")
@@ -114,7 +115,13 @@ return function(o)
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
-	table.insert(ways, #ways, require("everything.ways.archive")({ folder = ways[1] }))
+	local archive_way = require("everything.ways.archive")({ folder = ways[1] })
+	table.insert(ways, #ways, archive_way)
+	-- An image with layers is an archive as well, and opens as its flattened image: "Show as archive" shows what is in it, in a window of its own.
+	local flattened = require("picture.flattened")
+	table.insert(ways, #ways, { id = "contents", shows = archive_way.shows, open = archive_way.open, asked = { action = "show_as_archive", control = nil, fits = function(name, shown_by)
+		return shown_by ~= "archive" and flattened.has_ending(name)
+	end, title = function(name) return "Contents of " .. name end } })
 	-- Before the Way for data, which would show them as JSON.
 	local opening_boards = require("everything.opening_boards")
 	table.insert(ways, 4, require("everything.ways.board").new({ text = text_way, view_of = view_of, above = o.above, opener = opening_boards.new({
