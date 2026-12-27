@@ -6,7 +6,9 @@
 --     sound has. timers: those of the UI that shows it (ui.timer), which give it its turns
 --   Spectrogram:
 --     width, height: of its picture as it's seen first: at most WIDEST by ROWS. per: how many samples a column of that has, rate: samples a second
---     picture(scale, colors) -> a Source: sound.spectrogram's rows and colors. The same one for the same two, so that its tiles are shared. Its finest step has a column
+--     picture(scale, colors, peaks) -> a Source: sound.spectrogram's rows and colors. The same one for the same three, so that its tiles are shared. peaks: film.film's
+--       of the whole sound, or nil: where a tile's columns were measured from a part of their samples only, those in which the peaks met a sample at full scale are
+--       marked as clipped, too. Its finest step has a column
 --       for every HOP samples, so the picture can be read 2^-finest times as large, and has as many times the rows then
 --     close()
 --
@@ -14,11 +16,12 @@
 -- measures them for at most SLICE ms in a turn of the app's loop, all files and windows together. A turn is one run of the UIs' timers, which all get the same time:
 -- what waits for the system (linux.sockets' wake) can come several times in a turn, whenever something in it waits for the compositor.
 -- A column that covers more than HOP samples is the loudest of at most WINDOWS spectra, evenly spread over it, so a tile costs no more in a long file: where they
--- lie apart, only their samples are asked for. Clipping is only seen in the samples that were asked for.
+-- lie apart, only their samples are asked for; where they are near, all that is between them, so that no clipped sample is missed there (Strip.is_whole).
 local films = require("film.film")
 local larges = require("picture.large")
 local memories = require("bind.memory")
 local pictures = require("picture.picture")
+local sound_peaks = require("everything.sound_peaks")
 local spectrogram = require("sound.spectrogram")
 local timers = require("ui.timer")
 
@@ -99,7 +102,7 @@ local SIZE, BINS = spectrogram.SIZE, spectrogram.BINS
 --:   height = Number,
 --:   per = Number,
 --:   rate = Number,
---:   picture = Function({ String, String }, { larges.Source }),
+--:   picture = Function({ String, String, Optional(films.Peaks) }, { larges.Source }),
 --:   close = Function({}, {}),
 --: }
 --: Service = {
@@ -205,12 +208,15 @@ function M.new(o)
 		local function ask(job)
 			--: is(job, Making)
 			if job.is_over or job.stop or #job.pieces >= 2 or job.asked >= job.windows then return end
-			local stride, first = job.stride, job.asked
-			local windows = min(job.windows - first, max(1, floor((PIECE - SIZE) / stride) + 1))
+			local stride, first, is_whole = job.stride, job.asked, job.strip.is_whole
+			local windows = min(job.windows - first, is_whole and floor(PIECE / stride) or 1)
 			-- A spectrum has its middle in the middle of its share of the column.
 			local begins = job.first + floor((first + 0.5) * stride) - SIZE / 2
-			local from = max(0, begins)
-			local count = begins + floor((windows - 1) * stride) + SIZE - from
+			local from, to = begins, begins + floor((windows - 1) * stride) + SIZE
+			-- With all of the spectra's shares, which is more where a share is longer than a spectrum.
+			if is_whole then from, to = min(from, job.first + first * stride), max(to, job.first + (first + windows) * stride) end
+			from = max(0, from)
+			local count = to - from
 			job.asked = first + windows
 			local request = film:sound(track, from, count, function(samples_, why)
 				job.stop = nil
@@ -268,6 +274,8 @@ function M.new(o)
 			end
 			local job = { key = wanted.key, strip = spectrogram.strip(o.memory, wanted.columns), first = wanted.first, per = wanted.per, each = each, stride = wanted.per / each,
 				windows = wanted.columns * each, asked = 0, done = 0, pieces = {}, hearing = wanted.hearing, stop = nil, is_over = false, is_working = false } --: is(job, Making)
+			-- Spectra this near are decoded through anyway.
+			job.strip.is_whole = job.stride * 2 <= PIECE
 			making = job
 			ask(job)
 		end
@@ -308,16 +316,18 @@ function M.new(o)
 		--: is(strip_of, StripOf)
 
 		local sources = {} --: is(sources, Map(String, larges.Source))
-		local function picture(scale, colors)
-			--: is(scale, String); is(colors, String)
-			local known = sources[scale .. " " .. colors]
+		local function picture(scale, colors, peaks)
+			--: is(scale, String); is(colors, String); is(peaks, Optional(films.Peaks))
+			local key = scale .. " " .. colors .. (peaks and " " .. peaks.count .. " " .. peaks.per or "")
+			local known = sources[key]
 			if known then return known end
 			local source = setmetatable({ width = width, height = ROWS, count = 1, has_alpha = false, finest = -deep, strip = strip_of, scale = scale, colors = spectrogram.colors(colors),
-				per = per_column, rate = rate, memory = o.memory, work = work, now_ms = o.now_ms }, Tiled)
-			sources[scale .. " " .. colors] = source
+				per = per_column, rate = rate, memory = o.memory, work = work, now_ms = o.now_ms, peaks = peaks }, Tiled)
+			--: is(source.peaks, Optional(films.Peaks))
+			sources[key] = source
 			return source
 		end
-		--: is_function(picture, { String, String }, { larges.Source })
+		--: is_function(picture, { String, String, Optional(films.Peaks) }, { larges.Source })
 		local own = { width = width, height = ROWS, per = per_column, rate = rate, picture = picture, close = function()
 			is_closed = true
 			local waiting_turn = timer
@@ -355,10 +365,23 @@ function Tiled:read(wanted, shown)
 		if not strip then return shown(nil, why) end
 		local rows = spectrogram.rows(self.scale, self.rate, self.height / by, part.y / by, down)
 		local px, at, ticks = self.memory.UInt32s(across * down), 0, part.y == 0 and TICKS or 0
+		local peaks, also = self.peaks, nil --: is(also, Optional(memories.Bytes))
+		if peaks and ticks > 0 and not strip.is_whole then
+			local marked = self.memory.Bytes(across)
+			for c = 0, across - 1 do
+				for i = floor((first + c * per) / peaks.per), min(peaks.count - 1, floor((first + (c + 1) * per - 1) / peaks.per)) do
+					if sound_peaks.is_clipped(peaks, i) then
+						marked:set(c, 1)
+						break
+					end
+				end
+			end
+			also = marked
+		end
 		self.work(function(until_)
 			while at < down and not request.is_cancelled do
 				if self.now_ms() >= until_ then return false end
-				spectrogram.paint(strip, rows, self.colors, px, at, min(down, at + LOOK) - 1, ticks)
+				spectrogram.paint(strip, rows, self.colors, px, at, min(down, at + LOOK) - 1, ticks, also)
 				at = at + LOOK
 			end
 			if not request.is_cancelled then

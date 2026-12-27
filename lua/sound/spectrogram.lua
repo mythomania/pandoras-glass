@@ -1,7 +1,8 @@
 -- The spectrogram of a sound: the levels of its frequencies over time, as bytes, and their picture. everything.sound_spectrograms makes tiles of a file with it.
 --
 -- A Strip is what was measured of some columns of time: for each the level of each of BINS frequencies (the i-th is i * rate / SIZE Hz, from 0), as a byte from
--- 0 (FLOOR decibels or less, also silence) to 255 (0 dB, a sine as loud as possible), and whether a sample in it reached full scale. Rows and colors are only chosen
+-- 0 (FLOOR decibels or less, also silence) to 255 (0 dB, a sine as loud as possible), and whether a sample in it reached full scale. is_whole: all samples of
+-- its time were taken, so no such sample is missing; whoever takes them says so. Rows and colors are only chosen
 -- when its picture is made, so another scale or other colors need nothing measured again.
 --
 --   spectrogram.strip(memory, columns) -> Strip, all silent
@@ -21,7 +22,9 @@
 --   spectrogram.hertz(hz) -> "16 kHz", "500 Hz", with three digits that count. spectrogram.clock(seconds, tenths) -> "1:30", "1:02:03", with tenths: "1:30.5"
 --   spectrogram.colors(name) -> 256 colors (0xAARRGGBB) from the quietest to the loudest: "magma", "viridis" (matplotlib's maps, even to the eye) or "gray"
 --   spectrogram.paint(strip, rows, colors, px, from, to, ticks): writes the rows `from` to `to` (0-based, of `rows`) of a picture as wide as the strip has columns.
---     A row with several frequencies shows the loudest, one between two what lies between. ticks: so many rows from the first are TICK where a column is marked
+--     A row with several frequencies shows the loudest, one between two what lies between. ticks: so many rows from the first are TICK where a column is marked,
+--     or where `also` (a byte for each column, or nil) isn't 0, and in the column on each side of such a one: a picture is shown at down to half its size, where
+--     one column alone would be half a pixel
 local memories = require("bind.memory")
 local spectrum = require("sound.spectrum")
 
@@ -46,6 +49,7 @@ local SIZE, BINS, FLOOR, CLIPPED = M.SIZE, M.BINS, M.FLOOR, M.CLIPPED
 --:   columns = Number,
 --:   levels = memories.Bytes,
 --:   clipped = memories.Bytes,
+--:   is_whole = Boolean,
 --: }
 --: Reader = {
 --:   take = Function({ memories.Floats, Number, Number, Number, Number, Strip }, {}),
@@ -60,7 +64,7 @@ local SIZE, BINS, FLOOR, CLIPPED = M.SIZE, M.BINS, M.FLOOR, M.CLIPPED
 
 function M.strip(memory, columns)
 	--: is(memory, memories.Memory); is(columns, Number)
-	local strip = { columns = columns, levels = memory.Bytes(columns * BINS), clipped = memory.Bytes(columns) } --: is(strip, Strip)
+	local strip = { columns = columns, levels = memory.Bytes(columns * BINS), clipped = memory.Bytes(columns), is_whole = false } --: is(strip, Strip)
 	return strip
 end
 --: is_function(M.strip, { memories.Memory, Number }, { Strip })
@@ -240,9 +244,15 @@ function M.colors(name)
 end
 --: is_function(M.colors, { String }, { List(Number) })
 
-function M.paint(strip, rows, colors, px, from, to, ticks)
+function M.paint(strip, rows, colors, px, from, to, ticks, also)
 	--: is(strip, Strip); is(rows, List(Row)); is(colors, List(Number)); is(px, memories.UInt32s); is(from, Number); is(to, Number); is(ticks, Number)
+	--: is(also, Optional(memories.Bytes))
 	local levels, clipped, columns, tick = strip.levels, strip.clipped, strip.columns, M.TICK
+	local function is_marked(c)
+		--: is(c, Number)
+		return c >= 0 and c < columns and (clipped:get(c) ~= 0 or also ~= nil and also:get(c) ~= 0)
+	end
+	--: is_function(is_marked, { Number }, { Boolean })
 	for r = from, to do
 		local row = rows[r + 1]
 		if not row then return end
@@ -256,10 +266,10 @@ function M.paint(strip, rows, colors, px, from, to, ticks)
 				end
 			else level = floor(levels:get(at + first) * (1 - share) + levels:get(at + last) * share + 0.5) end
 			-- A dark row below a tick, so that it stands out on loud high frequencies.
-			px:set(base + c, r < ticks and clipped:get(c) ~= 0 and (r < ticks - 1 and tick or 0xFF000000) or colors[level + 1] or 0)
+			px:set(base + c, r < ticks and (is_marked(c) or is_marked(c - 1) or is_marked(c + 1)) and (r < ticks - 1 and tick or 0xFF000000) or colors[level + 1] or 0)
 		end
 	end
 end
---: is_function(M.paint, { Strip, List(Row), List(Number), memories.UInt32s, Number, Number, Number }, {})
+--: is_function(M.paint, { Strip, List(Row), List(Number), memories.UInt32s, Number, Number, Number, Optional(memories.Bytes) }, {})
 
 return M

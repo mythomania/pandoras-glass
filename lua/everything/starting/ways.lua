@@ -114,7 +114,7 @@ return function(o)
 	local spectrograms = require("everything.ways.spectrogram")({ tiles = require("everything.sound_spectrograms").new({ memory = sys.memory, now_ms = sys.now_ms, wake = sys.wake }), look = function()
 		local now = sound_now()
 		return now.spectrogram_scale.value, now.spectrogram_colors.value
-	end })
+	end, path_of = on_disk.path_of, peaks_of = sound_peaks.of })
 	settings.follow(function()
 		spectrograms.restyle()
 		return {}

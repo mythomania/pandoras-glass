@@ -3,6 +3,8 @@
 --
 --   spectrograms({ tiles, look }) -> { other, plays, restyle }
 --     tiles: everything.sound_spectrograms' Service. look() -> scale, colors: what the settings say (sound.spectrogram's)
+--     path_of(at) -> the path of a file on a disk, peaks_of: everything.sound_peaks' Service.of: where the file's waveform met clipping, for the columns that
+--       don't have all their samples looked at
 --     other: the Other. It's offered for a file with sound and without video
 --     plays(around, playing): the film's view in the window with this `around` is open: a Playing
 --     restyle(): look() gives something else
@@ -40,6 +42,8 @@ local way = require("everything.way")
 --: Options = {
 --:   tiles = sound_spectrograms.Service,
 --:   look = Function({}, { String, String }),
+--:   path_of = Function({ String }, { Optional(String) }),
+--:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
 --: }
 --: Spectrograms = {
 --:   other = also.Other,
@@ -53,9 +57,10 @@ local ceil, max, min = math.ceil, math.max, math.min
 local SOONEST, LATEST = 16, 250
 -- The line, and what is on both sides of it so that it's seen on light colors (logical pixels).
 local LINE, EDGE, DARK = 0xFFFFFFFF, 1, 0x99000000
--- The labels: the size of their text, how far two are apart at least along the frequencies and along the time, and how long their marks are (logical pixels).
--- Their ink is the line's, with a dark halo, so they're read on every color of every map.
-local TEXT, APART_HZ, APART_TIME, MARK = 11, 28, 72, 5
+-- The labels: the size of their text, how far two are apart at least along the frequencies and along the time, how long their marks are, and how far below
+-- the top the times are, which leaves the marks of clipping free (logical pixels). Their ink is the line's, with a dark halo, so they're read on every color
+-- of every map.
+local TEXT, APART_HZ, APART_TIME, MARK, BELOW = 11, 28, 72, 5, 9
 local HALO = { color = 0xD0000000, wide = 2 } --: is(HALO, display_list.Halo)
 -- So many texts are kept laid out.
 local MOST_TEXTS = 200
@@ -148,7 +153,7 @@ return function(o)
 				for _, hz in ipairs(values) do
 					local y = place(hz)
 					-- The highest ones leave the corner to the times.
-					if y >= part.y + 2 * TEXT + MARK and y <= bottom - TEXT / 2 then
+					if y >= part.y + BELOW + 2 * TEXT + MARK and y <= bottom - TEXT / 2 then
 						local text = laid(spectrogram.hertz(hz))
 						local ink = text:ink()
 						mark(list, part.x, y - 0.5, MARK, 1)
@@ -162,8 +167,8 @@ return function(o)
 					local text = laid(spectrogram.clock(time, APART_TIME * seconds <= 0.5))
 					local ink = text:ink()
 					if x + 3 + ink.x1 <= right then
-						mark(list, x - 0.5, part.y, 1, MARK)
-						list:text(text, x + 3, part.y + 3 - ink.y0, LINE, nil, HALO)
+						mark(list, x - 0.5, part.y + BELOW, 1, MARK)
+						list:text(text, x + 3, part.y + BELOW + 3 - ink.y0, LINE, nil, HALO)
 					end
 				end
 			end
@@ -175,13 +180,27 @@ return function(o)
 				over_x, over_y = x, y
 				over:wrote("")
 			end)
+			-- peaks: the whole file's, once they are complete: the waveform is of the first sound. A new picture then, whose tiles are painted again but not measured.
+			local peaks, is_asked = nil, false --: is(peaks, Optional(films.Peaks))
+			local path = track == 1 and o.path_of(around.at()) or nil
+			local function look_for_peaks()
+				if is_closed or peaks or not path then return end
+				local hear = not is_asked and look_for_peaks or nil
+				is_asked = true
+				local known = o.peaks_of(path, hear)
+				if known and known.is_complete then
+					peaks = known
+					seen:wrote("")
+				end
+			end
+			look_for_peaks()
 			local function tiles(rows, colors)
 				--: is(rows, String); is(colors, String)
-				local now = inner
-				if now and look == rows .. " " .. colors then return now end
+				local now, name = inner, rows .. " " .. colors .. (peaks and " clipped" or "")
+				if now and look == name then return now end
 				if now then now:stop() end
-				local new = larges.new(of.picture(rows, colors), all)
-				inner, look, is_followed = new, rows .. " " .. colors, false
+				local new = larges.new(of.picture(rows, colors, peaks), all)
+				inner, look, is_followed = new, name, false
 				return new
 			end
 			--: is_function(tiles, { String, String }, { larges.Large })
