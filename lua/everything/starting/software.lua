@@ -131,7 +131,9 @@ return function(o)
 	return { running_at = RUNNING_AT, listed = function()
 		if made then return made end
 		local entry_folders, has = {}, {}
-		for _, folder in ipairs({ unpack(data_folders), data_home .. "/flatpak/exports/share", root .. "/var/lib/flatpak/exports/share" }) do
+		local folders = { unpack(data_folders) }
+		folders[#folders + 1], folders[#folders + 2] = data_home .. "/flatpak/exports/share", root .. "/var/lib/flatpak/exports/share"
+		for _, folder in ipairs(folders) do
 			local path = folder .. "/applications"
 			if not has[path] and files.kind(path) == "dir" then entry_folders[#entry_folders + 1], has[path] = path, true end
 		end

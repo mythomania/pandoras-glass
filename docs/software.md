@@ -1,6 +1,69 @@
 # Installed software, and what changing it would take
 
-BUILT_PART_GOES_HERE
+The first step: one list of what is installed, from every source, and (below) what changing it would take. Nothing here installs, removes or updates.
+
+## What is built
+
+"Installed software" in the search opens one list over all sources, shown by the list machinery as "Running programs" is ([lists.md](lists.md)): name with icon, version, source, size, when installed, and whether a person asked for it. It filters by source and by "Installed as" (requested, dependency), and the typed search finds its rows by name. An opened row is a page: what it is, its files and its settings as links into those folders, its running processes as links into "Running programs", the software that needs it and that it needs as links to their rows, and what installing, updating and removing through its source needs.
+
+### A source
+
+`lua/software/source.lua` is the interface: a table with functions, one implementation per source, none special.
+
+- `list(told)`: the installed packages. Each has a key, a name, and as far as the source says: version, a description, size, when installed, whether a person asked for it (`true`), it was pulled in (`false`) or the source doesn't say (`nil`), where it came from, its folders, its settings folder, the keys of what it needs.
+- `find_owner(path)`: the package a file belongs to. The join below rests on it.
+- `list_updates`: what can be updated. No source has it yet: none can say without its tool or the network, and both are outside this step.
+- `install`, `remove`, `update`: `nil` when the source can't, or what it needs: administrator rights, a declaration to edit, a restart (of the app, the session, the computer). These are only stated and shown; nothing acts on them.
+
+Every source takes a root that stands before the system's paths, as `--root` of dpkg, pacman and apk does. The app reads it from `EVERYTHING_SYSTEM_ROOT`, which is for trials: the made-up system below is a root.
+
+### The sources, and how far each was tried
+
+| Source | Module | What it reads | Tried on |
+|---|---|---|---|
+| NixOS system | `software/nix.lua` | `/run/current-system` and `/run/current-system/sw` (links only), and from `/nix/var/nix/db/db.sqlite` the tables `ValidPaths` (path, registration time, size) and `Refs`, read-only | this computer, and made-up |
+| NixOS user packages | the same | `/etc/profiles/per-user/USER`, and the same database | made-up only in code path; this computer has none |
+| Nix profile | the same | what `~/.nix-profile` leads to, its `manifest.json` (or the `outPath`s of `manifest.nix`), and the same database | this computer, and made-up |
+| Flatpak (system, user) | `software/flatpak.lua` | in `/var/lib/flatpak` and `$XDG_DATA_HOME/flatpak`: `app` and `runtime` `/ID/ARCH/BRANCH/active/` with `metadata` and `deploy`, and `repo/config` for a remote's address; `~/.var/app/ID` as the settings | the user installation of this computer, and a made-up system installation |
+| dpkg (apt) | `software/dpkg.lua` | `/var/lib/dpkg/status`, `/var/lib/dpkg/info/NAME[:ARCH].list`, `/var/lib/apt/extended_states` | made-up only |
+| pacman | `software/pacman.lua` | `/var/lib/pacman/local/NAME-VERSION/desc` and `files` | made-up only |
+| apk | `software/apk.lua` | `/lib/apk/db/installed` (or `/usr/lib/apk/db/installed`), `/etc/apk/world` | made-up only |
+| Files only | `software/loose.lua` | the desktop entries in `$XDG_DATA_HOME/applications` whose program exists and that no package has: AppImages (ELF with "AI" at bytes 9 and 10) and unpacked folders | this computer, and made-up |
+| rpm (dnf, zypper), Snap, Homebrew, winget, MSI, Steam and other shops, pipx, cargo, npm | none | | described only, below |
+
+"Made-up" is the system that `tools/software/trial_root.js` writes: a root with a Nix store and database, a system and a profile, a Flatpak installation, a dpkg, a pacman and an apk database, programs that are only files, and settings, all with invented names. The records of dpkg, pacman and apk were written by that script from what I know of the formats, by the same person who wrote the readers: they agree with each other, which doesn't show they agree with a real system. Not one of the three was run against a database that its own tool wrote.
+
+Why rpm isn't written: since rpm 4.16 the database is SQLite (`/var/lib/rpm/rpmdb.sqlite`, or `/usr/lib/sysimage/rpm/`), with each package as one binary header in the table `Packages`. Reading it needs a reader for that header format, and nothing here could be tried against a real one. Older systems have Berkeley DB or ndb files. (All of this paragraph is from memory.) Snap is described only as its state is `/var/lib/snapd/state.json`, readable by root only (memory). Steam's installed games are already read by `lua/games/steam.lua`; they aren't in this list yet.
+
+On this computer, read-only and without privileges, the list has about 2,800 rows from four sources (the NixOS system, a Nix profile, the user's Flatpak installation, programs that are only files); about 250 are asked for by a person and the others pulled in. Reading all of it takes 0.2 s to 0.6 s. That is all that was noted of it: which software it is stands nowhere.
+
+### What each source knows, and where it guesses
+
+- **Nix.** A row is a store path of the closure of the system (or profile) that is a folder; single files (units, scripts, patches) are left out. The name and version are split as Nix's `parseDrvName` does: the version begins at the first `-` followed by a digit. The outputs of one package (`-man`, `-dev`, `-lib`, …) are folded into the row of the path without the ending when there is exactly one such path. **Asked for** is a guess from links: what the environment `sw` (or the profile) links into directly, through nested environments four deep, counts as asked for; everything else in the closure as pulled in. That is nearly `environment.systemPackages` plus what NixOS modules add; it can't tell a package the person wrote down from one a module they enabled brought, since that is only in the configuration, which isn't read. **Installed** is the path's registration time in the database: when it came into the store, which is earlier than when it came into the system if something else needed it first. **Size** is the path's own, not its closure's. Needs come from `Refs`.
+- **Flatpak.** An app is asked for; a runtime or extension is pulled in if an installed app or runtime names it, and has no mark otherwise (it is left over, or was installed by hand: Flatpak doesn't keep which). The name, summary and version come from the `deploy` file, a GVariant of type `(ssasta{sv})`: the layout is from memory of Flatpak's source and was checked only by what it gives on this computer's installation (every origin and version plausible; 2 of 12 sizes outside 100 kB to 100 GB, which small extensions can be). It was not compared with `flatpak list`.
+- **dpkg.** Packages whose status is `install ok installed`. Pulled in when `extended_states` says `Auto-Installed: 1`. Installed is the changed time of the package's `.list` file, which a later upgrade also sets. Needs are the first alternative of `Pre-Depends` and `Depends` that is installed, through `Provides`.
+- **pacman.** `%REASON%` 1 is pulled in. Needs through `%PROVIDES%`.
+- **apk.** Asked for is being in `world`. The database has no install time. The letters of the database's lines are from memory.
+- **Files only.** Asked for, always. Installed is the file's changed time. The folder of an unpacked program is a guess: the folder above `bin`, or the program's own folder, unless it is one that many share.
+
+### One thing, known from several sides
+
+A program can be known as a package, as a desktop entry, as a running process, and by more than one source. It is one row:
+
+- **A desktop entry belongs to the package that has the entry's file** (after following links). This is exact for Nix (the file is inside the store path), dpkg, pacman and apk (the file is in the package's list of files), and Flatpak (the exported entry links into the app's folder). The entry gives the row its name, description and icon; a package with several shown entries keeps its package name. A package without an entry is a row under its package name.
+- **A program that is only a file is no row of its own when a package has that file.** A person's own launcher for a packaged program adds nothing.
+- **The same folder in two sources is one row with both sources**, as when the system and a profile both have a store path.
+- **A process belongs to the package that has its program file** (`/proc/PID/exe`, which can only be read for the person's own processes). One guess is added: when that package was pulled in and exactly one asked-for package needs it directly, the process is also shown at that one. This is what makes a wrapped program on NixOS (`firefox` running from `firefox-unwrapped`) appear at the row a person knows. It is wrong when the one asking package merely uses a shared program.
+- **Settings** are the source's own answer where it has one (Flatpak: `~/.var/app/ID`). Otherwise a folder in `$XDG_CONFIG_HOME` named as the package or the desktop entry, which is a guess by name and shown as "found by name".
+- **Not joined:** the same program installed through two sources (a Flatpak and a system package of one editor) is two rows, rightly, as they are two installations. That they are the same project is the mapping question at the end of this page.
+
+### Not built
+
+- Installing, removing, updating; the list of what can be updated.
+- Following changes: the list is read when it is opened and when it is asked again, not when a source changes.
+- The search matches a row's name, not its package name or description, as for every list.
+- In the search, an application, its installed software and its running program are separate results.
+- rpm, Snap, Homebrew, winget, MSI, Steam and other shops, pipx, cargo, npm; anything outside Linux.
 
 ## What installing, removing and updating takes, per source
 

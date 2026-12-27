@@ -107,6 +107,18 @@ To check when building: whether `tools/carried` generates for a type function li
 - **In the search window** it's a source like the running programs ("Audio apps and devices", `audio NAME` or `sound NAME`): rows by their names, with the note "Audio · App NAME". It looks once per typed text and follows nothing.
 - **Tried** in a private PipeWire with a null sink, a made-up microphone and stand-ins for a game and a voice chat: the list, a row leaving when its app ended, "Disconnect from everything", the search, opening a row from the list and from the search. **Not tried:** a computer without PipeWire (the list isn't offered there), a row whose thing is gone when it's opened, a sound server that restarts while the list is open, many rows.
 
+## As built: installed software
+
+"Installed software" (`everything do installed_software`) is one list of what is installed from every source that can be read: [software.md](software.md) has the sources, what each reads, how one program known from several sides becomes one row, and what installing, removing and updating would take. Ordered by the coordinator from the user's "why cant we edit and manage every os' settings/packages". Nothing is installed, removed or updated.
+
+- **Rows:** `lua/software/software_rows.lua` has the row; `lua/software/listed.lua` joins the sources (`lua/software/source.lua`, one module per source beside it); `lua/everything/starting/software.lua` gives them the files and the Nix database of this computer.
+- **Columns:** Version, Source (one word, such as "NixOS" or "Flatpak-user"; a row that two sources have shows the first, and the filter counts it there), Size, Installed, "Installed as" (requested, dependency, or empty where the source doesn't say); Package, Description and From are there and hidden. Sorted by name; filter groups for the source and for "Installed as". The icon is the desktop entry's.
+- **Not live:** the sources are read when the list is opened or reloaded.
+- **Opening a row** opens a page (`ways/software.lua`, through the Way for documents as a character card): a table of what the columns have, then "Files" and "Settings" (links that open the folders), "Running" (links to rows of "Running programs"), "Needed by" and "Needs" (links to rows of this list), and "Changes": what installing, updating and removing through the source needs. A settings folder that was only found by its name says "(found by name)".
+- **Icons of rows:** `everything/smalls.lua` made previews only for files and folders. A thing that is neither is now handed to the Way that shows its type, if that Way has `small`; the software row's reads the icon file that the row names.
+- **In the search window** it's a source like the running programs ("Installed software", `software NAME` or `package NAME`): rows by their names, with the note "Installed · Version 1.2 · Source NixOS". It answers from what was read last.
+- **Tried** against a made-up system (`tools/software/trial_root.js`) in the box, and read-only against this computer without a window (counts only). What was pressed and what wasn't is in software.md.
+
 ## As built: columns whose values are inside the files
 
 A film's length, a picture's dimensions and a film's frame rate are parts of folders like size and date, with one more field in their data (`of`, the kinds of file that have it; `lua/everything/arranging.lua`).

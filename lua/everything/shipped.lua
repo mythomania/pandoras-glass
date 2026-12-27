@@ -1120,7 +1120,7 @@ M.sources = {
 	tasks = { label = "Tasks in notes", scope = { "task", "tasks", "todo" } },
 	programs = { label = "Running programs", scope = { "process", "processes" } },
 	sounds = { label = "Audio apps and devices", scope = { "audio", "sound" } },
-	software = { label = "Installed software", scope = { "software", "package", "packages", "installed" } },
+	software = { label = "Installed software", scope = { "software", "package", "packages" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
 } --: is(M.sources, Map(String, Source))
 

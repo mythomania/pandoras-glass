@@ -151,10 +151,8 @@ function M.listing(o)
 			local package = member.package
 			local program, entry = package.program, package.entry
 			local owner = program and owner_of(program, member.source)
-			if owner then
-				if entry then take_entry(owner, entry) end
-				continue
-			end
+			-- A launcher of a program that a package has is that package's own entry, found among the menu's below, or a person's shortcut, which names nothing.
+			if owner then continue end
 			local joined = { key = key_of(member.source.id .. "/" .. package.key), name = package.name, members = { member }, ids = {}, shown = 0, icon = nil, about = package.about,
 				needs = {}, needed_by = {}, is_requested = package.is_requested } --: is(joined, Joined)
 			all[#all + 1], by_key[joined.key], by_member[member.source.id .. "/" .. package.key] = joined, joined, joined
@@ -169,10 +167,7 @@ function M.listing(o)
 				has[name] = true
 				local real = disk.real(folder .. "/" .. name)
 				local owner = real and owner_of(real, nil)
-				-- Not again what a program that is only a file brought itself.
-				local is_own = false
-				for _, id in ipairs(owner and owner.ids or {}) do if id .. ".desktop" == name then is_own = true end end
-				if owner and real and not is_own then take_entry(owner, real) end
+				if owner and real then take_entry(owner, real) end
 			end
 		end
 		for _, joined in ipairs(all) do
@@ -245,8 +240,12 @@ function M.listing(o)
 		local package = first and first.package
 		local size, installed, origin, version = nil, nil, nil, nil
 		--: is(size, Optional(Number)); is(installed, Optional(Number)); is(origin, Optional(String)); is(version, Optional(String))
+		-- The first source's name last: a column shows the last of several properties of one name.
+		for i = #joined.members, 1, -1 do
+			local member = joined.members[i]
+			if member then all[#all + 1] = text("source", member.source.name) end
+		end
 		for _, member in ipairs(joined.members) do
-			all[#all + 1] = text("source", member.source.name)
 			size, installed, origin, version = size or member.package.size_bytes, installed or member.package.installed_unix_seconds, origin or member.package.origin, version or member.package.version
 		end
 		if package then all[#all + 1] = text("package", package.name) end
@@ -260,7 +259,12 @@ function M.listing(o)
 		if icon then all[#all + 1] = text("icon", icon) end
 		if is_whole then
 			local files = {} --: is(files, List(String))
-			for _, member in ipairs(joined.members) do for _, folder in ipairs(member.package.folders) do files[#files + 1] = folder end end
+			local listed = {} --: is(listed, Set(String))
+			for _, member in ipairs(joined.members) do
+				for _, folder in ipairs(member.package.folders) do
+					if not listed[folder] then files[#files + 1], listed[folder] = folder, true end
+				end
+			end
 			if #files > 0 then all[#all + 1] = text("files", table.concat(files, "\n")) end
 			local settings, is_guessed = settings_of(joined)
 			if settings then
@@ -275,7 +279,7 @@ function M.listing(o)
 				all[#all + 1], all[#all + 2], all[#all + 3] = text("install", need_of(first.source.install)), text("remove", need_of(first.source.remove)), text("update", need_of(first.source.update))
 			end
 		end
-		local row = { key = joined.key, name = joined.name, properties = all } --: is(row, rows.Row)
+		local row = { key = joined.key, name = joined.name, properties = all, remove_software = nil } --: is(row, rows.Row)
 		return row
 	end
 	--: is_function(row_of, { Joined, Boolean }, { rows.Row })

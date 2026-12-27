@@ -35,7 +35,8 @@ local FACTS = { "version", "source", "package", "size_bytes", "installed", "inst
 local AS = { requested = "Requested", dependency = "Dependency" } --: is(AS, Map(String, String))
 local RESTARTS = { program = "a restart of the app", session = "a new login", computer = "a restart of the computer" } --: is(RESTARTS, Map(String, String))
 
--- The values of a row's properties by name, texts as they are; a name that comes several times has its values joined by ", ".
+-- The values of a row's properties by name, texts as they are; a name that comes several times has its values joined by ", ", the last first (a row names its
+-- first source last).
 local function named_of(row)
 	--: is(row, Json)
 	local named, times = {}, {} --: is(named, Map(String, OneOf(String, Number))); is(times, Set(String))
@@ -46,7 +47,7 @@ local function named_of(row)
 		if not own or type(called) ~= "string" then continue end
 		local text, number, time, is_so = own.text, own.number, own.unix_seconds, own.is_so
 		local before = named[called]
-		if own.is == "text" and type(text) == "string" then named[called] = type(before) == "string" and before .. ", " .. text or text
+		if own.is == "text" and type(text) == "string" then named[called] = type(before) == "string" and text .. ", " .. before or text
 		elseif own.is == "number" and type(number) == "number" then named[called] = number
 		elseif own.is == "time" and type(time) == "number" then named[called], times[called] = time, true
 		elseif own.is == "yes or no" and type(is_so) == "boolean" then named[called] = is_so and "yes" or "no" end

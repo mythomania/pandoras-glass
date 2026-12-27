@@ -68,7 +68,8 @@ M.sounds = { id = "sounds", label = "Audio apps and devices", has_folders = fals
 	} }
 --: is(M.sounds, arranging.Kind)
 
--- A source is one word (software.source's name), as a choice of a filter is; the choices are all that everything.starting.software can hand.
+-- A choice of a text group is found by its id, which is the value itself: here a source's name as everything.starting.software gives it, one word.
+-- The id of a group is letters only: the view reads a choice as the group's id, a space and the choice's.
 M.software = { id = "software", label = "Installed software", has_folders = false, words_in = nil,
 	parts = {
 		{ id = "version", name = "version", label = "Version", wide = 8, begins_down = false },
@@ -83,10 +84,10 @@ M.software = { id = "software", label = "Installed software", has_folders = fals
 	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
 	layout = { as = "list", tiles = "version source", list = "version source size_bytes installed installed_as", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "source", label = "Source", name = "source", is = "text", choices = { choice("nixos", "NixOS system", nil, nil), choice("nixos-user", "NixOS user packages", nil, nil), choice("nix-profile", "Nix profile", nil, nil),
-			choice("flatpak-system", "Flatpak (system)", nil, nil), choice("flatpak-user", "Flatpak (user)", nil, nil), choice("dpkg", "dpkg", nil, nil), choice("pacman", "pacman", nil, nil), choice("apk", "apk", nil, nil),
-			choice("files", "Files only", nil, nil) } },
-		{ id = "installed_as", label = "Installed as", name = "installed_as", is = "text", choices = { choice("requested", "Requested", nil, nil), choice("dependency", "Dependency", nil, nil) } },
+		{ id = "source", label = "Source", name = "source", is = "text", choices = { choice("NixOS", "NixOS system", nil, nil), choice("NixOS-user", "NixOS user packages", nil, nil), choice("Nix-profile", "Nix profile", nil, nil),
+			choice("Flatpak-system", "Flatpak (system)", nil, nil), choice("Flatpak-user", "Flatpak (user)", nil, nil), choice("dpkg", "dpkg", nil, nil), choice("pacman", "pacman", nil, nil), choice("apk", "apk", nil, nil),
+			choice("Files", "Files only", nil, nil) } },
+		{ id = "reason", label = "Installed as", name = "installed_as", is = "text", choices = { choice("requested", "Requested", nil, nil), choice("dependency", "Dependency", nil, nil) } },
 	} }
 --: is(M.software, arranging.Kind)
 

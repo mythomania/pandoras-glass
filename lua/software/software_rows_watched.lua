@@ -6,18 +6,21 @@ local property = require("finding.property")
 local property_watched = require("finding.property_watched")
 
 --: Place = OneOf("Text.text", "TextHas.text", "TextIs.text", "UnreadText.read")
---: Row = { key = String, name = String, properties = List(property_watched.Property) }
+--: Row = { key = String, name = String, properties = List(property_watched.Property), remove_software = Optional(Function({ results.Told(results.Nothing) }, { results.Running })) }
 --: Changes = { rows = List(Row), gone = List(String) }
+--: Row_remove_software = { does = "software_rows.Row.remove_software", on = Row, result = Optional(results.Result(results.Nothing)) }
 --: Listing_list = { does = "software_rows.Listing.list", on = software_rows.Listing, part = Number, result = Optional(results.Result(watching.SomeOf(Row))) }
 --: Listing_find_one = { does = "software_rows.Listing.find_one", on = software_rows.Listing, given = String, result = Optional(results.Result(Optional(Row))) }
 --: Listing_follow_changes = { does = "software_rows.Listing.follow_changes", on = software_rows.Listing, heard = Optional(watching.Heard(Changes)) }
---: Call = OneOf(Listing_list, Listing_find_one, Listing_follow_changes, property_watched.Call)
+--: Call = OneOf(Row_remove_software, Listing_list, Listing_find_one, Listing_follow_changes, property_watched.Call)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { Listing = Optional(Function({ software_rows.Listing }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
+--: Visitor = { Row = Optional(Function({ Row }, {})), Listing = Optional(Function({ software_rows.Listing }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
+local Row_originals = weak_map() --: is(Row_originals, Map(software_rows.Row, software_rows.Row))
 local Listing_originals = weak_map() --: is(Listing_originals, Map(software_rows.Listing, software_rows.Listing))
+local Row_whole = weak_map() --: is(Row_whole, Map(Row, software_rows.Row))
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
@@ -45,16 +48,47 @@ function kinds.Row(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, software_rows.Row)
-		local own = { key = value.key, name = value.name, properties = watching.list(kind_property_Property(watcher)).note(value.properties) } --: is(own, Row)
+		local own = { key = value.key, name = value.name, properties = watching.list(kind_property_Property(watcher)).note(value.properties), remove_software = value.remove_software } --: is(own, Row)
+		if keeps(watcher, "Text.text") then Row_whole[own] = value end
 		return own
 	end
 	--: is_function(note, { software_rows.Row }, { Row })
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	local function unwrap(value)
+		--: is(value, software_rows.Row)
+		return Row_originals[value] or value
+	end
+	--: is_function(unwrap, { software_rows.Row }, { software_rows.Row })
+	local function wrap(value)
+		--: is(value, software_rows.Row)
+		local own_remove_software = value.remove_software
+		local kept = {} --: is(kept, List(software_rows.Row))
+		local function on() return note(kept[1] or value) end
+		local wrapped = {
+			key = value.key,
+			name = value.name,
+			properties = value.properties,
+			remove_software = own_remove_software and watching.called(own_remove_software, watching.nothing, watcher.began, function(result)
+				local call = { does = "software_rows.Row.remove_software", on = on(), result = result } --: is(call, Row_remove_software)
+				return call
+			end) or nil,
+		} --: is(wrapped, software_rows.Row)
+		kept[1] = wrapped
+		Row_originals[wrapped] = value
+		return wrapped
+	end
+	--: is_function(wrap, { software_rows.Row }, { software_rows.Row })
+	return { wrap = wrap, unwrap = unwrap, note = note }
 end
 --: is_function(kinds.Row, { Watcher }, { watching.Kind(software_rows.Row, Row) })
 function texts.Row(value)
 	--: is(value, Row)
 	return watching.fields("Row", watching.field("key", watching.quoted(value.key)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)))
+end
+function walks.Row(value, visitor)
+	--: is(value, Row)
+	--: is(visitor, Visitor)
+	local take = visitor.Row
+	if take then take(value) end
 end
 
 function kinds.Changes(watcher)
@@ -65,12 +99,30 @@ function kinds.Changes(watcher)
 		return own
 	end
 	--: is_function(note, { software_rows.Changes }, { Changes })
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+	local function unwrap(value)
+		--: is(value, software_rows.Changes)
+		return { rows = watching.list(kinds.Row(watcher)).unwrap(value.rows), gone = value.gone }
+	end
+	--: is_function(unwrap, { software_rows.Changes }, { software_rows.Changes })
+	local function wrap(value)
+		--: is(value, software_rows.Changes)
+		return {
+			rows = watching.list(kinds.Row(watcher)).wrap(value.rows),
+			gone = value.gone,
+		}
+	end
+	--: is_function(wrap, { software_rows.Changes }, { software_rows.Changes })
+	return { wrap = wrap, unwrap = unwrap, note = note }
 end
 --: is_function(kinds.Changes, { Watcher }, { watching.Kind(software_rows.Changes, Changes) })
 function texts.Changes(value)
 	--: is(value, Changes)
 	return watching.fields("Changes", watching.field("rows", watching.list_text(texts.Row)(value.rows)) .. watching.field("gone", watching.list_text(watching.quoted)(value.gone)))
+end
+function walks.Changes(value, visitor)
+	--: is(value, Changes)
+	--: is(visitor, Visitor)
+	watching.walk_list(walks.Row)(value.rows, visitor)
 end
 
 function kinds.Listing(watcher)
@@ -123,6 +175,13 @@ function walks.Listing(value, visitor)
 	if take then take(value) end
 end
 
+function M.Row(value, watcher)
+	--: is(value, software_rows.Row)
+	--: is(watcher, Watcher)
+	return kinds.Row(watcher).wrap(value)
+end
+--: is_function(M.Row, { software_rows.Row, Watcher }, { software_rows.Row })
+
 function M.Listing(value, watcher)
 	--: is(value, software_rows.Listing)
 	--: is(watcher, Watcher)
@@ -130,17 +189,28 @@ function M.Listing(value, watcher)
 end
 --: is_function(M.Listing, { software_rows.Listing, Watcher }, { software_rows.Listing })
 
+function M.whole_Row(value)
+	--: is(value, Row)
+	return Row_whole[value]
+end
+--: is_function(M.whole_Row, { Row }, { Optional(software_rows.Row) })
+
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
 	if call.does == "property.UnreadText.read" then
 		property_watched.visit(call, property_visitor(visitor))
+	elseif call.does == "software_rows.Row.remove_software" then
+		walks.Row(call.on, visitor)
 	elseif call.does == "software_rows.Listing.list" then
 		walks.Listing(call.on, visitor)
+		watching.walk_result(watching.walk_some(walks.Row))(call.result, visitor)
 	elseif call.does == "software_rows.Listing.find_one" then
 		walks.Listing(call.on, visitor)
+		watching.walk_result(watching.walk_optional(walks.Row))(call.result, visitor)
 	else
 		walks.Listing(call.on, visitor)
+		watching.walk_heard(walks.Changes)(call.heard, visitor)
 	end
 end
 
@@ -148,6 +218,8 @@ function M.to_text(call)
 	--: is(call, Call)
 	if call.does == "property.UnreadText.read" then
 		return property_watched.to_text(call)
+	elseif call.does == "software_rows.Row.remove_software" then
+		return texts.Row(call.on) .. ": remove_software()" .. watching.result_text(watching.nothing_text)(call.result)
 	elseif call.does == "software_rows.Listing.list" then
 		return texts.Listing(call.on) .. ": list(part " .. call.part .. ")" .. watching.result_text(watching.some_text(texts.Row))(call.result)
 	elseif call.does == "software_rows.Listing.find_one" then

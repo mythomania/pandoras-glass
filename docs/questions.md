@@ -509,6 +509,22 @@ Decided by the coordinator of this work, not by the user.
 - **Ready for that day:** `SoundGraph` and the keeper of remembered connections are carried as they are (`lua/sounds/sound_graph_carried.lua`, `connection_keeper_carried.lua`), and the view's Way only uses `reach`.
 - **Still to do then:** a line in the share's `begins`; the Way in `lua/in_page/views.lua`, with icons served to the page and no window titles; an action in the page's search; a trial in a browser.
 
+## Installed software (December 27, 2026)
+The list (lists.md, "As built: installed software"; software.md) was ordered by the coordinator from the user's "why cant we edit and manage every os' settings/packages", "we wouldnt specialcase nix" and "install kde plasma. how? pray". Taken without asking:
+
+- **Everything installed is a row, pulled-in software too,** and the list opens unfiltered: on this NixOS computer that is about 2,800 rows of which about 250 were asked for. Open: whether it should open with "Requested" only.
+- **"Asked for by a person" on NixOS is a guess from links** (what the system's environment links into directly), as the configuration isn't read. A package that a module brought counts as asked for. Open: whether the app may read (later: edit) the configuration to know, and where it is (`/etc/nixos`, a flake elsewhere).
+- **The row is called as its desktop entry is** ("Firefox"), and as its package where there is none or several ("coreutils"); the package name is a hidden column. The search finds a row by that one name only.
+- **The same program from two sources is two rows;** the same store path in the system and in a profile is one row with both sources.
+- **Outputs of one Nix package are one row** (`-man`, `-dev`); single files in the store are no rows.
+- **A process of a wrapped program is shown at the wrapper's row too,** when exactly one asked-for package needs the package that has the program file. A guess.
+- **Settings found by name** (`~/.config/NAME`) are shown, marked "(found by name)". Open: whether a guess belongs there at all.
+- **The source's words:** the filter's choices are "NixOS system", "NixOS user packages", "Nix profile", "Flatpak (system)", "Flatpak (user)", "dpkg", "pacman", "apk", "Files only" ("programs that are only files" in the order), and "Requested", "Dependency". The columns show one word each ("NixOS", "NixOS-user", "Nix-profile", "Flatpak-system", "Flatpak-user", "Files"; "requested", "dependency"), as a filter's choice matches a whole value of one word. Open: the words, and whether the column should show the choice's label.
+- **In the search, an application, its installed software and its running program are three results.** Open: whether they should be one result with three things to do.
+- **`EVERYTHING_SYSTEM_ROOT`** stands before the system's paths, for trials. Open: whether another system's root (a mounted disk, a container) should be a place to open instead of a variable.
+- **Updates:** no source says what can be updated, as that needs its tool or the network. Open: whether the app may run a source's own tool to ask (`flatpak remote-ls --updates`, `apt list --upgradable`), and whether it may fetch.
+- **The mapping of one project across sources** (software.md, "The same thing across sources"): Repology's code is GPL, its data has no stated license. Open: whether to ask Repology's maintainer for the terms of the data.
+
 ## Signs on controls (December 27, 2026)
 Taken without asking; each is one line to change.
 - **Which actions have a sign** is in program.md ("Signs"). Edit, New tab, Maximize, Reset zoom, Side preview and Delete permanently stay words, as their signs would read as something else beside the others.
