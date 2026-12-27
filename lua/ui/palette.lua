@@ -7,7 +7,7 @@
 --   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette run in tab", "palette run in window", "palette close". palette.active() -> the item, or nil. palette.items() -> all that are listed now, in their order: not to be changed
 --   palette.again(): repeats the current search
 --     key_button(item) -> what a press on the last column of the selected item does, which then says how; nil: that column only shows the hint. add_key: its words where there is no hint. hint(item): what is shown instead of the item's own hint, as it can change while the list is open. says(item): said in place of its note now, such as what to press
---   Item: key: of items with the same one, only the first is shown, or the one with `replaces`, whenever it's added; the better rank of both applies. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing. run_in(where): for what opens something: runs it so that this opens in a "new_tab" or a "new_window"; nil: it has one place only
+--   Item: key: of items with the same one, only the first is shown, or the one with `replaces`, whenever it's added; the better rank of both applies. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing. Its `mark` stands before the label where a picture would, such as "✓" on the one that is set. run_in(where): for what opens something: runs it so that this opens in a "new_tab" or a "new_window"; nil: it has one place only
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
 local controls = require("ui.control")
@@ -24,7 +24,7 @@ local M = {}
 
 local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 
---: Small = { picture = Optional(paints.Image), text = Optional(String) }
+--: Small = { picture = Optional(paints.Image), text = Optional(String), mark = Optional(String) }
 --: Item = { is_destructive = Optional(Boolean), replaces = Optional(Boolean), is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}), run_in = Optional(Function({ String }, {})) }
 -- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
 --: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
@@ -175,7 +175,7 @@ function M.new(o)
 		noted:read("all")
 		local item, small = item_of(key), small_of(key)
 		local look = o.look()
-		local seen = { look = look.small or NONE, text = "" } --: is(seen, things.Cell)
+		local seen = { look = look.small or NONE, text = small and small.mark or "" } --: is(seen, things.Cell)
 		if small and small.picture then seen = { look = look.small or NONE, thing = { kind = "picture", key = "picture", look = look.seen, picture = key, label = "" } } end
 		local note = item and item.note or small and small.text and small.text:gsub("%s+", " ") or ""
 		local beside, says = { look = look.note or NONE, text = note }, item and o.says and o.says(item) --: is(beside, things.Cell)

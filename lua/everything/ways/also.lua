@@ -1,7 +1,7 @@
 -- A Way for things that can be shown in more than one way: `inner` shows them first, an action for each other view shows that one in the same window, and another
 -- action goes back. everything.ways.also_text is this with the text as the only other view.
 --
---   also.text(text) -> the Other that shows a file as text with the Way `text`, for what is recognized as a text
+--   also.text(text, kind, first) -> the Other that shows a file as text with the Way `text`, for what is recognized as a text. kind, first: as the Other has them, or nil
 --   also.new(inner, { others, back }) -> a Way with the id of `inner`. back: the id of the action that goes back to `inner`'s view, such as "as_picture"
 --     others: each an Other:
 --       as: what the window keeps to say that this view is shown. action: the id of the action that shows it
@@ -9,7 +9,8 @@
 --       offers(around, begins, hear): hear(whether this thing can be shown so). begins: its first way.BEGINS bytes
 --       shares: it changes the same content as `inner`, so only one of the two can have unsaved changes, and they're saved or discarded before the other is shown
 --       blocked: what is said then. cant: what is said if it can't be opened
---       first(): whether it's shown when the thing opens, unless the person went back; nil: never
+--       first(around): whether it's shown when the thing opens, unless the person went back; nil: never
+--       kind(around): the Kind that this thing is, if files of it can open in this view by a setting; nil: there is no such setting
 --
 -- A view stays open once it was shown, so that it's as it was when the person comes back to it.
 local changes = require("things.changes")
@@ -19,6 +20,14 @@ local text_files = require("everything.text_files")
 local texts = require("unicode.texts")
 local way = require("everything.way")
 
+-- The entry of the setting `default_view` that says whether files of a kind open in an Other's view. id: the entry's. value: what it has if they do. back: what it has if they
+-- open as `inner` shows them. label: the kind, as in "Always open SVG files as…"
+--: Kind = {
+--:   id = String,
+--:   value = String,
+--:   back = String,
+--:   label = String,
+--: }
 --: Other = {
 --:   as = String,
 --:   action = String,
@@ -27,7 +36,8 @@ local way = require("everything.way")
 --:   shares = Boolean,
 --:   blocked = String,
 --:   cant = String,
---:   first = Optional(Function({}, { Boolean })),
+--:   first = Optional(Function({ way.Around }, { Boolean })),
+--:   kind = Optional(Function({ way.Around }, { Optional(Kind) })),
 --: }
 --: Options = {
 --:   others = List(Other),
@@ -36,13 +46,13 @@ local way = require("everything.way")
 
 local M = {}
 
-function M.text(text)
-	--: is(text, way.Way)
+function M.text(text, kind, first)
+	--: is(text, way.Way); is(kind, Optional(Function({ way.Around }, { Optional(Kind) }))); is(first, Optional(Function({ way.Around }, { Boolean })))
 	local own = { as = "text", action = "as_text", open = text.open, offers = function(_, begins, hear) hear(text_files.recognized(begins, "", way.BEGINS) ~= nil) end, shares = true,
-		blocked = "Save or discard the changes first.", cant = "This file can't be shown as text.", first = nil } --: is(own, Other)
+		blocked = "Save or discard the changes first.", cant = "This file can't be shown as text.", first = first, kind = kind } --: is(own, Other)
 	return own
 end
---: is_function(M.text, { way.Way }, { Other })
+--: is_function(M.text, { way.Way, Optional(Function({ way.Around }, { Optional(Kind) })), Optional(Function({ way.Around }, { Boolean })) }, { Other })
 
 -- What the view of an Other that doesn't share saved, for it to open with; also.new keeps it under `as`.
 -- Such a view also takes around.kept:under(as): with the window's names it would be given the text field of
@@ -186,6 +196,36 @@ function M.new(inner, o)
 			end, looked = function() for _, one in ipairs(all()) do one.looked() end end, shows_as = function()
 				local other, inner_shows = shown, first.shows_as
 				return other and other.action or inner_shows and inner_shows() or o.back
+			end, default_of = function(id)
+				local setting_of = around.view_setting
+				if not setting_of then return nil end
+				-- usual: the Other that the settings open the thing with. kinds: the settings that say so, of the Others it has.
+				local usual, kinds = nil, {} --: is(usual, Optional(Other)); is(kinds, List({ other = Other, kind = Kind, setting = way.ViewSetting }))
+				for _, one in ipairs(offered) do
+					local first_of, kind_of = one.first, one.kind
+					if not usual and first_of and first_of(around) then usual = one end
+					local kind = kind_of and kind_of(around)
+					local setting = kind and setting_of(kind.id)
+					if kind and setting then kinds[#kinds + 1] = { other = one, kind = kind, setting = setting } end
+				end
+				for _, own in ipairs(kinds) do
+					if own.other.action == id then
+						local out = { label = own.kind.label, is_now = usual == own.other, set = function()
+							for _, each in ipairs(kinds) do each.setting.set(each == own and each.kind.value or each.kind.back) end
+						end } --: is(out, way.Default)
+						return out
+					end
+				end
+				for _, one in ipairs(offered) do if one.action == id then return nil end end
+				-- A view of `inner`: no Other is the usual one then, and of several views `inner` says which is.
+				local inner_of = first.default_of
+				local inner, specific = inner_of and inner_of(id), kinds[1]
+				if not inner and (id ~= o.back or not specific) then return nil end
+				local out = { label = inner and inner.label or specific and specific.kind.label or "", is_now = usual == nil and (inner == nil or inner.is_now), set = function()
+					for _, each in ipairs(kinds) do each.setting.set(each.kind.back) end
+					if inner then inner.set() end
+				end } --: is(out, way.Default)
+				return out
 			end } --: is(view, way.View)
 			take_tools = function() view.tools = now.tools end
 			local function put(new)
@@ -254,7 +294,7 @@ function M.new(inner, o)
 			went_back = fields.went_back == true
 			for _, one in ipairs(offered) do
 				local first_of = one.first
-				if fields.as == one.as or fields.as == nil and not went_back and first_of and first_of() then
+				if fields.as == one.as or fields.as == nil and not went_back and first_of and first_of(around) then
 					-- Before the window is told, so that it never shows the first view in between.
 					return one.open(around, function(new)
 						if new then

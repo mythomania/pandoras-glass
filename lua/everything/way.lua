@@ -42,6 +42,8 @@
 --     places(): the places inside it that the command palette can jump to
 --     looked(): the thing may have been changed by others, so check again
 --     shows_as(): of a view with other views (the actions with the slot group "view" in everything.shipped): the id of the one that leads to what is shown now, which isn't offered meanwhile; nil: none does
+--     default_of(id): of such an action, also the one that shows_as gives: the Default of its view; nil: no setting says whether files of this kind open so
+--       Default: label: the kind of file, as in "Always open JSON files as…". is_now: by the settings, files of this kind open in this view. set(): they do from now on
 --     hold(id, is_down, input) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
 --       input: the key is held for this pointer input, such as "content:space+drag", which the binding with this id has: while it's down, the view asks drag_of for that name instead of the one
 --       without the key. When it comes up: whether a drag used it, as what the key does otherwise is only left out then
@@ -161,6 +163,7 @@ M.STOPPED = "It was stopped."
 --   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag", "content:middle+drag" or, with a key held (View.hold), "content:space+drag", or nil. The View does it. among: only these count, as each kind of thing has its own; nil: all
 --   keep(): out() has changed. sized(): size() has changed
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
+--   view_setting(id): the entry of the setting `default_view` with this id, or nil if there is none; nil: settings can't be changed here
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
 --   against: another file, whose text is the base that this one's is compared with for as long as the view is open. follow(told) -> stop(): told(bytes) once it's read and again when it changes; told(nil, why) if it can't be read
 -- change_model(f): f(its settings for models) -> the Change of one. nil: nothing can be written here.
@@ -194,7 +197,18 @@ M.STOPPED = "It was stopped."
 --:   close = Function({}, {}),
 --: }
 --: Against = { name = String, follow = Function({ Function({ Optional(String), String }, {}) }, { Function({}, {}) }) }
+-- An entry of the setting `default_view`. value: what it has; nil: nothing was set. set(value): changes it
+--: ViewSetting = {
+--:   value = Optional(String),
+--:   set = Function({ String }, {}),
+--: }
+--: Default = {
+--:   label = String,
+--:   is_now = Boolean,
+--:   set = Function({}, {}),
+--: }
 --: Around = {
+--:   view_setting = Optional(Function({ String }, { Optional(ViewSetting) })),
 --:   against = Optional(Against),
 --:   knows = Optional(Function({ String }, {})),
 --:   add_to = Optional(Function({ String, Content, String, Boolean, Function({ Boolean }, {}) }, {})),
@@ -358,6 +372,7 @@ M.STOPPED = "It was stopped."
 --:   takes = Optional(Function({ Number, Number }, { Optional(Takes) })),
 --:   looked = Function({}, {}),
 --:   shows_as = Optional(Function({}, { Optional(String) })),
+--:   default_of = Optional(Function({ String }, { Optional(Default) })),
 --:   reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
 --:   is_paper = Optional(Boolean),
 --:   readable = Optional(Function({ Number, Number }, { List({ x = Number, y = Number, w = Number, h = Number }) })),
