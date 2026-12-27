@@ -75,3 +75,10 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **Folders that contain another file system,** such as a mounted disk. Taken: they aren't deleted, and the question says which one it is.
 - **Unsaved changes, undo steps and the search index** of what is deleted go with it. Small pictures that other programs made of it stay for now.
 
+## Moving to another file system
+Taken by the app's agent, not settled by the user.
+
+- **Owners, permissions, times and attributes that the other file system can't keep.** Taken: it's moved anyway, and the window says what was lost. Open: whether to ask first.
+- **When a part can't be moved,** such as a file that can't be read. Taken: nothing of that item is moved. Other items that were cut with it are.
+- **Undo** copies everything back. It shows no progress and can't be stopped yet.
+

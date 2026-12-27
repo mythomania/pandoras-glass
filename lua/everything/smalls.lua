@@ -7,11 +7,13 @@
 --     again(things): makes new previews, and shows the old ones until then
 --     side(): the maximum size of a picture, in device pixels. most_bytes: only the beginning of larger files is read
 --     target_of(at): as in everything.program: a link looks like what it leads to
+--     now_ms(), wake(run, time): a folder that keeps changing is looked at again more seldom the longer that takes
 --     follow: everything.following's, because the content of a folder can change without changing the folder's own fields
 local changes = require("things.changes")
 local described = require("web.described")
 local following = require("everything.following")
 local json = require("web.json")
+local paced = require("everything.paced")
 local reaching = require("everything.reach")
 local results = require("results")
 local texts = require("unicode.texts")
@@ -19,7 +21,7 @@ local thing = require("everything.thing")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow, target_of = Function({ String }, { String }),
+--: Options = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow, target_of = Function({ String }, { String }),
 --:     looked = Function({ thing.Thing }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- looked(one): the settings that its preview depends on, as a text; "" for none. follow_look(hear): hear() when settings changed.
 -- stop: stops watching; only for folders.
@@ -156,22 +158,32 @@ return function(o)
 				end
 			end
 		end
-		local function ask()
+		local function ask(over)
+			--: is(over, Function({}, {}))
 			waiting[#waiting + 1] = function(done)
 				local found = nil --: is(found, Optional(way.Small))
 				find(one, function(small) found = small end, function()
 					new.small = found
 					noted:wrote(key)
 					done()
+					over()
 				end)
 			end
 			go_on()
 		end
-		--: is(ask, following.Hear)
-		new.ask = function() ask() end
+		--: is_function(ask, { Function({}, {}) }, {})
+		local function nothing() end
+		new.ask = function() ask(nothing) end
 		local folder = thing.part(o.types, one, "folders.folder.Folder")
-		if folder then new.stop = o.follow(folder.at, nil, ask) end
-		ask()
+		if folder then
+			local pace = paced.new({ now_ms = o.now_ms, after = function(ms, run) o.wake(run, o.now_ms() + ms) end }, ask)
+			local stop = o.follow(folder.at, nil, function() pace.ask() end)
+			new.stop = function()
+				pace.stop()
+				stop()
+			end
+			pace.ask()
+		else ask(nothing) end
 		return nil
 	end
 	--: is_function(small_of, { thing.Thing }, { Optional(way.Small) })

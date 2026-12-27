@@ -12,6 +12,7 @@ local kinds = require("files.kinds")
 local keeping = require("ui.kept")
 local lists = require("ui.list")
 local looks = require("ui.looks")
+local paced = require("everything.paced")
 local paints = require("draw.paint")
 local percent = require("web.percent")
 local property = require("finding.property")
@@ -79,7 +80,7 @@ return function(o)
 		local held, held_key = nil, nil --: is(held, Optional(way.Held)); is(held_key, Optional(String))
 		local over = nil --: is(over, Optional(String))
 		local look_again, is_told = nil, false
-		--: is(look_again, Optional(Function({}, {})))
+		--: is(look_again, Optional(Function({ Optional(Function({}, {})) }, {})))
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
 
 		-- What the view keeps in place after the next change (ui.control, Source).
@@ -708,15 +709,19 @@ return function(o)
 				return nil
 			end } } --: is(view, way.View)
 
-		look_again = function()
+		look_again = function(done)
 			token = token + 1
 			local mine = token
 			thing.list(reach, types, folder_at, function(listed, why)
-				if is_closed or mine ~= token then return end
+				if is_closed or mine ~= token then
+					if done then done() end
+					return
+				end
 				local all = {} --: is(all, Map(String, Thing))
 				trouble = not listed and why or nil
 				for _, one in ipairs(listed or {}) do if not thing.is_hidden(one) then all[one.name] = one end end
 				came(all)
+				if done then done() end
 				local heard = hearers
 				hearers = {}
 				for _, hear in ipairs(heard) do hear(trouble) end
@@ -726,8 +731,9 @@ return function(o)
 				told(view)
 			end)
 		end
-		look_again()
-		around.follow(folder_at, nil, function() if look_again then look_again() end end)
+		local pace = paced.new({ now_ms = around.now_ms, after = function(ms, run) around.timers:after(ms, run) end }, function(done) if look_again then look_again(done) end end)
+		pace.ask()
+		around.follow(folder_at, nil, pace.ask)
 	end
 	local own = { id = "folder", shows = "folders.folder.Folder", open = open } --: is(own, way.Way)
 	return own
