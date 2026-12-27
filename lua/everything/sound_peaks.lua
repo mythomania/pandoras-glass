@@ -55,10 +55,10 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   seen_at = Number,
 --: }
 
--- How many files' peaks stay in memory (8 kB each).
+-- How many files' peaks stay in memory (25 kB each).
 local KEPT = 256
--- 2: with a bit for each pair after them (film.film's Peaks.clipped). A file with another head is measured again.
-local HEAD = "everything peaks 2"
+-- 3: after the pairs a bit for each (film.film's Peaks.clipped), and then the pairs as int16 (Peaks.fine). A file with another head is measured again.
+local HEAD = "everything peaks 3"
 -- The share of the limit that is left after files were removed, so that not each new file removes another.
 local LEFT = 0.9
 -- In seconds.
@@ -205,8 +205,9 @@ function M.new(o)
 		local head, of, its, per, rate, pairs_count, from = bytes:match("^([^\n]*)\n([^\n]*)\n([^\n]*)\n(%d+) (%d+) (%d+)\n()")
 		local each, a_second, pairs = tonumber(per), tonumber(rate), tonumber(pairs_count)
 		if head ~= HEAD or of ~= path or its ~= stamp or not each or not a_second or not pairs or not from then return nil end
-		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 2 * pairs + ceil(pairs / 8) then return nil end
-		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs), count = pairs, per = each, rate = a_second, is_complete = true } --: is(found, films.Peaks)
+		local bits = ceil(pairs / 8)
+		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 6 * pairs + bits then return nil end
+		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs, from + 2 * pairs + bits - 1), fine = bytes:sub(from + 2 * pairs + bits), count = pairs, per = each, rate = a_second, is_complete = true } --: is(found, films.Peaks)
 		local before, now = all()[name], o.unix_time()
 		if not before or now - before.seen_at >= A_DAY then note(name, { bytes = #bytes, seen_at = now }) end
 		return found
@@ -222,7 +223,7 @@ function M.new(o)
 		local name = name_of(path)
 		-- Read before the file is there: without a list, the folder's files are what is known, and this one is noted below.
 		all()
-		local to, bytes = folder .. "/" .. name, ("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.per, peaks.rate, peaks.count) .. peaks.pairs .. peaks.clipped
+		local to, bytes = folder .. "/" .. name, ("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.per, peaks.rate, peaks.count) .. peaks.pairs .. peaks.clipped .. peaks.fine
 		local ok, why = files.make_private(folder)
 		local file = nil --: is(file, Optional(on_disk.File))
 		if ok then
