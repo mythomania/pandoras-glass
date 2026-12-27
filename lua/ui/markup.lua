@@ -217,7 +217,13 @@ end
 function M.plane_style(el, pictures)
 	--: is(el, things.Plane); is(pictures, Optional(filling_css.Pictures))
 	local plane, wide = el.plane, ""
-	if plane.fits == "wide" then wide = "; --wide: 100%"
+	local inner = plane.inner
+	if inner and plane.fits then
+		local across, down = ("100cqw * %d / %d"):format(el.w, math.max(1, math.floor(inner.w))), ("100cqh * %d / %d"):format(el.w, math.max(1, math.floor(inner.h)))
+		if plane.fits == "wide" then wide = "; --wide: calc(" .. across .. ")"
+		elseif plane.fits == "original" then wide = ("; --wide: %dpx"):format(el.w)
+		else wide = "; --wide: " .. (plane.fits == "cover" and "max(" or "min(") .. (plane.fits == "whole" and ("%dpx, "):format(el.w) or "") .. across .. ", " .. down .. ")" end
+	elseif plane.fits == "wide" then wide = "; --wide: 100%"
 	elseif plane.fits == "all" then wide = ("; --wide: min(100cqw, 100cqh * %d / %d)"):format(el.w, el.h)
 	elseif plane.fits == "cover" then wide = ("; scrollbar-width: none; --wide: max(100cqw, 100cqh * %d / %d)"):format(el.w, el.h)
 	elseif plane.fits == "original" then wide = ("; --wide: %dpx"):format(el.w)

@@ -664,6 +664,12 @@ local ways = {
 }
 -- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
 table.insert(ways, #ways, require("everything.ways.archive")({ folder = ways[1] }))
+-- Before the Way for data, which would show them as JSON.
+table.insert(ways, 4, require("everything.ways.board").new({ text = text_way, view_of = look.view, above = function(at)
+	local place = (on_disk.path_of(at) or "/"):match("^(.*)/[^/]+$")
+	return place and on_disk.folder_at(reach, place == "" and "/" or place)
+end, opener = require("everything.opening_boards").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, readers = require("everything.opening_boards").readers({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, random = sys.random }), font = letters,
+	read_picture = function(bytes, side, done) sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, done) end, picture_of = function(list, w, h) return picture_of(list, w, h, 1) end }) }))
 -- Before the Way for tables and data, which would show a .gltf as JSON.
 if model_way then table.insert(ways, 4, model_way) end
 

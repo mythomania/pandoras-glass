@@ -111,6 +111,7 @@ function M.type(ids, cards, commands)
 		field("kind", { is = "text", choices = { "picture", "schema" } }, "What is loaded."),
 	})
 	views[#views + 1] = field("markdown", { is = "text", choices = { "formatted", "text" } }, "Markdown files. Not set: formatted, or as text if the file is very large.")
+	views[#views + 1] = field("board", { is = "text", choices = { "board", "text" } }, "Drawings of Excalidraw and JSON Canvas files. Not set: as a board.")
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
 	local formats = {} --: is(formats, List(types.Field))
 	for i, one in ipairs(languages.formats) do formats[i] = field(one.id, { is = "boolean" }, "Use schemas for " .. one.label .. " files.") end

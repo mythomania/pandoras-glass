@@ -6,6 +6,7 @@
 --   changing.reshaped(item, points, from, to) -> edits: a line with these points and ends, or a stroke. points: on the board, not from its place on
 --   changing.line(id, from, to, look, text) -> an Item: a line with an arrow from one item to another
 --   changing.boxed(points) -> the Place around them, and the points from its left upper corner on. changing.points(item) -> those of a line or a stroke, on the board
+--   changing.middle(item) -> where the text in it is, around what: the middle of a shape, or of a line along its points
 local boards = require("boards.board")
 
 local M = {}
@@ -36,6 +37,17 @@ function M.points(item)
 	return out
 end
 --: is_function(M.points, { Item }, { List(Point) })
+
+function M.middle(item)
+	--: is(item, Item)
+	local points, place = item.what.is == "line" and M.points(item) or {}, item.place
+	local half = math.floor(#points / 2)
+	local middle, before = points[half + 1], #points % 2 == 0 and points[half] or nil
+	if not middle then return place.x + place.width / 2, place.y + place.height / 2 end
+	if before then return (before.x + middle.x) / 2, (before.y + middle.y) / 2 end
+	return middle.x, middle.y
+end
+--: is_function(M.middle, { Item }, { Number, Number })
 
 local function turned(x, y, place, radians)
 	--: is(x, Number); is(y, Number); is(place, Place); is(radians, Number)
