@@ -35,7 +35,7 @@ undo = ["ctrl+z"]
 | `tabs` | where a plain open of a folder or a file leads (same tab, new tab, new window), and where the tab strip is |
 | `sound` | master volume, and the volume a video or sound starts with |
 | `magnifier` | its magnification when opened, the largest, and per step |
-| `desktop` | global shortcuts for search and the shelf, running without windows, drops on the desktop |
+| `desktop` | global shortcuts for search and the shelf, running without windows, drops on the desktop, and `controls_beside_windows`: whether the controls beside a window are popups or part of the window (`by_desktop`, `popups`, `part_of_window`; [screens.md](screens.md), "Part of the window") |
 | `key_bindings`, `pointer_bindings` | by action; they replace the default ones of that action, and an empty list removes them |
 
 "Settings…" in the search window (Ctrl+K) opens the file like any other TOML file, with all settings, their defaults and what they mean.
