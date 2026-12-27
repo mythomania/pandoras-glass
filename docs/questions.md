@@ -406,3 +406,9 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Movement:** stripes run along a line, faster and stronger with the level; each tile has a meter. Pulses or one of the two alone may read better.
 - **Lines are chosen with the pointer only;** arrow keys go through tiles and lines in one order, and nothing shows which line the keyboard is on.
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
+
+## Sound connections: Discord's stream (read, not tried)
+From public sources, nothing run against a real client. The official client's parts have no public source: they are others' reverse engineering and users' reports.
+- **The official Discord client** records a shared stream's audio with one recording stream for each thing that plays through the PulseAudio protocol (`application.name` "discord_capture", `media.name` "game capture"), only while a share with audio runs; its voice input is "WEBRTC VoiceEngine" / "recStream". So it already takes every PulseAudio-protocol program, and misses programs that talk to PipeWire directly. Taken: the two names belong to one program by its process, the captures show as one inlet, and a game dragged onto it is connected to one of them. Not known: whether Discord would make its captures anew and drop the connection, and whether its noise suppression touches the stream.
+- **Vesktop (venmic)** makes two devices after sources were picked in its own dialog, "vencord-sink" and a made-up microphone "vencord-screen-share", and records from the latter; it never removes connections that it didn't make. Taken: these show as devices, and a game dragged onto "vencord-screen-share" should be in the stream; "vencord-sink" is muted until Vesktop unmutes it.
+- **A remembered connection into such an inlet** is made again when the inlet appears, to one capture per process.

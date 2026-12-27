@@ -11,7 +11,9 @@
 --     about: what the thing said that it plays or records, kept only when the program had several things of that direction at that time ("Voice" and "Stream" of one
 --       program); nil: any thing of the program
 --
--- It follows the graph only while something is remembered. Every thing that fits is connected, so with two instances of a program both are. A pair of things is
+-- It follows the graph only while something is remembered. Every giver that fits is connected, so with two instances of a program both are. Of the takers that
+-- fit, one for each process gets it: a program can have several streams for the same recording (Discord has one "game capture" for each thing it shares), which it
+-- mixes, so more than one would make it louder. A pair of things is
 -- looked at once for as long as both exist: one that a person disconnects stays so until one of the two is new, which it is after its program started its sound again.
 local results = require("results")
 local sound_graph = require("sounds.sound_graph")
@@ -84,11 +86,18 @@ function M.keeper(opts)
 		for _, one in ipairs(all) do
 			for _, giver in ipairs(now.things) do
 				if not M.fits(one.from, giver) then continue end
+				-- By the taker's process, or all as one where none is known: whether any of its things that fit has this giver or was looked at with it, and the first one.
+				local served, first = {}, {} --: is(served, Map(Number, Boolean)); is(first, Map(Number, Thing))
 				for _, taker in ipairs(now.things) do
 					if not M.fits(one.to, taker) then continue end
-					local pair = giver.key .. ">" .. taker.key
+					local pair, process = giver.key .. ">" .. taker.key, taker.process_number or 0
 					live[pair] = true
-					if not handled[pair] and not connected[pair] then graph.connect(giver.key, taker.key, function() end) end
+					served[process] = served[process] or handled[pair] == true or connected[pair] == true
+					local before = first[process]
+					if not before or taker.key < before.key then first[process] = taker end
+				end
+				for process, taker in pairs(first) do
+					if not served[process] then graph.connect(giver.key, taker.key, function() end) end
 				end
 			end
 		end
