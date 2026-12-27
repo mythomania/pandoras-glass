@@ -171,7 +171,7 @@ function M.new(o)
 				local out = {} --: is(out, List(sources.Entry))
 				for _, one in ipairs(found) do
 					if one.is_folder or not got then
-						out[#out + 1] = { item = item_of({ at = one.at, name = one.name, is_folder = one.is_folder, note = one.line or table.concat(one.places, " / ") }, false), fit = one.rank >= 4 and one.rank or nil }
+						out[#out + 1] = { item = item_of({ at = one.at, name = one.name, is_folder = one.is_folder, note = table.concat(one.places, " / ") .. (one.line and " · " .. one.line or "") }, false), fit = one.rank >= 4 and one.rank or nil }
 					end
 				end
 				add(out)
