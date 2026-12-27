@@ -3,6 +3,8 @@
 --
 --   list_view.new(o, around, feed) -> Shown. o: blank: an empty picture. draw_table(table, options): a small drawing of a table's first rows; nil: not supported here.
 --       search: finding and replacing in files (everything.finding_in_files); nil: not supported here
+--       values: what is read from inside files for their columns (files.read_values), for a Way that lists files; nil: nothing is
+--       most_read(): to sort by what is inside files, more files than this are only read when the person asks for it ("read_all")
 --     feed: what the Way says of its list:
 --       kind: as everything.arranging has it. at_of(key): the address of the thing with this key. sample(keys): a list that stands for many things (way.Manys); nil: things are there anyway
 --       reload(done): reads everything again; done(nil), or done(why). ask(): something may have changed
@@ -16,9 +18,12 @@
 --     came(has, trouble): this is all there is now. trouble: why it couldn't be read, with a `has` of nothing
 --     changed(keys): in the `has` that came last, these are different, new or gone
 --     is_closed()
+--     order: what is shown, in the order it's shown in: count(), key_at(i), index_of(key)
+--     redraw(key): its row is drawn again, where it is; for what a Way shows of a thing that isn't in the supply
 --   What a change costs is in everything.arranged; rows are made for what is seen.
 local arranged = require("everything.arranged")
 local arranging = require("everything.arranging")
+local read_values = require("files.read_values")
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
@@ -57,6 +62,8 @@ local M = {}
 --:   search = Optional(Function({ way.Around, way.Files, Optional(Json), Function({}, {}) }, { way.Searching })),
 --:   blank = paints.Image,
 --:   draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })),
+--:   values = Optional(read_values.Named),
+--:   most_read = Optional(Function({}, { Number })),
 --: }
 --: Feed = {
 --:   kind = arranging.Kind,
@@ -77,11 +84,18 @@ local M = {}
 --:   supply = arranging.Supply,
 --:   thing = Function({ String }, { Optional(Thing) }),
 --: }
+--: Order = {
+--:   count = Function({}, { Number }),
+--:   key_at = Function({ Number }, { Optional(String) }),
+--:   index_of = Function({ String }, { Optional(Number) }),
+--: }
 --: Shown = {
 --:   view = way.View,
 --:   came = Function({ Has, Optional(String) }, {}),
 --:   changed = Function({ List(String) }, {}),
 --:   is_closed = Function({}, { Boolean }),
+--:   order = Order,
+--:   redraw = Function({ String }, {}),
 --: }
 
 -- Logical pixels.
@@ -168,7 +182,10 @@ function M.new(o, around, feed)
 	end, key_at = function(i) return order.key_at(i) end, index_of = function(key) return order.index_of(key) end, name = function(key) return has.supply.name(key) .. (is_cut(key) and ", cut" or "") end, stays = function(key)
 		if not stays_due then return nil, false end
 		stays_due = false
-		return order.stays(key, feed.stays_at_beginning == true)
+		-- Sorted by what is read from the files, rows come before the first as they are read, as in a list that changes by itself.
+		local is_read = false
+		for _, one in ipairs(kind.parts) do if one.id == sort.by and one.of then is_read = true end end
+		return order.stays(key, feed.stays_at_beginning == true or is_read)
 	end } --: is(source, controls.Source)
 	local choice = kept:choice("all")
 	local list = nil --: is(list, Optional(lists.ListBox))
@@ -259,7 +276,10 @@ function M.new(o, around, feed)
 	--: is_function(states_of, { String }, { List(String) })
 	local function text_of(part, key, small)
 		--: is(part, arranging.Part); is(key, String); is(small, Optional(way.Small))
-		return is_there(key) and arranging.text(part, has.supply, key, around.written, small and small.count) or ""
+		if not is_there(key) then return "" end
+		local want = has.supply.want
+		if want then want(key, part.id) end
+		return arranging.text(part, has.supply, key, around.written, small and small.count)
 	end
 	--: is_function(text_of, { arranging.Part, String, Optional(way.Small) }, { String })
 	local function row(key, is_unseen)
@@ -387,13 +407,30 @@ function M.new(o, around, feed)
 		noted:wrote("all")
 	end
 	--: is_function(arrange, { Boolean }, {})
+	-- Sorting by what is inside the files needs all of them read: that is said, and above o.most_read only done when asked (is_asked).
+	local function read_to_sort(is_asked)
+		--: is(is_asked, Boolean)
+		local reading, by = has.supply.reading, sort.by
+		local left = reading and by and reading.left(by) or 0
+		if not reading or not by or left == 0 then return end
+		local label = by
+		for _, one in ipairs(kind.parts) do if one.id == by then label = one.label end end
+		local files_text = left == 1 and "1 file" or json.number(left) .. " files"
+		if is_asked or left <= (o.most_read and o.most_read() or 0) then
+			reading.all(by)
+			if left > 50 then around.say("Sorting by “" .. label .. "”: reading " .. files_text .. ". They are sorted in as they are read") end
+		else
+			around.say("Sorted by “" .. label .. "” as far as it's known. “Read all” reads the other " .. files_text)
+		end
+	end
+	--: is_function(read_to_sort, { Boolean }, {})
 	local is_first = true
 	-- keys: what is different, new or gone; nil: nobody knows, so all of it is compared.
 	local function took(keys)
 		--: is(keys, Optional(List(String)))
 		version = version + 1
 		for name in pairs(drawn) do if not is_there(name) then drawn[name] = nil end end
-		local new = {} --: is(new, List(String))
+		local new, is_listed = {}, keys == nil --: is(new, List(String))
 		if filing ~= nil and is_same(sort, said_now().sort) and midnight == clock().midnight then
 			if keys then new = order.changed(keys) else keys, new = order.came(has.supply) end
 			if held and held_key and is_there(held_key) then hold() end
@@ -403,7 +440,9 @@ function M.new(o, around, feed)
 			keys = keys or has.supply.keys()
 			for _, name in ipairs(keys) do if is_there(name) and not order.knows(name) then new[#new + 1] = name end end
 			arrange(false)
+			is_listed = true
 		end
+		if is_listed then read_to_sort(false) end
 		-- A different item with the same name, or changed content.
 		for _, name in ipairs(keys) do noted:wrote("entry " .. name) end
 		if not is_first then
@@ -483,6 +522,7 @@ function M.new(o, around, feed)
 		f(new)
 		arrange_here({ sort = new, filter = nil, layout = nil })
 		arrange(true)
+		read_to_sort(false)
 	end
 	--: is_function(sort_by, { Function({ Map(String, String) }, {}) }, {})
 	-- What it's sorted by already goes the other way.
@@ -538,7 +578,7 @@ function M.new(o, around, feed)
 		noted:read("page")
 		local is_on, choices = {}, {} --: is(is_on, Set(String)); is(choices, List(choosers.Choice))
 		for _, one in ipairs(parts) do is_on[one.id] = true end
-		for i, one in ipairs(kind.parts) do choices[i] = { id = "show_" .. one.id, label = one.label, is_on = is_on[one.id] == true } end
+		for i, one in ipairs(arranging.offered(kind, has.supply)) do choices[i] = { id = "show_" .. one.id, label = one.label, is_on = is_on[one.id] == true } end
 		local beside = {} --: is(beside, List(choosers.Choice))
 		if around.has_side_preview then beside[1] = { id = "side_preview", label = around.label("side_preview"), is_on = layout ~= nil and layout.preview == "true" } end
 		return { { label = "View", is = "one", choices = { { id = "layout_tiles", label = "Tiles", is_on = not wides }, { id = "layout_list", label = "List", is_on = wides ~= nil } } },
@@ -570,7 +610,7 @@ function M.new(o, around, feed)
 	end, is_kept = function() return false end, groups = function()
 		noted:read("all")
 		local by = {} --: is(by, List(choosers.Choice))
-		for i, id in ipairs(arranging.orders(kind)) do by[i] = { id = "sort_by_" .. id, label = around.label("sort_by_" .. id), is_on = said("by") == id } end
+		for i, id in ipairs(arranging.orders(kind, has.supply)) do by[i] = { id = "sort_by_" .. id, label = around.label("sort_by_" .. id), is_on = said("by") == id } end
 		local out = { { label = "", is = "one", choices = by }, { label = "", is = "one", choices = choices_of({ "sort_ascending", "sort_descending" }) },
 			{ label = "", is = "one", choices = choices_of({ "names_natural", "names_plain" }) } } --: is(out, List(choosers.Group))
 		if kind.has_folders then out[#out + 1] = { label = "", is = "one", choices = choices_of({ "folders_mixed", "folders_first" }) } end
@@ -649,8 +689,14 @@ function M.new(o, around, feed)
 			return out
 		end
 		if files and begin_search then add("find_in_files", find_in_files) end
+		local reading = has.supply.reading
+		if reading then
+			add("read_all", function() read_to_sort(true) end)
+			add("stop_reading", reading.stop)
+		end
 		if arrange_here then
-			for _, id in ipairs(arranging.orders(kind)) do add("sort_by_" .. id, function() order_by(id) end) end
+			add("sort_by_name", function() order_by("name") end)
+			for _, one in ipairs(kind.parts) do local id = one.id; add("sort_by_" .. id, function() order_by(id) end) end
 			for _, id in ipairs({ "sort_ascending", "sort_descending", "names_natural", "names_plain", "folders_mixed", "folders_first", "sort_for_all" }) do
 				local says = SAYS[id]
 				if says and says[1] == "folders" and not kind.has_folders then continue end
@@ -825,7 +871,8 @@ function M.new(o, around, feed)
 		has, trouble = new, why
 		took(nil)
 		begin()
-	end, changed = took, is_closed = function() return is_closed end } --: is(own, Shown)
+	end, changed = took, is_closed = function() return is_closed end, order = { count = order.count, key_at = order.key_at, index_of = function(key) return (order.index_of(key)) end },
+		redraw = function(key) noted:wrote("entry " .. key) end } --: is(own, Shown)
 	return own
 end
 --: is_function(M.new, { Options, way.Around, Feed }, { Shown })

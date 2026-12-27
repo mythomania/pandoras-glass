@@ -77,7 +77,7 @@ function M.new(browser, picture_at, open, wanted)
 		local w, h = max(1, floor(seen.width * by + 0.5)), max(1, floor(seen.height * by + 0.5))
 		local canvas = browser.OffscreenCanvas.new(w, h)
 		local pen = canvas.getContext("2d", { willReadFrequently = is_named_nine })
-		if not pen then return failed("The browser can't draw the picture.") end
+		if not pen then return failed("The browser can't draw the image.") end
 		pen.scale(w / seen.width, h / seen.height)
 		pen.translate(-seen.x, -seen.y)
 		draw(pen)
@@ -154,7 +154,7 @@ function M.new(browser, picture_at, open, wanted)
 
 	stops[1] = open(function(opened, why)
 		if not opened then
-			if not is_over then failed(why or "Can't read the picture.") end
+			if not is_over then failed(why or "Can't read the image.") end
 			return
 		end
 		if is_over then return opened.close() end
@@ -162,7 +162,7 @@ function M.new(browser, picture_at, open, wanted)
 		local width, height, address, tiles, part = opened.width, opened.height, opened.address, opened.tiles, wanted.part
 		local seen = part or { x = 0, y = 0, width = width, height = height } --: is(seen, Part)
 		if tiles then return from_tiles(tiles, seen) end
-		if not address then return failed("Can't read the picture.") end
+		if not address then return failed("Can't read the image.") end
 		if not part and not is_mirrored and not is_named_nine then
 			image = picture_at(address, width, height)
 			own.width, own.height = width, height

@@ -37,7 +37,7 @@ return function(c, memory)
 		--: is(what, String)
 		--: is(p, String)
 		--: is(reason, Optional(Number))
-		return what .. " " .. p .. ": " .. (reason and c.strerror(reason) or "no reason given")
+		return what .. " " .. p .. ": " .. (reason and c.strerror(reason) or "unknown error")
 	end
 
 	local File = {}

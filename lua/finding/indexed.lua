@@ -72,7 +72,7 @@ local AGAIN_MS = 60 * 1000
 function M.new(options)
 	--: is(options, Options(T))
 	local reason = why_not(options.place)
-	if reason and not options.is_wanted then return nil, reason .. ", so its content is only indexed if you allow it" end
+	if reason and not options.is_wanted then return nil, reason .. ": its content isn't indexed without your permission" end
 	local tools, filed, source, apart = options.tools, options.filed, options.source, options.apart
 	-- Whether changes are known: false until the first complete pass since the start, and after a gap in change notifications.
 	-- has_begun: whether is_whole is known. current: what was taken from the queue and isn't in the index yet.
@@ -177,7 +177,7 @@ function M.new(options)
 				end
 				return source.ask_for(steps, thing, function(trouble)
 					if trouble.is ~= "failed" then return fail(trouble) end
-					local loss = { what = "the properties of something", why = trouble.why } --: is(loss, results.Loss)
+					local loss = { what = "an item's properties", why = trouble.why } --: is(loss, results.Loss)
 					listing_losses[#listing_losses + 1] = loss
 					put({ key = one.key, stamp = "", properties = {}, unread = {} })
 					return next_thing()
@@ -462,7 +462,7 @@ function M.new(options)
 						if one.stamp ~= "" then others[#others + 1] = key end
 						return source.ask_for(asking, thing, function(trouble)
 							if trouble.is ~= "failed" then return tell(trouble) end
-							losses[#losses + 1] = { what = "the properties of something", why = trouble.why }
+							losses[#losses + 1] = { what = "an item's properties", why = trouble.why }
 							return next_one()
 						end, function(properties, unread)
 							return finding.look(asking, properties, unread, conditions, tell, function(fits, loss)

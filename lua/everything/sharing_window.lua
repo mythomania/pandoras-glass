@@ -1,7 +1,7 @@
 -- The window in which something is shared with another device: who can connect, a link to it, and the devices that are connected.
 --
 --   sharing_window.open(options, path) -> nil, or why there's no window. options:
---     sharing: everything.sharing's. shown(path): as people read it. is_folder(path). has_home(path): whether the user's home folder is that, or in it. open_settings(): the file with the settings, for all that isn't in this window
+--     sharing: everything.sharing's. shown(path): as displayed. is_folder(path). has_home(path): whether the user's home folder is that, or in it. open_settings(): the file with the settings, for all that isn't in this window
 local bindings = require("ui.bindings")
 local connecting = require("web.connecting")
 local controls = require("ui.control")

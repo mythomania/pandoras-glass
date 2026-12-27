@@ -506,7 +506,7 @@ function M.new(o)
 	local move_all = o.move_all
 	local work = doing.new({ many = many, move_all = move_all and function(from_at, to_at, items, told)
 		local from, to = disk.path_of(from_at), disk.path_of(to_at)
-		if not from or not to then return told({}, "Files can't be moved together here.") end
+		if not from or not to then return told({}, "Moving several items at once isn't supported here.") end
 		move_all(from, to, items, told)
 	end or nil, path_of = disk.path_of, files = here, reach = reach, types = o.types, is_wanted = function(name)
 		local person = o.shipped.people[name]
@@ -878,7 +878,7 @@ function M.new(o)
 					end)
 				elseif bytes then
 					local source = one.from
-					local name = naming.of_bytes(one.name, source, one.type) or "Picture " .. stamp .. naming.ending(one.type)
+					local name = naming.of_bytes(one.name, source, one.type) or "Image " .. stamp .. naming.ending(one.type)
 					-- Without network access there's nothing to offer.
 					local said = source and o.download and one.is_converted and "Pasted the browser's converted copy. “Download original” gets the original file." or nil
 					add(name, bytes, folder_at, from, nil, said, source and origins.properties(source, one.is_converted == true) or nil, spot)
@@ -922,9 +922,18 @@ function M.new(o)
 		return path:sub(1, #o.home + 1) == o.home .. "/" and "~" .. path:sub(#o.home + 1) or path
 	end
 	--: is_function(short, { String }, { String })
-	local function complete(typed, told)
+	-- base: the folder that ./ and ../ go from; nil: the home folder.
+	local function complete(typed, told, base)
 		--: is(typed, String)
 		--: is(told, Function({ List(finders.Known) }, {}))
+		--: is(base, Optional(String))
+		-- As it's pasted from elsewhere: in quotation marks, or as a file:// address.
+		local quote = typed:match("^[\"']")
+		if quote then typed = typed:sub(2):gsub(quote .. "$", "") end
+		if typed:sub(1, 7) == "file://" then typed = percent.decoded(typed:sub(8)) end
+		local from = base or o.home
+		while typed:sub(1, 3) == "../" do typed, from = typed:sub(4), from:match("^(.+)/[^/]+$") or "/" end
+		if typed:sub(1, 2) == "./" or from ~= (base or o.home) then typed = (from == "/" and "" or from) .. "/" .. typed:gsub("^%./", "") end
 		local path = typed == "~" and o.home .. "/" or typed:sub(1, 2) == "~/" and o.home .. typed:sub(2) or typed
 		local place, begins = path:match("^(.*/)([^/]*)$")
 		if not place or not begins then return told({}) end
@@ -949,7 +958,7 @@ function M.new(o)
 			-- What is hidden is only offered once its name is begun.
 		end, begins ~= "")
 	end
-	--: is_function(complete, { String, Function({ List(finders.Known) }, {}) }, {})
+	--: is_function(complete, { String, Function({ List(finders.Known) }, {}), Optional(String) }, {})
 
 	-- If all windows are on workspaces that aren't visible, the user is told, because otherwise the program would seem not to have started.
 	-- The compositor can say it again for each window, as after it was restarted: the new message replaces the last one.
@@ -1162,7 +1171,7 @@ function M.new(o)
 		--: is(done, Function({}, {})); is(hear, Optional(Function({ Optional(String), String }, {})))
 		local take = o.capture_screen
 		if not take or is_capturing or is_ending then
-			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "The program is ending." or "A screenshot is being taken already.") end
+			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "Everything is quitting." or "A screenshot is being taken already.") end
 			return done()
 		end
 		is_capturing = true
@@ -1234,13 +1243,13 @@ function M.new(o)
 			local texts = {} --: is(texts, Map(String, String))
 			for name, value in pairs(given) do
 				local is_need = name == "thing" or name == "new" or name == "name" or name == "question" or not shows and (name == "returns" or name == "closing")
-				if not is_need then return refuse("“" .. (shows and "show" or "ask") .. "” has no need “" .. name .. "”.") end
-				if type(value) ~= "string" then return refuse("“" .. name .. "” must be a text.") end
+				if not is_need then return refuse("“" .. (shows and "show" or "ask") .. "” has no argument “" .. name .. "”.") end
+				if type(value) ~= "string" then return refuse("“" .. name .. "” must be a string.") end
 				texts[name] = value
 			end
 			local returns, closing, new, name = texts.returns or "path", texts.closing or "ends", texts.new or "text", texts.name
 			if not asking.RETURNS[returns] then return refuse("“returns” is “path” or “content”.") end
-			if not asking.CLOSING[closing] then return refuse("“closing” is “ends”, “waits”, “accepts” or “gives up”.") end
+			if not asking.CLOSING[closing] then return refuse("“closing” must be “ends”, “waits”, “accepts” or “gives up”.") end
 			if name and (name == "" or name:find("/", 1, true)) then return refuse("“name” can't be empty or contain “/”.") end
 			local how = { shows = shows, question = texts.question, returns = returns, closing = closing, is_new = false, writes_to = nil } --: is(how, asking.How)
 			local function begin(path, called)
@@ -1262,7 +1271,7 @@ function M.new(o)
 			local function draft(called, content)
 				--: is(called, String); is(content, String)
 				local folder, trouble = o.drafts()
-				if not folder then return refuse(trouble or "There is no folder for it.") end
+				if not folder then return refuse(trouble or "Can't create the drafts folder.") end
 				-- The program doesn't end meanwhile, if this came as its last window closed.
 				acting = acting + 1
 				work.add(called, content, disk.folder_at(reach, folder), function(change, no, at)
@@ -1284,7 +1293,7 @@ function M.new(o)
 			if new == "text" then return draft(name or "Untitled.txt", "") end
 			if new == "picture" then
 				local blank = o.blank_picture
-				if not blank then return refuse("A new picture can't be made here.") end
+				if not blank then return refuse("Can't create a new image here.") end
 				return draft(name or "Untitled.png", blank())
 			end
 			if new ~= "screenshot" then return refuse("“new” is “text”, “picture” or “screenshot”.") end
@@ -1362,8 +1371,10 @@ function M.new(o)
 		finish(starts.EXIT.wrong, "There is no action “" .. id .. "” that works without a window.")
 		done()
 	end
-	local function open_finder(from, wants, words, picked, list)
-		--: is(from, Optional(Own)); is(wants, String); is(words, String); is(list, Optional(finders.Listed))
+	local function open_finder(from, wants, words, picked, list, selects)
+		--: is(from, Optional(Own)); is(wants, String); is(words, String); is(list, Optional(finders.Listed)); is(selects, Optional(Boolean))
+		local here = from and disk.path_of(from.thing.at)
+		local base = here and (o.kind(here) == "dir" and here or here:match("^(.+)/[^/]+$")) or nil --: is(base, Optional(String))
 		--: is(picked, Function({ Optional(String) }, {}))
 		local before = finder
 		finder = nil
@@ -1551,7 +1562,7 @@ function M.new(o)
 		end)
 		if not wants_folder then for _, one in ipairs(o.sources or {}) do searched[#searched + 1] = one end end
 		local message = not list and not wants_folder and introduction or nil
-		local new, why = finders.open({ message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, sources = searched, chosen = chosen, wake = o.wake, complete = complete, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
+		local new, why = finders.open({ message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then
@@ -1566,9 +1577,9 @@ function M.new(o)
 		elseif message then introduced() end
 		return new
 	end
-	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed) }, { Optional(finders.Finder) })
+	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed), Optional(Boolean) }, { Optional(finders.Finder) })
 	show_waiting = function()
-		open_finder(nil, "all", "", function() end, { title = "Waiting for you", help = "A name, a program or a question", nothing = function(words) return words == "" and "No program is waiting for you" or "Nothing waiting with “" .. words .. "”" end,
+		open_finder(nil, "all", "", function() end, { title = "Waiting for you", help = "Name, app or question", nothing = function(words) return words == "" and "No app is waiting for you" or "No results for “" .. words .. "”" end,
 			ask = function(words, add)
 				add(waiting_rows(words))
 				return nil
@@ -1608,6 +1619,14 @@ function M.new(o)
 	end
 	--: is_function(switch, { Own, Boolean }, { Optional(Function({}, {})) })
 
+	-- For a folder of the disk: its path in the search, selected, where a path is completed as it's typed and Enter goes there.
+	local function go_to_location(from)
+		--: is(from, Own)
+		local path = disk.path_of(from.thing.at)
+		if not path or o.kind(path) ~= "dir" then return nil end
+		return function() open_finder(from, "all", (short(path):gsub("/*$", "/")), function() end, nil, true) end
+	end
+	--: is_function(go_to_location, { Own }, { Optional(Function({}, {})) })
 	local function go_to_symbol(from)
 		--: is(from, Own)
 		local field = from.text()
@@ -1629,6 +1648,23 @@ function M.new(o)
 		for _, one in ipairs(o.shelf.actions_of(all_of_them, tell, whole)) do out[#out + 1] = one end
 		return out
 	end, unpack = work.unpack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
+
+	local change_files = { copy = function(one, folder, told)
+		local function done(change, why) told(change, why) end
+		--: is(done, doing.Done)
+		work.copy({ one }, disk.folder_at(reach, folder), done)
+	end, remove = function(path, told)
+		local function done(change, why) told(change, why) end
+		--: is(done, doing.Done)
+		local at = disk.at_of(reach, path)
+		reach.find(at, function(found)
+			if found.is ~= "done" then return told(nil, results.why(found)) end
+			local there = thing.read(o.types, found.value.type, found.value.value)
+			if not there then return told(nil, "This type of item isn't supported.") end
+			there.at, there.seen = thing.place(at), found.value.at
+			work.remove({ there }, done)
+		end)
+	end } --: is(change_files, way.ChangeFiles)
 	local share = o.share
 	local deletes = nil --: is(deletes, Optional(deleting.Deleting))
 	local function confirm(asked)
@@ -1746,7 +1782,7 @@ function M.new(o)
 		open_at(disk.at_of(reach, folder), name_of(folder), nil, function(own, trouble)
 			if own then own.find_in_files(text) elseif trouble ~= "" then from.say(trouble) end
 		end)
-	end, indexing_of = indexing_of, files_at = function(at, say)
+	end, indexing_of = indexing_of, change_files = change_files, files_at = function(at, say)
 			local path = disk.path_of(at)
 			return path and { indexing = indexing_of(path, say), path = path, texts = texts, open = function(which, place)
 				open_at(disk.at_of(reach, which), name_of(which), nil, function(own, trouble)
@@ -1810,7 +1846,7 @@ function M.new(o)
 				if trouble ~= "" and front then front.say(trouble) end
 				if new and by and opened_count > count then put_next_to(by, new) end
 			end, as)
-		end, find = find, switch = switch, go_to_symbol = go_to_symbol,
+		end, find = find, switch = switch, go_to_symbol = go_to_symbol, go_to_location = go_to_location,
 		pick_folder = function(from, got) open_finder(from, "folder", "", function(at) got(at) end, nil) end,
 		choose = function(from, list) open_finder(from, "all", "", function() end, list) end,
 		-- The number of windows that show folders.

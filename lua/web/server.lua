@@ -667,7 +667,7 @@ local function take(self, request)
 		return true
 	end)
 	if not done then
-		self.log("a request failed: " .. (mistake or "no reason given"))
+		self.log("a request failed: " .. (mistake or "unknown error"))
 		close(self)
 	end
 end

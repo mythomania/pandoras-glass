@@ -271,7 +271,7 @@ return function(opts)
 			--: is(reason, Optional(Number))
 			--: is(what, String)
 			for _, fd in ipairs(opened) do c.close(fd) end
-			return nil, what .. ": " .. (reason and c.strerror(reason) or "no reason given"), refusal(reason)
+			return nil, what .. ": " .. (reason and c.strerror(reason) or "unknown error"), refusal(reason)
 		end
 		--: is_function(give_up, { Optional(Number), String }, { Optional(Run), String, Refusal })
 		-- It takes 3 and 4 if they are free. If one of the pipes were these, it would be gone before the program has it.

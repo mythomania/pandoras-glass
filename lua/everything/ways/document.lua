@@ -86,7 +86,7 @@ function M.new(o)
 	--: is(o, Options)
 	local function open(around, told)
 		--: is(around, way.Around); is(told, Function({ Optional(way.View) }, {}))
-		local format = formatted.of(around.thing.name)
+		local format = around.format or formatted.of(around.thing.name)
 		if not format then return told(nil) end
 		local function wrap(view, bytes)
 			--: is(view, Optional(way.View)); is(bytes, Optional(Packed))
@@ -153,7 +153,7 @@ function M.new(o)
 					add("web_everything", "Always from anywhere", "everything")
 				end
 				choices[#choices + 1] = { kind = "button", key = "web_not", look = sheet.choice, text = "Cancel", press = function() ask_about(nil) end }
-				out[#out + 1] = { kind = "text", key = "web", look = sheet.path, text = "Load pictures from the web? Their servers see your IP address and when you open this file." }
+				out[#out + 1] = { kind = "text", key = "web", look = sheet.path, text = "Load images from the web? Their servers see your IP address and when you open this file." }
 				out[#out + 1] = { kind = "group", key = "web ways", look = sheet.both, children = choices }
 				return out
 			end

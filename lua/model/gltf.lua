@@ -4,22 +4,22 @@
 --
 --   gltf.read(source, most_made) -> Scene, or nil and why not, as a sentence for the user.
 --     source: { size, read(at, count) }: the file. read gives exactly `count` bytes from byte `at` (from 0), or nil.
---       Only the description is read, and the bytes of what has to be made (below); never the geometry as a whole.
+--       Only the JSON is read, and the bytes of what has to be made (below); never the geometry as a whole.
 --     most_made: how many bytes the buffers that are "made" may have together, instead of MOST_MADE
 --   gltf.make_source(bytes) -> a source for a file that is in memory
 --
--- No other file is read and nothing is fetched. A buffer or picture in another file is in the Scene with its checked
+-- No other file is read and nothing is fetched. A buffer or image in another file is in the Scene with its checked
 -- name (scene.Buffer), and whoever has the folder reads it. A file can be shorter than the Scene says:
 -- scene.check_primitive compares with the bytes that are really there.
 --
--- A View points into the file's own bytes wherever they can be used as they are. Bytes are made for `data:` addresses,
+-- A View points into the file's own bytes wherever they can be used as they are. Bytes are made for `data:` URIs,
 -- for sparse accessors, for accessors without a buffer view (zeros), and for accessors that don't start at a multiple
 -- of the size of their numbers.
 --
 -- A part that is damaged (an accessor out of range, a primitive of a wrong type, a material) is left out, named in
 -- `lacks`, and the rest is kept. The file as a whole is refused if it isn't glTF 2, or needs an extension that isn't read here.
 --   read: KHR_mesh_quantization, KHR_texture_transform, KHR_materials_unlit; of KHR_materials_pbrSpecularGlossiness the
---     diffuse color and texture; EXT_texture_webp and EXT_texture_avif as pictures like any other
+--     diffuse color and texture; EXT_texture_webp and EXT_texture_avif as images like any other
 --   KHR_draco_mesh_compression, EXT_meshopt_compression: only what the file also has uncompressed
 --   KHR_texture_basisu: those textures are missing
 -- Morph targets, skins and animations are in the Scene as data. The number types of KHR_mesh_quantization are taken
@@ -151,7 +151,7 @@ local function number_at(text, at, size)
 end
 --: is_function(number_at, { String, Number, Number }, { Number })
 
--- The names of folders and a file that a relative address leads through, or nil if it leads anywhere else than below
+-- The names of folders and a file that a relative URI leads through, or nil if it leads anywhere else than below
 -- the folder it starts from: another scheme, a root, a drive, "..". Also nil for what no file is named on some system.
 -- "?" and "#" are taken as letters of a name, since files are written with such names and it's no way out.
 local function check_name(address)
@@ -169,7 +169,7 @@ local function check_name(address)
 end
 --: is_function(check_name, { String }, { Optional(List(String)) })
 
--- The bytes of a `data:` address (RFC 2397), or nil if it isn't one.
+-- The bytes of a `data:` URI (RFC 2397), or nil if it isn't one.
 local function decode_data(address)
 	--: is(address, String)
 	if address:sub(1, 5):lower() ~= "data:" then return nil end
@@ -185,7 +185,7 @@ local function is_data(address)
 	return address:sub(1, 5):lower() == "data:"
 end
 
--- The description of a file, and where the binary chunk of a `.glb` lies.
+-- The JSON of a file, and where the binary chunk of a `.glb` lies.
 local function open(source)
 	--: is(source, Source)
 	local size = source.size
@@ -320,22 +320,22 @@ local TEXTS = {
 	meshopt = { "1 primitive skipped: meshopt compression isn't supported.",
 		" primitives skipped: meshopt compression isn't supported." },
 	ktx2 = { "1 texture not loaded: KTX2 isn't supported.", " textures not loaded: KTX2 isn't supported." },
-	separate = { "1 part skipped: sparse or unaligned accessors in external buffers aren't supported.",
-		" parts skipped: sparse or unaligned accessors in external buffers aren't supported." },
+	separate = { "1 part skipped: sparse or unaligned accessors in a separate buffer file aren't supported.",
+		" parts skipped: sparse or unaligned accessors in a separate buffer file aren't supported." },
 	large = { "1 part skipped: too large.", " parts skipped: too large." },
 }
 --: is(TEXTS, Map(String, List(String)))
 
--- Extensions that change nothing for a file that only uses them, each with what is said about it.
+-- Extensions that change nothing for a file that only uses them, each with its notice.
 local READ = { KHR_mesh_quantization = true, KHR_texture_transform = true, KHR_materials_unlit = true }
 --: is(READ, Map(String, Boolean))
--- Those where what is missing is said for each part or texture that it concerns.
+-- Those where each missing part or texture gets a notice.
 local SAID_BY_PART = { KHR_draco_mesh_compression = true, EXT_meshopt_compression = true, KHR_texture_basisu = true, EXT_texture_webp = true,
 	EXT_texture_avif = true }
 --: is(SAID_BY_PART, Map(String, Boolean))
 local SAID = {
 	KHR_materials_pbrSpecularGlossiness = "Specular-glossiness materials are approximated.",
-	EXT_mesh_gpu_instancing = "Instanced meshes aren't shown.",
+	EXT_mesh_gpu_instancing = "Instanced meshes are shown once.",
 }
 --: is(SAID, Map(String, String))
 local SAID_MINOR = { KHR_lights_punctual = "The file's lights are ignored." }
@@ -603,7 +603,7 @@ local function build(root, source, bin, most_made)
 	end
 	--: is_function(find_view, { Optional(Json), Rule }, { Optional(scenes.View), String, String })
 
-	-- Pictures. Each is read once and its lack said once, however many textures use it.
+	-- Images. Each is read once and reported missing once, however many textures use it.
 	local file_images = items_of(root.images) or NONE
 	local images, image_at, is_image_read = {}, {}, {}
 	--: is(images, List(scenes.Image))
@@ -646,13 +646,13 @@ local function build(root, source, bin, most_made)
 		end
 		return image_at[position], false
 	end
-	-- The place of the picture in the Scene, or nil; and whether the index itself is wrong.
+	-- The place of the image in the Scene, or nil; and whether the index itself is wrong.
 	--: is_function(find_image, { Optional(Json) }, { Optional(Number), Boolean })
 
 	local file_textures, file_samplers = items_of(root.textures) or NONE, items_of(root.samplers) or NONE
 	local is_ktx2_said = {}
 	--: is(is_ktx2_said, Map(Number, Boolean))
-	-- A material's reference to a texture. nil and false if there is none or its picture can't be had, which `lacks`
+	-- A material's reference to a texture. nil and false if there is none or its image can't be read, which `lacks`
 	-- says then; nil and true if the reference is wrong.
 	local function read_texture(value)
 		--: is(value, Optional(Json))
@@ -1218,7 +1218,7 @@ local function refuse(name, root, has_bin)
 end
 --: is_function(refuse, { String, Map(String, Json), Boolean }, { Optional(String) })
 
--- The fields of a file's description and where its binary chunk lies, or nil, nil and why not. The text of the description
+-- The fields of a file's JSON and where its binary chunk lies, or nil, nil and why not. The text of the JSON
 -- is held only in here, so that it can go while the Scene is built.
 local function describe(source)
 	--: is(source, Source)

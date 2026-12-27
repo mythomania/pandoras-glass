@@ -37,6 +37,7 @@
 --     choosers(): settings that have a control of their own beside it, such as how it's sorted (ui.chooser). Each is an action, too, with its id
 --     places(): the places inside it that the command palette can jump to
 --     looked(): the thing may have been changed by others, so check again
+--     hold(id, is_down) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
 --     says(): a message about how the view differs from the thing, such as that the file no longer exists, or nil
 --     notes(): a line shown beside the name like says(), but which alone keeps it visible only if the second result is true
 --     reload(told): reads everything again and keeps unsaved changes. told(nil) when done, or told(why). nil: there is nothing to read
@@ -119,11 +120,13 @@ M.STOPPED = "It was stopped."
 --   label(id), key(id): an action's label, and its shortcut as shown to the user, or nil. at(): the current address of the thing
 --   is_draft: the thing has no place yet: it's kept with the program's state until somebody saves it somewhere (docs/capture.md)
 --   is_derived: the content was made from the thing by a Way that passes it to this one. So it can't be edited, and the thing's address and name say nothing about it
+--   format: of derived content, the id of its format (everything.document_formats) where its name doesn't say it
 --   follow(folder_at, name, hear): like everything.following, until the window closes
 --   add(name, content, said): creates a file next to this one. content: as in everything.doing. said: a message for the user about it, or nil. put_in_trash(content, told): as if the file had been deleted with this content; told(nil), or told(why)
 --   small: a preview, nil until it's ready; whoever asks while drawing is notified. small_again: discards these previews
 --   seen(id, thing): the look for the Way with this id
 --   confirm(asked): asks the user before something that loses data (everything.confirm); nil: this can't be asked here
+--   change_files: copy(thing, folder, told) and remove(path, told), as everything.doing's: folder and path on the disk; remove moves it to the trash. nil: not possible here
 --   did(change): registers a change for undo. edited(so): turns editing on or off, as if the user had done it
 --   copy(offered): to the clipboard. copied(hear): the clipboard's content or nil, once the window has the keyboard focus
 --   click(p): the content was clicked where nothing else takes it; runs what is bound to "content:click" or "content:double"
@@ -149,6 +152,7 @@ M.STOPPED = "It was stopped."
 --: Content = OneOf(String, Function({ String, String, Function({ Optional(String) }, {}) }, {}))
 -- is_missing(thing): whether it's a link to something that isn't there; nil: that isn't known here
 -- empty_text: what a folder shows when nothing is in it; nil: the usual
+--: ChangeFiles = { copy = Function({ thing.Thing, String, Function({ Optional(Change), String }, {}) }, {}), remove = Function({ String, Function({ Optional(Change), String }, {}) }, {}) }
 --: Around = {
 --:   knows = Optional(Function({ String }, {})),
 --:   add_to = Optional(Function({ String, Content, String, Boolean, Function({ Boolean }, {}) }, {})),
@@ -160,6 +164,7 @@ M.STOPPED = "It was stopped."
 --:   pick_color = Optional(Function({ Function({ Number }, {}) }, {})),
 --:   ask_text = Optional(Function({ String, String, Optional(controls.Box), Function({ String }, {}) }, {})),
 --:   confirm = Optional(Function({ confirms.Asked }, {})),
+--:   change_files = Optional(ChangeFiles),
 --:   version = Optional(Function({}, { Optional(String) })),
 --:   is_still = Optional(Function({ String, Function({ Boolean }, {}) }, {})),
 --:   begin_edit = Optional(Function({}, {})),
@@ -167,6 +172,7 @@ M.STOPPED = "It was stopped."
 --:   drag_of = Function({ String, Optional(List(String)) }, { Optional(String) }),
 --:   refuse = Function({ String }, {}),
 --:   is_derived = Optional(Boolean),
+--:   format = Optional(String),
 --:   timers = timers.Timers,
 --:   files = Optional(Files),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
@@ -263,6 +269,7 @@ M.STOPPED = "It was stopped."
 --:   unsaved = Optional(Function({}, { Boolean })),
 --:   out = Function({}, { Optional(Json) }),
 --:   says = Optional(Function({}, { Optional(String) })),
+--:   hold = Optional(Function({ String, Boolean }, { Boolean })),
 --:   notes = Optional(Function({}, { Optional(String), Boolean })),
 --:   given = Optional(Function({}, { Optional(Given) })),
 --:   large = Optional(Function({ String }, { Optional(shown.Large) })),

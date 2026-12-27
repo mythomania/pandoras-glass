@@ -30,7 +30,7 @@ function M.file(copy, tools)
 	local file = { size_bytes = format.size, changed_at_unix_seconds = copy.copied, version = version, is_program = false, unpacks_before_bytes = nil, loses_if_changed = {},
 		is_same_as = function(other) return other.version ~= nil and other.version == version end, read = function() error("it's set below") end, read_part = function(range, told)
 			local bytes, why = format.read(range.from_byte, range.count_bytes)
-			if not bytes then return results.later(tools, told, results.failed(why or "the copy can't be read")) end
+			if not bytes then return results.later(tools, told, results.failed(why or "the clipboard item can't be read")) end
 			return results.later(tools, told, results.done(bytes))
 		end } --: is(file, files.File)
 	file.read = function(told) return files.read_whole(file, told) end

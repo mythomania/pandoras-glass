@@ -36,7 +36,7 @@ end
 --: is_function(M.loaded, { String }, { Optional(String) })
 function M.offer(address)
 	--: is(address, String)
-	return { says = "Picture from " .. (address:match("^[^/]*//([^/?#]*)") or address), to = OFFER .. address }
+	return { says = "Image from " .. (address:match("^[^/]*//([^/?#]*)") or address), to = OFFER .. address }
 end
 --: is_function(M.offer, { String }, { Offer })
 function M.offered(to)
@@ -50,7 +50,7 @@ function M.failure(address, why)
 	--: is(address, String); is(why, String)
 	local host = address:match("^[^/]*//([^/?#]*)") or address
 	local first = texts.first(why, 1)
-	return { says = "Can't load the picture from " .. host .. ". " .. texts.capital(first) .. (texts.after(why, first) or "") .. (texts.last(why, 1) == "." and "" or ".") .. " Try again", to = AGAIN .. address }
+	return { says = "Can't load the image from " .. host .. ". " .. texts.capital(first) .. (texts.after(why, first) or "") .. (texts.last(why, 1) == "." and "" or ".") .. " Try again", to = AGAIN .. address }
 end
 --: is_function(M.failure, { String, String }, { Offer })
 function M.again(to)

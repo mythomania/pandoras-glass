@@ -1,5 +1,5 @@
 -- Formats the names and values of any interface for display. The end of a name determines the unit of a number: size_bytes, changed_at_unix_seconds, read_bytes_per_second,
--- processor_share (1 is all of one, written as 100%).
+-- processor_share (1 is all of one, written as 100%). How long something plays is a clock: length_seconds is "1:02:03".
 --
 --   words.label(name): "changed_at_unix_seconds" -> "Changed at"
 --   words.type(name): the display name of a type
@@ -16,7 +16,7 @@ local M = {}
 --: Words = { of = Function({ String, Optional(Json) }, { Optional(String) }) }
 
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
-local UNITS = { "bytes", "KB", "MB", "GB", "TB", "PB" }
+local UNITS = { "bytes", "kB", "MB", "GB", "TB", "PB" }
 -- Longer ones first.
 local ENDS = { "_bytes_per_second", "_unix_seconds", "_seconds", "_bytes", "_share", "_ms" }
 local LINE = 160
@@ -85,6 +85,12 @@ function M.new(o)
 			if name:sub(-17) == "_bytes_per_second" then return M.bytes(value) .. "/s" end
 			-- Of one: 2 is two of them in full.
 			if name:sub(-6) == "_share" then return json.number(math.floor(value * 1000 + 0.5) / 10) .. "%" end
+			if name == "length_seconds" then
+				local whole = math.floor(value + 0.5)
+				local hours, minutes, seconds = math.floor(whole / 3600), math.floor(whole / 60) % 60, whole % 60
+				return hours > 0 and ("%d:%02d:%02d"):format(hours, minutes, seconds) or ("%d:%02d"):format(minutes, seconds)
+			end
+			if name == "frames_per_second" then return json.number(math.floor(value * 100 + 0.5) / 100) .. " fps" end
 			if name:sub(-8) == "_seconds" then return seconds_text(value) end
 			if name:sub(-3) == "_ms" then return seconds_text(value / 1000) end
 			return json.number(value)

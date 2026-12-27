@@ -13,6 +13,6 @@ return function(c)
 		if not number then return false, "there is no such signal" end
 		local was_sent, reason = c.kill(pid, number)
 		if was_sent then return true, nil end
-		return false, reason and c.strerror(reason) or "no reason given"
+		return false, reason and c.strerror(reason) or "unknown error"
 	end
 end

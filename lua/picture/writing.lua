@@ -1,4 +1,4 @@
--- Writes pictures in the formats of the library that tools/pictures.sh builds (WebP, AVIF, GIF), in a locked process of its own (locked.process), as the encoders are large
+-- Writes images in the formats of the library that tools/pictures.sh builds (WebP, AVIF, GIF), in a locked process of its own (locked.process), as the encoders are large
 -- programs in C and take long: picture.write_work is what runs there. docs/converting.md, section 7.
 --
 --   writing.new({ files, memory, root, start, library }) -> a Writing. start: of locked.process. library() -> the library as linux.lua takes it ("write=PATH"), or nil and what to tell
@@ -7,7 +7,7 @@
 --     has(format) -> whether such a file can be made now: "webp", "avif", "gif". missing() -> what to tell the person if none can, or nil
 --     begin(what) -> a Job, or nil and why. What: format; width, height; quality: 0 (smallest) to 100 (closest), 101: exact; effort: 0 (fast) to 10 (smallest file);
 --       loops: how often an animation plays, 0: forever; icc, exif (as in a TIFF file), xmp: what goes with it, or nil
---   Job: add(pixels, duration_ms): one picture, or the next one of an animation: red, green, blue, alpha, a byte each, not multiplied by the alpha; nil and why if it can't be taken
+--   Job: add(pixels, duration_ms): one image, or the next frame of an animation: red, green, blue, alpha, a byte each, not multiplied by the alpha; nil and why if it can't be taken
 --     finish(told) -> a Running: told(bytes), or told(nil, why). drop(): it isn't wanted any more
 local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
@@ -46,7 +46,7 @@ function M.new(o)
 		if not library then return nil, missing end
 		if not FORMATS[what.format] then return nil, "this format can't be written" end
 		local w, h = what.width, what.height
-		if w < 1 or h < 1 or w > MOST_SIDE or h > MOST_SIDE or w % 1 > 0 or h % 1 > 0 then return nil, "a picture of this size can't be written" end
+		if w < 1 or h < 1 or w > MOST_SIDE or h > MOST_SIDE or w % 1 > 0 or h % 1 > 0 then return nil, "an image of this size can't be written" end
 		local icc, exif, xmp = what.icc or "", what.exif or "", what.xmp or ""
 		-- What the process reads: these three, and then each picture after how long it's seen (ms, 4 bytes, the lowest first).
 		local file, why = o.files.in_memory("picture to write", icc .. exif .. xmp)
@@ -62,7 +62,7 @@ function M.new(o)
 		local function add(pixels, duration_ms)
 			--: is(pixels, memories.Bytes); is(duration_ms, Number)
 			if is_over or process then return nil, "it's over" end
-			if pixels:size() ~= w * h * 4 or count >= MOST_PICTURES then return nil, "a picture of another size, or too many" end
+			if pixels:size() ~= w * h * 4 or count >= MOST_PICTURES then return nil, "an image of another size, or too many" end
 			local ok, trouble = file:write(o.memory.view(four(math.max(0, math.min(2 ^ 31 - 1, math.floor(duration_ms + 0.5))))))
 			local at = 0
 			while ok and at < pixels:size() do
@@ -83,7 +83,7 @@ function M.new(o)
 			local function fail(trouble)
 				--: is(trouble, Optional(String))
 				drop()
-				told(nil, trouble or "the picture can't be written")
+				told(nil, trouble or "the image can't be written")
 			end
 			--: is_function(fail, { Optional(String) }, {})
 			local running = { stop = function()
@@ -105,9 +105,9 @@ function M.new(o)
 			new:ask({ w, h, what.quality, what.effort, what.loops, count, #icc, #exif }, what.format .. " " .. #xmp, MOST_MS, function(answer, later)
 				if is_over then return end
 				local size = answer and answer.numbers[1] or 0
-				if not answer or size < 1 or size > 2 ^ 31 then return fail(later or "the picture can't be written") end
+				if not answer or size < 1 or size > 2 ^ 31 then return fail(later or "the image can't be written") end
 				local into = o.memory.Bytes(size)
-				if not new:read(0, into) then return fail("the picture can't be written") end
+				if not new:read(0, into) then return fail("the image can't be written") end
 				local bytes = into:text(0, size)
 				drop()
 				told(bytes)

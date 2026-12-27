@@ -391,7 +391,7 @@ function M.new(o)
 		--: is(from_at, String); is(to_at, String); is(each, Function({ Number }, { Optional(way.ToMove) })); is(moved, Function({ Number, way.MovedItem }, {}))
 		--: is(is_stopped, Function({}, { Boolean })); is(told, Told)
 		local ask, at = o.move_all, 0
-		if not ask then return told("Files can't be moved together here.") end
+		if not ask then return told("Moving several items at once isn't supported here.") end
 		local function go_on()
 			local items = {} --: is(items, List(way.ToMove))
 			if not is_stopped() then

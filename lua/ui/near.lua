@@ -91,7 +91,7 @@ end
 function Near:event(e)
 	--: is(e, windows.Event)
 	local popup, input, tell = self.popup, self.input, self.o.pointer
-	if self.gone or e.type == "key" or e.type == "ime" or e.type == "close" or e.type == "focus" or e.type == "decoration" then return false end
+	if self.gone or e.type == "key" or e.type == "key_up" or e.type == "modifier" or e.type == "ime" or e.type == "close" or e.type == "focus" or e.type == "decoration" then return false end
 	-- Drags and touches are handled elsewhere, wherever they are.
 	if e.type == "drag" or e.type == "touch_down" or e.type == "touch_move" or e.type == "touch_up" or e.type == "touch_cancel" then return false end
 	if e.popup ~= popup then return false end

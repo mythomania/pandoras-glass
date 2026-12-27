@@ -71,7 +71,7 @@ function M.new(o)
 			if is_stopped then return told({ is = "stopped" }) end
 			ends_ms = tools.now_ms() + SLICE_MS
 			if not go_on() then return tools.wake(go, tools.now_ms()) end
-			told(result or { is = "failed", why = "nothing came out" })
+			told(result or { is = "failed", why = "no result" })
 		end
 		--: is_function(go, {}, {})
 		tools.wake(go, tools.now_ms())
@@ -270,7 +270,7 @@ function M.new(o)
 	--: is_function(text_of, { String, languages.Format, String, Doc }, { helpers.OpenText })
 	return { open = function(new, told)
 		local format = languages.of(new.name:match("[^/]*$") or new.name)
-		if is_closed or not format then return results.later(tools, told, { is = "failed", why = is_closed and "it's closed" or "nothing here reads files with this name" }) end
+		if is_closed or not format then return results.later(tools, told, { is = "failed", why = is_closed and "it's closed" or "unsupported file name" }) end
 		return sliced(function(pause) return results.done(text_of(new.name, format, new.content, format.language.read(pieces.of(new.content), nil, pause))) end, told)
 	end, close = function(told)
 		is_closed = true

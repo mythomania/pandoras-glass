@@ -46,7 +46,7 @@ local function new(tools, document, o)
 			fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = ink, removed = ink, marked = raised }
 	end
 	--: is_function(look, {}, { from_document.Look })
-	local function image(_, told) return results.later(tools, told, results.failed("Previews have no pictures.")) end
+	local function image(_, told) return results.later(tools, told, results.failed("Previews have no images.")) end
 	--: is(image, viewings.ReadPicture)
 	local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, look = look, is_dark = function() return false end, image = image, is_clear = true,
 		colored = function() return nil end, instead = function() return nil end, follow = function() end })
