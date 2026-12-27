@@ -633,7 +633,8 @@ return function(o)
 					out[#out + 1] = button("mute", (state.is_muted or state.volume == 0) and "no_sound" or "sound")
 					out[#out + 1] = volume
 				end
-				if not own.pictures and own.sounds[1] and display and o.show then out[#out + 1] = button("next_visualization", "levels", 400) end
+				-- Shown from the same width as the volume, below PLAIN_W: the row is as wide as the window, which is PLAIN_W wide while the kind is none, and the button is what leaves that kind.
+				if not own.pictures and own.sounds[1] and display and o.show then out[#out + 1] = button("next_visualization", "levels", 330) end
 				return out
 			end } --: is(bar, toolbars.Toolbar)
 			local function chooser(id, says, choices, pick)
