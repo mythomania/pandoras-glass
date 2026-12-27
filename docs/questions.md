@@ -629,3 +629,12 @@ The view of undo steps ([history.md](history.md)), after "btw no undo history vi
 - **The trash of a shared folder on another disk** (`.Trash/$uid`) is shown and emptied, but "Move to trash" still makes `.Trash-$uid` there, as before.
 - **Not handled:** notes without an item and items without a note in a trash's folders (they aren't shown and "Empty trash…" leaves them), the `directorysizes` file of the specification, a search source for what is in the trash, the page, Windows.
 - **Cost:** each row is carried as any list row (about a third of a millisecond), then its folder is listed; a trash with tens of thousands of items wasn't tried.
+
+## Keys in hover texts
+
+"Previous item" and "Next item" now show their key when the pointer rests on them, and Page Up, Page Down, Home, End, Tab and Backspace are named as on the keyboard wherever a key is shown (they were "PAGE_UP", "TAB"). Not asked, and left as they were:
+
+- **Two forms beside the same window:** a button of a row says "Close · Ctrl+W", a button of a toolbar (the player, the items) says "Next item (Alt+Page Down)". Taken: the toolbars' form, as the player has it. Open: which one it should be everywhere.
+- **Left and Right** also step where the view has no use for them; the hover text names only Alt+Page Up and Alt+Page Down.
+- **The controls with a gesture text** (the path, the metadata, the handle) say "Click to copy the path" and never the key (Ctrl+Shift+C, Alt+Enter, Menu), and "All actions" has no key of its own id. Open: whether they should name the key too.
+- **The media keys** are still shown as "MEDIA_NEXT", "MEDIA_PREVIOUS", "MEDIA_PLAY" on the player's buttons. Open: what to call them.
