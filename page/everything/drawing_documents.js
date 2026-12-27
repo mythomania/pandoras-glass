@@ -1,9 +1,8 @@
 // Shows Markdown files for lua/everything/ways/document.lua in a page: the computer reads them (lua/everything/rendered_texts.lua), and the browser lays them out, scrolls, searches and copies.
 // lua/everything/drawn_document.lua is the one for windows.
 //
-//   drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) -> { draw(around, offer) -> a Drawn, reads }. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
+//   drawing_documents({ documents, color, language_of, pictures, picture_at, file_at }) -> { draw(around, offer) -> a Drawn, reads }. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
 import { ColoredTexts, places_in, SHEET } from "../colored.js";
-import { pictures } from "../web/pictures.js";
 import { PACKED } from "./formatted.js";
 import * as links from "./links.js";
 import * as looks from "../ui/looks.js";
@@ -32,8 +31,7 @@ const AHEAD = "600px";
 const css = (color) => `${looks.hex(0xff000000 + color % 2 ** 24)}${Math.floor(color / 2 ** 24).toString(16).padStart(2, "0")}`;
 
 /** @param {DocumentOptions} o */
-export default function drawing_documents({ documents, color, language_of, tiles, picture_at, file_at }) {
-	const all = pictures(tiles);
+export default function drawing_documents({ documents, color, language_of, pictures, picture_at, file_at }) {
 	/** @param {Around} around @param {(address: string) => void} offer @returns {Drawn} */
 	const draw = (around, offer) => {
 		const host = document.createElement("div"), inside = document.createElement("div"), looked = new CSSStyleSheet();
@@ -98,7 +96,7 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			};
 			find((file) => {
 				if (!file || is_over) return;
-				stop = all.fitting(file, (inside.clientWidth || 720) * devicePixelRatio, (found) => {
+				stop = pictures.fitting(file, (inside.clientWidth || 720) * devicePixelRatio, (found) => {
 					if (!found) return;
 					revoke = () => URL.revokeObjectURL(found.address);
 					if (is_over) return revoke();

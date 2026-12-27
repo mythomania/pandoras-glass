@@ -1,0 +1,165 @@
+-- Adds files of this device to a folder of the computer: small ones at once, larger ones in pieces, and folders with everything in them.
+--
+--   uploading.new({ browser, bytes, reach, doing, now_ms }) -> an Uploading. bytes: as in in_page.asking
+--     uploading.add_from(given, folder_at, from) -> whether there were files in it (in_page.transfer). from: the window that says how far it is
+--     uploading.stop(from) -> whether something was being added from that window
+local asking = require("in_page.asking")
+local browsers = require("web.browser")
+local doings = require("everything.doing")
+local json = require("web.json")
+local reaching = require("everything.reach")
+local results = require("results")
+local selections = require("window.selections")
+local thing = require("everything.thing")
+local thing_windows = require("everything.thing_window")
+local transfer = require("in_page.transfer")
+
+local M = {}
+
+--: local Json = json.Json
+--: local Own = thing_windows.Own
+--: local Came = transfer.Came
+-- nil: it worked; or why not.
+--: local Told = Function({ Optional(String) }, {})
+--: State = { is_stopped = Boolean }
+--: Running = { from = Own, state = State }
+--: Options = { browser = browsers.Window, bytes = asking.Bytes, reach = reaching.Reach, doing = doings.Doing, now_ms = Function({}, { Number }) }
+--: Uploading = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
+
+-- Bytes. The computer takes 32 MB with a request, and a text can be longer in it than here.
+local AT_ONCE, PIECE = 1024 * 1024, 4 * 1024 * 1024
+-- How often it's said how far it is, and after which time at first (ms).
+local PROGRESS_MS = 500
+
+local function object(fields)
+	--: is(fields, Map(String, Json))
+	return { is = "object", fields = fields }
+end
+--: is_function(object, { Map(String, Json) }, { Json })
+
+function M.new(o)
+	--: is(o, Options)
+	local browser, bytes, reach, now_ms = o.browser, o.bytes, o.reach, o.now_ms
+	local running = {} --: is(running, List(Running))
+	local function end_of(state)
+		--: is(state, State)
+		for i, one in ipairs(running) do
+			if one.state == state then return table.remove(running, i) end
+		end
+	end
+
+	local function call(at, name, given, told)
+		--: is(at, String); is(name, String); is(given, Optional(Json)); is(told, Function({ Optional(Json), Optional(String) }, {}))
+		reach.call(at, name, given, function(got) if got.is == "done" then told(got.value.value, nil) else told(nil, results.why(got)) end end)
+	end
+	-- As a text, which is what goes to the computer.
+	local function read(blob, told)
+		--: is(blob, browsers.Blob); is(told, Function({ Optional(String), Optional(String) }, {}))
+		blob.arrayBuffer()["then"](function(buffer) told(bytes.text_of(browser.Uint8Array.new(buffer)), nil) end, function(trouble) told(nil, trouble.message) end)
+	end
+
+	local function add(files, folder_at, from)
+		--: is(files, List(Came)); is(folder_at, String); is(from, Own)
+		local state = { is_stopped = false } --: is(state, State)
+		local done, total, said = 0, 0, now_ms()
+		running[#running + 1] = { from = from, state = state }
+		local first = files[1]
+		local what = #files == 1 and first and "“" .. first.name .. "”" or #files .. " items"
+		-- Goes on, unless it was stopped.
+		local function sent(count, told, go_on)
+			--: is(count, Number); is(told, Told); is(go_on, Function({}, {}))
+			if state.is_stopped then return told("Uploading was stopped.") end
+			done = done + count
+			if now_ms() - said >= PROGRESS_MS then
+				said = now_ms()
+				from.say("Uploading " .. what .. ": " .. math.floor(100 * done / math.max(1, total)) .. " %. To stop, press Esc.")
+			end
+			go_on()
+		end
+		local function write_file(at, name, file, told)
+			--: is(at, String); is(name, String); is(file, browsers.File); is(told, Told)
+			if file.size <= AT_ONCE then
+				return read(file, function(content, why)
+					if not content then return told(why) end
+					call(at, "add_file", object({ name = name, content = content }), function(_, trouble)
+						if trouble then told(trouble) else sent(file.size, told, function() told(nil) end) end
+					end)
+				end)
+			end
+			call(at, "add_file_in_pieces", object({ name = name, size_bytes = file.size }), function(writing, why)
+				if why then return told(why) end
+				local own_at = type(writing) == "table" and writing.is == "object" and writing.fields.at or nil
+				if type(own_at) ~= "string" then return told("The computer answered with something that this page doesn't know.") end
+				local function give_up(trouble)
+					--: is(trouble, Optional(String))
+					call(own_at, "give_up", nil, function() told(trouble) end)
+				end
+				local function go(at_byte)
+					--: is(at_byte, Number)
+					if at_byte >= file.size then
+						return call(own_at, "finish", nil, function(_, trouble) if trouble then give_up(trouble) else told(nil) end end)
+					end
+					local piece = file.slice(at_byte, at_byte + PIECE)
+					read(piece, function(content, trouble)
+						if not content then return give_up(trouble) end
+						call(own_at, "write", content, function(_, wrong)
+							if wrong then return give_up(wrong) end
+							sent(piece.size, give_up, function() go(at_byte + PIECE) end)
+						end)
+					end)
+				end
+				go(0)
+			end)
+		end
+		local function write(at, name, came, told)
+			--: is(at, String); is(name, String); is(came, Came); is(told, Told)
+			local file, list = came.file, came.list
+			if file then return write_file(at, name, file, told) end
+			if not list then return told("It can't be read.") end
+			call(at, "add_folder", name, function(_, why)
+				if why then return told(why) end
+				local own_at = thing.in_folder(reach, thing.place(at), name)
+				list(function(all, trouble)
+					if not all then return told(trouble) end
+					for _, one in ipairs(all) do
+						local own = one.file
+						if own then total = total + own.size end
+					end
+					local function go(i)
+						--: is(i, Number)
+						local one = all[i]
+						if not one then return told(nil) end
+						write(own_at, one.name, one, function(wrong) if wrong then told(wrong) else go(i + 1) end end)
+					end
+					go(1)
+				end)
+			end)
+		end
+		local new = {} --: is(new, List(doings.New))
+		for i, one in ipairs(files) do
+			local file = one.file
+			if file then total = total + file.size end
+			new[i] = { name = one.name, is_folder = file == nil, write = function(name, told) write(folder_at, name, one, told) end }
+		end
+		o.doing.add_all(new, folder_at, function(change, why)
+			end_of(state)
+			if why == "" then from.say("") end
+			from.did(change, why)
+		end)
+	end
+
+	return { add_from = function(given, folder_at, from)
+		local files = transfer.files_of(given)
+		if #files > 0 then add(files, folder_at, from) end
+		return #files > 0
+	end, stop = function(from)
+		local is_any = false
+		for _, one in ipairs(running) do
+			if one.from == from then one.state.is_stopped, is_any = true, true end
+		end
+		return is_any
+	end }
+end
+--: is_function(M.new, { Options }, { Uploading })
+
+return M

@@ -123,7 +123,7 @@ bin/everything change=~/Pictures           # the same, and the browser can chang
 - `lua/everything/web_page.lua` serves the page and says what a device can reach.
 - `lua/in_page/program.lua` is the page's program, started by `page/everything/start.js`: it opens what the address says with `thing_window.lua`, as `program.lua` does on the desktop, and keeps what belongs to the UI in `sessionStorage`.
 - `lua/in_page/presentation.lua` shows the windows, with `desk.lua` (their places), `bar.lua` (the bar at the top of each) and `palette.lua`. The first line has the path, messages, ☰ with all actions, and ×; the second has buttons for the most used ones. Buttons that don't fit are left out from the end, never cut off, as ☰ has them all. "Hide action buttons" hides the second line's actions; ☰ stays, since a touch screen has no other way to them.
-- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`: `everything/reach`, `everything/opening_pictures`, `everything/text_files`, `everything/handed`, `unicode/encodings`, `unicode/encoding_guess`, `ui/field`, `window/transfer`. The views themselves are the same.
+- Where the desktop uses image types or bytes, a file in `page/` with the same path replaces the one in `lua/`, such as `everything/text_files`, `unicode/encodings` and `ui/field`; or `lua/in_page` has its own, which the page's program hands to the views, such as `in_page/opening_pictures.lua` for `everything/opening_pictures.lua`. The views themselves are the same.
 - `lua/in_page/drawn.lua` has the `<canvas>` of a document that the program draws itself, such as a model, and tells it what the pointer, the wheel and two fingers do.
 - `lua/in_page/sheets.lua` turns looks into style sheets in the page, so the settings and the size of things apply there, too.
 
@@ -237,7 +237,8 @@ keep_previous_versions = true
 ### Loading
 
 - The page's program has a hash in its address and is cached permanently. Files and image tiles have the time of their last change in the address and are cached permanently, too (`results.Lasting`).
-- Answers of `results.Content` are sent as bytes, without JSON. In the page they become a text. For large contents that aren't texts, such as a model's geometry, `Parts.buffers()` gives a `Side` that keeps the browser's `ArrayBuffer` instead (`page/web/asking.js`).
+- Answers of `results.Content` are sent as bytes, without JSON. In the page they become a text. For large contents that aren't texts, such as a model's geometry, `buffers()` of `lua/in_page/asking.lua` gives a `Side` that keeps the browser's `ArrayBuffer` instead.
+- Pictures that a browser can show and that are no larger than their tiles would be, films and PDF files don't pass through the page's program: an element gets the address of the file's content (`lua/in_page/contents.lua`), and the browser loads, keeps and decodes it. The address has the file's version, so a changed file has another one. Large pictures come in tiles (`lua/in_page/pictures.lua`).
 - Only JSON is compressed, not bytes. `lua/deflate.lua` makes geometry 27 to 52 % of its size, at 7 to 14 MB/s: up to 0.5 s for a piece of 4 MiB, during which the computer's app would stand still. That is faster only below about 40 to 75 Mbit/s, so it would have to be done in parts, and only for slow connections.
 - Folder listings appear from the cache immediately and are then checked; if nothing changed, the answer is an empty 304.
 - Opening the page without a connection comes later, with a service worker. Until then nothing may prevent it: no addresses that work only once, and no data that only exists in the first HTML.

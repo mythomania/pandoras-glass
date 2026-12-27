@@ -1,9 +1,10 @@
--- The program in a browser: the windows of things (everything.thing_window), shown by page/everything/page_presentation.js. What things are, and what can be seen of them, comes from the computer; everything else is done here.
+-- The program in a browser: the windows of things (everything.thing_window), shown by in_page.presentation. What things are, and what can be seen of them, comes from the computer; everything else is done here.
 -- page/everything/start.js starts it, and hands it what is still written in JavaScript.
 --
 -- The address of the page says which window is active: after "?" is the address of its thing, as web.reaching has it. So each has a link of its own, and the browser goes back and forth between them.
 -- What belongs only to the UI, such as how far somebody has scrolled, is kept for each thing, also after its window was closed.
 local arounds = require("everything.around")
+local asking = require("in_page.asking")
 local arranging = require("everything.arranging")
 local bindings = require("ui.bindings")
 local browsers = require("web.browser")
@@ -46,7 +47,10 @@ local text = require("everything.ways.text")
 local texts = require("unicode.texts")
 local thing = require("everything.thing")
 local thing_windows = require("everything.thing_window")
+local tolds = require("in_page.told")
+local transfer = require("in_page.transfer")
 local unsaved_texts = require("in_page.unsaved")
+local uploading = require("in_page.uploading")
 local usages = require("actions.usage")
 local views = require("in_page.views")
 local values = require("web.values")
@@ -147,7 +151,8 @@ return function(browser, parts)
 	--: is(browser, browsers.Window); is(parts, Parts)
 	local document, location, history, storage = browser.document, browser.location, browser.history, browser.sessionStorage
 	local first = first_of(browser)
-	local side = parts.side()
+	local asker = asking.new(browser, tolds.new(browser), parts.bytes, parts.is_old_wanted)
+	local side = asker.side
 	local function log(message)
 		--: is(message, String)
 		browser.console.warn(message)
@@ -419,7 +424,7 @@ return function(browser, parts)
 	end })
 	local pasted = pasting.new({ reach = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function() end, log = log, wake = wake, now_ms = now_ms,
 		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
-	local uploads = parts.uploading({ reach = reach, doing = work, now_ms = now_ms })
+	local uploads = uploading.new({ browser = browser, bytes = parts.bytes, reach = reach, doing = work, now_ms = now_ms })
 	local drops = dropping.new({ keys = shipped.drops, can_link = false })
 	local function take(given, to, from)
 		--: is(given, selections.Given); is(to, Optional(Thing)); is(from, Optional(Own))
@@ -531,7 +536,7 @@ return function(browser, parts)
 			return offering.offer(things, verb, contents.dragged(browser, types, things))
 		end, takes = function(given)
 			if not first.can_arrange then return nil end
-			return given.types[handed.OWN] and handed.OWN or given.types[parts.FILES] and parts.FILES or selections.text_type(given.types)
+			return given.types[handed.OWN] and handed.OWN or given.types[transfer.FILES] and transfer.FILES or selections.text_type(given.types)
 		end, gone = function(own)
 			keep(own)
 			typed_in[own], had_unsaved[own] = nil, nil
@@ -619,7 +624,7 @@ return function(browser, parts)
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
 	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then searching.set_there(found.value) else log(results.why(found)) end end)
-	views.new({ browser = browser, parts = parts, side = side, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, view_of = function(format)
+	views.new({ browser = browser, parts = parts, side = side, buffers = asker.buffers, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, view_of = function(format)
 		local one = settings.default_view[format]
 		return one and one.value or nil
 	end, types = types, now_ms = now_ms, log = log }, function(all_ways, why)
