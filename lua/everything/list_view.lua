@@ -24,6 +24,7 @@
 --     changed(keys): in the `has` that came last, these are different, new or gone
 --     is_closed()
 --     order: what is shown, in the order it's shown in: count(), key_at(i), index_of(key)
+--     how() -> the sort and the filter that it's shown with now, as everything.arranging has them: copies
 --     redraw(key): its row is drawn again, where it is; for what a Way shows of a thing that isn't in the supply
 --   What a change costs is in everything.arranged; rows are made for what is seen.
 local arranged = require("everything.arranged")
@@ -119,6 +120,7 @@ local M = {}
 --:   changed = Function({ List(String) }, {}),
 --:   is_closed = Function({}, { Boolean }),
 --:   order = Order,
+--:   how = Function({}, { Map(String, String), Map(String, String) }),
 --:   redraw = Function({ String }, {}),
 --: }
 
@@ -423,21 +425,27 @@ function M.new(o, around, feed)
 		return bar
 	end
 	--: is_function(progress_of, { String }, { Optional(things.Thing) })
+	-- What a tile shows of a thing: its picture, or what stands for one. look(name): the rule of that name in the sheet of the tiles; size: theirs, as that sheet was made for.
+	local function seen_of(key, small, look, size)
+		--: is(key, String); is(small, Optional(way.Small)); is(look, Function({ String }, { looks.Rule })); is(size, Number)
+		local one = thing_at(key)
+		if small and small.picture then
+			local whose = small.way
+			local rounded = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(size) or nil --: is(rounded, Optional(looks.Rule))
+			return { look = look("small"), thing = { kind = "group", key = "middle", look = look(rounded and "middle_rounded" or "middle"), children = { { kind = "picture", key = "picture", look = rounded or look("seen"), picture = key, label = "" } } } }
+		elseif one and thing.part(types, one, "folders.folder.Folder") then return { look = look("place"), text = small and small.text or "" }
+		elseif small and (small.table and o.draw_table or small.drawn) then return { look = look("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
+		elseif small and small.text then return { look = look("words"), text = small.text } end
+		return { look = look("other"), text = key:match("%.(%w+)$") or "" }
+	end
+	--: is_function(seen_of, { String, Optional(way.Small), Function({ String }, { looks.Rule }), Number }, { things.Cell })
 	local function row(key, is_unseen)
 		--: is(key, String); is(is_unseen, Boolean)
 		noted:read("entry " .. key)
-		local one, seen = thing_at(key), nil
-		--: is(seen, Optional(things.Cell))
+		local one = thing_at(key)
 		local small = nil --: is(small, Optional(way.Small))
 		if not is_unseen then small = small_of(key) end
-		if small and small.picture then
-			local whose = small.way
-			local rounded = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or nil --: is(rounded, Optional(looks.Rule))
-			seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule(rounded and "middle_rounded" or "middle"), children = { { kind = "picture", key = "picture", look = rounded or rule("seen"), picture = key, label = "" } } } }
-		elseif one and thing.part(types, one, "folders.folder.Folder") then seen = { look = rule("place"), text = small and small.text or "" }
-		elseif small and (small.table and o.draw_table or small.drawn) then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
-		elseif small and small.text then seen = { look = rule("words"), text = small.text }
-		else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
+		local seen = seen_of(key, small, rule, scale)
 		local link_to, title = around.link_to, { look = rule("title"), text = name_of(key) } --: is(title, things.Cell)
 		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } } end
 		local cells = { seen, title } --: is(cells, List(things.Cell))
@@ -610,6 +618,8 @@ function M.new(o, around, feed)
 	local function took(keys)
 		--: is(keys, Optional(List(String)))
 		version = version + 1
+		-- What is said of several chosen ones is of what they have now.
+		noted:wrote("taken")
 		if is_still then
 			-- Each is drawn again where it is, with what it has now; what is gone keeps its row until the order is made again.
 			for _, key in ipairs(keys or {}) do
@@ -983,6 +993,70 @@ function M.new(o, around, feed)
 		return { kind = "group", key = "head", look = rule("head"), label = "Columns", children = all }
 	end
 	--: is_function(head, {}, { things.Thing })
+	local function picture_of(name)
+		--: is(name, String)
+		local small = small_of(name)
+		return small and small.picture or o.blank
+	end
+	--: is_function(picture_of, { String }, { Optional(paints.Image) })
+	local function document_of(name)
+		--: is(name, String)
+		local small = small_of(name)
+		local cells = small and cells_of(name, small)
+		if cells then return cells end
+		local known = drawn[name]
+		if not known then error("there is no table " .. name, 0) end
+		return known.shown
+	end
+	--: is_function(document_of, { String }, { shown.Shown })
+	-- Beside the list: what is said of the chosen things while they're several (way.Several). BESIDE: the size of their tiles, in sizes of the list's own at 100%.
+	local BESIDE = 0.5
+	local function beside_rule(name)
+		--: is(name, String)
+		return around.seen(kind.id, around.thing).folder(BESIDE, nil, true)[name] or NONE
+	end
+	--: is_function(beside_rule, { String }, { looks.Rule })
+	local function beside_row(key, is_unseen)
+		--: is(key, String); is(is_unseen, Boolean)
+		noted:read("entry " .. key)
+		local small = nil --: is(small, Optional(way.Small))
+		if not is_unseen then small = small_of(key) end
+		return { seen_of(key, small, beside_rule, BESIDE) }
+	end
+	--: is_function(beside_row, { String, Boolean }, { List(things.Cell) })
+	-- The chosen keys that the tiles beside the list were last made for, and their source: another one for other keys, as a source says by what it reads when it's different.
+	local beside_keys, beside_source = {}, nil --: is(beside_keys, List(String)); is(beside_source, Optional(controls.Source))
+	local function several()
+		noted:read("page")
+		noted:read("all")
+		noted:read("taken")
+		if searching or is_squares() then return nil end
+		local keys = made:chosen()
+		if #keys < 2 then return nil end
+		local is_same, tiled = #keys == #beside_keys, beside_source
+		if is_same then for i, key in ipairs(keys) do is_same = is_same and beside_keys[i] == key end end
+		if not is_same or not tiled then
+			local index = {} --: is(index, Map(String, Number))
+			for i, key in ipairs(keys) do index[key] = i end
+			local new = { count = function() return #keys end, key_at = function(i) return keys[i] end, index_of = function(key)
+				local i = index[key]
+				return i or #keys + 1, i ~= nil
+			end, name = function(key) return has.supply.name(key) end } --: is(new, controls.Source)
+			beside_keys, beside_source, tiled = keys, new, new
+		end
+		local supply, source = has.supply, tiled
+		local own = { count = #keys, look = around.seen(kind.id, around.thing).folder(BESIDE, nil, true), pictures = picture_of, documents = document_of, tiles = function()
+			return { kind = "table", key = "chosen", look = beside_rule("table"), row_look = beside_rule("row"), name = "Selected items", columns = { { name = "Preview" } }, shows = "tiles", source = source, row = beside_row }
+		end, summed = function() return arranging.summed(kind, supply, keys, around.written) end, read = function(unread)
+			local want = supply.want
+			if not want then return end
+			for _, key in ipairs(unread) do
+				for _, part in ipairs(kind.parts) do if part.of then want(key, part.id) end end
+			end
+		end } --: is(own, way.Several)
+		return own
+	end
+	--: is_function(several, {}, { Optional(way.Several) })
 	local is_due = false
 	local view = { page = function()
 		noted:read("page")
@@ -1056,17 +1130,7 @@ function M.new(o, around, feed)
 			if searching then return {} end
 			if arrange_here then return { sorting, filtering, laying } end
 			return { filtering }
-		end, pictures = function(name)
-			local small = small_of(name)
-			return small and small.picture or o.blank
-		end, documents = function(name)
-			local small = small_of(name)
-			local cells = small and cells_of(name, small)
-			if cells then return cells end
-			local known = drawn[name]
-			if not known then error("there is no table " .. name, 0) end
-			return known.shown
-		end, zoom = function(by)
+		end, pictures = picture_of, documents = document_of, zoom = function(by)
 			scale = by and math.max(0.5, math.min(4, scale * by)) or 1
 			noted:wrote("page")
 			around.keep()
@@ -1107,7 +1171,7 @@ function M.new(o, around, feed)
 			noted:read("page")
 			local wide = layout and layout.preview == "true" and json.read(layout.preview_wide or kind.layout.preview_wide or "") or nil
 			return type(wide) == "number" and wide or nil
-		end, set_wide = function(wide) change_layout(function(new) new.preview_wide = tostring(wide) end) end } or nil,
+		end, set_wide = function(wide) change_layout(function(new) new.preview_wide = tostring(wide) end) end, several = several } or nil,
 		things = { chosen = function() return searching and {} or chosen() end, has = function(one) return choice:has(key_of(one)) end, choose = function(one) choice:only({ key_of(one) }) end, came = function(names, told)
 			-- It can take two listings until all of them are included.
 			brought, chosen_then, waits, brought_told = names, choice_now(), 2, told
@@ -1182,7 +1246,7 @@ function M.new(o, around, feed)
 		took(nil)
 		begin()
 	end, changed = took, is_closed = function() return is_closed end, order = { count = order.count, key_at = order.key_at, index_of = function(key) return (order.index_of(key)) end },
-		redraw = function(key) noted:wrote("entry " .. key) end } --: is(own, Shown)
+		how = function() return copy_of(sort), copy_of(filter) end, redraw = function(key) noted:wrote("entry " .. key) end } --: is(own, Shown)
 	return own
 end
 --: is_function(M.new, { Options, way.Around, Feed }, { Shown })

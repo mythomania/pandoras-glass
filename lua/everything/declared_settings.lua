@@ -537,7 +537,7 @@ function Tabs.read(at)
 	--: is(at, At)
 	return setmetatable({
 		open_folder_in = setting(at, "open_folder_in", choice(OPENS_IN), "same_tab", "Where a folder opens from another window. same_tab: in its place, with Back leading there again."),
-		open_file_in = setting(at, "open_file_in", choice(OPENS_IN), "same_tab", "Where a file opens from a folder. same_tab: in the folder's place, with Back leading there again."),
+		open_file_in = setting(at, "open_file_in", choice(OPENS_IN), "new_window", "Where a file opens from a folder. same_tab: in the folder's place, with Back leading there again."),
 		strip_position = setting(at, "strip_position", choice({ "below_controls", "above_controls" }), "below_controls", "Where the tab strip is: between the window and the controls above it, or above those."),
 	}, Tabs)
 end

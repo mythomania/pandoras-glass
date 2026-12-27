@@ -389,14 +389,27 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **Ctrl+W closes the tab,** and the window with its last one; "Close window" closes all tabs and has no key.
 - **The strip is always there** while a window has more than one tab, also without the pointer over it; the other controls still come with the pointer. Taken: that, as otherwise nothing says that there are tabs.
 - **In a window with several tabs no tab sets the size or shape:** a picture is shown inside the window as it is, and zooming it scrolls instead of resizing the window. With one tab left, the window follows that again from its next zoom or resize.
-- **A plain open of a file** goes in the same tab, as a folder's (`open_file_in` and `open_folder_in`, both `same_tab` by default; the user: "???? new tab should be ctrl+click no?", "possibly both yes. whatever's intuitive right?"). Taken: Ctrl+double click and middle click for a new tab, Shift+double click for a new window, as Ctrl+click and Shift+click choose. In the squares view the two double clicks with a modifier aren't bound yet.
-- **A file in a folder's place keeps the folder's window size:** an image is shown inside it. Taking the image's shape and returning to the folder's size and place on Back comes with "Next item".
+- **A plain open of a file** gets a window of its own (`open_file_in`, `new_window` by default); the same tab is for going into places, folders and what is gone through like one (`open_folder_in`, `same_tab`). The user: "wtf, it was about opening folders no??? who made it about everything", "its about folders and folder-like things bc what if you wanted to open something 7 levels deep". For a day the default for files was the same tab, by a wrong reading. On a new tab by mouse the user: "???? new tab should be ctrl+click no?", "possibly both yes. whatever's intuitive right?". Taken: Ctrl+double click and middle click for a new tab, Shift+double click for a new window, as Ctrl+click and Shift+click choose. In the squares view the two double clicks with a modifier aren't bound yet.
+- **With `open_file_in = "same_tab"`, a file in a folder's place keeps the folder's window size:** an image is shown inside it. Taking the image's shape and returning to the folder's size and place on Back comes with "Next item".
 - **What is dropped on a window that doesn't take it as a file to put somewhere only opens.** Taken: if a window shows it already, that window comes forward as the desktop allows and gets no keyboard focus from the app; dropped on its own window, nothing happens. Going to a window from the search still focuses it, and the pointer stays where it is.
 - **A tab that isn't shown** still follows changes of its file or folder. Decoding, drawing and timers stop.
 - **A tab dragged out** becomes a window where new windows go, not at the pointer: Wayland doesn't say where a drag ended that nothing took. On Hyprland its socket could say it; not done.
 - **A window dragged by its handle onto another window** doesn't join it: there the desktop moves the window and the program hears nothing until it's over. "Move tab to new window" has no counterpart for joining yet; taken: a window with one tab has no strip to drag from, so joining two single windows goes by dragging a file or by "Open in new tab".
 - **What is seen while a tab is dragged** is a small picture of the window's content, as for a dragged file, not the tab.
 - **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.
+
+## Next item, previous item
+The user's words are in everything.md; these were taken while building and nobody has said anything on them.
+- **Keys:** Alt+Page Down and Alt+Page Up in every view; Right and Left where the view has no use for them.
+- **The order and filter are those of the moment of opening.** Sorting the folder's window otherwise afterwards doesn't change where an open image steps to; opening another one from it does.
+- **A folder that is opened from a list** is handed nothing, as it is a place itself: only files (archives among them) get "Next item". Stepping from a file still arrives at a folder that is its neighbor, and goes on from there.
+- **A file whose window exists already** and is opened again from another place steps through that place from then on.
+- **From the command line and a typed path** only files are handed the folder that their path names; a folder that is named is the place itself. The path is taken as it was typed, so a link steps through the folder that the link is in.
+- **After a restart and "Reopen closed window":** a folder's stepping is made again from its address, sort and filter; if the folder is gone, there is no next item. A search's results aren't kept.
+- **The slider opens the item when the drag ends,** not while it rests on one. Reason: the row with the slider belongs to the content of the window, and each step replaces that content and makes its controls anew, so a drag that opened something on the way would lose its slider. Opening while it rests needs the slider to live outside of the content.
+- **While the slider is dragged, only the name is shown,** no small picture: a folder that isn't shown has none loaded, and the app's previews read the file when asked.
+- **A count that grows:** the search window closes when something is picked and ends its search, so the count stays "at least" for that window. No place is followed while it still searches.
+- **The audio player's next and previous** weren't changed: they act on the folder's own window and skip what isn't audio.
 
 ## Sound connections: the sound server
 - **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/sounds/pipewire_native.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
@@ -423,6 +436,31 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Movement:** stripes in the meters' blue run along a line, wider and faster the louder it is (by dB); a silent line is a thin still line; each tile has a meter. Taken: wider, not denser, as stripes that change their spacing jump. Pulses may read better.
 - **Keys.** Before, no key chose anything in the view: a plane gives keys to its tool only. Taken: Right and Left follow the sound (tile, its line, the tile at the other end), Up and Down stay within a column or among the lines; Enter on a tile, the arrows and Enter again connect, as a drag's two ends chosen one after the other (ARIA has no pattern for connecting two things; its listbox keys are what moving and selecting follow). A ring or halo shows where the keys are only after a key was used, as browsers do. Is "Right goes onto the line" what a person expects, or should Right go to the next tile and lines be reached another way?
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
+
+## Painting a value (December 27, 2026)
+
+The user asked: "should e.g. drag on a list of checkbox controls toggle them all to whatever value the first one was? too ad-hoc?". Built on the coordinator's design (docs/ui.md, "Painting a value"); the user has said nothing on these.
+
+- **Which value.** Taken: the one the pressed checkbox gets from the press, so a drag that begins on an unchecked one checks. "whatever value the first one was" can also be read as the value it had before.
+- **Which checkboxes.** Taken: those at the same place in a sibling of a keyed element around the pressed one, so the other checkboxes of a group (also side by side, as the options of Find) or the same checkbox in the other rows of a list or table. Rows of a table with two checkboxes are painted along the row or down the column, whichever the pointer reaches first.
+- **A checkbox that shows "mixed"** isn't painted and doesn't start a stroke. Taken: this, as only undo could put it back, and not everything has undo.
+- **After Escape, redo brings a stroke in a text-backed tree (JSON, TOML, YAML) back.** Taken: left so.
+- **The list doesn't scroll** when the pointer reaches its edge during a stroke; the wheel works meanwhile. Taken: not built.
+- **Filters of a list where one choice excludes the others** (a group that isn't text) are painted like checkboxes, and the last one crossed stays on. Taken: left so.
+- **In a web page** checkboxes are the browser's, and nothing is painted.
+- **Columns and filters of a list aren't undone at all** (Ctrl+Z does nothing after choosing one, painted or clicked; that was so before). Taken: left so; a stroke there can only be taken back with Escape while it's made.
+
+## Open as… (December 27, 2026)
+
+The user asked "how can i open a kra as folder without opening preview". "Open as…" (Ctrl+Shift+Enter, the marking menu, the search) lists a file's views and opens it in the chosen one; in that list, Ctrl+Enter opens it in a new tab and Shift+Enter in a new window.
+
+- **A choice holds for that one open.** The coordinator's decision, from the user's "it should depend on what users are actually doing in those cases": a file that is also a place (`.kra`) opens as itself on a plain open, and "Open as…" is the way in. Taken: that; the window doesn't keep the chosen view for the next plain open.
+- **"Always open … files this way"** at the end of the list, which would set `default_view`: decided, not built. `default_view` has no entry for a Krita or OpenRaster file, an SVG or an audio file, and a file with a card has two settings at once (its format's and `character_card`), so "this way" isn't one setting's value for every view.
+- **The action is offered for every file,** also for one with a single view, where choosing it says "“notes.txt” has only one view." Which views a file has is only known once a Way has opened it, and nothing is opened before the person chooses the action. Taken: that.
+- **The list names the views as the open window does** ("Show as archive", "Show as image"), the one that "Open" gives first. Open: whether it should mark that one.
+- **A file that a window shows already** comes forward in that window and changes to the chosen view there, where "Open" would only bring it forward. Taken: that.
+- **Only the keys** open the chosen view in a new tab or window; Ctrl+click and Shift+click on a line of the list do what a click does.
+- **The page** doesn't have the action.
 
 ## Sound connections: remembered connections (December 27, 2026)
 
@@ -473,3 +511,23 @@ Taken without asking; each is one line to change.
 - **The setting is `button_content`** (`icon`, `label`, `icon_and_label`) in `appearance`. The player's bar always shows signs, as its labels change with what plays.
 - **The search window (Ctrl+K) shows no signs yet:** its first cell takes pictures, not drawn shapes. The marking menu has them.
 - **In the page** the signs are pictures made from the same shapes in the colors of the settings, as its other signs already were, not shapes in the text's own color.
+
+## Several selected, and "Compress…"
+Taken by the agent that built them, not settled by the user.
+
+- **Two to four previews** are laid out in a grid that fits the pane (two beside each other, four as two by two), not always in one row.
+- **"Read all" in the side preview** reads the selected files that weren't read, not the whole folder.
+- **Texts of a column** are only said when all selected share one; numbers and dates as "from – to".
+- **In the squares layout and in search results** the side preview only says how many are selected. Open: the grid and the sums there too.
+- **Formats of "Compress…":** ZIP, tar.gz, and tar.zst through the system's libarchive. 7z isn't offered, as the app can't write it. tar.xz and tar.bz2 would come with the same libarchive; left out, as nobody asked.
+- **tar.zst is only offered where libarchive can be loaded,** which is asked once, when the formats are first listed. No tar.zst has been written in a trial: the trial box (NixOS, no `LD_LIBRARY_PATH`) can't load libarchive, so there the format isn't in the list; the tar stream is the one that tar.gz writes, and the packer is the one `files/formats/packed.lua` already used.
+- **The proposed name:** one item gives its name without the ending ("clip.mp4" gives "clip.zip"), several give the name of their folder. Open: the ending kept ("clip.mp4.zip").
+- **Two questions,** the format and then the name. Open: one question with both.
+- **Everything is packed with "deflate",** also films and pictures that don't get smaller. Taken: simple; about 8 MB a second here.
+- **Owners and exact modes aren't kept,** only whether a file is a program; links are stored as links; special files are left out and counted in what is said afterwards.
+- **Where the archive goes** when the selection is from several folders (search results): beside the first. Two items of the same name stop it with a message.
+
+## What is drawn as dangerous (December 27, 2026)
+The user: "also idk why 'move to trash' isnt marked as destructive", and "clearly for normal people its basically delete right?". The coordinator decided: "Move to trash" is drawn in the danger color and still doesn't ask. In `shipped.people`, `shows_danger` is the color and `question` is the asking, apart from each other.
+- **Also drawn so, taken by the agent that built it:** "Delete item" of the clipboard history (it reads as deleting, though Undo brings the item back), "Uninstall…" of a font (its file goes to the trash), and "End" of a running program (it can't be undone, and the program may lose what it had).
+- **Not drawn so:** Cut; deleting items, rows or matches inside a document (an edit with Undo, and nothing is written before Save); "Remove from shelf" and "Clear shelf" (the items stay in the clipboard history); the "Disconnect" actions and "Forget this connection" of sound (connecting again brings all of it back); "Stop" of a run in its own window (closing the window does the same); Close and Quit (unsaved changes are kept).

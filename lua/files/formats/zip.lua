@@ -11,6 +11,7 @@ local deflates = require("deflate")
 local files = require("files.file")
 local inflates = require("inflate")
 local memories = require("bind.memory")
+local parts = require("files.formats.zip_parts")
 local results = require("results")
 local unpacked = require("files.unpacked")
 
@@ -18,26 +19,23 @@ local unpacked = require("files.unpacked")
 --: extends(Tools, unpacked.Tools)
 --: extends(Tools, results.Tools)
 --: local Running = results.Running
--- One in the archive, as its directory describes it (section 4.3.12). at: where it begins; next_at: where what follows begins
---: Entry = { path = String, made_by = Number, needs = Number, flags = Number, method = Number, when = String, crc = Number, packed_bytes = Number, size = Number, extra = String, comment = String, inner = Number, outer = Number, at = Number, next_at = Number }
+--: local Entry = parts.Entry
 -- first_at: where the first entry begins, as something can be before it, such as the program that unpacks it. comment: with its length
 --: Directory = { entries = List(Entry), first_at = Number, comment = String }
 
-local ENTRY, LISTED, END, AFTER = "PK\3\4", "PK\1\2", "PK\5\6", "PK\7\8"
-local END_64, PLACE_64 = "PK\6\6", "PK\6\7"
-local END_BYTES, LISTED_BYTES, ENTRY_BYTES, END_64_BYTES, PLACE_64_BYTES = 22, 46, 30, 56, 20
-local LONGEST_COMMENT, ALL_ONES_16, ALL_ONES = 65535, 65535, 2 ^ 32 - 1
-local STORED, DEFLATED = 0, 8
-local IS_ENCRYPTED, HAS_SIZES_AFTER, IS_UTF8 = 1, 8, 0x800
--- 4.4.2.2: made on Unix, whose modes are in the upper half of the outer attributes; 3.0 of the format
-local UNIX = 3 * 256 + 30
--- 4.4.3.2: what it needs to unpack "deflate" and folders, or ZIP64
-local PLAIN, NEEDS_64 = 20, 45
-local KINDS, FOLDER, FILE, LINK = 0x10000, 0x4000, 0x8000, 0xA000
+local ENTRY, LISTED, END, AFTER = parts.ENTRY, parts.LISTED, parts.END, parts.AFTER
+local END_64, PLACE_64 = parts.END_64, parts.PLACE_64
+local END_BYTES, LISTED_BYTES, ENTRY_BYTES, END_64_BYTES, PLACE_64_BYTES = 22, 46, 30, parts.END_64_BYTES, 20
+local LONGEST_COMMENT, ALL_ONES_16, ALL_ONES = 65535, parts.ALL_ONES_16, parts.ALL_ONES
+local STORED, DEFLATED = parts.STORED, parts.DEFLATED
+local IS_ENCRYPTED, HAS_SIZES_AFTER, IS_UTF8 = 1, parts.HAS_SIZES_AFTER, parts.IS_UTF8
+local UNIX = parts.UNIX
+local PLAIN, NEEDS_64 = parts.PLAIN, parts.NEEDS_64
+local KINDS, FOLDER, FILE, LINK = 0x10000, parts.FOLDER, parts.FILE, parts.LINK
 -- More than that isn't where a link leads.
 local LONGEST_LINK = 65536
--- What may be more than it was said, once it's packed.
-local ROOM_64 = 2 ^ 31
+local ROOM_64 = parts.ROOM_64
+local two, four, eight, written_time, utf8_flag = parts.two, parts.four, parts.eight, parts.written_time, parts.utf8_flag
 
 local function number(text, at, count)
 	--: is(text, String)
@@ -47,14 +45,6 @@ local function number(text, at, count)
 	for i = at + count - 1, at, -1 do value = value * 256 + (text:byte(i) or 0) end
 	return value
 end
-local function two(value)
-	--: is(value, Number)
-	return string.char(value % 256, math.floor(value / 256) % 256)
-end
-local function four(value)
-	--: is(value, Number)
-	return two(value % 65536) .. two(math.floor(value / 65536))
-end
 local function mode_of(entry)
 	--: is(entry, Entry)
 	return math.floor(entry.made_by / 256) == 3 and math.floor(entry.outer / 65536) or 0
@@ -63,10 +53,6 @@ local function kind_of(entry)
 	--: is(entry, Entry)
 	local mode = mode_of(entry)
 	return mode - mode % 0x1000
-end
-local function eight(value)
-	--: is(value, Number)
-	return four(value % 2 ^ 32) .. four(math.floor(value / 2 ^ 32))
 end
 -- 4.5 and extrafld.txt of Info-ZIP, "UT": the first bit says that there is a time. 4.5.5, NTFS (0x000a): after 4 reserved bytes, the attribute 1 with 24 bytes begins with the time in
 -- steps of 100 ns since 1601. The time of 4.4.6 isn't taken, because it's in the time zone of whoever packed it, which the archive doesn't say.
@@ -82,39 +68,6 @@ local function changed_at(extra)
 	return nil
 end
 --: is_function(changed_at, { String }, { Optional(Number) })
--- 4.4.6: since 1980, in steps of two seconds
-local function written_time(unix)
-	--: is(unix, Number)
-	local days = math.floor(unix / 86400)
-	-- Howard Hinnant's civil_from_days
-	local shifted = days + 719468
-	local era = math.floor(shifted / 146097)
-	local of_era = shifted - era * 146097
-	local year_of_era = math.floor((of_era - math.floor(of_era / 1460) + math.floor(of_era / 36524) - math.floor(of_era / 146096)) / 365)
-	local of_year = of_era - (365 * year_of_era + math.floor(year_of_era / 4) - math.floor(year_of_era / 100))
-	local month_from_march = math.floor((5 * of_year + 2) / 153)
-	local day = of_year - math.floor((153 * month_from_march + 2) / 5) + 1
-	local month = month_from_march < 10 and month_from_march + 3 or month_from_march - 9
-	local year = year_of_era + era * 400 + (month <= 2 and 1 or 0)
-	if year < 1980 then return two(0) .. two(33) end
-	local second = math.floor(unix % 86400)
-	return two(math.floor(second / 3600) * 2048 + math.floor(second / 60) % 60 * 32 + math.floor(second % 60 / 2)) .. two((year - 1980) * 512 + month * 32 + day)
-end
-local function is_utf8(text)
-	--: is(text, String)
-	local left = 0
-	for i = 1, #text do
-		local byte = text:byte(i) or 0
-		if left > 0 then
-			if byte < 128 or byte >= 192 then return false end
-			left = left - 1
-		elseif byte >= 128 then
-			left = byte >= 240 and byte < 248 and 3 or byte >= 224 and byte < 240 and 2 or byte >= 194 and byte < 224 and 1 or -1
-			if left < 0 then return false end
-		end
-	end
-	return left == 0
-end
 -- The extra field without the one for ZIP64 (4.5.3), and that one.
 local function without_64(extra)
 	--: is(extra, String)
@@ -373,11 +326,6 @@ return function(tools)
 		end)
 	end
 
-	local function utf8_flag(path)
-		--: is(path, String)
-		return is_utf8(path) and path:find("[\128-\255]") and IS_UTF8 or 0
-	end
-
 	-- next_ gets a new entry with this content, and its bytes.
 	local function pack(steps, new, fail, next_)
 		--: is(steps, results.Steps)
@@ -423,23 +371,13 @@ return function(tools)
 			--: is(entry, Entry)
 			--: is(path, String)
 			--: is(from, Number)
-			-- 4.5.3: only those that don't fit, in this order
-			local long = (entry.size >= ALL_ONES and eight(entry.size) or "") .. (entry.packed_bytes >= ALL_ONES and eight(entry.packed_bytes) or "") .. (from >= ALL_ONES and eight(from) or "")
-			local extra = (long ~= "" and "\1\0" .. two(#long) .. long or "") .. entry.extra
 			count = count + 1
-			listed[#listed + 1] = LISTED .. two(entry.made_by) .. two(long ~= "" and math.max(NEEDS_64, entry.needs) or entry.needs) .. two(entry.flags) .. two(entry.method) .. entry.when .. four(entry.crc)
-				.. four(math.min(entry.packed_bytes, ALL_ONES)) .. four(math.min(entry.size, ALL_ONES)) .. two(#path) .. two(#extra) .. two(#entry.comment) .. "\0\0" .. two(entry.inner) .. four(entry.outer)
-				.. four(math.min(from, ALL_ONES)) .. path .. extra .. entry.comment
+			listed[#listed + 1] = parts.listed(entry, path, from)
 		end
 		--: is_function(list_entry, { Entry, String, Number }, {})
 		local function ending(from)
 			--: is(from, Number)
-			local texts = table.concat(listed)
-			local long = ""
-			if count >= ALL_ONES_16 or #texts >= ALL_ONES or from >= ALL_ONES then
-				long = END_64 .. eight(END_64_BYTES - 12) .. two(UNIX) .. two(NEEDS_64) .. four(0) .. four(0) .. eight(count) .. eight(count) .. eight(#texts) .. eight(from) .. PLACE_64 .. four(0) .. eight(from + #texts) .. four(1)
-			end
-			return { archives.text(texts .. long .. END .. "\0\0\0\0" .. two(math.min(count, ALL_ONES_16)):rep(2) .. four(math.min(#texts, ALL_ONES)) .. four(math.min(from, ALL_ONES)) .. directory.comment) }
+			return { archives.text(parts.ending(count, table.concat(listed), from, directory.comment)) }
 		end
 		--: is_function(ending, { Number }, { List(archives.Segment) })
 

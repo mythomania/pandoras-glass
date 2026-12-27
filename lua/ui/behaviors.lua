@@ -63,7 +63,7 @@ function M.checkbox(o)
 	local function change() o.set(o.checked ~= "true") end
 	return {
 		role = "checkbox", name = o.name, checked = o.checked, disabled = o.disabled, focusable = true,
-		press = change,
+		press = change, set = o.set,
 		key = function(e)
 			if e.text ~= " " then return false end
 			if not e.again then change() end
