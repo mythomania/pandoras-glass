@@ -244,6 +244,8 @@ The user went through docs/questions.md. Their words, by entry:
 - Custom actions, backlog: "eventually i'd want custom actions like e.g. ~/filekbd.js"; "part of automation mostly, and would need to be integrated better with our shortcuts, but can potentially go in backlog". That file is a userscript of theirs for the browser's file pages: keys that open a random image, video or folder of the current folder, step to the next or previous numbered file, go to the containing folder, copy the path, and open a web address built from a pattern in the file's name.
 - From using it: "oh yeah we still cant play mp3s in file browser itself i think"; asked whether that means playing a sound file from within the folder view, without it opening a window of its own: "ya". And: "also ctrl+l when".
 - From using it: "the hover text on file name should be in a different window maybe otherwise it reflows so i cant click the i".
+- From using it: "hmm ctrl+i doesnt display \r\n in character card fields properly i think possibly?". The hover text that reflows is on the name in the row with the window's controls: "ya the one at the bottom".
+- Backlog: "low prio: token count with various tokenizers".
 
 ## Status, December 27, 2026
 
