@@ -278,3 +278,14 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.things` Button takes a text or a named picture.
 - **In a page:** nothing follows a file that ended and a file starts at full volume, as the computer's `sound` settings aren't sent to the page. Not confirmed that it plays there: the trial's pointer didn't reach Chromium, and Space on a chosen audio file did nothing.
 - **A renamed or moved file** that plays is stopped, as it's found by its name in the folder.
+
+## Model weights and programs
+- **What opening a .gguf, .safetensors, .exe or ELF file shows.** Taken: its metadata as a tree, since it has no other view (metadata.md). A program that is also an archive opens as the archive, and "Show metadata" shows the rest.
+- **A long text in the tree** (a chat template, a manifest) is shown whole and wrapped, as for image metadata. Taken: that; folding long texts would be a change to the tree for every file.
+- **The tensors' table** is reached with "Show as table" on the "Tensors" row, not shown at once. Taken: the facts first. Its totals are in the facts ("Parameters", "Tensor data"), not a row of the table.
+- **A vocabulary of 150,000 tokens** is in the tree as one folded row; making it took 0.28 s and 110 MB in a trial, in the app's own process. Taken: accepted. Reading it in another process, or leaving large arrays out until they are unfolded, would avoid the pause.
+- **`quantization` of a safetensors file** is the data type of most of its parameters ("F16"). Taken: yes, so one column and one search name cover both formats.
+- **The icon of a Windows program isn't in its info window,** only in folders. Taken: nothing built; the tree would need a row that is a picture.
+- **"Signed by"** names who the file says signed it. Taken: no check of the signature or the chain, and no word for "not verified" beside it.
+- **Programs on Linux have no ending,** so "Show metadata" isn't offered for them in a folder, where only the name is known; opening one shows it. Taken: left so.
+- **In a web page** none of this is shown: the page has no tree for data files and no image metadata either.

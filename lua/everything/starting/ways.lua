@@ -35,7 +35,8 @@ return function(o)
 		return out
 	end
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
-	local properties = require("film.facts").found_by(metadata.properties)
+	local weights, executables = require("weights.reading"), require("executables.reading").new({ is_there = function(path) return sys.files.status(path) ~= nil end })
+	local properties = executables.find_by(weights.find_by(require("film.facts").found_by(metadata.properties)))
 	-- What the columns of folders say of what is inside files: of folders on the disk, a few files at a time.
 	local read_values = require("files.read_values")
 	local values = read_values.named(read_values.new({ reader = properties, at_once = 4, most_kept = 100000 }), function(at, name, give)
@@ -87,6 +88,11 @@ return function(o)
 	end
 	local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, view_of, data_schemas, font_families)
 	local text_way = require("everything.ways.text")(coloring, o.text_help, require("everything.text_place"))
+	local weights_ways = require("everything.ways.facts")({ id = "weights", data = data_way, reading = { is_named = weights.is_named, matches = weights.matches, show = weights.show } })
+	-- The largest icon of a Windows program, decoded where images are.
+	local executable_ways = require("everything.ways.facts")({ id = "executable", data = data_way, reading = executables, picture_of = function(bytes, side, told)
+		sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
+	end })
 	local ways = {
 		require("everything.ways.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 			local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -100,8 +106,12 @@ return function(o)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
+		-- Before the Way for data: a safetensors file begins with JSON, though it isn't named as one.
+		weights_ways.shown,
 		data_way,
 		require("everything.ways.metadata")({ reading = metadata, read_font = require("font.metadata").new({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), data = data_way }),
+		weights_ways.asked,
+		executable_ways.asked,
 		o.run_way,
 		require("everything.ways.link")(),
 		require("everything.ways.document").new({ text = text_way, view_of = view_of, web = loading and loading.way or nil, drawing = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, colorer = coloring.colorer, languages = function() return sys.languages end,
@@ -117,6 +127,8 @@ return function(o)
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
 	table.insert(ways, #ways, require("everything.ways.archive")({ folder = ways[1] }))
+	-- After the Way for archives: a program that unpacks itself opens as what is in it.
+	table.insert(ways, #ways, executable_ways.shown)
 	-- Before the Way for data, which would show them as JSON.
 	local opening_boards = require("everything.opening_boards")
 	table.insert(ways, 4, require("everything.ways.board").new({ text = text_way, view_of = view_of, above = o.above, opener = opening_boards.new({
