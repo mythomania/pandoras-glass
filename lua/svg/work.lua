@@ -42,15 +42,16 @@ return function(sys)
 	--: is_function(read_all, {}, { String })
 
 	return function()
-		local scene, painter, piece = nil, nil, nil --: is(scene, Optional(scenes.Scene)); is(painter, Optional(painting.Painter)); is(piece, Optional(List(Number)))
+		local scene, painter, piece, is_incomplete = nil, nil, nil, false --: is(scene, Optional(scenes.Scene)); is(painter, Optional(painting.Painter)); is(piece, Optional(List(Number)))
 		local function open()
 			local all = read_all()
 			local svg, shaped, pictures = prepared.read(all)
 			local own = svg or all
 			if #own > MOST_BYTES then error("it's larger than 64 MB", 0) end
-			local root, why = markup.read(own)
+			local root, why, is_cut = markup.read(own)
 			if not root then error(why or "", 0) end
 			local new = scenes.read(root, {}, {})
+			if is_cut and not new.group.ink and #new.texts == 0 and #new.pictures == 0 then error("the file is incomplete", 0) end
 			local pixels = {} --: is(pixels, Map(String, painting.Level))
 			if shaped and pictures then
 				local by_key, sizes = {}, {} --: is(by_key, Map(String, texts.Shaped)); is(sizes, Map(String, texts.Size))
@@ -68,7 +69,7 @@ return function(sys)
 				-- What nobody could make isn't asked for again.
 				new.texts, new.pictures = {}, {}
 			end
-			scene, painter = new, painting.new(memory, new, pixels)
+			scene, painter, is_incomplete = new, painting.new(memory, new, pixels), is_cut
 			return new
 		end
 		--: is_function(open, {}, { scenes.Scene })
@@ -77,7 +78,8 @@ return function(sys)
 			--: is(numbers, List(Number)); is(question, String)
 			if question == "about" then
 				local now = scene or open()
-				local problem = #now.lacks > 0 and "Not shown: " .. table.concat(now.lacks, ", ") or ""
+				local lacks = #now.lacks > 0 and table.concat(now.lacks, ", "):gsub(", ([^,]*)$", " and %1") .. " aren't shown" or nil
+				local problem = is_incomplete and (lacks and lacks .. ", and " or "") .. "the file is incomplete" or lacks or ""
 				local said = table.concat({ ("%d"):format(now.width), ("%d"):format(now.height), "1", "1", "0", "svg", problem, "", "8", "0", "" }, "\0") .. "\0"
 				local wants = prepared.want(now) or ""
 				local room = memory.Bytes(#said + #wants)

@@ -34,7 +34,7 @@ function Layers:take(x0, y0, x1, y1, numbers)
 	end
 	local px = found or self.memory.Floats(max(1, floor(size)))
 	self.used = self.used + px:size() * 4
-	if self.used > self.most then error("its layers need too much memory", 0) end
+	if self.used > self.most then error("its filters, masks and groups need too much memory", 0) end
 	return { x0 = x0, y0 = y0, x1 = x0 + w, y1 = y0 + h, w = w, h = h, px = px }
 end
 --: is_function(Layers.take, { Layers, Number, Number, Number, Number, Number }, { Layer })

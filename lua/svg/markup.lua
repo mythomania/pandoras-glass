@@ -1,6 +1,6 @@
 -- The elements of an SVG file as a tree (pages.tree), as pages.selectors takes them. Names are without a prefix, of attributes, too: "xlink:href" is "href".
 --
---   markup.read(text) -> the <svg>, or nil and why it can't be read
+--   markup.read(text) -> the <svg>, or nil; why it can't be read, or nil; and whether it's incomplete
 --
 -- A file that is broken after some point is what it was up to there, as browsers show it.
 local tree = require("pages.tree")
@@ -141,9 +141,10 @@ function M.read(given)
 			at = place + 1
 		end
 	end
-	for _, node in ipairs(top.nodes) do if node.is == "element" and node.name == "svg" then return node, nil end end
-	return nil, "there is no <svg> in it"
+	local is_incomplete = #open > 1 or text:find("<", at, true) ~= nil
+	for _, node in ipairs(top.nodes) do if node.is == "element" and node.name == "svg" then return node, nil, is_incomplete end end
+	return nil, "there is no <svg> in it", is_incomplete
 end
---: is_function(M.read, { String }, { Optional(Element), Optional(String) })
+--: is_function(M.read, { String }, { Optional(Element), Optional(String), Boolean })
 
 return M

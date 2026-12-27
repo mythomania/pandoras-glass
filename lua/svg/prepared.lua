@@ -1,11 +1,13 @@
 -- An SVG file with what the process that reads it can't make itself: its texts as outlines, and the pictures in it as pixels. The process first says what it needs (`wants`), and gets all of it in one
 -- file in memory, together with the SVG itself.
 --
---   prepared.want(scene) -> what svg.scene still needs, as bytes, or nil; prepared.wanted(bytes) -> { texts, pictures }: keys and addresses, or nil if it isn't that
+--   prepared.want(scene) -> what svg.scene still needs, as bytes, or nil; prepared.wanted(bytes) -> { texts, pictures }: keys, and the bytes of the pictures in it, or nil if it isn't that
 --   prepared.write(svg, shaped, pictures) -> bytes: in the order of what was wanted; nil for what there isn't
 --   prepared.read(bytes) -> svg, shaped, pictures; or nil if these bytes are something else, such as the SVG alone
+local hash = require("web.hash")
 local json = require("web.json")
 local paths = require("svg.paths")
+local percent = require("web.percent")
 local scenes = require("svg.scene")
 local texts = require("svg.texts")
 
@@ -40,20 +42,39 @@ local function number(value, least, most)
 end
 --: is_function(number, { Optional(Json), Number, Number }, { Optional(Number) })
 
+-- What a data: address stands for (RFC 2397), or "".
+local function data_of(address)
+	--: is(address, String)
+	local comma = address:find(",", 1, true)
+	if not comma then return "" end
+	local data = address:sub(comma + 1)
+	if address:sub(1, comma - 1):lower():find(";%s*base64%s*$") then return hash.from_base64(data:find("%", 1, true) and percent.decoded(data) or data) end
+	return percent.decoded(data)
+end
+--: is_function(data_of, { String }, { String })
+
 function M.want(scene)
 	--: is(scene, scenes.Scene)
 	if #scene.texts == 0 and #scene.pictures == 0 then return nil end
-	local its_texts, its_pictures = {}, {} --: is(its_texts, List(Json)); is(its_pictures, List(Json))
+	local its_texts, its_pictures, all = {}, {}, {} --: is(its_texts, List(Json)); is(its_pictures, List(Json)); is(all, List(String))
 	for i, one in ipairs(scene.texts) do its_texts[i] = one end
-	for i, one in ipairs(scene.pictures) do its_pictures[i] = one end
-	return json.write_any({ is = "object", fields = { texts = { is = "list", items = its_texts }, pictures = { is = "list", items = its_pictures } } })
+	for i, one in ipairs(scene.pictures) do
+		local data = data_of(one)
+		its_pictures[i], all[i] = #data, data
+	end
+	local said = json.write_any({ is = "object", fields = { texts = { is = "list", items = its_texts }, pictures = { is = "list", items = its_pictures } } })
+	return #said .. "\n" .. said .. table.concat(all)
 end
 --: is_function(M.want, { scenes.Scene }, { Optional(String) })
 
 function M.wanted(bytes)
 	--: is(bytes, String)
-	local value = json.read_any(bytes)
+	local size = tonumber(bytes:match("^(%d+)\n") or "")
+	if not size then return nil end
+	local at = #tostring(size) + 2
+	local value = json.read_any(bytes:sub(at, at + size - 1))
 	if not value then return nil end
+	at = at + size
 	local out, all = { texts = {}, pictures = {} }, 0 --: is(out, Wants)
 	for i, one in ipairs(list_of(field(value, "texts"))) do
 		if type(one) ~= "string" then return nil end
@@ -61,8 +82,10 @@ function M.wanted(bytes)
 		out.texts[i] = i <= MOST_TEXTS and #one <= MOST_TEXT and all <= MOST_IN_ALL and one or ""
 	end
 	for i, one in ipairs(list_of(field(value, "pictures"))) do
-		if type(one) ~= "string" then return nil end
-		out.pictures[i] = i <= MOST_PICTURES and one or ""
+		local long = number(one, 0, #bytes)
+		if not long then return nil end
+		out.pictures[i] = i <= MOST_PICTURES and bytes:sub(at, at + long - 1) or ""
+		at = at + long
 	end
 	return out
 end

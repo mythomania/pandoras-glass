@@ -3,6 +3,7 @@
 --   letters(all) -> shape(key) -> svg.texts' Shaped, or nil if there is no font. all: text.fonts'. key: of svg.texts
 --
 -- Glyphs with colors of their own, such as most emoji, have no outline and stay empty.
+local choices = require("text.font_choice")
 local fonts = require("text.fonts")
 local layouts = require("text.layout")
 local paths = require("svg.paths")
@@ -10,8 +11,9 @@ local texts = require("svg.texts")
 
 --: local Face = fonts.Face
 --: local Path = paths.Path
---: Listed = Function({ List(Face), Optional(fonts.More) }, { layouts.Fonts })
---: All = { family_face = Function({ String, Optional(Number) }, { Optional(Face) }), preferred_face = Function({ List(String), Optional(Number) }, { Optional(Face) }), list = Listed }
+--: Listed = Function({ List(Face), Optional(fonts.More) }, { fonts.FontList })
+--: All = { family_face = Function({ String, Optional(Number), Optional(choices.Choice) }, { Optional(Face) }), preferred_face = Function({ List(String), Optional(Number), Optional(choices.Choice) }, { Optional(Face) }), list = Listed }
+--: extends(fonts.FontList, layouts.Fonts)
 
 local GENERIC = { ["sans-serif"] = true, serif = true, monospace = true, ["system-ui"] = true, cursive = true, fantasy = true, math = true, emoji = true } --: is(GENERIC, Set(String))
 -- What letters are laid out at. Nothing is rounded to it.

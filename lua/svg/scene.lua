@@ -173,7 +173,7 @@ function M.read(root, shaped, images)
 
 	local function new_node()
 		count = count + 1
-		if count > MOST_NODES then error("it has more than " .. MOST_NODES .. " elements, with those that <use> repeats", 0) end
+		if count > MOST_NODES then error("it has more than " .. MOST_NODES .. " elements, including those that <use> repeats", 0) end
 	end
 	-- As it's in the file, for what is only referred to.
 	local function style_of(element)
@@ -619,7 +619,7 @@ function M.read(root, shaped, images)
 		local address = element.attributes.href or ""
 		if around.is_clip or own.visibility == "hidden" then return end
 		if not address:find("^%s*data:") then
-			if address ~= "" then lack("linked pictures") end
+			if address ~= "" then lack("linked images") end
 			return
 		end
 		local size = images[address]
@@ -677,7 +677,7 @@ function M.read(root, shaped, images)
 		local target = referred(element.attributes.href)
 		if not target then
 			local address = element.attributes.href or ""
-			if address ~= "" and address:sub(1, 1) ~= "#" then lack("linked pictures") end
+			if address ~= "" and address:sub(1, 1) ~= "#" then lack("linked images") end
 			return
 		end
 		local x, y = length_of(element, own, "x", around.view.w, 0), length_of(element, own, "y", around.view.h, 0)

@@ -33,7 +33,7 @@ local AHEAD, MOST_AHEAD = 300, 2 ^ 25
 -- An animation that is later than this (ms) goes on from where it is instead of catching up. It wasn't seen meanwhile, or this computer is too slow for it.
 local LOST = 1000
 
---: Source = { width = Number, height = Number, count = Number, has_alpha = Boolean, read = Method({ pictures.Wanted, pictures.Shown }, { pictures.Request }) }
+--: Source = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, read = Method({ pictures.Wanted, pictures.Shown }, { pictures.Request }) }
 --: extends(pictures.Picture, Source)
 --: extends(controls.Box, steps.Box)
 --: Begin = Function({ Function({ Optional(pictures.Image) }, {}) }, {})
@@ -69,7 +69,7 @@ local function share_of(picture)
 	local known = shares[picture]
 	if known then return known end
 	local shown = {} --: is(shown, List(Large))
-	local source = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, let_go = function() end,
+	local source = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, finest = picture.finest, let_go = function() end,
 		bytes = function(tile)
 			local at = steps.place(picture.width, picture.height, tile)
 			return at.across * at.down * 4
