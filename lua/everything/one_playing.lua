@@ -13,6 +13,7 @@
 --     sounds(is_it): whether the holder plays now, and is_it(its address). look(is_it) -> its sound as it's heard now (everything.moving_levels' Look), for another view of
 --       the same thing, such as a side preview beside the folder that plays it; nil: it isn't the holder's, or nothing is heard. One file has an address in each folder view
 --       that reaches it, so the caller says which addresses are its thing's
+--     pause_all() -> resume: pauses every announced one that plays. resume() plays those of them that are still there and don't play
 --   Holder: at: the address of what it plays. state(): where it is. stop(): also called when it's paused or over, and does nothing then. look(): as its voice's or player's; nil: it has none
 --   Remote: at, name: the file's. state(): as a Holder's. length(): seconds, 0: unknown. about(): what the file says of itself, by lower-case names such as "title" and "artist"
 --     play(), pause(), go(seconds), set_volume(from 0 to 1), stop(). step(by) -> whether there was a file to go to, 1: the next, -1: the one before; nil: there are no others
@@ -60,6 +61,7 @@ local M = {}
 --:   watch = Function({ Function({ Boolean }, {}) }, { Function({}, {}) }),
 --:   sounds = Function({ Function({ String }, { Boolean }) }, { Boolean }),
 --:   look = Function({ Function({ String }, { Boolean }) }, { Optional(moving_levels.Look) }),
+--:   pause_all = Function({}, { Function({}, {}) }),
 --: }
 
 function M.new()
@@ -131,6 +133,13 @@ function M.new()
 		local now = holder
 		local look = now and is_it(now.at) and now.look or nil
 		return look and look() or nil
+	end, pause_all = function()
+		local paused = {} --: is(paused, List(Remote))
+		for _, one in ipairs(remotes) do if one.state().is_playing then paused[#paused + 1] = one end end
+		for _, one in ipairs(paused) do one.pause() end
+		return function()
+			for _, one in ipairs(paused) do if plays[one] ~= nil and not one.state().is_playing then one.play() end end
+		end
 	end } --: is(own, Stage)
 	return own
 end
