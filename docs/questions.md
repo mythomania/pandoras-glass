@@ -227,6 +227,9 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **Which texts fold there:** those of more than 80 bytes or more than one line; shorter ones are shown as before, with `{{char}}` as written. Taken: that.
 - **A version 1 card as JSON whose description is longer than 4 KB** isn't recognized by its beginning, as only `name` and `description` are seen there and many other files have both. Taken: left; "Show as card" by the name still opens it until the windows offer it by content.
 - **The index reads every file again once,** as the properties reader has a new version (the property `contains`). Taken: that.
+- **A chat opens at its first messages,** as every document does, and "Last" goes to the end once the file was walked. Taken: that. Open: whether it should open at the latest messages, as chat programs do.
+- **A recognized chat still opens as JSON Lines,** and "Show as chat" opens a second window, as "Show as card" does; `default_view.sillytavern_chat = "chat"` opens it as the chat. Taken: that, until a window can switch between the two; then the chat could be what opens.
+- **What a message shows:** name, `send_date` as the file has it, the text, other swipes folded. Taken: nothing of `extra` (model, reasoning, token counts), which the tree view has.
 - **Cards in the web page.** Taken: not there. A page can't read the bytes of a PNG, so the computer has to read the card for it.
 
 ## Checking scripts, and running them

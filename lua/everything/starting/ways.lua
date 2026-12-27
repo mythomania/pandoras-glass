@@ -148,12 +148,15 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	-- Before the Ways for pictures and data, which show the file that a character card is in.
+	-- Before the Ways for pictures and data, which show the file that a character card or a chat is in.
 	for _, one in ipairs(ways) do
 		if one.id == "document" then
 			local card_ways = require("everything.ways.card")({ document = one, view_of = view_of })
 			table.insert(ways, 2, card_ways.first)
 			table.insert(ways, #ways, card_ways.asked)
+			local chat_ways = require("everything.ways.chat")({ document = one, view_of = view_of })
+			table.insert(ways, 2, chat_ways.first)
+			table.insert(ways, #ways, chat_ways.asked)
 			break
 		end
 	end

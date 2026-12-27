@@ -172,6 +172,7 @@ M.people = {
 	run_again = { label = "Run again", is_here = true },
 	stop_program = { label = "Stop", is_here = true },
 	show_as_card = { label = "Show as card" },
+	show_as_chat = { label = "Show as chat" },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -350,6 +351,7 @@ local WORDS = {
 	save_without_metadata = "remove strip clean exif location camera prompt privacy",
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
 	show_as_card = "character card description scenario greeting first message sillytavern tavern chub",
+	show_as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
 	copy_entry_path = "copy where the entry is key",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -441,6 +443,7 @@ M.bindings = {
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
 	{ id = "show_as_card", scope = "thing" },
+	{ id = "show_as_chat", scope = "thing" },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
 	{ id = "show_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
@@ -673,6 +676,7 @@ M.groups = {
 		run_again
 		stop_program
 		show_as_card
+		show_as_chat
 		unpack
 		share
 		save
