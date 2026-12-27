@@ -186,7 +186,7 @@ function M.new(browser, native, o)
 		local id = node.id
 		local own = tables[id]
 		if not own then
-			local shown = rows.new({ browser = browser, matcher = matcher, when_idle = native.when_idle, table = node, port = port, el = el, soon = soon, make = function(key, index, is_unseen)
+			local shown = rows.new({ browser = browser, matcher = matcher, when_idle = native.when_idle, table = node, port = port, el = el, soon = soon, shown = update_drawn, make = function(key, index, is_unseen)
 				local one = tables[id]
 				local piece = markup.row(page_now(), one and one.el or el, key, index, is_unseen and unseen or options, before)
 				if piece.kind == "words" then error("a line is an element", 0) end

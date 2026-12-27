@@ -212,6 +212,26 @@ return function(hb, memory)
 		return s
 	end
 
+	-- Face index (from 0) of the bytes of a font file as a file of its own, in one weight (as in CSS) if it's a variable font, for programs that only take the first face and the default of its
+	-- axes. nil: it has no glyphs, or is damaged. A font with all of Chinese takes most of a second.
+	function M.single(data, index, weight)
+		--: is(data, View)
+		--: is(index, Number)
+		--: is(weight, Number)
+		local blob = blob_of(data)
+		local face = made(hb.hb_face_create(blob, index), "face")
+		local wanted = made(hb.hb_subset_input_create_or_fail(), "list of what to keep")
+		hb.hb_subset_input_keep_everything(wanted)
+		hb.hb_subset_input_pin_axis_location(wanted, face, tag("wght"), weight)
+		local own = hb.hb_subset_or_fail(face, wanted)
+		local bytes = own and take(hb.hb_face_reference_blob(own))
+		if own then hb.hb_face_destroy(own) end
+		hb.hb_subset_input_destroy(wanted)
+		hb.hb_face_destroy(face)
+		hb.hb_blob_destroy(blob)
+		return bytes
+	end
+
 	-- The bytes of a table, or nil when the face has none.
 	function Face:table(t) return take(hb.hb_face_reference_table(self.hb, tag(t))) end
 

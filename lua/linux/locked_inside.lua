@@ -1,6 +1,7 @@
 -- What a locked process has inside, on Linux (locked.child): the socket as descriptor 3, the film as 0, and a file in memory that it makes for the other side.
 --
---   inside(sys, parent, limits) -> a locked.child Inside, or nil if whoever started it is gone. sys: { c, memory, architecture }, as linux.lua has them; parent: the id of its process
+--   inside(sys, parent, limits, paths) -> a locked.child Inside, or nil if whoever started it is gone. sys: { c, memory, architecture }, as linux.lua has them; parent: the id of its process;
+--     paths: of the files that it may read, which stay open
 local child = require("locked.child")
 local libc = require("c.libc")
 local lock = require("linux.lock")
@@ -11,10 +12,11 @@ local sockets = require("linux.sockets")
 
 --: System = { c = libc.Library, memory = memories.Memory, architecture = String }
 
-local function inside(sys, parent, limits)
+local function inside(sys, parent, limits, paths)
 	--: is(sys, System)
 	--: is(parent, Number)
 	--: is(limits, processes.Limits)
+	--: is(paths, List(String))
 	local c, memory = sys.c, sys.memory
 
 	-- If the other side ends, so does this, whatever it does then.
@@ -31,16 +33,22 @@ local function inside(sys, parent, limits)
 	local time = c.new.timespec(1)
 
 	-- All of these only with what a locked process may call.
-	local function read(at, room)
+	local function read_from(file, at, room)
+		--: is(file, libc.Descriptor)
 		--: is(at, Number)
 		--: is(room, memories.Bytes)
 		while true do
-			local got, reason = c.pread(film_file, room, at)
+			local got, reason = c.pread(file, room, at)
 			if got then return got end
 			if reason ~= c.EINTR then return nil end
 		end
 	end
-	--: is_function(read, { Number, memories.Bytes }, { Optional(Number) })
+	--: is_function(read_from, { libc.Descriptor, Number, memories.Bytes }, { Optional(Number) })
+	local readable = {} --: is(readable, List(child.Readable))
+	for i, path in ipairs(paths) do
+		local file = c.open(path, c.O_RDONLY + c.O_CLOEXEC)
+		readable[i] = { size = file and c.lseek(file, 0, c.SEEK_END) or 0, read = function(at, room) return file and read_from(file, at, room) or nil end }
+	end
 	local function write(at, bytes)
 		--: is(at, Number)
 		--: is(bytes, memories.Bytes)
@@ -54,7 +62,7 @@ local function inside(sys, parent, limits)
 	end
 	--: is_function(write, { Number, memories.Bytes }, { Boolean })
 
-	return { memory = memory, film = { read = read, rewind = function() c.lseek(film_file, 0, c.SEEK_SET) end }, place = { write = write }, now_ms = function()
+	return { memory = memory, film = { read = function(at, room) return read_from(film_file, at, room) end, rewind = function() c.lseek(film_file, 0, c.SEEK_SET) end }, readable = readable, place = { write = write }, now_ms = function()
 		c.clock_gettime(c.CLOCK_MONOTONIC, time)
 		return time:get_tv_sec(0) * 1000 + time:get_tv_nsec(0) / 1e6
 	end, begin = function()
@@ -82,6 +90,6 @@ local function inside(sys, parent, limits)
 		return table.concat(parts)
 	end }
 end
---: is_function(inside, { System, Number, processes.Limits }, { Optional(child.Inside) })
+--: is_function(inside, { System, Number, processes.Limits, List(String) }, { Optional(child.Inside) })
 
 return inside

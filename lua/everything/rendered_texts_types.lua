@@ -12,6 +12,13 @@ local own = {
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
+	["everything.rendered_texts.Beginning"] = { is = "record",
+		fields = {
+			{ name = "format", kind = { is = "text", holds = "nothing private" } },
+			{ name = "file", kind = { is = "type", name = "files.file.File" } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
 	["everything.rendered_texts.Rendered"] = { is = "record",
 		fields = {
 			{ name = "html", kind = { is = "text", holds = "content" } },
@@ -40,6 +47,7 @@ local own = {
 		fields = {},
 		functions = {
 			{ name = "read", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.rendered_texts.What" }, gives = { is = "type", name = "everything.rendered_texts.Rendered" }, is_optional = false },
+			{ name = "read_beginning", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.rendered_texts.Beginning" }, gives = { is = "type", name = "everything.rendered_texts.Rendered" }, is_optional = false },
 			{ name = "find_block", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.rendered_texts.Block" }, gives = { is = "optional", of = { is = "number" } }, is_optional = false },
 			{ name = "load_picture", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "everything.rendered_texts.Picture" }, gives = { is = "type", name = "files.file.File" }, is_optional = false },
 			{ name = "allow_pictures", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "files.file.File" }, gives = { is = "nothing" }, is_optional = true },

@@ -84,7 +84,7 @@ return function(o)
 		-- Why pictures from the web couldn't be loaded, by their address.
 		local is_once, failures = false, {} --: is(failures, Map(String, String))
 		local try_again = function(_) end --: is(try_again, Function({ String }, {}))
-		local go_inside = function(_) end --: is(go_inside, Function({ String }, {}))
+
 		local restyle = function() end
 		local person = around.person
 		-- held: the pictures that are in the document itself, by the address that it has for them.
@@ -175,12 +175,8 @@ return function(o)
 				if offered then return offer(offered) end
 				local again = links.again(address)
 				if again then return try_again(again) end
-				-- To another chapter, which is a part of the same page here.
-				local place = document and document.read_picture and not links.loaded(address) and not address:find("^%a[%w+.-]*:") and (address:match("#(.*)$") or "")
-				if place then
-					go_inside(place)
-					return
-				end
+				-- A link inside a book leads to a part of this page, or to nothing.
+				if document and document.read_picture and not links.loaded(address) and not address:find("^%a[%w+.-]*:") then return around.say("This place isn't in the document.") end
 				local follow = around.follow_link
 				if follow then follow(address) end
 			end })
@@ -197,7 +193,7 @@ return function(o)
 				viewing:restyle()
 			end)
 		end
-		go_inside = function(name) if not part:go(name) then around.say("This place isn't in the document.") end end
+
 		try_again = function(address)
 			failures[address] = nil
 			restyle()

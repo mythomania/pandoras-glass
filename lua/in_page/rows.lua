@@ -2,7 +2,7 @@
 -- browser lay out only the groups that are near. Beyond MOST_LINES the others hold only their names, which the browser's own search finds. So 100,000 songs are 1,000 groups and some hundred lines. A line that isn't here yet
 -- (ui.control's Source) is asked for by the group that it's in, which shows its lines once it has all of them.
 --
---   rows.new({ browser, matcher, when_idle, table, port, el, make, soon }) -> Rows. make(id, index, is_unseen): the elements of a line. soon(): has refresh() called, as something in a line is different. when_idle(work): once the browser has time
+--   rows.new({ browser, matcher, when_idle, table, port, el, make, soon, shown }) -> Rows. shown(): called after lines were put there or changed. make(id, index, is_unseen): the elements of a line. soon(): has refresh() called, as something in a line is different. when_idle(work): once the browser has time
 --     rows.table: its element. rows:across(): how many lines are side by side. rows:seen(): how many are in sight, without the last. rows:node(id)
 --     rows:update(el): the table is another one, or what it shows. rows:forget_heights(): the lines look different, so the groups that have none now would be of another height
 --     rows:refresh(active): something in the lines that are there may be different. active: the line that holds its place if one of them grows
@@ -30,7 +30,7 @@ local M = {}
 -- height: when it was near the last time; nil if it never was. stands: the size that the browser has instead of laying it out, "" for none. reader: of which lines are in it.
 --: Group = { node = Element, lines = Optional(List(Line)), is_near = Boolean, names = String, height = Optional(Number), stands = Optional(String), reader = changes.Reader }
 --: Ids = { all = List(String), is_here = Boolean }
---: Options = { browser = browsers.Window, matcher = matching.Matcher, when_idle = Function({ Function({}, {}) }, {}), table = Element, port = ports.Port, el = Table, make = Function({ String, Number, Boolean }, { Wanted }), soon = Function({}, {}) }
+--: Options = { browser = browsers.Window, matcher = matching.Matcher, when_idle = Function({ Function({}, {}) }, {}), table = Element, port = ports.Port, el = Table, make = Function({ String, Number, Boolean }, { Wanted }), soon = Function({}, {}), shown = Function({}, {}) }
 
 -- About as many lines in a group.
 local SIZE = 100
@@ -141,15 +141,21 @@ local function show(self, group, at)
 	local before = group.lines
 	group.lines = lines
 	if before and same_lines(before, lines) then
+		local is_other = false
 		for i, line in ipairs(lines) do
 			local one = node.children.item(i - 1)
-			if one and line ~= before[i] then self.matcher.match(one, line.wanted) end
+			if one and line ~= before[i] then
+				self.matcher.match(one, line.wanted)
+				is_other = true
+			end
 		end
+		if is_other then self.shown() end
 		return
 	end
 	local pieces = {} --: is(pieces, List(markup.Piece))
 	for i, line in ipairs(lines) do pieces[i] = line.wanted end
 	self.matcher.match_all(node, pieces, nil)
+	self.shown()
 	for _, line in ipairs(before or {}) do
 		if self.lines[line.id] == line and not is_in[line.id] then
 			local index, is_there = source.index_of(line.id)
@@ -264,7 +270,7 @@ function M.new(o)
 	local sight = browser.IntersectionObserver.new(function(entries) seen(entries) end, { rootMargin = "200% 0px", scrollMargin = "200% 0px" })
 	-- each: CSS pixels for each line, as measured last. Until then a guess, as groups without any height would all be in sight, and all be asked for.
 	-- later: the next of those that aren't near to be brought up to date; nil if all are. held: where to go, while it isn't known yet where that is, or its lines aren't here. stood: the line that it stood at last.
-	local self = setmetatable({ browser = browser, matcher = o.matcher, when_idle = o.when_idle, table = node, port = o.port, el = o.el, make = o.make, soon = o.soon, groups = groups, lines = lines, sight = sight, size = SIZE, wide = 1, each = 30, width = 0,
+	local self = setmetatable({ browser = browser, matcher = o.matcher, when_idle = o.when_idle, table = node, port = o.port, el = o.el, make = o.make, soon = o.soon, shown = o.shown, groups = groups, lines = lines, sight = sight, size = SIZE, wide = 1, each = 30, width = 0,
 		later = nil, marked = nil, held = nil, stood = nil, going = changes.reader(o.soon), watcher = nil, is_closed = false }, Rows)
 	--: is(self.later, Optional(Number)); is(self.marked, Optional(Element)); is(self.held, Optional(Place)); is(self.stood, Optional(String)); is(self.watcher, Optional(browsers.ResizeObserver))
 	seen = function(entries)

@@ -179,6 +179,13 @@ local function number_check(head, how, label, value, name, lo, hi, masks, requir
 	return "core.whole" .. start .. ", " .. number(lo) .. ", " .. number(hi) .. (#never > 0 and ", " .. name .. "_never" or "") .. ")"
 end
 
+-- What C gets if a callback fails. LuaJIT makes NULL of nil.
+local function failed_answer(callback)
+	--: is(callback, Callback)
+	local result = callback.result
+	return result and result.how ~= "handed" and number(callback.answer) or "nil"
+end
+
 local function kind_of(name)
 	--: is(name, String)
 	return "library.kinds" .. member(name)
@@ -402,7 +409,7 @@ local function write_layout(layout)
 			head:add("scale = " .. field.scale .. ", least = " .. number(field.lo) .. ", most = " .. number(field.hi) .. ", reads = " .. tostring(field.reads) .. ",")
 			if callback then
 				head:add("type = " .. quoted(callback.type) .. ", convert = call_" .. field.name .. ", answer = "
-					.. (callback.result and number(callback.answer) or "nil") .. ", has_threads = " .. tostring(callback.has_threads) .. ", starts = "
+					.. failed_answer(callback) .. ", has_threads = " .. tostring(callback.has_threads) .. ", starts = "
 					.. tostring(layout.starts ~= "") .. ", is_through = " .. tostring(callback.is_through) .. ",")
 			end
 			head:add("read = function(p, i) return p[i]" .. access(field.path) .. " end,")
@@ -541,7 +548,7 @@ function write_callback(head, callback, label, name)
 	--: is(names, List(String)); is(given, List(String)); is(passed, List(String)); is(stacked, List(String))
 	local seen = { shown = true, func_ = true }
 	--: is(seen, Map(String, Boolean))
-	--: Room = { own = String, make = String }
+	--: Room = { own = String, is_optional = Boolean, make = String }
 	local rooms = {}
 	--: is(rooms, List(Room))
 	for index, param in ipairs(callback.params) do
@@ -592,8 +599,8 @@ function write_callback(head, callback, label, name)
 			given[#given + 1] = "(" .. own .. " ~= nil and " .. value .. " or nil)"
 		elseif how == "room" then
 			local size = param.sizes[1]
-			rooms[#rooms + 1] = { own = own, make = "core.room(" .. layout_of(param.memory) .. ", "
-				.. (size and "tonumber(" .. (names[size.of] or "") .. ")" or number(param.least)) .. ")" }
+			rooms[#rooms + 1] = { own = own, is_optional = param.nullable, make = (param.nullable and own .. " ~= nil and " or "") .. "core.room(" .. layout_of(param.memory) .. ", "
+				.. (size and "tonumber(" .. (names[size.of] or "") .. ")" or number(param.least)) .. ")" .. (param.nullable and " or nil" or "") }
 			given[#given + 1] = own .. "_room"
 		elseif how == "handle" then
 			given[#given + 1] = "core.shown(shown, " .. kind_of(param.kind) .. ", " .. own .. ", " .. tostring(param.is_new) .. ")"
@@ -606,13 +613,13 @@ function write_callback(head, callback, label, name)
 	end
 	head:add((result and "local answer = " or "") .. "func_(" .. table.concat(given, ", ") .. ")")
 	for _, room in ipairs(rooms) do
-		head:add("core.fill(" .. room.own .. ", " .. room.own .. "_room)")
+		head:add((room.is_optional and "if " .. room.own .. "_room then " or "") .. "core.fill(" .. room.own .. ", " .. room.own .. "_room)" .. (room.is_optional and " end" or ""))
 	end
 	if result then
 		-- Lists are created at each call instead of once, which doesn't matter because callbacks aren't compiled anyway.
 		head:add(number_check(head, result.how, label .. ", the answer", "answer", "answer", result.lo, result.hi, result.masks, 0,
 			result.values, result.never))
-		head:add(result.how == "boolean" and "return answer and 1 or 0" or "return answer")
+		head:add(result.how == "boolean" and "return answer and 1 or 0" or result.how == "handed" and "return core.handed(answer)" or "return answer")
 	end
 	head:close("end")
 end
@@ -733,6 +740,7 @@ local function write_call(call, library)
 		end
 		return false
 	end
+
 	-- The expression for the cell of a parameter.
 	local function cell_of(index)
 		--: is(index, Number)
@@ -849,7 +857,7 @@ local function write_call(call, library)
 				given[#given + 1] = own
 			end
 		end
-		if param.keep == "param" or param.keep == "result" then
+		if param.keep == "param" or param.keep == "result" or param.keep == "forever" then
 			body:add("core.keepable(" .. quoted(label) .. ", " .. cell_of(index) .. ", " .. tostring(param.refers) .. ")")
 		end
 		if optional then
@@ -1070,7 +1078,7 @@ local function write_call(call, library)
 		if callback then
 			write_callback(head, callback, label, "call_" .. own)
 			body:add("local " .. own .. "_cell = core.callback(library, " .. quoted(label) .. ", " .. quoted(callback.type) .. ", "
-				.. own .. ", call_" .. own .. ", " .. (callback.result and number(callback.answer) or "nil") .. ", " .. tostring(callback.is_through) .. ", "
+				.. own .. ", call_" .. own .. ", " .. failed_answer(callback) .. ", " .. tostring(callback.is_through) .. ", "
 				.. tostring(callback.has_threads) .. ")")
 			local keeper = call.params[callback.keeper]
 			if callback.is_during then
@@ -1098,7 +1106,9 @@ local function write_call(call, library)
 		if param then
 			body:add("local " .. own .. "_lent = core.lend(" .. quoted(call.name .. ", " .. param.label) .. ", " .. own .. ", "
 				.. tostring(param.is_read) .. ", " .. own .. "_reads, library)")
-			if is_staying(param) then
+			if param.keep == "forever" then
+				table.insert(after_call, 1, "core.keep_lent_forever(library, " .. own .. "_lent, " .. own .. ".store)")
+			elseif is_staying(param) then
 				staying[#staying + 1] = own .. "_lent"
 			else
 				table.insert(after_call, 1, "core.give_back(" .. own .. "_lent)")

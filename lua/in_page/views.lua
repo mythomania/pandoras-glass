@@ -165,14 +165,14 @@ function M.new(o, told)
 				end)
 			end)
 		end } --: is(web, document_way.Web)
-		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, drawing = parts.drawing_documents({ documents = documents, file_at = file_at, color = color, tiles = found.value, language_of = function(name)
+		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, drawing = parts.drawing_documents({ documents = documents, file_at = file_at, file_of = file_of, color = color, tiles = found.value, language_of = function(name)
 			local one = languages.called(known_languages, name)
 			return one and one.name or nil
 		end, picture_at = function(from, address, told)
 			local at = not links.is_web(address) and o.linked(from, address) or nil
 			if at then file_at(at, told) else told(nil) end
 		end }) })
-		ways[#ways + 1] = pdf.new(parts.framed_pdf)
+		ways[#ways + 1] = pdf.new(o.browser, parts.framed_pdf, o.types)
 		ways[#ways + 1] = text_way
 		ways[#ways + 1] = unknown()
 		told(ways, "")
