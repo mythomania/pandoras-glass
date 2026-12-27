@@ -26,9 +26,9 @@ The formats were already read by `lua/files/inside.lua` and its Formats, which r
 
 - **A drag out of an archive copies,** as a drag from another volume does on Windows and macOS. It goes through the same code as every drag (`thing_window`'s `carry`, `handed.offer`, `pasting.put`), so modifier keys apply to it as to any other.
 - **Unpack** (the action "Extract Here", on files that are archives by their name, and in a window that shows one) puts the result beside the archive. An archive with one top entry gives that entry; one with several gives a folder named after the archive ("photos.tar.gz" gives "photos"). A taken name gets a number. Nothing is overwritten: both come from `doing`'s existing rules for copies.
-- **A partly written result never looks finished.** A file only appears under its name when it's complete (`add_file_in_pieces`). A folder is written as `NAME.part` and renamed at the end, as copies between disks are.
+- **A partly written result never looks finished.** A file only appears under its name when it's complete (`add_file_in_pieces`). A folder is written as `NAME.part` and renamed at the end, as copies between disks are. When unpacking fails or is stopped, `NAME.part` is removed: what a damaged archive still has can be copied out of its window entry by entry, and a leftover folder would have to be looked through and deleted by hand.
 - **Stopping, progress and undo** are those of copying: the window says that it's unpacking and that Escape stops it, and undo moves what was unpacked to the trash as one step.
-- **Lost:** the times of the files, which become the time of unpacking, because `folders.add_copy` has no way to pass them on yet.
+- **Times:** a file keeps the time of its last change from the archive (`File.set_changed_at`, which `folders.add_copy` calls for every copy between storages). ZIP has it in the "UT" and NTFS fields; a ZIP with only the old DOS time, which is in the unknown time zone of whoever packed it, gets the time of unpacking. Folders get the time of unpacking.
 
 ## Safety
 
@@ -46,7 +46,7 @@ An archive comes from strangers. Nothing is ever written outside of the target f
 | more content than it declares | reading fails |
 | more than fits on the disk | refused before anything is written: the declared sizes are added up and compared with the free space (`room`). While unpacking, no more than that is written, so an entry without a declared size can't fill the disk either |
 | more than 2^20 entries | the archive fails |
-| a name that the file system can't hold, or two names that differ only in case on a file system that doesn't tell them apart | unpacking stops there and says which; the result stays as `NAME.part` |
+| a name that the file system can't hold, or two names that differ only in case on a file system that doesn't tell them apart | unpacking stops there and says which; nothing stays |
 | encrypted entries | listed; reading fails with that reason |
 
 Code in C never reads an archive in the program's own process: ZIP, tar, gzip and asar are read by our own Lua, the others by libarchive in a process per archive that can reach no files and no network (`apart/archives.lua`).

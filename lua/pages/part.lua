@@ -1,7 +1,8 @@
 -- A document as a part of a UI that is drawn by ourselves (ui.elements), wherever that stands and as often as somebody wants; it scrolls by itself: scrolled piece by piece, so a long one costs no more than what is seen of it.
 --
 --   part.new(viewing, options) -> Part. options.name: what it's called. options.kept: ui.kept's, for where it is scrolled to and for time. options.screen(): the screen's size and
---     density. options.ring: the color around a link that has the focus
+--     density. options.ring: the color around a link that has the focus.
+--   part:ask(): it wants the keyboard, as soon as it's there
 --   part:element(key, grows) -> the element. grows: it is only as high as what is in it, if there is more room. What it takes: Tab goes to its links, Enter follows them; Ctrl+A and Ctrl+C; Shift with an arrow, Home or End changes what is selected; Escape unselects; dragging, a double and a triple press select;
 --     Home and End go to its beginning and end. Everything else that scrolls comes with the view
 --   part.bar: a scroll bar's (ui.bar). ui.shown takes a Part as it is
@@ -35,6 +36,7 @@ local MOST_CELLS = 400
 --: Options = { name = Function({}, { String }), kept = kept.Kept, place = String, screen = Function({}, { Screen }), ring = Number, borrowed = Optional(borrowing.Borrowed) }
 --: Spot = { y = Number, h = Number }
 -- Something in a piece that somebody who can't see it is told of, with where it is.
+--: Arranged = { of = Optional(viewings.Piece), made = Map(String, elements.Arrange) }
 --: Cell = { name = String, is_heading = Boolean, x = Number, y = Number, w = Number, h = Number }
 --: Row = { cells = List(Cell), x = Number, y = Number, w = Number, h = Number }
 
@@ -46,11 +48,12 @@ local searched
 function M.new(viewing, options)
 	--: is(viewing, viewings.Viewing); is(options, Options)
 	local spots, draws, arranges, fills = {}, {}, {}, {}
-	--: is(spots, Map(String, Spot)); is(draws, Map(String, elements.Draw)); is(arranges, Map(String, elements.Arrange)); is(fills, Map(String, elements.Fill))
+	--: is(spots, Map(String, Spot)); is(draws, Map(String, elements.Draw)); is(arranges, Map(String, Arranged)); is(fills, Map(String, elements.Fill))
 	local known = {}
 	--: is(known, Map(String, elements.Element))
-	local self = setmetatable({ bar = options.borrowed and options.borrowed.bar or bars.new(), known = known, viewing = viewing, options = options, spots = spots, draws = draws, arranges = arranges, fills = fills, h = 0, start = nil, timer = nil, seeks = nil, origin = nil, looking = nil, searched = nil }, Part)
-	--: is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer)); is(self.seeks, Optional(viewings.Point)); is(self.origin, Optional(viewings.Point)); is(self.looking, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched))
+	local all = {} --: is(all, List(controls.Is))
+	local self = setmetatable({ is_still = false, asks = false, controls = all, bar = options.borrowed and options.borrowed.bar or bars.new(), known = known, viewing = viewing, options = options, spots = spots, draws = draws, arranges = arranges, fills = fills, h = 0, start = nil, timer = nil, seeks = nil, origin = nil, looking = nil, searched = nil }, Part)
+	--: is(self.is_still, Optional(Boolean)); is(self.start, Optional(viewings.Point)); is(self.timer, Optional(timers.Timer)); is(self.seeks, Optional(viewings.Point)); is(self.origin, Optional(viewings.Point)); is(self.looking, Optional(timers.Timer)); is(self.searched, Optional(searching.Searched))
 	self.searched = searched(self)
 	return self
 end
@@ -202,6 +205,14 @@ local function extend(self, how)
 	return true
 end
 --: is_function(extend, { Part, String }, { Boolean })
+
+local function set_asks(self, so)
+	--: is(self, Part); is(so, Boolean)
+	self.asks = so
+	for _, one in ipairs(self.controls) do one.asks = so end
+end
+function Part:ask() set_asks(self, true) end
+function Part:let_go() set_asks(self, false) end
 
 function Part:start_at(key)
 	--: is(key, String)
@@ -368,17 +379,22 @@ local function at_places(areas)
 end
 --: is_function(at_places, { Function({}, { List(Area) }) }, { elements.Arrange })
 
--- One for each, as an element that is given another one is arranged anew.
-local function arranged(self, name, areas)
-	--: is(self, Part); is(name, String); is(areas, Function({}, { List(Area) }))
-	local made = self.arranges[name]
+-- One for each as long as the piece is the same, as an element that is given another one is arranged anew: so it's higher as soon as a picture in it has arrived.
+local function arranged(self, key, name, areas)
+	--: is(self, Part); is(key, String); is(name, String); is(areas, Function({}, { List(Area) }))
+	local one, own = self.viewing:piece(key), self.arranges[key]
+	if not own or own.of ~= one then
+		own = { of = one, made = {} } --: is(own, Arranged)
+		self.arranges[key] = own
+	end
+	local made = own.made[name]
 	if not made then
 		made = at_places(areas)
-		self.arranges[name] = made
+		own.made[name] = made
 	end
 	return made
 end
---: is_function(arranged, { Part, String, Function({}, { List(Area) }) }, { elements.Arrange })
+--: is_function(arranged, { Part, String, String, Function({}, { List(Area) }) }, { elements.Arrange })
 
 -- What is wider than its room can be moved from side to side by itself.
 local function sideways(wide, high)
@@ -455,7 +471,7 @@ local function item(self, key)
 			for c, cell in ipairs(row.cells) do
 				cells[c] = { kind = "drawing", w = 0, h = 0, draw = nothing, args = {}, is = { role = cell.is_heading and "columnheader" or "cell", name = cell.name } }
 			end
-			lines[r] = { kind = "group", is = { role = "row", name = "" }, children = cells, arrange = arranged(self, key .. "\0row " .. r, function()
+			lines[r] = { kind = "group", is = { role = "row", name = "" }, children = cells, arrange = arranged(self, key, "row " .. r, function()
 				local own = rows_of(now())
 				local line, out = own and own[r], {}
 				--: is(out, List(Area))
@@ -463,7 +479,7 @@ local function item(self, key)
 				return out
 			end) }
 		end
-		children[#children + 1] = { kind = "group", is = { role = "table", name = "" }, children = lines, arrange = arranged(self, key .. "\0table", function()
+		children[#children + 1] = { kind = "group", is = { role = "table", name = "" }, children = lines, arrange = arranged(self, key, "table", function()
 			local out = {}
 			--: is(out, List(Area))
 			for r, row in ipairs(rows_of(now()) or {}) do out[r] = { x = row.x, y = row.y, w = row.w, h = row.h } end
@@ -501,7 +517,7 @@ local function item(self, key)
 				return true
 			end } }
 	end
-	return { kind = "group", children = children, arrange = arranged(self, key .. (is_wide and "\0wide" or "") .. (rows and "\0rows" or ""), function()
+	return { kind = "group", children = children, arrange = arranged(self, key, (is_wide and "wide" or "") .. (rows and " rows" or ""), function()
 		local out = { whole() }
 		--: is(out, List(Area))
 		if is_wide then out[#out + 1] = whole() end
@@ -558,7 +574,8 @@ function Part:element(key, grows)
 		end,
 	}
 	--: is(fitted, elements.Arrange)
-	local view = { kind = "view", key = "pieces", place = options.kept:place(options.place), bar = self.bar, grows = grows, source = source, fill = lines, item = function(name) return item(self, name) end, is = { role = "document", name = options.name(), focusable = true,
+	local is = { role = "document", name = options.name(), focusable = true, asks = self.asks,
+		focused = function() self:let_go() end,
 		copy = function()
 			local text = viewing:selected()
 			return text ~= "" and text or nil
@@ -585,7 +602,9 @@ function Part:element(key, grows)
 				return true
 			end
 			return false
-		end } }
+		end } --: is(is, controls.Is)
+	self.controls[#self.controls + 1] = is
+	local view = { kind = "view", key = "pieces", place = options.kept:place(options.place), bar = self.bar, grows = grows, source = source, fill = lines, item = function(name) return item(self, name) end, is = is }
 	--: is(view, elements.View)
 	local whole = { kind = "group", key = key, arrange = fitted, children = { elements.part("canvas", function()
 		return { kind = "drawing", w = 0, h = 0, draw = canvas, args = { viewing:canvas() } }

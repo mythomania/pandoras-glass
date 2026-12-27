@@ -6,7 +6,7 @@ local root = outside.root
 
 local M = { root = root, clock = outside.clock, collectgarbage = outside.collectgarbage, jit_flush = outside.jit_flush, sandbox = outside.sandbox,
 	bytecode = outside.bytecode, library = outside.library, library_files = outside.library_files,
-	read = outside.read, remove = outside.remove, example = outside.example, look = outside.example }
+	read = outside.read, remove = outside.remove }
 
 M.architecture = outside.architecture
 M.platform = "linux-" .. outside.architecture
@@ -101,8 +101,5 @@ function M.eq(got, want, what)
 		error((what and what .. ": " or "") .. "expected " .. tostring(want) .. ", got " .. tostring(got), 2)
 	end
 end
-
--- For tests/stored.lua.
-M.ui_texts = require("ui_texts")
 
 return M

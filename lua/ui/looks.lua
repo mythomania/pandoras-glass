@@ -14,6 +14,7 @@
 -- Lengths are in heights of the person's text: 1 is 16 pixels at the usual size. What concerns text (size, color, halo, weight,
 -- align) holds for all that is inside, too, until something there says its own; nothing else is passed on.
 local highlights = require("ui.highlight")
+local filling = require("ui.filling")
 local lays = require("ui.lays")
 local texts = require("unicode.texts")
 
@@ -30,16 +31,12 @@ local M = {}
 --: Linear = { kind = "linear", angle = Number, stops = List(Stop), repeats = Optional(Boolean) }
 --: Radial = { kind = "radial", x = Number, y = Number, rx = Number, ry = Number, stops = List(Stop), repeats = Optional(Boolean) }
 --: Conic = { kind = "conic", x = Number, y = Number, angle = Number, stops = List(Stop) }
--- picture: a name; the program hands over what it stands for. whole: as large as it fits, in the middle. filling: as small as
--- it covers the box. tiled: from the top left on; size: how wide one is, else as it is. frame: cut in nine, of which the
--- corners keep their form. cut: how many of the picture's pixels belong to its edges at the top, right, bottom and
--- left; sides: how wide those are here; tiled: the edges are repeated, not stretched. A frame takes the place of `line`, has no round corners,
--- and is the last of what is behind.
---: Whole = { kind = "whole", picture = String }
---: Filling = { kind = "filling", picture = String }
---: Tiled = { kind = "tiled", picture = String, size = Optional(Number) }
---: Frame = { kind = "frame", picture = String, cut = List(Number), sides = List(Number), tiled = Optional(Boolean) }
---: Layer = OneOf(Linear, Radial, Conic, Whole, Filling, Tiled, Frame)
+-- picture: a name; the program hands over what it stands for. mode: how it fills the box (ui.filling).
+-- wide: how wide it is at its own size; or scale: how many logical pixels one of its own is, 1 if nothing is said. size: how many of its own it has, width and height, if that isn't how many the program hands over.
+-- insets: only in nine parts, and then always: how many of its own pixels belong to its edges at the top, right, bottom and left; sides: how wide those are here, else as many at that scale.
+-- One in nine parts takes the place of `line`, has no round corners, and is the last of what is behind.
+--: Picture = { kind = "picture", picture = String, mode = String, wide = Optional(Number), scale = Optional(Number), size = Optional(List(Number)), insets = Optional(List(Number)), sides = Optional(List(Number)) }
+--: Layer = OneOf(Linear, Radial, Conic, Picture)
 -- blur: over how much of the way its edge fades. spread: how much larger than the box it is. inside: it falls into the box, below a
 -- frame.
 --: Shadow = { x = Number, y = Number, blur = Number, spread = Optional(Number), color = Color, inside = Optional(Boolean) }
@@ -260,8 +257,9 @@ local BARE = { page = true, top = true, field = true, box = true, one_of = true,
 
 local function is_frame(layer)
 	--: is(layer, Layer)
-	return layer.kind == "frame"
+	return layer.kind == "picture" and filling.is_nine(layer.mode)
 end
+M.is_frame = is_frame
 
 -- kind: as in a look, or "main" for the table that a page is about.
 function M.check(kind, rule)

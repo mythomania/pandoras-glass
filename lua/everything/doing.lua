@@ -124,19 +124,19 @@ function M.new(o)
 	local function free_name(folder_at, name, is_folder, told)
 		--: is(folder_at, String); is(name, String); is(is_folder, Boolean)
 		--: is(told, Function({ Optional(String), String }, {}))
-		thing.list(reach, types, folder_at, function(all, why)
-			if not all then return told(nil, why) end
-			local taken = {} --: is(taken, Set(String))
-			for _, one in ipairs(all) do taken[one.name] = true end
-			local stem, ending = name:match("^(.+)(%.[^.]+)$")
-			if is_folder or not stem or not ending then stem, ending = name, "" end
-			local free, number = name, 1
-			while taken[free] do
-				number = number + 1
-				free = stem .. " " .. number .. ending
-			end
-			told(free, "")
-		end)
+		local stem, ending = name:match("^(.+)(%.[^.]+)$")
+		local before, after = name, "" --: is(before, String); is(after, String)
+		if not is_folder and stem and ending then before, after = stem, ending end
+		local function try(free, number)
+			--: is(free, String); is(number, Number)
+			reach.call(folder_at, "find_one", free, function(found)
+				if found.is ~= "done" then return told(nil, results.why(found)) end
+				if values.is_nil(found.value.value) then return told(free, "") end
+				try(before .. " " .. number + 1 .. after, number + 1)
+			end)
+		end
+		--: is_function(try, { String, Number }, {})
+		try(name, 1)
 	end
 	--: is_function(free_name, { String, String, Boolean, Function({ Optional(String), String }, {}) }, {})
 

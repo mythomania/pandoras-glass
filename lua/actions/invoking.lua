@@ -3,6 +3,7 @@
 --   Action: id. needs: what it can't run without. run(args, context): context.trigger: how it was called, which only asks read; context.work: whether it was called off;
 --     context.finish(): once it's over
 --   Param: name. wants: what kind of value, a word that asks know, such as the name of a type. choices: it's one of these values, for an ask that shows them; nil: any of that kind
+--       typed(words) -> more of them, which depend on what the person types, such as one with a number; they come first
 --     Choice: value. label, note: for the person
 --   Trigger: via: which surface; at: where in the window it was, if it was somewhere
 --   Ask(param, asking, got) -> whether it's the one that gets this argument. got(value): once, later or at once; got(nil): the person didn't give one, and nothing runs
@@ -16,8 +17,8 @@ local pending = require("actions.pending")
 local M = {}
 
 --: Args = Map(String, json.Json)
---: Choice = { value = String, label = String, note = Optional(String) }
---: Param = { name = String, wants = String, choices = Optional(List(Choice)) }
+--: Choice = { value = json.Json, label = String, note = Optional(String) }
+--: Param = { name = String, wants = String, choices = Optional(List(Choice)), typed = Optional(Function({ String }, { List(Choice) })) }
 --: Trigger = { via = String, at = Optional({ x = Number, y = Number }) }
 --: Context = { trigger = Trigger, work = pending.Work, finish = Function({}, {}) }
 --: Action = { id = String, needs = List(Param), run = Function({ Args, Context }, {}) }

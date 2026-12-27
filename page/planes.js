@@ -40,7 +40,7 @@ export function has_way(node, key) {
 
 /**
  * stepped: those that are there in tiles, by the names that pages have for them. share: as picture/stepped.js has it; when something that it read has changed, it's drawn again.
- * @typedef {{ stepped: ((name: string) => Stepped<string> | undefined) | undefined, share: () => number }} Pictures
+ * @typedef {{ stepped: ((name: string) => Stepped<string> | undefined) | undefined, share: () => number, pictures?: import("./ui/markup.js").Options["pictures"] }} Pictures
  */
 
 export class Planes {
@@ -89,7 +89,7 @@ export class Planes {
 		for (const node of this.#root.querySelectorAll("figure")) {
 			const known = this.#all.get(node), at = plane_at(node);
 			if (!at) continue;
-			if (!known || known.reader.changed || known.style !== plane_style(at.el)) {
+			if (!known || known.reader.changed || known.style !== plane_style(at.el, this.#pictures.pictures)) {
 				this.#put(node);
 				if (!known) this.#sizes.observe(node);
 			} else this.#draw(node, at.el);
@@ -108,7 +108,7 @@ export class Planes {
 		const before = known ? is_resized ? known.at : undefined : this.#kept.place(node.id.slice(this.#prefix.length));
 		if (!known) this.#all.set(node, known = { reader: changes.reader(this.#soon), style: "", at: undefined, wide: 0, tiles: undefined, drawn: "" });
 		const { x = 0, offset: y } = before ?? place_of(node, on);
-		const { plane } = el, style = plane_style(el);
+		const { plane } = el, style = plane_style(el, this.#pictures.pictures);
 		const { stepped, share } = this.#pictures, of = el.picture === undefined ? undefined : stepped?.(el.picture);
 		if (known.tiles?.of !== of) {
 			known.tiles?.stop();

@@ -921,7 +921,7 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 | `lua/gpu/orders.lua` | what our process tells that of the card, as bytes |
 | `lua/gpu/card.lua` | calls Vulkan |
 
-**Which card draws** is `graphics_card` in `look.json`, and applies at once:
+**Which card draws** is `graphics_card` in the [settings](settings.md), and applies at once:
 
 | | |
 |---|---|

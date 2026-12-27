@@ -115,12 +115,21 @@ return function(o)
 				measure(steps, from, fail, function(bytes)
 					if not fits(bytes) then return end
 					local part = name .. ".part"
+					-- What was written of a copy that didn't end is removed (docs/archives.md). Not as one of the steps, which may have been stopped.
+					local function discard(why)
+						--: is(why, String)
+						folders.find(target, part, function(found)
+							if found.is ~= "done" or found.value.is ~= "folder" then return told(why, {}, part) end
+							folders.remove_with_contents(found.value, function(removed) told(why, {}, removed.is ~= "done" and part or nil) end)
+						end)
+					end
+					--: is_function(discard, { String }, {})
 					local copying = folders.copy_folder(from, { folder = target, name = part }, room, function(copied)
-						if copied.is ~= "done" then return told(results.why(copied), {}, part) end
+						if copied.is ~= "done" then return discard(results.why(copied)) end
 						local rename = copied.value.value.rename
-						if not rename then return told("It can't be renamed there.", {}, part) end
+						if not rename then return discard("It can't be renamed there.") end
 						steps.now(rename(name, function(renamed)
-							if renamed.is ~= "done" then return told(results.why(renamed), {}, part) end
+							if renamed.is ~= "done" then return discard(results.why(renamed)) end
 							told(nil, copied.value.losses, nil)
 						end))
 					end)

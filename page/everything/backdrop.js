@@ -1,4 +1,4 @@
-// What is behind a translucent element of the page, changed as look.json says (docs/backdrop.md).
+// What is behind a translucent element of the page, changed as the settings say (docs/backdrop.md).
 import * as effects from "../backdrop/effects.js";
 /** @import { Effect } from "../backdrop/kind.js" */
 
