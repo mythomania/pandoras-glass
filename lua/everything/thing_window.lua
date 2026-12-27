@@ -569,7 +569,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if own then program.kept_at_once(own) end
 	end
 	-- A change's text begins with a verb, as in "rename “sea”". What has none here is what an action is called.
-	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", compress = "Compressed", extract = "Extracted", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", save = "Saved", uninstall = "Uninstalled" } --: is(PAST, Map(String, String))
+	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", compress = "Compressed", extract = "Extracted", import = "Imported", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", save = "Saved", uninstall = "Uninstalled", update = "Updated" } --: is(PAST, Map(String, String))
 	local function did(change, why)
 		--: is(change, Optional(Change))
 		--: is(why, String)
