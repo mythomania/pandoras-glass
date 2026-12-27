@@ -1,4 +1,4 @@
--- Copies and moves things through the clipboard or drag and drop: as things between windows of this program, and as files for other programs.
+-- Copies, moves and links things through the clipboard or drag and drop: as things between windows of this program, and as files for other programs.
 --
 --   handed.offer(things, verb, path_of, shown, read) -> window.selections' Offered. verb: what happens when they're pasted or dropped: "copy", "take" (they're moved), or "carry" (moved by dragging)
 --     shown(path): the path as displayed to users and other programs. Programs that only accept text get the paths
@@ -42,7 +42,7 @@ function M.offer(all, verb, path_of, shown, read)
 	if picture and picture_path then types[#types + 1] = picture end
 	local text = #paths > 0 and selections.text(table.concat(paths, "\n")) or nil
 	for _, mime in ipairs(text and text.types or {}) do types[#types + 1] = mime end
-	return { types = types, keeps = { M.OWN, text and text.types[1] or nil }, write = function(mime, give)
+	return { can_move = verb == "carry" and #addresses > 0, types = types, keeps = { M.OWN, text and text.types[1] or nil }, write = function(mime, give)
 		if mime == M.OWN then give(own)
 		elseif mime == "text/uri-list" then give(table.concat(addresses, "\r\n") .. "\r\n")
 		elseif mime == "x-special/gnome-copied-files" then give((verb == "take" and "cut" or "copy") .. "\n" .. table.concat(addresses, "\n"))
