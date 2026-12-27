@@ -86,7 +86,7 @@ export default function drawing_documents({ documents, color, language_of, tiles
 			const address = image.dataset.src ?? "";
 			/** @param {(file: File | undefined) => void} told */
 			const find = (told) => {
-				if (!/^(https?:)?\/\//i.test(address) && !PACKED[format_now]) return picture_at(around.at(), address, told);
+				if (!/^(https?:)?\/\//i.test(address) && !PACKED.has(format_now)) return picture_at(around.at(), address, told);
 				documents((there) => {
 					if (is_over) return;
 					const loading = there.load_picture({ format: format_now, file: own_file, address, is_once }, (result) => {
@@ -167,7 +167,7 @@ export default function drawing_documents({ documents, color, language_of, tiles
 				e.preventDefault();
 				if (to.startsWith("?load=")) offer(to.slice("?load=".length));
 				// To another chapter, which is a part of the same page here.
-				else if (PACKED[format_now]) { if (!go(to.split("#")[1] ?? "")) around.say("This place isn't in the document."); }
+				else if (PACKED.has(format_now)) { if (!go(to.split("#")[1] ?? "")) around.say("This place isn't in the document."); }
 				else around.follow_link?.(to);
 			}
 			// Everything else is the browser's.
