@@ -158,6 +158,9 @@ M.BASE = [[
 	[type="radio"]:checked::before { clip-path: circle(25%); }
 
 	[type="range"] { accent-color: currentcolor; cursor: pointer; }
+	/* What moves with the sound: in_page.playing_here sets its shape. On ::before, so that all of the button takes clicks. */
+	.bar_levels { position: relative; align-self: stretch; cursor: pointer; }
+	.bar_levels::before { content: ""; position: absolute; inset: 15% 0; background: currentcolor; clip-path: var(--levels, inset(50%)); }
 
 	img { display: block; max-width: 100%; height: auto; object-fit: contain; }
 	button:has(> span), a:has(> span), summary { display: flex; align-items: center; gap: .5em; }

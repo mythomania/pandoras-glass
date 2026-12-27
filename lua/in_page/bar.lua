@@ -21,6 +21,9 @@ local signs = require("ui.signs")
 local texts = require("unicode.texts")
 local things = require("ui.things")
 local toolbars = require("ui.toolbar")
+
+-- The class that in_page.playing_here looks for, and ui.styles draws.
+local LEVELS = "bar_levels"
 local weak = require("web.weak")
 
 local M = {}
@@ -64,6 +67,7 @@ function M.with_rules(sheet, seen)
 	all.bar_buttons = { lay = { kind = "across", gap = 0.25 } }
 	all.bar_toolbar = { lay = { kind = "across", gap = 0.5 } }
 	all.bar_range = { least_w = 8 }
+	all[LEVELS] = { least_w = 6, most_w = 6 }
 	all.bar_short_range = { most_w = 5 }
 	all.bar_path = { lay = { kind = "across", gap = 0.25 } }
 	all.bar_above = { down = 0.25, when = { { hovered = true, solid = 0.7 } } }
@@ -239,7 +243,10 @@ function M.new(picture_of)
 				local slider = part --: is(slider, toolbars.Slider)
 				local value, text, set = slider.value, slider.text, slider.set
 				out[#out + 1] = { kind = "range", key = slider.id, look = rule(slider.wide and "bar_short_range" or "bar_range"), label = slider.label, value = value(), text = text(), set = set }
-			-- TODO: levels (the spectrum of what plays) aren't drawn in a page yet.
+			elseif part.is == "levels" then
+				-- Its shape comes from in_page.playing_here while something sounds, not from here.
+				local id = part.id
+				out[#out + 1] = { kind = "button", key = id, look = rule(LEVELS), text = "", label = part.label, press = function() if run then run(id) end end }
 			elseif part.is == "text" then out[#out + 1] = { kind = "text", key = part.id, look = rule("bar_line"), text = part.text }
 			else end
 		end
