@@ -115,7 +115,7 @@ Taken by the app's agent, not settled by the user.
 Taken by the app's agent, not settled by the user. The design and its reasons are in docs/capture.md, section 5, with the same numbers.
 
 1. **Where a screenshot lives until it's saved.** Taken: as a draft in the app's state, not among the person's files. Built as a PNG file in the state folder (`drafts/`), so that opening, restoring and unsaved changes work as for any file.
-2. **Closing an unsaved screenshot.** Taken: closing keeps the draft. Open: nothing forgets a closed draft yet, and nothing lists closed ones, so its file stays in the state folder.
+2. **Closing an unsaved screenshot.** Taken: closing keeps the draft, and the search lists closed ones ("draft" narrows to them). Like unsaved changes, a draft isn't forgotten after a time: it stays until somebody saves it or deletes it in its window. Open: whether drafts that nobody opened for long should go by themselves.
 3. **Whether the window closes after Copy or Save.** Taken: yes for one that the key from anywhere started, no otherwise, as one setting. Not built: no window closes after Copy. After Save, the draft's window is replaced by the saved file's.
 4. **An ordinary window, or the frozen screens with the editor on top.** Taken: the ordinary window first; the covering form later.
 5. **What is captured.** Taken: all screens, without the pointer. Screens with different scales are joined at the densest one's, the others enlarged, and the window says so.
