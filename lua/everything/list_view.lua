@@ -777,9 +777,7 @@ function M.new(o, around, feed)
 	local laying = { id = "layout", label = around.label("layout"), says = function()
 		noted:read("page")
 		local how = is_squares() and "Squares" or wides and "List" or "Tiles"
-		local is_needed, by_sort = needs_measured()
-		local going = measured and is_needed and not by_sort and measured.says()
-		return going and how .. " · " .. going or how
+		return how
 	end, is_kept = function()
 		noted:read("all")
 		local is_needed, by_sort = needs_measured()
@@ -820,10 +818,7 @@ function M.new(o, around, feed)
 	local sorting = { id = "sort", label = around.label("sort"), says = function()
 		noted:read("all")
 		local how = around.label("sort_by_" .. said("by")) .. (said("direction") == "descending" and " ↓" or " ↑")
-		local going = measured and MEASURED[said("by")] and measured.says()
-		if going then return how .. " · " .. going end
-		if to_read == 0 then return how end
-		return how .. " · read " .. json.number(to_read - left_to_read) .. " of " .. json.number(to_read) .. " files"
+		return how
 	end, is_kept = function()
 		noted:read("all")
 		return to_read > 0 or measured ~= nil and MEASURED[said("by")] == true and measured.is_running()
@@ -1026,7 +1021,12 @@ function M.new(o, around, feed)
 	end, notes = function()
 		noted:read("page")
 		noted:read("all")
+		-- How far reading and measuring are is said here and not in the controls that started them: a control keeps its width while the window loads, so that what is
+		-- right of it stays where it's clicked.
+		if to_read > 0 then return "Read " .. json.number(to_read - left_to_read) .. " of " .. json.number(to_read) .. " files", true end
 		if not measured or searching or not needs_measured() then return nil, false end
+		local going = measured.says()
+		if going then return going, true end
 		return measured.notes(), false
 	end, find_in_files = find_text, size = function() return WIDE, HIGH end, close = function(done)
 		is_closed = true

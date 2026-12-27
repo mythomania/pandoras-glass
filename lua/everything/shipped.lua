@@ -71,6 +71,9 @@ M.people = {
 	capture_screen_key = { label = "Enable global shortcut for screenshots", words = "key from anywhere take hotkey print screen capture", is_here = true },
 	no_capture_screen_key = { label = "Disable global shortcut for screenshots", words = "key from anywhere stop taking hotkey print screen capture", is_here = true },
 	no_shelf_key = { label = "Disable global shortcut for the shelf", words = "key from anywhere stop opening hotkey", is_here = true },
+	hide_all_windows = { label = "Hide all windows", about = "Repeat to show them", words = "show hide unhide toggle minimize desktop away boss", is_here = true },
+	hide_all_windows_key = { label = "Enable global shortcut for hiding all windows", words = "key from anywhere hotkey show unhide toggle", is_here = true },
+	no_hide_all_windows_key = { label = "Disable global shortcut for hiding all windows", words = "key from anywhere stop hotkey show unhide toggle", is_here = true },
 	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	notes_here = { label = "Search this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
 	no_notes_here = { label = "Stop searching this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
@@ -579,6 +582,7 @@ M.bindings = {
 	{ id = "delete_permanently", scope = "thing", keys = { "shift+delete" } },
 	{ id = "erase_copy", scope = "thing", keys = { "shift+delete" } },
 	{ id = "clipboard_history", scope = "thing", keys = { "ctrl+alt+v" }, in_text = true },
+	{ id = "hide_all_windows", scope = "thing", keys = { "ctrl+alt+h" }, in_text = true },
 	{ id = "shelf", scope = "thing", keys = { "ctrl+alt+s" }, in_text = true },
 	{ id = "paste_as", scope = "thing", keys = { "ctrl+shift+v" }, in_text = true },
 	{ id = "add_folder", scope = "thing", keys = { "ctrl+shift+n" } },
@@ -740,7 +744,8 @@ M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color =
 --: is(M.palette, List(color_choosers.Named))
 -- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
 -- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
-M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false } }
+M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false },
+	hide_all_windows = { key = "h", shift = false, ctrl = true, alt = true, super = false } }
 --: is(M.anywhere, Map(String, { key = String, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }))
 -- The menu with all actions. Those that aren't here are in the first group.
 M.groups = {
@@ -1021,6 +1026,7 @@ M.groups = {
 	{ label = "App", ids = [[
 		find
 		clipboard_history
+		hide_all_windows
 		waiting
 		shelf
 		clear_shelf
