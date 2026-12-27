@@ -2,6 +2,7 @@
 --
 --   Reader: read(content, pause) -> the File, or nil and why. pause: nil, or called often meanwhile, as in_pieces has it: 20,000 things take a second. new(): an empty one
 --     write(content, board, pause) -> the File with exactly this board, or nil and why it can't be kept so. content: what the board was read from, before it was changed. What isn't understood in it stays where it is, byte by byte
+--     change(content, edits, pause) -> the File with these edits made to the board in content, and those that don't fit; or nil, {} and why. The same as read, boards.change and write, but content is read once
 local boards = require("boards.board")
 local results = require("results")
 
@@ -9,6 +10,12 @@ local M = {}
 
 --: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
 --: extends(Tools, results.Tools)
---: Reader = { format = String, read = Function({ results.Content(String), Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) }), write = Function({ results.Content(String), boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) }), new = Function({}, { boards.File }) }
+--: Reader = {
+--:   format = String,
+--:   read = Function({ results.Content(String), Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) }),
+--:   write = Function({ results.Content(String), boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) }),
+--:   change = Function({ results.Content(String), List(boards.Edit), Optional(Function({}, {})) }, { Optional(boards.File), List(boards.Edit), Optional(String) }),
+--:   new = Function({}, { boards.File }),
+--: }
 
 return M

@@ -147,7 +147,7 @@ function M.new(o, told)
 		ways[#ways + 1] = playing.new(o.browser, parts.put_there)
 		local model_buffers = o.buffers()
 		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = opening_models({ browser = o.browser, buffers = model_buffers, file_of = file_of, canvas_shown = parts.canvas_shown, picture_at = parts.picture_at, models = coming("models", model_views_carried.ModelViews(model_buffers.side), model_buffers.side, log) }) }) end
-		ways[#ways + 1] = board_way.new({ text = text_way, view_of = o.view_of, opener = opening_boards({ palette = palette, boards = coming("boards", board_views_carried.BoardViews(side), side, log), side = side, image_of = parts.image_of, let_go = parts.let_go, file_of = function(one)
+		ways[#ways + 1] = board_way.new({ text = text_way, view_of = o.view_of, opener = opening_boards({ palette = palette, boards = coming("boards", board_views_carried.BoardViews(side), side, log), side = side, image_of = parts.image_of, let_go = parts.let_go, browser = o.browser, file_of = function(one)
 			local part = thing.part(o.types, one, "files.file.File")
 			return part and file_of(part) or nil
 		end }), above = function(at)

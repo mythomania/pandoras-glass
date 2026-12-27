@@ -148,6 +148,9 @@ M.people = {
 	select_all_items = { label = "Select all", words = "everything items", is_here = true },
 	duplicate_items = { label = "Duplicate", words = "copy clone items", is_here = true },
 	delete_items = { label = "Delete", words = "remove erase items", is_here = true },
+	copy_items = { label = "Copy items", words = "clipboard selection", is_here = true },
+	cut_items = { label = "Cut items", words = "clipboard selection move", is_here = true },
+	paste_items = { label = "Paste items", words = "clipboard insert image text file", is_here = true },
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
 	as_board = { label = "Show as board", slot_group = "view", words = "canvas excalidraw drawing", is_here = true },
 	as_picture = { label = "Show as image", slot_group = "view", words = "picture drawing", is_here = true },
@@ -489,6 +492,9 @@ M.bindings = {
 	{ id = "delete_items", scope = "thing", keys = { "delete", "backspace" } },
 	{ id = "select_all_items", scope = "thing", keys = { "ctrl+a" } },
 	{ id = "duplicate_items", scope = "thing", keys = { "ctrl+d" } },
+	{ id = "cut_items", scope = "thing", keys = { "ctrl+x" } },
+	{ id = "copy_items", scope = "thing", keys = { "ctrl+c" } },
+	{ id = "paste_items", scope = "thing", keys = { "ctrl+v" } },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
 	{ id = "delete_copy", scope = "thing", keys = { "delete" } },
 	{ id = "remove_from_shelf", scope = "thing", keys = { "delete" } },
@@ -677,6 +683,9 @@ M.groups = {
 		select_all_items
 		duplicate_items
 		delete_items
+		cut_items
+		copy_items
+		paste_items
 		open_item_link
 		copy
 		take

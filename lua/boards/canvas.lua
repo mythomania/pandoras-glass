@@ -176,10 +176,9 @@ local function read(content, pause)
 end
 --: is_function(read, { String, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
 
-local function write(content, board, pause)
-	--: is(content, String); is(board, boards.Board); is(pause, Optional(Function({}, {})))
-	local was, why = read_all(content, pause)
-	if not was then return nil, why end
+-- was: what read_all made of content.
+local function write_over(was, content, board, pause)
+	--: is(was, Read); is(content, String); is(board, boards.Board); is(pause, Optional(Function({}, {})))
 	local by_id, nodes, edges, no_nodes, no_edges = {}, {}, {}, {}, {}
 	--: is(by_id, Map(String, Item)); is(nodes, List(json_items.Wanted)); is(edges, List(json_items.Wanted)); is(no_nodes, List(Number)); is(no_edges, List(Number))
 	local nameless, has_nameless = {}, false --: is(nameless, List({ id = String, wanted = json_items.Wanted })); is(has_nameless, Boolean)
@@ -219,10 +218,30 @@ local function write(content, board, pause)
 	if not text then return nil, problem end
 	return { format = M.FORMAT, content = text, board = board }, nil
 end
+--: is_function(write_over, { Read, String, boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
+
+local function write(content, board, pause)
+	--: is(content, String); is(board, boards.Board); is(pause, Optional(Function({}, {})))
+	local was, why = read_all(content, pause)
+	if not was then return nil, why end
+	return write_over(was, content, board, pause)
+end
 --: is_function(write, { String, boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
 
+local function change(content, edits, pause)
+	--: is(content, String); is(edits, List(boards.Edit)); is(pause, Optional(Function({}, {})))
+	local none = {} --: is(none, List(boards.Edit))
+	local was, why = read_all(content, pause)
+	if not was then return nil, none, why end
+	local new = boards.change(was.file.board, edits)
+	if pause then pause() end
+	local file, problem = write_over(was, content, new.board, pause)
+	return file, file and new.unfit or none, problem
+end
+--: is_function(change, { String, List(boards.Edit), Optional(Function({}, {})) }, { Optional(boards.File), List(boards.Edit), Optional(String) })
+
 function M.reader(_)
-	return { format = M.FORMAT, read = read, write = write, new = function() return read('{\n\t"nodes":[],\n\t"edges":[]\n}') or error("it can be read") end }
+	return { format = M.FORMAT, read = read, write = write, change = change, new = function() return read('{\n\t"nodes":[],\n\t"edges":[]\n}') or error("it can be read") end }
 end
 --: is_function(M.reader, { readers.Tools }, { readers.Reader })
 
