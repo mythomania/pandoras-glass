@@ -277,6 +277,7 @@ function Beside:run()
 	-- follows it. waits: not all of it is drawn, so what stands beyond the row waits.
 	local spans, lines = {}, {} --: is(spans, Map(String, popups.Rect)); is(lines, Map(String, popups.Rect))
 	local moves, waits = {}, {} --: is(moves, Set(String)); is(waits, Set(String))
+	local was_spans, was_waited = self.spans, self.waited --: is(was_spans, Map(String, popups.Rect)); is(was_waited, Set(String))
 	local now = self.o.now_ms()
 	if now >= self.fresh_until then
 		self.controls, self.fresh_until, self.is_due = self.o.controls(), now + FRESH_MS, false
@@ -315,16 +316,21 @@ function Beside:run()
 			end
 			local above = nil --: is(above, Optional(popups.Rect))
 			if control.side ~= "bottom" and control.side:find("^bottom") and not at then
-				if waits.bottom then continue end
-				above = spans.bottom
-			elseif not at then
-				-- A row that is between its own and the window, as the tab strip: as the run before this one left it, since it may come later in the order.
-				local inner = self.o.inside(control)
-				if inner and self.waited[inner] then
+				-- As the run before this one left them if this one hasn't come to them: the row that the pointer is in comes first.
+				local is_reached = last.bottom ~= nil or waits.bottom
+				if waits.bottom or not is_reached and was_waited.bottom then
 					waits[row] = true
 					continue
 				end
-				above = inner and self.spans[inner] or nil
+				above = is_reached and spans.bottom or was_spans.bottom
+			elseif not at then
+				-- A row that is between its own and the window, as the tab strip: as the run before this one left it, since it may come later in the order.
+				local inner = self.o.inside(control)
+				if inner and was_waited[inner] then
+					waits[row] = true
+					continue
+				end
+				above = inner and was_spans[inner] or nil
 			end
 			if there and above and (there.above_y ~= above.y or there.above_h ~= above.h) then there.above_y, there.above_h, there.no_room = above.y, above.h, false end
 			local span, line = spans[row], lines[row]
@@ -377,6 +383,8 @@ function Beside:run()
 				last[row] = there
 				local own = there.near:box()
 				if not there.is_fit or not there.near:is_placed() then moves[row] = true end
+				-- While its size changes it has no box, and what stands beyond its row keeps its place.
+				if not own then waits[row] = true end
 				if own and not at then
 					spans[row] = joined(span, own)
 					lines[row] = how and own or joined(line, own)
