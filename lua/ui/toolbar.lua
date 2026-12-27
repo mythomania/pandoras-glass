@@ -27,6 +27,7 @@ local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
 local display_lists = require("draw.list")
+local harfbuzz = require("text.harfbuzz")
 local elements = require("ui.elements")
 local markings = require("ui.marking")
 local paints = require("draw.paint")
@@ -98,8 +99,22 @@ end
 --: is(groove, elements.Draw)
 M.groove = groove
 
--- A waveform is drawn where the groove is at least so long; its columns are BAR wide and PITCH apart (logical pixels).
-local LEAST_WAVE, BAR, PITCH = 100, 2, 3
+-- A waveform is drawn where the groove is at least so long; where it isn't known yet there are dashes, DASH wide and GAP apart (logical pixels).
+local LEAST_WAVE, DASH, GAP = 100, 2, 4
+-- What a waveform's shape is made of, for one size.
+--: Outline = {
+--:   long = Number,
+--:   h = Number,
+--:   count = Number,
+--:   xs = List(Number),
+--:   tops = List(Number),
+--:   bottoms = List(Number),
+--:   above = List(harfbuzz.Point),
+--:   below = List(harfbuzz.Point),
+--:   ends = Number,
+--: }
+-- So many sizes of a wave's outline are kept: the bar's and the row's.
+local MOST_OUTLINES = 4
 local function signed(byte) return byte >= 128 and byte - 256 or byte end
 --: is_function(signed, { Number }, { Number })
 -- The last waves and what draws them, the newest last.
@@ -114,41 +129,114 @@ function M.wave_groove(wave)
 	for _, one in ipairs(wave_grooves) do
 		if one.wave == wave then return one.draw end
 	end
-	-- By how many columns there are: the least and the largest sample of each, or nil where nothing is known yet.
-	local columns = {} --: is(columns, Map(Number, List(Number)))
+	-- For a groove so long: for each of its pixels the least and the largest sample under it: of all stretches under it where there are more stretches than
+	-- pixels, between the two nearest ones where there are fewer. Only as far as the wave is known.
 	local function levels_of(count)
 		--: is(count, Number)
-		local made = columns[count]
-		if made then return made end
-		local out, pairs_count, covered = {}, wave.count, max(wave.share, 1e-9) --: is(out, List(Number))
+		local out, pairs_count = {}, wave.count --: is(out, List(Number))
+		local per = pairs_count / (count * max(wave.share, 1e-9))
+		local function low_at(at)
+			--: is(at, Number)
+			return signed(wave.pairs:byte(2 * at + 1) or 0)
+		end
+		--: is_function(low_at, { Number }, { Number })
+		local function high_at(at)
+			--: is(at, Number)
+			return signed(wave.pairs:byte(2 * at + 2) or 0)
+		end
+		--: is_function(high_at, { Number }, { Number })
 		for i = 1, count do
-			local from, to = floor((i - 1) / count / covered * pairs_count), floor(i / count / covered * pairs_count)
+			local from, to = floor((i - 1) * per), floor(i * per)
 			if from >= pairs_count then break end
 			local low, high = 127, -127
-			for at = from, max(from, min(to, pairs_count) - 1) do
-				low, high = min(low, signed(wave.pairs:byte(2 * at + 1) or 0)), max(high, signed(wave.pairs:byte(2 * at + 2) or 0))
+			if per >= 1 then
+				for at = from, max(from, min(to, pairs_count) - 1) do
+					low, high = min(low, low_at(at)), max(high, high_at(at))
+				end
+			else
+				local middle = max(0, (i - 0.5) * per - 0.5)
+				local before = min(pairs_count - 1, floor(middle))
+				local after, share = min(pairs_count - 1, before + 1), middle - before
+				low, high = low_at(before) + (low_at(after) - low_at(before)) * share, high_at(before) + (high_at(after) - high_at(before)) * share
 			end
 			out[2 * i - 1], out[2 * i] = low, high
 		end
-		columns = { [count] = out }
 		return out
 	end
 	--: is_function(levels_of, { Number }, { List(Number) })
+	-- The outline for a groove `long` wide in a drawing `h` high: `count` places from left to right, at xs, where the shape reaches from tops to bottoms; above
+	-- and below are the same as points. The first and the last place are the edges of what is known, the others the middles of the pixels.
+	local outlines = {} --: is(outlines, List(Outline))
+	local function outline_of(long, h)
+		--: is(long, Number); is(h, Number)
+		for _, one in ipairs(outlines) do
+			if one.long == long and one.h == h then return one end
+		end
+		local columns = max(1, floor(long))
+		local levels, middle, half = levels_of(columns), h / 2, h / 2 - 1
+		local known, each = #levels / 2, long / columns
+		local made = { long = long, h = h, count = 0, xs = {}, tops = {}, bottoms = {}, above = {}, below = {}, ends = KNOB + known * each } --: is(made, Outline)
+		local function add(x, low, high)
+			--: is(x, Number); is(low, Number); is(high, Number)
+			local n = made.count + 1
+			-- At least a pixel high, so that silence is a line.
+			local top, bottom = min(middle - high * half / 127, middle - 0.5), max(middle - low * half / 127, middle + 0.5)
+			made.count, made.xs[n], made.tops[n], made.bottoms[n] = n, x, top, bottom
+			made.above[n], made.below[n] = { x, top, 1 }, { x, bottom, 1 }
+		end
+		--: is_function(add, { Number, Number, Number }, {})
+		if known > 0 then
+			add(KNOB, levels[1] or 0, levels[2] or 0)
+			for i = 1, known do add(KNOB + (i - 0.5) * each, levels[2 * i - 1] or 0, levels[2 * i] or 0) end
+			add(made.ends, levels[2 * known - 1] or 0, levels[2 * known] or 0)
+		end
+		if #outlines >= MOST_OUTLINES then table.remove(outlines, 1) end
+		outlines[#outlines + 1] = made
+		return made
+	end
+	--: is_function(outline_of, { Number, Number }, { Outline })
 	local function draw(list, w, h, args, status)
 		local long = max(0, w - 2 * KNOB)
 		if long < LEAST_WAVE then return groove(list, w, h, args, status) end
-		local value, color, line, middle, half = args[1] or 0, args[2] or 0, args[3] or 0, h / 2, h / 2 - 1
-		local count = floor(long / PITCH)
-		local levels, at = levels_of(count), KNOB + long * value
-		for i = 1, count do
-			local x, low, high = KNOB + (i - 1) * PITCH, levels[2 * i - 1], levels[2 * i]
-			local ink = x + BAR / 2 <= at and color or line
-			if low and high then
-				local top, bottom = middle - high * half / 127, middle - low * half / 127
-				list:fill(x, min(top, middle - 0.5), BAR, max(1, bottom - top), ink)
-			else
-				list:fill(x, middle - 0.5, BAR, 1, line)
+		local value, color, line, middle = args[1] or 0, args[2] or 0, args[3] or 0, h / 2
+		local outline, at = outline_of(long, h), KNOB + long * value
+		local count, xs = outline.count, outline.xs
+		if count > 0 then
+			-- One filled shape, cut exactly at the position: what is left of it has the value's color, the rest the line's.
+			local cut = max(KNOB, min(outline.ends, at))
+			-- The last place that isn't right of the cut.
+			local last = max(1, min(count - 1, floor((cut - KNOB) / long * max(1, floor(long)) + 0.5) + 1))
+			while last > 1 and (xs[last] or 0) > cut do last = last - 1 end
+			while last < count - 1 and (xs[last + 1] or 0) <= cut do last = last + 1 end
+			local from, to = xs[last] or 0, xs[last + 1] or 0
+			local share = to > from and (cut - from) / (to - from) or 0
+			local top = (outline.tops[last] or 0) + ((outline.tops[last + 1] or 0) - (outline.tops[last] or 0)) * share
+			local bottom = (outline.bottoms[last] or 0) + ((outline.bottoms[last + 1] or 0) - (outline.bottoms[last] or 0)) * share
+			if cut - KNOB > 0.01 then
+				local played = {} --: is(played, harfbuzz.Contour)
+				for i = 1, last do played[#played + 1] = outline.above[i] end
+				played[#played + 1], played[#played + 2] = { cut, top, 1 }, { cut, bottom, 1 }
+				for i = last, 1, -1 do played[#played + 1] = outline.below[i] end
+				list:shape({ path = { played } }, color)
 			end
+			if outline.ends - cut > 0.01 then
+				local rest = { { cut, top, 1 } } --: is(rest, harfbuzz.Contour)
+				for i = last + 1, count do
+					if (xs[i] or 0) > cut then rest[#rest + 1] = outline.above[i] end
+				end
+				for i = count, last + 1, -1 do
+					if (xs[i] or 0) > cut then rest[#rest + 1] = outline.below[i] end
+				end
+				rest[#rest + 1] = { cut, bottom, 1 }
+				list:shape({ path = { rest } }, line)
+			end
+		end
+		-- What isn't known yet: dashes.
+		local x = outline.ends
+		while x < KNOB + long do
+			local wide = min(DASH, KNOB + long - x)
+			list:fill(x, middle - 0.5, wide, 1, x + wide / 2 <= at and color or line)
+			x = x + DASH + GAP
 		end
 		list:fill(at - 1, 0, 2, h, color)
 	end
