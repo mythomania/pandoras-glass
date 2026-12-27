@@ -327,6 +327,15 @@ The user went through docs/questions.md. Their words, by entry:
   screen: "not opaque just more opaque (configurable)"
 - Avatars: ".vrm/.vroid previews how hard"
 - Unfocused windows: "also potentially configurable transparency or other effect(s) for unfocused windows"
+- A folder in pieces: "splitting a folder down the middle into two windows would be funny"; "i was thinking like a split kb so it'd
+  be one 'synced' window with two discontinuous halves"; "it's a thought experiment for now. how hard would it be for e.g. resizes
+  and moves and scroll state etc to be synced for example without ad hoc everything"; "what about splitting folders into a deck and
+  animated shuffle"; "uhh i mean a deck of windows not a deck of items"; not one window per item: "no, e.g. 2/3/6/13/52 subsets of
+  the folder"
+- Windows over windows, continued: "i would maybe like to think about uhh as an alternative to the darkening stacked windows, also
+  considering clipping windows below (we'd have to track our own geomety tho)"; to files under a dragged image vanishing: "only if
+  image counts as ui that would make things unreadable!"; per view or per region: "up to u :)", "possibly. i think in the end every
+  possible interpretation should be possible, and a lot of what we're implementing would be stepping stones to full generality"
 
 ## Status, December 27, 2026
 
