@@ -214,6 +214,7 @@ The user went through docs/questions.md. Their words, by entry:
 - Asked which language: "conditions, filters etc i dont imagine would be distinct things but idk".
 - And: "and automation etc. anything we'd need arbitrary precision or logic i feel like would need to become code sooner or later".
 - An idea, nothing ordered: "ooo maybe sync, s3, backup etc". On the typed quality's row: "unnecessarily wordy", "or quality 60/100"; on a number meaning JPEG's scale for other formats: "what." (it is the format's own).
+- Asked whether that means their files in a bucket like a folder, or the app's own data kept in step across machines: "both probably? like think of them as general capabilities".
 
 ## Status, December 27, 2026
 
