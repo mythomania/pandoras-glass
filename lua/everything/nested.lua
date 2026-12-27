@@ -94,6 +94,10 @@ function M.new(o)
 			local window = o.window()
 			chooser = id
 			if window then window.open_chooser(key .. " " .. id) end
+		end, pan = function(is_on)
+			local window = o.window()
+			local pan = window and window.pan
+			return pan ~= nil and pan(is_on)
 		end, hide_controls = function()
 			local window = o.window()
 			return window ~= nil and window.hide_controls()
