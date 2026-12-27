@@ -27,7 +27,7 @@ local abs, max, min = math.abs, math.max, math.min
 -- What the tools for drawing are for whoever has something to draw on (drawings.on_picture).
 --: Tool = { press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 --: Ask = Function({ String, String, Optional(planes.Area), Function({ String }, {}) }, {})
---: Drawing = { resize = Function({ Number }, {}), tools = List(Tool), over = Function({ Number, Number }, { planes.Over }), choosers = Function({}, { List(choosers.Chooser) }), out = Function({}, { Json }), is_drawing = Function({}, { Boolean }), boxes = Function({}, { List(planes.Area) }), is_selecting = Function({}, { Boolean }), is_selected = Function({}, { Boolean }), select_all = Function({}, {}), duplicate = Function({}, {}), clipboard = clipboards.Clipboard }
+--: Drawing = { resize = Function({ Number }, {}), tools = List(Tool), over = Function({ Number, Number }, { planes.Over }), choosers = Function({}, { List(choosers.Chooser) }), out = Function({}, { Json }), is_drawing = Function({}, { Boolean }), boxes = Function({}, { List(planes.Area) }), is_selecting = Function({}, { Boolean }), is_selected = Function({}, { Boolean }), select_all = Function({}, {}), duplicate = Function({}, {}), clipboard = clipboards.Clipboard, hold = Function({ String, Boolean, Optional(String) }, { Boolean }) }
 --: Measure = Function({ String, Number }, { Number, Number })
 --: Change = { forth = List(Edit), back = List(Edit) }
 

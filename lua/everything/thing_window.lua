@@ -1321,8 +1321,9 @@ function M.open(program, first, saved, told, as, spot, inside)
 		for id in pairs(program.bindings.held) do
 			out[id] = { run = function(event)
 				local hold, is_down = view and view.hold, event.is_down
-				if not hold or is_down == nil or typed or editing then return false end
-				return hold(id, is_down)
+				-- The key of a pointer input also counts while a tool is in the hand, which had the key before the bindings.
+				if not hold or is_down == nil or is_down and (typed or editing and not event.input) then return false end
+				return hold(id, is_down, event.input)
 			end }
 		end
 		out.menu = { run = function(event)

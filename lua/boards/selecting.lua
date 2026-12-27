@@ -4,12 +4,14 @@
 --     plane; origin(): the point of the board at the plane's top left corner
 --     board(): the one that there is now, or nil. edit(edits, text): makes a change, which has to be in board() afterwards. text: what it does, such as "move 2 items"
 --     changed(): what is shown is something else now
---     drag_of(input): "select area" or "pan view", or nil: what a drag that begins on empty space does, as everything.way has it
+--     drag_of(input): "select area" or "pan view", or nil: what a drag that begins on empty space does, as everything.way has it. With a key held for it (hold), from anywhere
 --     open(item): a double click on it, or Enter. open_empty(x, y): a double click where nothing is
 --   selecting.top(board, x, y, near) -> the item that a click there means, or nil. near: how far beside it still counts
 --   selecting.holder(board, x, y, near) -> the id of what the end of a line holds on to if it's put there, or nil. That is also a shape without a fill around it, the smallest
 --     new_id: boards.ids
 --   Selecting: hand: for plane:use. key(name) -> whether it used it; name: "left", "shift+left", …, "escape" or "enter"
+--     hold(id, is_down, input): as everything.way's View has it: while the key of a drag such as "content:space+drag" is down, a drag is what that is bound to, also one that begins on an item
+--     is_keyed() -> whether such a key is down: then the drag is the hand's in every tool
 --     shown() -> the board as it's seen, and a painting.Moved or nil. What a drag only shifts is still at its old place in that board, and is in the Moved: so a movement of very many items makes no new item.
 --       What a drag changes otherwise is as it's going to be: what is resized or turned, and lines of which one end stays
 --     chosen() -> the ids, those that still exist. Not to be changed: it's the same list until the selection or the board changes
@@ -35,6 +37,8 @@ local M = {}
 --: Selecting = {
 --:   hand = planes.Hand,
 --:   key = Function({ String }, { Boolean }),
+--:   hold = Function({ String, Boolean, Optional(String) }, { Boolean }),
+--:   is_keyed = Function({}, { Boolean }),
 --:   shown = Function({}, { Optional(Board), Optional(painting.Moved) }),
 --:   chosen = Function({}, { List(String) }),
 --:   choose = Function({ List(String) }, {}),
@@ -536,6 +540,9 @@ function M.new(o)
 	end
 	--: is_function(is_in_frame, { Optional(Place), Number, Number }, { Boolean })
 
+	-- The key that is down for a drag: what the drag is called with it, what it does, and whether a drag has begun since.
+	local keyed = nil --: is(keyed, Optional({ id = String, input = String, is_used = Boolean }))
+
 	local hand = { takes_middle = true, begin = function(at)
 		local board, p = o.board(), point_of(at)
 		if not board then return end
@@ -547,9 +554,21 @@ function M.new(o)
 			update()
 		end
 		--: is_function(start, { OneOf("move", "handle", "area", "pan"), Optional(Handle), Optional(String) }, {})
-		local does = o.drag_of(input_of(at))
+		local with_key = at.button ~= "middle" and keyed or nil
+		local does = o.drag_of(with_key and with_key.input or input_of(at))
 		if at.button == "middle" then
 			if does == "pan view" then start("pan", nil, nil) end
+			return
+		end
+		if with_key then
+			with_key.is_used = true
+			open_again = nil
+			if does == "pan view" then return start("pan", nil, nil) end
+			if does ~= "select area" then return end
+			if not at.shift then selected, selection = {}, selection + 1 end
+			start("area", nil, nil)
+			local now = drag
+			if now and at.shift then now.before = ids_of(chosen_in(board)) end
 			return
 		end
 		local again = at.count > 2 and open_again or nil
@@ -641,6 +660,7 @@ function M.new(o)
 	end, cursor = function(at)
 		local board, now = o.board(), drag
 		if now and now.is == "pan" then return "grabbing" end
+		if not now and keyed and keyed.id == "pan view" then return "grab" end
 		if not at or not board then return nil end
 		if now and now.is ~= "handle" then return nil end
 		local p, items = point_of(at), chosen_in(board)
@@ -670,7 +690,17 @@ function M.new(o)
 	end
 	--: is_function(move_by, { Number, Number }, { Boolean })
 
-	return { hand = hand, key = function(name)
+	return { hand = hand, hold = function(id, is_down, input)
+		local now = keyed
+		if is_down then
+			if not input or o.drag_of(input) ~= id then return false end
+			keyed = { id = id, input = input, is_used = false }
+			return true
+		end
+		if not now or now.id ~= id then return false end
+		keyed = nil
+		return now.is_used
+	end, is_keyed = function() return keyed ~= nil end, key = function(name)
 		local way, board = MOVES[name], o.board()
 		if way then return move_by(way.x, way.y) end
 		local items = board and chosen_in(board) or {}

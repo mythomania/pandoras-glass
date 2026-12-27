@@ -37,7 +37,9 @@
 --     choosers(): settings that have a control of their own beside it, such as how it's sorted (ui.chooser). Each is an action, too, with its id
 --     places(): the places inside it that the command palette can jump to
 --     looked(): the thing may have been changed by others, so check again
---     hold(id, is_down) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
+--     hold(id, is_down, input) -> whether it has a use for it: the key of a held binding (ui.bindings) went down or came up, such as one that moves while it's held. Each that it took comes up again
+--       input: the key is held for this pointer input, such as "content:space+drag", which the binding with this id has: while it's down, the view asks drag_of for that name instead of the one
+--       without the key. When it comes up: whether a drag used it, as what the key does otherwise is only left out then
 --     says(): a message about how the view differs from the thing, such as that the file no longer exists, or nil
 --     notes(): a line shown beside the name like says(), but which alone keeps it visible only if the second result is true
 --     reload(told): reads everything again and keeps unsaved changes. told(nil) when done, or told(why). nil: there is nothing to read
@@ -132,7 +134,7 @@ M.STOPPED = "It was stopped."
 --   click(p): the content was clicked where nothing else takes it; runs what is bound to "content:click" or "content:double"
 --   refuse(why): the Way is for this kind of thing and can't show this one. Said in the window for as long as another Way shows it; then the Way tells nil
 --   pick_color(got): lets the user pick a color from the screen (everything.eyedropper). got(color): 0xAARRGGBB; not called if it's canceled; nil: not supported
---   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag" or "content:middle+drag", or nil. The View does it. among: only these count, as each kind of thing has its own; nil: all
+--   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag", "content:middle+drag" or, with a key held (View.hold), "content:space+drag", or nil. The View does it. among: only these count, as each kind of thing has its own; nil: all
 --   keep(): out() has changed. sized(): size() has changed
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
@@ -269,7 +271,7 @@ M.STOPPED = "It was stopped."
 --:   unsaved = Optional(Function({}, { Boolean })),
 --:   out = Function({}, { Optional(Json) }),
 --:   says = Optional(Function({}, { Optional(String) })),
---:   hold = Optional(Function({ String, Boolean }, { Boolean })),
+--:   hold = Optional(Function({ String, Boolean, Optional(String) }, { Boolean })),
 --:   notes = Optional(Function({}, { Optional(String), Boolean })),
 --:   given = Optional(Function({}, { Optional(Given) })),
 --:   large = Optional(Function({ String }, { Optional(shown.Large) })),

@@ -85,7 +85,7 @@ function M.new(o)
 		all.in_use()
 		now()
 		return { draw = draws, version = version }
-	end, is_drawing = function() return all.in_use() ~= nil end, is_selecting = function() return all.in_use() == "draw_select" end, is_selected = function() return all.hands.chosen()[1] ~= nil end, select_all = all.hands.choose_all, duplicate = all.hands.duplicate, boxes = function()
+	end, is_drawing = function() return all.in_use() ~= nil end, is_selecting = function() return all.in_use() == "draw_select" end, is_selected = function() return all.hands.chosen()[1] ~= nil end, select_all = all.hands.choose_all, duplicate = all.hands.duplicate, hold = function(id, is_down, input) return not (is_down and all.in_use() == nil) and all.hands.hold(id, is_down, input) end, boxes = function()
 		local x, y = o.origin()
 		local out = {} --: is(out, List(planes.Area))
 		for _, one in ipairs(now().items) do
