@@ -268,6 +268,12 @@ M.people = {
 	go_to_page = { label = "Go to page…", words = "pdf number jump", is_here = true },
 	reset_view = { label = "Reset view", words = "model camera home frame all fit", is_here = true },
 	camera = { label = "Camera", words = "model view viewpoint", is_here = true },
+	font_face = { label = "Font", words = "face collection ttc", is_here = true },
+	font_style = { label = "Style", words = "font weight instance variable bold", is_here = true },
+	font_features = { label = "OpenType features", words = "font ligatures figures small capitals stylistic", is_here = true },
+	install_font = { label = "Install…", words = "font add system", is_here = true },
+	uninstall_font = { label = "Uninstall…", words = "font remove delete system", is_here = true },
+	font_usual = { label = "Reset axes and features", words = "font default variable opentype", is_here = true },
 	turn_left = { label = "Turn left", words = "model rotate orbit", is_here = true },
 	model_light_stronger = { label = "Stronger directional light", words = "model brighter lighting sun", is_here = true },
 	model_light_weaker = { label = "Weaker directional light", words = "model darker dimmer lighting sun", is_here = true },
@@ -550,6 +556,7 @@ M.slots = {
 	film = { "copy_path", "rename", "mute", "close", "play_pause", "remove", "undo", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "show_metadata", "find" },
 	pdf = { "copy_path", "rename", "redo", "close", "go_to_page", "remove", "undo", "find" },
+	font = { "copy_path", "rename", "redo", "close", "font_usual", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
@@ -558,7 +565,7 @@ M.slots = {
 -- What isn't here isn't shown. Where there is no room beside the window, such as at the edge of the screen, they are over its edge.
 -- "changes" and "tools" come first on their sides: the others there come and go, and would move another button under the pointer. "ask" (what another app asks, docs/asking.md) is
 -- before them: it's there from the beginning, and its buttons are to be in reach where the window is narrow.
-M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" } }
+M.beside = { { id = "player", side = "bottom" }, { id = "handle", side = "top_right" }, { id = "tools", side = "top_left" }, { id = "stroke_color", side = "top_left" }, { id = "fill_color", side = "top_left" }, { id = "stroke_size", side = "top_left" }, { id = "speed", side = "top_left" }, { id = "sound_track", side = "top_left" }, { id = "subtitles", side = "top_left" }, { id = "filter", side = "top_left" }, { id = "filter_rows", side = "top_left" }, { id = "sort", side = "top_left" }, { id = "camera", side = "top_left" }, { id = "font_face", side = "top_left" }, { id = "font_style", side = "top_left" }, { id = "font_features", side = "top_left" }, { id = "layout", side = "top_left" }, { id = "actions", side = "top_left" }, { id = "more", side = "top_left" }, { id = "ask", side = "bottom_left" }, { id = "changes", side = "bottom_left" }, { id = "copy_path", side = "bottom_left" }, { id = "name", side = "bottom_left" }, { id = "info", side = "bottom_left" } }
 --: is(M.beside, List({ id = String, side = String }))
 
 -- The buttons beside a window (everything.offered). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
@@ -719,6 +726,12 @@ M.groups = {
 		model_load_anyway
 		reset_view
 		camera
+		font_face
+		font_style
+		font_features
+		font_usual
+		install_font
+		uninstall_font
 		turn_left
 		turn_right
 		turn_up
