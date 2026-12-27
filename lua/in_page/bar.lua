@@ -5,7 +5,7 @@
 --   bar.new(picture_of) -> a Bar. picture_of: in_page.parts'
 --     bar.of(options) -> group: the bar. panels: those of its choosers. Options:
 --       title: the name if no control has one. above: the things that it's in, with links to them, the outermost first
---       opened: the id of the chooser whose panel is open, or nil. open_chooser(id): another one; nil: none. close(): closes the window. menu(): what its menu has now
+--       opened: the id of the chooser whose panel is open, or nil. open_chooser(id): another one; nil: none. close(): closes the window; nil: it has no button for that. menu(): what its menu has now
 --     bar.pictures(name) -> a picture that the bar uses, or nil
 --   bar.BUTTONS: the key of the row of buttons, of which those that don't fit are left out
 local choosers = require("ui.chooser")
@@ -31,7 +31,7 @@ M.BUTTONS = "buttons"
 
 --: local Difference = parts.Difference
 --: local Rule = Function({ String }, { Optional(looks.Rule) })
---: Options = { title = String, above = List(parts.Above), controls = List(presentations.Control), seen = seens.Seen, rule = Rule, opened = Optional(String), open_chooser = Function({ Optional(String) }, {}), close = Function({}, {}), menu = Function({}, { List(things.Item) }) }
+--: Options = { title = String, above = List(parts.Above), controls = List(presentations.Control), seen = seens.Seen, rule = Rule, opened = Optional(String), open_chooser = Function({ Optional(String) }, {}), close = Optional(Function({}, {})), menu = Function({}, { List(things.Item) }) }
 --: local PictureOf = Function({ String, Number, Number }, { paints.Image })
 --: Made = { group = things.Group, panels = List(things.Dialog) }
 --: Bar = { of = Function({ Options }, { Made }), pictures = Function({ String }, { Optional(paints.Image) }) }
@@ -305,7 +305,8 @@ function M.new(picture_of)
 			end
 		end
 		for _, one in ipairs(last) do bar[#bar + 1] = one end
-		bar[#bar + 1] = { kind = "button", key = "close", look = rule("bar_button"), text = "×", label = "Close", press = o.close }
+		local close = o.close
+		if close then bar[#bar + 1] = { kind = "button", key = "close", look = rule("bar_button"), text = "×", label = "Close", press = close } end
 		-- The menu that a right click opens, wherever that was.
 		bar[#bar + 1] = { kind = "group", key = "menu", label = "Menu", menu = o.menu, children = {} }
 		for _, one in ipairs(playing) do bar[#bar + 1] = one end
