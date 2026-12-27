@@ -520,6 +520,14 @@ The user went through docs/questions.md. Their words, by entry:
 - The type checker's speed, December 28 (a full check took 28.7 s in another session's audit): "might as well at least take a
   look right? i imagine the checker is a nontrivial part of iteration speed". How far the look goes was not said.
 
+- Continued, December 28. That the pairing matters when filtering ("the one where she's in the red coat"): "yes, key note not the
+  one where 'she' + 'red coat'". Asked what else is unresolved, the answers: who fills metadata in, "whoever"; what a thing is if
+  not a path, "we need to define identity"; what holds that two things belong together, "metadata"; folder versus directory,
+  "container vs directory. the folder 'view' feels more like a container view to me"; the disk not cooperating, "ya rip";
+  filtering into structure, "optics?" ("prisms etc etc etc"). On identity being the reference, as in object capabilities: "i feel
+  like we would have established this at some point in the past" (it had been: callers "don't pass IDs or addresses around"). On
+  having it looked at: "worth a shot, i dont actually remember what crescent does about that". Nothing here is an order to build.
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
