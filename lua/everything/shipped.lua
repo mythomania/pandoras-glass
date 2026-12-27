@@ -497,6 +497,9 @@ M.signs = {
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
 --: is(M.palette, List({ label = String, color = Number }))
+-- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
+M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false } }
+--: is(M.anywhere, Map(String, { key = String, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }))
 -- The menu with all actions. Those that aren't here are in the first group.
 M.groups = {
 	{ label = "Edit", ids = "undo redo give_up_step edit apply crop draw_select draw_pen draw_rectangle draw_ellipse draw_arrow draw_text draw_erase stroke_color fill_color stroke_size copy take put paste_as change_value change_name add_entry remove_entry entry_up entry_down copy_value copy_entry_path" },

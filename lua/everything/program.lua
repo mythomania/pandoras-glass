@@ -90,13 +90,14 @@ local M = {}
 --: local Json = json.Json
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
---: Shipped = { signs = Map(String, List(List(Number))), sources = Map(String, shipped.Source), most_buttons = Number, changes = List(String), offers = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
+--: Shipped = { anywhere = Map(String, global_keys.Preferred), signs = Map(String, List(List(Number))), sources = Map(String, shipped.Source), most_buttons = Number, changes = List(String), offers = List(String), groups = List(offered.Group), people = Map(String, shipped.Person), bindings = List(bindings.Binding), slots = Map(String, List(String)), layout = arounds.Layout, blank = paints.Image }
 -- indexes: folders: everything.indexed_folders'. open(bindings, pending): opens everything.indexed_window -> nil, or why it can't
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.Bound, Optional(String) }, { Optional(String) }) }
 -- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept has_texts(path): whether the texts of its files are found, too, as it has an index
 --: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
 --: Anywhere = { keys = Optional(Function({}, { global_keys.Keys })), hint = String }
---: General = { id = String, run = Function({}, {}) }
+-- first: the same as run, and it tells when what must be over before other windows open is over.
+--: General = { id = String, run = Function({}, {}), first = Optional(Function({ Function({}, {}) }, {})) }
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
 -- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
@@ -108,7 +109,7 @@ local M = {}
 --: Options = { capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})), drafts = Function({}, { Optional(String), Optional(String) }), drafts_path = String, list = Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}), Optional(Boolean) }, {}), file_system_of = Function({ String }, { Optional(Number) }), versions = Optional(Versions), stands = Function({}, { Optional(stands.Stands) }), origin_of = Optional(Function({ String }, { Optional(thing_windows.Origin) })), open_link = Optional(Function({ String, Function({ String }, {}) }, {})), download = Optional(Function({ String, Function({ Optional(pasting.Downloaded), Optional(String) }, {}) }, { results.Running })), target_of = Function({ String }, { String }), pick_color = Optional(Function({ Function({ Number }, {}) }, {})), copy_color = Optional(Function({}, {})), notebooks = Optional(Notebooks), anywhere = Optional(Anywhere), sources = Optional(List(sources.Source)), indexes = Optional(Indexes), copies = copying.Copies, places = Map(String, String), hold_ending = Optional(Function({ Boolean }, {})), clock = Function({}, { arranging.Clock }), written = Optional(arranging.Written), open_with = Optional(thing_windows.OpenWith), present = Function({ bindings.Bound }, { presentations.Presentation }), reach = reaching.Reach, types = described.Types, ways = List(way.Way), smalls = smalls.Smalls, shipped = Shipped, look = looks.Looks, settings_file = Function({}, { Optional(String), String }), settings = own_settings.Settings, applied = Function({ String }, { Optional(way.Applied) }), share = Optional(Function({ String, bindings.Bound }, { Optional(String) })), windows = ui_windows.Windows, person = elements.Person, person_of = Optional(Function({ Function({}, { seens.Seen }) }, { elements.Person })), trash = trashes.Trash, shown = Function({ String }, { String }), file_with = Function({ String, String }, { Optional(String) }), follow = following.Follow, date_text = Function({}, { String }), home = String, own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }), read_file = Function({ String }, { Optional(String), Optional(String) }), kind = Function({ String }, { Optional(String) }), copy = Function({ OneOf(folders.PlacedFile, folders.Subfolder), folders.NewPlace, results.Told(results.WithLosses(results.Nothing)) }, { Optional(results.Running) }), folder = Function({ String }, { folders.Folder }), find = Function({ Function({}, { List(looking.Root) }) }, { looking.Look, Function({}, {}) }), journal = journals.Journal, unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), log = Function({ String }, {}) }
 --: extends(thing_windows.Own, deleting.From)
---: Program = { capture_screen = Function({}, {}), dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}), stays = Function({}, { Boolean }), start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
+--: Program = { act = Function({ String, String, Function({}, {}) }, {}), capture_screen = Function({}, {}), dropped = Function({ selections.Given, Optional(presentations.Spot) }, {}), stays = Function({}, { Boolean }), start = Function({}, {}), say = Function({ String }, {}), asked = Function({ List(String), Optional(String) }, {}), is_opening = Function({}, { Boolean }), quit = Function({}, {}), is_ending = Function({}, { Boolean }), finish = Function({}, {}), open_list = Function({ finders.Listed }, { Optional(finders.Finder) }), open = Function({ String, String }, {}), front = Function({}, { Optional(String) }), confirm = Function({ confirms.Asked }, {}), small = Function({ String }, { Optional(palettes.Small) }) }
 --: Recent = { path = String, is_folder = Boolean }
 
 local KIND = "folders.folder.Folder"
@@ -750,26 +751,43 @@ function M.new(o)
 	end
 	-- A key that the desktop gives: followed while the person wants one. is_new: they asked for it just now, so they're told how it's pressed, or what to do if the desktop gives none.
 	local key_running, find_anywhere = nil, nil --: is(key_running, Optional(results.Running)); is(find_anywhere, Optional(Function({}, {})))
+	-- The actions that the person wants a key from anywhere for, besides search (desktop.global_shortcuts).
+	local shortcuts = {} --: is(shortcuts, List(String))
+	-- Does an action that needs no window: set below, where they are.
+	local act = function(id, args, done) done() end --: is(act, Function({ String, String, Function({}, {}) }, {}))
 	local function follow_key(is_new)
 		--: is(is_new, Boolean)
 		local anywhere, before = o.anywhere, key_running
 		key_running = nil
 		if before then before.stop() end
-		if not anywhere or not has_key then return end
+		if not anywhere or not has_key and #shortcuts == 0 then return end
 		local keys = anywhere.keys
 		local function hint()
 			if is_new then notice(anywhere.hint, nil) end
 			is_new = false
 		end
-		if not keys then return hint() end
-		local wish = { name = "find", what = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } --: is(wish, global_keys.Wish)
-		key_running = keys().follow({ wish }, { started = function() end, interrupted = function(why)
+		if not keys then
+			if has_key then hint() end
+			return
+		end
+		-- All at once: a desktop asks the person about them together.
+		local wishes = {} --: is(wishes, List(global_keys.Wish))
+		if has_key then wishes[1] = { name = "find", what = "Search files and actions", preferred = { key = "space", shift = false, ctrl = false, alt = false, super = true } } end
+		for _, id in ipairs(shortcuts) do
+			local person = o.shipped.people[id]
+			if person then wishes[#wishes + 1] = { name = id, what = person.label, preferred = o.shipped.anywhere[id] } else o.log("desktop.global_shortcuts: there is no action " .. id) end
+		end
+		if #wishes == 0 then return end
+		key_running = keys().follow(wishes, { started = function() end, interrupted = function(why)
 			--: is(why, String)
 			o.log("No key from anywhere: " .. why)
-			hint()
+			if has_key then hint() end
 		end, heard = function(heard)
+			local is_find = heard.wish.name == "find"
 			if heard.is == "pressed" then
-				if find_anywhere then find_anywhere() end
+				if not is_find then act(heard.wish.name, "", nothing) elseif find_anywhere then find_anywhere() end
+			-- Only the key for search is told: it's the one that somebody turns on here.
+			elseif not is_find then return
 			elseif heard.how then
 				if is_new then notice("Search opens with " .. heard.how .. " from anywhere.", nil) end
 				is_new = false
@@ -805,32 +823,43 @@ function M.new(o)
 		local key, dropped = switch("global_search_shortcut"), switch("accept_drops_on_desktop")
 		local is_other_key, is_other_drops = key ~= has_key, dropped ~= drops
 		has_key, drops, stays = key, dropped, switch("keep_running_without_windows")
+		local wanted, list = {}, type(own) == "table" and own.is == "object" and own.fields.global_shortcuts or nil --: is(wanted, List(String))
+		if type(list) == "table" and list.is == "list" then
+			for _, id in ipairs(list.items) do if type(id) == "string" then wanted[#wanted + 1] = id else faults[#faults + 1] = "desktop.global_shortcuts must be a list of the ids of actions" end end
+		elseif list ~= nil then faults[#faults + 1] = "desktop.global_shortcuts must be a list of the ids of actions" end
+		is_other_key = is_other_key or table.concat(wanted, "\n") ~= table.concat(shortcuts, "\n")
+		shortcuts = wanted
 		if is_started and is_other_key then follow_key(wants_key) end
 		if is_started and is_other_drops then follow_drops() end
 		return faults
 	end)
 	-- A picture of all screens, as a draft in a window of its own (docs/capture.md).
 	local is_capturing = false
+	-- Opens a draft, behind which the windows of the last run are restored first if they aren't yet: set below.
+	local open_new = function(at, name, said) end --: is(open_new, Function({ String, String, Optional(String) }, {}))
 	local function is_draft(at)
 		--: is(at, String)
 		local path = disk.path_of(at)
 		return path ~= nil and path:sub(1, #o.drafts_path + 1) == o.drafts_path .. "/"
 	end
 	--: is_function(is_draft, { String }, { Boolean })
-	local function capture_screen()
+	local function capture_screen(done)
+		--: is(done, Function({}, {}))
 		local take = o.capture_screen
-		if not take or is_capturing or is_ending then return end
+		if not take or is_capturing or is_ending then return done() end
 		is_capturing = true
 		local function failed(why)
 			--: is(why, String)
 			is_capturing = false
 			notice("Can't take a screenshot: " .. why, nil)
+			done()
 		end
 		local function go()
 			take(function(content, why, said)
 				if not content then
-					if why then failed(why) else is_capturing = false end
-					return
+					if why then return failed(why) end
+					is_capturing = false
+					return done()
 				end
 				local path, trouble = o.drafts()
 				if not path then return failed(trouble or "there is no folder for it") end
@@ -839,9 +868,8 @@ function M.new(o)
 					if not change then return failed(no) end
 					local _, own_name = thing.place_of(at)
 					is_capturing = false
-					open_at(at, own_name or name, nil, function(own, cannot)
-						if own and said then own.say(said) elseif not own and cannot ~= "" then notice(cannot, nil) end
-					end)
+					open_new(at, own_name or name, said)
+					done()
 				end)
 			end)
 		end
@@ -867,7 +895,7 @@ function M.new(o)
 		--: is_function(say, { String }, {})
 		add("clipboard_history", o.copies.show)
 		if o.copy_color then add("pick_color", o.copy_color) end
-		if o.capture_screen then add("capture_screen", capture_screen) end
+		if o.capture_screen then out[#out + 1] = { id = "capture_screen", run = function() capture_screen(nothing) end, first = capture_screen } end
 		local indexes, with, look = o.indexes, o.open_with, o.look
 		if indexes then add("indexed_folders", function()
 			local why = indexes.open(bound, nil)
@@ -890,6 +918,36 @@ function M.new(o)
 		return out
 	end
 	--: is_function(general_actions, {}, { List(General) })
+	-- So many actions that were asked for from outside haven't told yet that windows may open.
+	local acting = 0
+	act = function(id, args, done)
+		local function tell(text)
+			--: is(text, String)
+			local own = all[#all]
+			if own then own.say(text) else notice(text, nil) end
+		end
+		--: is_function(tell, { String }, {})
+		for _, one in ipairs(general_actions()) do
+			if one.id == id then
+				if args:gsub("%s", "") ~= "" and args:gsub("%s", "") ~= "{}" then
+					tell("“" .. id .. "” takes no arguments.")
+					return done()
+				end
+				local first = one.first
+				if not first then
+					one.run()
+					return done()
+				end
+				acting = acting + 1
+				return first(function()
+					acting = acting - 1
+					done()
+				end)
+			end
+		end
+		tell("There is no action “" .. id .. "” that works without a window.")
+		done()
+	end
 	local function open_finder(from, wants, words, picked, list)
 		--: is(from, Optional(Own)); is(wants, String); is(words, String); is(list, Optional(finders.Listed))
 		--: is(picked, Function({ Optional(String) }, {}))
@@ -1322,6 +1380,15 @@ function M.new(o)
 	local function look_for_one() if not is_starting and opening == 0 and #all == 0 and #to_open == 0 and not finder and not finding then find(nil) end end
 	-- What was handed over before everything was open again.
 	local dropped = {} --: is(dropped, List({ given = selections.Given, spot = Optional(presentations.Spot) }))
+	open_new = function(at, name, said)
+		local path = disk.path_of(at)
+		if said then notice(said, nil) end
+		if is_starting and path then
+			to_open[#to_open + 1] = path
+			return
+		end
+		open_at(at, name, nil, function(own, cannot) if not own and cannot ~= "" then notice(cannot, nil) end end)
+	end
 	local function open_asked()
 		local paths, token = to_open, by_token
 		to_open, by_token = {}, nil
@@ -1402,7 +1469,7 @@ function M.new(o)
 		local words = finding
 		finding = nil
 		if words then open_finder(nil, "all", words, function() end, nil) else look_for_one() end
-	end, capture_screen = capture_screen, quit = quit, is_ending = function() return is_ending end, say = function(text)
+	end, act = function(id, args, done) act(id, args, done) end, capture_screen = function() capture_screen(nothing) end, quit = quit, is_ending = function() return is_ending end, say = function(text)
 		local own = all[#all]
 		if own then own.say(text) else notice(text, nil) end
 	end, asked = function(paths, token)
@@ -1415,7 +1482,7 @@ function M.new(o)
 		if not is_starting then open_asked() end
 	end, dropped = function(given, spot)
 		if is_starting then dropped[#dropped + 1] = { given = given, spot = spot } else take(given, nil, nil, nil, spot) end
-	end, is_opening = function() return opening > 0 end, open_list = function(list) return open_finder(nil, "all", "", function() end, list) end, open = function(at, name)
+	end, is_opening = function() return opening > 0 or acting > 0 end, open_list = function(list) return open_finder(nil, "all", "", function() end, list) end, open = function(at, name)
 		open_at(at, name, nil, function(_, trouble)
 			local own = all[#all]
 			if trouble ~= "" and own then own.say(trouble) end

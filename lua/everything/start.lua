@@ -20,12 +20,16 @@ end
 local state, on_web, on_web_changes
 local dropped, is_handed = nil, false --: is(dropped, Optional(String))
 local named, is_path = {}, false
-for _, one in ipairs(arg) do
+-- `do ID [ARGUMENTS]`: an action for the running program, or for this one.
+local doing = { id = nil, args = "", skip = 0 }
+for i, one in ipairs(arg) do
 	local where = not is_path and one:match("^state=(.+)$")
 	local shares = not is_path and one:match("^web=(.+)$")
 	local changes = not is_path and one:match("^change=(.+)$")
 	local from = not is_path and one:match("^drop=(.+)$")
-	if where then state = where
+	if doing.skip > 0 then doing.skip = doing.skip - 1
+	elseif one == "do" and not is_path and not doing.id and #named == 0 then doing.id, doing.args, doing.skip = arg[i + 1] or "", arg[i + 2] or "", 2
+	elseif where then state = where
 	elseif from then
 		local file, trouble = io.stdin, nil
 		is_handed = from == "-"
@@ -38,9 +42,14 @@ for _, one in ipairs(arg) do
 	elseif shares or changes then on_web, on_web_changes = shares or changes, changes ~= nil
 	elseif one == "--" and not is_path then is_path = true
 	elseif one:sub(1, 1) == "-" and not is_path then
-		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]")
+		log("There is no option " .. one .. ". Usage: everything [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...], or everything do ACTION [ARGUMENTS as a JSON object]")
 		os.exit(1)
 	else named[#named + 1] = one end
+end
+local action = doing.id
+if action and not action:find("^[%w_.]+$") then
+	log("Usage: everything do ACTION [ARGUMENTS as a JSON object]. A file that is called “do” is opened with: everything -- do")
+	os.exit(1)
 end
 -- If the program runs already, a start only passes on what to open, or calls up finding. That is done with the C library alone: loading all that a program with windows needs
 -- takes about six times as long. In the same order as below: what to open is written before the other is told. The folder is the one that the system has for the state.
@@ -57,9 +66,10 @@ if jit.os == "Linux" and not state and not on_web then
 	local wanted, not_there = asks.files_in(named, on_disk)
 	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
 		local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
-		if #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
+		if action then is_passed = asking.put_action(action, doing.args, token) == true
+		elseif #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
 		if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
-		if (is_passed or #wanted == 0 and not token and not dropped) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+		if (is_passed or #wanted == 0 and not token and not dropped and not action) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
 			for _, one in ipairs(not_there) do log(one) end
 			os.exit(#not_there == 0 and 0 or 1)
 		end
@@ -95,16 +105,21 @@ if dropped then
 end
 -- Here no instance runs: it would have been told above.
 if is_handed and jit.os == "Linux" and #named == 0 and not own_state and not on_web and os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((sys.files.realpath(source .. "/bin/everything") or source .. "/bin/everything"):gsub("'", "'\\''"))) == 0 then os.exit(0) end
-if (#wanted > 0 or token) and not is_passed then
+if action and not is_passed then
+	local ok, trouble = asked.put_action(action, doing.args, token)
+	if not ok then log("Can't pass on what to do: " .. tostring(trouble)) end
+elseif (#wanted > 0 or token) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
 	if not ok then log("Can't pass on what to open: " .. tostring(trouble)) end
 end
 
 local program, sharing, indexes, windows
-local function hear_asked(is_start)
+-- done: called when the actions that were asked for allow other windows to open.
+local function hear_asked(is_start, done)
 	-- The same can have been asked for twice, such as by a start that failed.
-	local paths, by, is_given, is_in = {}, nil, false, {}
+	local paths, by, is_given, is_in, acts = {}, nil, false, {}, {}
 	for _, one in ipairs(asked.take()) do
+		acts[#acts + 1] = one.action
 		for _, path in ipairs(one.paths) do
 			if not is_in[path] then paths[#paths + 1], is_in[path] = path, true end
 		end
@@ -115,10 +130,16 @@ local function hear_asked(is_start)
 			if it then program.dropped(it.given, it.spot) else program.say("Can't open what was dropped: " .. tostring(trouble)) end
 		end
 	end
-	if #paths > 0 or not is_start and not is_given then program.asked(paths, by) end
+	if #paths > 0 or not is_start and not is_given and #acts == 0 then program.asked(paths, by) end
+	local function go(i)
+		local one = acts[i]
+		if not one then return done() end
+		program.act(one.id, one.args, function() go(i + 1) end)
+	end
+	go(1)
 end
 -- Until the program is there, what is asked for waits in its folder.
-local free, why = sys.only_one("everything " .. state, function() if program then hear_asked(false) end end)
+local free, why = sys.only_one("everything " .. state, function() if program then hear_asked(false, function() end) end end)
 if not free then
 	if why ~= "it runs already" then log(why) end
 	os.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
@@ -953,7 +974,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		end
 		return out
 	end)(),
-	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
+	shipped = { anywhere = shipped.anywhere, sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
 	file_system_of = function(path)
 		local there = sys.files.status(path)
 		return there and there.device
@@ -982,8 +1003,8 @@ repeat
 		if not is_started then
 			is_started = true
 			-- Before the start, so that the search window isn't opened beside it.
-			hear_asked(true)
-			program.start()
+			-- An action that was asked for with the start is done before the windows of the last run come back: a picture of the screen is of what was there.
+			hear_asked(true, function() program.start() end)
 		end
 		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 		repeat

@@ -193,6 +193,7 @@ function M.type(ids, cards, commands)
 			field("keep_running_without_windows", BOOLEAN, "Keep running after the last window is closed."),
 			field("accept_drops_on_desktop", BOOLEAN, "Open what is dropped on empty space of the desktop. Clicks there don't reach other programs then."),
 			field("global_search_shortcut", BOOLEAN, "Ask the desktop for a shortcut that opens the search window from anywhere."),
+			field("global_shortcuts", TEXTS, "Actions that the desktop is asked for a shortcut from anywhere for, such as [\"capture_screen\"]. Where the desktop has no such shortcuts, bind a key to: everything do capture_screen"),
 		}), "The desktop around the windows."),
 		field("key_bindings", { is = "record", fields = bindings_, others = TEXTS }, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Not set: the usual ones."),
 		field("pointer_bindings", { is = "record", fields = bindings_, others = TEXTS }, "The same for pointer inputs, such as [\"right:down\"]."),
@@ -204,7 +205,7 @@ local USUAL = {
 	["clipboard_history.enabled"] = "true", ["clipboard_history.record_other_programs"] = "true", ["clipboard_history.max_format_mebibytes"] = "64", ["clipboard_history.max_total_mebibytes"] = "2048",
 	["sharing.enabled"] = "false", ["sharing.port"] = ("%d"):format(sharings.PORT), ["sharing.listen_addresses"] = "[\"" .. sharings.HERE .. "\"]", ["sharing.public_addresses"] = "[]", ["sharing.allow_changes_without_encryption"] = "false", ["sharing.keep_previous_versions"] = "true",
 	["search_index.index_after_first_search"] = "false", ["search_index.excluded_file_names"] = indexed_folders.PRIVATE,
-	["desktop.keep_running_without_windows"] = "false", ["desktop.accept_drops_on_desktop"] = "false", ["desktop.global_search_shortcut"] = "false",
+	["desktop.keep_running_without_windows"] = "false", ["desktop.accept_drops_on_desktop"] = "false", ["desktop.global_search_shortcut"] = "false", ["desktop.global_shortcuts"] = "[]",
 } --: is(USUAL, Map(String, String))
 function M.holds(names)
 	--: is(names, List(String))
