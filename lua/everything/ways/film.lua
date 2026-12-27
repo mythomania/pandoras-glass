@@ -188,6 +188,8 @@ return function(o)
 			local seen_changes, state_text, kept_at, scale_now = changes.new(), "", 0, 1
 			-- What moves with the sound of a file without video: alone in the window (shows_levels), or over the lower part of its cover.
 			local look, shows_levels, display = nil, false, o.display --: is(look, Optional(Function({}, { Optional(moving_levels.Look) })))
+			-- Whether it played when hear() last looked: what moves is only made when it's drawn, so it's drawn when playing begins.
+			local was_playing = false
 			local moving = display and moving_levels.new({ timers = all, now_ms = now_ms, display = display, look = function() return look and look() or nil end, sounds = function() return player ~= nil and player.is_playing end,
 				changed = function() seen_changes:wrote("") end }) or nil
 			-- As it's seen: the film's own size, turned.
@@ -241,6 +243,10 @@ return function(o)
 				end
 				if waits_since and time - waits_since > HIDDEN then now:see(false) end
 				if not now.is_playing then drawn = { drawn[#drawn] } end
+				if now.is_playing ~= was_playing then
+					was_playing = now.is_playing
+					if shows_levels or own.has_cover then seen_changes:wrote("") end
+				end
 				local text = ("%s %s %d %s"):format(tostring(now.is_playing), tostring(now.is_over), floor(at * 4), now.problem or "")
 				if text ~= state_text then
 					state_text = text
