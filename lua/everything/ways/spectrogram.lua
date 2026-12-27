@@ -10,13 +10,15 @@
 --     open(done): another film.film Film of the file. track(): which of its sounds is heard; nil: it has none, or it has video
 --     length(), position(): seconds. is_playing(). go(seconds)
 --
--- A click goes to that time. The position is a line that is drawn over the tiles, so nothing is made again while it moves.
+-- A click goes to that time. The position is a line that is drawn over the tiles, so nothing is made again while it moves; so are the frequencies along the left
+-- edge of what is seen and the times along its top (the player's controls lie over its bottom when the window fills the screen), at round values that have room at this zoom. The window's note says the frequency and the time under the pointer.
 local changes = require("things.changes")
 local controls = require("ui.control")
 local display_list = require("draw.list")
 local films = require("film.film")
 local invoking = require("actions.invoking")
 local larges = require("picture.large")
+local layouts = require("text.layout")
 local on_plane = require("everything.on_plane")
 local also = require("everything.ways.also")
 local shown = require("ui.shown")
@@ -51,6 +53,12 @@ local ceil, max, min = math.ceil, math.max, math.min
 local SOONEST, LATEST = 16, 250
 -- The line, and what is on both sides of it so that it's seen on light colors (logical pixels).
 local LINE, EDGE, DARK = 0xFFFFFFFF, 1, 0x99000000
+-- The labels: the size of their text, how far two are apart at least along the frequencies and along the time, and how long their marks are (logical pixels).
+-- Their ink is the line's, with a dark halo, so they're read on every color of every map.
+local TEXT, APART_HZ, APART_TIME, MARK = 11, 28, 72, 5
+local HALO = { color = 0xD0000000, wide = 2 } --: is(HALO, display_list.Halo)
+-- So many texts are kept laid out.
+local MOST_TEXTS = 200
 
 local Drawn = {}
 Drawn.__index = Drawn
@@ -108,6 +116,65 @@ return function(o)
 			local look, inner, timer, is_closed = "", nil, nil, false --: is(inner, Optional(larges.Large)); is(timer, Optional(timers.Timer))
 			local follower = changes.reader(function() seen:wrote("") end)
 			local is_followed = false
+			local texts, kept_texts = {}, 0 --: is(texts, Map(String, layouts.Layout))
+			local function laid(text)
+				--: is(text, String)
+				local known = texts[text]
+				if known then return known end
+				if kept_texts >= MOST_TEXTS then texts, kept_texts = {}, 0 end
+				local new = layouts.new(text, around.person.style(TEXT))
+				texts[text], kept_texts = new, kept_texts + 1
+				return new
+			end
+			--: is_function(laid, { String }, { layouts.Layout })
+			local function mark(list, x, y, w, h)
+				--: is(list, display_list.DisplayList); is(x, Number); is(y, Number); is(w, Number); is(h, Number)
+				list:fill(x - EDGE, y - EDGE, w + 2 * EDGE, h + 2 * EDGE, DARK)
+				list:fill(x, y, w, h, LINE)
+			end
+			--: is_function(mark, { display_list.DisplayList, Number, Number, Number, Number }, {})
+			-- w, h: the size of the whole picture. part: what is seen of it.
+			local function label(list, rows, w, h, part)
+				--: is(list, display_list.DisplayList); is(rows, String); is(w, Number); is(h, Number); is(part, controls.Box)
+				local rate, right, bottom = of.rate, part.x + part.w, part.y + part.h
+				local low = spectrogram.frequency(rows, rate, max(0, min(1, 1 - bottom / h)))
+				local high = spectrogram.frequency(rows, rate, max(0, min(1, 1 - part.y / h)))
+				local function place(hz)
+					--: is(hz, Number)
+					return (1 - spectrogram.height(rows, rate, hz)) * h
+				end
+				--: is_function(place, { Number }, { Number })
+				local values = rows == "linear" and spectrogram.even(spectrogram.FREQUENCIES, low, high, APART_HZ * rate / 2 / h) or spectrogram.rounds(low, high, place, APART_HZ)
+				for _, hz in ipairs(values) do
+					local y = place(hz)
+					-- The highest ones leave the corner to the times.
+					if y >= part.y + 2 * TEXT + MARK and y <= bottom - TEXT / 2 then
+						local text = laid(spectrogram.hertz(hz))
+						local ink = text:ink()
+						mark(list, part.x, y - 0.5, MARK, 1)
+						list:text(text, part.x + MARK + 3, y - (ink.y0 + ink.y1) / 2, LINE, nil, HALO)
+					end
+				end
+				local seconds = width * of.per / rate / w
+				local last = min(right * seconds, width * of.per / rate)
+				for _, time in ipairs(spectrogram.even(spectrogram.TIMES, part.x * seconds, last, APART_TIME * seconds)) do
+					local x = time / seconds
+					local text = laid(spectrogram.clock(time, APART_TIME * seconds <= 0.5))
+					local ink = text:ink()
+					if x + 3 + ink.x1 <= right then
+						mark(list, x - 0.5, part.y, 1, MARK)
+						list:text(text, x + 3, part.y + 3 - ink.y0, LINE, nil, HALO)
+					end
+				end
+			end
+			--: is_function(label, { display_list.DisplayList, String, Number, Number, controls.Box }, {})
+			-- Where the pointer is on the picture, in its columns and rows as it's seen first.
+			local over, over_x, over_y = changes.new(), nil, nil --: is(over_x, Optional(Number)); is(over_y, Optional(Number))
+			on.plane:tell(function(x, y)
+				if x == over_x and y == over_y then return end
+				over_x, over_y = x, y
+				over:wrote("")
+			end)
 			local function tiles(rows, colors)
 				--: is(rows, String); is(colors, String)
 				local now = inner
@@ -138,6 +205,7 @@ return function(o)
 				local x, wide = playing.position() * of.rate / of.per * w / width, 1 / max(1, scale)
 				list:fill(x - EDGE - wide / 2, 0, wide + 2 * EDGE, h, DARK)
 				list:fill(x - wide / 2, 0, wide, h, LINE)
+				label(list, rows, w, h, part)
 				if playing.is_playing() and not timer then
 					local ms_a_pixel = 1000 * width * of.per / of.rate / (w * scale)
 					timer = all:after(max(SOONEST, min(LATEST, ms_a_pixel)), function()
@@ -152,7 +220,20 @@ return function(o)
 			local film_view = playing.view
 			local view = { page = function() return on.page(width, height, "nothing", nil) end, size = function(w, h) return on.size(width, height, width, height, w, h) end,
 				shape = function() return on.shape(width, height) end, zoom = on.zoom, large = function() return large end, about = film_view.about, toolbars = film_view.toolbars,
-				choosers = film_view.choosers, label = film_view.label, says = film_view.says, actions = function()
+				choosers = film_view.choosers, label = film_view.label, says = film_view.says, notes = function()
+					over:read("")
+					styles:read("")
+					local x, y = over_x, over_y
+					if not x or not y or x < 0 or x > width or y < 0 or y > height then
+						local others = film_view.notes
+						if others then return others() end
+						return nil, false
+					end
+					local rows = o.look()
+					-- Tenths where a pixel is less than half a second.
+					local text = spectrogram.hertz(spectrogram.frequency(rows, of.rate, 1 - y / height)) .. " · " .. spectrogram.clock(x * of.per / of.rate, of.per / of.rate / on.plane:shows() < 0.5)
+					return text, true
+				end, actions = function()
 					-- All but what changes the live display, which isn't seen here.
 					local out = {} --: is(out, List(invoking.Action))
 					for _, one in ipairs(film_view.actions()) do if one.id ~= "next_visualization" then out[#out + 1] = one end end
@@ -164,6 +245,7 @@ return function(o)
 					if now then now:stop() end
 					timer, inner = nil, nil
 					changes.forget(follower)
+					on.plane:tell(nil)
 					of.close()
 					on.close()
 					done()
