@@ -409,6 +409,13 @@ The user went through docs/questions.md. Their words, by entry:
 - Whether "surface" means at the moment of doing, beside what is about to be acted on, or somewhere to go and look at what was
   noticed: "possibly both". And: "although i think 'everything app' undersells what i really want"
 
+- "let's say, we have sillytavern. someone doesnt like how it works. what do". "what do they do? give up. look for stuff
+  elsewhere. ask llm. but why. *why*." Told it is because the program is someone else's sealed composition: "nonono. remember.
+  most people arent programmers". Then: "what is a button": "it's a function call. and a trigger." "but we HAVE new functions".
+  "how do you make a new button": "drag and drop". On what a function is dropped onto for "every time I send" or "when a drive
+  connects": "whats stopping you". On accidents, given "nothing editable by default": "not editable by default doesnt mean not
+  editable"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
