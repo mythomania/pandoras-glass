@@ -482,6 +482,7 @@ function Sound.read(at)
 	return setmetatable({
 		master_volume_percent = setting(at, "master_volume_percent", whole(0, 100), 100, "Scales everything the app plays. The system's volume isn't changed."),
 		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
+		after_playing = setting(at, "after_playing", choice({ "stop", "next", "repeat" }), "stop", "After an audio file played in a folder ends. next: the folder's next audio file plays. repeat: the same file plays again."),
 	}, Sound)
 end
 

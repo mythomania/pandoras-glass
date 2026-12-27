@@ -17,6 +17,7 @@ local changes = require("things.changes")
 local invoking = require("actions.invoking")
 local json = require("web.json")
 local kinds = require("files.kinds")
+local list_view = require("everything.list_view")
 local thing = require("everything.thing")
 local toolbars = require("ui.toolbar")
 local values = require("web.values")
@@ -25,20 +26,6 @@ local way = require("everything.way")
 local M = {}
 
 --: local Json = json.Json
---: RowControl = {
---:   sign = String,
---:   label = String,
---:   press = Function({}, {}),
---: }
---: RowProgress = {
---:   share = Number,
---:   seek = Function({ Number, Boolean }, {}),
---: }
---: Order = {
---:   count = Function({}, { Number }),
---:   key_at = Function({ Number }, { Optional(String) }),
---:   index_of = Function({ String }, { Optional(Number) }),
---: }
 --: Voice = {
 --:   play = Function({}, {}),
 --:   pause = Function({}, {}),
@@ -62,13 +49,13 @@ local M = {}
 --: }
 --: Host = {
 --:   thing = Function({ String }, { Optional(thing.Thing) }),
---:   order = Function({}, { Order }),
+--:   order = Function({}, { list_view.Order }),
 --:   redraw = Function({ String }, {}),
 --:   chosen = Function({}, { List(String) }),
 --: }
 --: Playing = {
---:   control = Function({ String }, { Optional(RowControl) }),
---:   progress = Function({ String }, { Optional(RowProgress) }),
+--:   control = Function({ String }, { Optional(list_view.RowControl) }),
+--:   progress = Function({ String }, { Optional(list_view.RowProgress) }),
 --:   toolbars = Function({}, { List(toolbars.Toolbar) }),
 --:   actions = Function({}, { List(invoking.Action) }),
 --:   label = Function({ String }, { Optional(String) }),
@@ -148,7 +135,7 @@ function M.new(around, voices, host)
 		if not now or not voice then return end
 		if not host.thing(now.key) then return stop() end
 		local is_over = voice.is_over()
-		local said = ("%s %s %d %d"):format(tostring(voice.is_playing()), tostring(is_over), floor(voice.position() * 4), floor(voice.length()))
+		local said = ("%s %s %d %d"):format(tostring((voice.is_playing())), tostring(is_over), floor(voice.position() * 4), floor(voice.length()))
 		if said == now.said then return end
 		local was_over = now.said:find("^%a+ true") ~= nil
 		now.said = said
@@ -367,7 +354,7 @@ function M.new(around, voices, host)
 		noted:read("now")
 		local now = current
 		local is_on = now ~= nil and now.key == key and is_playing(now)
-		return { sign = is_on and "pause" or "play", label = is_on and "Pause" or "Play", press = function() toggle(key) end }
+		return { sign = is_on and "pause" or "play", label = is_on and "Pause" or "Play", is_on = now ~= nil and now.key == key, press = function() toggle(key) end }
 	end, progress = function(key)
 		local now = current
 		if not now or now.key ~= key then return nil end

@@ -1,15 +1,16 @@
 -- Shows a folder as its items with previews, not as a table of names. The view is everything.list_view's; this lists the folder for it, again whenever it changes.
 --
---   folder({ blank, draw_table, search, values }) -> a Way: as everything.list_view has them
+--   folder({ blank, draw_table, search, values }, voices) -> a Way: as everything.list_view has them. voices: what plays an audio file in the folder (everything.playing_here); nil: nothing does
 local arranging = require("everything.arranging")
 local list_view = require("everything.list_view")
 local listed = require("everything.listed")
 local paced = require("everything.paced")
+local playing_here = require("everything.playing_here")
 local thing = require("everything.thing")
 local way = require("everything.way")
 
-return function(o)
-	--: is(o, list_view.Options)
+return function(o, voices)
+	--: is(o, list_view.Options); is(voices, Optional(playing_here.Voices))
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
@@ -22,11 +23,35 @@ return function(o)
 		--: is_function(list_folder, { String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
 		local sample = around.sample
-		local shown = list_view.new(o, around, { kind = arranging.FOLDER, at_of = function(key) return thing.in_folder(reach, folder_at, key) end,
+		local playing = nil --: is(playing, Optional(playing_here.Playing))
+		local shown = list_view.new(o, around, { control = voices and function(key) return playing and playing.control(key) end or nil, progress = voices and function(key) return playing and playing.progress(key) end or nil, kind = arranging.FOLDER, at_of = function(key) return thing.in_folder(reach, folder_at, key) end,
 			sample = sample and function(names) return sample(names, all_now, folder_at) end or nil, reload = function(done)
 				hearers[#hearers + 1] = done
 				if look_again then look_again() end
 			end, ask = function() if ask_again then ask_again() end end })
+
+		-- The audio file that plays here belongs to the view: it goes on while the person does something else in the folder, and ends with the view.
+		if voices then
+			local view = shown.view
+			local things, own_actions, own_label, own_close = view.things, view.actions, view.label, view.close
+			local player = playing_here.new(around, voices, { thing = function(key) return all_now.thing(key) end, order = function() return shown.order end, redraw = shown.redraw, chosen = function()
+				local keys = {} --: is(keys, List(String))
+				for i, one in ipairs(things and things.chosen() or {}) do keys[i] = one.name end
+				return keys
+			end })
+			playing = player
+			view.toolbars = player.toolbars
+			view.actions = function()
+				local out = own_actions()
+				for _, one in ipairs(player.actions()) do out[#out + 1] = one end
+				return out
+			end
+			view.label = function(id) return player.label(id) or own_label and own_label(id) end
+			view.close = function(done)
+				player.close()
+				own_close(done)
+			end
+		end
 
 		-- Rows whose values were read since the view was last told, which is at most every 100 ms.
 		local read_keys, is_telling, values = {}, false, o.values --: is(read_keys, List(String))
