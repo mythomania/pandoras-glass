@@ -19,7 +19,7 @@ local M = {}
 --: Options = { keys = Map(String, String), can_link = Boolean, holds = Optional(Function({ String }, { Boolean })) }
 --: Drops = { carry = Function({ List(Thing), String, Boolean }, {}), verb = Function({ selections.Given, Optional(Thing) }, { Optional(String) }), text = Function({ selections.Given, Optional(Thing) }, { String }) }
 
-local SAID = { copy = "Copy to", move = "Move to", link = "Create link in", put = "Put on" }
+local SAID = { copy = "Copy to", move = "Move to", link = "Create link in" }
 --: is(SAID, Map(String, String))
 -- everything.shelf's MARK
 local FILES, ON_SHELF = "text/uri-list", "application/x-everything-shelf"
@@ -70,7 +70,7 @@ function M.new(o)
 	end, verb = verb, text = function(given, folder)
 		local does = verb(given, folder)
 		if not folder or not does then return "" end
-		if does == "put" and given.types[ON_SHELF] then return "" end
+		if does == "put" then return given.types[ON_SHELF] and "" or "Put on shelf" end
 		if does == "move" and given.types[handed.OWN] and from and from == thing.place(folder.at) then return "" end
 		return (SAID[does] or "") .. " “" .. folder.name .. "”"
 	end }

@@ -113,7 +113,7 @@ function M.new(o)
 			end
 		end
 		--: is_function(set, { Boolean }, { Function({ Function({ Optional(String) }, {}) }, {}) })
-		local what = called(#copies, name)
+		local what = called(#copies, name or copies[1] and copies[1].name)
 		told({ text = is_on and "put " .. what .. " on the shelf" or "remove " .. what .. " from the shelf", back = set(not is_on), forth = set(is_on) }, "")
 	end
 	--: is_function(change_of, { List(Copy), Boolean, Optional(String), doing.Done }, {})

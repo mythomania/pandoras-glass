@@ -565,7 +565,12 @@ function M.new(o)
 				return one.close()
 			end
 		end
-		open_at(shelves.PLACE, shelves.TITLE, nil, function(own, why)
+		-- As it was, but not where it was: its place includes the workspace.
+		local before = done_in.before(shelves.PLACE)
+		local fields = {} --: is(fields, Map(String, Json))
+		if before then for name, one in pairs(values.fields(before)) do if name ~= "place" then fields[name] = one end end end
+		fields.at = shelves.PLACE
+		open_at(shelves.PLACE, shelves.TITLE, object(fields), function(own, why)
 			local by = shelf_token
 			shelf_token = nil
 			if own and by then
