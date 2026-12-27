@@ -7,7 +7,7 @@
 --     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
 --
 -- The file is JSON, and all fields are optional. Later ones override earlier ones:
---   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "jpeg_quality": 1 to 100 for edited JPEG pictures, nil: as the file has it, "model_limits": { "memory_mb", "read_seconds": of the process that reads a 3D model; "geometry_mb": the most of a model's geometry that is drawn; "draw_seconds": the longest that one picture of a model may take; "texture_side": the most pixels along the longer side of a picture on a model; "textures_mb": the most that all pictures on a model take }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
+--   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "jpeg_quality": 1 to 100 for edited JPEG pictures, nil: as the file has it, "model_limits": { "max_reader_memory_mebibytes", "max_read_seconds": of the process that reads a 3D model (the seconds are elapsed ones); "max_geometry_mebibytes": the most of a model's geometry that is drawn; "max_draw_seconds_per_frame": the longest that one picture of a model may take; "max_texture_size_pixels": the longer side of a texture, as GL's maximum texture size; "max_texture_memory_mebibytes": all textures of a model }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
 -- Schemas: { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }
 -- Partial:
 --   "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }
@@ -21,10 +21,13 @@
 --   "sort", "filter", "layout": how folders are sorted, what they show at first, and whether as tiles or as a list (everything.arranging)
 --   "help": { "problems", "completion", "explanations" }: true or false: what is shown by itself while typing (ui.field_help)
 --   "controls": { "actions", "more", "tools", … }: false: this isn't shown beside windows. CONTROLS has all names
---   "model": how 3D models are shown, each a number: "light", "around": how strong the light and the light from around are, 1 as usual.
---     "light_side", "light_height": where the light comes from, in degrees: to the right of the front of the scene (its +z axis), seen from above, and above the ground.
---     "field": the angle of view of the free camera, in degrees. "file_camera": true (usual): a model opens at the first camera of its file, false: at the free one.
---     "smooth": how many times as large it is drawn in each direction, so that edges are smooth: 1 (not at all), 2 (usual) or 3
+--   "model": how 3D models are shown, each a number, with the usual terms of glTF, Blender, three.js and Vulkan:
+--     "directional_light_intensity", "ambient_light_intensity": times the usual; 0 is none.
+--     "directional_light_azimuth_degrees": where the light comes from, seen from above: 0 from the front of the scene (its +z axis), positive to the right.
+--     "directional_light_elevation_degrees": how far above the ground it comes from.
+--     "camera_vertical_field_of_view_degrees": of the viewer's own camera, as glTF's yfov.
+--     "open_at_first_file_camera": true (usual): a model opens at the first camera of its file, false: at the viewer's own.
+--     "supersampling_per_axis": 1 (none), 2 (usual) or 3: it is drawn this many times as large in each direction, so 2 is 4 samples a pixel
 --   "crop": { "outside": how much what is left out is covered with the color "mask", 0 to 1; "outline": the width of the line around what is kept, relative to a normal one }
 --   "editor": { "line_numbers", "wrap", "changed_lines", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
 --   "behind": "nothing", "color" or "checkerboard"
@@ -45,10 +48,14 @@ local M = {}
 -- The most that preview_drops_mb can be: this much is held in memory while something is dragged.
 local MOST_PREVIEW_MB = 512
 -- The least and the most that each of model_limits can be.
-local MODEL_LIMITS = { memory_mb = { 16, 16384 }, read_seconds = { 1, 3600 }, geometry_mb = { 1, 16384 }, draw_seconds = { 1, 600 }, texture_side = { 1, 8192 }, textures_mb = { 1, 16384 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
+local MODEL_LIMITS = { max_reader_memory_mebibytes = { 16, 16384 }, max_read_seconds = { 1, 3600 }, max_geometry_mebibytes = { 1, 16384 }, max_draw_seconds_per_frame = { 1, 600 }, max_texture_size_pixels = { 1, 8192 }, max_texture_memory_mebibytes = { 1, 16384 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
+
+-- What these settings were called before they got the usual terms, of which only file_camera was in a version.
+local MODEL_BEFORE = { light = "directional_light_intensity", around = "ambient_light_intensity", light_side = "directional_light_azimuth_degrees", light_height = "directional_light_elevation_degrees", field = "camera_vertical_field_of_view_degrees", file_camera = "open_at_first_file_camera", smooth = "supersampling_per_axis" } --: is(MODEL_BEFORE, Map(String, String))
+local LIMITS_BEFORE = { memory_mb = "max_reader_memory_mebibytes", read_seconds = "max_read_seconds", geometry_mb = "max_geometry_mebibytes", draw_seconds = "max_draw_seconds_per_frame", texture_side = "max_texture_size_pixels", textures_mb = "max_texture_memory_mebibytes" } --: is(LIMITS_BEFORE, Map(String, String))
 
 --: local Json = json.Json
--- model: file_camera is 1 or 0 here.
+-- model: open_at_first_file_camera is 1 or 0 here.
 -- backdrop: by surface; "": for all that aren't there
 --: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number), model = Map(String, Number) }
 --: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), color_notation = Optional(String), preview_drops_mb = Optional(Number), jpeg_quality = Optional(Number), model_limits = Optional(Map(String, Number)), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
@@ -69,7 +76,7 @@ local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHI
 M.CONTROLS = { "name", "handle", "copy_path", "info", "actions", "more", "tools", "changes", "player", "speed", "sound_track", "subtitles", "filter", "filter_rows", "sort", "layout" } --: is(M.CONTROLS, List(String))
 local CONTROLS = {} --: is(CONTROLS, Set(String))
 for _, one in ipairs(M.CONTROLS) do CONTROLS[one] = true end
-local MODEL = { light = { 0, 10 }, around = { 0, 10 }, light_side = { -180, 180 }, light_height = { -90, 90 }, field = { 1, 170 }, file_camera = { 0, 1 }, smooth = { 1, 3 } } --: is(MODEL, Map(String, List(Number)))
+local MODEL = { directional_light_intensity = { 0, 10 }, ambient_light_intensity = { 0, 10 }, directional_light_azimuth_degrees = { -180, 180 }, directional_light_elevation_degrees = { -90, 90 }, camera_vertical_field_of_view_degrees = { 1, 170 }, open_at_first_file_camera = { 0, 1 }, supersampling_per_axis = { 1, 3 } } --: is(MODEL, Map(String, List(Number)))
 local CROP = { outside = { 0, 1 }, outline = { 0, 4 } } --: is(CROP, Map(String, List(Number)))
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES
@@ -208,8 +215,10 @@ local function read_partial(value, where, faults)
 	if model ~= nil then
 		for key, one in pairs(fields_of(model, where .. ": model", faults)) do
 			local size = MODEL[key]
-			if key == "file_camera" then
-				if type(one) == "boolean" then out.model[key] = one and 1 or 0 else wrong(where .. ": file_camera of model must be true or false") end
+			local now = MODEL_BEFORE[key]
+			if now then wrong(("%s: %s of model is now called %s"):format(where, key, now))
+			elseif key == "open_at_first_file_camera" then
+				if type(one) == "boolean" then out.model[key] = one and 1 or 0 else wrong(where .. ": open_at_first_file_camera of model must be true or false") end
 			elseif size then out.model[key] = number(one, key .. " of model", size[1] or 0, size[2] or 0) else wrong(("%s: unknown name in model: “%s”"):format(where, key)) end
 		end
 	end
@@ -278,7 +287,9 @@ local function read_layers(text, faults)
 		for key, one in pairs(fields_of(limits, "model_limits", faults)) do
 			local size = MODEL_LIMITS[key]
 			local least, largest = size and size[1] or 0, size and size[2] or 0
-			if not size then faults[#faults + 1] = ("unknown name in model_limits: “%s”"):format(key)
+			local now = LIMITS_BEFORE[key]
+			if now then faults[#faults + 1] = ("%s of model_limits is now called %s"):format(key, now)
+			elseif not size then faults[#faults + 1] = ("unknown name in model_limits: “%s”"):format(key)
 			elseif type(one) == "number" and one >= least and one <= largest then all[key] = one
 			else faults[#faults + 1] = ("%s of model_limits must be a number from %d to %d"):format(key, least, largest) end
 		end
