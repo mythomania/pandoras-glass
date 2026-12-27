@@ -199,10 +199,12 @@ end
 -- What it's shown with ---------------------------------------------------------------------------------
 
 local count, session = 0, tostring(sys.unix_time())
-local reach = require("everything.reach").here(require("web.reaching").new({ begins = begins, log = log, change_key = function()
+local reached = require("web.reaching").new({ begins = begins, log = log, change_key = function()
 	count = count + 1
 	return session .. "-" .. count
-end }), types)
+end })
+local reach = require("everything.reach").here(reached, types)
+local lists = require("everything.listed_here")({ disk = disk, reached = reached, reach = reach, types = types, path_of = on_disk.path_of })
 -- Pictures that are only seen in part have no file, and other programs want one. By their content, so that the same one is there once. After a week nobody needs one any more (seconds).
 local given, KEPT_FOR = sys.own_directory("cache"), 7 * 86400
 given = given and made(given .. "/given")
@@ -911,7 +913,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 			if ok then program.asked({ sys.files.realpath(sharing_path) or sharing_path }) else program.say(why) end
 		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
-	smalls = require("everything.smalls")({ now_ms = sys.now_ms, wake = sys.wake, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
+	list = lists.list, smalls = require("everything.smalls")({ glance = lists.glance, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
 		-- Only a model's preview depends on settings.
 		local name = one.name:lower()
 		if not model_way or not (name:find("%.glb$") or name:find("%.gltf$")) then return "" end
