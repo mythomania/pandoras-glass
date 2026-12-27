@@ -6,6 +6,7 @@
 --     close(): called before the selected item runs, or when the palette is dismissed. nothing(words): the message if there are no results. help: what can be typed, shown while the field is empty
 --   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette close". palette.active() -> the item, or nil
 --   palette.again(): repeats the current search
+--     key_button(item) -> what a press on the last column of the selected item does, which then says how; nil: that column only shows the hint. add_key: its words where there is no hint. hint(item): what is shown instead of the item's own hint, as it can change while the list is open. says(item): said in place of its note now, such as what to press
 --   Item: key: of items with the same one, only the first is shown, or the one with `replaces`, whenever it's added; the better rank of both applies. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing
 local bindings = require("ui.bindings")
 local changes = require("things.changes")
@@ -27,7 +28,7 @@ local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 --: Item = { is_destructive = Optional(Boolean), replaces = Optional(Boolean), is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
 -- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
 --: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
---: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
+--: Options = { key_button = Optional(Function({ Item }, { Optional(Function({}, {})) })), add_key = Optional(String), hint = Optional(Function({ Item }, { Optional(String) })), says = Optional(Function({ Item }, { Optional(String) })), kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
 --: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), select_all = Function({}, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}) }
 
 -- The delay after the last key (ms), to avoid searching while the user is still typing.
@@ -161,12 +162,24 @@ function M.new(o)
 	--: is_function(small_of, { String }, { Optional(Small) })
 	local function row(key)
 		--: is(key, String)
+		noted:read("all")
 		local item, small = item_of(key), small_of(key)
 		local look = o.look()
 		local seen = { look = look.small or NONE, text = "" } --: is(seen, things.Cell)
 		if small and small.picture then seen = { look = look.small or NONE, thing = { kind = "picture", key = "picture", look = look.seen, picture = key, label = "" } } end
 		local note = item and item.note or small and small.text and small.text:gsub("%s+", " ") or ""
-		return { seen, { look = look.label or NONE, states = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, { look = look.note or NONE, text = note }, { look = look.hint or NONE, text = item and item.hint or "" } }
+		local beside, says = { look = look.note or NONE, text = note }, item and o.says and o.says(item) --: is(beside, things.Cell)
+		if says then beside = { look = look.note or NONE, thing = { kind = "text", key = "says", look = look.says, text = says, live = "status" } } end
+		local press = item and item == active() and o.key_button and o.key_button(item) or nil
+		local said = item and item.hint --: is(said, Optional(String))
+		if item and o.hint then said = o.hint(item) end
+		local hint = { look = look.hint or NONE, text = said or "" } --: is(hint, things.Cell)
+		if item and press then hint = { look = look.hint or NONE, thing = { kind = "button", key = "key", look = look.key, text = said or o.add_key or "", press = function()
+			press()
+			-- The keyboard stays with the text.
+			field:ask()
+		end } } end
+		return { seen, { look = look.label or NONE, states = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, beside, hint }
 	end
 	--: is_function(row, { String }, { List(things.Cell) })
 	return { active = active, stop = stop, text = function() return field:text() end, set_text = function(text)

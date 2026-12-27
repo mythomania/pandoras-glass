@@ -604,6 +604,7 @@ M.bindings = {
 	{ id = "palette before", scope = "palette", keys = { "up" }, in_text = true },
 	{ id = "palette run", scope = "palette", keys = { "enter" }, in_text = true },
 	{ id = "palette close", scope = "palette", keys = { "escape", "ctrl+w", "ctrl+k" }, in_text = true },
+	{ id = "palette set key", scope = "palette", keys = { "ctrl+shift+k" }, in_text = true },
 	{ id = "put beside", scope = "palette", keys = { "ctrl+v" }, in_text = true },
 }
 --: is(M.bindings, List(bindings.Binding))

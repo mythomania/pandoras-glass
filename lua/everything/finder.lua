@@ -10,9 +10,12 @@
 --       or with a quotation mark, as a path that was copied elsewhere
 --     open(at, name): for a path that was completed. picked(at): only for "folder"; nil: canceled
 --     take(given, is_read): something was pasted into this window. It closes once is_read is called. small(at): the preview of a thing. closed(lost)
+--     keys: for giving the actions here other keys: shown(id): its key now; listen: everything.key_setting's. nil: that can't be done here
 --   Finder: close(). copy(offered): to the clipboard; also works while one of its items runs
 local bindings = require("ui.bindings")
+local controls = require("ui.control")
 local keeping = require("ui.kept")
+local key_setting = require("everything.key_setting")
 local seens = require("everything.seen")
 local paints = require("draw.paint")
 local presentations = require("everything.presentation")
@@ -28,7 +31,8 @@ local M = {}
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
 -- title: of the window. help: what can be typed. nothing(words): said if there is nothing. ask: as of ui.palette
 --: Listed = { title = String, help = String, nothing = Function({ String }, { String }), ask = palettes.Ask }
---: Options = { message = Optional(String), list = Optional(Listed), wants = String, words = String, selects = Optional(Boolean), show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), reopen = Optional(Function({}, { Optional(recently_closed.Last) })), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
+--: Keys = { shown = Function({ String }, { Optional(String) }), listen = Function({ String }, { key_setting.Listening }) }
+--: Options = { keys = Optional(Keys), message = Optional(String), list = Optional(Listed), wants = String, words = String, selects = Optional(Boolean), show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), reopen = Optional(Function({}, { Optional(recently_closed.Last) })), sources = List(sources.Source), chosen = Optional(sources.Chosen), wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), small = Function({ String }, { Optional(palettes.Small) }),
 --:   seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), takes = Function({ selections.Given }, { Optional(String) }), take = Function({ selections.Given, Function({}, {}) }, {}), closed = Function({ Optional(String) }, {}) }
 --: Finder = { words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.Offered }, {}) }
 
@@ -65,6 +69,9 @@ function M.open(o)
 	-- Of the text that was asked last: the labels of the sources that haven't ended, in their order, what those that failed said, and since when it's looked.
 	local looking, failed, asked_at, is_slow = {}, {}, 0, false --: is(looking, List(String)); is(failed, List(String))
 	local changed = nil --: is(changed, Optional(Function({}, {})))
+	-- What listens for the key of an action, and what came of the last one, until the next key. spoken_at: the key of that action's item.
+	local listening, told, spoken_at = nil, nil, "" --: is(listening, Optional(key_setting.Listening)); is(told, Optional(String))
+	local got_keys = {} --: is(got_keys, Set(String))
 	local function status()
 		local parts = {} --: is(parts, List(String))
 		if is_slow and #looking > 0 then parts[1] = "Still searching: " .. table.concat(looking, ", ") end
@@ -96,9 +103,51 @@ function M.open(o)
 		end }
 	end
 	--: is_function(item_of, { Known, Boolean }, { palettes.Item })
+	local function action_of(item)
+		--: is(item, palettes.Item)
+		return item.key:match("^do (.+)$")
+	end
+	--: is_function(action_of, { palettes.Item }, { Optional(String) })
+	local function begin_listening(item)
+		--: is(item, palettes.Item)
+		local keys, id = o.keys, action_of(item)
+		if not keys or not id then return end
+		listening, told, spoken_at = keys.listen(id), nil, item.key
+		if changed then changed() end
+	end
+	--: is_function(begin_listening, { palettes.Item }, {})
+	local function hear(key)
+		--: is(key, controls.Key)
+		local now = listening
+		if not now then
+			if told then
+				told = nil
+				if changed then changed() end
+			end
+			return false
+		end
+		local said_now = now.hear(key)
+		if said_now then
+			listening, told = nil, said_now ~= "" and said_now or nil
+			for id in pairs(now.changed) do got_keys[id] = true end
+		end
+		if changed then changed() end
+		return true
+	end
+	--: is_function(hear, { controls.Key }, { Boolean })
 	local list = o.list
 	local title = list and list.title or wants_folder and "Choose a folder" or o.selects and "Go to location" or "Search files and actions"
-	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = title, help = list and list.help or o.selects and "Path" or (wants_folder and "Folder name" or o.complete and "Name, text, action, camera:, taken: or prompt:" or "Name, text or action") .. (o.complete and ", or a path such as ~/Documents" or ""), look = function() return o.seen().palette end, blank = o.blank, close = function()
+	local palette = palettes.new({ kept = kept, now_ms = o.now_ms, label = title, help = list and list.help or o.selects and "Path" or (wants_folder and "Folder name" or o.complete and "Name, text, action, camera:, taken: or prompt:" or "Name, text or action") .. (o.complete and ", or a path such as ~/Documents" or ""), look = function() return o.seen().palette end, blank = o.blank, add_key = "Add shortcut", key_button = function(item)
+		if not o.keys or not action_of(item) then return nil end
+		return function() begin_listening(item) end
+	end, hint = function(item)
+		local keys, id = o.keys, action_of(item)
+		if keys and id and got_keys[id] then return keys.shown(id) end
+		return item.hint
+	end, says = function(item)
+		if item.key ~= spoken_at then return nil end
+		return listening and listening.says() or told
+	end, close = function()
 		-- `picked` or `open` has been called already.
 		is_over = true
 		local window = opened
@@ -201,8 +250,14 @@ function M.open(o)
 		reopen.run()
 		finish(nil)
 	end) end
+	commands["palette set key"] = { run = function()
+		local item = palette.active()
+		if not o.keys or not item or not action_of(item) then return false end
+		begin_listening(item)
+		return true
+	end }
 	commands["palette close"] = bindings.does(function() finish(nil) end)
-	local window, why = o.show({ title = title, kept = kept, page = palette.page, pictures = palette.pictures, commands = commands, seen = o.seen, takes = function(given)
+	local window, why = o.show({ title = title, kept = kept, page = palette.page, pictures = palette.pictures, commands = commands, hear = hear, seen = o.seen, takes = function(given)
 		return not (wants_folder or list) and o.takes(given) or nil
 	end, take = function(given)
 		o.take(given, function() finish(nil) end)

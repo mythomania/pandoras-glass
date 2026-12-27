@@ -455,7 +455,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			row = { lay = { kind = "places", gap = 0.75, columns = { { kind = "fixed", size = 2.25 }, { kind = "fit" }, { kind = "share", of = 1 }, { kind = "fit" } }, lines = { { "small", "label", "note", "hint" } } }, across = 0.5, down = 0.25, round = 0.375 * round,
 				when = { { hovered = true, fill = found_over }, { chosen = true, fill = found, shadows = found_around } } },
 			small = { least_h = 1.75, most_h = 1.75 }, seen = { most_h = 1.75, most_w = 2.25 },
-			label = { down = 0.125, when = { { state = "destructive", color = color("danger", danger), halo = halo_of(danger_halo(finder, backdrop.finder, finder_halo)) } } }, note = { down = 0.125, color = palest }, hint = { down = 0.125, color = palest },
+			label = { down = 0.125, when = { { state = "destructive", color = color("danger", danger), halo = halo_of(danger_halo(finder, backdrop.finder, finder_halo)) } } }, note = { down = 0.125, color = palest }, hint = { down = 0.125, color = palest }, key = { color = palest, line = lined, across = 0.375, round = 0.1875 * round, when = { { hovered = true, fill = soft } } },
 			nothing = { color = palest, across = 1, down = 0.5 },
 			help = { color = palest, size = 0.875, across = 0.3 },
 		}),

@@ -329,3 +329,10 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **"Signed by"** names who the file says signed it. Taken: no check of the signature or the chain, and no word for "not verified" beside it.
 - **Programs on Linux have no ending,** so "Show metadata" isn't offered for them in a folder, where only the name is known; opening one shows it. Taken: left so.
 - **In a web page** none of this is shown: the page has no tree for data files and no image metadata either.
+
+## Shortcuts from the search window
+
+- **Where a shortcut is set.** Taken: only in the search window, which lists every action that applies now. The marking menu and ☰ show shortcuts, but a press there runs the action. An action that doesn't apply now, such as "Save" without changes, isn't listed, so its shortcut can only be set in the settings then.
+- **A new shortcut replaces all that the action had.** Several for one action are still possible in `settings.toml`.
+- **A shortcut that was taken from another action** doesn't go back by itself when the taker gives it up; Delete on the other action restores it. Taken: this, as in other programs.
+- **In a web page** the search window shows shortcuts but can't set them.
