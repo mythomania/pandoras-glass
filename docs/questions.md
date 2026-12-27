@@ -840,3 +840,9 @@ Taken without asking:
 - **A window on something that is moved or renamed in the program shows it again where it is by then,** in the same window, with what was selected, typed and
   unsaved (`docs/properties.md`, "A window on what is moved"). After a move to the trash it stays and says "In the trash"; after a move by another program it says
   "cannot find". Should a window of something that went to the trash close instead?
+
+## The removed tests (December 28, 2026)
+
+The folders `tests/`, `check/tests/` and `check/javascript/tests/` were removed in bb5eb663, as nothing ran them. They are in the
+history at 04d9584b. `check/tests/attacks.lua` there is the record of programs written to get something unsound past the type
+checker: `git show 04d9584b:check/tests/attacks.lua`. Open: whether that record should exist in some form that is read or run.
