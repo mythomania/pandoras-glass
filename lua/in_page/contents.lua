@@ -1,6 +1,6 @@
 -- The contents of files where the browser loads them itself: in links, <video> and downloads. The computer sends them as it reads them, and each part that is asked for (web.server's "content").
 --
---   contents.address(part, kind) -> of the content of a file. part: the files.file.File of a thing. kind: its media type, for what an element shows; the server takes only those of sound, films and pictures
+--   contents.address(part, kind) -> of the content of a file. part: the files.file.File of a thing. kind: its media type, for what an element shows; the server takes only those of sound, films, pictures and PDF
 --   contents.download(browser, types, things): the browser saves those that are files. How far that is, and stopping it, is in the browser's own list of downloads
 --   contents.dragged(browser, types, things) -> the "DownloadURL" of what is dragged, which Chromium has, and downloads once it's dropped; nil unless it's one file. Other browsers have nothing like it
 local browsers = require("web.browser")

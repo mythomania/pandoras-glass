@@ -29,7 +29,16 @@ local M = {}
 --:   gone = Function({ Function({}, {}) }, {}),
 --:   finish = Function({ Number, String }, {}),
 --: }
---: How = { shows = Boolean, question = Optional(String), returns = String, closing = String }
+-- is_new: the thing was made for this ask, and isn't something that the asker handed in
+-- writes_to: the path that the asker named, where nothing was: the thing is a draft, and accepting writes it there and drops the draft
+--: How = {
+--:   shows = Boolean,
+--:   question = Optional(String),
+--:   returns = String,
+--:   closing = String,
+--:   is_new = Boolean,
+--:   writes_to = Optional(String),
+--: }
 -- since: when it began (Unix time). is_gone: nobody waits for it any more. is_settling: it was accepted, and what isn't saved is being written
 -- was_seen: of one that only shows: its window has been in front
 --: Ask = {
@@ -47,6 +56,7 @@ local M = {}
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }),
 --:   place_text = Function({ String }, { String }),
 --:   forget = Function({ Own }, {}),
+--:   write_out = Function({ String, String }, { Optional(String) }),
 --:   changed = Function({}, {}),
 --:   unix_time = Function({}, { Number }),
 --:   now_ms = Function({}, { Number }),
@@ -87,15 +97,21 @@ function M.new(o)
 		o.changed()
 	end
 	--: is_function(drop, { Ask }, {})
-	-- The thing as it is in its file now: its path, or all of it.
+	-- The thing as it is in its file now: its path, or all of it. Accepted, something for a path where nothing was is written there first; why, if that fails: then nothing is answered.
 	local function finish(ask, status)
 		--: is(ask, Ask); is(status, Number)
-		local text = ask.path .. "\n"
+		local to = ask.how.writes_to
+		local text = (to or ask.path) .. "\n"
 		if ask.how.returns == "content" then text = o.read_file(ask.path) or "" end
+		if to and status == starts.EXIT.accepted then
+			local why = o.write_out(ask.path, to)
+			if why then return why end
+		end
 		ask.asker.finish(status, text)
 		drop(ask)
+		return nil
 	end
-	--: is_function(finish, { Ask, Number }, {})
+	--: is_function(finish, { Ask, Number }, { Optional(String) })
 	-- told(nil) once nothing of it is unsaved, or told(why it can't be saved).
 	local function settle(ask, own, told)
 		--: is(ask, Ask); is(own, Own); is(told, Function({ Optional(String) }, {}))
@@ -152,13 +168,14 @@ function M.new(o)
 		local path = o.path_of(at)
 		local ask = path and by_path[path]
 		if not ask then return nil end
-		local row = { says = says(ask), question = ask.how.question, can_answer = not ask.is_gone and not ask.how.shows and not ask.is_settling, accept = function(own)
+		local row = { says = says(ask), question = ask.how.question, is_new = ask.how.is_new, can_answer = not ask.is_gone and not ask.how.shows and not ask.is_settling, accept = function(own)
 			--: is(own, Own)
 			if by_path[ask.path] ~= ask or ask.is_gone or ask.is_settling then return end
 			settle(ask, own, function(why)
 				if why then return own.say("Not accepted: " .. why .. ".") end
 				if by_path[ask.path] ~= ask then return end
-				finish(ask, starts.EXIT.accepted)
+				local trouble = finish(ask, starts.EXIT.accepted)
+				if trouble then return own.say("Not accepted: " .. trouble .. ".") end
 				own.close()
 			end)
 		end, give_up = function(own)
@@ -182,7 +199,7 @@ function M.new(o)
 		elseif closing == "accepts" then
 			-- What can't be saved is as it was closed: neither answer.
 			return settle(ask, own, function(why)
-				if by_path[ask.path] == ask then finish(ask, why and starts.EXIT.closed or starts.EXIT.accepted) end
+				if by_path[ask.path] == ask and (why or finish(ask, starts.EXIT.accepted)) then finish(ask, starts.EXIT.closed) end
 				go_on()
 			end)
 		elseif closing ~= "waits" then finish(ask, starts.EXIT.closed) end

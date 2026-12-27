@@ -60,7 +60,7 @@ if jit.os == "Linux" and action and not on_web then
 	local file = io.open(root .. "/source", "rb")
 	local from = file and file:read("*a") or root
 	if file then file:close() end
-	require("everything.starting.calling")({ c = few.c, memory = few.memory, source = from, log = log, exit = os.exit, environment = os.getenv, execute = os.execute, read_input = function() return io.stdin:read("*a") end, write = function(text) io.stdout:write(text) end })(action, action_args, state)
+	require("everything.starting.calling")({ c = few.c, memory = few.memory, source = from, log = log, exit = os.exit, environment = os.getenv, execute = os.execute, read_input = function() return io.stdin:read("*a") end, write = function(text) io.stdout:write(text) end })(action, action_args, state, arguments)
 end
 if jit.os == "Linux" and not state and not on_web then
 	local few = dofile(root .. "/lua/computer.lua")({ root = root, only_c = true })
@@ -492,6 +492,10 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 	-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
 	drop_draft = function(path) sys.files.remove(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts",
 	capture_screen = require("everything.starting.capture")(sys), blank_picture = require("everything.starting.asking")({ sys = sys, directory = state .. "/asked" }).blank_picture,
+	write_file = function(path, bytes)
+		local ok, why = sys.files.replace_file(path, bytes, false)
+		return not ok and (why or "it can't be written") or nil
+	end,
 	-- The desktop's own notifications. Without a session bus each call fails, and nobody is told.
 	notifier = jit.os == "Linux" and sys.bus and function() return require("notifications.desktop")({ now_ms = sys.now_ms, wake = sys.wake }, sys.bus("session").service("org.freedesktop.Notifications"), "Everything") end or nil,
 	shipped = {

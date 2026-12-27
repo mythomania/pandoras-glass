@@ -82,6 +82,7 @@ local shipped = require("everything.shipped")
 local slots = require("actions.slots")
 local sources = require("everything.sources")
 local smalls = require("everything.smalls")
+local link_files = require("files.link_files")
 local naming = require("loose.naming")
 local property = require("finding.property")
 local taking = require("loose.taking")
@@ -139,6 +140,7 @@ local M = {}
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
 -- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
+-- write_file(path, bytes): writes a file where another program asked for one; why, if it can't. nil: not here
 -- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
 -- notifier(): where the person is told that another program asks them something (notifications.notifier), or nil; nil: nowhere here
 -- drafts(): the path of the folder for things that have no place yet, which is created if necessary, or nil and why. drafts_path: the same path, whether or not it exists
@@ -150,6 +152,7 @@ local M = {}
 --:   licenses = Optional(String),
 --:   drop_draft = Function({ String }, {}),
 --:   blank_picture = Optional(Function({}, { String })),
+--:   write_file = Optional(Function({ String, String }, { Optional(String) })),
 --:   notifier = Optional(Function({}, { Optional(notifiers.Notifier) })),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String) }, {}) }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
@@ -359,12 +362,22 @@ function M.new(o)
 		o.log("Unsaved changes can't be backed up: " .. why)
 		for _, one in ipairs(all) do one.say("Unsaved changes can't be backed up: " .. why .. ". Save the file to keep them.") end
 	end })
+	-- Those that are shown in a part of another window (open_inside); whether their state is in done_in.
+	local insides = {} --: is(insides, Map(Own, Boolean))
 	-- done(): it's on the disk, or failed.
 	local function keep(done)
 		--: is(done, Function({}, {}))
 		local open, lines, use, placed_in = {}, {}, {}, {}
 		--: is(open, List(Json)); is(lines, List(Json)); is(use, Map(String, Json)); is(placed_in, Map(String, Json))
 		for i, one in ipairs(all) do open[i] = one.out() end
+		for one in pairs(insides) do
+			local key, is_elsewhere = key_of(one.thing.at), false
+			for _, other in ipairs(all) do is_elsewhere = is_elsewhere or one.is_shared() and other.is_shared() and key_of(other.thing.at) == key end
+			if not is_elsewhere then
+				insides[one] = true
+				done_in.stands(key, one.out(), one.is_unsaved())
+			end
+		end
 		local numbers = {} --: is(numbers, List(Number))
 		for number in pairs(leaving) do numbers[#numbers + 1] = number end
 		table.sort(numbers)
@@ -621,6 +634,52 @@ function M.new(o)
 	end
 	--: is_function(through_of, { Json }, { Optional(String) })
 	-- spot: where a new window should be. is_again: also if there's a window with it. Those of the last run are opened as they were, so with `before` it's the same.
+	-- Windows, by id, whose things were permanently deleted, so nothing may be kept of them.
+	local is_deleted = {} --: is(is_deleted, Map(Number, Boolean))
+	local function find_thing(at, name, told)
+		--: is(at, String); is(name, String); is(told, Function({ Optional(Thing), String }, {}))
+		reach.find(at, function(found)
+			if found.is ~= "done" then return told(nil, name .. ": " .. results.why(found)) end
+			local one = thing.read(o.types, found.value.type, found.value.value)
+			if not one then return told(nil, name .. " can't be shown.") end
+			if one.type == thing.LINK then return told(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.leads_to) .. "” doesn't exist.") end
+			-- The result includes the available functions, but its address or name can be missing.
+			local own = { at = thing.place(at), seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
+			told(own, "")
+		end)
+	end
+	--: is_function(find_thing, { String, String, Function({ Optional(Thing), String }, {}) }, {})
+	-- What was done in a view that is closed now. all: the windows without this one.
+	local function keep_closed(own, out, is_unsaved, is_wanted)
+		--: is(own, Own); is(out, Json); is(is_unsaved, Boolean); is(is_wanted, Boolean)
+		local key, is_elsewhere = key_of(own.thing.at), false
+		for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and one.is_shared() and key_of(one.thing.at) == key end
+		if own.as or is_deleted[own.id] then -- Nothing of it is kept.
+		elseif not own.is_shared() then done_in.left(key, out, is_unsaved, is_wanted)
+		-- What isn't saved is still in the other window.
+		elseif not is_elsewhere then done_in.closed(key, out, is_unsaved, is_wanted) end
+	end
+	--: is_function(keep_closed, { Own, Json, Boolean, Boolean }, {})
+	-- It isn't one of `all`: it's restored with what it's in, if at all, and what counts windows doesn't count it.
+	local function open_inside(one, windows, told)
+		--: is(one, Thing); is(windows, presentations.Presentation); is(told, Function({ Optional(Own), String }, {}))
+		local at, now = o.target_of(o.shelf.real_at(one.at)), program
+		find_thing(at, one.name, function(found, why)
+			if not found or not now or is_ending then return told(nil, why) end
+			local was = done_in.before(key_of(at))
+			thing_windows.open(now, found, was, function(own, trouble)
+				if own and was then done_in.took(key_of(at)) end
+				if own then insides[own] = false end
+				told(own, trouble)
+			end, nil, nil, { windows = windows, gone = function(own, _, out, is_unsaved, is_wanted)
+				if insides[own] then done_in.took(key_of(own.thing.at)) end
+				insides[own] = nil
+				keep_closed(own, out, is_unsaved, is_wanted)
+				return false
+			end, left = nothing, restored = nothing, came_forward = nothing })
+		end)
+	end
+	--: is_function(open_inside, { Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})
 	local function open_at(at, name, before, told, as, spot, is_again)
 		--: is(is_again, Optional(Boolean))
 		--: is(spot, Optional(presentations.Spot))
@@ -682,15 +741,10 @@ function M.new(o)
 			told(own, why)
 		end
 		--: is_function(finish, { Optional(Own), String }, {})
-		reach.find(at, function(found)
+		find_thing(at, name, function(one, why)
 			local now = program
-			if found.is ~= "done" then return finish(nil, name .. ": " .. results.why(found)) end
-			local one = thing.read(o.types, found.value.type, found.value.value)
-			if not one or not now then return finish(nil, name .. " can't be shown.") end
-			if one.type == thing.LINK then return finish(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.leads_to) .. "” doesn't exist.") end
-			-- The result includes the available functions, but its address or name can be missing.
-			local own = { at = thing.place(at), seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
-			thing_windows.open(now, own, was, finish, as, spot)
+			if not one or not now then return finish(nil, why) end
+			thing_windows.open(now, one, was, finish, as, spot)
 		end)
 	end
 	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean) }, {})
@@ -827,8 +881,8 @@ function M.new(o)
 					-- Without network access there's nothing to offer.
 					local said = source and o.download and one.is_converted and "The browser gave a converted copy of the picture. “Download original” gets the file itself." or nil
 					add(name, bytes, folder_at, from, nil, said, source and origins.properties(source, one.is_converted == true) or nil, spot)
-				elseif link then add(naming.of_link(link, one.title), naming.link_file(link), folder_at, from, nil, nil, nil, spot)
-				elseif text then add("Text " .. stamp .. ".txt", text, folder_at, from, nil, nil, nil, spot) end
+				elseif link then add(link_files.name(link, one.title), link_files.content(link), folder_at, from, nil, nil, nil, spot)
+				elseif text then add("Text " .. stamp .. (one.type == "text/html" and ".html" or ".txt"), text, folder_at, from, nil, nil, nil, spot) end
 			end
 		end)
 	end
@@ -1049,10 +1103,18 @@ function M.new(o)
 	--: is_function(is_draft, { String }, { Boolean })
 	-- What another program asks about, and what forgets a window's unsaved changes: both set below.
 	local forget_window = function(own) end --: is(forget_window, Function({ Own }, {}))
-	local open_for_ask = function(path, token) end --: is(open_for_ask, Function({ String, Optional(String) }, {}))
+	local open_for_ask = function(path, token, types) end --: is(open_for_ask, Function({ String, Optional(String), Boolean }, {}))
 	-- Which program's asks the notifications are about: set below.
 	local tell_asks = function() end --: is(tell_asks, Function({}, {}))
-	local asked_now = asking.new({ path_of = disk.path_of, read_file = o.read_file, place_text = short, forget = function(own) forget_window(own) end, changed = function()
+	local asked_now = asking.new({ path_of = disk.path_of, read_file = o.read_file, place_text = short, forget = function(own) forget_window(own) end, write_out = function(from, to)
+		local bytes, why = o.read_file(from)
+		local write = o.write_file
+		if not bytes or not write then return why or "it can't be written here" end
+		local trouble = write(to, bytes)
+		if trouble then return trouble end
+		o.drop_draft(from)
+		return nil
+	end, changed = function()
 		for _, own in ipairs(all) do own.ask_changed() end
 		tell_asks()
 	end, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake })
@@ -1066,7 +1128,7 @@ function M.new(o)
 	local function go_to_ask(ask)
 		--: is(ask, asking.Ask)
 		local own = window_of(ask)
-		if not own then return open_for_ask(ask.path, nil) end
+		if not own then return open_for_ask(ask.path, nil, false) end
 		own.come_forward()
 		-- Hyprland and sway only mark it as urgent then.
 		own.go_to()
@@ -1178,20 +1240,23 @@ function M.new(o)
 			if not asking.RETURNS[returns] then return refuse("“returns” is “path” or “content”.") end
 			if not asking.CLOSING[closing] then return refuse("“closing” is “ends”, “waits”, “accepts” or “gives up”.") end
 			if name and (name == "" or name:find("/", 1, true)) then return refuse("“name” can't be empty or contain “/”.") end
-			local how = { shows = shows, question = texts.question, returns = returns, closing = closing } --: is(how, asking.How)
+			local how = { shows = shows, question = texts.question, returns = returns, closing = closing, is_new = false, writes_to = nil } --: is(how, asking.How)
 			local function begin(path, called)
 				--: is(path, String); is(called, String)
 				local ask, why = asked_now.begin(path, called, how, asker)
 				if not ask then return refuse(why or "") end
-				open_for_ask(path, token)
+				-- Whoever asks may have written the file anew since it was last open, as `git commit` does: where the cursor was then is nowhere now. So it opens as if for the first time,
+				-- unless something typed into it is still unsaved, which belongs where it was.
+				local key = key_of(disk.at_of(reach, path))
+				if not shows and not window_of(ask) and not done_in.is_unsaved(key) then done_in.forget(function(one) return one == key end) end
+				-- Being asked is being asked to write, so it opens for that; what is only shown opens as usual.
+				open_for_ask(path, token, not shows)
 				done()
 			end
 			--: is_function(begin, { String, String }, {})
 			local path = texts.thing
-			if path then
-				if not o.kind(path) then return refuse("“" .. path .. "” doesn't exist.") end
-				return begin(path, name_of(path))
-			end
+			if path and o.kind(path) then return begin(path, name_of(path)) end
+			if path and (shows or o.kind(path:match("^(.+)/[^/]+$") or "/") ~= "dir") then return refuse("“" .. path .. "” doesn't exist.") end
 			local function draft(called, content)
 				--: is(called, String); is(content, String)
 				local folder, trouble = o.drafts()
@@ -1206,8 +1271,14 @@ function M.new(o)
 				end)
 			end
 			--: is_function(draft, { String, String }, {})
+			-- As an editor does with a path where nothing is: an empty text, which is only written there when it's accepted.
+			if path then
+				how.writes_to = path
+				return draft(name_of(path), "")
+			end
 			local input = asker.input()
 			if input then return draft(name or "Untitled.txt", input) end
+			how.is_new = true
 			if new == "text" then return draft(name or "Untitled.txt", "") end
 			if new == "picture" then
 				local blank = o.blank_picture
@@ -1557,8 +1628,6 @@ function M.new(o)
 		return out
 	end, unpack = work.unpack, move = work.move, link = work.link, copy = work.copy, remove = work.remove, add = work.add, add_all = work.add_all, put_in_trash = work.put_in_trash, again = work.again } --: is(with_copies, doing.Doing)
 	local share = o.share
-	-- Windows, by id, whose things were permanently deleted, so nothing may be kept of them.
-	local is_deleted = {} --: is(is_deleted, Map(Number, Boolean))
 	local deletes = nil --: is(deletes, Optional(deleting.Deleting))
 	local function confirm(asked)
 		--: is(asked, confirms.Asked)
@@ -1669,7 +1738,7 @@ function M.new(o)
 			opening = opening - 1
 			go_on()
 		end)
-	end, is_draft = is_draft, pick_color = o.pick_color, confirm = confirm, find_around = function(path, text, from)
+	end, open_inside = open_inside, is_draft = is_draft, pick_color = o.pick_color, confirm = confirm, find_around = function(path, text, from)
 		local folder = folder_around(path)
 		if not folder then return end
 		open_at(disk.at_of(reach, folder), name_of(folder), nil, function(own, trouble)
@@ -1819,12 +1888,7 @@ function M.new(o)
 			local path = disk.path_of(at)
 			return path and o.applied(path) or nil
 		end, texts = function(at) return done_in.texts(key_of(at)) end, adopt = function(at, name, text) done_in.adopt(key_of(at), name, text) end, gone = function(own, is_lost, out, is_unsaved, is_wanted)
-			local key, is_shared, is_elsewhere = key_of(own.thing.at), own.is_shared(), false
-			for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and one.is_shared() and key_of(one.thing.at) == key end
-			if own.as or is_deleted[own.id] then -- Nothing of it is kept.
-			elseif not is_shared then done_in.left(key, out, is_unsaved, is_wanted)
-			-- What isn't saved is still in the other window.
-			elseif not is_elsewhere then done_in.closed(key, out, is_unsaved, is_wanted) end
+			keep_closed(own, out, is_unsaved, is_wanted)
 			-- If the connection to the compositor was lost, all windows are gone, but the user hasn't closed them.
 			if is_lost and not is_ending then
 				keep(nothing)
@@ -1859,11 +1923,16 @@ function M.new(o)
 		end
 		open_at(at, name, nil, function(own, cannot) if not own and cannot ~= "" then notice(cannot, nil) end end)
 	end
+	-- What was asked for to be written into (docs/asking.md), until its window is there.
+	local typed_at = {} --: is(typed_at, Set(String))
 	local function open_asked()
 		local paths, token = to_open, by_token
 		to_open, by_token = {}, nil
 		for i, path in ipairs(paths) do
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(own, trouble)
+				local types = typed_at[path]
+				typed_at[path] = nil
+				if own and types then own.begin_typing() end
 				if own then
 					-- A token can only be used once.
 					if token and i == #paths then
@@ -1879,9 +1948,10 @@ function M.new(o)
 		end
 	end
 	--: is_function(open_asked, {}, {})
-	open_for_ask = function(path, token)
+	open_for_ask = function(path, token, types)
 		by_token = token or by_token
 		to_open[#to_open + 1] = path
+		if types then typed_at[path] = true end
 		if not is_starting then open_asked() end
 	end
 	local function introduce_copies()

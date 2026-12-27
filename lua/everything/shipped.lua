@@ -63,6 +63,8 @@ M.people = {
 	apply_changes = { label = "Replace matches", words = "apply", is_here = true },
 	accept_ask = { label = "Accept", words = "answer send done ask return", is_here = true },
 	give_up_ask = { label = "Give up", words = "answer cancel refuse decline ask", is_here = true },
+	send_ask = { label = "Send", words = "answer accept done ask return", is_here = true },
+	not_send_ask = { label = "Don't send", words = "answer cancel give up refuse decline ask", is_here = true },
 	index_folder = { label = "Index this folder", words = "search faster find index" },
 	indexed_folders = { label = "Indexed folders…", words = "search faster find index manage remove", is_here = true },
 	open_match = { label = "Open match", words = "show file place go to", is_here = true },
@@ -72,6 +74,7 @@ M.people = {
 	layout = { label = "View", words = "layout tiles icons list columns details", is_here = true },
 	layout_tiles = { label = "View as tiles", words = "icons grid layout", is_here = true },
 	layout_list = { label = "View as list", words = "details columns table layout", is_here = true },
+	side_preview = { label = "Side preview", words = "show hide pane panel selected file details", is_here = true },
 	layout_for_all = { label = "Use this view for all folders", words = "layout columns default", is_here = true },
 	show_size = { label = "Show or hide size", words = "column file size bytes", is_here = true },
 	show_date = { label = "Show or hide date modified", words = "column time changed", is_here = true },
@@ -127,6 +130,10 @@ M.people = {
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
+	select_all_items = { label = "Select all", words = "everything items", is_here = true },
+	duplicate_items = { label = "Duplicate", words = "copy clone items", is_here = true },
+	delete_items = { label = "Delete", words = "remove erase items", is_here = true },
+	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
 	as_board = { label = "Show as board", words = "canvas excalidraw drawing", is_here = true },
 	as_formatted = { label = "Show formatted", is_here = true },
 	web_ask_again = { label = "Stop loading pictures from the web", words = "permission forget block remote images", is_here = true },
@@ -375,6 +382,7 @@ M.bindings = {
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
 	{ id = "layout_tiles", scope = "thing", keys = { "ctrl+2" } },
+	{ id = "side_preview", scope = "thing", keys = { "alt+p" }, in_text = true },
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
 	-- In a table, Ctrl+F searches. These keys are those of Excel.
 	{ id = "filter_rows", scope = "thing", keys = { "ctrl+shift+l" }, in_text = true },
@@ -382,6 +390,7 @@ M.bindings = {
 	{ id = "apply_changes", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
 	-- What another program asks (docs/asking.md): the key that sends in most programs. After "apply_changes", which is only there while matches are shown.
 	{ id = "accept_ask", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
+	{ id = "send_ask", scope = "thing", keys = { "ctrl+enter" }, in_text = true },
 	-- Only in a folder, where there is nothing else to save.
 	{ id = "save_all", scope = "thing", keys = { "ctrl+s" }, in_text = true },
 	{ id = "find_entry", scope = "thing", keys = { "ctrl+f" }, in_text = true },
@@ -412,6 +421,13 @@ M.bindings = {
 	{ id = "open_again", scope = "thing", keys = { "shift+enter" } },
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
+	-- While the name of what was just added is offered to be changed (docs/program.md), typing changes it. Any other key does what it always does.
+	{ id = "begin rename", scope = "thing", keys = { "character" }, pointer = { "typed:click" } },
+	{ id = "begin rename", scope = "thing", keys = { "left", "right", "home", "end" }, if_unused = true },
+	-- On a board they never mean the file.
+	{ id = "delete_items", scope = "thing", keys = { "delete", "backspace" } },
+	{ id = "select_all_items", scope = "thing", keys = { "ctrl+a" } },
+	{ id = "duplicate_items", scope = "thing", keys = { "ctrl+d" } },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
 	{ id = "delete_copy", scope = "thing", keys = { "delete" } },
 	{ id = "remove_from_shelf", scope = "thing", keys = { "delete" } },
@@ -482,6 +498,8 @@ M.bindings = {
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
+	-- What a drag from empty space does on a board (boards.selecting). Dragging an item moves it.
+	{ id = "select area", scope = "thing", pointer = { "content:drag", "content:shift+drag" } },
 	-- With Ctrl the wheel zooms every thing ("larger", "smaller"), a model too.
 	{ id = "zoom view", scope = "thing", pointer = { "content:wheel" } },
 	{ id = "menu 1", scope = "menu", keys = { "up" } },
@@ -574,6 +592,10 @@ M.groups = {
 		stroke_color
 		fill_color
 		stroke_size
+		select_all_items
+		duplicate_items
+		delete_items
+		open_item_link
 		copy
 		take
 		put
@@ -696,6 +718,7 @@ M.groups = {
 		layout
 		layout_tiles
 		layout_list
+		side_preview
 		layout_for_all
 		show_size
 		show_date

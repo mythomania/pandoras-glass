@@ -94,7 +94,7 @@ function M.new(o)
 				return running
 			end
 			-- What comes back is rarely larger than what went in, and exact ones can be for noise.
-			local work = { directory = o.root .. "/lua/", module = "picture/write_work", libraries = { library }, film = file,
+			local work = { directory = o.root .. "/lua/", module = "picture/write_work", libraries = { library }, film = file, readable = {},
 				limits = { memory = MEMORY, file = math.min(2 ^ 31, w * h * 4 * count * 2 + 2 ^ 20) }, start_ms = START_MS } --: is(work, processes.Work)
 			local new, trouble = o.start(work)
 			if not new then

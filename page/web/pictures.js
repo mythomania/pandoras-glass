@@ -18,7 +18,7 @@ const AT_ONCE = 4;
 const MOST_PIXELS = 2 ** 24;
 const AGAIN_MS = 2000, AGAIN_AT_MOST_MS = 30000;
 
-/** Exactly one of the two: picture: the file itself, as ui/markup.js takes it. stepped: as show.js takes it. close: nobody shows it any more. */
+/** Exactly one of the two: picture: the file itself, as ui/markup.js takes it. stepped: as native.js takes it. close: nobody shows it any more. */
 /** @typedef {{ width: number, height: number, count: number, has_alpha: boolean, picture: Picture | undefined, stepped: Stepped<string> | undefined, close: () => void }} Opened */
 
 /** @param {string} content */
@@ -53,7 +53,7 @@ function patiently(call, told) {
 }
 
 /**
- * The same, but only this part of it is seen (page/tiles.js).
+ * The same, but only this part of it is seen (in_page/tiles.lua).
  * @param {Opened} opened
  * @param {{ x: number, y: number, width: number, height: number }} part
  * @returns {Opened}

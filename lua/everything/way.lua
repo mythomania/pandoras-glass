@@ -21,7 +21,7 @@
 --     ask: provides a parameter of an action directly on the thing, such as an area of a picture
 --     again(data): restores a change from Change.kept, after a restart
 --     tools: editing tools, the first one is the default; nil: it's read-only, or always editable, like a text
---     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names): the user has just added these, so they get selected once they exist. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to)
+--     things: only for views that contain other things. at(paths): the one there. chosen(), choose(thing): the selection. came(names, told): the user has just added these, so they get selected once they exist; told() then, unless the user has selected something else since. over(paths or nil): something is dragged over it. held(held or nil): what is dragged over it, shown where it would be; its name can be another one than it gets. renamed(from, to)
 --     history: only for views with their own undo, such as texts
 --     behind(): the background for transparent parts, as in everything.look; nil: the thing isn't transparent
 --     mode(): how it fills its window (ui.filling), if that can be changed now; nil: it can't
@@ -94,7 +94,8 @@ M.STOPPED = "It was stopped."
 -- stop(): ends going back or forth early, if that takes a while; told(M.STOPPED) follows, unless it was finished anyway. The next back or forth in the same direction does the rest.
 -- brought(is_forth): the items that are in folders because of the change, or because it was undone.
 --: Brought = { folder_at = String, name = String }
---: Change = { text = String, stop = Optional(Function({}, {})), brought = Optional(Function({ Boolean }, { List(Brought) })), kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
+-- offers_name: it added one new item, and nobody has chosen its name yet.
+--: Change = { offers_name = Optional(Boolean), text = String, stop = Optional(Function({}, {})), brought = Optional(Function({ Boolean }, { List(Brought) })), kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- is_shaped: it has transparent parts, and so its own shape. way: the Way that made it, once known.
 -- table: the first rows, for ui.grid_shown. drawn(options): draws it itself; text has the same without its look. size: of usual text, high: of all of it, logical pixels. seen(): how its Way looks.
 --: Drawing = { person = elements.Person, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
@@ -107,6 +108,8 @@ M.STOPPED = "It was stopped."
 --: Given = { name = String, type = String, write = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- What a View gets from its window:
 --   frame: the window, for planes that resize it when zooming; nil: the view doesn't control the size
+--   starts_still: it's shown in a part of another window, where nothing plays before the user has it play
+--   has_side_preview: a View with `side_preview` has it shown there
 --   make_room(w, h) -> give_back(): enlarges the window to at least this size (logical pixels), as far as the screen allows, also if the user has resized it. give_back() restores its size,
 --     unless it was resized in the meantime
 --   begins: the first BEGINS bytes of the file, to check whether the Way supports it. read: the whole content, read once for all Ways that are asked. read_again: the current content
@@ -126,7 +129,7 @@ M.STOPPED = "It was stopped."
 --   click(p): the content was clicked where nothing else takes it; runs what is bound to "content:click" or "content:double"
 --   refuse(why): the Way is for this kind of thing and can't show this one. Said in the window for as long as another Way shows it; then the Way tells nil
 --   pick_color(got): lets the user pick a color from the screen (everything.eyedropper). got(color): 0xAARRGGBB; not called if it's canceled; nil: not supported
---   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag" or "content:middle+drag", or nil. The View does it
+--   drag_of(input): what a drag on the content is bound to: the id of the first binding for a pointer input such as "content:drag", "content:shift+drag" or "content:middle+drag", or nil. The View does it. among: only these count, as each kind of thing has its own; nil: all
 --   keep(): out() has changed. sized(): size() has changed
 --   follow_link(address): somebody pressed a link in the thing. A web address opens in the browser, everything else is a file, seen from the thing. nil: nothing can be opened
 --   opens(press): whether this press opens the item it's on. link_to(thing): the address of a web page that shows it; nil: this isn't a web page
@@ -161,7 +164,7 @@ M.STOPPED = "It was stopped."
 --:   is_still = Optional(Function({ String, Function({ Boolean }, {}) }, {})),
 --:   begin_edit = Optional(Function({}, {})),
 --:   click = Function({ controls.Press }, {}),
---:   drag_of = Function({ String }, { Optional(String) }),
+--:   drag_of = Function({ String, Optional(List(String)) }, { Optional(String) }),
 --:   refuse = Function({ String }, {}),
 --:   is_derived = Optional(Boolean),
 --:   timers = timers.Timers,
@@ -177,6 +180,8 @@ M.STOPPED = "It was stopped."
 --:   opens = Function({ controls.Press }, { Boolean }),
 --:   link_to = Optional(Function({ thing.Thing }, { String })),
 --:   frame = Optional(planes.Frame),
+--:   has_side_preview = Optional(Boolean),
+--:   starts_still = Optional(Boolean),
 --:   make_room = Optional(Function({ Number, Number }, { Function({}, {}) })),
 --:   applied = Optional(Applied),
 --:   thing = thing.Thing,
@@ -229,7 +234,9 @@ M.STOPPED = "It was stopped."
 --: Many = { folder_at = String, status = Function({ Number }, { String }), is_folder = Function({ Number }, { Boolean }), count = Number, at = Function({ Number }, { String }), name = Function({ Number }, { String }), thing = Function({ Number }, { Optional(thing.Thing) }) }
 --: Manys = { of = Function({ List(thing.Thing) }, { Optional(Many) }), whole = Function({ List(thing.Thing), Function({ List(thing.Thing) }, {}) }, { Function({}, {}) }) }
 -- has(thing): it's one of the chosen ones.
---: Things = { has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}) }
+--: Things = { has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}) }
+-- A preview beside the thing, of what is chosen in it. wide(): in logical pixels; nil: it's hidden. set_wide(wide): the user has changed it.
+--: SidePreview = { wide = Function({}, { Optional(Number) }), set_wide = Function({ Number }, {}) }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, { Boolean }), text = String }
 -- rects(): the area that takes the pointer, in whole logical pixels.
 -- says: a key that changes whenever rects would. is_part: instead, the boxes of the elements at these paths. If all are nil, the region is computed from what the window shows.
@@ -277,6 +284,7 @@ M.STOPPED = "It was stopped."
 --:   looked = Function({}, {}),
 --:   reload = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
 --:   is_paper = Optional(Boolean),
+--:   side_preview = Optional(SidePreview),
 --: }
 -- control: the id of the control beside the window that does the same (everything.shipped, `beside`); nil: none.
 --: AskedFor = { control = Optional(String), action = String, fits = Function({ String, Optional(String) }, { Boolean }), title = Function({ String }, { String }) }

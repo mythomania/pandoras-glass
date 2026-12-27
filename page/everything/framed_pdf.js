@@ -1,54 +1,30 @@
 // Shows a PDF file with the browser's own viewer, in a frame, for lua/in_page/pdf.lua.
 //
-//   framed_pdf(at, trouble) -> a Framed; undefined if this browser has no viewer
-import { address_there } from "../web/asking.js";
-/** @import { Surface } from "../drawn.js" */
+//   framed_pdf(address) -> a Framed; undefined if this browser has no viewer
+/** @import { Surface } from "../in_page/drawn.js" */
 /** @import { Framed } from "../in_page/pdf.js" */
 
-/** @param {() => string} at @param {(why: string) => void} trouble @returns {Framed} */
-function framed(at, trouble) {
+/** @param {() => string} address @returns {Framed} */
+function framed(address) {
 	const frame = document.createElement("iframe");
 	Object.assign(frame.style, { display: "block", width: "100%", height: "100%", border: "0" });
 	frame.title = "PDF";
-	let is_closed = false, asks = false, address = "", number = 0;
-	const stop = new AbortController();
-	/** @param {(why: string | undefined) => void} told */
-	async function read(told) {
-		const own = ++number;
-		try {
-			const answer = await fetch(new URL(address_there(at(), "read"), document.baseURI), { signal: stop.signal });
-			if (!answer.ok) throw new Error("Can't read the file.");
-			const content = new Blob([await answer.blob()], { type: "application/pdf" });
-			if (is_closed || own !== number) return;
-			const before = address;
-			address = URL.createObjectURL(content);
-			frame.src = address;
-			if (before) URL.revokeObjectURL(before);
-			told(undefined);
-		} catch (error) {
-			if (!is_closed) told(error instanceof Error ? error.message : String(error));
-		}
-	}
+	frame.src = address();
 	/** @type {Surface} */
 	const surface = {
-		is: () => ({ role: "document", asks, focused: () => void (asks = false) }),
-		// In a tree of its own, as page/show.js makes the other frames as high as what is in them. Taken out and put in again, a frame begins anew, so it stays where it is.
+		is: () => ({ role: "document" }),
+		// In a tree of its own. Taken out and put in again, a frame begins anew, so it stays where it is.
 		put(node) {
 			const root = node.shadowRoot ?? node.attachShadow({ mode: "open" });
 			if (frame.parentNode !== root) root.replaceChildren(frame);
 		},
 		wants() {},
 	};
-	void read((why) => { if (why) trouble(why); });
 	return {
 		/** @type {any} In a page, a document is a Surface. */
 		shown: surface,
-		reload: (told) => void read(told),
-		close() {
-			is_closed = true;
-			stop.abort();
-			if (address) URL.revokeObjectURL(address);
-		},
+		// A new src would be a step in the browser's history. The browser asks whether the file is still the same, and only then loads it again.
+		reload: () => frame.contentWindow?.location.replace(new URL(address(), document.baseURI)),
 	};
 }
 

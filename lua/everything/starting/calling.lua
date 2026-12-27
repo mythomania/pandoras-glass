@@ -1,7 +1,7 @@
 -- A start with `do`: hands its action to the program that runs, or to one that it starts and that doesn't end with it, waits for the result and ends with it (docs/asking.md).
 -- Only the C library is loaded for it, as for a start that passes on what to open.
 --
---   calling({ c, memory, source, log, exit, environment, execute, read_input })(action, given, state): doesn't return. given: what came after the action's name: a JSON object, a path, or ""
+--   calling({ c, memory, source, log, exit, environment, execute, read_input })(action, given, state, more): doesn't return. given: what came after the action's name: a JSON object, a path, or "". more: the other arguments; after a JSON object, the first that isn't an option is the path
 --     state: the folder that `state=` named, or nil: where the system has such things
 --     source: where the program's files are, for starting it. exit(status), environment(name), execute(line): os.exit, os.getenv and os.execute. read_input(): all of the standard input. write(text): to the standard output
 local asks = require("everything.asked")
@@ -21,7 +21,7 @@ return function(o)
 		log(why)
 		o.exit(asks.EXIT.wrong)
 	end
-	return function(action, given, state)
+	return function(action, given, state, more)
 		local directory = state and on_disk.written(state)
 		if state and not directory then refuse("No folder can be called " .. state .. ".") end
 		if not directory then
@@ -38,6 +38,10 @@ return function(o)
 			if type(read) ~= "table" or read.is ~= "object" then refuse("The arguments of “" .. action .. "” must be a JSON object, or a path.") end
 			fields = read.fields
 		elseif given ~= "" then fields.thing = given end
+		-- A path after the needs, as a program adds one to its editor's command: EDITOR='everything do ask {"closing":"accepts"}' in sh's quoting.
+		if asks.TAKES_INPUT[action] and fields.thing == nil then
+			for _, one in ipairs(more or {}) do if not one:find("^%l+=") then fields.thing = one break end end
+		end
 		if type(fields.thing) == "string" then fields.thing = on_disk.written(fields.thing) or fields.thing end
 		local ticket = (files.random(8):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
 		local ok, trouble = on_disk.make_private(directory)

@@ -3,6 +3,8 @@
 --   changing.moved(board, places) -> edits. places: the new ones of some items, by id. A stroke, a line and the letters of a text grow with their place. A line that is moved without what it holds on to lets go of that
 --   changing.removed(board, ids) -> edits: also the lines that hold on to them, unless the board can have lines without. What is in a frame stays
 --   changing.with_inside(board, ids) -> ids: also what is in those that are a "group", and in the ones in these
+--   changing.copies(board, ids, new_id, dx, dy) -> edits that add copies of these, so far away, and the ids of those. Lines hold on to the copies, if what they hold on to is copied too. Not of what is "unknown", as nobody here could write it
+--   changing.frame_at(board, place, places) -> the id of the frame that the middle of this place is in, or nil. places: where some are now, by id; nil: all are where the board says
 --   changing.reshaped(item, points, from, to) -> edits: a line with these points and ends, or a stroke. points: on the board, not from its place on
 --   changing.line(id, from, to, look, text) -> an Item: a line with an arrow from one item to another
 --   changing.boxed(points) -> the Place around them, and the points from its left upper corner on. changing.points(item) -> those of a line or a stroke, on the board
@@ -135,6 +137,23 @@ function M.moved(board, places)
 				if to.thing and not to_now then to = end_of(to, nil) end
 			end
 			if not first or not last or not now and not from_now and not to_now then continue end
+			-- All of it moves by the same: it stays the same line, which is less to write, to undo and to draw.
+			local dx, dy, is_same = nil, nil, now ~= nil or from_now ~= nil and to_now ~= nil --: is(dx, Optional(Number)); is(dy, Optional(Number)); is(is_same, Boolean)
+			local function goes_along(old, new)
+				--: is(old, Place); is(new, Optional(Place))
+				if not new then return end
+				local x, y = new.x - old.x, new.y - old.y
+				if abs(new.width - old.width) + abs(new.height - old.height) + abs(new.turned_radians - old.turned_radians) > 0.001 or dx and abs(x - dx) > 0.001 or dy and abs(y - dy) > 0.001 then is_same = false end
+				dx, dy = dx or x, dy or y
+			end
+			--: is_function(goes_along, { Place, Optional(Place) }, {})
+			goes_along(was, now)
+			if from_item then goes_along(from_item.place, from_now) end
+			if to_item then goes_along(to_item.place, to_now) end
+			if is_same and dx and dy and from == what.from and to == what.to then
+				out[#out + 1] = { is = "place", id = item.id, place = { x = was.x + dx, y = was.y + dy, width = was.width, height = was.height, turned_radians = was.turned_radians } }
+				continue
+			end
 			-- With both ends its bends go along, as far as they moved together.
 			if not now and from_item and to_item and from_now and to_now then
 				local dx, dy = from_now.x - from_item.place.x, from_now.y - from_item.place.y
@@ -228,6 +247,49 @@ function M.with_inside(board, ids)
 	return out
 end
 --: is_function(M.with_inside, { Board, List(String) }, { List(String) })
+
+function M.frame_at(board, place, places)
+	--: is(board, Board); is(place, Place); is(places, Optional(Map(String, Place)))
+	if not boards.can_have(board, "frames") then return nil end
+	local x, y, frame = place.x + place.width / 2, place.y + place.height / 2, nil --: is(frame, Optional(String))
+	for _, one in ipairs(board.items) do
+		local is_frame = one.what.is == "group"
+		if not is_frame then continue end
+		local at = places and places[one.id] or one.place
+		if x >= at.x and y >= at.y and x <= at.x + at.width and y <= at.y + at.height then frame = one.id end
+	end
+	return frame
+end
+--: is_function(M.frame_at, { Board, Place, Optional(Map(String, Place)) }, { Optional(String) })
+
+function M.copies(board, ids, new_id, dx, dy)
+	--: is(board, Board); is(ids, List(String)); is(new_id, Function({}, { String })); is(dx, Number); is(dy, Number)
+	local copied, groups, out, new = {}, {}, {}, {} --: is(copied, Map(String, String)); is(groups, Map(String, String)); is(out, List(Edit)); is(new, List(String))
+	for _, id in ipairs(ids) do copied[id] = new_id() end
+	for _, item in ipairs(board.items) do
+		local id, place, what, own, own_groups = copied[item.id], item.place, item.what, item.belongs, {} --: is(own_groups, List(String))
+		local is_unknown = what.is == "unknown"
+		if not id or is_unknown then continue end
+		local line, new_what = what.is == "line" and what or nil, what --: is(new_what, boards.What)
+		if line then
+			local from, to = line.from.thing, line.to.thing
+			local new_from, new_to = from and copied[from], to and copied[to]
+			if (not new_from or not new_to) and not boards.can_have(board, "free ends") then continue end
+			local copy = { is = "line", points = line.points, from = end_of(line.from, new_from), to = end_of(line.to, new_to), text = line.text, is_square = line.is_square } --: is(copy, Line)
+			new_what = copy
+		end
+		for _, group in ipairs(own.groups) do
+			local known = groups[group] or new_id()
+			groups[group] = known
+			own_groups[#own_groups + 1] = known
+		end
+		out[#out + 1] = { is = "add", above = nil, item = { id = id, place = { x = place.x + dx, y = place.y + dy, width = place.width, height = place.height, turned_radians = place.turned_radians }, look = item.look, what = new_what,
+			belongs = { groups = own_groups, frame = own.frame and (copied[own.frame] or own.frame), link = own.link, is_locked = own.is_locked } } }
+		new[#new + 1] = id
+	end
+	return out, new
+end
+--: is_function(M.copies, { Board, List(String), Function({}, { String }), Number, Number }, { List(Edit), List(String) })
 
 function M.line(id, from, to, look, text)
 	--: is(id, String); is(from, Item); is(to, Item); is(look, boards.Look); is(text, Optional(String))

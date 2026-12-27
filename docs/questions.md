@@ -144,13 +144,17 @@ Taken by the app's agent, not settled by the user. The design and its reasons ar
 
 [asking.md](asking.md) has the design and what is built.
 
-- **The buttons** are "Accept" and "Give up", the same for every ask. The user said "accept/cancel buttons possibly"; the design proposed "Send" and "Done". Taken: these two words, since "Cancel" beside a window reads as canceling the edit.
+- **The buttons** are "Accept" and "Give up" for a file or text that was handed in, and "Send" and "Don't send" for something new. The user said "accept/cancel buttons possibly". Taken by the coordinating agent: these words; "Cancel" beside a window reads as canceling the edit.
 - **Keys.** Taken: Ctrl+Enter accepts. Nothing gives up by a key: Escape closes too many other things first. Both are actions, so a key can be bound.
 - **After Accept or Give up the window closes.** Taken: yes, as an editor that a program started would. Give up with something typed into a file leaves it as unsaved changes for the next time the file opens.
 - **Closing the window** (the usual `"closing": "ends"`) answers with status 2 and the file as it is on disk; what was typed and not saved stays as unsaved changes, and isn't written. `"accepts"` writes it.
 - **One ask per thing.** A second ask about the same path is refused (status 4) while the first is open.
-- **A path that doesn't exist** is refused (status 4). An editor would create the file. Taken: refused, since the app doesn't open what isn't there; a caller can ask with `"name"` and the standard input instead.
-- **A Markdown file** opens formatted, as everywhere, so the person has to turn on Edit to type. Open: whether an ask should open it for typing.
+- **A path where nothing is.** Taken by the coordinating agent: an empty text that is written there on Accept, as an editor does; nothing is created before.
+- **A Markdown file, or anything that doesn't open for typing,** opens with Edit on for an ask. Taken by the coordinating agent. It then opens that way the next time too, as a window remembers how it was. Open: whether an ask should leave that as it was.
+- **What was typed and not accepted** stays as unsaved changes of the file. When the asking program writes the file anew before it asks again, as `git commit` does after a commit that was aborted by closing the window, the old typing comes back inside the new content, at the place it had. Taken: left so, as nothing typed is thrown away anywhere in the app. Open: whether Give up, or closing, should discard what was typed for an ask.
+- **A file that is asked about opens with the cursor at the start,** and the size, place and view that its window had the last time are forgotten, unless it has unsaved typing. Taken: that; `git commit` writes its message file anew each time, and the remembered cursor landed inside its comment lines.
+- **A wrong `do ask` when the app isn't running** (status 4) still starts it, with the search window. Taken: left so.
+- **`git` prints the path** that `ask` answers with, since an editor's standard output goes to the terminal. Taken: left so; the result of an ask is its output.
 - **Who asks** is the program that started the waiting command, passing over shells that run a command line (`sh -c`). Wrappers like `env`, `timeout` or `sudo` are named as they are. Taken: that; a caller can't say its own name, so it can't pretend to be another.
 - **A view that can't save without asking for a place** (a picture that isn't a draft, in some states) answers Accept with "save or discard the changes first". Taken: that, instead of a dialog inside an ask.
 - **"Waiting for you" is a list in the search window,** like the clipboard history, not a folder in a window like the shelf. Taken: that; it has no key by default.
@@ -184,9 +188,27 @@ Taken by the agent that built docs/archives.md, not settled by the user.
 Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
 
 - **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
-- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button or Space+drag.
+- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel or the middle button; Space+drag isn't built yet.
+- **A finger** that drags from empty space pans, as a finger has no wheel. Taken: an area is only selected with a mouse or pen.
+- **Ctrl+plus, Ctrl+minus and Ctrl+0 in the page** zoom the whole page, as the browser does, both over pictures and boards; Ctrl+wheel and two fingers zoom the picture or board. Taken: this, as people with poor sight rely on those keys.
+- **A tool stays in use after something was drawn,** on boards as on pictures; Excalidraw goes back to selecting. Taken: it stays, so that several can be drawn; Escape ends it.
+- **Duplicating what the app can't show** (an item of a kind it doesn't know). Taken: it's left out; the item itself stays in the file as it is.
 - **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
 - **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
-- **The background color that Excalidraw keeps in a drawing** isn't shown. Taken: the board has the background of the program, so that it's dark in the dark mode, with the drawing's colors turned around as Excalidraw does it.
+- **The background color that Excalidraw keeps in a drawing** is shown, opaque, in the dark mode turned around as Excalidraw does it. Taken: if the settings say how opaque windows are, it has that opacity.
 - **Web addresses on a board** are cards. Taken: nothing is loaded before a click.
 - **tldraw.** Taken: reading only, and later.
+
+
+## Lists of things that aren't files
+Taken by the agent that wrote the design in [lists](lists.md), not settled by the user. Nothing is built.
+
+- **Squares, while the pointer rests.** With nothing selected, scrolling goes toward the square under the pointer, and after each step the squares are laid out anew. Taken: the folder first scrolled toward stays the target until the pointer moves 8 pixels or a button is pressed, and is drawn as hovered meanwhile. Otherwise each step would go toward whatever landed under the pointer.
+- **Squares, when the selection is the shown folder or above it.** It gives no direction then. Taken: the square under the pointer is the target.
+- **Asking before ending things.** Taken: only "Kill" asks, as the one function marked destructive; "End" and stopping a service don't, and say that they can't be undone or offer Undo. Ending something that the app itself runs under, such as the desktop session, asks too.
+- **A list that re-sorts while you look at it.** Taken: the order stands still while a pointer button is down on it or a menu of it is open, and otherwise follows every update. Open: whether it should only change on a key or click.
+- **Whose processes are listed.** Taken: everyone's, as far as the system shows them; only your own can be ended.
+- **How often processes are measured.** Taken: every 2 seconds, a setting, and only while a window shows them.
+- **Sizes in disk usage.** Taken: the files' own sizes, with a note that holes, compression and shared blocks aren't seen. Space actually taken on disk is later.
+- **Which systemd units.** Taken: services and timers; sockets, mounts and targets not yet.
+- **Processes and services in the page shared with other devices.** Taken: not handed to them.

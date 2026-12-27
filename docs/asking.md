@@ -57,7 +57,7 @@ Nothing is printed otherwise. Messages for a human go to standard error.
 | 1 | the person gave up |
 | 2 | the person closed the window without answering: what is printed is the thing as it then was |
 | 3 | the app ended, or couldn't be started or reached, before there was an answer |
-| 4 | the command was wrong: no such action, arguments that aren't its needs, a path that doesn't exist. Why is on standard error |
+| 4 | the command was wrong: no such action, arguments that aren't its needs, a path in a folder that doesn't exist, or for `show` a path that doesn't. Why is on standard error |
 
 What closing the window does is a need of `ask`, `closing`: `"ends"` (the usual: status 2), `"waits"` (the ask stays in the list), `"accepts"` or `"gives up"`. The
 user: "it can return the path BUT also make it clear that it was closed instead of saved. and/or configurable what closing would do".
@@ -90,11 +90,20 @@ As built (step 2): `show` and `ask` are in `general_actions` (`everything/progra
 - **A new picture** is white, 1280 by 720.
 - `do` with `state=DIR` waits too, and starts its instance with that folder. A start whose instance never listened takes its action back, so the next start doesn't run it. An instance
   that was ending when it was told has taken nothing: the caller sees that the action's file is still there and goes on with the next instance.
-- **Markdown** opens formatted, as everywhere, so an ask about a `.md` file is typed into after "Edit".
+- **Markdown,** and any view that isn't typed or drawn into as it opens: an `ask` turns on Edit once the window is there (`begin_typing` in `everything/thing_window.lua`), since being
+  asked is being asked to write. A `show` opens it as usual. The window remembers how it was, as always, so the file opens that way the next time too.
+- **A path where nothing is** (its folder must exist): an empty text opens as a draft with the path's name, and nothing is created. Accepting writes it at the path, drops the draft and
+  answers with the path. Closed or given up, there is no file; closed, the draft stays in the app. `show` refuses such a path.
+- **A file that is asked about opens as if for the first time,** with the cursor at the start and not where it was: the asker may have written it anew, as `git commit` does with its
+  message file. Only if something typed into it is still unsaved, it opens as it was.
+- **As `$EDITOR`:** `export EDITOR="$HOME/…/bin/everything do ask"` in the shell's profile. The program adds the path. Ctrl+Enter or "Accept" is the editor's save and quit; closing
+  the window answers 2, which `git commit` takes as a failed editor and aborts. So that closing the window accepts instead, the needs come before the path, quoted for the shell that
+  runs the editor: `export EDITOR="$HOME/…/bin/everything do ask '{\"closing\":\"accepts\"}'"`. The path, as it's the result, is printed on the standard output, where `git` shows it.
 
 As built (step 3): the row is a control beside the window (`ask` in `everything/thing_window.lua`, drawn by `everything/desktop_presentation.lua`), first at the bottom left and always
-visible while the ask is open: "*program*, in *folder*, asks", the question, and the buttons "Accept" and "Give up". Both are also actions of the window (`accept_ask`, `give_up_ask`), so
-they're in the search and can have keys; Accept has Ctrl+Enter. Escape and Enter don't answer, unlike the design above: Escape closes too many other things first, and Enter types.
+visible while the ask is open: "*program*, in *folder*, asks", the question, and the buttons "Accept" and "Give up", or "Send" and "Don't send" for something new (`"new"`) that was made for the ask. Both are also actions of the window (`accept_ask`,
+`give_up_ask`; `send_ask`, `not_send_ask`), so
+they're in the search and can have keys; Accept and Send have Ctrl+Enter. Escape and Enter don't answer, unlike the design above: Escape closes too many other things first, and Enter types.
 After either answer the window closes.
 
 - **Who asks** (`everything/starting/asking.lua`): the process at the other end of the socket (`SO_PEERCRED`) is the start that waits, so the name is that of the process that started it

@@ -708,7 +708,7 @@ function Windows:run()
 	while #self.all > 0 do
 		local nexts, time = {}, self.system.now_ms()
 		--: is(nexts, Map(Number, Number))
-		for i, shown in ipairs(self.all) do nexts[i] = shown.ui.hub.kept:timers():run(time) end
+		for i, shown in ipairs(self.all) do nexts[i] = shown.ui:run_timers(time) end
 		-- What one of them changed, another may show.
 		for _, shown in ipairs(self.all) do shown.show() end
 		if self.reader then self.reader:sync() end

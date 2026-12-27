@@ -68,16 +68,16 @@ function M.new(first)
 		return said == "dark"
 	end
 	--: is_function(is_dark, {}, { Boolean })
-	-- The layers that apply to a thing, the last one counting most; first those that are usual.
-	local function stack(shade, type_name, key)
-		--: is(shade, Optional(String)); is(type_name, Optional(String)); is(key, Optional(String))
+	-- The layers of these tables that apply to a thing, the last one counting most.
+	local function stack(tables, shade, type_name, key)
+		--: is(tables, List(Fields)); is(shade, Optional(String)); is(type_name, Optional(String)); is(key, Optional(String))
 		local out = {} --: is(out, List(Fields))
 		local function add(table_, names)
 			--: is(table_, Fields); is(names, List(String))
 			local fields = declared.fields_at(table_, names)
 			if next(fields) ~= nil then out[#out + 1] = fields end
 		end
-		for _, one in ipairs({ first, unpack(own) }) do
+		for _, one in ipairs(tables) do
 			add(one, { "default" })
 			if shade then add(one, { shade }) end
 			if type_name then add(one, { "by_type", type_name }) end
@@ -85,7 +85,7 @@ function M.new(first)
 		end
 		return out
 	end
-	--: is_function(stack, { Optional(String), Optional(String), Optional(String) }, { List(Fields) })
+	--: is_function(stack, { List(Fields), Optional(String), Optional(String), Optional(String) }, { List(Fields) })
 	-- Only things with their own settings get their own look.
 	local function seen(type_name, key, least)
 		--: is(type_name, Optional(String)); is(key, Optional(String)); is(least, Optional(Number))
@@ -95,8 +95,10 @@ function M.new(first)
 		local at = (type_name or "") .. "\0" .. (own_key or "") .. (least and "\0" .. least or "")
 		local before = known[at]
 		if before then return before end
-		local layer = read(stack(is_dark() and "dark" or "light", type_name or "interface", own_key), {}, nil)
-		local new = seens.new(layer, is_blurred, least, M.choice_of(layer.font), M.choice_of(layer.code_font))
+		local shade, kind = is_dark() and "dark" or "light", type_name or "interface"
+		local layer = read(stack({ first, unpack(own) }, shade, kind, own_key), {}, nil)
+		local is_opacity_set = read(stack(own, shade, kind, own_key), {}, nil).opacity.window.own ~= nil
+		local new = seens.new(layer, is_blurred, least, M.choice_of(layer.font), M.choice_of(layer.code_font), is_opacity_set)
 		known[at] = new
 		return new
 	end
@@ -128,7 +130,7 @@ function M.new(first)
 			said = {}
 			local shade = nil --: is(shade, Optional(String))
 			if is_shade then shade = which elseif is_named then shade = is_dark() and "dark" or "light" end
-			read(stack(shade, which == "by_type" and name or nil, which == "by_path" and name or nil), at, said)
+			read(stack({ first, unpack(own) }, shade, which == "by_type" and name or nil, which == "by_path" and name or nil), at, said)
 			held[path] = said
 		end
 		return said[declared.path(names)]

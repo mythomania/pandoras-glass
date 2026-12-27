@@ -229,6 +229,9 @@ The user went through docs/questions.md. Their words, by entry:
 - On another program asking through the app ([asking.md](asking.md)). Closing the window of an ask: "up to you, imo it can return the path BUT also make it clear that it was closed instead of saved. and/or configurable what closing would do, ideally we'd have accept/cancel buttons possibly". Where something new lives after sending: "up to u!". An ask arriving while they do something else: "up to u.". "notifs/tray in the backlog or nah?". "Load anyway" as a visible button and turning a model from the empty space beside it: "up to u".
 - "can i paste clipboard into a folder?". On deleting look.json, which nothing reads anymore: "sure :)". An idea, nothing ordered: "task manager, disk usage, io usage?".
 - An idea, nothing ordered: "disk space squares view with scroll going one step towards selected square? and temporary 'pinning' of the hovered folder while the mouse hasn't moved? hmm or rather hover as a backup selection and scroll should use that idk".
+- On ordering, instead of a task manager, the one missing piece (a list of things that don't come from a folder, shown and searched like a folder): "no complaints about more general".
+- On "hover as a backup selection" in the squares view: "what i mean is like scrolling in shouldn't change selection".
+- On the name field not opening by itself after a paste, because the next key press would go into the name: "would it not depend on whether the next keypress has modifier key held". On arrows keeping their folder meaning then: "idk about left/right arrows tbf"; "idrc up to u. ideally everything eventually fully configurable but no hacky ad hoc config".
 
 ## Status, December 27, 2026
 

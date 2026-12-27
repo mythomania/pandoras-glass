@@ -1,0 +1,201 @@
+# Lists of things that aren't files
+
+A design. Built so far: step 1 of the build order (the folder's view over rows that are filed by key), as described under "The view" with the names that it got. The user's words are in everything.md ("task manager, disk usage, io usage?", "adapters? systemd/other init systems?", "no complaints about more general", and the two lines on the squares view). Everything else here was concluded by an LLM. Questions for the user are at the end and in [questions.md](questions.md).
+
+## What is missing
+
+The app already shows lists that aren't folders of a disk: the shelf and the clipboard history. Both do it by being a `folders.Folder` with a line in `begins` (`start.lua`), so the folder window shows them with its views, sorting, filter and actions. That works because their items are files. A process isn't a file, and three things stand in the way:
+
+1. **The folder view reads `listed.Listed`, not properties.** A row is a name, a size, a date and whether it's a folder. The columns are the three entries of `arranging.parts`. The filter already works on `finding.property` conditions, but only over those four values.
+2. **Every change lists the folder again and sorts all of it** (`came` and `arrange` in `ways/folder.lua`): O(n log n) per change. Fine for a folder that changes now and then, not for a list where rows change every second.
+3. **Nothing brings a library's `list` to a window.** Each library has `list`, a `Key` and `find_one`, usually `properties_of`, often `follow`. `finding.sources.listed` already takes exactly these to make an index source. No such thing exists for showing.
+
+So the piece is not a new kind of window or a "source" framework. It is: the folder's view over rows of properties that change by key, and one small interface that a library's list is handed through. A folder stays one supplier of such rows.
+
+## The interface: `lua/finding/listing.lua`
+
+The read part of a Folder (`list`, `find_one`, `follow_changes`), for things of any type:
+
+```
+Row(T)     = { key = Key(String), properties = List(property.Property), thing = T }
+Changes(T) = { rows = List(Row(T)), gone = List(String) }
+Listing(T) = {
+  list           = ReadOnly(Function({ Told(Part(Row(T))) }, { Running })),
+  find_one       = ReadOnly(Function({ String, Told(Optional(Row(T))) }, { Running })),
+  follow_changes = Optional(ReadOnly(Function({ Follower(Changes(T)) }, { Running }))),
+}
+listing.of({ tools, list, key_of, find_one, properties_of, follow, again_ms }) -> Listing(T)
+```
+
+- **`listing.of` takes the record that `sources.listed` takes.** One description per kind gives both: the window's rows, and the index source for the search. Nothing else is written per library.
+- **`properties`** are `finding.property` values, the one format for saying things about anything (finding.md). The title is the property `title`. A number's unit is the end of its name (`memory_bytes`), which `everything.words` already formats by. A row that belongs under another has the text property `parent_key`.
+- **`thing`** is the library's own object (a `RunningProgram`, a `Service`), with its functions. Over HTTP it gets an address and `can` like any object in an answer; a row is addressed by its key, as a folder's entry is.
+- **`follow_changes`** tells rows whose properties changed, new rows, and keys that are gone, in one batch. After `started` with `can_have_missed_some`, the window lists again. nil: the list can only be looked at again ("Reload", and `again_ms`).
+- **A listing only works while somebody follows it.** No window, no sampling.
+- **Why properties are in the row,** instead of the window calling `properties_of` on the thing: a page only has values; measured values (processor use) aren't fields of the thing; and it's the format that columns, sorting, the filter and the search all read.
+
+To check when building: whether `tools/carried` generates for a type function like `Listing(T)`. If not, each kind declares its own `Listing` with its concrete `thing`, and the view reads them by structure.
+
+**Projections, and where each is chosen:**
+
+| From => to | Is | Chosen |
+|---|---|---|
+| thing => properties | the library's `properties_of` | per kind, a line in `starting/lists.lua` |
+| property => text of a cell | `words.of(name, value)` | per property name, in `shipped` |
+| rows => page | the layout: `tiles`, `list`, `squares` | in general, per kind, per place, per window: the layers that the folder's `sort`, `filter` and `layout` already have |
+| row => what opening it shows | the thing's Way | the list of Ways, as for everything |
+
+## The view
+
+**`ways/folder.lua` is split, not copied.** Its body becomes `everything/list_view.lua`: the view over `Rows`. Two Ways use it: `folder` (shows `folders.folder.Folder`, rows from the `Listed` it has today, so a folder window still keeps about 100 bytes per file) and `list` (shows `finding.listing.Listing`, rows from the listing through `reach`). What only folders have (finding in files, drops, cut, the held item) is passed in by the folder Way.
+
+**As built:**
+
+- **`everything/list_view.lua`** is the view. A Way hands it a `Feed` (the kind of list, the address of a key, how to read again) and calls `came(has)` with all there is, or `changed(keys)`.
+- **`everything/arranging.lua`** has the kinds as data (`arranging.FOLDER`: parts, filter groups, default sort and layout) and `Supply`: what a list has by key (mark, name, value of a part, properties). `arranging.supply(listed)` makes one from a folder's listing.
+- **`everything/arranged.lua`** keeps which keys are shown and in which order: `show` (another order or filter, O(n log n)), `came` (the same list again: compared by mark, O(n + k log n)), `changed(keys)` (O(k log n)), and `count`, `key_at`, `index_of` in O(log n). It was first called `rows.lua` here; the page's table lines are `in_page/rows.lua`.
+- **`lua/things/ordered.lua`** is the one new data structure: a treap with a count in each node, over a comparison of two keys. It gives `count`, `key_at`, `index_of`, `put` and `take` in O(log n). (`things.sorted` does the same for one text and shifts an array, which is O(n) per move; it can move onto this later.)
+- **Memory:** the order keeps 150 to 240 bytes per shown item (a mark, a value, the name as it's sorted, and seven numbers of the tree), measured with 30,000 files; before, it kept two lists of names. Sorting them takes 40 ms, and a listing in which nothing changed 0.7 ms.
+
+- **Columns** are property names. `arranging.parts` becomes data: for each kind, `shipped.lists[kind]` names the columns it shows at first, their order and width. The "Columns" group of the layout chooser offers every property name that the loaded rows have, labeled by `shipped` or else `words.label(name)`. The header buttons sort, as now.
+- **Sorting** by any property. Numbers and times begin descending, texts ascending (today's `begins_down`). `folders first` and natural names stay options of the folder's kind.
+- **Filter.** The field beside the window takes what the search takes: `typed_search`, so words match any property and `state:failed` one of them. The groups of the chooser (today Type, Date modified, Size) become data per kind in `shipped`, each choice a list of conditions. Everything ends in `property.fits`, as now. Missing in `typed_search` and worth adding there, for the search as well: number ranges (`memory_bytes:1e9..`).
+- **Tiles** show the thing's preview (`Way.small` for its type, or the plain tile), the title, and the chosen properties below it.
+- **Opening a row** opens its thing with the Ways. A process or a service has none yet and shows by name; a view of a thing's properties is a small Way that can follow, and isn't part of this.
+- **In the search window,** each listing is one more `everything.sources` Source, asked when named (`in:processes firefox`), made by one adapter from `Listing` (`sources.found` over `finding.by_looking`). The lists themselves are found by their names, as "Shelf" is.
+
+## Live updates and their cost
+
+n: rows in the list. k: rows that changed in a tick. v: rows on the screen. c: conditions of the filter.
+
+| Step | Cost |
+|---|---|
+| The listing finds what changed | its own; for processes O(n) per tick (below), for services O(k) |
+| A changed row: filter, then remove and insert in the tree | O(c + log n) |
+| A changed row that stays in place | O(1), and only its cells are redrawn if it's on screen |
+| Drawing after a tick | O(v log n): the window asks `key_at` for the rows it shows |
+| Another sort order or filter | O(n log n) once |
+| Memory | the rows' properties: O(n × properties). A folder keeps its `Listed` instead |
+
+- A row whose sort value didn't change isn't moved. Most processes are idle, so k is far below n.
+- Nothing is redrawn or re-sorted as a whole. `noted:wrote("entry KEY")` redraws one row; `"all"` makes the view ask again for the visible range only.
+- **The folder Way gets the same path:** a new `Listed` is compared with the old one by `mark`, and only what differs is applied. Listing the folder stays O(n); the sort no longer is.
+- **Rows don't move under the hand.** While a pointer button is down on the list or a menu of it is open, the order stands still and values still update; the order catches up afterwards. Actions go by key, never by position, and a menu is about the row it was opened on. The selected row keeps its place on screen across a re-sort (`stays` in `controls.Source`, which exists for this).
+
+## Actions that need care
+
+Actions come from the thing's functions, as for files (`doing.actions_of`): what all selected things have is offered, in the marking menu, the search and beside the window. Labels are data in `shipped`, by type and function. An `Optional` function that is nil isn't offered (a program that can't be paused has no "Pause").
+
+The app's rules, applied:
+
+1. **A function marked `Destructive` asks first,** like "Delete permanently" (`everything/confirm.lua`): what goes, counted; Cancel has the focus; a held key asks once; not in the marking menu or the buttons, last in the search. `end_now` is marked so. The question says what ends with it: "End “firefox” and the 12 processes it started now? Unsaved work in them is lost."
+2. **Everything else doesn't ask** (program.md: no confirmation where things can be undone), says what it did, and offers Undo where there is one.
+3. **Undo is `take_back`, returned by the change** (program.md, "Planned"; today only `lua/chats` has it). This is the feature that needs it built: the field in `results.lua`, `watching.lua`, and `doing` turning it into a `way.Change`. What has one: `pause` (go on), `go_on` (pause), a service's `stop` (start, if it ran), `start` (stop, if it didn't), enabling and disabling at start. What has none: `ask_to_end`, `end_now`, `restart`. The notice then says so: "Asked “firefox” to end. This can't be undone."
+4. **What the system refuses is said, not worked around.** A signal to another user's process fails with the kernel's reason. A system service asks through polkit, by the desktop's own dialog (the D-Bus call allows interactive authorization). The app has no way to become root.
+5. **Many selected:** one question, with the count. A partial failure is `told(change, why)`, as for files.
+
+## The web page
+
+The page runs the same view code (javascript.md), so nothing is designed twice.
+
+- **The table is real elements,** in `tbody` groups of 100, up to 30,000 rows, and names only beyond that (`page/rows.js`, measured in web.md). Lists of processes and services are far below that.
+- **A change is one message on the page's WebSocket** with the changed rows; followers already travel there. Per changed row the page sets the text of its cells; a row that moves is one `insertBefore`. Group sizes drift from 100 and are evened out when the browser is idle.
+- **Bandwidth:** only changed rows are sent. A tick of processes is the rows whose numbers changed.
+- **A page in the background** stops following (`visibilitychange`), and lists again when it's back.
+- **Squares** are a `plane` with marks, in both; a treegrid with the same `list` gives keyboard and screen reader access, as `ui.things` requires of marks.
+
+## Authority
+
+`start.lua` and `starting/lists.lua` are the only code that makes listings, each from restricted parts, and puts them in `begins`. A view has an address and `reach`, nothing else.
+
+| Listing | Is handed | Can therefore |
+|---|---|---|
+| processes | `linux.machine` (reads `/proc`), `read_file` for `/proc` alone, `signal(pid, which)`, `watch` | read what `/proc` shows this user; signal what the kernel lets this user signal |
+| services | the `org.freedesktop.systemd1` service object of the user bus, and of the system bus | what systemd and polkit allow this user |
+| space in a folder | that one `Folder` | read names and sizes below it |
+
+- A device that opens the shared page gets only what its `begins` has: the shared folder. Processes and services aren't in it unless `sharing` hands them, which is a setting to add when somebody wants it, off by default.
+- Commands of processes can contain private things (`running_program.lua` says so). They are `Content` in the row, so the log leaves them out.
+
+## The first three
+
+### Processes
+
+`lua/running/processes.lua` gives `RunningPrograms`. It can't be used row by row: `measure` walks all processes to find one's children, so a table would be O(n²) per tick. The listing gets a sampler beside it, `lua/running/process_rows.lua`, that makes one pass per tick:
+
+- **Per tick:** list `/proc` (new and ended processes; Linux has no notification for these without `CAP_NET_ADMIN`), then per process read `stat` (state, parent, processor ticks, start time), `status` (`RssAnon` + `RssShmem`, user id) and `io`. That is three small files, about nine system calls per process, in slices of 64 so the app stays responsive. O(n) per tick; the kernel offers nothing cheaper. `cmdline` is read once per process, which is known by number and start time.
+- **Only rows whose values changed are told.**
+- **Properties:** `title`, `command` (Content), `process_number`, `parent_key`, `user_name`, `state`, `started_at`, `processor_share` (of one processor, since the last tick), `memory_bytes`, `read_bytes_per_second`, `written_bytes_per_second`, `read_bytes`, `written_bytes`. `words` needs the endings `_share` and `_bytes_per_second`.
+- **I/O per process** is `/proc/PID/io` (kernels with `CONFIG_TASK_IO_ACCOUNTING`, which distributions have): `read_bytes` and `write_bytes` are what the process made the storage layer read and write, not what came from the cache; `rchar` and `wchar` count every read and write call, also to pipes, and aren't shown. Limits: only readable for one's own processes (others show nothing and sort last); writes are counted when the page is dirtied, not when it reaches the disk; a process's ended threads are included, its children aren't. Cost: one of the three reads above. Rejected: taskstats over netlink (needs `CAP_NET_ADMIN`); `smaps_rollup` for exact memory (milliseconds per large process).
+- **The interval** is a setting, `live_list_interval_seconds`, 2 at first. Measure a tick with a few thousand processes before settling it; if a tick is more than a few milliseconds, the sampler moves to a process of its own, as the index did.
+- **Whose processes:** all of them, as far as `/proc` shows. `processes.lua` already has `user_id` and `below` to hand out less.
+- **Actions:** Pause, Continue, End (`ask_to_end`), Kill (`end_now`, asks first). They apply to the process with what it started, as `processes.lua` defines.
+
+### Services (systemd, and other init systems)
+
+The interface exists and names no init system: `schedules.service` (`Services`: `list`; `Service`: `start`, `stop`, `restart`, `at_start`, `follow`), implemented by `schedules/systemd_services.lua` and `schedules/runit_services.lua`. Timers and cron jobs are `schedules.task`, a second listing of the same shape.
+
+- **Rows:** one listing with the system's and the user's services, told apart by the property `scope`. Properties: `title`, `note` (the description), `scope`, `state`, `starts_with_computer`, `running_since`.
+- **Live by signals,** not by a clock: after `Subscribe`, systemd sends `UnitNew`, `UnitRemoved` and `PropertiesChanged`. Cost per change O(log n); nothing happens while nothing changes.
+- **Memory, processor and I/O per service,** second step: systemd's properties `MemoryCurrent`, `CPUUsageNSec`, `IOReadBytes`, `IOWriteBytes` are computed when read and send no signal, so they're read from the service's cgroup files (`memory.current`, `cpu.stat`, `io.stat`) on the processes' tick, for running services only. A value is unknown where accounting is off (`systemd_units.number` already maps that).
+- **Actions:** Start, Stop, Restart, Enable, Disable; none is `Destructive`; Undo as above.
+- Other unit types (sockets, mounts, targets, slices) aren't listed at first: `Services` covers `*.service`.
+
+### Disk usage
+
+Not a list of its own and not in `begins`: it's a folder the user has opened, seen another way.
+
+- **In the folder window:** a property `contained_bytes` ("Size with contents") that can be a column and a sort order, and a third layout, "Squares". Choosing either starts measuring that folder; neither is on by default.
+- **Measuring** is `disks.space_use`, changed in three ways: it tells what it has while it runs (it only reports a count now); a folder below a set share of the whole (1/4096) keeps no children, so memory is bounded by that share and the depth, and going into such a folder measures it then; and the result is a `Listing` of entries with `parent_key`, `contained_bytes`, `file_count` and `unknown_folder_count`, so the view and the page read it like any other. One request gives all rows above the share.
+- **Cost:** one pass, O(files below the folder), one `list` per folder. On a disk of this computer the pass runs in the disk process (`files/disk_work`) with the cheap listing, not through one object per file. After that, a row changes only when the user trashes or moves something in this window (O(depth) to subtract). Changes by other programs aren't followed: the window says when it was measured, and "Reload" measures again.
+- **Limits, said in the window:** sizes are the files' own, not the blocks the disk uses (holes, compression and shared extents aren't seen: `File` has `size_bytes` only); a file with two names counts twice; links aren't followed; folders that couldn't be read make the total "at least". On disk, the pass stays on one file system.
+- **Disks as a list** (name, size, free, and bytes read and written per second from `/sys/block/*/stat`) is `lua/disks`' `Disks` through `listing.of`, with no design of its own. That is the other reading of "io usage".
+
+**The squares view.** Each row is a rectangle whose area is its `contained_bytes`, children inside their parent (squarified treemap: Bruls, Huizing, van Wijk). What shows is one folder, the *root* of the view, filling the window.
+
+- **Drawn:** children are laid out while their parent is at least 24 logical pixels on its shorter side, so the work is bounded by the window's area, not by the number of files. What is too small, or below the kept share, is one hatched rectangle per folder: "1,204 smaller items". Names are written where they fit.
+- **Sized by** `contained_bytes`. The layout takes any number property (`squares_by`), so processes by memory under their parents come for free.
+- **Click** selects the innermost rectangle drawn under the pointer; a click on empty space clears the selection. The selection's actions are the file's own (Open, Move to trash, …).
+- **Scrolling in** makes the root's child that leads to the *target* the new root: one level. **Scrolling out** makes the root's parent the root, up to the folder of the window. **Scrolling never changes the selection.**
+- **The target** is the selected rectangle if it's below the root; otherwise the rectangle under the pointer. If the target is directly in the root and is a file, scrolling in does nothing.
+- **Not by the wheel only:** "Go into" and "Go out" are actions with keys and buttons beside the window; the wheel is a pointer binding to them, in `shipped`, so it can be changed.
+- **Open, what I'd take:** with nothing selected, the target is fixed at the first step and kept while the pointer rests (until it moves 8 pixels, the threshold `held.lua` uses, or a button is pressed). It's drawn as hovered while it's kept, even when the squares have rearranged and the pointer is over something else. Reason: after each step the layout is a different one, so "whatever is under the pointer now" walks down a path nobody chose, and scrolling out and in again wouldn't come back to the same place. The same holds while a measurement is still rearranging the squares.
+
+## The other libraries
+
+**Follow with a line in `starting/lists.lua` and labels in `shipped`,** because they have `list`, a key and properties, and their actions are functions on the thing:
+
+- `lua/running`: podman containers and virtual machines (`RunningPrograms` too), systemd's own view of programs.
+- `lua/schedules`: timers and cron jobs. `lua/disks`: disks and volumes. `lua/power`: batteries. `lua/networks`: networks (connect, forget). `lua/nearby`: Bluetooth and KDE Connect devices. `lua/sounds`: outputs, inputs, what plays. `lua/players`: players. `lua/printers`: printers and their jobs. `lua/downloads`: downloads. `lua/notifications`: notices.
+- `lua/tasks`, `lua/people`, `lua/games`, `lua/feeds`, `lua/money`, `lua/agent_sessions`: these already have a `sources.listed` record, so the same record is their listing.
+- `lua/marks`: bookmarks (`netscape.lua` reads the browsers' export format) and tags.
+
+Each of those still needs its own access handed in `start.lua` (a bus name, a server, a file), which for accounts with a password is the open question 6 of program.md, not this design.
+
+**Don't follow from this:**
+
+- `lua/logs`: endless and searched, not listed. A log is a `Findable` with `follow`; it needs a view that reads from the newest and asks for more, which is the planned log view (program.md).
+- `lua/mails`, `lua/chats`: a mailbox can be a listing, but reading and writing a mail or a thread is a Way of its own, and they need accounts.
+- `lua/calendars`: events list fine; what the user asked for is a view "that isn't a big list". A month or week view is a layout over rows with a time property, and a kanban a layout over rows grouped by one property (boards.md has one for files). Each is one more layout beside `squares`, to design when wanted; the rows are there.
+- Alarms, stopwatch, browser and YouTube or Spotify history: no library reads or keeps these yet.
+- `lua/terminals`, `lua/repositories`, `lua/stores`, `lua/places`, `lua/language_models`: not lists.
+
+## Build order
+
+1. `things.ordered`, `everything.arranged`, `list_view.lua`; the folder Way on them with columns as data. No change in behavior, except that a change no longer sorts everything. *Built.*
+2. `finding.listing`, the `list` Way, `starting/lists.lua`, the search source; processes.
+3. `take_back`, and the question before `Destructive` functions.
+4. Services.
+5. `space_use` as a listing, `contained_bytes`, the squares layout.
+
+## Open, for the user
+
+1. **Squares, while the pointer rests:** does scrolling keep going toward the folder first scrolled toward, though the squares rearranged? Taken: yes, until the pointer moves.
+2. **Squares, selection at or above the root:** then the selection gives no direction. Taken: the pointer's rectangle is the target.
+3. **Asking before "End" and "Stop".** Taken: only "Kill" asks (it's the one marked destructive); "End" and stopping a service don't, and say that they can't be undone or offer Undo. Should ending something that this app itself runs under (the desktop session) ask too? Taken: yes, saying what ends with it.
+4. **Rows standing still** while a button is down or a menu is open, and otherwise re-sorting every tick. Or should the order only change on a key or click? Taken: the first.
+5. **Whose processes.** Taken: everyone's, as far as the system shows them.
+6. **How often.** Taken: every 2 seconds, a setting.
+7. **Sizes in disk usage:** the files' own sizes at first, with the limits said. Space actually taken on disk needs one more optional field on `File`. Taken: later.
+8. **Which unit types.** Taken: services and timers; sockets, mounts and targets not yet.
+9. **Processes and services in the shared page.** Taken: not handed to devices.

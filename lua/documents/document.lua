@@ -8,6 +8,7 @@
 --     suggest(suggestion, told): the same, but as something that somebody can accept or reject. The old text stays, and the
 --       new one follows it. nil where the format has none of that
 --     read_picture(picture, told): its bytes, if they are in the document
+--     leads_to: which links lead to a text in the document, or to something else in it that this is the first text after; nil: the reader can't say
 --     find_in_source(passage, told): where it is in `content`, from its first to its last byte. nil if `content` isn't a text
 --   A Block is one of these, by `is`:
 --     "paragraph", "heading" (level: 1 is the highest; name: what a link inside the document calls it), "code" (language: nil if nobody says so): a text with marks
@@ -83,6 +84,7 @@ local M = {}
 --: Block = OneOf(Paragraph, Heading, Code, ListBlock, Quote, Group, TableBlock, Line, Unknown)
 --: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
 --: Span = { from_byte = Number, to_byte = Number }
+--: Lead = { link = Link, block = TextBlock }
 --: NewText = { is = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = results.Content(String) }
 --: Marking = { is = "marking", block = TextBlock, mark = Mark }
 --: Unmarking = { is = "unmarking", block = TextBlock, mark = Mark }
@@ -92,7 +94,7 @@ local M = {}
 --: Rejection = { is = "rejection", block = TextBlock, mark = Mark }
 --: Change = OneOf(NewText, Marking, Unmarking, Removal, Addition, Acceptance, Rejection)
 --: Suggestion = { by = String, at_unix_seconds = Optional(Number), texts = List(NewText) }
---: Document = { format = Format, content = results.Content(String), title = Optional(results.Content(String)), author_names = List(results.Content(String)), blocks = List(Block), change = Optional(results.ReadOnly(Function({ List(Change), results.Told(results.WithLosses(Document)) }, { results.Running }))), suggest = Optional(results.ReadOnly(Function({ Suggestion, results.Told(results.WithLosses(Document)) }, { results.Running }))), read_picture = Optional(results.ReadOnly(Function({ Picture, results.Told(results.Content(String)) }, { results.Running }))), find_in_source = Optional(results.ReadOnly(Function({ Passage, results.Told(Span) }, { results.Running }))) }
+--: Document = { format = Format, content = results.Content(String), title = Optional(results.Content(String)), author_names = List(results.Content(String)), blocks = List(Block), change = Optional(results.ReadOnly(Function({ List(Change), results.Told(results.WithLosses(Document)) }, { results.Running }))), suggest = Optional(results.ReadOnly(Function({ Suggestion, results.Told(results.WithLosses(Document)) }, { results.Running }))), read_picture = Optional(results.ReadOnly(Function({ Picture, results.Told(results.Content(String)) }, { results.Running }))), find_in_source = Optional(results.ReadOnly(Function({ Passage, results.Told(Span) }, { results.Running }))), leads_to = Optional(List(Lead)) }
 --: Original = { content = results.Content(String), format = Format }
 --: Reader = { formats = List(Format), read = results.ReadOnly(Function({ Original, results.Told(results.WithLosses(Document)) }, { results.Running })) }
 --: New = { format = Format, title = Optional(results.Content(String)), blocks = List(Block) }
