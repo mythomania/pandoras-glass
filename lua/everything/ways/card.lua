@@ -12,7 +12,7 @@ local way = require("everything.way")
 
 --: Options = { document = way.Way, view_of = Function({ String }, { Optional(String) }) }
 
-local CARD = { id = "character_card", value = "card", back = "file", label = "character card" } --: is(CARD, also.Kind)
+local CARD = { id = "character_card", value = "card", label = "character card" } --: is(CARD, also.Kind)
 
 return function(o)
 	--: is(o, Options)
