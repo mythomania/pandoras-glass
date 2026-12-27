@@ -13,6 +13,10 @@
 --     (wayland.other_windows') has one of its process, or exactly one of its application id; else what it says that it plays or records; else its name. Small: its
 --     name, if that isn't first. Never a path first: of a path, the file's name is said small. A monitor is called as its device, and "Monitor".
 --     What a sound library calls a stream when the program says nothing (SILENT) counts as nothing said
+--   sound_connections.icon_names(thing) -> what a thing says of itself that leads to its desktop entry and icon (applications.icon_files' Names), and that as one text
+--   sound_connections.called(graph, called) -> the graph with each program called as called(its icon names) says, where that says something: what its desktop
+--     entry calls it. What a program calls its connection to the sound server needn't be its name
+--   sound_connections.full_title(laid, tile) -> what a tile is called where its program isn't beside it: a place of a program with the program's title before it
 --   sound_connections.lay(shown, before, windows) -> a Laid: tiles with places in units of the plane (a logical pixel at 100 %), and its size
 --     before: the row that each tile had the last time, by key: those keep their order, so that nothing changes places under the hand; what is new comes after them
 --     A tile is one or more things:
@@ -28,6 +32,7 @@
 --   sound_connections.others(laid, line) -> what else its giver is heard through and what else its taker hears, for a line that plugs a program into another
 --   sound_connections.curve(from_x, from_y, to_x, to_y, count) -> the points of the line between two tiles, x and y in turn, and how long it is
 --   sound_connections.near(points, x, y) -> how far a place is from that line, and how far along it the nearest point is, from 0 to 1
+local icon_files = require("applications.icon_files")
 local other_windows = require("wayland.other_windows")
 local sound_views = require("everything.sound_views")
 
@@ -203,6 +208,27 @@ function M.with_absent(graph)
 	return out
 end
 --: is_function(M.with_absent, { sound_views.Graph }, { sound_views.Graph })
+
+function M.icon_names(thing)
+	--: is(thing, Thing)
+	local ids = {} --: is(ids, List(String))
+	for _, id in ipairs({ thing.application_id or "", thing.program_file or "", (thing.application_id or ""):lower(), (thing.program_file or ""):lower() }) do if id ~= "" then ids[#ids + 1] = id end end
+	local names = { icon = thing.icon_name, ids = ids } --: is(names, icon_files.Names)
+	return names, (thing.icon_name or "") .. "\n" .. table.concat(ids, "\n")
+end
+--: is_function(M.icon_names, { Thing }, { icon_files.Names, String })
+
+function M.called(graph, called)
+	--: is(graph, sound_views.Graph); is(called, Function({ icon_files.Names }, { Optional(String) }))
+	local out = { things = {}, lines = graph.lines, remembered = graph.remembered } --: is(out, sound_views.Graph)
+	for i, one in ipairs(graph.things) do
+		local copy = { key = one.key, gives = one.gives, kind = one.kind, name = one.name, about = one.about, icon_name = one.icon_name, process_number = one.process_number, application_id = one.application_id, program_file = one.program_file, other_side = one.other_side, is_busy = one.is_busy } --: is(copy, Thing)
+		if one.kind == "program" then copy.name = called((M.icon_names(copy))) or one.name end
+		out.things[i] = copy
+	end
+	return out
+end
+--: is_function(M.called, { sound_views.Graph, Function({ icon_files.Names }, { Optional(String) }) }, { sound_views.Graph })
 
 -- Between which things the remembered connections are shown.
 local function kept_of(graph)
@@ -469,6 +495,13 @@ function M.lay(shown, before, windows)
 	return laid
 end
 --: is_function(M.lay, { Shown, Map(String, Number), List(other_windows.Window) }, { Laid })
+
+function M.full_title(laid, tile)
+	--: is(laid, Laid); is(tile, Tile)
+	for _, group in ipairs(laid.groups) do if group.key == tile.group then return group.title .. " · " .. tile.title end end
+	return tile.title
+end
+--: is_function(M.full_title, { Laid, Tile }, { String })
 
 function M.on_path(laid, chosen)
 	--: is(laid, Laid); is(chosen, Set(String))
