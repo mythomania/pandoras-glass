@@ -91,6 +91,8 @@
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above, or nil. most_bytes(): so much of what this program made stays
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
 --     process_rows(interval_ms) -> a running.program_rows.Listing of all processes that this user can see (linux.running_rows); interval_ms(): between two times of looking
+--     sound_graph: a sounds.sound_graph.SoundGraph of the user's PipeWire server (sounds.pipewire_graph), which is only looked for when it's first used; its levels come through the
+--       server's PulseAudio protocol (sounds.pulse_levels), at the place of `sound`
 --     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     answering(path, came): linux.answering's serve, at which others wait for an answer
@@ -346,6 +348,20 @@ return function(opts)
 		return nil
 	end
 	--: is_function(sound_key, {}, { Optional(String) })
+
+	-- PipeWire 1.6, src/modules/module-protocol-native/local-socket.c: PIPEWIRE_REMOTE is a path or a name in the runtime directory, which is the first that is set of these.
+	local function connect_pipewire()
+		local name = env("PIPEWIRE_REMOTE") or "pipewire-0"
+		if not path.is_abs(name) then
+			local dir = env("PIPEWIRE_RUNTIME_DIR") or env("XDG_RUNTIME_DIR")
+			if not dir then return nil, "no PipeWire server found: XDG_RUNTIME_DIR isn't set" end
+			name = path.join(dir, name)
+		end
+		local connection = socket.connect(name, false, true)
+		if not connection then return nil, "no PipeWire server found" end
+		return connection
+	end
+	--: is_function(connect_pipewire, {}, { Optional(sockets.Socket), Optional(String) })
 
 	local function connect_compositor()
 		local name = env("WAYLAND_DISPLAY")
@@ -630,6 +646,8 @@ return function(opts)
 		power = capacity.power,
 		room = capacity.room,
 		most_followed = capacity.most_followed,
+		sound_graph = require("sounds.pipewire_graph")({ connect = connect_pipewire, watch = socket.watch, memory = memory, close = function(fd) opts.c.close(fd) end, tools = { now_ms = process.now_ms, wake = socket.wake },
+			name = opts.app_id, listen = require("sounds.pulse_levels").levels({ connect = connect_sound, key = sound_key, watch = socket.watch, memory = memory, name = opts.app_id, id = opts.app_id }) }),
 		process_rows = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
 		build_page = function(to)
 			--: is(to, String)
