@@ -13,7 +13,7 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **A list item without a `Key`** can't be found again after a restart, and the window says so.
 - **The descriptions of functions** (parameters, results, marks) are in generated `_types.lua` files, separate from the `_carried.lua` files, because a page doesn't need them.
 
-`lua/everything/start.lua` is the only file with access to the computer and the only one that selects implementations. What is available from the start is its table `begins`. It has one entry, `everything.opener`, with a function `open_folder` that takes a path. So the user only gets folders that they named.
+`lua/everything/start.lua` is the only file with access to the computer, and it and its parts in `lua/everything/starting/` are the only ones that select implementations. LuaJIT allows 200 local variables in a function, and `start.lua` is one function: what belongs to one subject goes into a module in `starting/`, which gets what it uses as a table and returns what others need. There is one each for the Ways (`ways`), 3D models (`models`), fonts, the clipboard history (`clipboard`), schemas and web access (`schemas`), notebooks, indexes, sources of the search window (`search_sources`), sharing and the page (`sharing`), archives, files made for other programs (`given_files`), checking names in the settings (`checking_names`), and keys from other programs (`anywhere`). What is available from the start is its table `begins`. It has one entry, `everything.opener`, with a function `open_folder` that takes a path. So the user only gets folders that they named.
 
 ## Showing things
 
