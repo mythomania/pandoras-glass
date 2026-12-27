@@ -142,7 +142,7 @@ function M.new(o)
 				picture:close()
 				return told(results.failed("The picture has changed."))
 			end
-			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = x, y = y, width = w, height = h }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { step = wanted.step, most_bytes = wanted.most_bytes, like_jpeg = wanted.like_jpeg }, is_bare = false, over = over }, function(new, why)
+			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = x, y = y, width = w, height = h }, is_png = wanted.is_png, is_jpeg = wanted.is_jpeg, format = wanted.format, quality = { step = wanted.step, most_bytes = wanted.most_bytes, number = wanted.number }, is_bare = false, over = over }, function(new, why)
 				picture:close()
 				if not new then return told(results.failed("Not made" .. (why and ": " .. why or "."))) end
 				local out = { bytes = new.bytes, is_png = new.is_png, format = new.format, said = new.lost, from = text_files.digest(bytes) } --: is(out, Rendered)
