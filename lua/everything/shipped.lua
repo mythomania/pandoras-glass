@@ -91,6 +91,7 @@ M.people = {
 	show_length = { label = "Show or hide length", words = "column duration time video audio", is_here = true },
 	show_dimensions = { label = "Show or hide dimensions", words = "column width height resolution pixels image video", is_here = true },
 	show_frame_rate = { label = "Show or hide frame rate", words = "column fps video", is_here = true },
+	show_contained = { label = "Show or hide size with contents", words = "column folder size disk usage space", is_here = true },
 	filter = { label = "Filter", words = "show only search in folder hide type", is_here = true },
 	filter_rows = { label = "Filter", words = "show only rows hide where", is_here = true },
 	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
@@ -102,6 +103,8 @@ M.people = {
 	sort_by_frame_rate = { label = "Sort by frame rate", words = "fps order", is_here = true },
 	read_all = { label = "Read all", words = "sort length dimensions files inside whole folder", is_here = true },
 	stop_reading = { label = "Stop reading", words = "sort length dimensions files cancel", is_here = true },
+	sort_by_contained = { label = "Sort by size with contents", words = "folder size disk usage space largest smallest order", is_here = true },
+	stop_measuring = { label = "Stop measuring", words = "disk usage space folder size cancel", is_here = true },
 	sort_ascending = { label = "Ascending order", words = "sort reverse", is_here = true },
 	sort_descending = { label = "Descending order", words = "sort reverse", is_here = true },
 	names_natural = { label = "Sort names naturally (2, 10)", words = "sort natural numbers by value", is_here = true },
@@ -835,6 +838,7 @@ M.groups = {
 		show_length
 		show_dimensions
 		show_frame_rate
+		show_contained
 		filter
 		filter_rows
 		filter_none
@@ -849,6 +853,8 @@ M.groups = {
 		sort_by_frame_rate
 		read_all
 		stop_reading
+		sort_by_contained
+		stop_measuring
 		sort_ascending
 		sort_descending
 		names_natural

@@ -7,6 +7,7 @@
 --     begins_down: people expect the newest and the largest first, but names from A
 --     of: it's inside the files of these kinds (files.kinds' ids, separated by spaces), so it's only known once a file was read (files.read_values); nil: the list says it of each.
 --       It's offered where there are such files. with: another property that is said with it, as "1920 × 1080"; it's then sorted by the product of both
+--     measured: it's the thing with all that it contains, so it's only known once that was measured, which begins when somebody shows the part or sorts by it (everything.measuring)
 --   Group: choices of the filter, of which one or several can be on. id: what the filter calls it. name: the property that they are about
 --     is: "text": the property is one of the chosen. Each choice is shown with how many things have it, and those that none has aren't shown.
 --       "time": it's from `days` days before today on, and before `to_days`. "number": it's from `from` to `to`, both inclusive. Of these, one choice is on at most
@@ -51,6 +52,7 @@ local M = {}
 --:   begins_down = Boolean,
 --:   of = Optional(String),
 --:   with = Optional(String),
+--:   measured = Optional(Boolean),
 --: }
 --: Choice = {
 --:   id = String,
@@ -150,6 +152,7 @@ M.parts = {
 	{ id = "length", name = "length_seconds", label = "Length", wide = 5, begins_down = true, of = "video audio" },
 	{ id = "dimensions", name = "width_px", label = "Dimensions", wide = 7.5, begins_down = true, of = "image video", with = "height_px" },
 	{ id = "frame_rate", name = "frames_per_second", label = "Frame rate", wide = 5.5, begins_down = true, of = "video" },
+	{ id = "contained", name = "contained_bytes", label = "Size with contents", wide = 9, begins_down = true, measured = true },
 }
 --: is(M.parts, List(Part))
 

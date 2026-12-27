@@ -11,6 +11,7 @@
 --       control(key): something to press on the row of this item, such as what plays it: a sign of SIGNS, what it's called, and what a press does, which neither chooses nor opens the item.
 --         It's seen while the pointer is over the row, the row is chosen, or it's on (is_on); nil: this row has none
 --       progress(key): how far something has come with this item, from 0 to 1, shown on its row; seek(share, is_dragged): the person wants it elsewhere; nil: nothing goes on
+--       measured: what the things take up with all that they contain (everything.measuring), for a kind with parts that are `measured`. It's asked to measure once such a part is shown or sorted by; nil: nothing is
 --       stays_at_beginning: a view that shows the beginning of the list goes on showing it when rows come before the first, as in a list whose rows change places by themselves.
 --         Else what is seen stays where it is, and what comes before it is above
 --   Has: what the list has now. supply: as everything.arranging has it. thing(key): made when it's asked for, so ask again rather than keep many
@@ -35,6 +36,7 @@ local json = require("web.json")
 local keeping = require("ui.kept")
 local listed = require("everything.listed")
 local lists = require("ui.list")
+local measuring = require("everything.measuring")
 local looks = require("ui.looks")
 local paints = require("draw.paint")
 local percent = require("web.percent")
@@ -74,6 +76,7 @@ local M = {}
 --:   reload = Function({ Function({ Optional(String) }, {}) }, {}),
 --:   ask = Function({}, {}),
 --:   stays_at_beginning = Optional(Boolean),
+--:   measured = Optional(measuring.Measured),
 --:   control = Optional(Function({ String }, { Optional(RowControl) })),
 --:   progress = Optional(Function({ String }, { Optional(RowProgress) })),
 --: }
@@ -264,6 +267,22 @@ function M.new(o, around, feed)
 		wides = all
 	end
 	lay_out()
+	-- Measuring: of what takes up the space (feed.measured), which begins when something is shown or sorted by that needs it.
+	local measured, MEASURED = feed.measured, {} --: is(MEASURED, Set(String))
+	for _, one in ipairs(kind.parts) do if one.measured then MEASURED[one.id] = true end end
+	-- Whether something that is shown now needs it; by_sort: the order does.
+	local function needs_measured()
+		local by_sort, is_needed = MEASURED[said_now().sort.by or ""] == true, false
+		for _, one in ipairs(parts) do is_needed = is_needed or MEASURED[one.id] == true end
+		return is_needed or by_sort, by_sort
+	end
+	--: is_function(needs_measured, {}, { Boolean, Boolean })
+	-- is_asked: the person has just chosen what needs it.
+	local function measure_if_needed(is_asked)
+		--: is(is_asked, Boolean)
+		if measured and needs_measured() then measured.want(is_asked) end
+	end
+	--: is_function(measure_if_needed, { Boolean }, {})
 	local function sheet() return around.seen(kind.id, around.thing).folder(scale, wides) end
 	--: is_function(sheet, {}, { looks.Sheet })
 	local function rule(name)
@@ -609,6 +628,7 @@ function M.new(o, around, feed)
 		arrange_here({ sort = new, filter = nil, layout = nil })
 		arrange(true)
 		read_to_sort(false)
+		measure_if_needed(true)
 	end
 	--: is_function(sort_by, { Function({ Map(String, String) }, {}) }, {})
 	-- What it's sorted by already goes the other way.
@@ -636,6 +656,7 @@ function M.new(o, around, feed)
 		f(new)
 		arrange_here({ sort = nil, filter = nil, layout = new })
 		lay_out()
+		measure_if_needed(true)
 		noted:wrote("page")
 		noted:wrote("all")
 	end
@@ -659,8 +680,15 @@ function M.new(o, around, feed)
 	--: is_function(layout_do, { String }, {})
 	local laying = { id = "layout", label = around.label("layout"), says = function()
 		noted:read("page")
-		return wides and "List" or "Tiles"
-	end, is_kept = function() return false end, groups = function()
+		local how = wides and "List" or "Tiles"
+		local is_needed, by_sort = needs_measured()
+		local going = measured and is_needed and not by_sort and measured.says()
+		return going and how .. " · " .. going or how
+	end, is_kept = function()
+		noted:read("all")
+		local is_needed, by_sort = needs_measured()
+		return measured ~= nil and is_needed and not by_sort and measured.is_running()
+	end, clear = function() if measured then measured.stop() end end, groups = function()
 		noted:read("page")
 		local is_on, choices = {}, {} --: is(is_on, Set(String)); is(choices, List(choosers.Choice))
 		for _, one in ipairs(parts) do is_on[one.id] = true end
@@ -693,12 +721,17 @@ function M.new(o, around, feed)
 	local sorting = { id = "sort", label = around.label("sort"), says = function()
 		noted:read("all")
 		local how = around.label("sort_by_" .. said("by")) .. (said("direction") == "descending" and " ↓" or " ↑")
+		local going = measured and MEASURED[said("by")] and measured.says()
+		if going then return how .. " · " .. going end
 		if to_read == 0 then return how end
 		return how .. " · read " .. json.number(to_read - left_to_read) .. " of " .. json.number(to_read) .. " files"
 	end, is_kept = function()
 		noted:read("all")
-		return to_read > 0
-	end, clear = stop_reading, groups = function()
+		return to_read > 0 or measured ~= nil and MEASURED[said("by")] == true and measured.is_running()
+	end, clear = function()
+		if to_read > 0 then stop_reading() end
+		if measured then measured.stop() end
+	end, groups = function()
 		noted:read("all")
 		local by = {} --: is(by, List(choosers.Choice))
 		for i, id in ipairs(arranging.orders(kind, has.supply)) do by[i] = { id = "sort_by_" .. id, label = around.label("sort_by_" .. id), is_on = said("by") == id } end
@@ -785,6 +818,7 @@ function M.new(o, around, feed)
 			add("read_all", function() read_to_sort(true) end)
 			add("stop_reading", stop_reading)
 		end
+		if measured and measured.is_running() then add("stop_measuring", measured.stop) end
 		if arrange_here then
 			add("sort_by_name", function() order_by("name") end)
 			for _, one in ipairs(kind.parts) do local id = one.id; add("sort_by_" .. id, function() order_by(id) end) end
@@ -830,6 +864,7 @@ function M.new(o, around, feed)
 		if in_search then return in_search.page(around.seen(kind.id, around.thing).search(scale)) end
 		noted:read("all")
 		lay_out()
+		measure_if_needed(false)
 		-- The settings were changed elsewhere, such as for all lists of this kind.
 		if not is_first and not is_due and not is_same(sort, said_now().sort) then
 			is_due = true
@@ -856,8 +891,14 @@ function M.new(o, around, feed)
 		changed_still, all_changed_still, names_still = {}, false, {}
 		if is_closed then return end
 		if is_all then took(nil) elseif #keys > 0 then took(keys) end
+	end, notes = function()
+		noted:read("page")
+		noted:read("all")
+		if not measured or searching or not needs_measured() then return nil, false end
+		return measured.notes(), false
 	end, find_in_files = find_text, size = function() return WIDE, HIGH end, close = function(done)
 		is_closed = true
+		if measured then measured.stop() end
 		local now = searching
 		if now then now.close() end
 		done()
