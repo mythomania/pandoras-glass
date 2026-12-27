@@ -1,8 +1,10 @@
 -- Draws a board (boards.board) in a window. page/boards/drawn.js is the one for pages. What is drawn is up to boards.painting.
 --
---   drawn.new(font) -> Drawn. font(size) -> the letters of that size, as text.layout wants them
---     draw(list, board, x, y, scale, area, look): the part of the board in this area. x, y: the point of the board that lies at 0, 0. scale: logical pixels per unit. area: in units of the board
---       What an item looks like is kept as long as the item is, so moving the view or one item draws only what is new
+--   drawn.new(font, now_ms) -> Drawn. font(size) -> the letters of that size, as text.layout wants them
+--     draw(list, board, x, y, scale, area, look) -> whether all of it is there; false: it took longer than MOST_MS, and the rest is left out. The part of the board in this area. x, y: the point of the board that lies at 0, 0. scale: logical pixels per unit. area: in units of the board
+--       What an item looks like is kept as long as the item is, also if it's only moved or turned
+--     measure(text, size) -> the width and height of such a text on a board
+--     go_on() -> makes what was left out, for so long again; whether that is all. Then it can be drawn
 local boards = require("boards.board")
 local display = require("draw.list")
 local harfbuzz = require("text.harfbuzz")
@@ -11,15 +13,22 @@ local painting = require("boards.painting")
 local paints = require("draw.paint")
 local shapes = require("draw.shape")
 
+local abs = math.abs
+
 local M = {}
+
+-- For what is new in one drawing. 20,000 new items would take 120 ms.
+local MOST_MS = 6
 
 --: extends(layouts.Layout, display.Layout)
 --: local Item = boards.Item
 --: local Box = painting.Box
 -- halo: around letters, where what is behind them isn't known. sources, colors, halo: the same ones as long as nothing about them has changed.
---: Look = { colors = painting.Colors, halo = Optional(display.Halo), sources = painting.Sources }
---: Kept = { list = display.DisplayList, is_far = Boolean, colors = painting.Colors, halo = Optional(display.Halo), there = Optional(painting.There), image = Optional(paints.Image), why = String }
---: Drawn = { draw = Function({ display.DisplayList, boards.Board, Number, Number, Number, Box, Look }, {}) }
+-- back: 0xAARRGGBB of what lies behind the board.
+--: Look = { back = Optional(Number), colors = painting.Colors, halo = Optional(display.Halo), sources = painting.Sources }
+-- item: what it was made of.
+--: Kept = { item = Item, list = display.DisplayList, is_far = Boolean, colors = painting.Colors, halo = Optional(display.Halo), there = Optional(painting.There), image = Optional(paints.Image), why = String }
+--: Drawn = { draw = Function({ display.DisplayList, boards.Board, Number, Number, Number, Box, Look }, { Boolean }), measure = Function({ String, Number }, { Number, Number }), go_on = Function({}, { Boolean }) }
 
 local function shape_of(kind, box, round, border)
 	--: is(kind, String); is(box, Box); is(round, Number); is(border, Optional(Number))
@@ -28,9 +37,10 @@ local function shape_of(kind, box, round, border)
 end
 --: is_function(shape_of, { String, Box, Number, Optional(Number) }, { shapes.Shape })
 
-function M.new(font)
-	--: is(font, Function({ Number }, { layouts.Wanted }))
+function M.new(font, now_ms)
+	--: is(font, Function({ Number }, { layouts.Wanted })); is(now_ms, Function({}, { Number }))
 	local known = weak_map() --: is(known, Map(Item, Kept))
+	local by_what = weak_map() --: is(by_what, Map(boards.What, Kept))
 	local function laid(words, width)
 		--: is(words, painting.Words); is(width, Number)
 		local style = font(words.size)
@@ -73,25 +83,62 @@ function M.new(font)
 	end
 	--: is_function(pen_on, { display.DisplayList, Optional(display.Halo) }, { painting.Pen })
 
-	return { draw = function(list, board, x, y, scale, area, look)
-		local all = display.new()
-		for _, item in ipairs(painting.visible(board, area, scale)) do
-			local there, image, why = painting.needs(item, look.sources)
-			local is_far, before = painting.is_far(item, scale), known[item]
-			if not before or before.is_far ~= is_far or before.colors ~= look.colors or before.halo ~= look.halo or before.there ~= there or before.image ~= image or before.why ~= why then
-				before = { list = display.new(), is_far = is_far, colors = look.colors, halo = look.halo, there = there, image = image, why = why } --: is(before, Kept)
-				known[item] = before
-				painting.item(pen_on(before.list, look.halo), item, look.colors, look.sources, is_far)
+	-- What was left out: from `at` on it isn't made yet.
+	local left, at, how, how_scale = {}, 1, nil, 1 --: is(left, List(Item)); is(how, Optional(Look))
+	local function made(item, look, scale)
+		--: is(item, Item); is(look, Look); is(scale, Number)
+		local there, image, why = painting.needs(item, look.sources)
+		local is_far, before = painting.is_far(item, scale), known[item]
+		if not before then
+			-- The same one at another place.
+			local other = by_what[item.what]
+			if other and other.item.look == item.look and abs(other.item.place.width - item.place.width) < 0.001 and abs(other.item.place.height - item.place.height) < 0.001 then before, known[item] = other, other end
+		end
+		if before and before.is_far == is_far and before.colors == look.colors and before.halo == look.halo and before.there == there and before.image == image and before.why == why then return before, true end
+		return before, false, function()
+			local new = { item = item, list = display.new(), is_far = is_far, colors = look.colors, halo = look.halo, there = there, image = image, why = why } --: is(new, Kept)
+			known[item], by_what[item.what] = new, new
+			painting.item(pen_on(new.list, look.halo), item, look.colors, look.sources, is_far)
+			return new
+		end
+	end
+	--: is_function(made, { Item, Look, Number }, { Optional(Kept), Boolean, Optional(Function({}, { Kept })) })
+
+	return { measure = function(text, size)
+		local layout = laid({ text = text, size = size, align = "left", is_wrapped = false, is_middle = false, is_cut = false, is_bare = true }, 0)
+		return layout.width, layout.height
+	end, go_on = function()
+		local look, until_ms = how, now_ms() + MOST_MS
+		while look and at <= #left and now_ms() < until_ms do
+			local item = left[at]
+			if item then
+				local _, _, make = made(item, look, how_scale)
+				if make then make() end
 			end
+			at = at + 1
+		end
+		return at > #left
+	end, draw = function(list, board, x, y, scale, area, look)
+		local all, until_ms, is_whole = display.new(), now_ms() + MOST_MS, true
+		left, at, how, how_scale = {}, 1, look, scale
+		if look.back then all:shape({ x = area.x, y = area.y, w = area.w, h = area.h }, look.back) end
+		for _, item in ipairs(painting.visible(board, area, scale)) do
+			local before, _, make = made(item, look, scale)
+			if make and now_ms() > until_ms then left[#left + 1], is_whole = item, false elseif make then before = make() end
+			if not before then continue end
 			local place, opacity = item.place, item.look.opacity
 			-- Lines have their points where they are.
-			if place.turned_radians == 0 and not opacity then all:group(before.list, {}) else
-				all:group(before.list, { map = display.turned(place.x + place.width / 2, place.y + place.height / 2, place.turned_radians, 1, 1), solid = opacity })
+			local dx, dy = place.x - before.item.place.x, place.y - before.item.place.y
+			if place.turned_radians == 0 and not opacity and dx == 0 and dy == 0 then all:group(before.list, {}) else
+				local map = display.turned(place.x + place.width / 2, place.y + place.height / 2, place.turned_radians, 1, 1)
+				local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0
+				all:group(before.list, { map = { a, b, c, d, a * dx + c * dy + e, b * dx + d * dy + f }, solid = opacity })
 			end
 		end
 		list:group(all, { map = { scale, 0, 0, scale, -x * scale, -y * scale } })
+		return is_whole
 	end }
 end
---: is_function(M.new, { Function({ Number }, { layouts.Wanted }) }, { Drawn })
+--: is_function(M.new, { Function({ Number }, { layouts.Wanted }), Function({}, { Number }) }, { Drawn })
 
 return M

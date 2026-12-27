@@ -80,6 +80,7 @@ return function(o)
 	local opening_boards = require("everything.opening_boards")
 	table.insert(ways, 4, require("everything.ways.board").new({ text = text_way, view_of = view_of, above = o.above, opener = opening_boards.new({
 		tools = { now_ms = sys.now_ms, wake = sys.wake },
+		random = sys.random,
 		readers = opening_boards.readers({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, random = sys.random }),
 		font = letters,
 		read_picture = function(bytes, side, done) sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, done) end,

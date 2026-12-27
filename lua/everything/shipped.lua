@@ -125,6 +125,10 @@ M.people = {
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
+	select_all_items = { label = "Select all", words = "everything items", is_here = true },
+	duplicate_items = { label = "Duplicate", words = "copy clone items", is_here = true },
+	delete_items = { label = "Delete", words = "remove erase items", is_here = true },
+	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
 	as_board = { label = "Show as board", words = "canvas excalidraw drawing", is_here = true },
 	as_formatted = { label = "Show formatted", is_here = true },
 	web_ask_again = { label = "Stop loading pictures from the web", words = "permission forget block remote images", is_here = true },
@@ -407,6 +411,10 @@ M.bindings = {
 	{ id = "open_again", scope = "thing", keys = { "shift+enter" } },
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
+	-- On a board they never mean the file.
+	{ id = "delete_items", scope = "thing", keys = { "delete", "backspace" } },
+	{ id = "select_all_items", scope = "thing", keys = { "ctrl+a" } },
+	{ id = "duplicate_items", scope = "thing", keys = { "ctrl+d" } },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
 	{ id = "delete_copy", scope = "thing", keys = { "delete" } },
 	{ id = "remove_from_shelf", scope = "thing", keys = { "delete" } },
@@ -477,6 +485,8 @@ M.bindings = {
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
+	-- What a drag from empty space does on a board (boards.selecting). Dragging an item moves it.
+	{ id = "select area", scope = "thing", pointer = { "content:drag", "content:shift+drag" } },
 	-- With Ctrl the wheel zooms every thing ("larger", "smaller"), a model too.
 	{ id = "zoom view", scope = "thing", pointer = { "content:wheel" } },
 	{ id = "menu 1", scope = "menu", keys = { "up" } },
@@ -568,6 +578,10 @@ M.groups = {
 		stroke_color
 		fill_color
 		stroke_size
+		select_all_items
+		duplicate_items
+		delete_items
+		open_item_link
 		copy
 		take
 		put

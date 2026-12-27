@@ -1939,10 +1939,13 @@ function M.open(program, first, saved, told, as, spot)
 		by.open({ is_draft = program.is_draft(mine.at), follow_link = follow_link and function(address) follow_link(mine.at, address, say) end or nil, pick_color = program.pick_color, ask_text = function(label, text, at, got) ask_text_at(label, text, at and { x = at.x, y = at.y, w = at.w, h = at.h } or nil, got) end, begin_edit = function() if not editing then edit(true, nil) end end, timers = kept:timers(), click = click, refuse = function(why)
 			refused = why
 			noted:wrote("refused")
-		end, drag_of = function(input)
-			local bound = program.bindings.by_press["thing " .. input]
-			local first = bound and bound[1]
-			return first and first.id or nil
+		end, drag_of = function(input, among)
+			for _, one in ipairs(program.bindings.by_press["thing " .. input] or {}) do
+				local is_meant = among == nil
+				for _, id in ipairs(among or {}) do is_meant = is_meant or id == one.id end
+				if is_meant then return one.id end
+			end
+			return nil
 		end, files = program.files_at(mine.at, say), arrange = arrange, change_model = change_model, look_for_folders = function(what)
 			local step, why = program.look.changes.for_folders(look_key(mine.at), what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
