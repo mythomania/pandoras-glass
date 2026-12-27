@@ -41,7 +41,7 @@ Looked up in their documentation, forums and bug trackers. "Not found" means no 
 
 A thing in the app is already a value independent of its file: an opened picture is a `Picture`, a film a `Film` (making.md), whatever format it came from. A file format only appears where a value is read and where it's written. So converting isn't an operation of its own: it is **saving a copy in a format that is chosen**, and "Convert…" and "Convert to…" are the same action. It follows that
 
-- a copy in another format includes what is shown: an unsaved crop or drawing is in it, as it is in "Save a copy" today;
+- a copy in another format includes what is shown: an unsaved crop or drawing is in it, as it is in "Save as…";
 - resizing, trimming, turning, and choosing tracks are edits of the value, not options of converting. They are done before, with the tools that exist for them, and the dialog of converting doesn't repeat them. (For many files at once that needs composing, which is automation; see section 6. Section 8 asks about one exception, a size limit.)
 - the action isn't specific to pictures. The same holds for sounds, films, tables (CSV, SQLite), data (JSON, YAML, TOML), texts (encodings: "Save as UTF-8" exists) and later documents and archives: each kind of value has formats it can be written in.
 
@@ -66,7 +66,7 @@ No "converter" type, no registry of pairs of formats: n readers and m writers gi
 
 ## 4. How it behaves
 
-**Starting it.** From a thing or a selection of things: the menu, a visible button where "Save a copy" is, and the search (Ctrl+K: "convert", "save as", "export", or a format's name: "jpeg"). One door, not Save As beside Export.
+**Starting it.** From a thing or a selection of things: the menu, a visible button where "Save as…" is, and the search (Ctrl+K: "convert", "save as", "export", or a format's name: "jpeg"). One door, not Save As beside Export.
 
 **The choice.** The action needs a format and nothing else. Formats are those the savers can write for this kind of value, those used most recently first. Each format has a default quality, so choosing "JPEG" and pressing Enter is the whole interaction, as in the file managers' menus. One more step, only for who wants it: the quality, as "smaller ↔ closer to the original", or a size it must not exceed ("at most 25 MB"); never an encoder's number. `exact` is offered where the format can be.
 

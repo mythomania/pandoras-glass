@@ -105,7 +105,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 |---|---|---|
 | Search files and actions… | Ctrl+K, Ctrl+Space | searches all folders that were opened by name, and indexed folders also by content. For the others, "Search file contents for …" at the end of the list reads all files |
 | Edit, Done editing | Ctrl+E; Escape ends it | a double click in a text begins it there |
-| Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
+| Save, Save as… | Ctrl+S, Ctrl+Shift+S | After "Save as…", the window shows the new file |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
 | Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
 | Show as text, tree, table, graph, board or image, Show formatted | Ctrl+T | for data files, CSV, boards, SVG and documents; the graph for ComfyUI workflows |

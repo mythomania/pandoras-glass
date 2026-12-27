@@ -32,7 +32,7 @@ local way = require("everything.way")
 local M = {}
 
 --: Options = { around = way.Around, language = Optional(String), saved = Map(String, json.Json) }
---: Encoded = { use = Function({ way.Around }, {}), earlier = Function({ String }, { Optional(String) }), read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.Pieces, text_files.Form, Function({ results.Result(Boolean), Boolean }, {}) }, {}), add = Function({ String, String }, {}), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.Own, String }), ended = Function({ Optional(encodings.Own) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.Thing) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
+--: Encoded = { use = Function({ way.Around }, {}), earlier = Function({ String }, { Optional(String) }), read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.Pieces, text_files.Form, Function({ results.Result(Boolean), Boolean }, {}) }, {}), bytes = Function({ String }, { String }), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.Own, String }), ended = Function({ Optional(encodings.Own) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.Thing) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
 
 local EXCERPT = 40
 
@@ -204,10 +204,10 @@ function M.new(o)
 			local now, is_only_guess = text_files.recognized(bytes, o.language, way.BEGINS)
 			return now ~= nil, now == "utf-8" and not is_only_guess
 		end, read_in = read_in, packed = packed, ended = ended, is_plain = function() return id == "utf-8" and written.broken == 0 and not next_written end, reads_otherwise = function() if changed then changed() end end,
-		add = function(name, content)
+		bytes = function(content)
 			local bytes = packed(content)
-			if not bytes then around.say("Copied as UTF-8: " .. text_files.label(written.id) .. " can't encode all of its characters.") end
-			around.add(name, bytes or content)
+			if not bytes then around.say("Saved as UTF-8: " .. text_files.label(written.id) .. " can't encode all of its characters.") end
+			return bytes or content
 		end, on = function(changed_, is_unsaved_) changed, is_unsaved = changed_, is_unsaved_ end, top = function(rule)
 			noted:read("encoding")
 			local out = {} --: is(out, List(things.Thing))

@@ -219,7 +219,7 @@ return function(browser, parts)
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
 	local without = { quit = true, edit_look = true, behind_picture = true, click_through = true, not_click_through = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
-	for _, id in ipairs(first.can_arrange and {} or { "take", "put", "upload", "save_copy", "save_without_metadata" }) do without[id] = true end
+	for _, id in ipairs(first.can_arrange and {} or { "take", "put", "upload", "save_as", "save_without_metadata" }) do without[id] = true end
 	local people = {} --: is(people, Map(String, shipped.Person))
 	for id, one in pairs(shipped.people) do
 		if (first.can_change or not one.of_interface) and not without[id] then people[id] = one end
@@ -269,8 +269,8 @@ return function(browser, parts)
 	local function unix_time() return browser.Date.new().getTime() / 1000 end
 	--: is_function(unix_time, {}, { Number })
 	-- Of each it has only the address: what the window was like is in `kept`.
-	-- is_passing: those that close to save memory, without the person.
-	local closed = { list = recently_closed.new({ saved = field_of(before, "closed"), unix_time = unix_time }), is_passing = {}, last = function() return nil end } --: is(closed, { list = recently_closed.Closed, is_passing = Set(Own), last = Function({}, { Optional(recently_closed.Last) }) })
+	-- is_passing: those that close to save memory, without the person. is_replaced: those whose changes are in the file that is shown instead now (save_as).
+	local closed = { list = recently_closed.new({ saved = field_of(before, "closed"), unix_time = unix_time }), is_passing = {}, last = function() return nil end, is_replaced = {} } --: is(closed, { is_replaced = Set(Own), list = recently_closed.Closed, is_passing = Set(Own), last = Function({}, { Optional(recently_closed.Last) }) })
 	local not_saved = unsaved_texts.new({ storage = browser.localStorage, share = first.name, log = log })
 	-- The fields that somebody has typed in, by their names.
 	local typed_in = {} --: is(typed_in, Map(Own, Map(String, fields.Field)))
@@ -314,7 +314,8 @@ return function(browser, parts)
 	-- A window has closed. -> whether what it showed is let go
 	local function ended(own)
 		--: is(own, Own)
-		keep(own)
+		if not closed.is_replaced[own] then keep(own) end
+		closed.is_replaced[own] = nil
 		if not closed.is_passing[own] then closed.list.add({ at = own.thing.at, name = own.thing.name, as = own.as, state = { is = "object", fields = {} } }) end
 		closed.is_passing[own] = nil
 		typed_in[own], had_unsaved[own] = nil, nil
@@ -493,6 +494,37 @@ return function(browser, parts)
 		if open_at then open_at(entry.at, entry.as, nil, 0) end
 	end
 	--: is_function(reopen, { recently_closed.Entry }, {})
+	-- As everything.program has it.
+	local function save_as(own, name, content, folder_at, taken, finished)
+		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
+		local function failed(why)
+			--: is(why, String)
+			taken(false)
+			own.say("Not saved: " .. why)
+			finished()
+		end
+		--: is_function(failed, { String }, {})
+		work.add(name, content, folder_at, function(change, why, at)
+			local go_on = open_at
+			if not change or not go_on then return failed(why) end
+			local from, to = own.thing.at, thing.place(at)
+			taken(true)
+			kept[to] = own.out()
+			order[#order + 1] = to
+			go_on(to, nil, function(new, trouble)
+				if not new then return failed(trouble) end
+				closed.is_passing[own], closed.is_replaced[own] = true, true
+				own.close()
+				kept[from] = nil
+				not_saved.drop(from)
+				history.replaceState(nil, "", link_to(to))
+				save()
+				new.say("Saved as “" .. new.thing.name .. "”")
+				finished()
+			end, 0)
+		end)
+	end
+	--: is_function(save_as, { Own, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})
 	closed.last = function()
 		local last = closed.list.all()[1]
 		if not last then return nil end
@@ -519,7 +551,7 @@ return function(browser, parts)
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
 	local program = { change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
-		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, open_with = nil, share = nil, held = nil, file_with = nil,
+		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, save_as = save_as, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).
 		asking = nil, closing = nil,
 		-- The things of a folder are all there anyway (everything.many).

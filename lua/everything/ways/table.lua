@@ -21,6 +21,7 @@ local grid_choosers = require("everything.grid_choosers")
 local grid_shown = require("ui.grid_shown")
 local grids = require("ui.grid")
 local invoking = require("actions.invoking")
+local places = require("actions.places")
 local json = require("web.json")
 local listed = require("tables.listed")
 local open_text = require("everything.open_text")
@@ -636,12 +637,20 @@ return function(o)
 				end)
 			end
 			--: is_function(content, { results.Told(String) }, {})
-			local function save_copy()
+			-- The window goes on with another file, which has all changes.
+			local is_taken = false
+			local function save_as(given, context)
+				--: is(given, invoking.Args); is(context, invoking.Context)
+				local folder, name = places.read(given.to)
+				local go_on = around.save_as
+				if not folder or not name or not go_on then return context.finish() end
 				content(function(made)
-					if made.is == "done" then encoding.add(around.thing.name, made.value) else wrong("Can't save a copy: " .. results.why(made)) end
+					if made.is == "done" then return go_on(name, encoding.bytes(made.value), folder, function(now) is_taken = now end, context.finish) end
+					wrong("Not saved: " .. results.why(made))
+					context.finish()
 				end)
 			end
-			--: is_function(save_copy, {}, {})
+			--: is_function(save_as, { invoking.Args, invoking.Context }, {})
 			-- Discards all changes.
 			local function drop()
 				local one = current
@@ -887,6 +896,9 @@ return function(o)
 					add("keep_mine", function() settle(true) end)
 					add("take_theirs", function() settle(false) end)
 				elseif unsaved > 0 and not is_saving then add("save", function() save() end) end
+				if kind ~= "sqlite" and around.save_as and not is_saving then
+					out[#out + 1] = { id = "save_as", needs = { places.param(function() return around.thing.name end) }, run = save_as }
+				end
 				if kind == "csv" then
 					encoding.actions(add)
 					if can_write and encoding.is_other() and not is_saving and others == 0 and not is_behind then add("save_as_utf8", function()
@@ -900,7 +912,6 @@ return function(o)
 						each(function(each_) if each_.changed:count() > 0 then each_.changed:discard("discarding the changes") end end)
 						wrong(nil)
 					end) end
-					if kind ~= "sqlite" then add("save_copy", save_copy) end
 				end
 				local names, at = names_now()
 				if one and #names > 1 then
@@ -965,7 +976,7 @@ return function(o)
 				each(function(one)
 					local changed = one.changed:out()
 					-- The text already includes the changes.
-					tables_out[one.name] = { is = "object", fields = { grid = one.grid:out(), changes = not is_text and changed or NOTHING } }
+					tables_out[one.name] = { is = "object", fields = { grid = one.grid:out(), changes = not is_text and not is_taken and changed or NOTHING } }
 				end)
 				fields.tables, fields.current = { is = "object", fields = tables_out }, now and now.name or false
 				local own_text = text
@@ -975,7 +986,7 @@ return function(o)
 					return own_text.out(fields)
 				end
 				local draft = drafts.out()
-				if draft then fields.draft = draft end
+				if draft and not is_taken then fields.draft = draft end
 				fields.as = chosen
 				encoding.out(fields)
 				return { is = "object", fields = fields }
