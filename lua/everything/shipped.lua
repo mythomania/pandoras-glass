@@ -175,8 +175,8 @@ M.people = {
 	run_script = { label = "Run…", words = "execute start script program shebang" },
 	run_again = { label = "Run again", is_here = true },
 	stop_program = { label = "Stop", is_here = true },
-	as_card = { label = "Show as card", is_here = true },
-	as_chat = { label = "Show as chat", is_here = true },
+	as_card = { label = "Show as card", slot_group = "view", is_here = true },
+	as_chat = { label = "Show as chat", slot_group = "view", is_here = true },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -611,7 +611,7 @@ M.changes = { "save", "save_copy", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
 -- so what goes back is where the one was that led there.
-M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_text", "as_graph" }
+M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_text", "as_graph", "as_card", "as_chat" }
 --: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
