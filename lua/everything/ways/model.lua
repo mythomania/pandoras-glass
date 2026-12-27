@@ -180,10 +180,17 @@ function M.new(o)
 			-- held: what the drag that is going on does, and where the pointer was last.
 			local held, held_x, held_y, asks = nil, 0, 0, true
 			--: is(held, Optional(String))
+			local wheel = function(_, _, _) end
+			--: is(wheel, Function({ Number, Number, Number }, {}))
 			local function point(p)
 				--: is(p, controls.Pointing)
 				local seen = view
-				if p.is == "press" and seen then
+				if p.is == "wheel" and seen then
+					-- With Ctrl it never comes here: the control's zoom has it (ui.input).
+					if p.dy == 0 or around.drag_of("content:" .. (p.shift and "shift+" or "") .. "wheel") ~= "zoom view" then return false end
+					wheel(p.dy, p.x, p.y)
+					return true
+				elseif p.is == "press" and seen then
 					if p.button == "right" then return false end
 					local does = around.drag_of("content:" .. (p.button == "middle" and "middle+" or p.shift and "shift+" or p.ctrl and "ctrl+" or "") .. "drag")
 					if does ~= "turn view" and does ~= "pan view" then return false end
@@ -221,10 +228,11 @@ function M.new(o)
 				look(new)
 			end
 			--: is_function(zoom_at, { Number, Number, Number }, {})
+			wheel = function(dy, x, y) zoom_at(1.01 ^ -max(-20, min(20, dy)), x, y) end
 			local is = { role = "img", name = around.thing.name, focusable = true, asks = true, point = function(p)
 				size_w, size_h = p.w, p.h
 				return point(p)
-			end, zoom = function(dy, x, y) zoom_at(1.01 ^ -max(-20, min(20, dy)), x, y) end, focused = function() asks = false end }
+			end, zoom = function(dy, x, y) wheel(dy, x, y) end, focused = function() asks = false end }
 			--: is(is, controls.Is)
 			local document = opened.surface(function()
 				is.asks = asks

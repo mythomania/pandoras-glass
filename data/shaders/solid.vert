@@ -34,8 +34,8 @@ vec4 element(uint view, uint index, vec4 rest) {
 void main() {
 	draw = uint(at);
 	if (clears != 0) {
-		// One triangle over everything, as far away as can be.
-		gl_Position = vec4(float((gl_VertexIndex << 1) & 2) * 2.0 - 1.0, float(gl_VertexIndex & 2) * 2.0 - 1.0, 1.0, 1.0);
+		// One triangle over everything, as far away as can be, which is 0.
+		gl_Position = vec4(float((gl_VertexIndex << 1) & 2) * 2.0 - 1.0, float(gl_VertexIndex & 2) * 2.0 - 1.0, 0.0, 1.0);
 		place = vec3(0.0);
 		normal = vec3(0.0);
 		uv = vec2(0.0);

@@ -419,6 +419,8 @@ M.bindings = {
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
+	-- With Ctrl the wheel zooms every thing ("larger", "smaller"), a model too.
+	{ id = "zoom view", scope = "thing", pointer = { "content:wheel" } },
 	{ id = "menu 1", scope = "menu", keys = { "up" } },
 	{ id = "menu 3", scope = "menu", keys = { "right" } },
 	{ id = "menu 5", scope = "menu", keys = { "down" } },
