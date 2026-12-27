@@ -3,6 +3,8 @@
 --   planes.new(saved) -> plane; saved: a previous out(), or nil
 --   plane:shows() -> the scale: logical pixels per unit of the plane
 --   plane:fit("whole"): shows all of it, but not enlarged. plane:fit("all"): as large as possible with all of it visible. plane:fit("wide"): fills the width
+--     plane:fit("cover"): as small as possible without empty space. plane:fit("original"): at its original size. In both, its middle is seen until somebody scrolls
+--   plane:rests(how): what be_original() goes back to if the window isn't resized, "whole" to begin with. With another one, its scroll bars lie over it, as they do if the window is resized
 --   plane:by(factor, x, y): multiplies the scale. The point x, y of the view stays in place, by default the center
 --   plane:move(x, y): scrolls to the right and down by this many logical pixels
 --   plane:bring(area): scrolls it into view. area: in units of the plane
@@ -101,7 +103,7 @@ function M.new(saved)
 	--: is(saved, Optional(Saved))
 	local plane = setmetatable({ fits = saved and saved.fits, scale = saved and saved.scale or 1, shown = nil, at = nil, moved = nil, held = nil, left = 0, top = 0, sight = nil, choice = nil, followed = 0, pressed = nil, asks = false,
 		giving = nil, hand = nil, is_held = false, pointer = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false,
-		changes = changes.new() }, Plane)
+		rest = "whole", centers = false, put_at = nil, changes = changes.new() }, Plane)
 	--: is(plane.shown, Optional(Number))
 	--: is(plane.at, Optional(Point))
 	--: is(plane.moved, Optional(Point))
@@ -130,7 +132,13 @@ end
 function Plane:fit(how)
 	--: is(how, String)
 	self.fits, self.at = how, nil
+	self.centers, self.put_at = how == "cover" or how == "original", nil
 	self.changes:wrote("wanted")
+end
+
+function Plane:rests(how)
+	--: is(how, String)
+	self.rest = how
 end
 
 function Plane:grows_with(frame)
@@ -228,7 +236,7 @@ end
 
 -- At its original size, or if there isn't enough space, as large as possible with all of it visible.
 function Plane:be_original()
-	if not self.frame or self.giving or not self.shown then return self:fit("whole") end
+	if not self.frame or self.giving or not self.shown then return self:fit(self.rest) end
 	local new = { factor = 1, x = nil, y = nil, fits = true } --: is(new, Zooming)
 	self:zoom(new)
 end
@@ -592,6 +600,8 @@ local function scale_in(self, w, h, room)
 	--: is(room, Room)
 	if self.fits == "whole" then return min(1, room.w / w, room.h / h) end
 	if self.fits == "all" then return min(room.w / w, room.h / h) end
+	if self.fits == "cover" then return max(room.w / w, room.h / h) end
+	if self.fits == "original" then return 1 end
 	return self.fits == "wide" and room.w / w or self.scale
 end
 --: is_function(scale_in, { Plane, Number, Number, Room }, { Number })
@@ -656,6 +666,9 @@ function Plane:put(w, h, room, rtl, x, y)
 		self.next, self.fits, self.scale, self.at = nil, wanted.is_whole and "all" or nil, wanted.scale, nil
 		x, y = rtl and room.w - wanted.left - w * wanted.scale or wanted.left, wanted.top
 	end
+	local put_at = self.put_at
+	-- Scrolling by a browser is in whole pixels.
+	if self.moved or self.sight or not self.fits or put_at and abs(x - put_at.x) + abs(y - put_at.y) > 3 then self.centers = false end
 	local scale, was, at, moved = scale_in(self, w, h, room), self.shown, self.at, self.moved
 	local wide, high = w * scale, h * scale
 	if was and was ~= scale and not has_come then
@@ -675,7 +688,10 @@ function Plane:put(w, h, room, rtl, x, y)
 		self.shown = scale
 		self.changes:wrote("")
 	end
+	if self.centers then x, y = (room.w - wide) / 2, (room.h - high) / 2 end
 	x, y = within(x, wide, room.w), within(y, high, room.h)
+	local now_at = { x = x, y = y } --: is(now_at, Point)
+	self.put_at = now_at
 	self.left, self.top = rtl and room.w - x - wide or x, y
 	local pans = wide > room.w + 0.5 or high > room.h + 0.5
 	if pans ~= self.pans then

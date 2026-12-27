@@ -37,7 +37,8 @@ M.LIMITS_BEFORE = LIMITS_BEFORE
 --: local Json = json.Json
 -- model: open_at_first_file_camera is 1 or 0 here.
 -- backdrop: by surface
---: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number), model = Map(String, Number) }
+-- edges: of a nine-patch, "picture" and "background"
+--: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), picture = Map(String, String), background = Map(String, String), edges = Map(String, List(Number)), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number), model = Map(String, Number) }
 --: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), color_notation = Optional(String), preview_drops_mb = Optional(Number), jpeg_quality = Optional(Number), model_limits = Optional(Map(String, Number)), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), can_blur = Function({}, { Boolean }), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
@@ -45,7 +46,7 @@ M.LIMITS_BEFORE = LIMITS_BEFORE
 local TOGETHER = { "window", "finder", "menu" } --: is(TOGETHER, List(String))
 M.TOGETHER = TOGETHER
 
-local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, backdrop = {}, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil, editor = {}, controls = {}, crop = {}, model = {} } end
+local function none() return { colors = {}, opacity = {}, contrast = {}, sizes = {}, behind = nil, backdrop = {}, blur = nil, through = nil, sort = nil, filter = nil, layout = nil, help = {}, font = nil, code_font = nil, editor = {}, controls = {}, crop = {}, picture = {}, background = {}, edges = {}, model = {} } end
 --: is_function(none, {}, { Partial })
 M.none = none
 
@@ -70,7 +71,7 @@ end
 --: is_function(switches_in, { Partial, String }, { Optional(Map(String, Boolean)) })
 local function texts_in(one, into)
 	--: is(one, Partial); is(into, String)
-	if into == "sort" then return one.sort elseif into == "filter" then return one.filter elseif into == "layout" then return one.layout end
+	if into == "sort" then return one.sort elseif into == "filter" then return one.filter elseif into == "layout" then return one.layout elseif into == "picture" then return one.picture elseif into == "background" then return one.background end
 	return nil
 end
 --: is_function(texts_in, { Partial, String }, { Optional(Map(String, String)) })
@@ -79,6 +80,11 @@ local function value_of(one, setting)
 	--: is(one, Partial); is(setting, Setting)
 	local into, key, kind = setting.into, setting.key, setting.kind
 	if into == "behind" then return one.behind elseif into == "blur" then return one.blur elseif into == "through" then return one.through end
+	if kind == "edges" then
+		local edges, items = one.edges[key], {} --: is(items, List(Json))
+		for i, edge in ipairs(edges or {}) do items[i] = edge end
+		return edges and { is = "list", items = items } or nil
+	end
 	local switches = switches_in(one, into)
 	if switches then return switches[key] end
 	local numbers = numbers_in(one, into)
@@ -117,6 +123,14 @@ local function set(one, setting, value)
 	elseif numbers then
 		if type(value) ~= "number" or value < setting.least or value > setting.most or kind == "whole" and value % 1 ~= 0 then return ("a %snumber from %s to %s"):format(kind == "whole" and "whole " or "", setting.least, setting.most) end
 		numbers[key] = value
+		return nil
+	end
+	if kind == "edges" then
+		local edges = {} --: is(edges, List(Number))
+		local items = type(value) == "table" and value.is == "list" and value.items or nil
+		for _, edge in ipairs(items or {}) do if type(edge) == "number" and edge >= 0 and edge <= look_settings.MOST_EDGE and edge % 1 == 0 then edges[#edges + 1] = edge end end
+		if #edges ~= 4 or not items or #items ~= 4 then return "four whole numbers: top, right, bottom, left" end
+		one.edges[key] = edges
 		return nil
 	end
 	local text = "" --: is(text, String)
@@ -412,6 +426,9 @@ local function lay(under, over)
 	for name, one in pairs(over.controls) do under.controls[name] = one end
 	for name, one in pairs(over.crop) do under.crop[name] = one end
 	for name, one in pairs(over.model) do under.model[name] = one end
+	for name, one in pairs(over.picture) do under.picture[name] = one end
+	for name, one in pairs(over.background) do under.background[name] = one end
+	for name, one in pairs(over.edges) do under.edges[name] = one end
 	under.behind = over.behind or under.behind
 	-- Afterwards `backdrop` has what `blur` says as well.
 	if over.blur ~= nil then
@@ -461,7 +478,9 @@ function M.new(first)
 			lay(all, layers.things[key or ""])
 		end
 		if least and (all.opacity.window or 1) < least then all.opacity.window = least end
-		local new = seens.new({ colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font, editor = all.editor, controls = all.controls, crop = all.crop, model = all.model }, is_blurred)
+		local path = all.background.path
+		local background = path and path ~= "" and { file = path, mode = all.background.mode or "cover", scale = all.sizes.background_picture or 1, insets = all.edges.background } or nil --: is(background, Optional(seens.Background))
+		local new = seens.new({ background = background, picture_mode = all.picture.mode or "fit", insets = all.edges.picture, colors = all.colors, opacity = all.opacity, contrast = all.contrast, sizes = all.sizes, behind = all.behind or "color", backdrop = all.backdrop, through = all.through == true, sort = all.sort or {}, filter = all.filter or {}, layout = all.layout or {}, help = all.help, font = all.font, code_font = all.code_font, editor = all.editor, controls = all.controls, crop = all.crop, model = all.model }, is_blurred)
 		known[at] = new
 		return new
 	end
