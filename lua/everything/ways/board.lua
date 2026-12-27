@@ -569,7 +569,10 @@ function M.new(o)
 				changing("paste_items", clipboard.paste)
 				local now, id = board, only[1]
 				local item = now and id and not only[2] and now.items[boards.numbers(now)[id] or 0] or nil
-				if item and item.belongs.link then out[#out + 1] = action("open_item_link", function() open_address(item) end) end
+				-- Whatever a double click on it opens (painting.address): a link that the item has, or the address that the item is.
+				local address, is_path = nil, false --: is(address, Optional(String)); is(is_path, Boolean)
+				if item then address, is_path = painting.address(item) end
+				if item and address and not is_path then out[#out + 1] = action("open_item_link", function() open_address(item) end) end
 				local path = item and item.what.is == "file" and item.what.address or nil
 				if path then out[#out + 1] = action("open_item_file", function() there.open(path) end) end
 				return out
