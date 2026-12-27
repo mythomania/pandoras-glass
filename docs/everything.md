@@ -439,6 +439,11 @@ The user went through docs/questions.md. Their words, by entry:
   triggers, handed abilities and history as values happening to fit all this: "may or may not have been extremely intentional".
   On key and pointer bindings being the one composition a person can change: "1 > 0"
 
+- On bindings being "the first" composition a person can change: "well not 'first', ideally it's homogeneous. but it's a step in
+  the right direction". On functionality having to exist before there is anything worth changing by hand: "it's not necessarily
+  more or less important than each other. but like... yeah without being able to do the things then... there's nothing to
+  do...". On usefulness and exercising the interfaces as the measures for picking work: "not sure :) up to u tbh"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
