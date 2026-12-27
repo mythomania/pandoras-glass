@@ -381,7 +381,11 @@ function Viewing:show(source, is_newer)
 		self.sheet = from_document.sheet(self.options.look())
 	end
 	self.sources, self.tints = sources, {}
-	for i, one in ipairs(unfolding(self)) do self.opened[one] = opened[i] end
+	for i, one in ipairs(unfolding(self)) do
+		local is_open = opened[i]
+		self.opened[one] = is_open
+		if is_open ~= nil then one.attributes.open = is_open and "" or nil end
+	end
 	reopen(self)
 	for _, address in ipairs(self.sheets.missing) do
 		ask(self, address, "style", function(bytes)
@@ -510,7 +514,10 @@ local function readable(self, number, from, to, has_pictures)
 		for _, piece in ipairs(own.lines.pieces) do
 			if piece.is == "atom" then
 				local what, label = piece.box.what, ""
-				if what.is == "replaced" then if what.kind == "formula" or has_pictures and what.kind == "picture" then label = what.label end else end
+				local element = piece.element
+				local written = element and element.attributes["data-written"]
+				-- A placeholder is copied as it is written.
+				if written then label = written elseif what.is == "replaced" then if what.kind == "formula" or has_pictures and what.kind == "picture" then label = what.label end else end
 				labels[#labels + 1] = label
 			else end
 		end
@@ -1050,6 +1057,8 @@ function Viewing:press(lead)
 		local details = lead.element.parent
 		if details then
 			self.opened[details] = not lead.is_open
+			-- So that its style follows, such as the sign before the summary.
+			details.attributes.open = not lead.is_open and "" or nil
 			self.old, self.laid, self.pieces = lay(self).keys, nil, {}
 			-- There are other texts now.
 			self:find(self.wanted, self.ignores_case)

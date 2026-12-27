@@ -1,19 +1,19 @@
 -- Sharing with other devices, off until the person turns it on: the web page, and what each device sees of what is shared.
 --
---   sharing({ sys, log, state, source, home, saving, settings, look, reach, types, disk, trash, models, ways, coloring, schemas, sources, notebook_folders, index_of }) -> sharing: everything.sharing. prepare(told): builds the page, told(why): why it can't be built, or nil.
+--   sharing({ sys, character_names, log, state, source, home, saving, settings, look, reach, types, disk, trash, models, ways, coloring, schemas, sources, notebook_folders, index_of }) -> sharing: everything.sharing. prepare(told): builds the page, told(why): why it can't be built, or nil.
 --     serve(now, bases, devices, keep) -> everything.web_page's Page, or nil and why
 --     models, ways, schemas, sources: of the modules here with these names. source: the folder of the program. disk: linux.system's disk_folders(). index_of(path): its index, or nil
 return function(o)
 	local sys, log, state, source, home, saving, settings, look = o.sys, o.log, o.state, o.source, o.home, o.saving, o.settings, o.look
 	local reach, types, disk, trash, coloring, notebook_folders = o.reach, o.types, o.disk, o.trash, o.coloring, o.notebook_folders
-	local model_opening, model_limits, loading = o.models.opening, o.models.limits, o.schemas.loading
+	local model_opening, model_files, model_limits, loading = o.models.opening, o.models.files, o.models.limits, o.schemas.loading
 	local metadata, cropping, pixels_of = o.ways.metadata, o.ways.cropping, o.ways.pixels_of
 	local listed_schemas, read_kept_schema, reading_sources, note_sources = o.schemas.list, o.schemas.kept, o.sources.readings, o.sources.notes
 	local sharings, looking, hash = require("everything.sharing"), require("everything.looking"), require("web.hash")
 	local tiles
 	-- What each device has done, for as long as the program runs.
 	local histories, made_pictures, open_models = {}, {}, {}
-	local model_writer = nil
+	local model_writer, font_line = nil, nil
 	local function begin_shared(now, gives, device, is_private)
 		local shared_folder = require("everything.shared_folder")
 		histories[device] = histories[device] or shared_folder.history()
@@ -34,13 +34,18 @@ return function(o)
 				without = require("picture.metadata.removing")({ reading = metadata, open = sys.open_picture, png = require("draw.png_file")(sys.memory), cropping = cropping }) })
 		end
 		local function models_of(shared, is_alone)
-			if not model_opening then return nil end
+			if not model_opening or not model_files then return nil end
 			local drawing_models, tools = require("everything.drawing_models"), { now_ms = sys.now_ms, wake = sys.wake }
 			open_models[device] = open_models[device] or drawing_models.kept()
 			model_writer = model_writer or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
-			return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device], most_bytes = function() return model_limits().max_geometry_mebibytes.value * 2 ^ 20 end,
+			return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, on_disk = model_files.on_disk, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device], most_bytes = function() return model_limits().max_geometry_mebibytes.value * 2 ^ 20 end,
 				page_limits = function() return { geometry_bytes = model_limits().max_web_page_geometry_mebibytes.value * 2 ^ 20, texture_bytes = model_limits().max_web_page_texture_memory_mebibytes.value * 2 ^ 20 } end,
 				set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
+		end
+		local function fonts_of(shared)
+			local serving_fonts = require("everything.serving_fonts")
+			font_line = font_line or serving_fonts.line()
+			return serving_fonts.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reader = sys.read_fonts, path_of = shared.path_of, names = o.character_names, line = font_line })
 		end
 		local function documents_of(shared)
 			return require("everything.rendering_texts")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, path_of = shared.path_of, can_change = change ~= nil,
@@ -55,12 +60,12 @@ return function(o)
 		local place, name = (path or ""):match("^(.*)/([^/]+)$")
 		if kind == "dir" then
 			local own = limited(disk.at(path), path, false)
-			return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), documents = documents_of(own) }
+			return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), fonts = fonts_of(own), documents = documents_of(own) }
 		end
 		if kind == "file" and name then
 			place = place == "" and "/" or place
 			local own = limited(require("folders.single")(disk.at(place), name), place, true)
-			return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
+			return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), fonts = fonts_of(own), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = require("everything.thing").in_folder(reach, "", name) }
 		end
 		return nil, (name or "The shared item") .. " no longer exists."
 	end

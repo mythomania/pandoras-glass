@@ -86,7 +86,7 @@ function BackdropEffects.read(at)
 end
 
 local orders, parts = {}, {} --: is(orders, List(String)); is(parts, List(String))
-for i, id in ipairs(arranging.orders(arranging.FOLDER)) do orders[i] = id end
+for i, id in ipairs(arranging.orders(arranging.FOLDER, nil)) do orders[i] = id end
 for i, one in ipairs(arranging.parts) do parts[i] = one.id end
 local ORDERS, PARTS = choice(orders), list(choice(parts)) --: is(PARTS, declared.Kind(List(String)))
 
@@ -374,6 +374,7 @@ local function read_views(at)
 		out[one.id] = optional(at, one.id, choice({ "formatted", "text" }), one.label .. " files. Default: formatted, or text for very large files.", { unset = "by size" })
 	end
 	out.board = optional(at, "board", choice({ "board", "text" }), "Excalidraw and JSON Canvas files. Default: board.", { unset = "board" })
+	out.character_card = optional(at, "character_card", choice({ "card", "file" }), "Character cards, in a PNG or as JSON. card: formatted. Default: as the picture or the JSON.", { unset = "file" })
 	for _, one in ipairs({ { id = "csv", label = "CSV" }, { id = "tsv", label = "TSV" } }) do out[one.id] = optional(at, one.id, choice({ "table", "text" }), one.label .. " files. Default: table.", { unset = "table" }) end
 	return out
 end
@@ -514,6 +515,7 @@ function Settings.read(at)
 		color_notation = setting(at, "color_notation", choice(NOTATIONS), notations.by_id(nil).id, "Notation of picked colors: " .. table.concat(SHOWN, ", ") .. "."),
 		model_limits = ModelLimits.read(section(at, "model_limits", "Limits for 3D models.")),
 		live_list_interval_seconds = setting(at, "live_list_interval_seconds", number(0.5, 60), 2, "How often a list that measures, such as the running programs, looks again while it's open, in seconds."),
+		most_files_read_to_sort = setting(at, "most_files_read_to_sort", whole(0, 10000000), 5000, "Sorting a folder by something that is inside its files, such as length, reads them. More files than this are only read when asked: “Read all”."),
 		max_drag_preview_megabytes = setting(at, "max_drag_preview_megabytes", number(0, 512), 16, "Largest image that is previewed in a folder while it's dragged from another app. 0: never."),
 		edited_jpeg_quality = optional(at, "edited_jpeg_quality", whole(1, 100), "Quality of an edited JPEG that has to be re-encoded, such as after cropping its left or top edge. 100: best, largest.", { unset = "as the file" }),
 		appearance = Appearance.read(section(at, "appearance", "Colors, fonts, transparency and views. by_type overrides default, and by_path overrides by_type.")),

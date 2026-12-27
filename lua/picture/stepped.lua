@@ -2,11 +2,11 @@
 -- For windows, pages and the graphics card alike. I is what one tile is: pixels in a window, an address in a page. docs/media.md, "Pictures in steps", has the reasons.
 --
 --   stepped.new({ source, room, at_once }) -> Stepped. source: get(tile, done) begins to fetch one, and gives back what ends that: done(image, why) is called later, once,
---     or never if it was ended; let_go(image): it's forgotten; bytes(tile): what it takes. room: of stepped.room, for all pictures of a program. at_once: how many are fetched
+--     or never if it was ended; finest: its first step, 0 if it's left out; let_go(image): it's forgotten; bytes(tile): what it takes. room: of stepped.room, for all pictures of a program. at_once: how many are fetched
 --     at a time
 --   stepped.room(most_bytes) -> a Room: beyond that, the tiles that weren't used for the longest are forgotten, but none that is wanted, and no picture's last step
 --   Stepped:
---     last: the number of the last step; count: how many pictures it has, one after the other
+--     last: the number of the last step; finest: of the first one; count: how many pictures it has, one after the other
 --     tile(tile) -> its image, or nil: it never waits. The same one as long as it's there, and never changed. It counts as use
 --     want(who, tiles, later): instead of what this one wanted before, the most urgent first. who: any table. later: tiles that will be needed soon, which are only fetched when nobody is
 --       waiting for others. It ends with an empty list
@@ -39,8 +39,8 @@ local BESIDE = 0.5
 --: local Box = steps.Box
 --: Held = { cost = Number, used = Number, is_wanted = Function({}, { Boolean }), forget = Function({}, {}) }
 --: Room = { most = Number, taken = Number, clock = Number, all = List(Held) }
---: function Source(I) return { width = Number, height = Number, count = Number, has_alpha = Boolean, get = Function({ Tile, Function({ Optional(I), Optional(String) }, {}) }, { Function({}, {}) }), let_go = Function({ I }, {}), bytes = Function({ Tile }, { Number }) } end
---: function Stepped(I) return { width = Number, height = Number, last = Number, count = Number, has_alpha = Boolean, tile = Function({ Tile }, { Optional(I) }), want = Function({ Who, List(Tile), Optional(List(Tile)) }, {}), changes = changes.Changes, why = Function({}, { Optional(String) }), stop = Function({}, {}) } end
+--: function Source(I) return { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Optional(Number), get = Function({ Tile, Function({ Optional(I), Optional(String) }, {}) }, { Function({}, {}) }), let_go = Function({ I }, {}), bytes = Function({ Tile }, { Number }) } end
+--: function Stepped(I) return { width = Number, height = Number, last = Number, finest = Number, count = Number, has_alpha = Boolean, tile = Function({ Tile }, { Optional(I) }), want = Function({ Who, List(Tile), Optional(List(Tile)) }, {}), changes = changes.Changes, why = Function({}, { Optional(String) }), stop = Function({}, {}) } end
 --: function Options(I) return { source = Source(I), room = Room, at_once = Number } end
 -- Whoever wants something is told apart by which table it is.
 --: Who = {}
@@ -215,7 +215,7 @@ function M.new(o)
 			source.let_go(one.image)
 		end
 	end
-	return { width = source.width, height = source.height, last = last, count = source.count, has_alpha = source.has_alpha, tile = tile_of, want = want, changes = noted,
+	return { width = source.width, height = source.height, last = last, finest = source.finest or 0, count = source.count, has_alpha = source.has_alpha, tile = tile_of, want = want, changes = noted,
 		why = function() return why end, stop = stop }
 end
 --: is_function(M.new, { Options(I) }, { Stepped(I) })
@@ -225,7 +225,7 @@ function M.viewer(o)
 	local of, who, shown = o.of, {}, nil
 	--: is(who, Who)
 	--: is(shown, Optional(Number))
-	local w, h, last = of.width, of.height, of.last
+	local w, h, last, finest = of.width, of.height, of.last, of.finest
 	local function in_sight(step, seen, number) return steps.in_sight(w, h, step, seen, number) end
 	--: is_function(in_sight, { Number, Box, Number }, { List(Tile) })
 	local function has_all(tiles)
@@ -261,7 +261,7 @@ function M.viewer(o)
 		--: is(tile, Tile)
 		local box = box_of(tile)
 		if add(pieces, tile, box) then return end
-		if tile.step > 0 then
+		if tile.step > finest then
 			local finer = in_sight(tile.step - 1, box, tile.number)
 			if has_all(finer) then
 				for _, one in ipairs(finer) do add(pieces, one, box_of(one)) end
@@ -281,11 +281,11 @@ function M.viewer(o)
 		--: is(scale, Number)
 		--: is(number, Number)
 		local share = o.share()
-		local step = steps.enough(last, scale, share)
+		local step = steps.enough(last, scale, share, finest)
 		if not o.is_far or has_all(in_sight(step, seen, number)) then return step end
 		-- What is there already costs nothing.
-		if step > 0 and has_all(in_sight(step - 1, seen, number)) then return step - 1 end
-		local coarser = share < 1 and steps.enough(last, scale, share * KEEPS) or step
+		if step > finest and has_all(in_sight(step - 1, seen, number)) then return step - 1 end
+		local coarser = share < 1 and steps.enough(last, scale, share * KEEPS, finest) or step
 		return coarser > step and has_all(in_sight(coarser, seen, number)) and coarser or step
 	end
 	--: is_function(step_for, { Box, Number, Number }, { Number })
@@ -318,7 +318,7 @@ function M.viewer(o)
 			--: is(more, Box)
 			local around = in_sight(step, more, number)
 			for _, tile in ipairs(around) do wanted[#wanted + 1] = tile end
-			if is_all and step > 0 and has_all(around) then
+			if is_all and step > finest and has_all(around) then
 				local middle = { x = seen.x + x / 2, y = seen.y + y / 2, w = max(1, seen.w - x), h = max(1, seen.h - y) }
 				--: is(middle, Box)
 				for _, tile in ipairs(in_sight(step - 1, middle, number)) do wanted[#wanted + 1] = tile end

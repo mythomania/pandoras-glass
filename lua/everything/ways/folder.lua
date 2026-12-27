@@ -1,6 +1,6 @@
 -- Shows a folder as its items with previews, not as a table of names. The view is everything.list_view's; this lists the folder for it, again whenever it changes.
 --
---   folder({ blank, draw_table, search }) -> a Way: as everything.list_view has them
+--   folder({ blank, draw_table, search, values }) -> a Way: as everything.list_view has them
 local arranging = require("everything.arranging")
 local list_view = require("everything.list_view")
 local listed = require("everything.listed")
@@ -28,6 +28,34 @@ return function(o)
 				if look_again then look_again() end
 			end, ask = function() if ask_again then ask_again() end end })
 
+		-- Rows whose values were read since the view was last told, which is at most every 100 ms.
+		local read_keys, is_telling, values = {}, false, o.values --: is(read_keys, List(String))
+		local function came(key)
+			--: is(key, String)
+			read_keys[#read_keys + 1] = key
+			if is_telling then return end
+			is_telling = true
+			around.timers:after(100, function()
+				local keys = read_keys
+				read_keys, is_telling = {}, false
+				if not shown.is_closed() then shown.changed(keys) end
+			end)
+		end
+		--: is_function(came, { String }, {})
+		local function read_of(now)
+			--: is(now, listed.Listed)
+			if not values then return nil end
+			local read = { known = function(key)
+				local i = now.index[key]
+				return i and values.known(folder_at, key, now.mark(i)) or nil
+			end, want = function(key, is_first)
+				local i = now.index[key]
+				if i then values.want(folder_at, key, now.mark(i), function() came(key) end, is_first) end
+			end, stop = values.stop } --: is(read, arranging.Read)
+			return read
+		end
+		--: is_function(read_of, { listed.Listed }, { Optional(arranging.Read) })
+
 		look_again = function(done)
 			token = token + 1
 			local mine = token
@@ -39,7 +67,7 @@ return function(o)
 				local trouble = not all and why or nil
 				local now = all or listed.of({})
 				all_now = now
-				shown.came({ supply = arranging.supply(now), thing = now.thing }, trouble)
+				shown.came({ supply = arranging.supply(now, read_of(now)), thing = now.thing }, trouble)
 				if done then done() end
 				local heard = hearers
 				hearers = {}

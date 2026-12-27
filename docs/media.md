@@ -119,10 +119,20 @@ JPEGs and PNGs just below the new limit were tested with a build that checks for
 | HEIC with overlaid pictures that are transparent | shown as opaque, and `picture.problem` says so | compositing in `lua/picture/work.lua` |
 | Gain maps, depth maps, the second eye and bursts in HEIC | ignored | an interface to request them, and HDR output for gain maps |
 | JPEG XL | an error | libjxl (5.9 MB with the encoder) and its dependencies |
-| SVG | an error | librsvg (7.6 MB), Cairo and Pango, or our own reader that uses `draw.list` |
 | TGA | not recognized, as it has no signature | passing on the file extension |
 | PSD | the only file tested, made by ImageMagick, fails in FFmpeg | tests with files from Photoshop. FFmpeg only reads the merged picture |
 | TIFF with several pages | the first one | libtiff or our own page list |
+
+### SVG
+
+`lua/svg/` is a renderer of our own, in Lua, in a locked process for each file. The rest of the program sees one more `Picture`: what it asks for is a part at a size, and only `picture.finest` differs, the first step that it has. It's 0 for pictures with pixels and -9 for SVG, so an SVG is sharp up to 512 times its own size.
+
+- **Texts and pictures inside** need fonts and FFmpeg, which that process doesn't have. It says which ones it needs, the program shapes the texts and has the pictures read in processes of their own, and the process starts again with both (`lua/svg/prepared.lua`).
+- **Shown:** shapes, strokes with dashes and markers, gradients, patterns, `clip-path`, `mask`, groups with opacity and blend modes, `use`, `<style>`, text with `textLength` and on a path, `foreignObject` with plain text, pictures in `data:` addresses, and the filters for blurring, moving, merging, flooding, combining and changing colors.
+- **Not shown:** scripts, animations, pictures at other addresses, `feTurbulence`, lighting and other rare filters, and fonts inside the file. The window says which of the first four a file has. `.svgz` isn't recognized.
+- **Limits:** 200,000 elements, including those that `use` repeats; a depth of nesting; expanded entities; memory for layers, on which filters, masks and groups are drawn; 2 GB of addresses and 20 s for one question. A file with too many elements or entities opens as text and says why. One that needs too much while it's drawn, such as for filters, says so in its window.
+- **Copies in other formats** have the size that the file gives.
+- **Compared with librsvg 2.63:** of 400 icons at 200 pixels, all differ by less than 0.01 (root mean square, 0 to 1); of 558 other files at 400 pixels, 548 differ by less than 0.01, and the others by at most 0.04, except two that librsvg refuses.
 
 ## Pictures in steps
 
@@ -158,6 +168,7 @@ Loading order:
 
 `lua/picture/tiles.lua` is the interface: `look`, `read_small` and `read_tile`.
 
+- **SVG files up to 500 KB are drawn by the browser,** in an `<img>` with the file's address, which runs no scripts and loads nothing from outside (web.md). The file is read here first, so one with too many elements opens as text there, too. For filters, masks and groups the browser's own limits apply. Larger files come as tiles, like large pictures.
 - **Small files are sent whole:** those in a format that all browsers support, with up to 500 KB (`steps.SMALL`) and 33 megapixels. Up to that size, the file costs about as much as opening it in a 1200×800 window and zooming in once: at most 210 KB more, and nothing for further zooming. Animations are always sent whole, since the browser plays them.
 - **`read_small`** returns the last step, for lists, without a previous request. It returns the file itself unless the step has less than 4/5 of its bytes.
 - **Tiles are JPEG, or PNG if they contain transparency.** They're encoded in short slices in the program (27 ms for a JPEG tile, 100 ms for a PNG tile in total), at most 6 at a time. In the sandboxed process it would take 2.2 s, because LuaJIT's compiler is off there, and our FFmpeg build has no encoders.
@@ -232,6 +243,8 @@ Modules for the process have the whole C library until it locks itself. So `sys`
 - **Descriptors can't be sent or received.** `F_DUPFD_CLOEXEC` is allowed, as FFmpeg duplicates its file.
 - **If `seccomp` isn't available,** for example in some containers, opening a file fails with an error. It's never opened without protection.
 - **LuaJIT's compiler is switched off** after the libraries are loaded, so no memory has to become executable afterwards. Loading FFmpeg takes 23 ms with the compiler and 700 ms without.
+- **The process for SVG keeps the compiler** (`compiles` in `Limits` of `lua/locked/process.lua`), a choice that the user has agreed to. Its lock also allows `mmap` and `mprotect` with `PROT_EXEC`, which no other reader's does. So someone who finds a bug in LuaJIT there can run machine code of their own instead of having to combine what is already loaded; the system calls, and what they can reach, are the same. In exchange, no library reads the file, only Lua, which checks its bounds. On Windows the compiler stays off.
+  Opening and drawing 43 files, with the process start: at 256 pixels, a median of 23 ms with the compiler and 141 ms without; at 1024 pixels, 58 ms and 2 s, with 4.1 s for the slowest.
 - **It ends with the program,** also if that is killed.
 
 Someone who takes over the process could still look for bugs in the kernel through the allowed calls, show something other than the film, and use CPU time while the film is open. They couldn't send its content anywhere.

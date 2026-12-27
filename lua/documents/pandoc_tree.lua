@@ -380,6 +380,9 @@ function M.write(blocks, title, lose)
 			elseif mark.is == "embedded" then
 				lose("the embedded content of " .. mark.address, "it can't be found without the original location")
 				return nil
+			elseif mark.is == "substituted" then
+				lose("that a placeholder was written", "pandoc has nothing for that", mark.written)
+				return nil
 			else
 				lose("something", "it wasn't understood when it was read", mark.what)
 				return nil

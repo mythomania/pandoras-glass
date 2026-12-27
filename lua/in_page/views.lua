@@ -15,6 +15,10 @@ local drawing_tools = require("drawings.tools")
 local fields = require("ui.field")
 local folder = require("everything.ways.folder")
 local opening_boards = require("in_page.opening_boards")
+local opening_fonts = require("in_page.opening_fonts")
+local contents = require("in_page.contents")
+local font_views_carried = require("everything.font_views_carried")
+local font_way = require("everything.ways.font")
 local opening_models = require("in_page.opening_models")
 local opening_pictures = require("in_page.opening_pictures")
 local ids = require("boards.ids")
@@ -26,6 +30,7 @@ local model_way = require("everything.ways.model")
 local links = require("everything.links")
 local outlines = require("writing.outlines")
 local paints = require("draw.paint")
+local also_text = require("everything.ways.also_text")
 local picture = require("everything.ways.picture")
 local pictures = require("in_page.pictures")
 local picture_edits_carried = require("everything.picture_edits_carried")
@@ -118,7 +123,10 @@ function M.new(o, told)
 		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
 		local all_pictures = pictures.new({ browser = o.browser, tiles = found.value, bytes = parts.bytes, side = side })
 		ways[#ways + 1] = folder({ blank = o.blank })
-		ways[#ways + 1] = picture({ -- The ids of pages need no bytes.
+		-- Before pictures, for which the computer is asked about every file that isn't a text.
+		ways[#ways + 1] = font_way.new(opening_fonts({ fonts = coming("fonts", font_views_carried.FontViews(side), side, log), file_of = file_of, address_of = function(part) return contents.address(o.browser, part, "font/sfnt") end, specimen = parts.font_specimen, picture_of = parts.picture_of,
+			ink = function() return seen(nil, nil, nil).document.ink end }), nil)
+		local picture_way = picture({ -- The ids of pages need no bytes.
 			draw = o.can_change and { palette = palette, new_id = function() return ids(function() return "" end) end } or nil, opener = opening_pictures({ browser = o.browser, all = all_pictures, bytes = parts.bytes, picture_at = parts.picture_at, side = side, file_of = file_of, edits = o.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
 			reach.find(at, function(there)
 				if there.is == "done" then told(folder_kind.read(there.value.value), "") else told(nil, results.why(there)) end
@@ -133,10 +141,11 @@ function M.new(o, told)
 			end
 			return known
 		end })
+		local text_way = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
+		ways[#ways + 1] = also_text(picture_way, { text = text_way, back = "as_picture" })
 		ways[#ways + 1] = playing.new(o.browser, parts.put_there)
 		local model_buffers = o.buffers()
 		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = opening_models({ browser = o.browser, buffers = model_buffers, file_of = file_of, canvas_shown = parts.canvas_shown, picture_at = parts.picture_at, models = coming("models", model_views_carried.ModelViews(model_buffers.side), model_buffers.side, log) }) }) end
-		local text_way = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
 		ways[#ways + 1] = board_way.new({ text = text_way, view_of = o.view_of, opener = opening_boards({ palette = palette, boards = coming("boards", board_views_carried.BoardViews(side), side, log), side = side, image_of = parts.image_of, let_go = parts.let_go, file_of = function(one)
 			local part = thing.part(o.types, one, "files.file.File")
 			return part and file_of(part) or nil

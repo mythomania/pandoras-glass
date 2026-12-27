@@ -5,14 +5,21 @@
 --   Part: something that is known about a thing, such as its size. It can be a column of the list, a line below the names of the tiles, and what the list is sorted by; "sort_by_" and "show_" with its id are
 --     the actions for it (shipped.people). name: as properties are called, with the unit at the end. wide: its column, in heights of the text.
 --     begins_down: people expect the newest and the largest first, but names from A
+--     of: it's inside the files of these kinds (files.kinds' ids, separated by spaces), so it's only known once a file was read (files.read_values); nil: the list says it of each.
+--       It's offered where there are such files. with: another property that is said with it, as "1920 × 1080"; it's then sorted by the product of both
 --   Group: choices of the filter, of which one or several can be on. id: what the filter calls it. name: the property that they are about
 --     is: "text": the property is one of the chosen. Each choice is shown with how many things have it, and those that none has aren't shown.
 --       "time": it's from `days` days before today on, and before `to_days`. "number": it's from `from` to `to`, both inclusive. Of these, one choice is on at most
 --   Supply: what a list has, by key, for all of this. keys(), mark(key): as everything.arranged's Contents. name(key): what people call it. is_folder(key)
 --     value(key, part): what it has for the part with this id; nil: unknown. sorts(key, part): what it's sorted by. said(key, name): the text property with this name, for counting
 --     properties(key): what the filter compares. text(key, part, count): for people, where it isn't what `written` makes of the value; nil: it is. count: as in arranging.text
---   arranging.supply(listed) -> the Supply of what is in a folder (everything.listed), with its names as keys
---   arranging.orders(kind) -> the ids it can be sorted by: "name", and each part
+--     want(key, part): somebody looks at this part of it, so if it has to be read, it's read before others. there(kinds): whether it has things of one of these kinds
+--     reading: of parts that have to be read. left(part) -> how many things aren't read yet. all(part): reads them all. stop(): no more are read
+--     want, there, reading: nil: nothing has to be read
+--   Read: what was read of the things of one list: known(key), want(key, is_first), stop(): as files.read_values has them, by the list's keys
+--   arranging.supply(listed, read) -> the Supply of what is in a folder (everything.listed), with its names as keys. read: a Read; nil: nothing is read
+--   arranging.offered(kind, supply) -> the parts that it has something for
+--   arranging.orders(kind, supply) -> the ids it can be sorted by: "name", and each offered part; without a supply, each part
 --   Layout: a map: as: "tiles" or "list"; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in the kind's layout
 --   arranging.shown(kind, layout) -> the parts that it shows, in the order of the kind's
 --   arranging.text(part, supply, key, written, count) -> for people; "": unknown. written: ui words, as everything.words' of; nil: as it is. count: how many items a folder has, if known
@@ -42,6 +49,8 @@ local M = {}
 --:   label = String,
 --:   wide = Number,
 --:   begins_down = Boolean,
+--:   of = Optional(String),
+--:   with = Optional(String),
 --: }
 --: Choice = {
 --:   id = String,
@@ -67,6 +76,16 @@ local M = {}
 --:   has_folders = Boolean,
 --:   words_in = Optional(String),
 --: }
+--: Reading = {
+--:   left = Function({ String }, { Number }),
+--:   all = Function({ String }, {}),
+--:   stop = Function({}, {}),
+--: }
+--: Read = {
+--:   known = Function({ String }, { Optional(List(property.Property)) }),
+--:   want = Function({ String, Boolean }, {}),
+--:   stop = Function({}, {}),
+--: }
 --: Supply = {
 --:   keys = Function({}, { List(String) }),
 --:   mark = Function({ String }, { Optional(String) }),
@@ -77,6 +96,9 @@ local M = {}
 --:   said = Function({ String, String }, { Optional(String) }),
 --:   properties = Function({ String }, { List(property.Property) }),
 --:   text = Function({ String, String, Optional(Number) }, { Optional(String) }),
+--:   want = Optional(Function({ String, String }, {})),
+--:   there = Optional(Function({ String }, { Boolean })),
+--:   reading = Optional(Reading),
 --: }
 --: extends(Supply, arranged.Contents)
 --: Written = Function({ String, Optional(Json) }, { Optional(String) })
@@ -124,6 +146,9 @@ M.parts = {
 	{ id = "size", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true },
 	{ id = "date", name = "changed_at_unix_seconds", label = "Date modified", wide = 10, begins_down = true },
 	{ id = "type", name = "kind", label = "Type", wide = 8.5, begins_down = false },
+	{ id = "length", name = "length_seconds", label = "Length", wide = 5, begins_down = true, of = "video audio" },
+	{ id = "dimensions", name = "width_px", label = "Dimensions", wide = 7.5, begins_down = true, of = "image video", with = "height_px" },
+	{ id = "frame_rate", name = "frames_per_second", label = "Frame rate", wide = 5.5, begins_down = true, of = "video" },
 }
 --: is(M.parts, List(Part))
 
@@ -161,8 +186,22 @@ M.by_name = by_name
 local places = {} --: is(places, Map(String, Number))
 for i, one in ipairs(kinds.all) do places[one.id] = i end
 
-function M.supply(all)
-	--: is(all, Listed)
+local read_parts = {} --: is(read_parts, Map(String, Part))
+for _, one in ipairs(M.parts) do if one.of then read_parts[one.id] = one end end
+
+local function read_value(known, name)
+	--: is(known, List(property.Property)); is(name, String)
+	for _, one in ipairs(known) do
+		if one.name == name then
+			if one.is == "number" then return one.number elseif one.is == "text" then return one.text elseif one.is == "time" then return one.unix_seconds end
+		end
+	end
+	return nil
+end
+--: is_function(read_value, { List(property.Property), String }, { Optional(Value) })
+
+function M.supply(all, read)
+	--: is(all, Listed); is(read, Optional(Read))
 	local function kind_of(key)
 		--: is(key, String)
 		return all.is_folder(all.index[key] or 0) and "folder" or kinds.of(key)
@@ -172,13 +211,38 @@ function M.supply(all)
 		--: is(key, String); is(part, String)
 		local i = all.index[key] or 0
 		if part == "size" then return all.size(i) elseif part == "date" then return all.changed_at(i) elseif part == "type" then return all.is_folder(i) and "Folder" or kinds.type_text(key) end
-		return nil
+		local one, known = read_parts[part], read and read.known(key)
+		return one and known and read_value(known, one.name) or nil
 	end
 	--: is_function(value, { String, String }, { Optional(Value) })
+	local function has(key, part)
+		--: is(key, String); is(part, Part)
+		return (" " .. (part.of or "") .. " "):find(" " .. kind_of(key) .. " ", 1, true) ~= nil
+	end
+	--: is_function(has, { String, Part }, { Boolean })
+	local kinds_there = nil --: is(kinds_there, Optional(Set(String)))
+	local reading = read and { left = function(part)
+		local one, n = read_parts[part], 0
+		if not one or not read then return 0 end
+		for _, key in ipairs(all.names) do if has(key, one) and not read.known(key) then n = n + 1 end end
+		return n
+	end, all = function(part)
+		local one = read_parts[part]
+		if not one or not read then return end
+		for _, key in ipairs(all.names) do if has(key, one) then read.want(key, false) end end
+	end, stop = read.stop } or nil
+	--: is(reading, Optional(Reading))
 	local own = { keys = function() return all.names end, mark = function(key)
 		local i = all.index[key]
-		return i and all.mark(i) or nil
+		-- Another mark once it was read, so that it's filed again.
+		return i and all.mark(i) .. (read and read.known(key) and "+" or "") or nil
 	end, name = function(key) return key end, is_folder = function(key) return all.is_folder(all.index[key] or 0) end, value = value, sorts = function(key, part)
+		local one, known = read_parts[part], read and read.known(key)
+		local with = one and one.with
+		if one and with and known then
+			local a, b = read_value(known, one.name), read_value(known, with)
+			return type(a) == "number" and type(b) == "number" and a * b or nil
+		end
 		if part ~= "type" then return value(key, part) end
 		return tostring(10 + (places[kind_of(key)] or 80)) .. " " .. (all.is_folder(all.index[key] or 0) and "" or kinds.ending(key))
 	end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
@@ -187,22 +251,49 @@ function M.supply(all)
 		--: is(out, List(property.Property))
 		if size then out[#out + 1] = { is = "number", name = "size_bytes", number = size } end
 		if changed then out[#out + 1] = { is = "time", name = "changed_at", unix_seconds = changed } end
+		for _, one in ipairs(read and read.known(key) or {}) do out[#out + 1] = one end
 		return out
 	end, text = function(key, part, count)
+		local one, known = read_parts[part], read and read.known(key)
+		local with = one and one.with
+		if one and with and known then
+			local a, b = read_value(known, one.name), read_value(known, with)
+			return a and b and tostring(a) .. " × " .. tostring(b) or ""
+		end
 		if part ~= "size" or not all.is_folder(all.index[key] or 0) then return nil end
 		return count and (count == 1 and "1 item" or json.number(count) .. " items") or ""
-	end } --: is(own, Supply)
+	end, want = read and function(key, part)
+		local one = read_parts[part]
+		if one and read and has(key, one) then read.want(key, true) end
+	end or nil, there = function(wanted)
+		local there = kinds_there
+		if not there then
+			there = {}
+			for _, key in ipairs(all.names) do there[kind_of(key)] = true end
+			kinds_there = there
+		end
+		for kind in wanted:gmatch("%S+") do if there[kind] then return true end end
+		return false
+	end, reading = reading } --: is(own, Supply)
 	return own
 end
---: is_function(M.supply, { Listed }, { Supply })
+--: is_function(M.supply, { Listed, Optional(Read) }, { Supply })
 
-function M.orders(kind)
-	--: is(kind, Kind)
-	local out = { "name" } --: is(out, List(String))
-	for _, part in ipairs(kind.parts) do out[#out + 1] = part.id end
+function M.offered(kind, supply)
+	--: is(kind, Kind); is(supply, Supply)
+	local out, there = {}, supply.there --: is(out, List(Part))
+	for _, part in ipairs(kind.parts) do if not part.of or there and there(part.of) then out[#out + 1] = part end end
 	return out
 end
---: is_function(M.orders, { Kind }, { List(String) })
+--: is_function(M.offered, { Kind, Supply }, { List(Part) })
+
+function M.orders(kind, supply)
+	--: is(kind, Kind); is(supply, Optional(Supply))
+	local out = { "name" } --: is(out, List(String))
+	for _, part in ipairs(supply and M.offered(kind, supply) or kind.parts) do out[#out + 1] = part.id end
+	return out
+end
+--: is_function(M.orders, { Kind, Optional(Supply) }, { List(String) })
 
 function M.shown(kind, layout)
 	--: is(kind, Kind); is(layout, Map(String, String))

@@ -248,6 +248,12 @@ The user went through docs/questions.md. Their words, by entry:
 - Backlog: "low prio: token count with various tokenizers".
 - Where the token count goes: "card's fields for now mostly probably".
 - "ooh gguf/safetensors metadata readers?"
+- From using it: "hmm opening glb in zip no worky?"
+- From using it: "whats the difference between save as and save a copy as (as opposed to save vs save as)"; on renaming "Save a copy as…" so that it says it converts: "up to u". "maybe magnifier could show % and go below 100%".
+- "exe metadata reading?"
+- From using it: "why json show as text: - no show as the other thing again - why is in edit mode (or at least has cursor)".
+- Reversed, December 27: text was to be editable by default; after a JSON shown as text had a caret ("why is in edit mode (or at least has cursor)"): "uhhh hmm i guess nothing editable by default skull". So nothing starts in edit mode; editing is begun on purpose.
+- ".kra's have preview.png and mergedimage.png? idk which is relevant"
 
 ## Status, December 27, 2026
 
