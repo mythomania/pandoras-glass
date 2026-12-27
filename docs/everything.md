@@ -323,6 +323,9 @@ The user went through docs/questions.md. Their words, by entry:
 - Icons: "also why almost everything names instead of icons"; to icons for the handful everyone knows with the name on hover and
   words for everything else: "yes sounds about right"; on list/tiles/squares: "these could be a radio button bar sorta thing with
   icons maybe but up to u"
+- Windows over other windows: "is it possible to make stacked windows non transparent"; windows lying on top of each other on
+  screen: "not opaque just more opaque (configurable)"
+- Avatars: ".vrm/.vroid previews how hard"
 
 ## Status, December 27, 2026
 
