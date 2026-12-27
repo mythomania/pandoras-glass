@@ -29,7 +29,8 @@ local M = {}
 -- The most that preview_drops_mb can be: this much is held in memory while something is dragged.
 local MOST_PREVIEW_MB = 512
 -- The least and the most that each of model_limits can be.
-local MODEL_LIMITS = { max_reader_memory_mebibytes = { 16, 16384 }, max_read_seconds = { 1, 3600 }, max_geometry_mebibytes = { 1, 16384 }, max_draw_seconds_per_frame = { 1, 600 }, max_texture_size_pixels = { 1, 8192 }, max_texture_memory_mebibytes = { 1, 16384 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
+local MODEL_LIMITS = { max_reader_memory_mebibytes = { 16, 16384 }, max_read_seconds = { 1, 3600 }, max_geometry_mebibytes = { 1, 16384 }, max_draw_seconds_per_frame = { 1, 600 }, max_texture_size_pixels = { 1, 8192 }, max_texture_memory_mebibytes = { 1, 16384 },
+	max_web_page_geometry_mebibytes = { 1, 16384 }, max_web_page_texture_memory_mebibytes = { 1, 16384 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
 
 -- What these were called before they got the usual terms.
 local LIMITS_BEFORE = { memory_mb = "max_reader_memory_mebibytes", read_seconds = "max_read_seconds", geometry_mb = "max_geometry_mebibytes", draw_seconds = "max_draw_seconds_per_frame", texture_side = "max_texture_size_pixels", textures_mb = "max_texture_memory_mebibytes" } --: is(LIMITS_BEFORE, Map(String, String))

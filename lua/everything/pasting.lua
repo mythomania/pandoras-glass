@@ -27,7 +27,8 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Opened = Function({ Optional(Own), String }, {})
---: Options = { many = Optional(way.Manys), reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Running })), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot) }, {}) }
+-- stays(thing): it's copied even when it's to be moved. nil: nothing is
+--: Options = { stays = Optional(Function({ Thing }, { Boolean })), many = Optional(way.Manys), reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Running })), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot) }, {}) }
 --: Pasting = { put_list = Function({ List(Thing), String, String, Optional(Own), Optional(String) }, {}), unpack = Function({ List(Thing), Optional(Own), doing.Done }, {}), download = Optional(Function({ String, String, Own, Boolean }, {})), cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {}) }
 --: Downloaded = { name = String, content = String, properties = List(property.Text) }
 --: Copying = { from = Optional(Own), running = results.Running, told = doing.Done }
@@ -117,7 +118,7 @@ function M.new(o)
 		o.busy(1)
 		local many = o.many and o.many.of(things)
 		local files, of, percent, is_over = 0, "", nil, false --: is(percent, Optional(Number)); is(of, String)
-		local name, is_said = doing.called(how == "move" and "Moving" or how == "copy" and "Copying" or "Unpacking", things, many and many.count), false
+		local name, is_said = doing.called(how == "move" and "Moving" or how == "copy" and "Copying" or "Extracting", things, many and many.count), false
 		local function ended(change, why)
 			is_over = true
 			o.busy(-1)
@@ -208,7 +209,6 @@ function M.new(o)
 		return is_any
 	end
 	--: is_function(stop_copying, { Own }, { Boolean })
-	local MOST_WINDOWS = 50
 	-- As put_things, for a list that stands for many things, into a folder.
 	local function put_list(things, verb, folder_at, from, does)
 		--: is(things, List(Thing)); is(verb, String); is(folder_at, String); is(from, Optional(Own)); is(does, Optional(String))
@@ -234,8 +234,8 @@ function M.new(o)
 		local verb, addresses = handed.read(text)
 		if not verb then return end
 		if verb == "carry" and folder_at and does then verb = does end
-		if verb == "carry" and not folder_at and #addresses > MOST_WINDOWS then
-			if from then from.say(("That would open %d windows. Drop at most %d items."):format(#addresses, MOST_WINDOWS)) end
+		if verb == "carry" and not folder_at and #addresses > thing_windows.MOST_WINDOWS then
+			if from then from.say(("That would open %d windows. Drop at most %d items."):format(#addresses, thing_windows.MOST_WINDOWS)) end
 			return
 		end
 		local found, lost = {}, {} --: is(found, List(Thing)); is(lost, List(String))
@@ -246,7 +246,14 @@ function M.new(o)
 			--: is(told, doing.Done)
 			if folder_at then
 				if verb == "take" then cutting.stop() end
-				if verb == "copy" then copy(found, folder_at, from, told) elseif verb == "link" then work.link(found, folder_at, told) else move(found, folder_at, from, told) end
+				if verb == "copy" then copy(found, folder_at, from, told) elseif verb == "link" then work.link(found, folder_at, told) else
+					local staying, moving, stays = {}, {}, o.stays --: is(staying, List(Thing)); is(moving, List(Thing))
+					for _, one in ipairs(found) do
+						if stays and stays(one) then staying[#staying + 1] = one else moving[#moving + 1] = one end
+					end
+					if #staying > 0 then copy(staying, folder_at, from, told) end
+					if #moving > 0 or #staying == 0 then move(moving, folder_at, from, told) end
+				end
 			elseif verb == "copy" then
 				own_folder(function(own_at, trouble)
 					if not own_at then return told(nil, trouble) end

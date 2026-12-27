@@ -13,12 +13,12 @@ local property_watched = require("finding.property_watched")
 local task = require("tasks.task")
 local task_watched = require("tasks.task_watched")
 
---: Place = OneOf("AddressThing.address", "AttachedFile.read", "Board.content", "Cited.after", "Cited.before", "Cited.key", "Code.text", "Comment.by", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "FileThing.address", "FileThing.part", "Formula.source", "Group.what", "GroupThing.text", "Heading.text", "Insertion.by", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewLine.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "PictureThing.address", "ShapeThing.text", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextHas.text", "TextIs.text", "TextThing.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.what", "UnknownMark.what", "UnreadText.read", "Writer.write")
+--: Place = OneOf("Address.address", "AttachedFile.read", "Belongs.link", "Cited.after", "Cited.before", "Cited.key", "Code.text", "Comment.by", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "File.content", "FileThere.address", "FileThere.part", "Formula.source", "Group.text", "Group.what", "Heading.text", "Insertion.by", "Line.text", "Link.address", "Link.title", "New.title", "NewFile.content", "NewHeading.text", "NewNote.title", "NewTask.notes", "NewTask.title", "NewText.text", "NewTitle.title", "Note.title", "Notebook.write_down", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Shape.text", "Tag.name", "Task.notes", "Task.title", "TaskChanges.notes", "TaskChanges.title", "Text.text", "TextHas.text", "TextIs.text", "ToAddress.address", "ToNote.part", "ToNothing.title", "Unknown.what", "UnknownMark.what", "UnreadText.read", "Writer.write")
 --: NewFile = { name = String, content = watching.Content }
 --: Note = { key = String, title = watching.Content, properties = List(property_watched.Property), day = Optional(days.Day), read = Function({ results.Told(notebook.Page) }, { results.Running }), list_links_here = Function({ results.Told(List(notebook.Reference)) }, { results.Running }) }
 --: Saying = { block = document_watched.Block, properties = List(property_watched.Property) }
 --: TaskThere = { block = Optional(document_watched.Block), task = task_watched.Task }
---: Page = { note = Note, document = document_watched.Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(board_watched.Board) }
+--: Page = { note = Note, document = document_watched.Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(board_watched.File) }
 --: ToNote = { is = "note", part = Optional(watching.Content), open = Function({ results.Told(notebook.Spot) }, { results.Running }) }
 --: ToAddress = { is = "address", address = watching.Content }
 --: ToNothing = { is = "nothing yet", title = watching.Content }
@@ -28,11 +28,11 @@ local task_watched = require("tasks.task_watched")
 --: Reference = { page = Page, link = Link }
 --: GoalNote = { is = "note", page = Page, block = Optional(document_watched.Block) }
 --: Goal = OneOf(GoalNote, notebook.ToFile, ToAddress, ToNothing)
---: NewNote = { is = "new note", title = Optional(watching.Content), day = Optional(days.Day), blocks = List(document_watched.Block), properties = List(property_watched.Property), board = Optional(board_watched.Board), links = Optional(List(NewNoteLink)) }
+--: NewNote = { is = "new note", title = Optional(watching.Content), day = Optional(days.Day), blocks = List(document_watched.Block), properties = List(property_watched.Property), board = Optional(board_watched.File), links = Optional(List(NewNoteLink)) }
 --: GoalNew = { is = "new note", note = NewNote, block = Optional(document_watched.Block) }
 --: GoalOfNew = OneOf(GoalNote, notebook.ToFile, ToAddress, ToNothing, GoalNew)
 --: NewNoteLink = { block = document_watched.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = GoalOfNew }
---: NewBoard = { is = "new board", page = Page, board = board_watched.Board }
+--: NewBoard = { is = "new board", page = Page, board = board_watched.File }
 --: NewContent = { is = "new content", page = Page, document = document_watched.Document, joins = Optional(Boolean) }
 --: NewTitle = { is = "new title", note = Note, title = watching.Content }
 --: NewProperties = { is = "new properties", note = Note, taken = List(property_watched.Property), put = List(property_watched.Property) }
@@ -60,9 +60,9 @@ local task_watched = require("tasks.task_watched")
 --: Notebook_note_of_day = { does = "notebook.Notebook.note_of_day", on = notebook.Notebook, given = days.Day, result = Optional(results.Result(Note)) }
 --: Notebook_add_file = { does = "notebook.Notebook.add_file", on = notebook.Notebook, given = NewFile, result = Optional(results.Result(notebook.AttachedFile)) }
 --: Notebook_follow_changes = { does = "notebook.Notebook.follow_changes", on = notebook.Notebook, heard = Optional(watching.Heard(Happening)) }
---: Call = OneOf(AttachedFile_read, Note_read, Note_list_links_here, ToNote_open, Changed_undo, Notebook_find_one, Notebook_find, Notebook_change, Notebook_foresee, Notebook_write_down, Notebook_note_of_day, Notebook_add_file, Notebook_follow_changes, board_watched.Call, document_watched.Document_change, document_watched.Document_suggest, document_watched.Document_read_picture, document_watched.Document_find_in_source, document_watched.Reader_read, document_watched.Writer_write, property_watched.Call, task_watched.Task_finish, task_watched.Task_reopen, task_watched.Task_change, task_watched.Task_add_part, task_watched.Task_remove, task_watched.TaskList_list_tasks, task_watched.TaskList_find_one, task_watched.TaskList_add_task, task_watched.TaskList_follow_changes, task_watched.TaskList_remove_with_all_tasks, task_watched.TaskAccount_list_task_lists, task_watched.TaskAccount_add_task_list)
+--: Call = OneOf(AttachedFile_read, Note_read, Note_list_links_here, ToNote_open, Changed_undo, Notebook_find_one, Notebook_find, Notebook_change, Notebook_foresee, Notebook_write_down, Notebook_note_of_day, Notebook_add_file, Notebook_follow_changes, document_watched.Document_change, document_watched.Document_suggest, document_watched.Document_read_picture, document_watched.Document_find_in_source, document_watched.Reader_read, document_watched.Writer_write, property_watched.Call, task_watched.Task_finish, task_watched.Task_reopen, task_watched.Task_change, task_watched.Task_add_part, task_watched.Task_remove, task_watched.TaskList_list_tasks, task_watched.TaskList_find_one, task_watched.TaskList_add_task, task_watched.TaskList_follow_changes, task_watched.TaskList_remove_with_all_tasks, task_watched.TaskAccount_list_task_lists, task_watched.TaskAccount_add_task_list)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
---: Visitor = { AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ Note }, {})), ToNote = Optional(Function({ ToNote }, {})), Changed = Optional(Function({ Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})), Board = Optional(Function({ board_watched.Board }, {})), Document = Optional(Function({ document_watched.Document }, {})), Reader = Optional(Function({ document.Reader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_watched.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
+--: Visitor = { AttachedFile = Optional(Function({ notebook.AttachedFile }, {})), Note = Optional(Function({ Note }, {})), ToNote = Optional(Function({ ToNote }, {})), Changed = Optional(Function({ Changed }, {})), Notebook = Optional(Function({ notebook.Notebook }, {})), Document = Optional(Function({ document_watched.Document }, {})), Reader = Optional(Function({ document.Reader }, {})), Writer = Optional(Function({ document.Writer }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Task = Optional(Function({ task_watched.Task }, {})), TaskList = Optional(Function({ task.TaskList }, {})), TaskAccount = Optional(Function({ task.TaskAccount }, {})) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
@@ -84,22 +84,12 @@ end
 
 local function board_watcher(watcher)
 	--: is(watcher, Watcher)
-	return { began = watcher.began, keeps_content = watcher.keeps_content }
+	return { keeps_content = watcher.keeps_content }
 end
 --: is_function(board_watcher, { Watcher }, { board_watched.Watcher })
-local function board_visitor(visitor)
-	--: is(visitor, Visitor)
-	return { Board = visitor.Board }
-end
---: is_function(board_visitor, { Visitor }, { board_watched.Visitor })
-local function walk_board_Board(value, visitor)
-	--: is(value, board_watched.Board)
-	--: is(visitor, Visitor)
-	board_watched.walks.Board(value, board_visitor(visitor))
-end
-local function kind_board_Board(watcher)
+local function kind_board_File(watcher)
 	--: is(watcher, Watcher)
-	return board_watched.kinds.Board(board_watcher(watcher))
+	return board_watched.kinds.File(board_watcher(watcher))
 end
 
 local function days_watcher(watcher)
@@ -341,13 +331,13 @@ function kinds.Page(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, notebook.Page)
-		local own = { note = kinds.Note(watcher).note(value.note), document = kind_document_Document(watcher).note(value.document), links = watching.list(kinds.Link(watcher)).note(value.links), sayings = watching.list(kinds.Saying(watcher)).note(value.sayings), tasks = watching.list(kinds.TaskThere(watcher)).note(value.tasks), board = watching.optional(kind_board_Board(watcher)).note(value.board) } --: is(own, Page)
+		local own = { note = kinds.Note(watcher).note(value.note), document = kind_document_Document(watcher).note(value.document), links = watching.list(kinds.Link(watcher)).note(value.links), sayings = watching.list(kinds.Saying(watcher)).note(value.sayings), tasks = watching.list(kinds.TaskThere(watcher)).note(value.tasks), board = watching.optional(kind_board_File(watcher)).note(value.board) } --: is(own, Page)
 		return own
 	end
 	--: is_function(note, { notebook.Page }, { Page })
 	local function unwrap(value)
 		--: is(value, notebook.Page)
-		return { note = kinds.Note(watcher).unwrap(value.note), document = kind_document_Document(watcher).unwrap(value.document), links = watching.list(kinds.Link(watcher)).unwrap(value.links), sayings = value.sayings, tasks = watching.list(kinds.TaskThere(watcher)).unwrap(value.tasks), board = watching.optional(kind_board_Board(watcher)).unwrap(value.board) }
+		return { note = kinds.Note(watcher).unwrap(value.note), document = kind_document_Document(watcher).unwrap(value.document), links = watching.list(kinds.Link(watcher)).unwrap(value.links), sayings = value.sayings, tasks = watching.list(kinds.TaskThere(watcher)).unwrap(value.tasks), board = value.board }
 	end
 	--: is_function(unwrap, { notebook.Page }, { notebook.Page })
 	local function wrap(value)
@@ -358,7 +348,7 @@ function kinds.Page(watcher)
 			links = watching.list(kinds.Link(watcher)).wrap(value.links),
 			sayings = value.sayings,
 			tasks = watching.list(kinds.TaskThere(watcher)).wrap(value.tasks),
-			board = watching.optional(kind_board_Board(watcher)).wrap(value.board),
+			board = value.board,
 		}
 	end
 	--: is_function(wrap, { notebook.Page }, { notebook.Page })
@@ -367,7 +357,7 @@ end
 --: is_function(kinds.Page, { Watcher }, { watching.Kind(notebook.Page, Page) })
 function texts.Page(value)
 	--: is(value, Page)
-	return watching.fields("Page", watching.field("note", texts.Note(value.note)) .. watching.field("document", document_watched.texts.Document(value.document)) .. watching.field("links", watching.list_text(texts.Link)(value.links)) .. watching.field("sayings", watching.list_text(texts.Saying)(value.sayings)) .. watching.field("tasks", watching.list_text(texts.TaskThere)(value.tasks)) .. watching.field("board", watching.optional_text(board_watched.texts.Board)(value.board)))
+	return watching.fields("Page", watching.field("note", texts.Note(value.note)) .. watching.field("document", document_watched.texts.Document(value.document)) .. watching.field("links", watching.list_text(texts.Link)(value.links)) .. watching.field("sayings", watching.list_text(texts.Saying)(value.sayings)) .. watching.field("tasks", watching.list_text(texts.TaskThere)(value.tasks)) .. watching.field("board", watching.optional_text(board_watched.texts.File)(value.board)))
 end
 function walks.Page(value, visitor)
 	--: is(value, Page)
@@ -376,7 +366,6 @@ function walks.Page(value, visitor)
 	walk_document_Document(value.document, visitor)
 	watching.walk_list(walks.Link)(value.links, visitor)
 	watching.walk_list(walks.TaskThere)(value.tasks, visitor)
-	watching.walk_optional(walk_board_Board)(value.board, visitor)
 end
 
 function kinds.ToNote(watcher)
@@ -730,13 +719,13 @@ function kinds.NewNote(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, notebook.NewNote)
-		local own = { is = "new note", title = watching.optional(watching.content(keeps(watcher, "NewNote.title"))).note(value.title), day = value.day, blocks = watching.list(kind_document_Block(watcher)).note(value.blocks), properties = watching.list(kind_property_Property(watcher)).note(value.properties), board = watching.optional(kind_board_Board(watcher)).note(value.board), links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).note(value.links) } --: is(own, NewNote)
+		local own = { is = "new note", title = watching.optional(watching.content(keeps(watcher, "NewNote.title"))).note(value.title), day = value.day, blocks = watching.list(kind_document_Block(watcher)).note(value.blocks), properties = watching.list(kind_property_Property(watcher)).note(value.properties), board = watching.optional(kind_board_File(watcher)).note(value.board), links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).note(value.links) } --: is(own, NewNote)
 		return own
 	end
 	--: is_function(note, { notebook.NewNote }, { NewNote })
 	local function unwrap(value)
 		--: is(value, notebook.NewNote)
-		return { is = "new note", title = value.title, day = value.day, blocks = value.blocks, properties = value.properties, board = watching.optional(kind_board_Board(watcher)).unwrap(value.board), links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).unwrap(value.links) }
+		return { is = "new note", title = value.title, day = value.day, blocks = value.blocks, properties = value.properties, board = value.board, links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).unwrap(value.links) }
 	end
 	--: is_function(unwrap, { notebook.NewNote }, { notebook.NewNote })
 	local function wrap(value)
@@ -747,7 +736,7 @@ function kinds.NewNote(watcher)
 			day = value.day,
 			blocks = value.blocks,
 			properties = value.properties,
-			board = watching.optional(kind_board_Board(watcher)).wrap(value.board),
+			board = value.board,
 			links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).wrap(value.links),
 		}
 	end
@@ -757,12 +746,11 @@ end
 --: is_function(kinds.NewNote, { Watcher }, { watching.Kind(notebook.NewNote, NewNote) })
 function texts.NewNote(value)
 	--: is(value, NewNote)
-	return watching.fields("NewNote", watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("day", watching.optional_text(days_watched.texts.Day)(value.day)) .. watching.field("blocks", watching.list_text(document_watched.texts.Block)(value.blocks)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)) .. watching.field("board", watching.optional_text(board_watched.texts.Board)(value.board)) .. watching.field("links", watching.optional_text(watching.list_text(texts.NewNoteLink))(value.links)))
+	return watching.fields("NewNote", watching.field("title", watching.optional_text(watching.content_text)(value.title)) .. watching.field("day", watching.optional_text(days_watched.texts.Day)(value.day)) .. watching.field("blocks", watching.list_text(document_watched.texts.Block)(value.blocks)) .. watching.field("properties", watching.list_text(property_watched.texts.Property)(value.properties)) .. watching.field("board", watching.optional_text(board_watched.texts.File)(value.board)) .. watching.field("links", watching.optional_text(watching.list_text(texts.NewNoteLink))(value.links)))
 end
 function walks.NewNote(value, visitor)
 	--: is(value, NewNote)
 	--: is(visitor, Visitor)
-	watching.walk_optional(walk_board_Board)(value.board, visitor)
 	watching.walk_optional(watching.walk_list(walks.NewNoteLink))(value.links, visitor)
 end
 
@@ -889,13 +877,13 @@ function kinds.NewBoard(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, notebook.NewBoard)
-		local own = { is = "new board", page = kinds.Page(watcher).note(value.page), board = kind_board_Board(watcher).note(value.board) } --: is(own, NewBoard)
+		local own = { is = "new board", page = kinds.Page(watcher).note(value.page), board = kind_board_File(watcher).note(value.board) } --: is(own, NewBoard)
 		return own
 	end
 	--: is_function(note, { notebook.NewBoard }, { NewBoard })
 	local function unwrap(value)
 		--: is(value, notebook.NewBoard)
-		return { is = "new board", page = kinds.Page(watcher).unwrap(value.page), board = kind_board_Board(watcher).unwrap(value.board) }
+		return { is = "new board", page = kinds.Page(watcher).unwrap(value.page), board = value.board }
 	end
 	--: is_function(unwrap, { notebook.NewBoard }, { notebook.NewBoard })
 	local function wrap(value)
@@ -903,7 +891,7 @@ function kinds.NewBoard(watcher)
 		return {
 			is = "new board",
 			page = kinds.Page(watcher).wrap(value.page),
-			board = kind_board_Board(watcher).wrap(value.board),
+			board = value.board,
 		}
 	end
 	--: is_function(wrap, { notebook.NewBoard }, { notebook.NewBoard })
@@ -912,13 +900,12 @@ end
 --: is_function(kinds.NewBoard, { Watcher }, { watching.Kind(notebook.NewBoard, NewBoard) })
 function texts.NewBoard(value)
 	--: is(value, NewBoard)
-	return watching.fields("NewBoard", watching.field("page", texts.Page(value.page)) .. watching.field("board", board_watched.texts.Board(value.board)))
+	return watching.fields("NewBoard", watching.field("page", texts.Page(value.page)) .. watching.field("board", board_watched.texts.File(value.board)))
 end
 function walks.NewBoard(value, visitor)
 	--: is(value, NewBoard)
 	--: is(visitor, Visitor)
 	walks.Page(value.page, visitor)
-	walk_board_Board(value.board, visitor)
 end
 
 function kinds.NewContent(watcher)
@@ -1615,9 +1602,7 @@ end
 function M.visit(call, visitor)
 	--: is(call, Call)
 	--: is(visitor, Visitor)
-	if call.does == "board.Board.change" then
-		board_watched.visit(call, board_visitor(visitor))
-	elseif call.does == "document.Document.change" then
+	if call.does == "document.Document.change" then
 		document_watched.visit(call, document_visitor(visitor))
 	elseif call.does == "document.Document.suggest" then
 		document_watched.visit(call, document_visitor(visitor))
@@ -1699,9 +1684,7 @@ end
 
 function M.to_text(call)
 	--: is(call, Call)
-	if call.does == "board.Board.change" then
-		return board_watched.to_text(call)
-	elseif call.does == "document.Document.change" then
+	if call.does == "document.Document.change" then
 		return document_watched.to_text(call)
 	elseif call.does == "document.Document.suggest" then
 		return document_watched.to_text(call)

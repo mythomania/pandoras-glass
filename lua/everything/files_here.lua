@@ -150,7 +150,7 @@ return function(o)
 		local inside = not path and not takes and disk.inside_of(thing.place(one.at)) or nil
 		if inside and to then return copy_out(inside, to, name, told) end
 		if (path or inside) and not to and disk.inside_of(thing.place(folder_at)) then
-			o.wake(function() told("Archives can't be changed here yet. Unpack it, change the files, and pack them again.", {}, nil) end, o.now_ms())
+			o.wake(function() told("Archives can't be changed here yet. Extract it, change the files, and pack them again.", {}, nil) end, o.now_ms())
 			return { stop = function() end }
 		end
 		if not path or not to then return nil end

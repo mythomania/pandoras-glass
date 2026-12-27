@@ -29,7 +29,7 @@ undo = ["ctrl+z"]
 | `default_view`, `json_schemas` | how files open, by format, and what is known of data files |
 | `web_access` | what is loaded from the web without asking, and what never is: lists of conditions ([web_access.md](web_access.md)) |
 | `clipboard_history`, `sharing`, `search_index`, `notebooks` | |
-| `desktop` | global search shortcut, running without windows, drops on the desktop |
+| `desktop` | global shortcuts for search and the shelf, running without windows, drops on the desktop |
 | `key_bindings`, `pointer_bindings` | by action; they replace the default ones of that action, and an empty list removes them |
 
 "Settings…" in the search window (Ctrl+K) opens the file like any other TOML file, with all settings, their defaults and what they mean, from `everything/settings_described.lua`.

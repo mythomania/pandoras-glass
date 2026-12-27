@@ -30,6 +30,8 @@
 --   on:follow(hear) -> stop: hear(a, b, s) runs after each change, also an undo: the bytes from a to before b have just become s. For who keeps something about the text, whether it's shown or not; there can
 --     be several. An edit with several parts tells of the last one first, when on.content has all of them already
 --   on:again(edit): does one that was told so some time ago
+--   on:twin() -> the same text once more, for another place where it's shown and edited: with one content, and one list of what can be undone, but with its own selection, can_change, heard, followers and shown. on.heard is only
+--     told by the one where something was done. on:leave(): this one isn't shown any more, and goes its own way from now on. on:hold(content): puts the same text there, sharing more with others in memory
 --   on.shown: who is told; there can be one. before(): it may be selected or changed now; replaced(a, b, s)
 --   edit.one_line(s): s with its line breaks as spaces. edit.taken_back(content, edit) -> the content as it was before this edit, which was the last one done to it
 local pieces = require("text.pieces")
@@ -49,6 +51,8 @@ local HELD = 262144
 -- A long text that only undoing or redoing needs. between(from, to): its bytes, or nil if they can't be read. At first it has the text itself; whoever writes the edits down (everything.journal)
 -- puts one there that reads the file, so that memory doesn't have the text. All copies of an edit have the same one.
 --: Held = { bytes = Number, between = Function({ Number, Number }, { Optional(String) }) }
+-- What is replaced in the text as it is: the bytes from `from` to before `to`.
+--: Going = { from = Number, to = Number, text = String }
 -- What an edit did in one place: at the byte pos of the text as it was before the edit. In what can be undone and redone, a text of HELD bytes or more is in removed_held or inserted_held, and "" here.
 --: Part = { pos = Number, removed = String, inserted = String, removed_held = Optional(Held), inserted_held = Optional(Held) }
 -- parts: at least one, in the order of the text. before, after: the selections, the main one last. at: when, in now_ms'.
@@ -111,7 +115,7 @@ local function copied(edits)
 	return copy
 end
 
-function M.new(opts)
+local function new_text(opts)
 	--: Options = { text = Optional(String), content = Optional(pieces.Pieces), multiline = Optional(Boolean), password = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), saved = Optional(Saved) }
 	--: is(opts, Options)
 	local saved = opts.saved
@@ -127,13 +131,46 @@ function M.new(opts)
 	--: is(following, List(Hearing))
 	-- Closed, as the times of saved edits are of another clock.
 	local joined = nil --: is(joined, Optional(Joined))
+	local twins = {} --: is(twins, List(Text))
 	local finish = content.bytes
 	local anchor, caret, affinity = saved and saved.anchor or finish, saved and saved.caret or finish, saved and saved.affinity or "down"
 	local selected = { { anchor = anchor, caret = caret, affinity = affinity } }
 	--: is(selected, List(Selection))
 	return setmetatable({ content = content, joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, now_ms = opts.now_ms,
-		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, stuck = stuck, following = following }, Text)
+		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, stuck = stuck, following = following, twins = twins }, Text)
 end
+
+-- `done` and `undone` are the same lists in all twins, so they're only ever changed in place.
+function Text:twin()
+	local new = new_text({ content = self.content, multiline = self.multiline, password = self.password, can_change = self.can_change, now_ms = self.now_ms, saved = nil })
+	new.done, new.undone, new.known, new.joined = self.done, self.undone, self.known, self.joined
+	local all = self.twins
+	if #all == 0 then all[1] = self end
+	all[#all + 1] = new
+	new.twins = all
+	new:select(0, 0)
+	return new
+end
+
+function Text:leave()
+	for i, one in ipairs(self.twins) do if one == self then table.remove(self.twins, i) break end end
+	local alone = {} --: is(alone, List(Text))
+	self.twins, self.done, self.undone = alone, copied(self.done), copied(self.undone)
+end
+
+function Text:hold(content)
+	--: is(content, pieces.Pieces)
+	self.content = content
+	for _, one in ipairs(self.twins) do one.content = content end
+end
+
+local function clear(edits)
+	--: is(edits, List(Edit))
+	while #edits > 0 do table.remove(edits) end
+end
+--: is_function(clear, { List(Edit) }, {})
+
+M.new = new_text
 
 function Text:length() return self.content.bytes end
 
@@ -188,6 +225,12 @@ local function before(self)
 	--: is(self, Text)
 	local shown = self.shown
 	if shown then shown.before() end
+end
+-- Before the text itself changes, which all twins show.
+local function before_all(self)
+	--: is(self, Text)
+	before(self)
+	for _, one in ipairs(self.twins) do if one ~= self then before(one) end end
 end
 
 function Text:let_change(so)
@@ -317,7 +360,7 @@ end
 local function record(self, e)
 	--: is(self, Text)
 	--: is(e, Edit)
-	self.undone = {}
+	clear(self.undone)
 	local done = self.done
 	local last = done[#done]
 	if last and not self.closed and continues(e, last) then
@@ -349,6 +392,18 @@ local function record(self, e)
 	self.closed = false
 end
 
+-- Where a place in the text is after each of these was replaced, the last one first. Text that comes in exactly there is behind it.
+local function moved_by(places, at)
+	--: is(places, List(Going)); is(at, Number)
+	for i = #places, 1, -1 do
+		local one = places[i]
+		if one and at >= one.to and at > one.from then at = at + #one.text - (one.to - one.from)
+		elseif one and at > one.from then at = one.from end
+	end
+	return at
+end
+--: is_function(moved_by, { List(Going), Number }, { Number })
+
 -- Does what parts say, or takes it back, and selects the last of selected. Whether it could be done: not if a long text can't be read, and then nothing has changed.
 local function apply(self, parts, is_back, selected)
 	--: is(self, Text)
@@ -356,7 +411,6 @@ local function apply(self, parts, is_back, selected)
 	--: is(is_back, Boolean)
 	--: is(selected, List(Selection))
 	-- All as places in the text as it is now, from the last to the first, so that none moves another.
-	--: Going = { from = Number, to = Number, text = String }
 	local places, shift = {}, 0
 	--: is(places, List(Going))
 	local is_long = false
@@ -377,19 +431,37 @@ local function apply(self, parts, is_back, selected)
 	-- What comes back is another string than the one that `known` may still have of the same text.
 	local known = self.known
 	if known and is_long then content = pieces.sharing(content, known) end
-	self.content = content
+	self:hold(content)
 	choose(self, selected)
-	local shown, following = self.shown, self.following
-	for i = #places, 1, -1 do
-		local one = places[i]
-		if one then
-			-- The layout comes last, as it asks for what some of them keep, such as what is bold.
-			for _, hear in ipairs(following) do hear(one.from, one.to, one.text) end
-			if shown then shown.replaced(one.from, one.to, one.text) end
+	for _, one in ipairs(self.twins) do
+		if one ~= self then
+			local own = {} --: is(own, List(Selection))
+			for i, each in ipairs(one.selected) do own[i] = { anchor = moved_by(places, each.anchor), caret = moved_by(places, each.caret), affinity = each.affinity } end
+			choose(one, own)
+			-- What is typed next there is a step of its own.
+			one.closed = true
 		end
 	end
-	local shares = shown and shown.shares
-	if shares and is_long then shares(content) end
+	local function tell_shown(on)
+		--: is(on, Text)
+		local shown, following = on.shown, on.following
+		for i = #places, 1, -1 do
+			local one = places[i]
+			if one then
+				-- The layout comes last, as it asks for what some of them keep, such as what is bold.
+				for _, hear in ipairs(following) do hear(one.from, one.to, one.text) end
+				if shown then shown.replaced(one.from, one.to, one.text) end
+			end
+		end
+		local shares = shown and shown.shares
+		if shares and is_long then shares(content) end
+	end
+	--: is_function(tell_shown, { Text }, {})
+	tell_shown(self)
+	-- Another list, as one can leave because of what it's told.
+	local others = {} --: is(others, List(Text))
+	for _, one in ipairs(self.twins) do if one ~= self then others[#others + 1] = one end end
+	for _, one in ipairs(others) do tell_shown(one) end
 	return true
 end
 --: is_function(apply, { Text, List(Part), Boolean, List(Selection) }, { Boolean })
@@ -457,7 +529,7 @@ function Text:change(parts, kind, after)
 	--: is(kind, String)
 	--: is(after, List(Selection))
 	if not fits(self.content, parts) then error("an edit of another text", 2) end
-	before(self)
+	before_all(self)
 	local was = copied_selections(self.selected)
 	apply(self, parts, false, after)
 	record(self, { parts = parts, before = was, after = copied_selections(self.selected), kind = kind, at = self.now_ms() })
@@ -467,7 +539,7 @@ end
 function Text:again(e)
 	--: is(e, Edit)
 	if not fits(self.content, e.parts) then error("an edit of another text", 0) end
-	before(self)
+	before_all(self)
 	if not apply(self, e.parts, false, e.after) then error("a text that can't be read", 0) end
 	self.closed = true
 	record(self, e)
@@ -540,13 +612,16 @@ function Text:start_over(text)
 	self:set_text(text)
 	self:select(0, 0)
 	local last = self.done[#self.done]
-	self.done, self.undone, self.closed = {}, {}, true
+	clear(self.done)
+	clear(self.undone)
+	self.closed = true
 	if last then tell(self, "anew", last) end
 end
 
 function Text:know(content)
 	--: is(content, Optional(pieces.Pieces))
 	self.known = content
+	for _, one in ipairs(self.twins) do one.known = content end
 end
 
 local function is_stuck(self, is_forth)
@@ -556,7 +631,7 @@ local function is_stuck(self, is_forth)
 end
 
 function Text:undo()
-	before(self)
+	before_all(self)
 	local e = table.remove(self.done)
 	if not e then return end
 	if not apply(self, e.parts, true, e.before) then
@@ -569,7 +644,7 @@ function Text:undo()
 end
 
 function Text:redo()
-	before(self)
+	before_all(self)
 	local e = table.remove(self.undone)
 	if not e then return end
 	if not apply(self, e.parts, false, e.after) then
