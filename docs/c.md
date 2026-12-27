@@ -64,7 +64,7 @@ Little can be generated: of 121 functions the library used at first, 12 were cal
 | What does it point to? | `is_string(p)`: zero-terminated. `is_length_of(n, p)`: `n` elements; `is_size_of(n, p)`: `n` bytes; `has_length(p, 2)`; `is_one(p)`. `is_length_at(n, p)`, `is_size_at(n, p)`: `*n` is the capacity before and the count after. `is_list_of_strings(p)`: NULL-terminated array. `is_data_for(p, callback)`: always NULL. `is_field_of(p, T.f)`: a field of an object | yes, unless it's an opaque struct, which becomes a handle |
 | Is any content safe? | `takes_any(p)`, also for a type or field | yes, unless C only writes |
 | Does it contain addresses? | `is_plain(p)`: no | yes, for `void *` |
-| Does C keep it? | `keeps_nothing(p)`, `is_kept_by(p, x)`, with `takes_reference(p)` if `x` holds its own reference | yes, also for each address in a struct |
+| Does C keep it? | `keeps_nothing(p)`, `is_kept_by(p, x)`, with `takes_reference(p)` if `x` holds its own reference; `is_kept_forever(p)` for memory that C only reads and never lets go of | yes, also for each address in a struct |
 | Does the call free it? | `releases(p)`; `releases_at(p)` for `free(T **)` | part of the previous question |
 | Must an output slot be initialized? | `is_null_before(p)`, `only_writes(p)` | yes, for objects |
 | Does C write to it? | `only_reads(p)`, or `const` in the header | no; without it, strings aren't accepted |
@@ -101,12 +101,14 @@ Each field is a function: `c.AVFrame_width(frame)`, `c.AVFrame_set_width(frame, 
 
 | Question | Claims | Required |
 |---|---|---|
-| When is it called? | `is_called_during(cb)`: only during this call. `is_called_until(cb, x)`: as long as `x` exists; for a callback in a struct, `x` can be the result of the function that gets the struct | yes |
+| When is it called? | `is_called_during(cb)`: only during this call. `is_called_until(cb, x)`: as long as `x` exists; for a callback in a struct, `x` can be the result of the function that gets the struct. `is_called_forever(cb)`: for one in a struct that `is_kept_forever` | yes |
 | On which thread? | `is_called_on_same_thread(cb)`, `is_called_on_other_threads(cb)` | if the library starts threads |
 | By which functions? | `is_called_through(cb, x)`: only by calls involving `x` | no, but every call into the library is slow without it |
 | Are its arguments valid later? | `is_valid_during(p, cb)`; `is_new(p)` for an object created for this call | yes; `is_new` only to use the object |
 | What if the Lua function fails? | `is_answer_after_error(cb, 0)` | if it returns something |
 | Is every return value safe? | `takes_any_answer(cb)`, `answers_between(cb, 0, 10)` | if it returns something |
+| Does C only hand back the address that it returns? | `is_only_handed_back(cb)`: Lua returns a whole number in its place, 0 for NULL, and gets that number wherever a callback's parameter `is_only_handed_back` as well | if it returns an address |
+| May a buffer that it fills be NULL? | `never_null(p)`, `may_be_null(p)` | yes |
 
 An error in a callback is stored and raised once C has returned, because an error can't pass through C. A callback that refers to the object that keeps it is never freed, so close that object explicitly.
 

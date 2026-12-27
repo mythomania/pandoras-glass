@@ -81,9 +81,9 @@ local floor = math.floor
 --: Loaded = { kinds = Map(String, Kind), layouts = Map(String, Layout), endings = Map(String, Ending),
 --:     empties = Map(String, Address), callbacks = Map(Cell, Boolean), callback_count = Number, through_count = Number, texts = Map(String, String),
 --:     ids = Map(String, IdKind), busy = Number, kept = List(Kept), next_purge = Number, rounds = Number,
---:     has_threads = Optional(Boolean), calls_from_threads = Optional(Boolean), starts = Map(String, Function({ Address }, {})),
+--:     has_threads = Optional(Boolean), calls_from_threads = Optional(Boolean), starts = Map(String, Function({ Address }, {})), forever = Cell,
 --:     declare = Function({ String }, {}), find = Function({ String }, { Function({ Address }, {}) }) }
---   starts: the functions that have to be called before all others, and weren't yet
+--   starts: the functions that have to be called before all others, and weren't yet. forever: keeps what C never lets go of
 -- failed: whether a callback raised an error, with message. given: the cells that C may use. anchors: values to keep
 -- alive
 --: Running = { library = Optional(Loaded), given = List(Cell), anchors = Optional(Address), failed = Boolean, message = Optional(Address) }
@@ -547,6 +547,19 @@ return function(outside)
 			if one then
 				one.link.write(one.memory.p, one.index, one.before, 0)
 				cells.attach(label, keeper, one.cell)
+				cells.drop(one.cell)
+			end
+		end
+	end
+
+	-- The same if C never lets go of them, nor of the memory that they are in, which keeps their addresses.
+	function tools.keep_lent_forever(library, count, store)
+		--: is(library, Loaded); is(count, Number); is(store, Cell)
+		cells.keep(library.forever, store)
+		while #lent > count do
+			local one = table.remove(lent)
+			if one then
+				cells.keep(library.forever, one.cell)
 				cells.drop(one.cell)
 			end
 		end
@@ -1054,6 +1067,7 @@ return function(outside)
 		if not library then
 			loads = loads + 1
 			library = raw.new_library(file and file.load(), loads)
+			library.forever = cells.new()
 			for own_name, layout in pairs(raw.plain) do
 				library.layouts[own_name] = layout
 			end

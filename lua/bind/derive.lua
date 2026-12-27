@@ -71,6 +71,9 @@ local EXACT = 2 ^ 53 - 1
 -- The largest finite values by size in bytes.
 local LARGEST = { [4] = (2 - 2 ^ -23) * 2 ^ 127, [8] = (2 - 2 ^ -52) * 2 ^ 1023 }
 
+-- The keeper of a callback that C never stops calling.
+local FOREVER = -1
+
 local NO_ARGUMENT = { kind = "", text = "", number = 0 }
 --: is(NO_ARGUMENT, Argument)
 
@@ -94,7 +97,7 @@ for word, question, shape in ([[
 	is_failure:failure:c never_fails:failure: is_failure_below:failure:v is_failure_if:failure:f has_reason:reason:f
 	is_zero_on_success:zero:s sets_errno:errno: is_written_on_failure:both:s
 	writes_to:leads:s never_writes_to:leads:s is_new:new:s is_new_or_kept_by:new:sp may_change:change:s may_be_used_during:use:s
-	is_called_through:through:sp is_called_during:called:s is_called_until:called:sp is_called_on_other_threads:caller:s is_called_on_same_thread:caller:s
+	is_called_through:through:sp is_called_during:called:s is_called_until:called:sp is_called_forever:called:s is_called_on_other_threads:caller:s is_called_on_same_thread:caller:s
 	gives_error_number:failure: is_never:never:sv*
 	is_answer_after_error:answer:sv takes_any_answer:answers:s answers_between:answers:svv is_followed_by:followed:skf
 	takes_any_order:order:s needs_order:order:s is_always_ready:ready:s is_ready_after:ready:sf
@@ -108,7 +111,7 @@ end
 
 -- Claims that can be written but aren't supported yet. A function with one of them can't be called.
 local UNBUILT = {
-	is_kept_forever = "keeping something forever", releases_on_success = "releasing something only in some cases",
+	releases_on_success = "releasing something only in some cases",
 	is_failure_if = "calling a function to find out whether something failed",
 	has_reason = "calling a function for the reason of a failure", is_written_on_failure = "results of a call that failed",
 	may_change = "changing what C keeps", may_be_used_during = "using something that a running call uses",
@@ -128,12 +131,12 @@ for word, about, other in ([[
 	is_string:TA: is_length_of:MTA:N is_size_of:MTA:N is_count_of:A:N has_length_times:A:N are_below:MA:NA are_together_between:M:MA is_length_at:MT:P is_size_at:MT:P has_length:MPHA: has_length_from:MA: has_length_from_both:M: is_one:MPHOA:
 	is_sealed:M: is_from:M: is_list_of_strings:M: is_never:NMPA:
 	is_data_for:DA:COD has_size_at:MA: is_handle:OHA: points_to:MA: is_plain:MA: is_same:OMT:OMT
-	keeps_nothing:OMTPHANF: is_not_captured:OMTPHAF: is_kept_by:OMTA:OI releases:O: takes_reference:O:
+	keeps_nothing:OMTPHANF: is_not_captured:OMTPHAF: is_kept_by:OMTA:OI is_kept_forever:M: releases:O: takes_reference:O:
 	only_reads:OMTPHAF: only_writes:OMPHAF: reads_and_writes:OMPHAF: may_be_null:OMTPHCDAIF: never_null:OMTPHCDAI:
 	is_between:NMPA: takes_any:NMTPA: is_one_of:NMPA: is_flags:NMPA: is_boolean:NMPA:
-	is_released_by:OH: points_into:OMTH:OMT is_valid_until:OMTH: is_static:OMTHA: is_valid_during:OA:C is_called_during:C: is_called_on_other_threads:C: is_called_on_same_thread:C:
+	is_released_by:OH: points_into:OMTH:OMT is_valid_until:OMTH: is_static:OMTHA: is_valid_during:OA:C is_called_during:C: is_called_forever:C: is_called_on_other_threads:C: is_called_on_same_thread:C:
 	is_checked_by:IVMNA: is_only_for:IONA: is_below:N:IOA belongs_to:IA:I is_another:IA:IA is_only_through:I: is_never_after:I: is_unfinished_until:O:I is_finished:O: is_true:N: is_false:N: is_unit:V: are_apart:VA:VA are_apart_in_turn:MA: is_at_most:NA:NA is_finite:NMPA:
-	is_bits:NA: is_only_handed_back:DA: starts_threads:NA:
+	is_bits:NA: is_only_handed_back:DAC: starts_threads:NA:
 	is_zero_on_success:N: writes_to:O: never_writes_to:O: is_new:OH: is_new_or_kept_by:O:O is_called_until:C:OI
 	is_called_through:C:O
 	is_answer_after_error:C: takes_any_answer:C: answers_between:C: takes_any_order:O: needs_order:O: is_always_ready:O:
@@ -1294,7 +1297,7 @@ function Deriver:add_field(shape, struct_name, path, type, offset, in_union, lev
 	elseif target.kind == "pointer" and to and resolve(to).kind == "function" and get("called") and not outer and not in_union then
 		local called = get("called")
 		-- Without a word about NULL, nobody has looked whether it may be.
-		if called and (called.word == "is_called_during" or called.word == "is_called_until") and (null ~= nil or self:claim_about(shape.record.tag, "starts_as")) then
+		if called and (called.word == "is_called_during" or called.word == "is_called_until" or called.word == "is_called_forever") and (null ~= nil or self:claim_about(shape.record.tag, "starts_as")) then
 			local callback, text = self:field_callback(type, layout.name, path)
 			-- field_callback has said if one of these wasn't needed.
 			for _, question in ipairs({ "through", "caller", "answers", "answer" }) do
@@ -1730,6 +1733,13 @@ function Deriver:keep(plan, subject, is_read, direction, is_result)
 			self:lack("C may still write to `" .. self:show(subject) .. "` while it keeps it, which isn't supported", "only_reads(it)",
 				subject, nil)
 		end
+	elseif fact.word == "is_kept_forever" then
+		plan.keep = "forever"
+		if plan.how ~= "memory" or plan.nullable then
+			self:unsupported("only memory that is always there can be kept forever, and `" .. self:show(subject) .. "` is something else", subject)
+		elseif not is_read then
+			self:lack("C may still write to `" .. self:show(subject) .. "` while it keeps it, which isn't supported", "only_reads(it)", subject, nil)
+		end
 	elseif fact.word == "releases" or fact.word == "releases_at" then
 		plan.keep, plan.nullable = "release", false
 		if (fact.word == "releases_at") ~= plan.is_at then
@@ -1865,7 +1875,7 @@ function Deriver:callback(type, subject, is_field)
 					self:unsupported("`" .. self:show(inside) .. "` can't be passed to Lua: an id of more than 16 bytes isn't supported", inside)
 				end
 			end
-		elseif target.kind == "pointer" and to_type and self:answer(inside, "handed") and resolve(to_type).kind == "void" then
+		elseif target.kind == "pointer" and to_type and self:answer(inside, "handed") then
 			plan.how, text = "handed", "Number"
 		elseif target.kind == "pointer" and to_type then
 			local what, null = self:answer(inside, "what"), self:answer(inside, "null")
@@ -1913,9 +1923,9 @@ function Deriver:callback(type, subject, is_field)
 					if plan.memory ~= "Bytes" or not (content and content.word == "takes_any") then
 						self:lack("no claim says that any content of `" .. self:show(inside) .. "` is safe, or it isn't bytes", "takes_any(it)", inside, nil)
 					end
-					plan.how, plan.nullable = "room", false
-					if not (null and null.word == "never_null") then
-						self:lack("no claim says that `" .. self:show(inside) .. "`, which the callback fills, is always there", "never_null(it)", inside, nil)
+					plan.how = "room"
+					if not null then
+						self:lack("no claim says whether `" .. self:show(inside) .. "`, which the callback fills, is always there", "never_null(it), or may_be_null(it)", inside, nil)
 					end
 				elseif not to_type.const and not (direction and direction.word == "only_reads") then
 					self:lack("no claim says whether C expects the callback to write to `" .. self:show(inside) .. "`",
@@ -1941,7 +1951,11 @@ function Deriver:callback(type, subject, is_field)
 	if result and resolve(result).kind ~= "void" then
 		result_text = "Number"
 		local answers, after = self:answer(subject, "answers"), self:answer(subject, "answer")
-		if not is_number(result) then
+		local is_handed = resolve(result).kind == "pointer" and self:answer(subject, "handed") ~= nil
+		if is_handed then
+			answer.how, answer.hi = "handed", EXACT
+			callback.result = answer
+		elseif not is_number(result) then
 			self:unsupported("`" .. label .. "` returns a type that Lua can't create", subject)
 		else
 			answer.lo, answer.hi = limits(result)
@@ -1964,11 +1978,14 @@ function Deriver:callback(type, subject, is_field)
 			self:lack("no claim says what C receives if `" .. label .. "` fails", "is_answer_after_error(it, ...)", subject, nil)
 		else
 			callback.answer = self:value_of(value, subject)
+			if answer.how == "handed" and callback.answer ~= 0 then self:unsupported("only NULL can be the answer of `" .. label .. "` after an error", subject) end
 		end
 	end
 	local called = self:answer(subject, "called")
 	callback.is_during = called ~= nil and called.word == "is_called_during"
-	if called and not callback.is_during then
+	if called and called.word == "is_called_forever" then
+		callback.keeper, callback.stays = FOREVER, is_field
+	elseif called and not callback.is_during then
 		callback.keeper = index_in(called, 1)
 		callback.stays = is_field and (called.rest[1] or NO_ARGUMENT).text == "result"
 	end
@@ -2318,7 +2335,9 @@ function Deriver:pointer(param, subject)
 	end
 	self:check_inside(plan, plan.memory, subject, "")
 	self:keep(plan, subject, is_read, direction, false)
-	if layout and layout.has_addresses and plan.keep ~= "nothing" then
+	local has_others = false
+	for _, field in ipairs(layout and layout.fields or {}) do has_others = has_others or field.memory ~= "" or field.how == "string" or field.how == "handle" or field.how == "owner" end
+	if layout and layout.has_addresses and plan.keep ~= "nothing" and (plan.keep ~= "forever" or has_others) then
 		self:unsupported("C keeps `" .. plan.label .. "`, which has addresses, and that isn't supported", subject)
 	end
 	plan.is_read = plan.is_read and (layout ~= nil or plan.memory == "Floats" or plan.memory == "Doubles")
@@ -3445,6 +3464,20 @@ function Deriver:check_fit(call)
 	end
 end
 
+-- Whether C calls one of the functions in this layout forever.
+function Deriver:is_called_forever(name)
+	--: is(name, String)
+	local layout = self.library.layouts[name]
+	for _, field in ipairs(layout and layout.fields or {}) do
+		local callback = field.callback
+		if callback and callback.keeper == FOREVER then
+			return true
+		end
+	end
+	return false
+end
+--: is_function(Deriver.is_called_forever, { Deriver, String }, { Boolean })
+
 -- 0 if no callback in this layout, or in what it points to, stays after a call. 1: only in itself. 2: further in
 function Deriver:depth_of_staying(name, seen)
 	--: is(name, String); is(seen, Map(String, Boolean))
@@ -3473,7 +3506,9 @@ function Deriver:check_plan(plans, call)
 		if plan.how == "memory" or plan.how == "value" then
 			local depth = self:depth_of_staying(plan.memory, {})
 			local is_kept = first ~= nil and #call.results == 1 and first.how == "handle" and first.from == 0 and first.is_new and call.failure.how == "null"
-			if depth > 0 and not is_kept then
+			if plan.keep ~= "forever" and self:is_called_forever(plan.memory) then
+				self:unsupported("C calls the functions in `" .. plan.label .. "` forever, and no claim says that it keeps them: is_kept_forever(it)", subject)
+			elseif depth > 0 and not is_kept and plan.keep ~= "forever" then
 				self:unsupported("the result has to keep the functions in `" .. plan.label .. "`, and isn't a new object, or NULL after a failure", subject)
 			elseif depth > 1 then
 				self:unsupported("functions that the result keeps are in a struct inside of `" .. plan.label .. "`", subject)
