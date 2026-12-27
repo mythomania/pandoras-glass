@@ -21,7 +21,7 @@ local M = {}
 -- to: an address starting with http:, https:, mailto:, /, # or ?. picture: shown before the text; `lay` in the rule can arrange them as "picture" and "text".
 --: Link = { kind = "link", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, label = Optional(String), picture = Optional(String), to = String }
 -- An item of a menu. checked: "true" or "false" for toggles. line: a separator above it. items: a submenu. opens, keys: as for buttons; keys only work in the menu of a page.
---: Item = { keys = Optional(List(String)), key = String, text = String, press = Optional(Function({}, {})), off = Optional(Boolean), checked = Optional(String), line = Optional(Boolean), items = Optional(Function({}, { List(Item) })), opens = Optional(String) }
+--: Item = { states = Optional(List(String)), keys = Optional(List(String)), key = String, text = String, press = Optional(Function({}, {})), off = Optional(Boolean), checked = Optional(String), line = Optional(Boolean), items = Optional(Function({}, { List(Item) })), opens = Optional(String) }
 -- label: its name, if it isn't the text. off: disabled. keys: shortcuts such as "ctrl+shift+z" that work regardless of focus, unless a text field uses them.
 -- menu: opens a menu instead of calling press. opens, closes: the key of the dialog that `press` opens or closes, so that a page can do it without the program. The dialog belongs to the
 -- first button that opens it, and returns the focus there.

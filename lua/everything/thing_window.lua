@@ -1123,6 +1123,12 @@ function M.open(program, first, saved, told, as, spot, inside)
 	end
 	--: is_function(actions_for, { List(Thing) }, { Map(String, invoking.Action), List(String), Set(String) })
 
+	local function is_destructive(id)
+		--: is(id, String)
+		local person = people[id]
+		return person and person.is_destructive
+	end
+	--: is_function(is_destructive, { String }, { Optional(Boolean) })
 	local function label_of(id)
 		--: is(id, String)
 		local person = people[id]
@@ -1289,11 +1295,11 @@ function M.open(program, first, saved, told, as, spot, inside)
 		local actions, order = actions_for(what)
 		local contexts, items = contexts_of(what), {} --: is(items, Map(Number, markings.Item))
 		local arranged = in_slots(what, order)
-		for slot, one in pairs(arranged) do if actions[one] then items[slot] = { id = one, label = label_of(one), hint = key_of(one) } end end
+		for slot, one in pairs(arranged) do if actions[one] then items[slot] = { id = one, label = label_of(one), hint = key_of(one), is_destructive = is_destructive(one) } end end
 		local others = {} --: is(others, List(markings.Item))
 		local is_in_slot = {} --: is(is_in_slot, Set(String))
 		for _, one in pairs(items) do is_in_slot[one.id] = true end
-		for _, one in ipairs(order) do if not is_in_slot[one] then others[#others + 1] = { id = one, label = label_of(one), hint = key_of(one) } end end
+		for _, one in ipairs(order) do if not is_in_slot[one] then others[#others + 1] = { id = one, label = label_of(one), hint = key_of(one), is_destructive = is_destructive(one) } end end
 		local w, h = window.size()
 		local x, y = event.x or w / 2, event.y or h / 2
 		window.open_menu(x, y, event.is_held, items, others, function(how, chosen_id, slot)
@@ -1433,7 +1439,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		--: is(out, List(presentations.Control))
 		local function button(id, is_on)
 			--: is(id, String); is(is_on, Optional(Boolean))
-			return { id = id, label = label_of(id), hint = key_of(id), is_on = is_on }
+			return { id = id, label = label_of(id), hint = key_of(id), is_on = is_on, is_destructive = is_destructive(id) }
 		end
 		--: is_function(button, { String, Optional(Boolean) }, { rows.Button })
 		local function press_one(id)
@@ -1497,7 +1503,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		local everything = { id = "more", label = people.all_actions and people.all_actions.label or "", is_brief = true, says = function() return nil end, is_kept = function() return false end, groups = function()
 			local ids = {} --: is(ids, List(String))
 			for i, one in ipairs(offered_now()) do ids[i] = one.id end
-			return offered.groups(ids, program.buttons.groups, function(id) return { id = id, label = label_of(id), note = key_of(id), is_on = false } end)
+			return offered.groups(ids, program.buttons.groups, function(id) return { id = id, label = label_of(id), note = key_of(id), is_on = false, is_destructive = is_destructive(id) } end)
 		end, pick = press_one } --: is(everything, choosers.Chooser)
 		out[#out + 1] = { id = "more", label = everything.label, lines = {}, is_kept = false, chooser = everything }
 	end
@@ -1656,7 +1662,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				local id, what = each.id, each.what
 				if id == "find" then continue end
 				local one = what[1]
-				out[#out + 1] = { key = "do " .. id, is_last = people[id] and people[id].is_last, label = label_of(id), words = people[id] and people[id].words, note = one and (#what > 1 and count_of(what) .. " items" or one.name) or "", hint = key_of(id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
+				out[#out + 1] = { key = "do " .. id, is_destructive = is_destructive(id), is_last = people[id] and people[id].is_last, label = label_of(id), words = people[id] and people[id].words, note = one and (#what > 1 and count_of(what) .. " items" or one.name) or "", hint = key_of(id), run = function() run(id, what, { via = "palette", at = nil }, nil) end }
 			end
 			local places = view and view.places
 			for _, one in ipairs(places and places() or {}) do out[#out + 1] = { key = "go " .. one.key, label = one.label, words = one.words, note = one.note, run = one.go } end

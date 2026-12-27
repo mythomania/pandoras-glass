@@ -12,7 +12,8 @@ local M = {}
 --   chosen in something, and never for all of that. is_here: by a key or the wheel it's about the window, whatever is chosen in it. of_interface: it's a function of the interfaces, as they have it
 --   is_apart: it never gets a place in the marking menu or among the buttons by itself, and is after everything else in the search
 --   words: more words that the command palette finds it by, such as earlier labels. They aren't shown
---: Person = { label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), words = Optional(String) }
+--   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
+--: Person = { is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -20,7 +21,7 @@ M.people = {
 	move_to = { label = "Move to folder…", of_interface = true },
 	add_folder = { label = "New folder", asks = "Folder name", is_here = true, of_interface = true },
 	remove = { label = "Move to trash", only_chosen = true },
-	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", only_chosen = true, is_last = true, is_apart = true },
+	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", is_destructive = true, only_chosen = true, is_last = true, is_apart = true },
 	copy = { label = "Copy" },
 	take = { label = "Cut", only_chosen = true },
 	put = { label = "Paste", is_here = true },
@@ -49,7 +50,7 @@ M.people = {
 	no_stay = { label = "Stop running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	clipboard_on = { label = "Turn on clipboard history", words = "clipboard manager remember copies", is_here = true },
 	clipboard_off = { label = "Turn off clipboard history", words = "clipboard manager stop disable remember copies", is_here = true },
-	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_here = true },
+	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_destructive = true, is_here = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
 	unpack = { label = "Extract Here", words = "unpack unzip untar decompress archive zip tar" },
@@ -118,7 +119,7 @@ M.people = {
 	stroke_color = { label = "Color", words = "drawing stroke line", is_here = true },
 	fill_color = { label = "Fill", words = "drawing background color", is_here = true },
 	stroke_size = { label = "Size", words = "drawing width thickness line font", is_here = true },
-	discard = { label = "Discard changes", is_here = true },
+	discard = { label = "Discard changes", is_destructive = true, is_here = true },
 	save = { label = "Save", is_here = true },
 	show_changes_since_commit = { label = "Show changes since last commit", words = "compare diff difference git version", is_here = true },
 	show_changes = { label = "Show changes", words = "compare diff difference unsaved", is_here = true },
@@ -180,8 +181,8 @@ M.people = {
 	next_table = { label = "Next table", is_here = true },
 	previous_table = { label = "Previous table", is_here = true },
 	show_tables = { label = "Show all tables", is_here = true },
-	keep_mine = { label = "Overwrite with my version" },
-	take_theirs = { label = "Load the version on disk" },
+	keep_mine = { label = "Overwrite with my version", is_destructive = true },
+	take_theirs = { label = "Load the version on disk", is_destructive = true },
 	reload = { label = "Reload", is_here = true },
 	go_to_symbol = { label = "Go to symbol…", words = "functions classes methods headings outline table of contents definitions list", is_here = true },
 	show_line_numbers = { label = "Show line numbers", is_here = true },
@@ -215,7 +216,7 @@ M.people = {
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
 	delete_copy = { label = "Delete copy", words = "remove clipboard", only_chosen = true },
-	erase_copy = { label = "Delete copy permanently…", words = "erase remove clipboard history", only_chosen = true },
+	erase_copy = { label = "Delete copy permanently…", words = "erase remove clipboard history", is_destructive = true, only_chosen = true },
 	leave_out_program = { label = "Don't remember copies from this program…", words = "exclude ignore block application clipboard history", only_chosen = true },
 	look_desktop = { label = "Use system theme", is_here = true },
 	behind_nothing = { label = "Show picture without background", is_here = true },
@@ -815,7 +816,7 @@ M.groups = {
 -- The appearance that is usual for a color scheme or a type of file, as in the table `appearance` of settings.toml. What is usual otherwise is in everything.declared_settings. In a folder, a click on empty space ends the selection, and things are dropped there.
 M.look = values.fields(json.read_any([[
 {
-	"dark": { "colors": { "background": "#15171c", "text": "#e6e9ef", "secondary_text": "#b4bcc9", "border": "#3a404b", "accent": "#5b93f5" } },
+	"dark": { "colors": { "background": "#15171c", "text": "#e6e9ef", "secondary_text": "#b4bcc9", "border": "#3a404b", "accent": "#5b93f5", "danger": "#ff8a85" } },
 	"by_type": {
 		"picture": { "transparent_picture_background": "nothing", "click_through_empty_space": true },
 		"film": { "transparent_picture_background": "nothing", "click_through_empty_space": true },

@@ -247,6 +247,7 @@ function Colors.read(at)
 		secondary_text = setting(at, "secondary_text", COLOR, 0xff454c59, "Less important text."),
 		border = setting(at, "border", COLOR, 0xffc3c9d4, "Lines and borders."),
 		accent = setting(at, "accent", COLOR, 0xff2f6fde, "Selection and focus."),
+		danger = setting(at, "danger", COLOR, 0xffa51219, "Actions that delete something for good. The same as text: they look like the others."),
 		crop_shade = setting(at, "crop_shade", COLOR, 0xff000000, "What is cropped off."),
 	}, Colors)
 end

@@ -215,7 +215,7 @@ function M.new(o)
 			text, is_ready = why or about(items, sum), why == nil
 			noted:wrote("counted")
 		end)
-		o.confirm({ question = #items == 1 and "Delete “" .. (name or first.path) .. "” permanently?" or "Delete " .. #items .. " items permanently?", about = function()
+		o.confirm({ is_destructive = true, question = #items == 1 and "Delete “" .. (name or first.path) .. "” permanently?" or "Delete " .. #items .. " items permanently?", about = function()
 			noted:read("counted")
 			return text
 		end, is_ready = function()

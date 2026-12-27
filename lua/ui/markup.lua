@@ -182,7 +182,7 @@ local function menu_of(on, items, name, id, top)
 	--: is(out, List(Piece))
 	for _, one in ipairs(items) do
 		if one.line then out[#out + 1] = element("li", { { "role", "separator" } }, {}) end
-		local all, more, opens, inner = attributes():add("role", one.checked and "menuitemcheckbox" or "menuitem"):add("type", "button"), one.items, one.opens, id .. "//" .. id_of(one.key)
+		local all, more, opens, inner = attributes():add("class", class(nil, one.states)):add("role", one.checked and "menuitemcheckbox" or "menuitem"):add("type", "button"), one.items, one.opens, id .. "//" .. id_of(one.key)
 		if one.checked then all:add("aria-checked", one.checked) end
 		if one.off then all:add("aria-disabled", "true")
 		elseif more then all:add("aria-haspopup", "menu"):add("popovertarget", inner)

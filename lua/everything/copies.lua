@@ -178,7 +178,7 @@ function M.new(o)
 	--: is_function(called, { List(Copy) }, { String })
 	local function erase(copies, told)
 		--: is(copies, List(Copy)); is(told, Function({ String }, {}))
-		o.confirm({ question = #copies == 1 and "Delete this copy permanently?" or "Delete " .. #copies .. " copies permanently?", about = called(copies) .. " will be removed from the clipboard history. This can't be undone.", yes = "Delete", run = function()
+		o.confirm({ is_destructive = true, question = #copies == 1 and "Delete this copy permanently?" or "Delete " .. #copies .. " copies permanently?", about = called(copies) .. " will be removed from the clipboard history. This can't be undone.", yes = "Delete", run = function()
 			local last = history.last()
 			for _, one in ipairs(copies) do if last and one.id == last.id then o.clear_clipboard() end end
 			history.erase(copies, function(why) told(why and "Can't delete: " .. why or "Deleted permanently") end)
@@ -252,7 +252,7 @@ function M.new(o)
 	end
 	--: is_function(set_on, { Boolean }, {})
 	local function clear()
-		o.confirm({ question = "Clear the clipboard history?", about = "All copies will be deleted permanently, except for what is on the shelf. This can't be undone.", yes = "Clear", run = function()
+		o.confirm({ is_destructive = true, question = "Clear the clipboard history?", about = "All copies will be deleted permanently, except for what is on the shelf. This can't be undone.", yes = "Clear", run = function()
 			if history.last() then o.clear_clipboard() end
 			history.erase_all(function(why) o.say(why and "Can't clear the clipboard history: " .. why or "The clipboard history was cleared") end)
 		end })

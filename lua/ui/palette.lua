@@ -21,8 +21,10 @@ local timers = require("ui.timer")
 
 local M = {}
 
+local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
+
 --: Small = { picture = Optional(paints.Image), text = Optional(String) }
---: Item = { replaces = Optional(Boolean), is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
+--: Item = { is_destructive = Optional(Boolean), replaces = Optional(Boolean), is_offer = Optional(Boolean), stays = Optional(Boolean), is_first = Optional(Boolean), rank = Optional(Number), is_last = Optional(Boolean), key = String, label = String, words = Optional(String), note = Optional(String), hint = Optional(String), small = Optional(Function({}, { Optional(Small) })), run = Function({}, {}) }
 -- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
 --: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
 --: Options = { kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
@@ -164,7 +166,7 @@ function M.new(o)
 		local seen = { look = look.small or NONE, text = "" } --: is(seen, things.Cell)
 		if small and small.picture then seen = { look = look.small or NONE, thing = { kind = "picture", key = "picture", look = look.seen, picture = key, label = "" } } end
 		local note = item and item.note or small and small.text and small.text:gsub("%s+", " ") or ""
-		return { seen, { look = look.label or NONE, text = item and item.label or "" }, { look = look.note or NONE, text = note }, { look = look.hint or NONE, text = item and item.hint or "" } }
+		return { seen, { look = look.label or NONE, states = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, { look = look.note or NONE, text = note }, { look = look.hint or NONE, text = item and item.hint or "" } }
 	end
 	--: is_function(row, { String }, { List(things.Cell) })
 	return { active = active, stop = stop, text = function() return field:text() end, set_text = function(text)

@@ -185,10 +185,20 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 	local window_edge, finder_edge = halo_of(window_halo), halo_of(finder_halo)
 
 	local inked, lined, accented = color("ink", ink), color("line", thin(line, 0.8 * edge)), color("accent", accent)
+	-- For what is destructive, which has less contrast than the text and may need an outline sooner.
+	local danger = colors.danger.value
+	local function danger_halo(opacity, done, halo)
+		--: is(opacity, Number); is(done, List(kinds.Effect)); is(halo, Number)
+		local contrasts = look.minimum_text_contrast
+		local wanted = is_blurred and effects.is_blurred(done) and contrasts.blurred_backdrop.value or contrasts.unblurred_backdrop.value
+		return halo > 0 and halo or worst(danger, paper, opacity, accent) < wanted and 1 or 0
+	end
+	--: is_function(danger_halo, { Number, List(kinds.Effect), Number }, { Number })
 	local function colors_at(opacity)
 		--: is(opacity, Number)
+		local for_danger = danger_halo(opacity, {}, halo_at(opacity, {}))
 		local clear, halo = is_clear(opacity, {}), halo_at(opacity, {})
-		return { fill = thin(paper, opacity), line = thin(mixed(line, ink, 0.75), edge), ink = ink, pale = pale,
+		return { fill = thin(paper, opacity), line = thin(mixed(line, ink, 0.75), edge), ink = ink, pale = pale, danger = danger, danger_halo = for_danger > 0 and { color = paper, wide = HALO * for_danger } or nil,
 			active = clear and selected.fill or thin(mixed(accent, paper, SOFT), opacity), active_line = clear and selected.edge or nil, marked = clear and selected.fill or thin(ink, 0.25), marked_line = clear and selected.edge or nil, round = CONTROL * round,
 			halo = halo > 0 and { color = paper, wide = HALO * halo } or nil }
 	end
@@ -268,9 +278,10 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 	local over_all = { fill = color("solid", paper), line = lined, round = INNER * round, down = 0.25, shadows = around } --: is(over_all, looks.Rule)
 	local item = { across = 0.625, down = 0.25, when = { { active = true, fill = soft } } } --: is(item, looks.Rule)
 	-- What is around the cells of a table, which are drawn in `cells`.
+	local destructive = { state = "destructive", color = color("danger", danger), halo = halo_of(danger_halo(min(window, small), backdrop.window, window_halo)) } --: is(destructive, looks.When)
 	local function table_(size)
 		--: is(size, Number)
-		local button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } } --: is(button, looks.Rule)
+		local button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, destructive, { active = true, ring = accented } } } --: is(button, looks.Rule)
 		local known = grids[size] or looks.sheet(with_search({
 			page = { fill = ground, color = inked, halo = window_edge, size = letters * size, across = 0.375 * space, down = 0.375 * space },
 			top = { across = 0.375, bottom = 0.375 }, trouble = { size = 0.875 }, both = { lay = { kind = "across", gap = 0.375 } }, note = { color = palest, size = 0.875 },
@@ -420,7 +431,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			row = { lay = { kind = "places", gap = 0.75, columns = { { kind = "fixed", size = 2.25 }, { kind = "fit" }, { kind = "share", of = 1 }, { kind = "fit" } }, lines = { { "small", "label", "note", "hint" } } }, across = 0.5, down = 0.25, round = 0.375 * round,
 				when = { { hovered = true, fill = found_over }, { chosen = true, fill = found, shadows = found_around } } },
 			small = { least_h = 1.75, most_h = 1.75 }, seen = { most_h = 1.75, most_w = 2.25 },
-			label = { down = 0.125 }, note = { down = 0.125, color = palest }, hint = { down = 0.125, color = palest },
+			label = { down = 0.125, when = { { state = "destructive", color = color("danger", danger), halo = halo_of(danger_halo(finder, backdrop.finder, finder_halo)) } } }, note = { down = 0.125, color = palest }, hint = { down = 0.125, color = palest },
 			nothing = { color = palest, across = 1, down = 0.5 },
 			help = { color = palest, size = 0.875, across = 0.3 },
 		}),
