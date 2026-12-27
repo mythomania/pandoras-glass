@@ -32,7 +32,7 @@ function M.new(picture, told)
 	-- cells: row after row, for those that have something.
 	local self = setmetatable({ across = 0, down = 0, width = picture.width, height = picture.height, cells = {}, is_known = false, has_any = false, request = nil, is_over = false }, Solid)
 	--: is(self.cells, Set(Number))
-	--: is(self.request, Optional(pictures.Request))
+	--: is(self.request, Optional(larges.Request))
 	local step = max(1, max(picture.width, picture.height) / SIDE)
 	local size = { width = max(1, floor(picture.width / step + 0.5)), height = max(1, floor(picture.height / step + 0.5)) } --: is(size, pictures.Size)
 	self.across, self.down = ceil(size.width / CELL), ceil(size.height / CELL)

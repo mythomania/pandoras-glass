@@ -519,10 +519,13 @@ function Sound.read(at)
 		default_volume_percent = setting(at, "default_volume_percent", whole(0, 100), 100, "Volume of a video or sound that is opened for the first time."),
 		after_playing = setting(at, "after_playing", choice({ "stop", "next", "repeat" }), "stop", "After an audio file played in a folder ends. next: the folder's next audio file plays. repeat: the same file plays again."),
 		visualization = setting(at, "visualization", choice({ "spectrum", "oscilloscope", "none" }), "spectrum", "What moves with the audio that plays. none: nothing is computed."),
+		max_waveform_cache_mebibytes = setting(at, "max_waveform_cache_mebibytes", number(0, 65536), 128, "Disk space limit for the waveforms kept of audio files. Above it, the least recently used are deleted. 0: none are kept."),
 		spectrum_bars = setting(at, "spectrum_bars", whole(4, 128), 24, "Number of bars of the spectrum."),
 		spectrum_scale = setting(at, "spectrum_scale", choice({ "log", "mel" }), "log", "Frequency scale of the spectrum, 40 Hz–16 kHz."),
 		spectrum_fall_ms = setting(at, "spectrum_fall_ms", whole(0, 5000), 500, "Time a bar of the spectrum takes to fall from the top, in milliseconds. 0: bars don't fall slowly."),
 		spectrum_hold_ms = setting(at, "spectrum_hold_ms", whole(0, 5000), 700, "Time a peak mark of the spectrum stays before it falls, in milliseconds."),
+		spectrogram_scale = setting(at, "spectrogram_scale", choice({ "log", "mel", "linear" }), "log", "Frequency scale of the spectrogram, up to half the sample rate. log: from 40 Hz."),
+		spectrogram_colors = setting(at, "spectrogram_colors", choice({ "magma", "viridis", "gray" }), "magma", "Color map of the spectrogram, from −120 dB to 0 dB."),
 	}, Sound)
 end
 
