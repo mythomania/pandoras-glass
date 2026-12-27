@@ -974,6 +974,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		end
 		return out
 	end)(),
+	drop_draft = function(path) sys.files.remove(path) end,
 	shipped = { anywhere = shipped.anywhere, sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
 	file_system_of = function(path)
 		local there = sys.files.status(path)
