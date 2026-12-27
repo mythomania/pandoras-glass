@@ -172,3 +172,17 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
 - **The background color that Excalidraw keeps in a drawing** isn't shown. Taken: the board has the background of the program, so that it's dark in the dark mode, with the drawing's colors turned around as Excalidraw does it.
 - **Web addresses on a board** are cards. Taken: nothing is loaded before a click.
 - **tldraw.** Taken: reading only, and later.
+
+
+## Lists of things that aren't files
+Taken by the agent that wrote the design in [lists](lists.md), not settled by the user. Nothing is built.
+
+- **Squares, while the pointer rests.** With nothing selected, scrolling goes toward the square under the pointer, and after each step the squares are laid out anew. Taken: the folder first scrolled toward stays the target until the pointer moves 8 pixels or a button is pressed, and is drawn as hovered meanwhile. Otherwise each step would go toward whatever landed under the pointer.
+- **Squares, when the selection is the shown folder or above it.** It gives no direction then. Taken: the square under the pointer is the target.
+- **Asking before ending things.** Taken: only "Kill" asks, as the one function marked destructive; "End" and stopping a service don't, and say that they can't be undone or offer Undo. Ending something that the app itself runs under, such as the desktop session, asks too.
+- **A list that re-sorts while you look at it.** Taken: the order stands still while a pointer button is down on it or a menu of it is open, and otherwise follows every update. Open: whether it should only change on a key or click.
+- **Whose processes are listed.** Taken: everyone's, as far as the system shows them; only your own can be ended.
+- **How often processes are measured.** Taken: every 2 seconds, a setting, and only while a window shows them.
+- **Sizes in disk usage.** Taken: the files' own sizes, with a note that holes, compression and shared blocks aren't seen. Space actually taken on disk is later.
+- **Which systemd units.** Taken: services and timers; sockets, mounts and targets not yet.
+- **Processes and services in the page shared with other devices.** Taken: not handed to them.
