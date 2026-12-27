@@ -453,7 +453,7 @@ function M.open(program, first, saved, told, as, spot)
 		if set_editor and own_text then
 			local change = set_editor --: is(change, Function({ String, String, String, Boolean }, { Optional(everything_looks.Step), String }))
 			local set, is_code = look.seen("text", key).editor, own_text.code ~= nil
-			for name, usual in pairs({ line_numbers = is_code, wrap = true, indent_guides = is_code, whitespace = false, same_word = true, position = is_code, position_always = false }) do
+			for name, usual in pairs({ line_numbers = is_code, wrap = true, changed_lines = true, indent_guides = is_code, whitespace = false, same_word = true, position = is_code, position_always = false }) do
 				local so = set[name]
 				if so == nil then so = usual end
 				if name == "position_always" and (set.position == false or set.position == nil and not is_code) then continue end

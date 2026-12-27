@@ -483,6 +483,14 @@ local function outlined()
 	return outlined_languages
 end
 local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale, outliner = sys.colorer(outlined), outlined = outlined }
+if sys.last_commit then
+	-- Those of other version control systems would come after it in this list.
+	local since = require("files.earlier").first({ sys.last_commit(disk.at) })
+	coloring.since = { of = function(at, told)
+		local path = on_disk.path_of(at)
+		return path and since.follow(path, told)
+	end, later = function(f) sys.wake(f, 0) end }
+end
 -- Which schemas data files have. Those that were downloaded are kept in the cache.
 local schema_files = require("data.schemas")
 local schema_list, schemas_kept = nil, (sys.own_path("cache") or state) .. "/schemas"

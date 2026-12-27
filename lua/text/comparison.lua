@@ -1,6 +1,8 @@
 -- A text that is being edited (text.edit), compared with another version of it. It follows the edits.
 --
 --   comparison.new(on, base, how, told) -> own. base: the other version (text.pieces). how: text.difference's. told(): something is shown otherwise now, without an edit
+--   comparison.slowly(on, base, how, told, later, ready) -> stop(). The same, but it's calculated in slices, between which the text can change: ready(own) once it's done. later(f): runs f soon
+--     Such a one never compares much at once: after an edit in a large region, own.is_rough is true, and all of the region counts as changed. Then somebody has to begin another one
 --   own.coloring: what is known of the colors of the base (writing.coloring), or nil; set by whoever has them, and closed with it
 --   own.base; own.regions: what differs, as Regions of text.difference: `before` is the base, `after` the text. own.stamp: another number after each change of anything in here
 --   own:first(at) -> the index of the first region that ends behind `at`, or that is an empty place there; one more than there are if none does
@@ -14,7 +16,7 @@
 --   own.swap(): goes on with the base being edited instead, or nil if that can't be; set by whoever has both (ui.compared)
 --   own:folds() -> the unchanged Runs that needn't be shown: { from, to, lines }, whole lines. Some lines stay beside each change, and so does the line of each caret
 --   own:unfold(from): shows the run that begins there, for good
---   own:close()
+--   own:close(). own.closed(): called then, if somebody has set it
 local colorings = require("writing.coloring")
 local difference = require("text.difference")
 local edits = require("text.edit")
@@ -26,6 +28,10 @@ local max, min = math.max, math.min
 
 -- How many unchanged lines stay beside a change, and how many have to be left to fold.
 local CONTEXT, LEAST = 3, 4
+-- How many lines are read or compared between two other things that the program does.
+local SLICE = 2000
+-- How many bytes are compared again after an edit, for one that was begun with `slowly`.
+local MOST_AT_ONCE = 65536
 
 --: Run = { from = Number, to = Number, lines = Number }
 --: Words = { removed = Optional(List(difference.Range)), added = Optional(List(difference.Range)) }
@@ -37,19 +43,51 @@ function M.new(on, base, how, told)
 	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {}))
 	local work = difference.new(base, on.content, how)
 	while not work:step(1e9) do end
-	local coloring = nil --: is(coloring, Optional(colorings.Coloring))
+	return M.known(on, base, how, told, on.content, work.regions)
+end
+
+-- after: what the text was when these regions were right.
+function M.known(on, base, how, told, after, regions)
+	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {})); is(after, pieces.Pieces); is(regions, List(difference.Region))
+	local coloring, most = nil, nil --: is(coloring, Optional(colorings.Coloring)); is(most, Optional(Number))
+	local closed = nil --: is(closed, Optional(Function({}, {})))
 	local swap = nil --: is(swap, Optional(Function({}, {})))
 	local known, unfolded, unfollow = weak_map(), {}, nil
 	--: is(known, Map(difference.Region, Words)); is(unfolded, List(Number)); is(unfollow, Optional(Function({}, {})))
-	local self = setmetatable({ on = on, coloring = coloring, swap = swap, base = base, after = on.content, how = how, told = told, regions = work.regions, known = known, unfolded = unfolded, stamp = 0, unfollow = unfollow }, Comparison)
+	local self = setmetatable({ closed = closed, most = most, is_rough = false, on = on, coloring = coloring, swap = swap, base = base, after = after, how = how, told = told, regions = regions, known = known, unfolded = unfolded, stamp = 0, unfollow = unfollow }, Comparison)
 	self.unfollow = on:follow(function(from, to, text) self:replaced(from, to, text) end)
 	return self
+end
+
+--: Edit = { from = Number, to = Number, text = String }
+function M.slowly(on, base, how, told, later, ready)
+	--: is(on, edits.Text); is(base, pieces.Pieces); is(how, difference.How); is(told, Function({}, {})); is(later, Function({ Function({}, {}) }, {})); is(ready, Function({ Comparison }, {}))
+	local after, work, missed, is_over = on.content, difference.new(base, on.content, how), {}, false --: is(missed, List(Edit))
+	local unfollow = on:follow(function(from, to, text) missed[#missed + 1] = { from = from, to = to, text = text } end)
+	local function go_on()
+		if is_over then return end
+		if not work:step(SLICE) then return later(go_on) end
+		is_over = true
+		unfollow()
+		local own = M.known(on, base, how, told, after, work.regions)
+		own.most = MOST_AT_ONCE
+		for _, one in ipairs(missed) do own:replaced(one.from, one.to, one.text) end
+		ready(own)
+	end
+	--: is_function(go_on, {}, {})
+	later(go_on)
+	return function()
+		if not is_over then unfollow() end
+		is_over = true
+	end
 end
 
 function Comparison:replaced(from, to, text)
 	--: is(from, Number); is(to, Number); is(text, String)
 	local after = pieces.replaced(self.after, from, to, text)
-	self.regions = difference.replaced(self.regions, self.base, after, from, to, #text, self.how)
+	local is_whole = false
+	self.regions, is_whole = difference.replaced(self.regions, self.base, after, from, to, #text, self.how, self.most)
+	self.is_rough = self.is_rough or is_whole
 	self.after, self.stamp = after, self.stamp + 1
 	local by = #text - (to - from)
 	for i, at in ipairs(self.unfolded) do if at >= to then self.unfolded[i] = at + by elseif at > from then self.unfolded[i] = from end end
@@ -172,9 +210,10 @@ end
 function Comparison:close()
 	local unfollow = self.unfollow
 	if unfollow then unfollow() end
-	local coloring = self.coloring
+	local coloring, closed = self.coloring, self.closed
 	if coloring then coloring:close() end
-	self.unfollow, self.coloring = nil, nil
+	if closed then closed() end
+	self.unfollow, self.coloring, self.closed = nil, nil, nil
 end
 
 M.Comparison = Comparison

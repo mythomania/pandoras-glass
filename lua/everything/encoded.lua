@@ -9,6 +9,7 @@
 --       read_in(bytes) -> the content in UTF-8. packed(content) -> what to write, and in which form it is then, for ended; or nil, that, and why it can't be written. ended(form): it was written so; nil: it wasn't
 --       is_plain(): the file is UTF-8 as it is, and so is what is written next
 --       reads_otherwise(): the file turned out to be something else
+--     earlier(bytes) -> the content in UTF-8 of an earlier version of the file, or nil if it was no text
 --     on(changed, is_unsaved): changed(): the same file reads otherwise now. is_unsaved(): whether there is something that isn't in the file, so that this can't be
 --     top(rule) -> what is to be said and asked about it, as things of a page. rule: what texts look like
 --     is_other(): whether the file isn't UTF-8. to_utf8(): what is written next is in UTF-8, and so is the file from then on if that succeeds
@@ -30,7 +31,7 @@ local way = require("everything.way")
 local M = {}
 
 --: Options = { around = way.Around, language = Optional(String), saved = Map(String, json.Json) }
---: Encoded = { read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.Pieces, text_files.Form, Function({ results.Result(Boolean), Boolean }, {}) }, {}), add = Function({ String, String }, {}), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.Own, String }), ended = Function({ Optional(encodings.Own) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.Thing) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
+--: Encoded = { earlier = Function({ String }, { Optional(String) }), read = Function({ Boolean, Function({ results.Result(Boolean), Optional(text_files.Read) }, {}) }, {}), replace = Function({ pieces.Pieces, text_files.Form, Function({ results.Result(Boolean), Boolean }, {}) }, {}), add = Function({ String, String }, {}), is_known = Function({}, { Boolean }), begins = Function({ String }, { Boolean, Boolean }), read_in = Function({ String }, { String }), packed = Function({ String }, { Optional(String), encodings.Own, String }), ended = Function({ Optional(encodings.Own) }, {}), is_plain = Function({}, { Boolean }), reads_otherwise = Function({}, {}), on = Function({ Function({}, {}), Function({}, { Boolean }) }, {}), top = Function({ Optional(looks.Rule) }, { List(things.Thing) }), is_other = Function({}, { Boolean }), to_utf8 = Function({}, {}), actions = Function({ Function({ String, Function({}, {}) }, {}) }, {}), out = Function({ Map(String, json.Json) }, {}) }
 
 local EXCERPT = 40
 
@@ -61,6 +62,13 @@ function M.new(o)
 		return content
 	end
 	--: is_function(read_in, { String }, { String })
+	local function earlier(bytes)
+		--: is(bytes, String)
+		local own, is_only_guess = text_files.recognized(bytes, o.language, nil)
+		if not own then return nil end
+		return (text_files.decoded(bytes, is_only_guess and id or own))
+	end
+	--: is_function(earlier, { String }, { Optional(String) })
 	-- take(bytes, is_last) -> whether to go on.
 	local function in_parts(is_again, take, told)
 		--: is(is_again, Boolean); is(take, Function({ String, Boolean }, { Boolean })); is(told, results.Told(Boolean))
@@ -191,7 +199,7 @@ function M.new(o)
 				if result.is == "done" then ended(form) else ended(nil) end
 				told(result, false)
 			end)
-		end, is_known = function() return chosen ~= nil or is_guess end, begins = function(bytes)
+		end, earlier = earlier, is_known = function() return chosen ~= nil or is_guess end, begins = function(bytes)
 			local now, is_only_guess = text_files.recognized(bytes, o.language, way.BEGINS)
 			return now ~= nil, now == "utf-8" and not is_only_guess
 		end, read_in = read_in, packed = packed, ended = ended, is_plain = function() return id == "utf-8" and written.broken == 0 and not next_written end, reads_otherwise = function() if changed then changed() end end,
