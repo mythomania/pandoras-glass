@@ -55,7 +55,10 @@ M.people = {
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
 	move_to = { label = "Move to folder…", of_interface = true },
 	add_folder = { label = "New folder", sign = "new_folder", asks = "Folder name", is_here = true, of_interface = true },
-	remove = { label = "Move to trash", sign = "trash", shows_danger = true, only_chosen = true },
+	remove = { label = "Move to trash", sign = "trash", shows_danger = true, only_chosen = true, slot_group = "trash" },
+	-- Where "Move to trash" would be, for what is in the trash already.
+	put_back = { label = "Put back", words = "restore undelete recover untrash original location", only_chosen = true, slot_group = "trash" },
+	empty_trash = { label = "Empty trash…", words = "clear erase purge everything recycle bin", shows_danger = true, is_here = true, is_last = true },
 	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", shows_danger = true, only_chosen = true, is_last = true, is_apart = true },
 	copy = { label = "Copy", sign = "copy" },
 	take = { label = "Cut", sign = "cut", only_chosen = true },
@@ -291,6 +294,7 @@ M.people = {
 	clipboard_history = { label = "Clipboard history", words = "copies copied paste earlier manager", is_here = true },
 	waiting = { label = "Waiting for you", words = "asks asked apps programs questions answer pending editor", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
+	trash = { label = "Trash", words = "recycle bin deleted removed wastebasket rubbish restore", is_here = true },
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
 	sound_connections = { label = "Sound connections", words = "audio routing patchbay pipewire mixer output input microphone speakers record plug", is_here = true },
 	disconnect_audio = { label = "Disconnect", words = "audio sound unplug remove connection line", is_here = true },
@@ -426,6 +430,7 @@ M.list_labels = {
 	programs = { layout_for_all = "Always use this view for running programs", sort_for_all = "Always use this order for running programs", filter_always = "Always open running programs with this filter" },
 	services = { layout_for_all = "Always use this view for services", sort_for_all = "Always use this order for services", filter_always = "Always open services with this filter" },
 	sounds = { layout_for_all = "Always use this view for audio apps and devices", sort_for_all = "Always use this order for audio apps and devices", filter_always = "Always open audio apps and devices with this filter" },
+	trash = { layout_for_all = "Always use this view for the trash", sort_for_all = "Always use this order for the trash", filter_always = "Always open the trash with this filter" },
 	history = { layout_for_all = "Always use this view for the history", sort_for_all = "Always use this order for the history", filter_always = "Always open the history with this filter" },
 }
 --: is(M.list_labels, Map(String, Map(String, String)))
@@ -746,6 +751,8 @@ M.slots = {
 	program = { "copy_path", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
 	["schedules.service_rows.Row"] = { "start_service", "enable_service", "restart_service", "close", "open", "disable_service", "stop_service", "find" },
 	["everything.sound_rows.Row"] = { "copy_path", "rename", "disconnect_all_audio", "close", "open", "remove", "undo", "find" },
+	-- The trash itself, with nothing chosen in it.
+	trash = { "copy_path", "reload", "redo", "close", "filter", "sort", "undo", "find" },
 	["everything.history_rows.Row"] = { "copy_path", "rename", "go_to_step", "close", "open", "undo_from_step", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
@@ -763,7 +770,7 @@ M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
 -- so what goes back is where the one was that led there. "next view" goes through those that show it otherwise in this order.
-M.offers = { "restart", "go_back", "go_forward", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive", "as_spectrogram", "as_player" }
+M.offers = { "restart", "go_back", "go_forward", "put_back", "empty_trash", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_graph", "as_text", "as_card", "as_chat", "as_archive", "as_spectrogram", "as_player" }
 --: is(M.offers, List(String))
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
@@ -863,7 +870,9 @@ M.groups = {
 		put_on_shelf
 		remove_from_shelf
 		remove
+		put_back
 		delete_permanently
+		empty_trash
 	]] },
 	{ label = "Playback", ids = [[
 		play_pause

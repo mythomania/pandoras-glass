@@ -39,8 +39,9 @@ local path = require("path")
 --: Attribute = { name = String, text = String }
 -- rights: 3 octal digits for user, group and others, each a sum of read (4), write (2) and run (1). number: the inode number, unique on a `device`, but reused after deletion.
 -- born: distinguishes items that had the same number, such as the creation time; "" if unknown.
+-- is_sticky: a directory in which only the owner of an item can remove or rename it (the sticky bit); nil: not so, or the system has nothing like it.
 -- places: the number of hard links. ctime: the time of the last change of content or metadata. Programs can't set it
---: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, places = Number, size = Number, mtime = Number, mtime_ns = Number, ctime = Number, ctime_ns = Number, born = String, is_hidden = Optional(Boolean) }
+--: Status = { kind = OneOf("file", "dir", "link", "other"), rights = Number, number = Number, device = Number, places = Number, size = Number, mtime = Number, mtime_ns = Number, ctime = Number, ctime_ns = Number, born = String, is_hidden = Optional(Boolean), is_sticky = Optional(Boolean) }
 --: Sized = {
 --:   device = Number,
 --:   next = Function({}, { Optional(String), Boolean, Number }),
