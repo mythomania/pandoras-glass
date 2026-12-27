@@ -55,6 +55,7 @@ local results = require("results")
 local selections = require("window.selections")
 local shipped = require("everything.shipped")
 local seens = require("everything.seen")
+local neighbors = require("everything.stepping")
 local slots = require("actions.slots")
 local text_files = require("everything.text_files")
 local texts = require("unicode.texts")
@@ -63,6 +64,7 @@ local placed = require("actions.places")
 local kinds = require("files.kinds")
 local pressing = require("ui.control")
 local timers = require("ui.timer")
+local toolbars = require("ui.toolbar")
 local usages = require("actions.usage")
 local values = require("web.values")
 local visits = require("everything.visits")
@@ -98,8 +100,11 @@ local M = {}
 -- again_here(): a presentation that shows the next thing in this window instead; nil: not here
 -- tab_here(): a presentation that shows the next thing as another tab of this window; nil: not here. show_tab(): its window shows it. is_shown_tab(): whether it does
 -- select(name): what has this name in it is selected
+-- steps: the place that the thing was opened from, for going to its neighbors there (everything.stepping); nil: it offers none. hand(steps): it's another one from now on
 --: Own = {
 --:   visits = Optional(visits.Visits),
+--:   steps = Optional(neighbors.Stepping),
+--:   hand = Function({ Optional(neighbors.Stepping) }, {}),
 --:   again_here = Function({}, { Optional(presentations.Presentation) }),
 --:   tab_here = Function({}, { Optional(presentations.Presentation) }),
 --:   show_tab = Function({}, {}),
@@ -171,24 +176,26 @@ local M = {}
 -- open_inside(thing, presentation, told): shows it in there, in a part of another window (everything.nested); told as by open. nil: not supported here
 -- asking(at): what another program asks about the thing there; nil: nothing, or nobody can ask here
 -- closing(own, is_lost, go_on): its window is gone, and go_on() is to be called once its view isn't needed for an answer any more
--- into(thing, own, is_any): shows it in that window instead -> whether it does; false: it opens in one of its own. is_any: also what isn't a folder. back(own), forward(own), up(own) -> what goes there, or nil if there is nothing
+-- into(thing, own, is_any, steps): shows it in that window instead -> whether it does; false: it opens in one of its own. is_any: also what isn't a folder. steps: of the place that it's opened from. back(own), forward(own), up(own) -> what goes there, or nil if there is nothing
+--   beside(own, by) -> what shows the next thing (1) of the window's stepping there instead, or the one before (-1); nil: it has none. show(own, to): shows that neighbor there. known(own): what its stepping knows the shown thing as
 -- The tabs of a window (everything.tabs). list(own) -> those of its window, for a strip; nil: it has no other. show(own): its window shows it. closes(own): it's about to be closed
---   actions(own) -> what can be done with the tabs there. open(thing, own): opens it as a new tab of that window. opens_in(thing) -> where it opens from another window: "same_tab", "new_tab" or "new_window"
+--   actions(own) -> what can be done with the tabs there. open(thing, own, steps): opens it as a new tab of that window, with the stepping of the place that it's opened from. opens_in(thing) -> where it opens from another window: "same_tab", "new_tab" or "new_window"
 --: TabAction = { id = String, run = Function({}, {}) }
 --: Tabbing = {
 --:   list = Function({ Own }, { Optional(List(presentations.Tab)) }),
 --:   show = Function({ Own }, {}),
 --:   closes = Function({ Own }, {}),
 --:   actions = Function({ Own }, { List(TabAction) }),
---:   open = Function({ Thing, Own }, {}),
+--:   open = Function({ Thing, Own, Optional(neighbors.Stepping) }, {}),
 --:   opens_in = Function({ Thing }, { String }),
 --:   takes = Function({ selections.Given }, { Optional(String) }),
 --:   joins = Function({ selections.Given }, { Boolean }),
 --:   take = Function({ selections.Given, Own, Optional(Number) }, {}),
 --: }
---: Travel = { into = Function({ Thing, Own, Optional(Boolean) }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
+--: Travel = { known = Function({ Own }, { neighbors.Known }), beside = Function({ Own, Number }, { Optional(Function({}, {})) }), show = Function({ Own, neighbors.Known }, {}), into = Function({ Thing, Own, Optional(Boolean), Optional(neighbors.Stepping) }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
 --: Program = {
 --:   travel = Optional(Travel),
+--:   steps_in = Optional(Function({ String, Map(String, String), Map(String, String) }, { neighbors.Stepping })),
 --:   tabs = Optional(Tabbing),
 --:   is_read_only = Optional(Boolean),
 --:   asking = Optional(Function({ String }, { Optional(Asking) })),
@@ -196,7 +203,7 @@ local M = {}
 --:   open_inside = Optional(Function({ Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})),
 --:   open_licenses = Optional(Function({ Own }, {})),
 --:   compare = Optional(Function({ Thing, Thing, Optional(Own) }, {})),
---:   open_again = Optional(Function({ Thing, Optional(Own) }, {})),
+--:   open_again = Optional(Function({ Thing, Optional(Own), Optional(neighbors.Stepping) }, {})),
 --:   places = Optional(Places),
 --:   save_as = Optional(Function({ Own, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
 --:   is_draft = Function({ String }, { Boolean }),
@@ -262,7 +269,7 @@ local M = {}
 --:   log = Function({ String }, {}),
 --:   save = Function({}, {}),
 --:   open_with = Optional(OpenWith),
---:   open = Function({ Thing }, {}),
+--:   open = Function({ Thing, Optional(neighbors.Stepping) }, {}),
 --:   open_as = Function({ Thing, String, Optional(Own) }, {}),
 --:   find = Function({ Optional(Own) }, {}),
 --:   go_to_symbol = Optional(Function({ Own }, { Optional(Function({}, {})) })),
@@ -1054,16 +1061,26 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		--: is_function(each, { Function({ Thing }, {}) }, {})
 		local travel, here = program.travel, own
 		local tabbing = not inside and program.tabs or nil
+		-- What is opened from here can go to its neighbors here.
+		local function steps_here()
+			local own_things = not is_self and view and view.things or nil
+			local steps = own_things and own_things.steps
+			return steps and steps() or nil
+		end
+		--: is_function(steps_here, {}, { Optional(neighbors.Stepping) })
 		if not is_self then add("open", now(function()
-			local only = #what == 1 and what[1]
+			local only, steps = #what == 1 and what[1], steps_here()
 			local where = only and tabbing and tabbing.opens_in(only) or nil
-			if only and here and tabbing and where == "new_tab" then return tabbing.open(only, here) end
-			if only and travel and here and not inside and where ~= "new_window" and travel.into(only, here, where == "same_tab") then return end
-			each(program.open)
+			if only and here and tabbing and where == "new_tab" then return tabbing.open(only, here, steps) end
+			if only and travel and here and not inside and where ~= "new_window" and travel.into(only, here, where == "same_tab", steps) then return end
+			each(function(one) program.open(one, steps) end)
 		end)) end
 		if tabbing and here then
 			local tabs = tabbing
-			if here.tab_here() then add("open_in_new_tab", now(function() each(function(one) tabs.open(one, here) end) end)) end
+			if here.tab_here() then add("open_in_new_tab", now(function()
+				local steps = steps_here()
+				each(function(one) tabs.open(one, here, steps) end)
+			end)) end
 			for _, one in ipairs(tabs.actions(here)) do add(one.id, now(one.run)) end
 		end
 		if travel and here and not inside then
@@ -1071,9 +1088,15 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 			if back then add("go_back", now(back)) end
 			if forward then add("go_forward", now(forward)) end
 			if up then add("go_to_parent", now(up)) end
+			local before, after = is_self and travel.beside(here, -1), is_self and travel.beside(here, 1)
+			if before then add("previous_item", now(before)) end
+			if after then add("next_item", now(after)) end
 		end
 		local open_again = program.open_again
-		if open_again then add("open_again", now(function() each(function(one) open_again(one, own) end) end)) end
+		if open_again then add("open_again", now(function()
+			local steps = steps_here()
+			each(function(one) open_again(one, own, steps) end)
+		end)) end
 		local compare, one_file, other_file = program.compare, what[1], what[2]
 		if compare and #what == 2 and one_file and other_file and may_be_text(types, one_file) and may_be_text(types, other_file) then
 			add("compare", now(function() compare(one_file, other_file, own) end))
@@ -1778,6 +1801,8 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 	end
 	--: is_function(add_buttons, { List(presentations.Control) }, {})
 
+	-- The controls for going to the neighbors of the thing, for the stepping that they were made for; items_end: what ends listening to it.
+	local items_of, items_bar, items_end = nil, nil, nil --: is(items_of, Optional(neighbors.Stepping)); is(items_bar, Optional(toolbars.Toolbar)); is(items_end, Optional(Function({}, {})))
 	local function controls()
 		for _, what in ipairs({ "name", "said", "typed", "copied", "dropping", "ask" }) do noted:read(what) end
 		local out, says_place, now = {}, program.says_of(mine.at), typed --: is(out, List(presentations.Control))
@@ -1857,6 +1882,26 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		for _, one in ipairs(view and view.toolbars and view.toolbars() or {}) do
 			out[#out + 1] = { id = one.id, label = one.label, lines = {}, is_kept = false, toolbar = one, run = function(id) run(id, { mine }, { via = "control", at = nil }, nil) end }
 		end
+		local travel = not inside and program.travel
+		local shown_by = own
+		local steps = travel and shown_by and shown_by.again_here() and shown_by.steps or nil
+		if steps ~= items_of then
+			if items_end then items_end() end
+			items_of, items_bar, items_end = steps, nil, nil
+			if steps and travel then
+				items_bar = neighbors.toolbar(steps, label_of, function()
+					local here = own
+					return here and travel.known(here) or { at = mine.at, name = mine.name }
+				end, function(to)
+					local here = own
+					if here then travel.show(here, to) end
+				end)
+				local follow = steps.follow
+				local stop = follow and follow(function() noted:wrote("name") end)
+				if stop then items_end, stops[#stops + 1] = stop, stop end
+			end
+		end
+		if items_bar then out[#out + 1] = { id = items_bar.id, label = items_bar.label, lines = {}, is_kept = false, toolbar = items_bar, run = function(id) run(id, { mine }, { via = "control", at = nil }, nil) end } end
 		out[#out + 1] = { id = "handle", label = mine.name, lines = {}, is_kept = false }
 		local tabbing = not inside and program.tabs
 		local tabs = tabbing and own and tabbing.list(own)
@@ -1999,6 +2044,10 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 			if own and own.through then fields_out.through = own.through end
 			local before = own and own.visits and own.visits.out()
 			if before ~= nil then fields_out.visits = before end
+			local steps = own and own.steps
+			local steps_out = steps and steps.out
+			local from = steps_out and steps_out()
+			if from ~= nil then fields_out.steps = from end
 			fields_out.done, fields_out.undone = told_of(done), told_of(undone)
 			for name, one in pairs(remembered) do fields_out[name] = one end
 			local now_open = opened
@@ -2034,7 +2083,11 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		end, say = say, say_until = function(text)
 			say(text)
 			return function() if said == text then say("") end end
-		end, did = did, actions = items, visits = nil, again_here = function()
+		end, did = did, actions = items, visits = nil, steps = nil, hand = function(steps)
+			if own then own.steps = steps end
+			noted:wrote("name")
+			program.save()
+		end, again_here = function()
 			local window = opened
 			local replace = window and window.replace
 			if not replace then return nil end
@@ -2462,7 +2515,7 @@ function M.open(program, first, saved, told, as, spot, inside, into)
 		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil, nest = not inside and program.open_inside ~= nil and place.windows.nest_in ~= nil and function(one, hear)
 			local now = nester
 			return now and now(one, hear)
-		end or nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
+		end or nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, steps_in = program.steps_in, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
 			local window = opened
 			if not window then return 0, 0 end
 			return window.size()

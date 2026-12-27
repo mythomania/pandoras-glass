@@ -4,7 +4,7 @@
 --   palette.new({ kept, now_ms, label, look, nothing, help, ask, close, blank }) -> palette
 --     ask(words, add) -> a Running, or nil: called after each change of the text. add(items) can be called any number of times, now or later. Results for previous texts are ignored
 --     close(): called before the selected item runs, or when the palette is dismissed. nothing(words): the message if there are no results. help: what can be typed, shown while the field is empty
---   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette close". palette.active() -> the item, or nil
+--   palette.page(), palette.pictures(name): for ui.shown. palette.commands(): "palette next", "palette before", "palette run", "palette close". palette.active() -> the item, or nil. palette.items() -> all that are listed now, in their order: not to be changed
 --   palette.again(): repeats the current search
 --     key_button(item) -> what a press on the last column of the selected item does, which then says how; nil: that column only shows the hint. add_key: its words where there is no hint. hint(item): what is shown instead of the item's own hint, as it can change while the list is open. says(item): said in place of its note now, such as what to press
 --   Item: key: of items with the same one, only the first is shown, or the one with `replaces`, whenever it's added; the better rank of both applies. stays: the palette stays open when it runs, such as for searching elsewhere, too. is_offer: something else than what was looked for, such as making it: not run by an Enter that was pressed before it was there. is_first: sorted before all items without it, whenever it's added. rank: those with a lower one come first, and before all without one. is_last: shown after the others while the field is empty. label. words: additional search terms that aren't shown. note: more information, shown in a muted color. hint: such as its key. small(): a picture or text to show next to it, or nil; called while drawing
@@ -29,7 +29,7 @@ local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 -- Called with the text, add(items) and later(run). later: runs this once the person has paused typing, or at once if nothing was typed; not at all if there's another text by then.
 --: Ask = Function({ String, Function({ List(Item) }, {}), Function({ Function({}, {}) }, {}) }, { Optional(results.Running) })
 --: Options = { key_button = Optional(Function({ Item }, { Optional(Function({}, {})) })), add_key = Optional(String), hint = Optional(Function({ Item }, { Optional(String) })), says = Optional(Function({ Item }, { Optional(String) })), kept = keeping.Kept, now_ms = Function({}, { Number }), label = String, look = Function({}, { looks.Sheet }), blank = paints.Image, help = String, nothing = Function({ String }, { String }), status = Optional(Function({}, { Optional(String) })), ask = Ask, close = Function({}, {}) }
---: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), select_all = Function({}, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}) }
+--: Palette = { page = Function({}, { things.Page }), pictures = Function({ String }, { Optional(paints.Image) }), commands = Function({}, { bindings.Commands }), active = Function({}, { Optional(Item) }), items = Function({}, { List(Item) }), text = Function({}, { String }), set_text = Function({ String }, {}), select_all = Function({}, {}), again = Function({}, {}), changed = Function({}, {}), stop = Function({}, {}) }
 
 -- The delay after the last key (ms), to avoid searching while the user is still typing.
 local PAUSE = 90
@@ -182,7 +182,7 @@ function M.new(o)
 		return { seen, { look = look.label or NONE, states = item and item.is_destructive and DESTRUCTIVE or nil, text = item and item.label or "" }, beside, hint }
 	end
 	--: is_function(row, { String }, { List(things.Cell) })
-	return { active = active, stop = stop, text = function() return field:text() end, set_text = function(text)
+	return { active = active, items = function() return order end, stop = stop, text = function() return field:text() end, set_text = function(text)
 		field.on:set_text(text)
 		field:touched()
 	end, select_all = function() field.on:select_all() end, again = function() ask(field:text(), false) end, changed = function() noted:wrote("all") end, page = function()

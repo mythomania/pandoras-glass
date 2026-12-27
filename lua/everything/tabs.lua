@@ -19,6 +19,7 @@ local json = require("web.json")
 local presentations = require("everything.presentation")
 local selections = require("window.selections")
 local thing = require("everything.thing")
+local stepping = require("everything.stepping")
 local thing_window = require("everything.thing_window")
 local values = require("web.values")
 
@@ -53,7 +54,7 @@ local M = {}
 --: }
 --: Tabs = {
 --:   tabbing = thing_window.Tabbing,
---:   open_at = Function({ String, String, Own }, {}),
+--:   open_at = Function({ String, String, Own, Optional(stepping.Stepping) }, {}),
 --:   join = Function({ Own, Own, Optional(Number) }, {}),
 --:   left = Function({ Own }, {}),
 --:   hold = Function({ Own }, { Optional(Slot) }),
@@ -217,14 +218,16 @@ function M.new(o)
 		end, can_move = nil --[=[ it's no file ]=], keeps = nil --[=[ never on the clipboard ]=] })
 	end
 	--: is_function(drag, { Own }, {})
-	local function open_in(at, name, own)
-		--: is(at, String); is(name, String); is(own, Own)
+	-- steps: of the place that it's opened from (everything.stepping).
+	local function open_in(at, name, own, steps)
+		--: is(at, String); is(name, String); is(own, Own); is(steps, Optional(stepping.Stepping))
 		local into = own.tab_here()
 		o.open(at, name, nil, into, function(new, why)
+			if new and steps then new.hand(steps) end
 			if new and into then join(new, own, nil) elseif not new and why ~= "" then own.say(why) end
 		end)
 	end
-	--: is_function(open_in, { String, String, Own }, {})
+	--: is_function(open_in, { String, String, Own, Optional(stepping.Stepping) }, {})
 	-- What a tab's state has besides its own: its place among the tabs, and the window's place.
 	local function added_for(own)
 		--: is(own, Own)
@@ -257,7 +260,7 @@ function M.new(o)
 			local own = text and o.own_of(tonumber(text) or -1)
 			if own then move_to(own, onto, index) end
 		end)
-	end, show = show, opens_in = o.opens_in, closes = closes, open = function(one, own) open_in(one.at, one.name, own) end, actions = function(own)
+	end, show = show, opens_in = o.opens_in, closes = closes, open = function(one, own, steps) open_in(one.at, one.name, own, steps) end, actions = function(own)
 		local out, all = {}, all_of(own) --: is(out, List(thing_window.TabAction))
 		local function add(id, run)
 			--: is(id, String); is(run, Function({}, {}))

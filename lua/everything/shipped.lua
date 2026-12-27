@@ -44,6 +44,8 @@ M.people = {
 	close_window = { label = "Close window", about = "Closes all its tabs", words = "all tabs", is_here = true },
 	go_back = { label = "Back", words = "previous folder history go", is_here = true },
 	go_forward = { label = "Forward", words = "next folder history go", is_here = true },
+	previous_item = { label = "Previous item", words = "step neighbor file before back", is_here = true },
+	next_item = { label = "Next item", words = "step neighbor file after forward", is_here = true },
 	go_to_parent = { label = "Go to parent folder", words = "up out enclosing containing directory", is_here = true },
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
 	move_to = { label = "Move to folder…", of_interface = true },
@@ -518,6 +520,11 @@ M.bindings = {
 	{ id = "go_out", scope = "thing", keys = { "alt+up" }, pointer = { "wheel:down" } },
 	{ id = "go_back", scope = "thing", keys = { "alt+left" }, pointer = { "button:back" } },
 	{ id = "go_forward", scope = "thing", keys = { "alt+right" }, pointer = { "button:forward" } },
+	-- Through the place that the thing was opened from (everything.stepping). Left and Right only where what is shown has no use for them, as an image has none.
+	{ id = "previous_item", scope = "thing", keys = { "alt+page_up" }, in_text = true },
+	{ id = "next_item", scope = "thing", keys = { "alt+page_down" }, in_text = true },
+	{ id = "previous_item", scope = "thing", keys = { "left" }, if_unused = true },
+	{ id = "next_item", scope = "thing", keys = { "right" }, if_unused = true },
 	{ id = "go_to_parent", scope = "thing", keys = { "alt+up", "backspace" } },
 	{ id = "side_preview", scope = "thing", keys = { "alt+p" }, in_text = true },
 	{ id = "filter", scope = "thing", keys = { "ctrl+f" }, in_text = true },
@@ -935,6 +942,8 @@ M.groups = {
 		go_out
 		go_back
 		go_forward
+		previous_item
+		next_item
 		go_to_parent
 		side_preview
 		maximize

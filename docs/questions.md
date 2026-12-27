@@ -394,6 +394,19 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **What is seen while a tab is dragged** is a small picture of the window's content, as for a dragged file, not the tab.
 - **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.
 
+## Next item, previous item
+The user's words are in everything.md; these were taken while building and nobody has said anything on them.
+- **Keys:** Alt+Page Down and Alt+Page Up in every view; Right and Left where the view has no use for them.
+- **The order and filter are those of the moment of opening.** Sorting the folder's window otherwise afterwards doesn't change where an open image steps to; opening another one from it does.
+- **A folder that is opened from a folder's list** is handed that list too, so it has "Next item" (the next sibling) and the row with the count. Is that wanted, or only for files?
+- **A file whose window exists already** and is opened again from another place steps through that place from then on.
+- **From the command line and a typed path** only files are handed the folder that their path names; a folder that is named is the place itself. The path is taken as it was typed, so a link steps through the folder that the link is in.
+- **After a restart and "Reopen closed window":** a folder's stepping is made again from its address, sort and filter; if the folder is gone, there is no next item. A search's results aren't kept.
+- **The slider opens the item when the drag ends,** not while it rests: the controls belong to the content, which is replaced by each step.
+- **While the slider is dragged, only the name is shown,** no small picture: a folder that isn't shown has none loaded, and the app's previews read the file when asked.
+- **A count that grows:** the search window closes when something is picked and ends its search, so the count stays "at least" for that window. No place is followed while it still searches.
+- **The audio player's next and previous** weren't changed: they act on the folder's own window and skip what isn't audio.
+
 ## Sound connections: the sound server
 - **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/sounds/pipewire_native.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
 - **"Plug the game into the voice chat" is plain connections.** PipeWire mixes everything that is connected to an input, so nothing is put between: the game is connected to the voice chat beside the microphone. Taken: no virtual microphone. A voice chat that cancels noise or echo may treat the game as noise; not tried with a real one.

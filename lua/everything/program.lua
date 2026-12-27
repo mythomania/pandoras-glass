@@ -97,6 +97,7 @@ local presentations = require("everything.presentation")
 local typing = require("ui.typing")
 local own_settings = require("everything.settings")
 local thing_windows = require("everything.thing_window")
+local stepping = require("everything.stepping")
 local travels = require("everything.travel")
 local visits = require("everything.visits")
 local ui_windows = require("ui.window")
@@ -747,6 +748,8 @@ function M.new(o)
 		end)
 	end
 	--: is_function(open_inside, { Thing, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {})
+	-- The everything.stepping of folders that have no window, or none any more. Required here, as this function is at LuaJIT's limit of 60 upvalues.
+	local places = require("everything.folder_steps").places({ list = function(at, before, told) o.list(at, before, told) end, clock = o.clock, follow = o.follow, at_of = function(path) return disk.at_of(reach, path) end, seen = function(id, path) return o.look.seen(id, o.shown(path)) end })
 	-- into: the presentation that shows it, instead of a window of its own (Own.again_here)
 	local function open_at(at, name, before, told, as, spot, is_again, into)
 		--: is(into, Optional(presentations.Presentation))
@@ -799,7 +802,9 @@ function M.new(o)
 			opening = opening - 1
 			loaded()
 			if own then
+				local from = before and values.fields(before).steps
 				if before then own.visits = visits.new(values.fields(before).visits) end
+				if from ~= nil then own.hand(places.read(from)) end
 				if through then own.through = through elseif was then own.through = through_of(was) end
 				if is_put_away then done_in.took(key_of(at)) end
 				if not before and not as then closed.returned(at) end
@@ -839,7 +844,7 @@ function M.new(o)
 			if new then tab_groups.take(slot, new) end
 			told(new, why)
 		end, nil, nil, true, into)
-	end, before = function(at) return done_in.before(key_of(at)) end, took = function(at) done_in.took(key_of(at)) end, quietly = function(own, is_quiet) is_passing[own.id] = is_quiet or nil end })
+	end, before = function(at) return done_in.before(key_of(at)) end, took = function(at) done_in.took(key_of(at)) end, quietly = function(own, is_quiet) is_passing[own.id] = is_quiet or nil end, steps_of = places.read, is_alone = function(own) return tab_groups.tabbing.list(own) == nil end })
 
 	-- Opens a closed window again, as it was.
 	-- Its state, but beside a window of the same size that has its place, so that both are seen.
@@ -1579,7 +1584,11 @@ function M.new(o)
 		local mine = nil --: is(mine, Optional(finders.Finder))
 		local wants_folder = wants == "folder"
 
-		local function open_found(at, name)
+		-- What this search has listed, by the keys of its items.
+		local found = {} --: is(found, Map(String, stepping.Known))
+		-- among: the stepping through what was listed, for what was picked there; nil: a path was typed, and that names a folder.
+		local function open_found(at, name, among)
+			--: is(among, Optional(stepping.Stepping))
 			-- "Go to location": the window goes to the folder. A file opens a window of its own.
 			local path = disk.path_of(at)
 			if selects and from and path and o.kind(path) == "dir" then
@@ -1589,16 +1598,35 @@ function M.new(o)
 				end)
 				return
 			end
-			if wants == "tab" and from then return tab_groups.open_at(at, name, from) end
-			open_at(at, name, nil, function(_, trouble) if trouble ~= "" and from then from.say(trouble) end end)
+			local steps = among or path and o.kind(path) ~= "dir" and places.named(path) or nil
+			if wants == "tab" and from then return tab_groups.open_at(at, name, from, steps) end
+			open_at(at, name, nil, function(new, trouble)
+				if new and steps then new.hand(steps) end
+				if trouble ~= "" and from then from.say(trouble) end
+			end)
 		end
-		--: is_function(open_found, { String, String }, {})
+		--: is_function(open_found, { String, String, Optional(stepping.Stepping) }, {})
+		local function steps_found()
+			local now = mine
+			if not now then return nil end
+			local items, is_cut = now.listed()
+			local list = {} --: is(list, List(stepping.Known))
+			for _, item in ipairs(items) do list[#list + 1] = found[item.key] end
+			-- Required here, as this function is at LuaJIT's limit of 60 upvalues.
+			return require("everything.stepping").fixed(list, function(there)
+				local path = disk.path_of(there)
+				return not path or o.kind(path) ~= nil
+			end, is_cut)
+		end
+		--: is_function(steps_found, {}, { Optional(stepping.Stepping) })
 		local function item_of(one, is_first)
 			--: is(one, finders.Known); is(is_first, Boolean)
 			-- Two sources can know the same file by different addresses.
-			return { is_first = is_first, key = disk.path_of(one.at) or one.at, label = one.name, note = one.note, hint = nil, small = function() return small_in_finder(one.at) end, run = function()
+			local key = disk.path_of(one.at) or one.at
+			found[key] = { at = one.at, name = one.name }
+			return { is_first = is_first, key = key, label = one.name, note = one.note, hint = nil, small = function() return small_in_finder(one.at) end, run = function()
 				if wants_folder then return picked(one.at) end
-				open_found(one.at, one.name)
+				open_found(one.at, one.name, steps_found())
 			end }
 		end
 		--: is_function(item_of, { finders.Known, Boolean }, { palettes.Item })
@@ -1782,7 +1810,7 @@ function M.new(o)
 		end)
 		if not wants_folder then for _, one in ipairs(o.sources or {}) do searched[#searched + 1] = one end end
 		local message = not list and not wants_folder and introduction or nil
-		local new, why = finders.open({ keys = key_setter and { shown = function(id) return bindings.shown(bound, id) end, listen = key_setter.listen } or nil, message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, reopen = reopen_last, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
+		local new, why = finders.open({ keys = key_setter and { shown = function(id) return bindings.shown(bound, id) end, listen = key_setter.listen } or nil, message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, reopen = reopen_last, picked = picked, sources = searched, chosen = chosen, wake = o.wake, selects = selects, complete = function(typed, told) complete(typed, told, base) end, open = function(at, name) open_found(at, name, nil) end, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then
@@ -2036,7 +2064,7 @@ function M.new(o)
 		done_in.forget(function(one) return one == key end)
 	end
 	find_for_tab = function(own) open_finder(own, "tab", "", function() end, nil) end
-	program = { travel = travel, tabs = tab_groups.tabbing, asking = asked_now.row, closing = function(own, is_lost, go_on)
+	program = { travel = travel, steps_in = places.in_folder, tabs = tab_groups.tabbing, asking = asked_now.row, closing = function(own, is_lost, go_on)
 		-- A window that goes with the program or the desktop wasn't closed by the person: whoever asked hears that the program ended.
 		if is_lost or is_ending then return go_on() end
 		is_passing[own.id] = asked_now.row(own.thing.at) ~= nil or is_passing[own.id]
@@ -2101,7 +2129,8 @@ function M.new(o)
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end,
 		list = function(folder_at, before, told) o.list(folder_at, before, told) end, measure = o.measure, doing = with_copies, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = windows, person_of = o.person_of or function() return o.person end, now_ms = o.now_ms, log = o.log, save = save,
-		open = function(one) open_at(one.at, one.name, nil, function(_, trouble)
+		open = function(one, steps) open_at(one.at, one.name, nil, function(new, trouble)
+			if new and steps then new.hand(steps) end
 			local front = all[#all]
 			if trouble ~= "" and front then front.say(trouble) end
 		end) end, compare = function(a, b, by)
@@ -2116,8 +2145,9 @@ function M.new(o)
 				if trouble ~= "" and by then by.say(trouble) end
 				if new and by then put_next_to(by, new) end
 			end, nil, nil, true)
-		end, reopen_closed = reopen_last, open_again = function(one, by)
+		end, reopen_closed = reopen_last, open_again = function(one, by, steps)
 			open_at(one.at, one.name, nil, function(new, trouble)
+				if new and steps then new.hand(steps) end
 				if trouble ~= "" and by then by.say(trouble) end
 				if new and by and (new.folder() or by.thing.at == new.thing.at) then put_next_to(by, new) end
 			end, nil, nil, true)
@@ -2265,6 +2295,7 @@ function M.new(o)
 				local types = typed_at[path]
 				typed_at[path] = nil
 				if own and types then own.begin_typing() end
+				if own and o.kind(path) ~= "dir" then own.hand(places.named(path)) end
 				if own then
 					-- A token can only be used once.
 					if token and i == #paths then
