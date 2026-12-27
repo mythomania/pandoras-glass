@@ -50,6 +50,13 @@ return function(root)
 			directories = { c .. "tls/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/tls/looked-up.claims" },
 			platforms = all, root = root, kept = c .. "kept/tls.PLATFORM", builds = {} },
+		-- Not in native/, as it isn't built here and is large: lua/pdf/libraries.lua says where it comes from.
+		pdfium = { name = "pdfium", version = "pdfium 8230", headers = { "fpdfview.h", "fpdf_text.h", "fpdf_doc.h" },
+			directories = { c .. "pdfium/", c .. "LIBC/" }, defines = { __WINDOWS__ = "1", HDC = "void *" },
+			claims = { c .. "claims/pdfium/looked-up.claims" },
+			platforms = all, root = root, kept = c .. "kept/pdfium.PLATFORM",
+			builds = { ["linux-x86_64"] = { ["896fe4b59f6d0654"] = "pdfium 8230" }, ["linux-aarch64"] = { eb22aeb8abf3ee9d = "pdfium 8230" },
+				["windows-x86_64"] = { cdbe3a4f62c2f57a = "pdfium 8230" } } },
 		shut = { name = "shut", version = "shut 1", headers = { "shut.h" },
 			directories = { c .. "shut/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/shut/looked-up.claims" }, platforms = { "windows-x86_64" },

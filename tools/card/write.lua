@@ -599,7 +599,7 @@ local kept = { "-- Made by tools/card/write.lua from Khronos' description of Vul
 	"-- Description, as lua/bind/core.lua takes it, and the constants.", "return { description = {", "declarations = {" }
 local function keep(text) kept[#kept + 1] = text end
 for _, text in ipairs(declarations) do keep(("%q,"):format(text)) end
-keep("}, layouts = {}, releases = {}, empties = {}, ids = {},\nkinds = {")
+keep("}, layouts = {}, releases = {}, empties = {}, ids = {}, starts = {},\nkinds = {")
 for _, name in ipairs(sorted(registry.handles)) do keep(name .. " = { name = \"" .. name .. "\", is_number = false },") end
 keep("},\ncalls = {")
 for _, name in ipairs(sorted(calls)) do keep(name .. " = [==[\n" .. calls[name] .. "]==],") end
