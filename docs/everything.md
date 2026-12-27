@@ -308,6 +308,11 @@ The user went through docs/questions.md. Their words, by entry:
 - Next and previous, to my "a window opened from a list remembers that list and where it was in it": "seems arbitrary and
   potentially unnecessary for it to be mandatory"; to asking the thing's containing folder instead: "implying single containing
   folder"
+- Next and previous, continued: to the following window telling the list to move its selection: "seems forced"; to a list shown one
+  item at a time: "but what if i want to browse things in their native preview format", "to browse only images there's a thing for
+  that (filter)", "??? but what if i opened a picture but i want to move between items"; to "opening it any other way gives it
+  none": "no"; to "the address it was opened by": "no", "it's completely semantically wrong", "it's trivially true that the image
+  was opened from somewhere"; then: "but what if it's opened from somewhere the app doesnt know how to step through- hmm DIP"
 
 ## Status, December 27, 2026
 
