@@ -33,7 +33,7 @@ return function(opts)
 
 	local function reason_of(reason)
 		--: is(reason, Optional(Number))
-		return reason and c.strerror(reason) or "no reason given"
+		return reason and c.strerror(reason) or "unknown error"
 	end
 
 	-- Bytes of a struct sockaddr_in or sockaddr_in6. The family is in the order of x86_64 and aarch64.

@@ -284,7 +284,7 @@ local function ask(self, at, name, given, change_way, hear)
 			return true
 		end)
 		if not ok then
-			self.log("something that was asked for failed: " .. (why or "no reason given"))
+			self.log("something that was asked for failed: " .. (why or "unknown error"))
 			fail(results.failed("Invalid request."))
 		end
 	end)
@@ -336,7 +336,7 @@ function Reached:content(at, told)
 			-- Bytes have no things in them, which would need an address.
 			return call.call({ is = "object", fields = { from_byte = from, count_bytes = count } }, "", function(part)
 				if part.is == "bytes" then return hear(results.done(part.bytes)) end
-				if part.is == "done" then return hear(results.failed("It isn't a content.")) end
+				if part.is == "done" then return hear(results.failed("The response has no content.")) end
 				hear(part)
 			end)
 		end } --: is(stream, Stream)

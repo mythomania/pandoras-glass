@@ -432,7 +432,7 @@ function M.new(o)
 			local record = record_at(doc_now, at, key, one.index)
 			local there = record and named(doc_now.inside(record.value_from, record.key), names[one.column] or "") or nil
 			is_new[one] = record ~= nil and not there
-			if can_share and names[one.column] == "<<" then return nil, "<< takes values over from another record. Edit it as text." end
+			if can_share and names[one.column] == "<<" then return nil, "<< merges another mapping. Edit it as text." end
 			local meant = there or record
 			local why = can_share and meant and shared(doc_now, meant.value_from, meant.key) or nil
 			if why then return nil, why end

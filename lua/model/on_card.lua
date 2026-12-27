@@ -1,4 +1,4 @@
--- A scene (model.scene) as the records that the card's shaders for triangles read (gpu.solid): the buffers' bytes as
+-- A scene (model.scene) as the records that the GPU's shaders for triangles read (gpu.solid): the buffers' bytes as
 -- they are in the file, and after them a table for each thing to draw and a matrix for each node that has a mesh.
 --
 --   on_card.lay(scene) -> a Layout, or nil and why: where everything goes, before memory is taken for it
@@ -187,7 +187,7 @@ function M.write(scene, layout, words, has, fold)
 						local uv = { c * sx, s * sx, -s * sy, c * sy, texture.offset[1] or 0, texture.offset[2] or 0 }
 						for i = 1, 6 do floats:set(at + named("uv_a") + i - 1, uv[i] or 0) end
 					end
-					-- A card reads the indices of a triangle list itself if they lie one after the other at a multiple of their size.
+					-- A GPU reads the indices of a triangle list itself if they lie one after the other at a multiple of their size.
 					-- Vulkan only promises indices below 2^24 (maxDrawIndexedIndexValue without fullDrawIndexUint32).
 					local index_at, index_size = 0, 0
 					if indices and primitive.mode == "triangles" then

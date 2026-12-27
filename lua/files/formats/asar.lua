@@ -1,10 +1,10 @@
--- asar archives, as programs made with Electron have them: a Format of lua/files/inside.lua. The format is only described by Electron's own code
+-- asar archives, as Electron apps have them: a Format of lua/files/inside.lua. The format is only described by Electron's own code
 -- (github.com/electron/asar): the sizes of two Chromium pickles, JSON with all names, sizes and places, and then the contents one after the other.
 --
 --   asar(tools) -> the Format. tools: { now_ms, wake }
 --
 -- It has no times. What is marked as "unpacked" lies beside the archive, in a folder called like it with ".unpacked" behind, so it's there, but can't be read here.
--- If the archive has hashes of its files, new files get theirs. Electron can be built to compare the hash of the names, too, which is then in the program (Windows) or its Info.plist (macOS):
+-- If the archive has hashes of its files, new files get theirs. Electron can be built to compare the hash of the names, too, which is then in the executable (Windows) or its Info.plist (macOS):
 -- nothing in the archive says so, and a changed one doesn't start there.
 local archives = require("files.archive")
 local files = require("files.file")

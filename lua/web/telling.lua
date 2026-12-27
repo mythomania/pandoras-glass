@@ -170,7 +170,7 @@ function Telling:turn()
 				return true
 			end)
 			if not ok then
-				self.log("a page sent an unknown message: " .. (why or "no reason given"))
+				self.log("a page sent an unknown message: " .. (why or "unknown error"))
 				finish(one, WRONG)
 			end
 		end

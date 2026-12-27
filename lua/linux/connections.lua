@@ -46,7 +46,7 @@ return function(c, memory, socket)
 		if n == 0 and max > 0 then return nil, "closed" end
 		if n then return room:text(0, n) end
 		if reason == c.EAGAIN or reason == c.EINTR then return "" end
-		return nil, "read: " .. (reason and c.strerror(reason) or "no reason given")
+		return nil, "read: " .. (reason and c.strerror(reason) or "unknown error")
 	end
 
 	function Connection:write(data)

@@ -48,7 +48,7 @@ function M.apply(content, name, changes)
 	local out, at = {}, 0
 	--: is(out, List(String))
 	for _, one in ipairs(own) do
-		if one.from_byte < at then return nil, "two of these changes are about the same place" end
+		if one.from_byte < at then return nil, "two of these edits overlap" end
 		if one.to_byte > #content or one.to_byte < one.from_byte then return nil, "a change is about a place that isn't in this text" end
 		out[#out + 1] = content:sub(at + 1, one.from_byte)
 		out[#out + 1] = one.text
