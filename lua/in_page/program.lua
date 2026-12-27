@@ -601,7 +601,7 @@ return function(browser, parts)
 		-- What a page remembers of its windows is its own (in_page.writing).
 		kept_view = nil, keep_view = nil,
 		-- Copying out of an archive is only built for the computer that has the files (docs/archives.md).
-		unpack = nil,
+		unpack = nil, pack = nil, pack_formats = nil,
 		-- A place for something new is asked in folder windows of the desktop (actions.places).
 		places = nil,
 		palette = shipped.palette, color_dialog = shown.colors.dialog, pick_color = shown.colors.pick_color,

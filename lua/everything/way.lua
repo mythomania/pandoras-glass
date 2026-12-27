@@ -289,7 +289,23 @@ M.STOPPED = "It was stopped."
 -- has(thing): it's one of the chosen ones.
 --: Things = { steps = Optional(Function({}, { Optional(stepping.Stepping) })), has = Function({ thing.Thing }, { Boolean }), held = Optional(Function({ Optional(Held) }, {})), at = Function({ List(String) }, { Optional(thing.Thing) }), chosen = Function({}, { List(thing.Thing) }), choose = Function({ thing.Thing }, {}), came = Function({ List(String), Optional(Function({}, {})) }, {}), renamed = Function({ String, String }, {}), over = Function({ Optional(List(String)) }, {}), hover = Optional(Function({ List(String) }, { Optional(Hovered) })) }
 -- A preview beside the thing, of what is chosen in it. wide(): in logical pixels; nil: it's hidden. set_wide(wide): the user has changed it.
---: SidePreview = { wide = Function({}, { Optional(Number) }), set_wide = Function({ Number }, {}) }
+-- several(): what the view says of the chosen things while they're more than one; nil: nothing, or the view never does. Whoever describes something with it is told when it's different.
+--: SidePreview = {
+--:   wide = Function({}, { Optional(Number) }),
+--:   set_wide = Function({ Number }, {}),
+--:   several = Optional(Function({}, { Optional(Several) })),
+--: }
+-- count: how many are chosen. tiles(): a table of their previews, all of them, in the order of the view; look: the sheet that it's written for; pictures, documents: what its
+-- names stand for, as ui.shown's. summed(): what they have together (arranging.summed). read(keys): reads what is inside the things with these keys, for what that has as unread
+--: Several = {
+--:   count = Number,
+--:   tiles = Function({}, { things.Thing }),
+--:   look = looks.Sheet,
+--:   pictures = Function({ String }, { Optional(paints.Image) }),
+--:   documents = Function({ String }, { shown.Shown }),
+--:   summed = Function({}, { arranging.Summed }),
+--:   read = Function({ List(String) }, {}),
+--: }
 --: History = { can = Function({ Boolean }, { Boolean }), step = Function({ Boolean }, { Boolean }), text = String }
 -- rects(): the area that takes the pointer, in whole logical pixels.
 -- says: a key that changes whenever rects would. is_part: instead, the boxes of the elements at these paths. If all are nil, the region is computed from what the window shows.

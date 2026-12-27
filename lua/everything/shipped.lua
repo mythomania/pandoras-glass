@@ -92,6 +92,7 @@ M.people = {
 	close = { label = "Close", sign = "close", is_here = true },
 	copy_path = { label = "Copy path" },
 	unpack = { label = "Extract here", words = "unpack unzip untar decompress archive zip tar" },
+	compress = { label = "Compress…", words = "archive zip tar gzip zstd pack", asks = "Archive name" },
 	open_link = { label = "Open link", words = "browser web page address url" },
 	copy_link = { label = "Copy link", words = "web address url source origin where from" },
 	download_link = { label = "Download linked file", words = "save fetch web address" },
@@ -560,6 +561,7 @@ M.bindings = {
 	{ id = "carry", scope = "thing", pointer = { "name:drag", "thing:drag" } },
 	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
 	{ id = "unpack", scope = "thing" },
+	{ id = "compress", scope = "thing" },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
@@ -834,6 +836,7 @@ M.groups = {
 		as_chat
 		as_archive
 		unpack
+		compress
 		share
 		save
 		save_all
