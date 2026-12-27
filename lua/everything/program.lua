@@ -445,6 +445,9 @@ function M.new(o)
 	local by_use = slots.new({ is_apart = function(id)
 		local person = o.shipped.people[id]
 		return person ~= nil and person.is_apart == true
+	end, group = function(id)
+		local person = o.shipped.people[id]
+		return person and person.slot_group
 	end, count = markings.SLOTS, usage = usage, state = slot_state, changed = save })
 	-- Those who have this table look into it each time, so it stays the same one when the settings change.
 	local bound = bindings.bind(o.shipped.bindings, {}, nil)
@@ -992,6 +995,9 @@ function M.new(o)
 		--: is(typed, String)
 		--: is(told, Function({ List(finders.Known) }, {}))
 		--: is(base, Optional(String))
+		-- A copied path often ends with a line break, which a field of one line has as a space: it's left out if nothing begins with the name that ends so.
+		local bare, tell = typed:match("^(.-)%s+$"), told
+		if bare then told = function(all) if #all > 0 then tell(all) else complete(bare, tell, base) end end end
 		-- As it's pasted from elsewhere: in quotation marks, or as a file:// address.
 		local quote = typed:match("^[\"']")
 		if quote then typed = typed:sub(2):gsub(quote .. "$", "") end
@@ -1633,7 +1639,7 @@ function M.new(o)
 							again()
 						end }, fit = nil }
 					end
-					offers[#offers + 1] = { item = { is_offer = true, key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() add((name:gsub("/", " ")) .. ".txt", "", nil, from, nil) end }, fit = nil }
+					offers[#offers + 1] = { item = { is_offer = true, key = "new text", label = "New text file “" .. name .. "”", note = "", hint = nil, small = nil, run = function() add((name:gsub("/", " ")) .. ".txt", "", nil, from, function(own) if own then own.begin_typing() end end) end }, fit = nil }
 				end
 				give(offers)
 				ended()

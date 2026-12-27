@@ -53,6 +53,7 @@
 --     give_up() -> whether an operation in progress was canceled. Earlier changes are kept
 --     press(key) -> whether the tool used this key (as in ui.bindings), before it means anything else in the window; nil: none
 --     stays: undo doesn't end the tool, because each use of it is one step
+--     yields_escape: Escape only ends it if nothing in the view has a use for that key, such as a search bar
 local arranging = require("everything.arranging")
 local choosers = require("ui.chooser")
 local color_choosers = require("ui.color_chooser")
@@ -123,6 +124,8 @@ M.STOPPED = "It was stopped."
 --   is_draft: the thing has no place yet: it's kept with the program's state until somebody saves it somewhere (docs/capture.md)
 --   is_derived: the content was made from the thing by a Way that passes it to this one. So it can't be edited, and the thing's address and name say nothing about it
 --   format: of derived content, the id of its format (everything.document_formats) where its name doesn't say it
+--   render(names, text): of derived data, a text in it as a document: names lead to it (data.structure's names), text is its value. nil: it is shown as it is written
+--     Rendered: content in the format with the id `format` (everything.document_formats); summary: what stands for it while it is folded, such as "3,000 words"
 --   follow(folder_at, name, hear): like everything.following, until the window closes
 --   add(name, content, said): creates a file next to this one. content: as in everything.doing. said: a message for the user about it, or nil. put_in_trash(content, told): as if the file had been deleted with this content; told(nil), or told(why)
 --   small: a preview, nil until it's ready; whoever asks while drawing is notified. small_again: discards these previews
@@ -132,6 +135,7 @@ M.STOPPED = "It was stopped."
 --   did(change): registers a change for undo. edited(so): turns editing on or off, as if the user had done it
 --   copy(offered): to the clipboard. copied(hear): the clipboard's content or nil, once the window has the keyboard focus
 --   click(p): the content was clicked where nothing else takes it; runs what is bound to "content:click" or "content:double"
+--   press(input) -> whether what is bound to this pointer input did something: "text:double" is a double click in a text that isn't being edited
 --   refuse(why): the Way is for this kind of thing and can't show this one. Said in the window for as long as another Way shows it; then the Way tells nil
 --   color_dialog: as in ui.color_chooser
 --   kept_view(at) -> what the View of the thing there gave with `out` when it was last closed, or nil. keep_view(at, out): keeps that, as if such a View was closed now; nothing happens while a window shows it, or has left unsaved changes there. For a View that uses other things without opening them. nil: nothing is kept
@@ -152,6 +156,11 @@ M.STOPPED = "It was stopped."
 --     close(is_handed): the window closes. is_handed: unsaved changes are to be written, now or later. -> whether that is taken care of
 --: Shown = { text = Function({}, { String }), set = Function({ String }, {}) }
 --: Applying = { held = Optional(String), changed = Function({}, {}), save = Function({ String, Function({ Boolean, String }, {}) }, {}), close = Function({ Boolean }, { Boolean }) }
+--: Rendered = {
+--:   content = String,
+--:   format = String,
+--:   summary = String,
+--: }
 --: Applied = { description = descriptions.Description, problem = Function({}, { Optional(String) }), copied = Function({ String, String }, { Optional(selections.Offered), List(String) }), open = Function({ Shown }, { Applying }) }
 -- is_cut(thing): it was cut and hasn't been pasted yet. sample(names, listed, folder_at): a list that stands for many things (Many); nil: things are there anyway
 --: Content = OneOf(String, Function({ String, String, Function({ Optional(String) }, {}) }, {}))
@@ -174,11 +183,13 @@ M.STOPPED = "It was stopped."
 --:   version = Optional(Function({}, { Optional(String) })),
 --:   is_still = Optional(Function({ String, Function({ Boolean }, {}) }, {})),
 --:   begin_edit = Optional(Function({}, {})),
+--:   press = Optional(Function({ String }, { Boolean })),
 --:   click = Function({ controls.Press }, {}),
 --:   drag_of = Function({ String, Optional(List(String)) }, { Optional(String) }),
 --:   refuse = Function({ String }, {}),
 --:   is_derived = Optional(Boolean),
 --:   format = Optional(String),
+--:   render = Optional(Function({ List(String), String }, { Optional(Rendered) })),
 --:   timers = timers.Timers,
 --:   files = Optional(Files),
 --:   list = Optional(Function({ String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})),
@@ -238,7 +249,7 @@ M.STOPPED = "It was stopped."
 --: Files = { indexing = Optional(Indexing), path = String, texts = texts_at.Texts, open = Function({ String, fields.Place }, {}) }
 -- Something that a folder's window shows in place of its items (everything.finding_in_files). set_text(text): searches for this. ask(): it gets the keyboard. again(): the files or texts have changed
 --: Searching = { set_text = Function({ String }, {}), page = Function({ looks.Sheet }, { things.Page }), out = Function({}, { Json }), actions = Function({}, { List(invoking.Action) }), ask = Function({}, {}), again = Function({}, {}), close = Function({}, {}) }
---: Tool = { press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
+--: Tool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
 -- A selection of very many things (everything.many): a List(Thing) with a few of them stands for it. of(list): nil: the list is all there is.
 -- For moving many files at once, as in folders.on_disk's move_all.
 --: ToMove = { name = String, mark = String, to_name = String }

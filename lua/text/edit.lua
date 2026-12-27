@@ -11,6 +11,7 @@
 --   on.selected: all selections; the last one is the main one, which anchor, caret and affinity are of. None overlaps another. on:in_order() -> the same, in the order of the text
 --     on:select_several(all): the main one last; those that overlap become one
 --   on:put(texts, kind): replaces each selection, in the order of the text, by the text at its index, or all by the only one
+--   on.is_fixed: it was made with can_change = false, so nothing may change it. Where only can_change is false, no person is editing it now, but the program can still change it for them
 --   on.can_change: whether a person can. Without it, type, paste and compose do nothing, and neither does what an editor has for
 --     deleting; whatever else changes the text is the program's, and does. on:let_change(so)
 --   on:out() -> text, selection and what can be undone, as plain data that nothing done to it changes. nil for a password.
@@ -136,13 +137,14 @@ local function new_text(opts)
 	local anchor, caret, affinity = saved and saved.anchor or finish, saved and saved.caret or finish, saved and saved.affinity or "down"
 	local selected = { { anchor = anchor, caret = caret, affinity = affinity } }
 	--: is(selected, List(Selection))
-	return setmetatable({ content = content, joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, now_ms = opts.now_ms,
+	return setmetatable({ content = content, joined = joined, anchor = anchor, caret = caret, affinity = affinity, selected = selected, multiline = multiline, password = password, can_change = opts.can_change ~= false, is_fixed = opts.can_change == false, now_ms = opts.now_ms,
 		done = copied(saved and saved.done or {}), undone = copied(saved and saved.undone or {}), closed = true, shown = shown, heard = heard, stuck = stuck, following = following, twins = twins }, Text)
 end
 
 -- `done` and `undone` are the same lists in all twins, so they're only ever changed in place.
 function Text:twin()
 	local new = new_text({ content = self.content, multiline = self.multiline, password = self.password, can_change = self.can_change, now_ms = self.now_ms, saved = nil })
+	new.is_fixed = self.is_fixed
 	new.done, new.undone, new.known, new.joined = self.done, self.undone, self.known, self.joined
 	local all = self.twins
 	if #all == 0 then all[1] = self end

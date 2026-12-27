@@ -96,7 +96,7 @@ local function new_request() return setmetatable({ is_cancelled = false }, Reque
 function Request:cancel() self.is_cancelled = true end
 
 --: Options = { files = files.Files, memory = memories.Memory, root = String, socket = waiting.Waiting, start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), now_ms = Function({}, { Number }), libraries = Optional(libraries_of.Libraries) }
---: From = { path = Optional(String), bytes = Optional(String) }
+--: From = { path = Optional(String), bytes = Optional(String), enlarged = Optional(Number) }
 --: extends(From, source.From)
 --: Size = { width = Number, height = Number }
 --: Pictures = { width = Number, height = Number, rate = Optional(Number), turned = Number, codec = String, count = Optional(Number) }

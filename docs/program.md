@@ -19,9 +19,24 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 
 **A Way** (`everything/way.lua`) shows one kind of thing. `start.lua` has the list, and the first one that supports a thing is used. A Way provides its own actions (`actions`), editing tools (`tools`) and the things it contains (`things`). It doesn't define shortcuts, gestures, menus or anything around the thing. Things without a Way are shown by name.
 
+**One thing, several ways to see it:** a tree, a table, a board, an image or a formatted document that is also text. Every way offers all others in the same window, by the actions `as_…`, whose labels name what comes: "Show as text", "Show as tree", "Show as table", "Show formatted". They share Ctrl+T, and `slot_group = "view"` in `everything/shipped.lua`, so they take turns in one slot of the marking menu; the button beside the window has the same place in each way. `ways/also_text.lua` adds the text to any Way. The window stays, and what isn't saved too, except where only one way can have changes (images, boards).
+
+**Everything opens for reading,** and editing is begun: with "Edit" (Ctrl+E), or a double click in a text (the pointer input `text:double`). "Done editing" (Ctrl+E, Escape) ends it and discards nothing. Editing is a tool of the View (`tools`), for a text as for a table or an image.
+
+- **A text that is read** (`ui.field`'s `can_change` is false) has no caret and no marked brackets. Selecting, copying, searching, folding and explanations work; arrows and Page Up and Down scroll, Home and End go to the ends. Letters are free for key bindings. A letter, Enter, Backspace or Delete that nothing is bound to says how to edit; Delete never deletes the file from there.
+- **Opens in edit mode,** as it exists to be typed into: a new text file, a draft, and what another app asks to have written.
+- **Escape** closes a search bar or the completion list first (`yields_escape`).
+- **It's kept with the window** (`editing`), so after "Quit" and a new start it's as it was. `edit_on_open = true` in the appearance settings, for everything or by type, opens files ready to edit.
+- **In the web page,** the text field of the browser is `readonly` until then.
+**Formats that a name doesn't tell** are in one list, `everything/recognized.lua`: an id and a check on the first 4,096 bytes of the file, which the Ways ask ("picture", "film", "png", "character_card", "sillytavern_chat"). Another format is one more entry.
+
+- **What is inside a file beyond its beginning** is said by its read properties, the ones that the index and the folder columns have (`files.finding`'s ReadProperties), as a text property `contains`: a character card in a PNG's text chunk by the metadata reader, which reads the chunk table and not the pixels; a card or a chat in a `.json`, `.jsonl` or `.ndjson` file by one read of its first 4 KB (`recognized.found_by`). So such files are also found by `contains` in the search.
+- **Several views of one thing in one window** (`everything/ways/also.lua`): a Way is wrapped with its other views, each with the action that shows it and a check whether the thing can be shown so (a text, a card, a chat). Each view stays open once shown; which one is shown is kept with the window, and so is that the person went back from a view that the settings open first. `also_text.lua` is the same with the text alone, for the page.
+- **Still by name:** data files (`data/languages.lua`), documents (`everything/formatted.lua`), boards and archives.
+
 **Documents open formatted** (`everything/ways/document.lua`): Markdown, HTML, Org, EPUB, Word (docx) and OpenDocument (odt), by their names (`everything/formatted.lua`) and read by `lua/documents`. In a window, `lua/pages` draws it (`everything/drawn_document.lua`); in a web page the computer sends HTML made from the same tree (`everything/rendering_texts.lua`) and the browser lays it out (`page/everything/drawing_documents.js`).
 
-- **"Edit"** (Ctrl+E) shows the text at the place that was read, "Show formatted" goes back. Both show the same open text, so undo, saving and what isn't saved are those of the text. `markdown` under `default_view` in the settings is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.
+- **"Edit"** (Ctrl+E) shows the text at the place that was read, ready to type, and "Done editing" goes back to the formatted document. "Show as text" and "Show formatted" (Ctrl+T) only switch. Both show the same open text, so undo, saving and what isn't saved are those of the text. `markdown` under `default_view` in the settings is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.
 - **Only what is text has "Edit"**, so EPUB, Word and OpenDocument files don't. HTML looks like the other documents and not as its own style sheets have it; forms and what scripts add aren't there. Org hides what isn't text: TODO, priorities, tags, dates and drawers, which "Edit" shows. A document in another format of `lua/documents` (such as rtf) needs an installed program, and opens as before.
 - **OpenDocument** (`documents/odt.lua`): text with its looks, headings, lists, tables, notes, comments, tracked changes, links to headings and bookmarks, formulas and pictures. Text in frames comes after the paragraph that has the frame. Headers, footers and drawings aren't shown, and files with a password say so.
 - **EPUB:** all chapters are one page. Links to another chapter, or a place in it, go there. In a web page the computer reads the file, and only what is shown is sent.
@@ -32,11 +47,18 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
 - **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
 
-**Character cards** (`everything/ways/card.lua`, `lua/character_cards`): "Show as card" shows the card in a PNG (text chunk `ccv3` or `chara`) or a JSON file as a document, in a window of its own: the name, then each long text folded under a line such as "Description · 3,000 words". With `character_card = "card"` under `default_view`, such files open as the card. Not in the web page.
+**Character cards** (`everything/ways/card.lua`, `lua/character_cards`): "Show as card" (Ctrl+T) shows the card in a PNG (text chunk `ccv3` or `chara`) or a JSON file as a document, in the same window: the name, then each long text folded under a line such as "Description · 3,000 words". "Show as image" or "Show as tree" goes back. The action is only there for a file with a card. With `character_card = "card"` under `default_view`, such files open as the card. Not in the web page.
 
 - **The card becomes Markdown** (`character_cards/as_document.lua`), which the Way for documents shows, in the format `chat_markdown` (`lua/documents/chat_markdown.lua`): a line break is one, quoted speech has a color, `<details>` folds, and `{{char}}` and `{{user}}` show the values that the front matter names, underlined with dots. Copying gives the placeholder, and "Show as text" shows the Markdown as written.
+- **In the metadata window** (Ctrl+I) a card's texts of more than a line are folded rows that say their length ("Description", "4,431 words"); the arrow, Enter, Right and Left unfold one, and its cell then holds the same document as the card's view. The Way for metadata says which texts those are (`render` of `way.Around`), and the Way for data draws them (`everything/ways/data.lua`), so other derived data can do the same. A cell's document is at most 320 pixels high and scrolls by itself beyond that. What is unfolded is kept with the window.
 
 **Running a file.** "Run…" (`everything/ways/run.lua`, started by `everything/starting/running.lua`) is a Way that only its action opens, in a window of its own. It starts the program that the file's first line names (`writing/shebang.lua`, found through `commands/installed.lua`), or the file itself if it can be executed, in the file's folder, in a terminal of this process (`terminals/kept.lua` over `linux/terminal_programs.lua`) that `terminals/part.lua` shows. It asks before the first run of each version of a file, runs what is on disk and saves unsaved changes only if the person agrees to that in the question. Closing the window ends the program.
+
+**SillyTavern chats** (`everything/ways/chat.lua`, `lua/chat_logs/sillytavern.lua`): "Show as chat" (Ctrl+T) shows a `.jsonl` chat as a document, in the same window as its tree, table and text views: for each message who speaks and when, then the message, read like a card's texts. Of a message with swipes the chosen one is shown, and the others are folded after it. With `sillytavern_chat = "chat"` under `default_view`, such files open as the chat.
+
+- **Recognized by content** (`everything/recognized.lua`): the first lines are JSON objects, the first with `chat_metadata` or with `user_name` and `character_name`, the next with `name`, `mes` and a boolean `is_user`. At most three lines of the first 4 KB are parsed. Anything else stays JSON Lines.
+- **In pieces.** A piece is 100 messages, or fewer if they have 256 KiB; the row above the document says which ("Messages 101–200 of 700,000") and has First, Earlier, Later and Last. The file is never read whole: it's walked once, 1 MiB at a time, to learn where the pieces begin, and a piece is read from its place. A 216 MB chat of 700,000 messages took the app from 69 MB to 96 MB, 150 MB at most while it was walked. A message of more than 16 MiB isn't shown.
+- **Not there:** search across pieces (Ctrl+F finds in the piece that is shown), going to a message by number, reasoning and other fields of `extra`, group chats' avatars, and the page.
 
 **Problems in a text file** are marked by Helpers (`writing/helper.lua`, documents.md), which `everything/starting/checkers.lua` gives the text view. Not in the web page yet.
 
@@ -82,11 +104,11 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Action | Shortcut | |
 |---|---|---|
 | Search files and actions… | Ctrl+K, Ctrl+Space | searches all folders that were opened by name, and indexed folders also by content. For the others, "Search file contents for …" at the end of the list reads all files |
-| Edit, Done editing | Ctrl+E | |
+| Edit, Done editing | Ctrl+E; Escape ends it | a double click in a text begins it there |
 | Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
 | Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
-| Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows. For SVG: Show as text, Show as image |
+| Show as text, tree, table, graph, board or image, Show formatted | Ctrl+T | for data files, CSV, boards, SVG and documents; the graph for ComfyUI workflows |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Next picture mode, or a mode by name | S | how a picture fills its window, see below |
 | Rename, Move to trash | F2, Delete | |
