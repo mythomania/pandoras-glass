@@ -10,6 +10,7 @@
 --     name, id: the program's name for the user, and its id
 --     key: what the server has let its user's programs in with, 256 bytes; or nil
 --     told(command, reader): what the server says by itself
+--     recorded(channel, samples): what a stream that records got, as bytes; nil: nothing here records, and such a message ends the connection
 --     let_in(): from now on it can be asked
 --     named(): the server has taken the name, or nil. PipeWire's finds what other programs have only from here on
 --     lost(why): nothing comes any more, maybe already before connection
@@ -25,7 +26,7 @@ local char, floor = string.char, math.floor
 
 local M = {}
 
-M.COMMANDS = { error = 0, reply = 2, create = 3, delete = 4, auth = 8, name = 9, drain = 12, latency = 14, info = 20, kill_recording = 50, request = 61, killed = 64,
+M.COMMANDS = { error = 0, reply = 2, create = 3, delete = 4, create_recording = 5, delete_recording = 6, auth = 8, name = 9, drain = 12, latency = 14, info = 20, kill_recording = 50, request = 61, killed = 64,
 	moved = 78, started = 86 }
 
 -- PulseAudio 1.0's, since which all that is used here is there. PipeWire
@@ -149,7 +150,7 @@ end
 -- Either what came with the answer, or why the server refused.
 --: Answered = Function({ Optional(Reader), Optional(String) }, {})
 --: Told = Function({ Number, Reader }, {})
---: Options = { socket = sockets.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, key = Optional(String), name = String, id = String, told = Told, let_in = Function({}, {}), named = Optional(Function({}, {})), lost = Function({ String }, {}) }
+--: Options = { socket = sockets.Socket, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), memory = memories.Memory, key = Optional(String), name = String, id = String, told = Told, let_in = Function({}, {}), named = Optional(Function({}, {})), lost = Function({ String }, {}), recorded = Optional(Function({ Number, String }, {})) }
 
 local Connection = {}
 Connection.__index = Connection
@@ -246,12 +247,12 @@ local function receive(self)
 	self.input = self.input .. got.data
 	while #self.input >= HEAD and not self.dead do
 		local size = word(self.input, 1)
-		-- Only messages are for this side, as nothing is recorded.
-		if word(self.input, 5) ~= CONTROL or size > MOST then error("a message isn't as the protocol says") end
+		local channel, recorded = word(self.input, 5), self.opts.recorded
+		if channel ~= CONTROL and not recorded or size > MOST then error("a message isn't as the protocol says") end
 		if #self.input < HEAD + size then break end
 		local message = self.input:sub(HEAD + 1, HEAD + size)
 		self.input = self.input:sub(HEAD + size + 1)
-		read(self, message)
+		if channel ~= CONTROL and recorded then recorded(channel, message) else read(self, message) end
 	end
 end
 

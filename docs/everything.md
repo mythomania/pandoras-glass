@@ -277,6 +277,16 @@ The user went through docs/questions.md. Their words, by entry:
 - Priorities: on the 23–33% of a core with any window open: "imo going wide more important but yes we'd have to look at that
   eventually". On about 100 MB per process: "oof. but yeah backlog too maybe. the goal here is to be a thing people would actually
   use first"
+- While a folder was measured for the squares: "while squares was loading the x and 'squares' text wasnt clickable, not sure if
+  still the case"
+- Hiding everything: "ooh can keybind to hide/unhide all"; all the app's windows: "yeah the windows at once"; as a global key: "yeah"
+- On Squares against ncdu: "is ncdu still faster than squares"
+- A compositor that stacks a window's popups above other windows (sway), and replacing popups by another kind of surface: "can be
+  popups on compositors that arent wrong right"
+- Agents deleting their own scratch files, under "anything we for sure no longer need, you're free to delete": "yes can confirm"
+- Which end of Discord a game's sound goes to: "true but i mean discord stream capture"
+- Dead controls while a folder was measured: the row above the window; the pointer "idk, probably tried both"; "visible but dead yes.
+  the other controls worked iirc"; later "hmm seems fine now". Measuring the home folder: "im only getting 60k/s on ~"
 
 ## Status, December 27, 2026
 

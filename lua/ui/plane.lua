@@ -9,6 +9,7 @@
 --   plane:by(factor, x, y): multiplies the scale. The point x, y of the view stays in place, by default the center
 --   plane:move(x, y): scrolls to the right and down by this many logical pixels
 --   plane:bring(area): scrolls it into view. area: in units of the plane
+--   plane:tell(told): told(x, y) whenever the pointer moves over it: where, in units of the plane, not rounded; told(nil, nil): it has left. nil: nobody is told
 --   plane:ask(): requests the focus. plane:yield(): doesn't any more, for when something held on it is to get the focus
 --   plane:grows_with(frame): by() also resizes the window, until it fills the screen; nil: it doesn't. frame: reshape(within, cannot): as in window.window
 --     after(ms, fn): calls fn after this time
@@ -109,7 +110,7 @@ Plane.__index = Plane
 function M.new(saved)
 	--: is(saved, Optional(Saved))
 	local plane = setmetatable({ fits = saved and saved.fits, scale = saved and saved.scale or 1, shown = nil, at = nil, moved = nil, held = nil, left = 0, top = 0, sight = nil, choice = nil, followed = 0, pressed = nil, asks = false,
-		giving = nil, hand = nil, is_held = false, pointer = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false,
+		giving = nil, hand = nil, is_held = false, pointer = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false, told = nil,
 		rest = "whole", centers = false, inner = nil, is_new = saved == nil, put_at = nil, changes = changes.new() }, Plane)
 	--: is(plane.shown, Optional(Number))
 	--: is(plane.at, Optional(Point))
@@ -119,6 +120,7 @@ function M.new(saved)
 	--: is(plane.choice, Optional(choices.Choice))
 	--: is(plane.pressed, Optional(String))
 	--: is(plane.giving, Optional(Giving)); is(plane.hand, Optional(Hand)); is(plane.pointer, Optional(String))
+	--: is(plane.told, Optional(Function({ Optional(Number), Optional(Number) }, {})))
 	--: is(plane.room, Room); is(plane.inner, Optional(Area)); is(plane.is_new, Boolean)
 	--: is(plane.frame, Optional(Frame)); is(plane.next, Optional(Next)); is(plane.zooming, Optional(Zooming))
 	if not saved then plane.fits = "whole" end
@@ -372,6 +374,12 @@ end
 
 function Plane:leave()
 	if self.giving then finish(self, nil) end
+end
+
+function Plane:tell(told)
+	--: is(told, Optional(Function({ Optional(Number), Optional(Number) }, {})))
+	self.told = told
+	self.changes:wrote("asks")
 end
 
 function Plane:use(hand)
@@ -779,8 +787,16 @@ function Plane:is(on)
 			end
 			if on.press then on.press(p) end
 		end,
+		left = self.told and function()
+			local told = self.told
+			if told then told(nil, nil) end
+		end or nil,
 		point = function(p)
-			local giving, hand = self.giving, self.hand
+			local giving, hand, told = self.giving, self.hand, self.told
+			if told and p.is == "move" then
+				local scale = self.shown or 1
+				told((p.x - self.left) / scale, (p.y - self.top) / scale)
+			end
 			if hand then return hand_points(self, hand, p) end
 			if p.is ~= "move" or p.button then return false end
 			local grip = giving and giving.each and edge_at(self, giving, place_on(self, p.x, p.y), NEAR) or nil

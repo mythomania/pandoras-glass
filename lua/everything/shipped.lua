@@ -284,6 +284,12 @@ M.people = {
 	waiting = { label = "Waiting for you", words = "asks asked apps programs questions answer pending editor", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
+	sound_connections = { label = "Sound connections", words = "audio routing patchbay pipewire mixer output input microphone speakers record plug", is_here = true },
+	disconnect_audio = { label = "Disconnect", words = "audio sound unplug remove connection line", is_here = true },
+	disconnect_audio_from_outputs = { label = "Disconnect from outputs", words = "audio sound stop hearing speakers headphones", is_here = true },
+	disconnect_audio_inputs = { label = "Disconnect inputs", words = "audio sound microphone remove", is_here = true },
+	show_idle_audio = { label = "Show idle audio", words = "sound connections everything all devices apps monitors", is_here = true, slot_group = "idle_audio" },
+	hide_idle_audio = { label = "Hide idle audio", words = "sound connections only active playing recording", is_here = true, slot_group = "idle_audio" },
 	pause = { label = "Pause", slot_group = "pausing", words = "stop suspend freeze", of_interface = true },
 	go_on = { label = "Continue", slot_group = "pausing", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
@@ -571,6 +577,7 @@ M.bindings = {
 	{ id = "begin rename", scope = "thing", keys = { "left", "right", "home", "end" }, if_unused = true },
 	-- On a board they never mean the file.
 	{ id = "delete_items", scope = "thing", keys = { "delete", "backspace" } },
+	{ id = "disconnect_audio", scope = "thing", keys = { "delete", "backspace" } },
 	{ id = "select_all_items", scope = "thing", keys = { "ctrl+a" } },
 	{ id = "duplicate_items", scope = "thing", keys = { "ctrl+d" } },
 	{ id = "cut_items", scope = "thing", keys = { "ctrl+x" } },
@@ -773,6 +780,9 @@ M.groups = {
 		select_all_items
 		duplicate_items
 		delete_items
+		disconnect_audio
+		disconnect_audio_from_outputs
+		disconnect_audio_inputs
 		cut_items
 		copy_items
 		paste_items
@@ -964,6 +974,8 @@ M.groups = {
 		stop_reading
 		sort_by_contained
 		stop_measuring
+		show_idle_audio
+		hide_idle_audio
 		sort_ascending
 		sort_descending
 		names_natural

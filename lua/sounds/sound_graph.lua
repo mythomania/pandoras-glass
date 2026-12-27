@@ -1,0 +1,60 @@
+-- What gives sound, what takes it, and what is connected to what, without ports: one line between two things, whatever channels each has.
+-- sounds.connections has the ports; this is for showing and changing who hears whom.
+--
+--   SoundGraph:
+--     look(told): everything as it is now
+--     follow(follower): heard({}) when anything of it is different; what, look says
+--     connect(from, to, told): from the key of a thing that gives to the key of one that takes. Done if they are connected already. The channels of the same place are connected
+--       (left to left); one with a single channel gives it to all of the other's, and gets all of them. Nothing else of either is changed: what the taker got before, it still gets
+--     disconnect(from, to, told): done if they aren't connected
+--     follow_levels(keys, follower): how loud these things that give are, while it is followed and only then: each costs the server a listener. A thing that isn't told gave
+--       nothing new. nil: nothing here can listen
+--   Thing:
+--     key: the same for the same thing while it exists, and never another's while the server runs
+--     gives: whether sound comes from it; otherwise it takes sound. A device that plays and whose sound can be recorded is two things
+--     kind: "program": what a program plays, or records with. "device": loudspeakers, headphones (they take); a microphone (it gives).
+--       "monitor": what a device that plays is playing, to be recorded. "made here": what this program put there for its own use, such as its listeners for levels
+--     name: the program's or the device's, for people. about: what it says that it plays or records, such as a title; nil if it says nothing
+--     icon_name: of the desktop's icons, if the program says one. process_number: of the program, if the server knows
+--     is_busy: whether sound goes through it now, silence too; a program that paused isn't
+--   Line: from, to: keys. is_busy: sound goes through it now. made_by: "system": the session's manager connected them by its rules, and can do so again.
+--     "person": somebody asked for it, here or with another program
+--   Level: peak: the largest sample since the one before, from 0 to 1
+local results = require("results")
+
+--: local Running = results.Running
+--: local Nothing = results.Nothing
+--: Thing = {
+--:   key = results.Key(String),
+--:   gives = Boolean,
+--:   kind = OneOf("program", "device", "monitor", "made here"),
+--:   name = String,
+--:   about = Optional(String),
+--:   icon_name = Optional(String),
+--:   process_number = Optional(Number),
+--:   is_busy = Boolean,
+--: }
+--: Line = {
+--:   from = String,
+--:   to = String,
+--:   is_busy = Boolean,
+--:   made_by = OneOf("system", "person"),
+--: }
+--: Graph = {
+--:   things = List(Thing),
+--:   lines = List(Line),
+--: }
+--: Level = {
+--:   key = String,
+--:   peak = Number,
+--: }
+--: SomethingChanged = {}
+--: SoundGraph = {
+--:   look = results.ReadOnly(Function({ results.Told(Graph) }, { Running })),
+--:   follow = results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running })),
+--:   connect = results.Idempotent(Function({ String, String, results.Told(Nothing) }, { Running })),
+--:   disconnect = results.Idempotent(Function({ String, String, results.Told(Nothing) }, { Running })),
+--:   follow_levels = Optional(results.Unwatched(Function({ List(String), results.Follower(List(Level)) }, { Running }))),
+--: }
+
+return {}

@@ -7,6 +7,7 @@
 --     most_bytes(): the limit for the cache folder's files together. Above it the least recently used are removed; 0: none are kept
 --   Service.wave(path, length, hear) -> the same as ui.toolbar's Wave, for a slider that goes through `length` seconds
 --   sound_peaks.picture(memory, peaks, w, h, color) -> their picture, for a tile. color: 0xAARRGGBB, not multiplied by its alpha
+--   sound_peaks.is_clipped(peaks, i) -> whether a sample that was looked at in the i-th stretch (0 is the first) was at full scale
 --   Service.of(path, hear) -> Peaks, or nil while nothing is known. It may cover only the beginning of the file until is_complete. The same table is given until more is
 --     known. Also: whether nothing more will come, which without Peaks means that the file can't be read. hear (optional): called each time more of this
 --     file is known, and when nothing more will come
@@ -56,7 +57,8 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 -- How many files' peaks stay in memory (8 kB each).
 local KEPT = 256
-local HEAD = "everything peaks 1"
+-- 2: with a bit for each pair after them (film.film's Peaks.clipped). A file with another head is measured again.
+local HEAD = "everything peaks 2"
 -- The share of the limit that is left after files were removed, so that not each new file removes another.
 local LEFT = 0.9
 -- In seconds.
@@ -69,6 +71,13 @@ function M.wave(peaks, length)
 	return wave
 end
 --: is_function(M.wave, { films.Peaks, Number }, { toolbars.Wave })
+
+function M.is_clipped(peaks, i)
+	--: is(peaks, films.Peaks); is(i, Number)
+	local byte = peaks.clipped:byte(floor(i / 8) + 1) or 0
+	return floor(byte / 2 ^ (i % 8)) % 2 == 1
+end
+--: is_function(M.is_clipped, { films.Peaks, Number }, { Boolean })
 
 -- Their picture, `w` times `h` pixels, in that color (0xAARRGGBB, not multiplied by its alpha) on nothing, for a tile.
 function M.picture(memory, peaks, w, h, color)
@@ -196,8 +205,8 @@ function M.new(o)
 		local head, of, its, per, rate, pairs_count, from = bytes:match("^([^\n]*)\n([^\n]*)\n([^\n]*)\n(%d+) (%d+) (%d+)\n()")
 		local each, a_second, pairs = tonumber(per), tonumber(rate), tonumber(pairs_count)
 		if head ~= HEAD or of ~= path or its ~= stamp or not each or not a_second or not pairs or not from then return nil end
-		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 2 * pairs then return nil end
-		local found = { pairs = bytes:sub(from), count = pairs, per = each, rate = a_second, is_complete = true } --: is(found, films.Peaks)
+		if each < 1 or a_second < 1 or pairs > 4096 or #bytes - from + 1 ~= 2 * pairs + ceil(pairs / 8) then return nil end
+		local found = { pairs = bytes:sub(from, from + 2 * pairs - 1), clipped = bytes:sub(from + 2 * pairs), count = pairs, per = each, rate = a_second, is_complete = true } --: is(found, films.Peaks)
 		local before, now = all()[name], o.unix_time()
 		if not before or now - before.seen_at >= A_DAY then note(name, { bytes = #bytes, seen_at = now }) end
 		return found
@@ -213,7 +222,7 @@ function M.new(o)
 		local name = name_of(path)
 		-- Read before the file is there: without a list, the folder's files are what is known, and this one is noted below.
 		all()
-		local to, bytes = folder .. "/" .. name, ("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.per, peaks.rate, peaks.count) .. peaks.pairs
+		local to, bytes = folder .. "/" .. name, ("%s\n%s\n%s\n%d %d %d\n"):format(HEAD, path, stamp, peaks.per, peaks.rate, peaks.count) .. peaks.pairs .. peaks.clipped
 		local ok, why = files.make_private(folder)
 		local file = nil --: is(file, Optional(on_disk.File))
 		if ok then

@@ -58,7 +58,8 @@
 --     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a video's black bars were cropped. length: nil if the file doesn't say and no other
 --     line comes soon after `to`: then it's seen beyond that
 --   Peaks: pairs: `count` times two bytes, the least and the largest sample (int8, -127 to 127, all channels mixed) of each stretch of `per` samples from the start on;
---     rate: samples a second. count is at most 4096
+--     rate: samples a second. count is at most 4096. clipped: a bit for each stretch, the first the lowest of the first byte: one of the samples that were looked
+--     at in it was at full scale in a channel (film.peaks' FULL; everything.sound_peaks' is_clipped reads it)
 --   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
 --     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels.
 --     With `planes`, it's draw.planes' Planes, already with the turn that the film needs, and px are their words
@@ -467,6 +468,7 @@ end
 
 --: Peaks = {
 --:   pairs = String,
+--:   clipped = String,
 --:   count = Number,
 --:   per = Number,
 --:   rate = Number,
@@ -490,14 +492,15 @@ function Film:peaks(n, told)
 			local numbers = answer.numbers
 			local count, per, rate = numbers[2] or 0, numbers[3] or 0, numbers[5] or 0
 			local is_right = count >= 0 and count <= MOST_PEAKS and count % 1 == 0 and per >= 1 and rate >= 1
-			local room = self.opts.memory.Bytes(is_right and 2 * count or 0)
+			local bits = math.ceil(count / 8)
+			local room = self.opts.memory.Bytes(is_right and 2 * count + bits or 0)
 			if not is_right or count > 0 and not process:read(0, room) then
 				stop(worker)
 				return told(nil, "the audio can't be read")
 			end
 			local is_complete = numbers[4] == 1
 			if is_complete then stop(worker) end
-			told({ pairs = room:text(0, 2 * count), count = count, per = per, rate = rate, is_complete = is_complete })
+			told({ pairs = room:text(0, 2 * count), clipped = room:text(2 * count, bits), count = count, per = per, rate = rate, is_complete = is_complete })
 			if not is_complete and not request.is_cancelled then some() end
 		end)
 	end
@@ -505,6 +508,7 @@ function Film:peaks(n, told)
 	return request
 end
 --: is_function(Film.peaks, { Film, Number, Measured }, { Request })
+
 
 -- Subtitles -----------------------------------------------------------------
 
