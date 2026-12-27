@@ -9,6 +9,9 @@
 --     button: id: of the action. sign: one of ui.signs'. label: the action's, with its key
 --     slider: from 0 to 1. wide: in logical pixels; nil: the remaining space. value(), text(): the current value, and as text. set(value, is_dragged): called while it's dragged, and at the end with false
 --       tip(value): what is at that place; nil: nothing is shown while pointing at it
+--       live(): the value at this moment, for what moves by itself, such as the position of something that plays. Only the slider's drawing calls it, as a part of its
+--         own that is made anew alone: live notes what it reads (things.changes) and sees to it that this is written when the next frame should show another value.
+--         The same function for as long as it's the same slider. A page doesn't call it
 --       peaks(): a Wave, or nil: the waveform of what the slider goes through, drawn in the groove's place where the slider is at least 100 pixels long
 --   Wave: pairs: `count` times two bytes, the least and the largest sample of each stretch as int8 (film.film's Peaks). share: how much of the slider's range they cover:
 --     below 1 while only the beginning is known. The same table as long as nothing is different. columns: in a page, which can't read bytes, instead of pairs: the
@@ -18,7 +21,8 @@
 --       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `action`, or else `id`. values is the same function for as long as it's the same display, and
 --       notes what it reads (things.changes) itself: only the display is made anew when that is written, so parts() shouldn't read it
 --   Tip: text, picture: optional
---   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders. toolbar.wave_groove(wave): like groove, with that waveform
+--   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders. toolbar.wave_groove(wave): like groove, with that waveform.
+--   toolbar.live_groove(live, wave, colors) -> an element: the drawing of a slider whose value is live(), as a part of its own. colors: of the value, of the rest, of the outline or 0
 local arranges = require("ui.arrange")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
@@ -40,7 +44,7 @@ local floor, max, min = math.floor, math.max, math.min
 --:   columns = Optional(List(Number)),
 --: }
 --: Button = { is = "button", id = String, sign = String, label = String, least = Optional(Number) }
---: Slider = { is = "slider", id = String, label = String, wide = Optional(Number), value = Function({}, { Number }), text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })), left = Optional(Function({}, {})), least = Optional(Number), peaks = Optional(Function({}, { Optional(Wave) })) }
+--: Slider = { is = "slider", id = String, label = String, wide = Optional(Number), value = Function({}, { Number }), text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })), left = Optional(Function({}, {})), least = Optional(Number), peaks = Optional(Function({}, { Optional(Wave) })), live = Optional(Function({}, { Number })) }
 --: Text = { is = "text", id = String, text = String, widest = String, least = Optional(Number) }
 --: Levels = {
 --:   is = "levels",
@@ -154,6 +158,33 @@ function M.wave_groove(wave)
 	return draw
 end
 --: is_function(M.wave_groove, { Wave }, { elements.Draw })
+
+-- wave: the one it was made for; nil: none.
+--: Live = {
+--:   live = Function({}, { Number }),
+--:   wave = Optional(Wave),
+--:   make = Function({ String }, { elements.Element }),
+--: }
+local lives, MOST_LIVES = {}, 32 --: is(lives, List(Live))
+function M.live_groove(live, wave, colors)
+	--: is(live, Function({}, { Number })); is(wave, Optional(Wave)); is(colors, List(Number))
+	local given = ("%d %d %d"):format(colors[1] or 0, colors[2] or 0, colors[3] or 0)
+	for _, one in ipairs(lives) do
+		if one.live == live and one.wave == wave then return elements.part("live", one.make, given) end
+	end
+	-- The same function for the same slider, so that the part is only made anew when what live() reads is written.
+	local function make(colors_given)
+		--: is(colors_given, String)
+		local ink, line, halo = colors_given:match("^(%d+) (%d+) (%d+)$")
+		local drawing = { kind = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { live(), tonumber(ink) or 0, tonumber(line) or 0, tonumber(halo) or 0 } } --: is(drawing, elements.Element)
+		return drawing
+	end
+	--: is_function(make, { String }, { elements.Element })
+	if #lives >= MOST_LIVES then table.remove(lives, 1) end
+	lives[#lives + 1] = { live = live, wave = wave, make = make }
+	return elements.part("live", make, given)
+end
+--: is_function(M.live_groove, { Function({}, { Number }), Optional(Wave), List(Number) }, { elements.Element })
 
 -- Draws what moves with a sound at x, y: kind: "spectrum": values are bars from 0 to 1 followed by as many marks of their peaks; else: the samples of a line. The values begin after values[from].
 function M.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from)
@@ -275,8 +306,10 @@ local function slider(part, o)
 		arrange = slid[wide] or fixed(wide, HIGH - 4, false)
 		slid[wide] = arrange
 	end
-	local wave = part.peaks and part.peaks()
-	return { kind = "group", key = part.id, is = is, arrange = arrange, children = { { kind = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { part.value(), colors.ink, colors.line, colors.halo and colors.halo.color or 0 } } } }
+	local wave, live = part.peaks and part.peaks(), part.live
+	local drawing = { kind = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { part.value(), colors.ink, colors.line, colors.halo and colors.halo.color or 0 } } --: is(drawing, elements.Element)
+	if live then drawing = M.live_groove(live, wave, { colors.ink, colors.line, colors.halo and colors.halo.color or 0 }) end
+	return { kind = "group", key = part.id, is = is, arrange = arrange, children = { drawing } }
 end
 --: is_function(slider, { Slider, Options }, { elements.Element })
 
