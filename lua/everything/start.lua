@@ -374,6 +374,7 @@ local ways = require("everything.starting.ways")({ sys = sys, character_names = 
 	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped, wave_color = function() return look.seen(nil, nil).colors.pale end, log = log,
 	run_way = require("everything.starting.running")({ sys = sys, path_of = on_disk.path_of }),
 	text_help = require("everything.starting.checkers")({ sys = sys, settings = settings, languages = sys.languages, path_of = on_disk.path_of, getenv = os.getenv }),
+	repositories = require("everything.starting.repositories")({ sys = sys, path_of = on_disk.path_of, getenv = os.getenv, log = log }),
 	above = function(at)
 		local place = (on_disk.path_of(at) or "/"):match("^(.*)/[^/]+$")
 		return place and on_disk.folder_at(reach, place == "" and "/" or place)

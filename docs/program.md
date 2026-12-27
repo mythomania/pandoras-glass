@@ -282,6 +282,18 @@ PanelWindow { // one per screen, such as an existing background window
 **Undo** is separate for each window, continues after a restart, and says what was undone. If a step can't be undone, the window says why, and "Skip step" removes it. A text's own undo comes first.
 
 **"History"** lists the steps of all open windows, and "Show history" those of one thing; a row goes back or forward to its step ([history.md](history.md)).
+### Folders in a repository
+
+A folder that is in a Git repository says so. Nothing is committed, staged or fetched for it, and the index isn't written.
+
+- **A sign before a name,** in tiles and in the list: `!` conflicted, `●` changed, `+` new, `–` ignored, in the colors of the marks beside changed lines of a text. A folder is changed if anything below it is changed or new, and conflicted if anything below it is. What is as in the last commit has no sign.
+- **"Repository status" is a column** ("Show or hide repository status"), an order ("Sort by repository status": conflicted, changed, new, ignored, then the rest) and a group of the filter, each choice with its count. They are offered where the folder is in a repository.
+- **The branch stands beside the folder's name,** with how far it is from the branch it follows: "main · 1 ahead, 2 behind origin/main". That is as of the last fetch; the app never fetches. Without a branch: "No branch, at 1a2b3c4".
+- **Behind an interface** (`repositories.folder_state`): `read(path, heard)` tells where the folder stands, then the status of the things directly in it, as they come. `everything/starting/repositories.lua` has the list of implementations; `repositories.git_folder_state` is the only one so far, as git is the only version control system installed here. The view (`everything.repository_signs`, used by `ways/folder.lua`) knows nothing of Git.
+- **Git is run shut in** (bwrap: it reads the repository and the person's settings for git, writes nowhere, has no network), because a repository's own settings can name programs that `git status` starts, and a repository can come from anybody. Without bwrap, git isn't run and folders have no signs.
+- **Cost.** Nothing is asked before the folder's list is shown. Then the folders above it are looked at for `.git`; outside of a repository that is all. In one, `git status` runs for that folder alone: it reads the index, which is as long as the repository has files, and looks at the files below the folder only. The branch comes from `HEAD` at once, and ahead and behind from a run of its own, so neither waits for the status. It's read again when the folder is listed again, and what was shown stays until the new reading is complete.
+- **Not there:** a status in the search window (Ctrl+K), in a web page, for folders on servers and inside archives; other version control systems; a commit or a switch of branch that changes no file of the folder shows when the folder is next listed (Reload does it).
+
 ### Folders on servers
 
 "Connect to server…" in the search window takes an address: `sftp://[user@]host[:port][/path]`, `[user@]host:path` as `scp` writes it, or a host alone for the folder that the login leads to. An address with `sftp://` or `user@host:path` also works in the search window itself. The folder opens like any other, at the address `open/open_place={"address":…}/list/NAME…`, so a restart opens it again, saying "Not connected" until "Reconnect": only "Connect to server…", a saved server and "Reconnect" log in.

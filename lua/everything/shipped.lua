@@ -137,6 +137,7 @@ M.people = {
 	show_quantization = { label = "Show or hide quantization", words = "column weights gguf safetensors precision bits", is_here = true },
 	show_context_length = { label = "Show or hide context length", words = "column weights gguf tokens window", is_here = true },
 	show_contained = { label = "Show or hide size with contents", about = "Sizes are the files' own, not the space they take on the disk. A file with two names counts twice. Links aren't followed, and other file systems aren't counted.", words = "column folder size disk usage space", is_here = true },
+	show_repository = { label = "Show or hide repository status", words = "column git version control changed new ignored conflicted modified untracked", is_here = true },
 	filter = { label = "Filter", sign = "filter", words = "show only search in folder hide type", is_here = true },
 	filter_rows = { label = "Filter", sign = "filter", words = "show only rows hide where", is_here = true },
 	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
@@ -155,6 +156,7 @@ M.people = {
 	read_all = { label = "Read all", words = "sort length dimensions files inside whole folder", is_here = true },
 	stop_reading = { label = "Stop reading", words = "sort length dimensions files cancel", is_here = true },
 	sort_by_contained = { label = "Sort by size with contents", about = "Sizes are the files' own, not the space they take on the disk. A file with two names counts twice. Links aren't followed, and other file systems aren't counted.", words = "folder size disk usage space largest smallest order", is_here = true },
+	sort_by_repository = { label = "Sort by repository status", words = "git version control changed new ignored conflicted modified untracked order", is_here = true },
 	stop_measuring = { label = "Stop measuring", words = "disk usage space folder size cancel", is_here = true },
 	sort_ascending = { label = "Ascending order", words = "sort reverse", is_here = true },
 	sort_descending = { label = "Descending order", words = "sort reverse", is_here = true },
@@ -1015,6 +1017,7 @@ M.groups = {
 		show_quantization
 		show_context_length
 		show_contained
+		show_repository
 		filter
 		filter_rows
 		filter_none
@@ -1036,6 +1039,7 @@ M.groups = {
 		read_all
 		stop_reading
 		sort_by_contained
+		sort_by_repository
 		stop_measuring
 		show_idle_audio
 		hide_idle_audio
