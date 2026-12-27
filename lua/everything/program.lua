@@ -420,7 +420,8 @@ function M.new(o)
 		local out = {} --: is(out, Map(String, texts_at.Open))
 		for _, one in ipairs(all) do
 			local path = disk.path_of(one.thing.at)
-			if path then out[path] = { field = one.text, is_unsaved = one.is_unsaved, save = one.save } end
+			-- Of several windows with one file, one where it's a text.
+			if path and (not out[path] or one.text()) then out[path] = { field = one.text, is_unsaved = one.is_unsaved, save = one.save } end
 		end
 		return out
 	end })
@@ -511,20 +512,21 @@ function M.new(o)
 		return path
 	end
 	--: is_function(through_of, { Json }, { Optional(String) })
-	-- spot: where a new window should be.
-	local function open_at(at, name, before, told, as, spot)
+	-- spot: where a new window should be. is_again: also if there's a window with it. Those of the last run are opened as they were, so with `before` it's the same.
+	local function open_at(at, name, before, told, as, spot, is_again)
+		--: is(is_again, Optional(Boolean))
 		--: is(spot, Optional(presentations.Spot))
 		--: is(as, Optional(String))
 		--: is(at, String); is(name, String)
 		--: is(before, Optional(Json))
 		--: is(told, Function({ Optional(Own), String }, {}))
-		-- So a file has one window, and saving never replaces a link by a file.
+		-- So saving never replaces a link by a file.
 		local asked_path = disk.path_of(at)
 		at = o.target_of(at)
 		local path = disk.path_of(at)
 		local through = asked_path ~= path and asked_path or nil
 		for _, one in ipairs(all) do
-			if path and one.as == as and disk.path_of(one.thing.at) == path then
+			if path and not is_again and not before and one.as == as and disk.path_of(one.thing.at) == path then
 				one.through = through
 				one.come_forward()
 				-- Hyprland and sway only mark it as urgent then.
@@ -578,7 +580,7 @@ function M.new(o)
 			thing_windows.open(now, own, was, finish, as, spot)
 		end)
 	end
-	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot) }, {})
+	--: is_function(open_at, { String, String, Optional(Json), Function({ Optional(Own), String }, {}), Optional(String), Optional(presentations.Spot), Optional(Boolean) }, {})
 
 	-- Pasting and dropping ------------------------------------------------------------------------------------------
 
@@ -1257,7 +1259,12 @@ function M.new(o)
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then own.say(trouble) end end)
 		end,
 		list = function(folder_at, before, told) o.list(folder_at, before, told) end, doing = with_copies, small = o.smalls.small, small_again = o.smalls.again, usage = usage, slots = by_use, windows = windows, person_of = o.person_of or function() return o.person end, now_ms = o.now_ms, log = o.log, save = save,
-		open = function(one) open_at(one.at, one.name, nil, function() end) end, open_as = function(one, as, by)
+		open = function(one) open_at(one.at, one.name, nil, function() end) end, open_again = function(one, by)
+			open_at(one.at, one.name, nil, function(new, trouble)
+				if trouble ~= "" and by then by.say(trouble) end
+				if new and by and by.thing.at == new.thing.at then put_next_to(by, new) end
+			end, nil, nil, true)
+		end, open_as = function(one, as, by)
 			local count = opened_count
 			open_at(one.at, one.name, nil, function(new, trouble)
 				local front = all[#all]
@@ -1310,7 +1317,9 @@ function M.new(o)
 			local path = disk.path_of(at)
 			return path and o.applied(path) or nil
 		end, texts = function(at) return done_in.texts(key_of(at)) end, adopt = function(at, name, text) done_in.adopt(key_of(at), name, text) end, gone = function(own, is_lost, out, is_unsaved, is_wanted)
-			if not own.as and not is_deleted[own.id] then done_in.closed(key_of(own.thing.at), out, is_unsaved, is_wanted) end
+			local is_elsewhere = false
+			for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and not one.as and key_of(one.thing.at) == key_of(own.thing.at) end
+			if not own.as and not is_deleted[own.id] and not is_elsewhere then done_in.closed(key_of(own.thing.at), out, is_unsaved, is_wanted) end
 			-- If the connection to the compositor was lost, all windows are gone, but the user hasn't closed them.
 			if is_lost and not is_ending then
 				keep(nothing)

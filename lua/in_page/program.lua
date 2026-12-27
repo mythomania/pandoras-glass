@@ -473,6 +473,8 @@ return function(browser, parts)
 		restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- The things of a folder are all there anyway (everything.many).
 		many = nil, sample = nil,
+		-- A page's fields can't show the text of another one yet.
+		open_again = nil,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,
 		-- What a page doesn't have yet: where a file is from on the web, search in files, picking a color, the next file in the same window.
