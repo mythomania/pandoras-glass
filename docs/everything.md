@@ -406,6 +406,9 @@ The user went through docs/questions.md. Their words, by entry:
   that can distinguish the apart". On the type checker accounting for every case: "we dont do refinement types so we probably
   wouldnt catch a lot of the logic errors. also good luck catching boolean logic errors"
 
+- Whether "surface" means at the moment of doing, beside what is about to be acted on, or somewhere to go and look at what was
+  noticed: "possibly both". And: "although i think 'everything app' undersells what i really want"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
