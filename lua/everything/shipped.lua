@@ -17,15 +17,17 @@ local M = {}
 --   is_apart: it never gets a slot in the marking menu or a button of its own, and comes after everything else in the search
 --   about: what it does, for a label that doesn't tell it from another one: shown while the pointer is over its button, and beside it in the search
 --   words: more search words that find it in the search window, such as earlier labels. They aren't shown
---   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
+--   shows_danger: it's drawn in the color `danger` wherever it's offered, sign and label: what a person would call deleting or losing something, whether or not it can be had back
+--     ("Move to trash" as well as "Delete permanently…"). It says nothing about asking: see `question`
 --   sign: one of ui.signs' that everybody knows the action by. Its button in a row of controls shows the sign alone, with the label and the key while the pointer is over it, and menus and
 --     the search show the sign before the label. Only for a sign that can't be taken for anything else: an action without one is shown by its label. The setting `button_content` shows labels instead, or both
---   question: for a function of a thing that is_destructive: what is asked before it's called (everything.confirm): the text before and the text after the thing's name in quotes, or how many there are.
+--   question: for a function of a thing: it asks before it's called (everything.confirm), as what it takes away can't be had back. The text before and the text after the thing's name in quotes, or how many there are.
+--     An action of the app that asks does so in its own code
 --     `about` is what the question says below it
 --   question_counts: for such a question: a number property of the things (finding.property) that tells how many more go with each. If their sum is 1, `one` comes after
 --     the name, else `many`, around the sum
 --: Counts = { property = String, one = String, many = List(String) }
---: Person = { sign = Optional(String), question = Optional(List(String)), question_counts = Optional(Counts), about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
+--: Person = { sign = Optional(String), question = Optional(List(String)), question_counts = Optional(Counts), about = Optional(String), shows_danger = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -53,8 +55,8 @@ M.people = {
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
 	move_to = { label = "Move to folder…", of_interface = true },
 	add_folder = { label = "New folder", sign = "new_folder", asks = "Folder name", is_here = true, of_interface = true },
-	remove = { label = "Move to trash", sign = "trash", only_chosen = true },
-	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", is_destructive = true, only_chosen = true, is_last = true, is_apart = true },
+	remove = { label = "Move to trash", sign = "trash", shows_danger = true, only_chosen = true },
+	delete_permanently = { label = "Delete permanently…", words = "delete remove erase destroy trash", shows_danger = true, only_chosen = true, is_last = true, is_apart = true },
 	copy = { label = "Copy", sign = "copy" },
 	take = { label = "Cut", sign = "cut", only_chosen = true },
 	put = { label = "Paste", sign = "paste", is_here = true },
@@ -87,11 +89,12 @@ M.people = {
 	no_stay = { label = "Quit when all windows are closed", words = "stop running background launcher stay tray", is_here = true },
 	clipboard_on = { label = "Turn on clipboard history", words = "clipboard manager remember copies", is_here = true },
 	clipboard_off = { label = "Turn off clipboard history", words = "clipboard manager stop disable remember copies", is_here = true },
-	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_destructive = true, is_here = true },
+	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", shows_danger = true, is_here = true },
 	maximize = { label = "Maximize or restore", words = "fullscreen full screen fill window size large", is_here = true },
 	close = { label = "Close", sign = "close", is_here = true },
 	copy_path = { label = "Copy path" },
 	unpack = { label = "Extract here", words = "unpack unzip untar decompress archive zip tar" },
+	compress = { label = "Compress…", words = "archive zip tar gzip zstd pack", asks = "Archive name" },
 	open_link = { label = "Open link", words = "browser web page address url" },
 	copy_link = { label = "Copy link", words = "web address url source origin where from" },
 	download_link = { label = "Download linked file", words = "save fetch web address" },
@@ -183,7 +186,7 @@ M.people = {
 	stroke_color = { label = "Color", words = "drawing stroke line", is_here = true },
 	fill_color = { label = "Fill", words = "drawing background color", is_here = true },
 	stroke_size = { label = "Size", sign = "stroke_size", words = "drawing width thickness line font", is_here = true },
-	discard = { label = "Discard changes", is_destructive = true, is_here = true },
+	discard = { label = "Discard changes", shows_danger = true, is_here = true },
 	save = { label = "Save", sign = "save", is_here = true },
 	show_changes_since_commit = { label = "Show changes since last commit", words = "compare diff difference git version", is_here = true },
 	show_changes = { label = "Show changes", words = "compare diff difference unsaved", is_here = true },
@@ -258,8 +261,8 @@ M.people = {
 	next_table = { label = "Next table", is_here = true },
 	previous_table = { label = "Previous table", is_here = true },
 	show_tables = { label = "Show all tables", is_here = true },
-	keep_mine = { label = "Keep my version", is_destructive = true },
-	take_theirs = { label = "Load the version on disk", is_destructive = true },
+	keep_mine = { label = "Keep my version", shows_danger = true },
+	take_theirs = { label = "Load the version on disk", shows_danger = true },
 	reload = { label = "Reload", sign = "reload", is_here = true },
 	go_to_symbol = { label = "Go to symbol…", words = "functions classes methods headings outline table of contents definitions list", is_here = true },
 	show_line_numbers = { label = "Show line numbers", is_here = true },
@@ -300,22 +303,22 @@ M.people = {
 	hide_idle_audio = { label = "Hide idle audio", words = "sound connections only active playing recording", is_here = true, slot_group = "idle_audio" },
 	pause = { label = "Pause", slot_group = "pausing", words = "stop suspend freeze", of_interface = true },
 	go_on = { label = "Continue", slot_group = "pausing", words = "resume unfreeze", of_interface = true },
-	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
+	ask_to_end = { label = "End", shows_danger = true, words = "quit terminate close stop", of_interface = true },
 	services = { label = "Services", words = "systemd runit units daemons background init system manager", is_here = true },
 	start_service = { label = "Start service", words = "run launch", of_interface = true },
-	stop_service = { label = "Stop service…", question = { "Stop ", "?" }, about = "It ends now, and what uses it stops working until it's started again.", words = "end quit", is_destructive = true, of_interface = true },
-	restart_service = { label = "Restart service…", question = { "Restart ", "?" }, about = "It ends now and starts again. What uses it is interrupted.", words = "stop start again reload", is_destructive = true, of_interface = true },
+	stop_service = { label = "Stop service…", question = { "Stop ", "?" }, about = "It ends now, and what uses it stops working until it's started again.", words = "end quit", shows_danger = true, of_interface = true },
+	restart_service = { label = "Restart service…", question = { "Restart ", "?" }, about = "It ends now and starts again. What uses it is interrupted.", words = "stop start again reload", shows_danger = true, of_interface = true },
 	enable_service = { label = "Enable service", words = "autostart startup boot login start with computer", of_interface = true },
-	disable_service = { label = "Disable service…", question = { "Disable ", "?" }, about = "It no longer starts with the computer or the login. It keeps running now.", words = "autostart startup boot login start with computer", is_destructive = true, of_interface = true },
-	end_now = { label = "End now…", question = { "End ", " now?" }, question_counts = { property = "started_count", one = " and the program it started", many = { " and the ", " programs it started" } }, about = "Unsaved work there is lost.", words = "kill force quit terminate stop", is_destructive = true, is_last = true, of_interface = true },
+	disable_service = { label = "Disable service…", question = { "Disable ", "?" }, about = "It no longer starts with the computer or the login. It keeps running now.", words = "autostart startup boot login start with computer", shows_danger = true, of_interface = true },
+	end_now = { label = "End now…", question = { "End ", " now?" }, question_counts = { property = "started_count", one = " and the program it started", many = { " and the ", " programs it started" } }, about = "Unsaved work there is lost.", words = "kill force quit terminate stop", shows_danger = true, is_last = true, of_interface = true },
 	-- Worded by the Way that has it (everything.ways.row).
 	open_parent = { label = "Open the row above it", is_here = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
-	delete_copy = { label = "Delete item", words = "remove clipboard copy", only_chosen = true },
-	erase_copy = { label = "Delete item permanently…", words = "erase remove clipboard history copy", is_destructive = true, only_chosen = true },
+	delete_copy = { label = "Delete item", shows_danger = true, words = "remove clipboard copy", only_chosen = true },
+	erase_copy = { label = "Delete item permanently…", words = "erase remove clipboard history copy", shows_danger = true, only_chosen = true },
 	leave_out_program = { label = "Don't remember clipboard items from this app…", words = "exclude ignore block application program clipboard history copies copy", only_chosen = true },
 	look_desktop = { label = "Use system theme", is_here = true },
 	background_color = { label = "Background color…", words = "behind transparent transparency solid fill picture image", is_here = true },
@@ -374,7 +377,7 @@ M.people = {
 	font_style = { label = "Style", words = "font weight instance variable bold", is_here = true },
 	font_features = { label = "OpenType features", words = "font ligatures figures small capitals stylistic", is_here = true },
 	install_font = { label = "Install…", words = "font add system", is_here = true },
-	uninstall_font = { label = "Uninstall…", words = "font remove delete system", is_here = true },
+	uninstall_font = { label = "Uninstall…", shows_danger = true, words = "font remove delete system", is_here = true },
 	font_usual = { label = "Reset axes and features", words = "font default variable opentype", is_here = true },
 	turn_left = { label = "Turn left", words = "model rotate orbit", is_here = true },
 	model_light_stronger = { label = "Stronger directional light", words = "model brighter lighting sun", is_here = true },
@@ -560,6 +563,7 @@ M.bindings = {
 	{ id = "carry", scope = "thing", pointer = { "name:drag", "thing:drag" } },
 	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
 	{ id = "unpack", scope = "thing" },
+	{ id = "compress", scope = "thing" },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
@@ -834,6 +838,7 @@ M.groups = {
 		as_chat
 		as_archive
 		unpack
+		compress
 		share
 		save
 		save_all

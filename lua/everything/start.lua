@@ -531,7 +531,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		return there and there.device
 	end,
 	trash = trash, shown = sys.files.shown, file_with = given.file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
-	open_inside = opener.open_inside, given_place = given.place, room = function(path) return sys.room and sys.room(path) or nil end,
+	open_inside = opener.open_inside, packing = require("everything.starting.packing")(sys), given_place = given.place, room = function(path) return sys.room and sys.room(path) or nil end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = ways.metadata.properties, folder_at = disk.at, index = index_of, names = indexes.names }) end })
 
 local page

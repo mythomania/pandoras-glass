@@ -1,0 +1,38 @@
+-- What writes gzip data piece by piece (RFC 1952). For files.formats.gzip, which replaces the content of a gzip file, and files.packing, which writes new archives.
+--
+--   packer(tools, pack, crc32, name, comment) -> a files.one_content's Packer. pack: deflate's; crc32: inflate's. name, comment: what the head says of the content, or nil
+local one_content = require("files.one_content")
+local results = require("results")
+local unpacked = require("files.unpacked")
+
+--: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(Tools, results.Tools)
+
+local HAS_NAME, HAS_COMMENT = 8, 16
+
+local function four(value)
+	--: is(value, Number)
+	return string.char(value % 256, math.floor(value / 256) % 256, math.floor(value / 65536) % 256, math.floor(value / 2 ^ 24) % 256)
+end
+
+return function(tools, pack, crc32, name, comment)
+	--: is(tools, Tools)
+	--: is(pack, Function({ String, Boolean }, { String })); is(crc32, Function({ Number, String }, { Number }))
+	--: is(name, Optional(String)); is(comment, Optional(String))
+	local flags = (name and HAS_NAME or 0) + (comment and HAS_COMMENT or 0)
+	local crc, size, before = 0, 0, "\31\139\8" .. string.char(flags) .. four(math.floor(tools.unix_time())) .. "\0\255" .. (name and name .. "\0" or "") .. (comment and comment .. "\0" or "")
+	local out = { close = function() end, piece = function(text, told)
+		local own, parts = results.steps(), { before }
+		--: is(parts, List(String))
+		before, size = "", size + #text
+		tools.wake(function()
+			unpacked.slowly(tools, own, text, function(slice)
+				crc = crc32(crc, slice) % 2 ^ 32
+				parts[#parts + 1] = pack(slice, false)
+				return nil
+			end, function() if own.is_stopped() then told({ is = "stopped" }) else told(results.done(table.concat(parts))) end end)
+		end, tools.now_ms())
+		return own.running
+	end, finish = function(told) return results.later(tools, told, results.done(before .. pack("", true) .. four(crc) .. four(size % 2 ^ 32))) end } --: is(out, one_content.Packer)
+	return out
+end
