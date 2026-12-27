@@ -103,6 +103,13 @@ function M.type(ids, cards, commands)
 	of_types[#of_types + 1] = field("interface", partial, "Search, menus and dialogs. Toolbars only take the fonts.")
 	local views = {} --: is(views, List(types.Field))
 	for i, one in ipairs(languages.formats) do views[i] = field(one.id, { is = "text", choices = { "tree", "text" } }, one.label .. " files. Not set: as a tree, or as text if the file is so large that the tree is slow.") end
+	local web_rule = record({
+		field("scheme", { is = "text", choices = { "https", "http" } }, "https: only encrypted."),
+		field("host", TEXT, "One host, such as img.example.org."),
+		field("domain", TEXT, "A domain with all hosts below it, such as example.org."),
+		field("path", TEXT, "The beginning of the path, up to a “/” or all of it, such as /badges."),
+		field("kind", { is = "text", choices = { "picture", "schema" } }, "What is loaded."),
+	})
 	views[#views + 1] = field("markdown", { is = "text", choices = { "formatted", "text" } }, "Markdown files. Not set: formatted, or as text if the file is very large.")
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
 	local formats = {} --: is(formats, List(types.Field))
@@ -129,6 +136,8 @@ function M.type(ids, cards, commands)
 			field("max_draw_seconds_per_frame", { is = "number", is_whole = false, least = 1, most = 600 }, "How long one picture of a 3D model may take before it's given up. Usually 10."),
 			field("max_texture_size_pixels", { is = "number", is_whole = true, least = 1, most = 8192 }, "The longer side of a texture of a 3D model. A larger one is shown less sharp. Usually 2048."),
 			field("max_texture_memory_mebibytes", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most that all textures of a 3D model take. Above it the largest are shown less sharp. Usually 256."),
+			field("max_web_page_geometry_mebibytes", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most geometry of a 3D model that a web page loads by itself. Above it the page shows a picture of the model and offers to load it anyway. Usually 64."),
+			field("max_web_page_texture_memory_mebibytes", { is = "number", is_whole = false, least = 1, most = 16384 }, "The most that all textures of a 3D model take in a web page. Above it the largest are shown less sharp. Usually 64."),
 		}), "Limits for 3D models."),
 		field("max_drag_preview_megabytes", { is = "number", is_whole = false, least = 0, most = 512 }, "Largest picture, in MB, that is previewed in a folder while it's dragged from another application. 0: never."),
 		field("edited_jpeg_quality", { is = "number", is_whole = true, least = 1, most = 100 }, "Quality of an edited JPEG picture that has to be encoded again as a whole, as when its left or top edge was cropped. 100: best, and largest. Not set: as the file was."),
@@ -145,8 +154,11 @@ function M.type(ids, cards, commands)
 			field("enabled", BOOLEAN, "Use schemas, which say what can be in a data file."),
 			field("enabled_by_format", record(formats), "By format."),
 			field("by_file_name", { is = "record", fields = {}, others = TEXT }, "Name or pattern such as *.app.json, and the address or path of its schema, or none."),
-			field("allowed_hosts", { is = "record", fields = {}, others = BOOLEAN }, "Hosts from which schemas are always downloaded without asking."),
 		}), "JSON Schemas of data files (JSON, YAML, TOML and similar)."),
+		field("web_access", record({
+			field("allow", { is = "list", of = web_rule }, "What is loaded from the web without asking, such as pictures in a document. An entry with nothing in it, {}: everything."),
+			field("block", { is = "list", of = web_rule }, "What is never loaded, even if “allow” has it."),
+		}), "Loading from the web. A server that is asked learns when a file is opened and the network address of this computer."),
 		field("clipboard_history", record({
 			field("enabled", BOOLEAN, "Remember what is copied."),
 			field("record_other_programs", BOOLEAN, "Also what is copied in other programs."),
@@ -194,6 +206,7 @@ function M.type(ids, cards, commands)
 			field("accept_drops_on_desktop", BOOLEAN, "Open what is dropped on empty space of the desktop. Clicks there don't reach other programs then."),
 			field("global_search_shortcut", BOOLEAN, "Ask the desktop for a shortcut that opens the search window from anywhere."),
 			field("global_shortcuts", TEXTS, "Actions that the desktop is asked for a shortcut from anywhere for, such as [\"capture_screen\"]. Where the desktop has no such shortcuts, bind a key to: everything do capture_screen"),
+			field("global_shelf_shortcut", BOOLEAN, "Ask the desktop for a shortcut that opens the shelf from anywhere, also during a drag."),
 		}), "The desktop around the windows."),
 		field("key_bindings", { is = "record", fields = bindings_, others = TEXTS }, "Keys by command, such as [\"ctrl+shift+z\"]. An empty list removes them. Not set: the usual ones."),
 		field("pointer_bindings", { is = "record", fields = bindings_, others = TEXTS }, "The same for pointer inputs, such as [\"right:down\"]."),
@@ -205,7 +218,7 @@ local USUAL = {
 	["clipboard_history.enabled"] = "true", ["clipboard_history.record_other_programs"] = "true", ["clipboard_history.max_format_mebibytes"] = "64", ["clipboard_history.max_total_mebibytes"] = "2048",
 	["sharing.enabled"] = "false", ["sharing.port"] = ("%d"):format(sharings.PORT), ["sharing.listen_addresses"] = "[\"" .. sharings.HERE .. "\"]", ["sharing.public_addresses"] = "[]", ["sharing.allow_changes_without_encryption"] = "false", ["sharing.keep_previous_versions"] = "true",
 	["search_index.index_after_first_search"] = "false", ["search_index.excluded_file_names"] = indexed_folders.PRIVATE,
-	["desktop.keep_running_without_windows"] = "false", ["desktop.accept_drops_on_desktop"] = "false", ["desktop.global_search_shortcut"] = "false", ["desktop.global_shortcuts"] = "[]",
+	["desktop.keep_running_without_windows"] = "false", ["desktop.accept_drops_on_desktop"] = "false", ["desktop.global_search_shortcut"] = "false", ["desktop.global_shelf_shortcut"] = "false", ["desktop.global_shortcuts"] = "[]",
 } --: is(USUAL, Map(String, String))
 function M.holds(names)
 	--: is(names, List(String))

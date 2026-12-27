@@ -2,6 +2,7 @@
 --
 --   Listed, by number, in no order:
 --     names. index: the number of a name. is_folder(i), size(i) in bytes, changed_at(i) in Unix seconds; nil: unknown
+--     status(i): for folders.on_disk's move_all; nil: this folder isn't on a disk of this computer
 --     mark(i): another text once anything about it is different
 --     thing(name) -> the Thing, or nil. It's made when it's asked for, and only a limited number is kept, so ask again rather than keep many
 -- Without what is hidden, unless with_hidden is true.
@@ -18,7 +19,7 @@ local M = {}
 -- How many things are in a folder, and the first names.
 --: Glance = { count = Number, names = List(String) }
 --: Known = { names = List(String), is_folder = Map(Number, Boolean), sizes = Map(Number, Number), times = Map(Number, Number), hidden = Map(Number, Boolean), marks = List(String) }
---: Listed = { names = List(String), index = Map(String, Number), is_folder = Function({ Number }, { Boolean }), size = Function({ Number }, { Optional(Number) }), changed_at = Function({ Number }, { Optional(Number) }),
+--: Listed = { status = Optional(Function({ Number }, { String })), names = List(String), index = Map(String, Number), is_folder = Function({ Number }, { Boolean }), size = Function({ Number }, { Optional(Number) }), changed_at = Function({ Number }, { Optional(Number) }),
 --:     mark = Function({ Number }, { String }), thing = Function({ String }, { Optional(Thing) }), had = Function({ String, String }, { Optional(Thing) }) }
 
 -- So many things are kept since they were last asked for, and up to twice that. More than a screen shows.
@@ -56,7 +57,7 @@ function M.new(known, make, before, with_hidden)
 		return new[name] or old[name]
 	end
 	--: is_function(kept, { String }, { Optional(Thing) })
-	local listed = { names = names, index = index, is_folder = function(i) return is_folder[i] == true end, size = function(i) return sizes[i] end, changed_at = function(i) return times[i] end,
+	local listed = { status = function(i) return marks[i] or "" end, names = names, index = index, is_folder = function(i) return is_folder[i] == true end, size = function(i) return sizes[i] end, changed_at = function(i) return times[i] end,
 		mark = function(i) return marks[i] or "" end, had = function(name, mark)
 			local i = index[name]
 			return i and marks[i] == mark and kept(name) or nil

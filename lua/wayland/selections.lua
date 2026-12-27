@@ -11,11 +11,12 @@
 --   selections:is_owner() -> whether something offered here is still a selection. The connection has to stay open that long
 --   selections:given(which) -> the current content, including our own, or nil
 --   selections:set(which, text, serial), selections:get(which, fn): the same for text. fn(text or nil), from within poll
---   selections:drag(offered, serial, from, icon) -> whether it started. from: the wl_surface that was pressed; icon: a wl_surface to show
---     at the pointer, or nil. Calls offered.ended at the end
+--   selections:drag(offered, serial, from, icon, keys) -> whether it started. from: the wl_surface that was pressed; icon: a wl_surface to show
+--     at the pointer, or nil; keys: the modifiers held. Calls offered.ended at the end
 --   selections.of_desktop(conn, seat, pipes, later, in_front) -> clipboard.system_clipboard's SystemClipboard, through data control, or nil if the compositor doesn't have that. The connection has to
 --     be one of its own, which stays. in_front() -> the find_program of a Change; called as soon as something is copied
---   selections:hear(on_drag): on_drag(what, given, on, x, y) is called when something is dragged over our surfaces, by any program. what: "enter",
+--   selections:keys_changed(): the modifiers are others now; what is dragged is told as moved, as it can depend on them
+--   selections:hear(on_drag, keys): keys() -> the modifiers held, or nil if this window doesn't get them now. on_drag(what, given, on, x, y) is called when something is dragged over our surfaces, by any program. what: "enter",
 --     "move", "leave", "drop"; on: the wl_surface; x, y: in it. After "drop", given.done() has to be called once
 local descriptors = require("linux.descriptors")
 local latin1 = require("window.latin1")
@@ -32,6 +33,7 @@ local u32, read_u32, read_fixed, read_string = wire.u32, wire.read_u32, wire.rea
 
 --: local Offered = selections.Offered
 --: local Given = selections.Given
+--: local Keys = selections.Keys
 
 
 -- ev_primary: the primary selection, which nobody here wants. has_serial: whether set_selection needs the input event that caused it.
@@ -39,8 +41,8 @@ local u32, read_u32, read_fixed, read_string = wire.u32, wire.read_u32, wire.rea
 -- offers: the MIME types of each. offer: the current selection.
 -- source, ours: set while we own the selection. version: of the manager. changed(): called when the selection is a different one
 --: Selection = { kind = Kind, manager = Number, version = Number, device = Number, offers = Map(Number, Map(String, Boolean)), offer = Optional(Number), source = Optional(Number), ours = Optional(Offered), changed = Optional(Function({}, {})) }
--- serial: of its "enter". taken: whether a type was accepted. action: chosen by the compositor, 0 for none
---: Over = { offer = Number, serial = Number, on = Number, x = Number, y = Number, given = Given, taken = Boolean, action = Number }
+-- serial: of its "enter". taken: whether a type was accepted. action: chosen by the compositor, 0 for none. keys: held at the drop
+--: Over = { offer = Number, serial = Number, on = Number, x = Number, y = Number, given = Given, taken = Boolean, action = Number, is_dropped = Boolean, keys = Optional(Keys) }
 
 local M = {}
 local Selections = {}
@@ -63,8 +65,13 @@ local function data_control(global)
 end
 --: is_function(data_control, { String }, { Kind })
 local DATA_CONTROLS = { data_control("ext_data_control_manager_v1"), data_control("zwlr_data_control_manager_v1") }
--- The only wl_data_device_manager.dnd_action that we use, so that dragging something out of here never deletes it.
-local COPY = 1
+-- wl_data_device_manager.dnd_action. As a target we only ever answer COPY, also if we move the files ourselves: after MOVE, the source may delete them.
+-- As a source we offer MOVE only for files and with Shift held at the start, as file managers prefer moving if it's offered. We never delete anything afterwards.
+local COPY, MOVE = 1, 2
+-- What each offer's source allows (wl_data_offer.source_actions).
+local allowed = weak_map() --: is(allowed, Map(Map(String, Boolean), Number))
+-- The modifiers held when a drag from this program began, while it lasts. Some compositors (sway) report none to any window during a drag.
+local started = nil --: is(started, Optional(Keys))
 
 local function nothing() end
 
@@ -103,10 +110,13 @@ local function read(self, sel, offer, mime, fn, most)
 end
 --: is_function(read, { Selections, Selection, Number, String, Function({ Optional(String) }, {}), Optional(Number) }, { Function({}, {}) })
 
-function Selections:hear(on_drag)
+function Selections:hear(on_drag, keys)
 	--: is(on_drag, Function({ String, Given, Number, Number, Number }, {}))
-	self.on_drag = on_drag
+	--: is(keys, Function({}, { Optional(Keys) }))
+	self.on_drag, self.keys = on_drag, keys
 end
+
+function Selections:keys_changed() self:over_here("move") end
 
 function Selections:over_here(what)
 	--: is(what, String)
@@ -125,7 +135,11 @@ local function entered(self, sel, payload)
 	local conn = self.conn
 	local over = nil
 	--: is(over, Optional(Over))
-	local given = { types = types, read = function(mime, fn) read(self, sel, id, mime, fn, nil) end, read_part = function(mime, most, fn) return read(self, sel, id, mime, fn, most) end, take = function(mime)
+	local given = { types = types, keys = function()
+			local now = over
+			if now and now.is_dropped then return now.keys end
+			return self.keys() or started
+		end, can_move = function() return math.floor((allowed[types] or 0) / MOVE) % 2 == 1 end, read = function(mime, fn) read(self, sel, id, mime, fn, nil) end, read_part = function(mime, most, fn) return read(self, sel, id, mime, fn, most) end, take = function(mime)
 			local now = over
 			if not now or not sel.offers[id] then return end
 			now.taken = mime ~= nil
@@ -138,7 +152,7 @@ local function entered(self, sel, payload)
 			self:drop_offer(sel, id)
 		end }
 	--: is(given, Given)
-	over = { offer = id, serial = serial, on = on, x = read_fixed(payload, 8), y = read_fixed(payload, 12), given = given, taken = false, action = 0 }
+	over = { offer = id, serial = serial, on = on, x = read_fixed(payload, 8), y = read_fixed(payload, 12), given = given, taken = false, action = 0, is_dropped = false, keys = nil }
 	self.over = over
 	self:over_here("enter")
 end
@@ -153,7 +167,7 @@ function Selections:device_event(sel, opcode, payload)
 		--: is(types, Map(String, Boolean))
 		sel.offers[id] = types
 		self.conn:adopt(id, function(op, m)
-			if op == 0 then types[(read_string(m, 0))] = true end
+			if op == 0 then types[(read_string(m, 0))] = true elseif op == 1 then allowed[types] = read_u32(m, 0) end
 			local now = self.over
 			if op == 2 and now and now.offer == id then now.action = read_u32(m, 0) end
 		end)
@@ -177,6 +191,8 @@ function Selections:device_event(sel, opcode, payload)
 		over.x, over.y = read_fixed(payload, 4), read_fixed(payload, 8)
 		self:over_here("move")
 	elseif opcode == 4 and over then
+		over.keys = over.given.keys and over.given.keys()
+		over.is_dropped = true
 		self:over_here("drop")
 		self.over = nil
 	end
@@ -259,7 +275,8 @@ function Selections:lends()
 end
 --: is_function(Selections.lends, { Selections }, { Boolean })
 
-function Selections:drag(offered, serial, from, icon)
+function Selections:drag(offered, serial, from, icon, keys)
+	--: is(keys, Keys)
 	--: is(offered, Offered)
 	--: is(serial, Number)
 	--: is(from, Number)
@@ -270,6 +287,7 @@ function Selections:drag(offered, serial, from, icon)
 	local function ended(is_taken)
 		if is_over then return end
 		is_over = true
+		if started == keys then started = nil end
 		local tell = offered.ended
 		if tell then tell(is_taken) end
 	end
@@ -281,8 +299,9 @@ function Selections:drag(offered, serial, from, icon)
 		ended(true)
 	end)
 	ours = source
-	if sel.version >= 3 then conn:send(source, 2, u32(COPY)) end -- set_actions
+	if sel.version >= 3 then conn:send(source, 2, u32(offered.can_move and keys.shift and COPY + MOVE or COPY)) end -- set_actions
 	conn:send(sel.device, 0, u32(source) .. u32(from) .. u32(icon or 0) .. u32(serial)) -- start_drag
+	started = keys
 	return true
 end
 
@@ -333,9 +352,9 @@ function M.new(conn, seat, pipes, later)
 	--: is(later, Function({ Function({}, {}) }, {}))
 	local all = {}
 	--: is(all, Map(String, Selection))
-	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, on_drag = function() end }, Selections)
+	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, on_drag = function() end, keys = function() return nil end }, Selections)
 	--: is(self.over, Optional(Over))
-	--: is(self.on_drag, Function({ String, Given, Number, Number, Number }, {}))
+	--: is(self.on_drag, Function({ String, Given, Number, Number, Number }, {})); is(self.keys, Function({}, { Optional(Keys) }))
 	for which, k in pairs(KINDS) do add(self, which, k, seat) end
 	return self
 end
@@ -343,8 +362,8 @@ end
 function M.of_desktop(conn, seat, pipes, later, in_front)
 	--: is(conn, Connection); is(seat, Number); is(pipes, descriptors.M); is(later, Function({ Function({}, {}) }, {})); is(in_front, Function({}, { Function({ Function({ Optional(String), Boolean }, {}) }, {}) }))
 	local all = {} --: is(all, Map(String, Selection))
-	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, on_drag = function() end }, Selections)
-	--: is(self.over, Optional(Over)); is(self.on_drag, Function({ String, Given, Number, Number, Number }, {}))
+	local self = setmetatable({ conn = conn, pipes = pipes, later = later, selections = all, over = nil, on_drag = function() end, keys = function() return nil end }, Selections)
+	--: is(self.over, Optional(Over)); is(self.on_drag, Function({ String, Given, Number, Number, Number }, {})); is(self.keys, Function({}, { Optional(Keys) }))
 	local sel = nil --: is(sel, Optional(Selection))
 	for _, k in ipairs(DATA_CONTROLS) do sel = sel or add(self, "clipboard", k, seat) end
 	local own = sel

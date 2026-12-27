@@ -40,7 +40,7 @@ local file_watched = require("files.file_watched")
 --: InAnother_remove_if_empty = { does = "folder.InAnother.remove_if_empty", on = folder.InAnother, result = Optional(results.Result(results.Nothing)) }
 --: InAnother_rename = { does = "folder.InAnother.rename", on = folder.InAnother, given = String, result = Optional(results.Result(folder.Subfolder)) }
 --: InAnother_move_to = { does = "folder.InAnother.move_to", on = folder.InAnother, given = folder.NewPlace, result = Optional(results.Result(folder.Subfolder)) }
---: Call = OneOf(NewFileWriting_write, NewFileWriting_finish, NewFileWriting_give_up, PlacedFile_remove, PlacedFile_rename, PlacedFile_move_to, PlacedFile_make_separate, Folder_list, Folder_find_one, Folder_add_file, Folder_add_file_in_pieces, Folder_add_same_file, Folder_add_folder, Folder_add_link, Folder_follow_changes, Subfolder_remove_if_empty, Subfolder_rename, Subfolder_move_to, Subfolder_list, Subfolder_find_one, Subfolder_add_file, Subfolder_add_file_in_pieces, Subfolder_add_same_file, Subfolder_add_folder, Subfolder_add_link, Subfolder_follow_changes, Link_remove, Other_remove, InAnother_remove_if_empty, InAnother_rename, InAnother_move_to, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property)
+--: Call = OneOf(NewFileWriting_write, NewFileWriting_finish, NewFileWriting_give_up, PlacedFile_remove, PlacedFile_rename, PlacedFile_move_to, PlacedFile_make_separate, Folder_list, Folder_find_one, Folder_add_file, Folder_add_file_in_pieces, Folder_add_same_file, Folder_add_folder, Folder_add_link, Folder_follow_changes, Subfolder_remove_if_empty, Subfolder_rename, Subfolder_move_to, Subfolder_list, Subfolder_find_one, Subfolder_add_file, Subfolder_add_file_in_pieces, Subfolder_add_same_file, Subfolder_add_folder, Subfolder_add_link, Subfolder_follow_changes, Link_remove, Other_remove, InAnother_remove_if_empty, InAnother_rename, InAnother_move_to, property_watched.Call, file_watched.Writing_write, file_watched.Writing_finish, file_watched.Writing_give_up, file_watched.File_read, file_watched.File_read_part, file_watched.File_replace, file_watched.File_replace_in_pieces, file_watched.File_set_is_program, file_watched.File_set_changed_at, file_watched.File_delete_everywhere, file_watched.File_list_properties, file_watched.File_set_property, file_watched.File_add_another_property, file_watched.File_remove_property)
 --: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
 --: Visitor = { NewFileWriting = Optional(Function({ folder.NewFileWriting }, {})), PlacedFile = Optional(Function({ folder.PlacedFile }, {})), Folder = Optional(Function({ folder.Folder }, {})), Subfolder = Optional(Function({ folder.Subfolder }, {})), Link = Optional(Function({ folder.Link }, {})), Other = Optional(Function({ folder.Other }, {})), InAnother = Optional(Function({ folder.InAnother }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})), Writing = Optional(Function({ file.Writing }, {})), File = Optional(Function({ file.File }, {})) }
 
@@ -753,6 +753,8 @@ function M.visit(call, visitor)
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.set_is_program" then
 		file_watched.visit(call, file_visitor(visitor))
+	elseif call.does == "file.File.set_changed_at" then
+		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.delete_everywhere" then
 		file_watched.visit(call, file_visitor(visitor))
 	elseif call.does == "file.File.list_properties" then
@@ -874,6 +876,8 @@ function M.to_text(call)
 	elseif call.does == "file.File.replace_in_pieces" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.set_is_program" then
+		return file_watched.to_text(call)
+	elseif call.does == "file.File.set_changed_at" then
 		return file_watched.to_text(call)
 	elseif call.does == "file.File.delete_everywhere" then
 		return file_watched.to_text(call)

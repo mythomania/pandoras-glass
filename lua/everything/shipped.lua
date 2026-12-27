@@ -3,6 +3,7 @@
 local bindings = require("ui.bindings")
 local looks = require("everything.look_layers")
 local schema_settings = require("data.schema_settings")
+local web_rules = require("everything.web_rules")
 
 local M = {}
 
@@ -35,6 +36,8 @@ M.people = {
 	-- These are in the search window only, as they're about no window.
 	key_anywhere = { label = "Open search with a key from anywhere", words = "global shortcut hotkey launcher summon desktop", is_here = true },
 	no_key_anywhere = { label = "Stop opening search with a key from anywhere", words = "global shortcut hotkey launcher", is_here = true },
+	shelf_key = { label = "Open the shelf with a key from anywhere", words = "global shortcut hotkey desktop drag", is_here = true },
+	no_shelf_key = { label = "Stop opening the shelf with a key from anywhere", words = "global shortcut hotkey", is_here = true },
 	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	notes_here = { label = "Search this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
 	no_notes_here = { label = "Stop searching this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
@@ -46,6 +49,7 @@ M.people = {
 	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", is_here = true },
 	close = { label = "Close", is_here = true },
 	copy_path = { label = "Copy path" },
+	unpack = { label = "Extract Here", words = "unpack unzip untar decompress archive zip tar" },
 	open_link = { label = "Open link", words = "browser web page address url" },
 	copy_link = { label = "Copy link", words = "web address url source origin where from" },
 	download_link = { label = "Download linked file", words = "save fetch web address" },
@@ -115,6 +119,7 @@ M.people = {
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
 	as_formatted = { label = "Show formatted", is_here = true },
+	web_ask_again = { label = "Stop loading pictures from the web", words = "permission forget block remote images", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
 	as_table = { label = "Show as table", is_here = true },
 	as_graph = { label = "Show as graph", is_here = true },
@@ -186,6 +191,10 @@ M.people = {
 	pick_color = { label = "Pick a color from the screen", words = "eyedropper color picker pipette hex rgb sample", is_here = true },
 	capture_screen = { label = "Take a screenshot", words = "screen capture picture print snip grab", is_here = true },
 	clipboard_history = { label = "Clipboard history", words = "copies copied paste earlier manager", is_here = true },
+	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
+	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
+	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
+	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
 	delete_copy = { label = "Delete copy", words = "remove clipboard", only_chosen = true },
 	erase_copy = { label = "Delete copy permanently…", words = "erase remove clipboard history", only_chosen = true },
@@ -242,6 +251,7 @@ M.people = {
 	model_wider = { label = "Wider angle of view", words = "model camera field lens perspective", is_here = true },
 	model_narrower = { label = "Narrower angle of view", words = "model camera field lens perspective", is_here = true },
 	model_smoother = { label = "Smoother edges", words = "model antialiasing jagged quality sharper", is_here = true },
+	model_load_anyway = { label = "Load anyway", words = "model too large heavy turn 3d", is_here = true },
 	model_rougher = { label = "Rougher edges", words = "model antialiasing jagged quality faster", is_here = true },
 	model_file_camera = { label = "Open at the file's camera or the free one", words = "model camera start opening viewpoint", is_here = true },
 	turn_right = { label = "Turn right", words = "model rotate orbit", is_here = true },
@@ -323,6 +333,10 @@ end
 -- The endings of files that it's offered for by the system, with those of the languages.
 M.opens = "mp4 m4v mkv webm mov avi wmv flv mpg mpeg ts mts m2ts ogv 3gp mp3 m4a m4b flac ogg oga opus wav png jpg jpeg gif webp avif bmp svg tif tiff ico heic txt log md csv tsv xlsx xlsm sqlite db json jsonl yaml yml toml ini cfg env"
 
+-- What a drop into a folder does with these keys held, as in Windows' Explorer (everything.dropping).
+M.drops = { ctrl = "copy", shift = "move", alt = "link", ["ctrl+shift"] = "link" }
+--: is(M.drops, Map(String, String))
+
 -- What only a window can do with a control beside a thing, for whoever points at the control.
 M.hands = { carry = "Drag to copy or move the file", menu = "Click to open the menu", rename = "Click to rename", ["move window"] = "Drag to move the window", copy_path = "Click to copy the path", show_metadata = "Click to show the metadata" }
 --: is(M.hands, Map(String, String))
@@ -366,6 +380,7 @@ M.bindings = {
 	{ id = "menu", scope = "thing", keys = { "menu", "shift+f10" }, pointer = { "right:down", "handle:click" }, in_text = true },
 	{ id = "carry", scope = "thing", pointer = { "name:drag", "thing:drag" } },
 	{ id = "move window", scope = "thing", pointer = { "handle:drag" } },
+	{ id = "unpack", scope = "thing" },
 	{ id = "copy_path", scope = "thing", keys = { "ctrl+shift+c" }, pointer = { "copy:click" }, in_text = true },
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
@@ -379,9 +394,11 @@ M.bindings = {
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
 	{ id = "delete_copy", scope = "thing", keys = { "delete" } },
+	{ id = "remove_from_shelf", scope = "thing", keys = { "delete" } },
 	{ id = "delete_permanently", scope = "thing", keys = { "shift+delete" } },
 	{ id = "erase_copy", scope = "thing", keys = { "shift+delete" } },
 	{ id = "clipboard_history", scope = "thing", keys = { "ctrl+alt+v" }, in_text = true },
+	{ id = "shelf", scope = "thing", keys = { "ctrl+alt+s" }, in_text = true },
 	{ id = "paste_as", scope = "thing", keys = { "ctrl+shift+v" }, in_text = true },
 	{ id = "add_folder", scope = "thing", keys = { "ctrl+shift+n" } },
 	{ id = "take", scope = "thing", keys = { "ctrl+x" } },
@@ -434,6 +451,7 @@ M.bindings = {
 	{ id = "model_file_camera", scope = "thing" },
 	{ id = "model_smoother", scope = "thing" },
 	{ id = "model_rougher", scope = "thing" },
+	{ id = "model_load_anyway", scope = "thing" },
 	{ id = "reset_view", scope = "thing", keys = { "home" } },
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
@@ -506,11 +524,11 @@ M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, al
 -- The menu with all actions. Those that aren't here are in the first group.
 M.groups = {
 	{ label = "Edit", ids = "undo redo give_up_step edit apply crop draw_select draw_pen draw_rectangle draw_ellipse draw_arrow draw_text draw_erase stroke_color fill_color stroke_size copy take put paste_as change_value change_name add_entry remove_entry entry_up entry_down copy_value copy_entry_path" },
-	{ label = "File", ids = "open rename move_to add_folder upload download open_link download_link download_original copy_link copy_path show_path show_metadata share save save_all save_as save_copy save_copy_as save_without_metadata discard keep_mine take_theirs copy_changes save_as_utf8 change_encoding reload remove delete_permanently" },
+	{ label = "File", ids = "open rename move_to add_folder upload download open_link download_link download_original copy_link copy_path show_path show_metadata unpack share save save_all save_as save_copy save_copy_as save_without_metadata discard keep_mine take_theirs copy_changes save_as_utf8 change_encoding reload put_on_shelf remove_from_shelf remove delete_permanently" },
 	{ label = "Playback", ids = "play_pause to_start back forward back_short forward_short back_long forward_long previous_picture next_picture mute louder quieter speed usual_speed faster slower sound_track next_sound_track subtitles next_subtitles" },
-	{ label = "View", ids = "as_formatted as_text as_structure as_table as_graph show_font list_as_table find_entry find_in_files show_changes show_changes_since_commit hide_changes larger smaller reset_zoom next_mode mode_fit mode_cover mode_stretch mode_center mode_tile mode_mirrored_tile mode_nine_patch mode_tiled_nine_patch nine_patch_edges reset_view camera turn_left turn_right turn_up turn_down model_light_stronger model_light_weaker model_around_stronger model_around_weaker model_light_left model_light_right model_light_higher model_light_lower model_wider model_narrower model_file_camera model_smoother model_rougher layout layout_tiles layout_list layout_for_all show_size show_date show_type filter filter_rows filter_none filter_always sort sort_by_name sort_by_date sort_by_size sort_by_type sort_ascending sort_descending names_natural names_plain folders_mixed folders_first sort_for_all sort_up sort_down sort_none next_table previous_table show_tables show_unset hide_unset show_line_numbers hide_line_numbers show_wrap hide_wrap show_changed_lines hide_changed_lines show_indent_guides hide_indent_guides show_whitespace hide_whitespace show_same_word hide_same_word show_position hide_position show_position_always hide_position_always go_to_symbol magnifier fisheye glass gravity" },
+	{ label = "View", ids = "as_formatted as_text as_structure as_table as_graph show_font list_as_table find_entry find_in_files show_changes show_changes_since_commit hide_changes larger smaller reset_zoom next_mode mode_fit mode_cover mode_stretch mode_center mode_tile mode_mirrored_tile mode_nine_patch mode_tiled_nine_patch nine_patch_edges model_load_anyway reset_view camera turn_left turn_right turn_up turn_down model_light_stronger model_light_weaker model_around_stronger model_around_weaker model_light_left model_light_right model_light_higher model_light_lower model_wider model_narrower model_file_camera model_smoother model_rougher layout layout_tiles layout_list layout_for_all show_size show_date show_type filter filter_rows filter_none filter_always sort sort_by_name sort_by_date sort_by_size sort_by_type sort_ascending sort_descending names_natural names_plain folders_mixed folders_first sort_for_all sort_up sort_down sort_none next_table previous_table show_tables show_unset hide_unset show_line_numbers hide_line_numbers show_wrap hide_wrap show_changed_lines hide_changed_lines show_indent_guides hide_indent_guides show_whitespace hide_whitespace show_same_word hide_same_word show_position hide_position show_position_always hide_position_always go_to_symbol magnifier fisheye glass gravity" },
 	{ label = "Appearance", ids = "more_clear less_clear all_clear marking_opacity hide_buttons show_buttons look_dark look_light look_desktop behind_nothing behind_color behind_checkerboard behind_picture look_for_type look_for_all look_usual edit_look" },
-	{ label = "Program", ids = "find clipboard_history pick_color capture_screen switch_window switch_same index_folder indexed_folders open_with not_open_with close restart quit" },
+	{ label = "Program", ids = "find clipboard_history shelf clear_shelf pick_color capture_screen switch_window switch_same index_folder indexed_folders open_with not_open_with close restart quit" },
 }
 --: is(M.groups, List({ label = String, ids = String }))
 
@@ -528,7 +546,7 @@ dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 
 picture.behind = "nothing"
 -- In a folder, a click on empty space ends the selection, and things are dropped there.
 all.through, picture.through = false, true
-M.look = { views = {}, schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture, film = picture, model = picture }, things = {} }
+M.look = { views = {}, web_access = web_rules.none(), schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture, film = picture, model = picture }, things = {} }
 --: is(M.look, looks.Layers)
 
 -- What counts for clipboard_history where settings.toml says nothing (clipboard.rules says what can be in it), as JSON. The first rule that matches a copy counts.

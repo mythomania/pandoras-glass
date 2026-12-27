@@ -56,8 +56,8 @@ local function new()
 		local size = #(given.text or "")
 		for _, one in ipairs(formats) do size = size + one.size end
 		local copy = { id = before and before.copy.id or "memory " .. count, name = before and before.copy.name or free_name(given.name), title = given.title, text = given.text, formats = formats, copied = given.copied, program = given.program,
-			is_guess = given.is_guess, origin = given.origin, left_out = given.left_out, bytes = size } --: is(copy, Copy)
-		table.insert(all, 1, { copy = copy, key = given.key, expires = given.expires, is_hidden = false })
+			is_guess = given.is_guess, origin = given.origin, left_out = given.left_out, bytes = size, is_on_shelf = given.is_on_shelf or before ~= nil and before.copy.is_on_shelf, is_dropped = given.is_on_shelf and (not before or before.is_hidden or before.copy.is_dropped), only_copies = given.only_copies } --: is(copy, Copy)
+		table.insert(all, 1, { copy = copy, key = given.key, expires = before and given.is_on_shelf and not copy.is_dropped and before.expires or given.expires, is_hidden = false })
 		told(copy, nil)
 	end, find = function(words, told)
 		local conditions, out = property.typed(words), {}
@@ -74,19 +74,37 @@ local function new()
 		local which = ids(copies)
 		for _, one in ipairs(all) do if which[one.copy.id] then one.is_hidden = is_hidden end end
 		told(nil)
+	end, on_shelf = function(told)
+		local out = {} --: is(out, List(Copy))
+		for _, one in ipairs(all) do if one.copy.is_on_shelf and not one.is_hidden then out[#out + 1] = one.copy end end
+		told(out)
+	end, put_on_shelf = function(copies, is_on, until_, told)
+		local which = ids(copies)
+		for _, one in ipairs(all) do
+			if not which[one.copy.id] then continue end
+			one.copy.is_on_shelf = is_on
+			if one.copy.is_dropped then one.is_hidden, one.expires = not is_on, not is_on and until_ or nil end
+		end
+		told(nil)
 	end, erase = function(copies, told)
 		local which = ids(copies)
 		without(function(one) return which[one.copy.id] == true end)
 		told(nil)
 	end, erase_all = function(told)
-		all = {}
+		without(function(one) return not one.copy.is_on_shelf end)
 		told(nil)
 	end, tidy = function(now, most_bytes, told)
 		without(function(one)
 			local expires = one.expires
-			return expires ~= nil and expires <= now
+			return expires ~= nil and expires <= now and not one.copy.is_on_shelf
 		end)
-		while #all > 0 and bytes() > most_bytes do table.remove(all) end
+		local size, left = bytes(), {} --: is(left, List(One))
+		for i = #all, 1, -1 do
+			local one = all[i]
+			if not one then continue end
+			if size > most_bytes and not one.copy.is_on_shelf then size = size - one.copy.bytes else table.insert(left, 1, one) end
+		end
+		all = left
 		told(nil)
 	end, note = function(name, value) notes[name] = value end, noted = function(name) return notes[name] end } --: is(shelf, shelves.Shelf)
 	return shelf

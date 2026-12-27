@@ -7,11 +7,16 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **An edited JPEG that is encoded again** loses a little quality each time it's saved. Taken: it isn't announced, and the quality follows the file unless `edited_jpeg_quality` is set.
 
 
+## Files
+- **Keys while dragging, on empty space of the desktop or on something that isn't a folder.** Taken: they do nothing there, and the drop opens the thing. Open: whether Ctrl should put a copy into the folder for pasted things.
+- **A link to something in the same folder** gets a number, like a copy ("a 2.txt"). Taken: that; other file managers write "Link to a.txt".
+- **Opening many files at once.** Taken: at most 50 windows by "Open" or by dropping; more are refused with a message, instead of asking first. The number is `MOST_WINDOWS` in lua/everything/thing_window.lua, not a setting.
+
 ## Texts and code
-- **Pictures from the network in a Markdown file** aren't loaded, so their description is shown. Taken: no action loads them yet. Open: whether there should be "Load pictures" for a file or a site.
 - **HTML in a Markdown file** is shown as far as it can be read (tables, pictures, `<details>`, `<kbd>`), not as source text. Taken: sizes, alignment, sound, video and comments are left out without a message.
 - **A link in a Markdown file that begins with `/`** starts at the root of the file system, in a web page at the shared folder. Taken: yes, though on GitHub it starts at the repository.
 - **Markdown files over 1 MB** open as text, with a button to format them. Taken: yes.
+- **Text fields of a web page in Lua.** A browser counts UTF-16 units in a text and Lua counts bytes, so `#text` and `:sub` are refused in Lua for a page, and the code around text fields is still JavaScript (about 2,000 lines: `ui/field`, `edited`, `helped`, `colored`, `differences`, `everything/text_files`). To move it, a small module `unicode/utf16` could be added, whose positions are a type of their own, so that the check refuses to mix them with bytes: `at(text, byte)` and `byte(text, at)` to convert, `size(text)`, `part(text, from, to)`, `find(text, what, from)`, `lines(text)` for where each line starts, and `shared(one, other)` for how much two texts have in common at both ends, all counted from 0 as browsers do. Taken: not built, these files stay JavaScript. Open: whether that's worth it, as it means more code to maintain and the same behavior.
 - **Typing help (errors, completion, explanations) can be turned off for everything, a type or a file,** not for a single place in a text. Taken: not built.
 
 ## Films and models
@@ -26,6 +31,7 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **Settings for models** are under `model`, for all, a type or a file like the others. Their names are the usual terms, as the user asked ("idk standard"; "avoiding ambiguity, and consistency"), in one scheme: the thing, then what of it, then the unit; `max_` for a limit. `directional_light_intensity` and `ambient_light_intensity` (times the usual, 0 to 10; "directional" and "intensity" as in glTF's KHR_lights_punctual and three.js, where Blender says "sun" and "strength"), `directional_light_azimuth_degrees` and `directional_light_elevation_degrees` (usually -33.7 and 48; the sources agree on the two words and not on where azimuth is 0, so ours is said in the description: 0 from the scene's front, positive to the right), `camera_vertical_field_of_view_degrees` (usually 34.4; vertical as glTF's `yfov` and three.js's `fov`), `open_at_first_file_camera` (true or false; no source has a term for it) and `supersampling_per_axis` (1, 2 or 3; "per axis" because "2x" means 2 x 2 samples in some places and 2 in others). An old name in the file is reported with its new one and isn't applied. Taken by the agent that built it: that a model with a camera opens at it unless a view was stored. The light follows look.json while the app runs; the camera's two count when a model opens. A preview in a folder shows a model as it would open, and is made again when one of these settings changes; in a web page it's drawn with the computer's settings and isn't made again there. One light from one direction is what there is for now; the user called it arbitrary, and docs/models.md says what could replace it.
 - **Actions for the settings of a model** change what the settings say of the model that is open: stronger and weaker light, the same for the light from around (steps of 0.25), the light from further left, right, higher, lower (15 degrees), a wider and a narrower angle of view (5 degrees, also for the view that is shown), and opening at the file's camera or the free one. Taken by the agent that built it: these steps, that they write for this model alone (the existing actions carry a thing's settings to its type or to all), and no keys by default. They are found in the search (Ctrl+K), and the user's own keys reach them: `model_narrower = ["f9"]` under `key_bindings` in the settings (then still in `open.json`) was tried. There is no place in the app yet where a key is given to an action; that is the same for every action. The limits have no actions: they need a number typed in.
 - **Turning a model freely** instead of with up staying up isn't built; nobody has asked for it. If it's wanted, the proposals are: a drag works like a trackball (the model follows the pointer around the axis across the drag); the setting is a switch per model like the others, `"model": { "upright": false }`; and a view is leveled when the setting is switched back (it keeps where it looks and drops the roll).
+- **A model in a web page is drawn by the browser** (docs/models.md has the design; the user: "bandwidth AND latency????????", "consider downscaling textures + progressive streaming idk"). Four things in it are taken, not asked: (1) The parts arrive in order, the largest in the opening view first, and the textures small first and then sharp. There is no coarse stand-in for a huge mesh until a large model is seen to feel slow. (2) A model that is too heavy for the device shows a still picture from the computer, says so, and has "Load anyway" in its menu (built; the note in the window says where). Too heavy is geometry above `max_web_page_geometry_mebibytes` (taken: 64, about two million triangles) under `model_limits`; textures in a page together stay below `max_web_page_texture_memory_mebibytes` (taken: 64). (3) Edges are smoothed by the browser's multisampling where `supersampling_per_axis` is above 1, not by drawing larger. (4) Nothing moves: animations aren't played, as in the windows. Is any of these wrong?
 - **How smooth a model's edges are** is `supersampling_per_axis` under `"model"` (1, 2 or 3 times the size in each direction, drawn and made smaller on the card). Taken by the agent that built it: 2 as usual, that it's left out while a slow picture is drawn smaller during turning, that the page gets what the computer's setting says, and that a picture too large for it (more than 2^25 pixels when enlarged, which is 256 MiB on the card; a 3840 x 2160 window still gets 2) gets the next smaller factor without a note.
 
 ## Settings
@@ -123,3 +129,44 @@ Taken by the app's agent, not settled by the user. The design and its reasons ar
 13. **A font for the text tool.** Taken: the app's font chooser, after everything else. Not built.
 - **A name that is taken.** Taken: "Save as…" replaces nothing; the new file gets a number, as everywhere in the app. Open: whether to ask about replacing, as other programs do.
 - **A name without a known ending.** Taken: a picture is saved as PNG and `.png` is added.
+## The shelf
+
+[shelf.md](shelf.md) has the reasons.
+
+- **The shelf inside the clipboard history,** as its pinned part. Taken: yes, one store.
+- **Opening it during a drag.** Taken: only a key, Ctrl+Alt+S. An edge of the screen could be added.
+- **A file dragged in from another program is moved when it's dragged out into a folder of ours.** Taken: yes, if that program allowed moving.
+- **Things stay on the shelf after they were copied somewhere.** Taken: yes; only moving takes them off.
+- **Ctrl copies and Shift moves.** Taken: yes, in every drag.
+
+## Loading from the web and PDF
+- **Pictures from the web in a document:** the user wants to allow them, by conditions: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "a global whitelist + per file, folder etc although folder maybe cant be 100% reliable", and the conditions "eventually the same language as everything else". Taken: nothing is loaded until allowed (web_access.md). Lists of trackers aren't read yet.
+- **PDFium,** which reads PDF files: the user said "acceptable cost for now perhaps". Taken by the coordinating agent: it isn't in the repository, but downloaded after asking when a PDF is first opened, with its checksum in the repository.
+- **Who builds PDFium.** Taken by the coordinating agent: the builds of github.com/bblanchon/pdfium-binaries for now, a third party. Open: whether to build it ourselves.
+
+## Archives
+Taken by the agent that built docs/archives.md, not settled by the user.
+
+- **Changing an archive in the app** (dropping files on it, renaming and deleting inside). Taken: not possible, and the app says so; the readers could do it for ZIP, tar and asar, but it has no undo yet.
+- **A drag out of an archive without a key.** Taken: it copies, and the archive keeps the entry.
+- **Which files open as a folder.** Taken: every file that one of the formats recognizes and that no earlier view shows, so a docx, epub or jar opens as a folder of its parts. "Extract Here" is only offered by name (zip, tar, 7z, …) or in a window that shows an archive.
+- **The name of the action.** Taken: "Extract Here", found in the search as unpack, unzip and untar too.
+- **7z, RAR, xz, zstd and bzip2 need libarchive of the system.** Taken: found by the loader or `LD_LIBRARY_PATH`; it isn't shipped with the app, so on NixOS these formats don't open by default. Open, three ways:
+  - *A setting for its path:* one field in `settings.toml` (say `archives.libarchive_path`) read through `everything/settings.lua` and handed to `linux/archives.lua`, which already takes a path. Its dependencies (libz, liblzma, libzstd, libbz2) are found from the library itself on NixOS. Small, but the person has to know a store path that changes with updates.
+  - *An installed `7z` as an implementation:* a Format beside `files/formats/solid.lua` that lists with `7z l -slt -ba` and reads an entry with `7z x -so`, run through `linux/commands.lua` in its sandbox, found on `PATH`. Reading one entry starts a process each time, and for a solid archive unpacks what is before it, so unpacking everything should be one `7z x -so` of all entries read in the listing's order. It also covers formats that libarchive doesn't read (and `unrar` the newest RAR). About 200 lines; on NixOS `7z` isn't installed by default either.
+  - *Shipping libarchive* in `native/`, built as the other libraries are: works everywhere without a setting, and costs about 1 MB per platform and its dependencies.
+- **A failed or stopped unpack** removes what it wrote. Open: keep it when it was stopped by the person.
+- **A ZIP with only DOS times** gets the time of unpacking, because its time zone is unknown. Other unpackers take the reader's zone.
+- **The limit against archives that unpack to too much.** Taken: the free space of the disk; no limit of its own and no question before a large one.
+- **Files for other programs** are unpacked into the app's cache folder when a program asks for them, and removed after a week. Open: whether that is soon enough, and Flatpak programs can't read them.
+
+
+## Boards
+Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
+
+- **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
+- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button or Space+drag.
+- **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
+- **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
+- **Web addresses on a board** are cards. Taken: nothing is loaded before a click.
+- **tldraw.** Taken: reading only, and later.

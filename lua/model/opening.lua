@@ -12,7 +12,7 @@
 --   Opening: open(path, is_alone, done): done(opened), or done(nil, why). is_alone: files that the model names aren't read
 --     small(path, side, is_alone, how, done): done(a preview of `side` pixels), or done(nil). how: the light as a Projection has it, the free camera's
 --       angle of view (nil: the usual one), and whether it's seen from the file's first camera if it has one
---   Opened: cameras: those of the file that one can stand at. pose: the matrix of the camera's node. lacks: what isn't shown of it
+--   Opened: scene, source: what a drawer gets of it, for who makes something else of it. cameras: those of the file that one can stand at. pose: the matrix of the camera's node. lacks: what isn't shown of it
 --     show(done): done(a drawer's Shown), or done(nil, why); not after close(). close(): also closes what was shown
 local cameras = require("model.camera")
 local drawing = require("model.drawing")
@@ -34,7 +34,7 @@ local PIECE = 4 * 1024 * 1024
 --:     beside = Function({ String, List(String), memories.Bytes, Function({ Optional(String) }, {}) }, {}),
 --:     path_beside = Function({ String, List(String) }, { Optional(String) }),
 --:     picture = Function({ From, Function({ Optional(raster.Image) }, {}) }, {}), drawer = drawing.Drawer }
---: Opened = { cameras = List(cameras.Standing), lacks = List(scenes.Lack), show = Function({ Function({ Optional(drawing.Shown), Optional(String) }, {}) }, {}), close = Function({}, {}) }
+--: Opened = { scene = scenes.Scene, source = drawing.Source, cameras = List(cameras.Standing), lacks = List(scenes.Lack), show = Function({ Function({ Optional(drawing.Shown), Optional(String) }, {}) }, {}), close = Function({}, {}) }
 
 --: Opening = { open = Function({ String, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {}), small = Function({ String, Number, Boolean, cameras.How, Function({ Optional(raster.Image) }, {}) }, {}) }
 
@@ -167,8 +167,9 @@ return function(o)
 		o.read(path, function(model, why)
 			if not model then return done(nil, why) end
 			local showing, is_closed = nil, false --: is(showing, Optional(drawing.Shown))
-			local opened = { cameras = cameras_of(model.scene), lacks = model.scene.lacks, show = function(told)
-				o.drawer.show(model.scene, source_of(model, path, is_alone, function() return is_closed end), function(now, trouble)
+			local source = source_of(model, path, is_alone, function() return is_closed end)
+			local opened = { scene = model.scene, source = source, cameras = cameras_of(model.scene), lacks = model.scene.lacks, show = function(told)
+				o.drawer.show(model.scene, source, function(now, trouble)
 					if is_closed then
 						if now then now.close() end
 						return

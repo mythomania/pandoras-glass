@@ -45,6 +45,10 @@ return function(c)
 			local list = args()
 			list[#list + 1] = c.value(object)
 			return { k = "call", f = c.helper("instance"), args = list, at = node.from }
+		elseif name == "put" then
+			local list = args()
+			table.insert(list, 1, c.value(object))
+			return { k = "call", f = c.helper("put"), args = list, at = node.from }
 		end
 		local js = { k = "call", f = nodes.field(c.value(object), name), args = args(), at = node.from }
 		return (mode == "none" or c.result_count(node) == 0) and js or without_null(js, node)
@@ -54,7 +58,7 @@ return function(c)
 		local object, name = parts_of(node)
 		if not object or not is_browser(object) then return nil end
 		local kinds = c.kinds_of(node)
-		if kinds["function"] or name == "new" or name == "of" or METHODS[name] then return c.refuse(node, "browser_function", name) end
+		if kinds["function"] or name == "new" or name == "of" or name == "put" or METHODS[name] then return c.refuse(node, "browser_function", name) end
 		return without_null(nodes.field(c.value(object), name, node.from), node)
 	end
 end

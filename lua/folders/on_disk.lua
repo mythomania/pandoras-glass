@@ -31,6 +31,9 @@ local results = require("results")
 --: Outline = { names = List(String), is_folder = Map(Number, Boolean), sizes = Map(Number, Number), times = Map(Number, Number), hidden = Map(Number, Boolean), marks = List(String), entry = Function({ Number }, { Optional(folders.Entry) }) }
 --: Glance = { count = Number, names = List(String) }
 --: Outlined = { outline = Function({ Function({ Optional(Outline), String }, {}) }, {}), glance = Function({ Number, Function({ Optional(Glance), String }, {}) }, {}) }
+-- mark: of an Outline, "": whatever has the name now. to_name: "": its own, with a number if that is taken
+--: ToMove = { name = String, mark = String, to_name = String }
+--: MovedItem = { name = String, mark = String }
 --: local Nothing = results.Nothing
 --: local Value = apart_values.Value
 --: local Status = on_disk.Status
@@ -305,6 +308,14 @@ return function(options)
 				read_part = function(range, told) return read(full, status, range.from_byte, range.count_bytes, told) end,
 				set_is_program = function(whether, told)
 					ask("set_is_program", { full, disk_work.to_value(status), whether }, true, told, function(values)
+						local now = disk_work.to_status(values[1])
+						if now then told(results.done(changed(now))) end
+					end)
+					return { stop = function() end }
+				end,
+				set_changed_at = function(seconds, told)
+					local whole = math.floor(seconds)
+					ask("set_changed_at", { full, disk_work.to_value(status), whole, math.floor((seconds - whole) * 1e9) }, true, told, function(values)
 						local now = disk_work.to_status(values[1])
 						if now then told(results.done(changed(now))) end
 					end)
@@ -695,5 +706,20 @@ return function(options)
 		--: is(path, String); is(most, Number); is(told, Function({ Optional(Glance), String }, {}))
 		local own = outlines[on(start(), path)]
 		if own then own.glance(most, told) end
+	end, move_all = function(from, to, items, told)
+		--: is(from, String); is(to, String); is(items, List(ToMove)); is(told, Function({ List(MovedItem), String }, {}))
+		local asked = {} --: is(asked, List(Value))
+		for _, one in ipairs(items) do asked[#asked + 1], asked[#asked + 2], asked[#asked + 3] = one.name, one.mark, one.to_name end
+		start().ask("rename_all", { from, disk_work.OUTERMOST, to, disk_work.OUTERMOST, apart_values.packed(asked) }, function(values, why)
+			local packed, ended = values and values[1], values and values[2]
+			local out = {} --: is(out, List(MovedItem))
+			if type(packed) ~= "string" then return told(out, why or "the process for disk access ended unexpectedly") end
+			local texts = apart_values.unpacked(packed)
+			for i = 1, #texts, 2 do
+				local name, mark = texts[i], texts[i + 1]
+				if type(name) == "string" and type(mark) == "string" then out[#out + 1] = { name = name, mark = mark } end
+			end
+			told(out, type(ended) == "string" and ended or "")
+		end)
 	end, close = close }
 end

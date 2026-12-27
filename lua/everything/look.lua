@@ -15,7 +15,7 @@
 --     change_all(f): as change, for everything. for_folders(key, what): what "sort", "filter" or "layout" says for this folder applies to all folders, replacing their own settings
 --     usual(key): removes the thing's own settings. has_own(key). moved(f): f(address) -> its new address, or nil
 --     view(format): how files of that format (data.languages, "csv", "tsv" or "markdown") should open, as look_layers has it, or nil: not set
---     schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: removes the setting. allow_site(host). Both return why it isn't possible, or nil. follow(f) -> stop: calls f() after any change
+--     schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: removes the setting. change_web_access(f): f(everything.web_rules' Settings) changes them. Both return why it isn't possible, or nil. follow(f) -> stop: calls f() after any change
 --     holds(names) -> what counts for a setting of the file that isn't there, as data.description's; nil: not known, or it isn't one of these. note(names, said): the same for data.description's note
 --   Step: a change that was made. back(), forth(): undo and redo. kept(text): serializes it, with a label. again_from(kept): restores it after a restart; nil: it isn't one
 local effects = require("backdrop.effects")
@@ -24,6 +24,7 @@ local look_settings = require("everything.look_settings")
 local notations = require("colors.notation")
 local own_settings = require("everything.settings")
 local schema_settings = require("data.schema_settings")
+local web_rules = require("everything.web_rules")
 local json = require("web.json")
 local seens = require("everything.seen")
 local settings_before = require("everything.settings_before")
@@ -55,7 +56,7 @@ end
 
 -- Looks ------------------------------------------------------------------------------------------------------
 
---: Looks = { own = Function({}, { Layers }), schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), allow_site = Function({ String }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), set_editor = Optional(Function({ String, String, String, Boolean }, { Optional(Step), String })), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), change_all = Function({ Function({ Partial }, {}) }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), holds = Function({ List(String) }, { Optional(String) }), note = Function({ List(String), String }, { Optional(String) }) }
+--: Looks = { own = Function({}, { Layers }), schemas = Function({}, { schema_settings.Settings }), set_schema = Function({ String, Optional(String) }, { Optional(String) }), change_web_access = Function({ Function({ web_rules.Settings }, {}) }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }), view = Function({ String }, { Optional(String) }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}), by = Function({ Optional(String) }, { Optional(Step), String }), again_from = Function({ Json }, { Optional(Step) }), clearer = Function({ String, String, Number }, { Optional(Step), String }), set_editor = Optional(Function({ String, String, String, Boolean }, { Optional(Step), String })), has_own = Function({ String }, { Boolean }), said = Function({}, { Optional(String) }), change = Function({ String, Function({ Partial }, {}) }, { Optional(Step), String }), for_type = Function({ String, String }, { Optional(Step), String }), for_all = Function({ String }, { Optional(Step), String }), usual = Function({ String }, { Optional(Step), String }), change_all = Function({ Function({ Partial }, {}) }, { Optional(Step), String }), for_folders = Function({ String, OneOf("sort", "filter", "layout") }, { Optional(Step), String }), moved = Function({ Function({ String }, { Optional(String) }) }, {}), holds = Function({ List(String) }, { Optional(String) }), note = Function({ List(String), String }, { Optional(String) }) }
 --: Place = { which = String, name = String }
 
 function M.new(o)
@@ -252,9 +253,9 @@ function M.new(o)
 			local new = { pattern = pattern, address = address } --: is(new, schema_settings.Association)
 			files[#files + 1] = new
 		end)
-	end, allow_site = function(host)
-		--: is(host, String)
-		return write(function(layers) layers.schemas.sites[host] = true end)
+	end, change_web_access = function(f)
+		--: is(f, Function({ web_rules.Settings }, {}))
+		return write(function(layers) f(layers.web_access) end)
 	end, follow = function(f)
 		--: is(f, Function({}, {}))
 		followers[f] = true

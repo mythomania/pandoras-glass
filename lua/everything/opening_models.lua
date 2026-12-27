@@ -52,7 +52,7 @@ return function(o)
 				--: is(done, Function({ Optional(model_way.Shown), Optional(String) }, {}))
 				model.show(function(now, trouble)
 					if not now then return done(nil, trouble) end
-					local out = { least = now.least, most = now.most, lacks = lacks_of(now.lacks), changed = now.changed, draw = function(projection, w, h, drawn)
+					local out = { least = now.least, most = now.most, lacks = lacks_of(now.lacks), changed = now.changed, load = nil, draw = function(projection, w, h, drawn)
 						--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(drawn, Function({ Boolean, Optional(String) }, {}))
 						now.draw(projection, w, h, function(image, stops)
 							if image then

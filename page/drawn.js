@@ -1,8 +1,8 @@
-// Documents that the program draws itself (ui/things.lua's `document`), each on the <canvas> that ui/markup.js has for it. Or it fills a <div> with elements. What it is and does is said as in a window (ui.control's Is): `point` hears the pointer,
+// Documents that the program draws itself (ui/things.lua's `document`), each on the <canvas> that ui/markup.js has for it. Or it fills a <div> with elements. What it is and does is said as in a window (ui.control's Is): `point` hears the pointer and the wheel,
 // and `zoom` Ctrl and the wheel. Two fingers move what is seen and make it larger, as a middle button and the wheel do.
 import { origin } from "./match.js";
 
-/** @typedef {{ is: "press" | "move" | "release", button: string | undefined, x: number, y: number, w: number, h: number, dx: number, dy: number, count: number, shift: boolean, ctrl: boolean, device: string }} Pointing */
+/** @typedef {{ is: "press" | "move" | "release" | "wheel", button: string | undefined, x: number, y: number, w: number, h: number, dx: number, dy: number, count: number, shift: boolean, ctrl: boolean, device: string }} Pointing */
 /** role: "document" if it isn't drawn: it puts elements into a <div>, which scrolls, and `point`, `zoom` and `wants` aren't called. */
 /** @typedef {{ role?: string, point?: (p: Pointing) => boolean, zoom?: (dy: number, x: number, y: number) => void, focused?: () => void, asks?: boolean }} Is */
 /** put(node): draws on it from now on. wants(w, h): it has this size, in device pixels. @typedef {{ is: () => Is, put: (node: any) => void, wants: (w: number, h: number) => void }} Surface */
@@ -129,11 +129,13 @@ export class Drawn {
 		// The middle button would scroll the page.
 		root.addEventListener("mousedown", (e) => { if (e.button === 1 && at(e.target)) e.preventDefault(); }, { signal });
 		root.addEventListener("wheel", (e) => {
-			const node = e.ctrlKey ? at(e.target) : undefined;
-			if (!node) return;
+			const node = at(e.target), is = node && this.#all.get(node)?.is();
+			if (!node || !is) return;
+			const { left, top, width: w, height: h } = node.getBoundingClientRect(), x = e.clientX - left, y = e.clientY - top, by = e.deltaMode === 1 ? 16 : 1, dx = e.deltaX * by, dy = e.deltaY * by;
+			if (e.ctrlKey) is.zoom?.(dy, x, y);
+			// Without a use for it, the page scrolls.
+			else if (!is.point?.({ is: "wheel", button: undefined, x, y, w, h, dx, dy, count: 1, shift: e.shiftKey, ctrl: e.metaKey, device: "mouse" })) return;
 			e.preventDefault();
-			const { left, top } = node.getBoundingClientRect();
-			this.#all.get(node)?.is().zoom?.(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, e.clientX - left, e.clientY - top);
 			settle();
 		}, { capture: true, passive: false, signal });
 	}

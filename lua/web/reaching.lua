@@ -18,6 +18,7 @@
 --
 -- A thing that was given out is kept for a while. If it's no longer there, the way is gone again from where something is, by calling what reads. An address ends in "#" and a
 -- hash of what the thing was told with, so that what was done for one doesn't reach another that is at its place now.
+local ways = require("web.addresses")
 local carried = require("web.carried")
 local hash = require("web.hash")
 local percent = require("web.percent")
@@ -44,22 +45,6 @@ local DIGITS = 12
 
 local Reached = {}
 Reached.__index = Reached
-
--- A part of a way: a key, or what a function was given. Without what separates parts, and without bytes that JSON can't have.
-local function escaped(text)
-	--: is(text, String)
-	local pattern = json.is_utf8(text) and "[%z\1-\31/#%%+~]" or "[%z\1-\31/#%%+~\128-\255]"
-	local parts, from = {}, 1
-	--: is(parts, List(String))
-	while true do
-		local at = text:find(pattern, from)
-		if not at then break end
-		parts[#parts + 1] = text:sub(from, at - 1) .. ("%%%02X"):format(text:byte(at) or 0)
-		from = at + 1
-	end
-	return table.concat(parts) .. text:sub(from)
-end
---: is_function(escaped, { String }, { String })
 
 local function kept_for(self, way)
 	--: is(self, Reached); is(way, String)
@@ -121,7 +106,7 @@ function M.new(o)
 			return given and given.hash == mark and given.entry or nil
 		end,
 		step = function(way, key, number)
-			if key then return (way:gsub("%++$", "")) .. "/" .. escaped(key) end
+			if key then return (way:gsub("%++$", "")) .. "/" .. percent.key(key) end
 			return way .. ("/~%d"):format(number)
 		end,
 		ask = function() error("only a page asks", 0) end,
@@ -237,14 +222,6 @@ local function answer(told, lasts)
 end
 --: is_function(answer, { carried.Told, Boolean }, { Answer })
 
-local function way_of(at, name, given)
-	--: is(at, String)
-	--: is(name, String)
-	--: is(given, Optional(Json))
-	return (at:match("^[^#]*") or "") .. (name == "list_more" and "" or "/" .. name .. (given ~= nil and "=" .. escaped(json.write_any(given)) or ""))
-end
---: is_function(way_of, { String, String, Optional(Json) }, { String })
-
 -- Goes to an address and to those of all things in what is given there, and then: act(entry, is_dated). is_dated: each of them has a hash that says which one it is. What a
 -- device begins at has none, as it's no other one later.
 local function go_to_all(self, at, given, steps, fail, act)
@@ -288,7 +265,7 @@ local function ask(self, at, name, given, change_way, hear)
 		if not call then return fail(results.failed("This isn't supported.")) end
 		local way = change_way
 		-- What a change is given can be a whole file, and isn't in its address.
-		if call.does == "reads" then way = way_of(entry.at, name, given) end
+		if call.does == "reads" then way = ways.way_of(entry.at, name, given) end
 		local own_way = way
 		if not own_way then return fail(results.failed("This device can only read.")) end
 		local ok, why = attempt(function()
@@ -413,19 +390,19 @@ function Reached:follow(at, name, hear)
 		local call = found.value.calls[name]
 		local follow = call and call.follow
 		if not follow then return hear({ is = "interrupted", why = "Live updates aren't supported for this." }) end
-		steps.now(follow(way_of(found.value.at, name, nil), hear))
+		steps.now(follow(ways.way_of(found.value.at, name, nil), hear))
 	end)
 	return steps.running
 end
 --: is_function(Reached.follow, { Reached, String, String, Function({ carried.Followed }, {}) }, { results.Running })
 
-function Reached:way_of(at, name, given) return way_of(at, name, given) end
+function Reached:way_of(at, name, given) return ways.way_of(at, name, given) end
 --: is_function(Reached.way_of, { Reached, String, String, Optional(Json) }, { String })
 
 function Reached:way_beside(at, key)
 	--: is(at, String)
 	--: is(key, String)
-	return ((at:match("^[^#]*") or ""):gsub("[^/]*$", "")) .. escaped(key)
+	return ways.beside(at, key)
 end
 --: is_function(Reached.way_beside, { Reached, String, String }, { String })
 

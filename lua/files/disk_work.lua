@@ -11,7 +11,9 @@
 --     remove(path, STATUS): anything but a folder. delete(path, STATUS): the same, but fails if the file has other places. remove_folder(path, STATUS)
 --     add_folder(FOLDER, name) -> Status. add_link(FOLDER, name, leads_to) -> Status
 --     add_name(from, STATUS, FOLDER, name): a hard link -> Status. rename(from, STATUS, FOLDER, name) -> Status
---     set_is_program(path, STATUS, whether) -> Status
+--     rename_all(FOLDER, FOLDER, packed): moves many from one folder to another, in this order. packed: apart.values' of three texts for each: its name; its status as a text, or "": whatever is there; and
+--       its new name, or "": its own, with a number if that is taken. It ends at the first that can't be moved -> packed of two texts for each that was: its new name and status, and why it ended, or ""
+--     set_is_program(path, STATUS, whether) -> Status. set_changed_at(path, STATUS, seconds, nanoseconds) -> Status
 --     begin_copy(path, STATUS, FOLDER, name) -> id: of a file, or of a folder with everything in it, with its permissions, times, attributes and links. go_on_copying(id) -> done or not, files, bytes, and
 --       when it's done Status, Items of Fields: what, why: what couldn't be read or kept. Each call does a part. Until all of it is on the disk, it's called NAME.part, also if the program is killed.
 --       stop_copying(id): what was copied so far stays, for a folder
@@ -585,12 +587,71 @@ local function work(disk, memory, random, now_ms)
 			return kept(to, name)
 		end)
 	end
+	function does.rename_all(given)
+		local wanted = apart_values.unpacked(text(given[5]))
+		return in_folder(text(given[1]), given[2], function(from) return in_folder(text(given[3]), given[4], function(to)
+			local out, ended = {}, "" --: is(out, List(Value))
+			local function move(name, before, asked)
+				--: is(name, String); is(before, Optional(Status)); is(asked, String)
+				local now = disk.status(at(from, name))
+				if not now then return nil, name .. " no longer exists" end
+				if before and not is_still(now, before) then return nil, name .. " has changed since it was loaded" end
+				local stem, ending = name:match("^(.+)(%.[^.]+)$")
+				local first, last = name, "" --: is(first, String); is(last, String)
+				if now.kind ~= "dir" and stem and ending then first, last = stem, ending end
+				local new, number = asked ~= "" and asked or name, 1
+				while true do
+					local there = disk.status(at(to, new))
+					if not there then
+						local ok, why = disk.rename_to_free(at(from, name), at(to, new))
+						if ok then break end
+						there = disk.status(at(to, new))
+						if not there or is_same(there, now) then return nil, why end
+					end
+					if asked ~= "" then return nil, new .. " already exists" end
+					number = number + 1
+					new = first .. " " .. number .. last
+				end
+				local after = disk.status(at(to, new))
+				if after and is_still(after, now) then
+					out[#out + 1], out[#out + 2] = new, to_text(after, "")
+					return true, nil
+				end
+				give_back(to, new, from, name)
+				return nil, name .. " has changed since it was loaded"
+			end
+			--: is_function(move, { String, Optional(Status), String }, { Optional(Boolean), Optional(String) })
+			for i = 1, #wanted, 3 do
+				local before = text(wanted[i + 1])
+				local ok, why = move(text(wanted[i]), before ~= "" and (from_text(before)) or nil, text(wanted[i + 2]))
+				if not ok then ended = why or "unknown reason" break end
+			end
+			-- Both, once for all of them. If the computer stops before that, some can still be in their old place.
+			if #out > 0 then
+				disk.sync_dir(to.path)
+				disk.sync_dir(from.path)
+			end
+			return { apart_values.packed(out), ended }, nil
+		end) end)
+	end
 	function does.set_is_program(given)
 		local path, before = text(given[1]), status_of(given[2])
 		return with_file(path, before, function(held)
 			local ok, why = disk.set_rights(held.path, with_program(before.rights, given[3] == true))
 			if not ok then return nil, why end
 			ok, why = disk.sync_dir(paths.dirname(path))
+			local now = held.status()
+			if not ok or not now then return nil, why end
+			return { to_value(now) }, nil
+		end)
+	end
+
+	function does.set_changed_at(given)
+		local path, before = text(given[1]), status_of(given[2])
+		return with_file(path, before, function(held)
+			local set = disk.set_changed
+			if not set then return nil, "times can't be set here" end
+			local ok, why = set(held.path, number(given[3]), number(given[4]))
 			local now = held.status()
 			if not ok or not now then return nil, why end
 			return { to_value(now) }, nil

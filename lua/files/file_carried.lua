@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "82fed139"
+local VERSION = "09a960d0"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Writing_of = weak.create() --: is(Writing_of, weak.Weak(carried.Entry, file.Writing))
@@ -140,6 +140,13 @@ function M.File(side)
 				return carried.give(function(told) return own_set_is_program(own_given, told) end, M.File(side), own_way, hear)
 			end }
 		end
+		local own_set_changed_at = value.set_changed_at
+		if own_set_changed_at then
+			calls["set_changed_at"] = { does = "can repeat", call = function(given, own_way, hear)
+				local own_given = carried.number.read(given)
+				return carried.give(function(told) return own_set_changed_at(own_given, told) end, M.File(side), own_way, hear)
+			end }
+		end
 		local own_delete_everywhere = value.delete_everywhere
 		if own_delete_everywhere then
 			calls["delete_everywhere"] = { does = "can repeat", destroys = true, call = function(_, own_way, hear)
@@ -201,6 +208,7 @@ function M.File(side)
 			replace_in_pieces = can["replace_in_pieces"] and function(given, told) return carried.ask(side, at, "replace_in_pieces", "changes", M.Coming(side).write(given, ""), M.Writing(side), told) end or nil,
 			is_size_needed_first = carried.optional(carried.boolean).read(f.is_size_needed_first),
 			set_is_program = can["set_is_program"] and function(given, told) return carried.ask(side, at, "set_is_program", "can repeat", carried.boolean.write(given, ""), M.File(side), told) end or nil,
+			set_changed_at = can["set_changed_at"] and function(given, told) return carried.ask(side, at, "set_changed_at", "can repeat", carried.number.write(given, ""), M.File(side), told) end or nil,
 			delete_everywhere = can["delete_everywhere"] and function(told) return carried.ask(side, at, "delete_everywhere", "can repeat", nil, carried.nothing, told) end or nil,
 			list_properties = can["list_properties"] and function(told) return carried.ask(side, at, "list_properties", "reads", nil, carried.list(property_carried.Property(side), side), told) end or nil,
 			set_property = can["set_property"] and function(given, told) return carried.ask(side, at, "set_property", "can repeat", property_carried.Property(side).write(given, ""), carried.nothing, told) end or nil,

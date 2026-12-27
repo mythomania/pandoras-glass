@@ -3,31 +3,28 @@ local board = require("boards.board")
 local results = require("results")
 local watching = require("watching")
 
---: ContentPlace = OneOf("AddressThing.address", "Board.content", "FileThing.address", "FileThing.part", "GroupThing.text", "Line.text", "NewLine.text", "NewText.text", "PictureThing.address", "ShapeThing.text", "TextThing.text")
---: TextThing = { is = "text", place = board.Place, color = Optional(String), text = watching.Content, is_markdown = Boolean }
---: ShapeThing = { is = "shape", place = board.Place, color = Optional(String), shape = board.ShapeKind, text = Optional(watching.Content) }
---: FileThing = { is = "file", place = board.Place, color = Optional(String), address = watching.Content, part = Optional(watching.Content) }
---: AddressThing = { is = "address", place = board.Place, color = Optional(String), address = watching.Content }
---: GroupThing = { is = "group", place = board.Place, color = Optional(String), text = watching.Content }
---: PictureThing = { is = "picture", place = board.Place, color = Optional(String), address = Optional(watching.Content) }
---: Thing = OneOf(TextThing, ShapeThing, FileThing, AddressThing, GroupThing, board.StrokeThing, PictureThing, board.UnknownThing)
---: End = { thing = Optional(Thing), x = Number, y = Number, has_arrow = Boolean }
---: Line = { from = End, to = End, text = Optional(watching.Content), color = Optional(String) }
---: NewThing = { is = "new thing", thing = Thing }
---: NewLine = { is = "new line", from = Thing, to = Thing, text = Optional(watching.Content) }
---: NewText = { is = "new text", thing = Optional(Thing), line = Optional(Line), text = watching.Content }
---: NewPlace = { is = "new place", thing = Thing, place = board.Place }
---: Removal = { is = "removal", thing = Optional(Thing), line = Optional(Line) }
---: Edit = OneOf(NewThing, NewLine, NewText, NewPlace, Removal)
---: Board = { format = String, content = watching.Content, things = List(Thing), lines = List(Line), change = Function({ List(board.Edit), results.Told(board.Board) }, { results.Running }) }
---: Call = { does = "board.Board.change", on = Board, given = List(Edit), result = Optional(results.Result(Board)) }
---: Watcher = { began = watching.Began(Call), keeps_content = Optional(Function({ ContentPlace }, { Boolean })) }
---: Visitor = { Board = Optional(Function({ Board }, {})) }
+--: ContentPlace = OneOf("Address.address", "Belongs.link", "File.content", "FileThere.address", "FileThere.part", "Group.text", "Line.text", "Picture.address", "Shape.text", "Text.text")
+--: Belongs = { groups = List(String), frame = Optional(String), link = Optional(watching.Content), is_locked = Boolean }
+--: Text = { is = "text", text = watching.Content, is_markdown = Boolean, is_wrapped = Boolean }
+--: Shape = { is = "shape", shape = board.ShapeKind, text = Optional(watching.Content) }
+--: FileThere = { is = "file", address = watching.Content, part = Optional(watching.Content) }
+--: Address = { is = "address", address = watching.Content }
+--: Group = { is = "group", text = watching.Content }
+--: Picture = { is = "picture", address = Optional(watching.Content), crop = Optional(board.Crop), is_mirrored_across = Boolean, is_mirrored_down = Boolean }
+--: Line = { is = "line", points = List(board.Point), from = board.End, to = board.End, text = Optional(watching.Content), is_square = Boolean }
+--: What = OneOf(Text, Shape, FileThere, Address, Group, Picture, board.Stroke, Line, board.Unknown)
+--: Item = { id = String, place = board.Place, look = board.Look, belongs = Belongs, what = What }
+--: Add = { is = "add", item = Item, above = Optional(String) }
+--: NewWhat = { is = "what", id = String, what = What }
+--: NewBelongs = { is = "belongs", id = String, belongs = Belongs }
+--: Edit = OneOf(Add, board.Remove, board.NewPlace, NewWhat, board.NewLook, NewBelongs, board.NewOrder)
+--: Board = { items = List(Item), holds = List(String) }
+--: Changed = { board = Board, back = List(Edit), unfit = List(Edit) }
+--: File = { format = String, content = watching.Content, board = Board }
+--: Watcher = { keeps_content = Optional(Function({ ContentPlace }, { Boolean })) }
 
 local kinds, texts, walks, M = {}, {}, {}, {}
 -- What each wrapped one was, for when it's given back.
-local Board_originals = weak_map() --: is(Board_originals, Map(board.Board, board.Board))
-local Board_whole = weak_map() --: is(Board_whole, Map(Board, board.Board))
 
 local function keeps(watcher, place)
 	--: is(watcher, Watcher)
@@ -54,6 +51,49 @@ function texts.Point(value)
 	return watching.fields("Point", watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)))
 end
 
+function kinds.Dash(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Dash, { Watcher }, { watching.Kind(board.Dash, board.Dash) })
+function texts.Dash(value)
+	--: is(value, board.Dash)
+	return watching.quoted(value)
+end
+
+function kinds.Align(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Align, { Watcher }, { watching.Kind(board.Align, board.Align) })
+function texts.Align(value)
+	--: is(value, board.Align)
+	return watching.quoted(value)
+end
+
+function kinds.Look(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Look, { Watcher }, { watching.Kind(board.Look, board.Look) })
+function texts.Look(value)
+	--: is(value, board.Look)
+	return watching.fields("Look", watching.field("color", watching.optional_text(watching.quoted)(value.color)) .. watching.field("fill", watching.optional_text(watching.quoted)(value.fill)) .. watching.field("line_width", watching.optional_text(watching.number_text)(value.line_width)) .. watching.field("opacity", watching.optional_text(watching.number_text)(value.opacity)) .. watching.field("text_size", watching.optional_text(watching.number_text)(value.text_size)) .. watching.field("dash", watching.optional_text(texts.Dash)(value.dash)) .. watching.field("align", watching.optional_text(texts.Align)(value.align)) .. watching.field("is_rounded", watching.boolean_text(value.is_rounded)))
+end
+
+function kinds.Belongs(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, board.Belongs)
+		local own = { groups = value.groups, frame = value.frame, link = watching.optional(watching.content(keeps(watcher, "Belongs.link"))).note(value.link), is_locked = value.is_locked } --: is(own, Belongs)
+		return own
+	end
+	--: is_function(note, { board.Belongs }, { Belongs })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+end
+--: is_function(kinds.Belongs, { Watcher }, { watching.Kind(board.Belongs, Belongs) })
+function texts.Belongs(value)
+	--: is(value, Belongs)
+	return watching.fields("Belongs", watching.field("groups", watching.list_text(watching.quoted)(value.groups)) .. watching.field("frame", watching.optional_text(watching.quoted)(value.frame)) .. watching.field("link", watching.optional_text(watching.content_text)(value.link)) .. watching.field("is_locked", watching.boolean_text(value.is_locked)))
+end
+
 function kinds.ShapeKind(_)
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
@@ -63,169 +103,134 @@ function texts.ShapeKind(value)
 	return watching.quoted(value)
 end
 
-function kinds.TextThing(watcher)
+function kinds.Text(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
-		--: is(value, board.TextThing)
-		local own = { is = "text", place = value.place, color = value.color, text = watching.content(keeps(watcher, "TextThing.text")).note(value.text), is_markdown = value.is_markdown } --: is(own, TextThing)
+		--: is(value, board.Text)
+		local own = { is = "text", text = watching.content(keeps(watcher, "Text.text")).note(value.text), is_markdown = value.is_markdown, is_wrapped = value.is_wrapped } --: is(own, Text)
 		return own
 	end
-	--: is_function(note, { board.TextThing }, { TextThing })
+	--: is_function(note, { board.Text }, { Text })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.TextThing, { Watcher }, { watching.Kind(board.TextThing, TextThing) })
-function texts.TextThing(value)
-	--: is(value, TextThing)
-	return watching.fields("TextThing", watching.field("place", texts.Place(value.place)) .. watching.field("color", watching.optional_text(watching.quoted)(value.color)) .. watching.field("text", watching.content_text(value.text)) .. watching.field("is_markdown", watching.boolean_text(value.is_markdown)))
+--: is_function(kinds.Text, { Watcher }, { watching.Kind(board.Text, Text) })
+function texts.Text(value)
+	--: is(value, Text)
+	return watching.fields("Text", watching.field("text", watching.content_text(value.text)) .. watching.field("is_markdown", watching.boolean_text(value.is_markdown)) .. watching.field("is_wrapped", watching.boolean_text(value.is_wrapped)))
 end
 
-function kinds.ShapeThing(watcher)
+function kinds.Shape(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
-		--: is(value, board.ShapeThing)
-		local own = { is = "shape", place = value.place, color = value.color, shape = value.shape, text = watching.optional(watching.content(keeps(watcher, "ShapeThing.text"))).note(value.text) } --: is(own, ShapeThing)
+		--: is(value, board.Shape)
+		local own = { is = "shape", shape = value.shape, text = watching.optional(watching.content(keeps(watcher, "Shape.text"))).note(value.text) } --: is(own, Shape)
 		return own
 	end
-	--: is_function(note, { board.ShapeThing }, { ShapeThing })
+	--: is_function(note, { board.Shape }, { Shape })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.ShapeThing, { Watcher }, { watching.Kind(board.ShapeThing, ShapeThing) })
-function texts.ShapeThing(value)
-	--: is(value, ShapeThing)
-	return watching.fields("ShapeThing", watching.field("place", texts.Place(value.place)) .. watching.field("color", watching.optional_text(watching.quoted)(value.color)) .. watching.field("shape", texts.ShapeKind(value.shape)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)))
+--: is_function(kinds.Shape, { Watcher }, { watching.Kind(board.Shape, Shape) })
+function texts.Shape(value)
+	--: is(value, Shape)
+	return watching.fields("Shape", watching.field("shape", texts.ShapeKind(value.shape)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)))
 end
 
-function kinds.FileThing(watcher)
+function kinds.FileThere(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
-		--: is(value, board.FileThing)
-		local own = { is = "file", place = value.place, color = value.color, address = watching.content(keeps(watcher, "FileThing.address")).note(value.address), part = watching.optional(watching.content(keeps(watcher, "FileThing.part"))).note(value.part) } --: is(own, FileThing)
+		--: is(value, board.FileThere)
+		local own = { is = "file", address = watching.content(keeps(watcher, "FileThere.address")).note(value.address), part = watching.optional(watching.content(keeps(watcher, "FileThere.part"))).note(value.part) } --: is(own, FileThere)
 		return own
 	end
-	--: is_function(note, { board.FileThing }, { FileThing })
+	--: is_function(note, { board.FileThere }, { FileThere })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.FileThing, { Watcher }, { watching.Kind(board.FileThing, FileThing) })
-function texts.FileThing(value)
-	--: is(value, FileThing)
-	return watching.fields("FileThing", watching.field("place", texts.Place(value.place)) .. watching.field("color", watching.optional_text(watching.quoted)(value.color)) .. watching.field("address", watching.content_text(value.address)) .. watching.field("part", watching.optional_text(watching.content_text)(value.part)))
+--: is_function(kinds.FileThere, { Watcher }, { watching.Kind(board.FileThere, FileThere) })
+function texts.FileThere(value)
+	--: is(value, FileThere)
+	return watching.fields("FileThere", watching.field("address", watching.content_text(value.address)) .. watching.field("part", watching.optional_text(watching.content_text)(value.part)))
 end
 
-function kinds.AddressThing(watcher)
+function kinds.Address(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
-		--: is(value, board.AddressThing)
-		local own = { is = "address", place = value.place, color = value.color, address = watching.content(keeps(watcher, "AddressThing.address")).note(value.address) } --: is(own, AddressThing)
+		--: is(value, board.Address)
+		local own = { is = "address", address = watching.content(keeps(watcher, "Address.address")).note(value.address) } --: is(own, Address)
 		return own
 	end
-	--: is_function(note, { board.AddressThing }, { AddressThing })
+	--: is_function(note, { board.Address }, { Address })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.AddressThing, { Watcher }, { watching.Kind(board.AddressThing, AddressThing) })
-function texts.AddressThing(value)
-	--: is(value, AddressThing)
-	return watching.fields("AddressThing", watching.field("place", texts.Place(value.place)) .. watching.field("color", watching.optional_text(watching.quoted)(value.color)) .. watching.field("address", watching.content_text(value.address)))
+--: is_function(kinds.Address, { Watcher }, { watching.Kind(board.Address, Address) })
+function texts.Address(value)
+	--: is(value, Address)
+	return watching.fields("Address", watching.field("address", watching.content_text(value.address)))
 end
 
-function kinds.GroupThing(watcher)
+function kinds.Group(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
-		--: is(value, board.GroupThing)
-		local own = { is = "group", place = value.place, color = value.color, text = watching.content(keeps(watcher, "GroupThing.text")).note(value.text) } --: is(own, GroupThing)
+		--: is(value, board.Group)
+		local own = { is = "group", text = watching.content(keeps(watcher, "Group.text")).note(value.text) } --: is(own, Group)
 		return own
 	end
-	--: is_function(note, { board.GroupThing }, { GroupThing })
+	--: is_function(note, { board.Group }, { Group })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.GroupThing, { Watcher }, { watching.Kind(board.GroupThing, GroupThing) })
-function texts.GroupThing(value)
-	--: is(value, GroupThing)
-	return watching.fields("GroupThing", watching.field("place", texts.Place(value.place)) .. watching.field("color", watching.optional_text(watching.quoted)(value.color)) .. watching.field("text", watching.content_text(value.text)))
+--: is_function(kinds.Group, { Watcher }, { watching.Kind(board.Group, Group) })
+function texts.Group(value)
+	--: is(value, Group)
+	return watching.fields("Group", watching.field("text", watching.content_text(value.text)))
 end
 
-function kinds.StrokeThing(_)
+function kinds.Crop(_)
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.StrokeThing, { Watcher }, { watching.Kind(board.StrokeThing, board.StrokeThing) })
-function texts.StrokeThing(value)
-	--: is(value, board.StrokeThing)
-	return watching.fields("StrokeThing", watching.field("place", texts.Place(value.place)) .. watching.field("color", watching.optional_text(watching.quoted)(value.color)) .. watching.field("points", watching.list_text(texts.Point)(value.points)))
+--: is_function(kinds.Crop, { Watcher }, { watching.Kind(board.Crop, board.Crop) })
+function texts.Crop(value)
+	--: is(value, board.Crop)
+	return watching.fields("Crop", watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("width", watching.number_text(value.width)) .. watching.field("height", watching.number_text(value.height)) .. watching.field("of_width", watching.number_text(value.of_width)) .. watching.field("of_height", watching.number_text(value.of_height)))
 end
 
-function kinds.PictureThing(watcher)
+function kinds.Picture(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
-		--: is(value, board.PictureThing)
-		local own = { is = "picture", place = value.place, color = value.color, address = watching.optional(watching.content(keeps(watcher, "PictureThing.address"))).note(value.address) } --: is(own, PictureThing)
+		--: is(value, board.Picture)
+		local own = { is = "picture", address = watching.optional(watching.content(keeps(watcher, "Picture.address"))).note(value.address), crop = value.crop, is_mirrored_across = value.is_mirrored_across, is_mirrored_down = value.is_mirrored_down } --: is(own, Picture)
 		return own
 	end
-	--: is_function(note, { board.PictureThing }, { PictureThing })
+	--: is_function(note, { board.Picture }, { Picture })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.PictureThing, { Watcher }, { watching.Kind(board.PictureThing, PictureThing) })
-function texts.PictureThing(value)
-	--: is(value, PictureThing)
-	return watching.fields("PictureThing", watching.field("place", texts.Place(value.place)) .. watching.field("color", watching.optional_text(watching.quoted)(value.color)) .. watching.field("address", watching.optional_text(watching.content_text)(value.address)))
+--: is_function(kinds.Picture, { Watcher }, { watching.Kind(board.Picture, Picture) })
+function texts.Picture(value)
+	--: is(value, Picture)
+	return watching.fields("Picture", watching.field("address", watching.optional_text(watching.content_text)(value.address)) .. watching.field("crop", watching.optional_text(texts.Crop)(value.crop)) .. watching.field("is_mirrored_across", watching.boolean_text(value.is_mirrored_across)) .. watching.field("is_mirrored_down", watching.boolean_text(value.is_mirrored_down)))
 end
 
-function kinds.UnknownThing(_)
+function kinds.Stroke(_)
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.UnknownThing, { Watcher }, { watching.Kind(board.UnknownThing, board.UnknownThing) })
-function texts.UnknownThing(value)
-	--: is(value, board.UnknownThing)
-	return watching.fields("UnknownThing", watching.field("place", texts.Place(value.place)) .. watching.field("color", watching.optional_text(watching.quoted)(value.color)) .. watching.field("what", watching.quoted(value.what)))
+--: is_function(kinds.Stroke, { Watcher }, { watching.Kind(board.Stroke, board.Stroke) })
+function texts.Stroke(value)
+	--: is(value, board.Stroke)
+	return watching.fields("Stroke", watching.field("points", watching.list_text(texts.Point)(value.points)) .. watching.field("is_free", watching.boolean_text(value.is_free)))
 end
 
-function kinds.Thing(watcher)
-	--: is(watcher, Watcher)
-	local function note(value)
-		--: is(value, board.Thing)
-		if value.is == "text" then return kinds.TextThing(watcher).note(value)
-		elseif value.is == "shape" then return kinds.ShapeThing(watcher).note(value)
-		elseif value.is == "file" then return kinds.FileThing(watcher).note(value)
-		elseif value.is == "address" then return kinds.AddressThing(watcher).note(value)
-		elseif value.is == "group" then return kinds.GroupThing(watcher).note(value)
-		elseif value.is == "stroke" then return kinds.StrokeThing(watcher).note(value)
-		elseif value.is == "picture" then return kinds.PictureThing(watcher).note(value)
-		else return kinds.UnknownThing(watcher).note(value) end
-	end
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+function kinds.End(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.Thing, { Watcher }, { watching.Kind(board.Thing, Thing) })
-function texts.Thing(value)
-	--: is(value, Thing)
-		if value.is == "text" then return texts.TextThing(value)
-		elseif value.is == "shape" then return texts.ShapeThing(value)
-		elseif value.is == "file" then return texts.FileThing(value)
-		elseif value.is == "address" then return texts.AddressThing(value)
-		elseif value.is == "group" then return texts.GroupThing(value)
-		elseif value.is == "stroke" then return texts.StrokeThing(value)
-		elseif value.is == "picture" then return texts.PictureThing(value)
-		else return texts.UnknownThing(value) end
-end
-
-function kinds.End(watcher)
-	--: is(watcher, Watcher)
-	local function note(value)
-		--: is(value, board.End)
-		local own = { thing = watching.optional(kinds.Thing(watcher)).note(value.thing), x = value.x, y = value.y, has_arrow = value.has_arrow } --: is(own, End)
-		return own
-	end
-	--: is_function(note, { board.End }, { End })
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
-end
---: is_function(kinds.End, { Watcher }, { watching.Kind(board.End, End) })
+--: is_function(kinds.End, { Watcher }, { watching.Kind(board.End, board.End) })
 function texts.End(value)
-	--: is(value, End)
-	return watching.fields("End", watching.field("thing", watching.optional_text(texts.Thing)(value.thing)) .. watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("has_arrow", watching.boolean_text(value.has_arrow)))
+	--: is(value, board.End)
+	return watching.fields("End", watching.field("thing", watching.optional_text(watching.quoted)(value.thing)) .. watching.field("has_arrow", watching.boolean_text(value.has_arrow)) .. watching.field("is_aimed", watching.boolean_text(value.is_aimed)))
 end
 
 function kinds.Line(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, board.Line)
-		local own = { from = kinds.End(watcher).note(value.from), to = kinds.End(watcher).note(value.to), text = watching.optional(watching.content(keeps(watcher, "Line.text"))).note(value.text), color = value.color } --: is(own, Line)
+		local own = { is = "line", points = value.points, from = value.from, to = value.to, text = watching.optional(watching.content(keeps(watcher, "Line.text"))).note(value.text), is_square = value.is_square } --: is(own, Line)
 		return own
 	end
 	--: is_function(note, { board.Line }, { Line })
@@ -234,187 +239,221 @@ end
 --: is_function(kinds.Line, { Watcher }, { watching.Kind(board.Line, Line) })
 function texts.Line(value)
 	--: is(value, Line)
-	return watching.fields("Line", watching.field("from", texts.End(value.from)) .. watching.field("to", texts.End(value.to)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)) .. watching.field("color", watching.optional_text(watching.quoted)(value.color)))
+	return watching.fields("Line", watching.field("points", watching.list_text(texts.Point)(value.points)) .. watching.field("from", texts.End(value.from)) .. watching.field("to", texts.End(value.to)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)) .. watching.field("is_square", watching.boolean_text(value.is_square)))
 end
 
-function kinds.NewThing(watcher)
-	--: is(watcher, Watcher)
-	local function note(value)
-		--: is(value, board.NewThing)
-		local own = { is = "new thing", thing = kinds.Thing(watcher).note(value.thing) } --: is(own, NewThing)
-		return own
-	end
-	--: is_function(note, { board.NewThing }, { NewThing })
-	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+function kinds.Unknown(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
 end
---: is_function(kinds.NewThing, { Watcher }, { watching.Kind(board.NewThing, NewThing) })
-function texts.NewThing(value)
-	--: is(value, NewThing)
-	return watching.fields("NewThing", watching.field("thing", texts.Thing(value.thing)))
+--: is_function(kinds.Unknown, { Watcher }, { watching.Kind(board.Unknown, board.Unknown) })
+function texts.Unknown(value)
+	--: is(value, board.Unknown)
+	return watching.fields("Unknown", watching.field("name", watching.quoted(value.name)))
 end
 
-function kinds.NewLine(watcher)
+function kinds.What(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
-		--: is(value, board.NewLine)
-		local own = { is = "new line", from = kinds.Thing(watcher).note(value.from), to = kinds.Thing(watcher).note(value.to), text = watching.optional(watching.content(keeps(watcher, "NewLine.text"))).note(value.text) } --: is(own, NewLine)
-		return own
+		--: is(value, board.What)
+		if value.is == "text" then return kinds.Text(watcher).note(value)
+		elseif value.is == "shape" then return kinds.Shape(watcher).note(value)
+		elseif value.is == "file" then return kinds.FileThere(watcher).note(value)
+		elseif value.is == "address" then return kinds.Address(watcher).note(value)
+		elseif value.is == "group" then return kinds.Group(watcher).note(value)
+		elseif value.is == "picture" then return kinds.Picture(watcher).note(value)
+		elseif value.is == "stroke" then return kinds.Stroke(watcher).note(value)
+		elseif value.is == "line" then return kinds.Line(watcher).note(value)
+		else return kinds.Unknown(watcher).note(value) end
 	end
-	--: is_function(note, { board.NewLine }, { NewLine })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewLine, { Watcher }, { watching.Kind(board.NewLine, NewLine) })
-function texts.NewLine(value)
-	--: is(value, NewLine)
-	return watching.fields("NewLine", watching.field("from", texts.Thing(value.from)) .. watching.field("to", texts.Thing(value.to)) .. watching.field("text", watching.optional_text(watching.content_text)(value.text)))
+--: is_function(kinds.What, { Watcher }, { watching.Kind(board.What, What) })
+function texts.What(value)
+	--: is(value, What)
+		if value.is == "text" then return texts.Text(value)
+		elseif value.is == "shape" then return texts.Shape(value)
+		elseif value.is == "file" then return texts.FileThere(value)
+		elseif value.is == "address" then return texts.Address(value)
+		elseif value.is == "group" then return texts.Group(value)
+		elseif value.is == "picture" then return texts.Picture(value)
+		elseif value.is == "stroke" then return texts.Stroke(value)
+		elseif value.is == "line" then return texts.Line(value)
+		else return texts.Unknown(value) end
 end
 
-function kinds.NewText(watcher)
+function kinds.Item(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
-		--: is(value, board.NewText)
-		local own = { is = "new text", thing = watching.optional(kinds.Thing(watcher)).note(value.thing), line = watching.optional(kinds.Line(watcher)).note(value.line), text = watching.content(keeps(watcher, "NewText.text")).note(value.text) } --: is(own, NewText)
+		--: is(value, board.Item)
+		local own = { id = value.id, place = value.place, look = value.look, belongs = kinds.Belongs(watcher).note(value.belongs), what = kinds.What(watcher).note(value.what) } --: is(own, Item)
 		return own
 	end
-	--: is_function(note, { board.NewText }, { NewText })
+	--: is_function(note, { board.Item }, { Item })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewText, { Watcher }, { watching.Kind(board.NewText, NewText) })
-function texts.NewText(value)
-	--: is(value, NewText)
-	return watching.fields("NewText", watching.field("thing", watching.optional_text(texts.Thing)(value.thing)) .. watching.field("line", watching.optional_text(texts.Line)(value.line)) .. watching.field("text", watching.content_text(value.text)))
+--: is_function(kinds.Item, { Watcher }, { watching.Kind(board.Item, Item) })
+function texts.Item(value)
+	--: is(value, Item)
+	return watching.fields("Item", watching.field("id", watching.quoted(value.id)) .. watching.field("place", texts.Place(value.place)) .. watching.field("look", texts.Look(value.look)) .. watching.field("belongs", texts.Belongs(value.belongs)) .. watching.field("what", texts.What(value.what)))
 end
 
-function kinds.NewPlace(watcher)
+function kinds.Add(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
-		--: is(value, board.NewPlace)
-		local own = { is = "new place", thing = kinds.Thing(watcher).note(value.thing), place = value.place } --: is(own, NewPlace)
+		--: is(value, board.Add)
+		local own = { is = "add", item = kinds.Item(watcher).note(value.item), above = value.above } --: is(own, Add)
 		return own
 	end
-	--: is_function(note, { board.NewPlace }, { NewPlace })
+	--: is_function(note, { board.Add }, { Add })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.NewPlace, { Watcher }, { watching.Kind(board.NewPlace, NewPlace) })
+--: is_function(kinds.Add, { Watcher }, { watching.Kind(board.Add, Add) })
+function texts.Add(value)
+	--: is(value, Add)
+	return watching.fields("Add", watching.field("item", texts.Item(value.item)) .. watching.field("above", watching.optional_text(watching.quoted)(value.above)))
+end
+
+function kinds.Remove(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.Remove, { Watcher }, { watching.Kind(board.Remove, board.Remove) })
+function texts.Remove(value)
+	--: is(value, board.Remove)
+	return watching.fields("Remove", watching.field("id", watching.quoted(value.id)))
+end
+
+function kinds.NewPlace(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.NewPlace, { Watcher }, { watching.Kind(board.NewPlace, board.NewPlace) })
 function texts.NewPlace(value)
-	--: is(value, NewPlace)
-	return watching.fields("NewPlace", watching.field("thing", texts.Thing(value.thing)) .. watching.field("place", texts.Place(value.place)))
+	--: is(value, board.NewPlace)
+	return watching.fields("NewPlace", watching.field("id", watching.quoted(value.id)) .. watching.field("place", texts.Place(value.place)))
 end
 
-function kinds.Removal(watcher)
+function kinds.NewWhat(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
-		--: is(value, board.Removal)
-		local own = { is = "removal", thing = watching.optional(kinds.Thing(watcher)).note(value.thing), line = watching.optional(kinds.Line(watcher)).note(value.line) } --: is(own, Removal)
+		--: is(value, board.NewWhat)
+		local own = { is = "what", id = value.id, what = kinds.What(watcher).note(value.what) } --: is(own, NewWhat)
 		return own
 	end
-	--: is_function(note, { board.Removal }, { Removal })
+	--: is_function(note, { board.NewWhat }, { NewWhat })
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(kinds.Removal, { Watcher }, { watching.Kind(board.Removal, Removal) })
-function texts.Removal(value)
-	--: is(value, Removal)
-	return watching.fields("Removal", watching.field("thing", watching.optional_text(texts.Thing)(value.thing)) .. watching.field("line", watching.optional_text(texts.Line)(value.line)))
+--: is_function(kinds.NewWhat, { Watcher }, { watching.Kind(board.NewWhat, NewWhat) })
+function texts.NewWhat(value)
+	--: is(value, NewWhat)
+	return watching.fields("NewWhat", watching.field("id", watching.quoted(value.id)) .. watching.field("what", texts.What(value.what)))
+end
+
+function kinds.NewLook(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.NewLook, { Watcher }, { watching.Kind(board.NewLook, board.NewLook) })
+function texts.NewLook(value)
+	--: is(value, board.NewLook)
+	return watching.fields("NewLook", watching.field("id", watching.quoted(value.id)) .. watching.field("look", texts.Look(value.look)))
+end
+
+function kinds.NewBelongs(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, board.NewBelongs)
+		local own = { is = "belongs", id = value.id, belongs = kinds.Belongs(watcher).note(value.belongs) } --: is(own, NewBelongs)
+		return own
+	end
+	--: is_function(note, { board.NewBelongs }, { NewBelongs })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
+end
+--: is_function(kinds.NewBelongs, { Watcher }, { watching.Kind(board.NewBelongs, NewBelongs) })
+function texts.NewBelongs(value)
+	--: is(value, NewBelongs)
+	return watching.fields("NewBelongs", watching.field("id", watching.quoted(value.id)) .. watching.field("belongs", texts.Belongs(value.belongs)))
+end
+
+function kinds.NewOrder(_)
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = function(value) return value end }
+end
+--: is_function(kinds.NewOrder, { Watcher }, { watching.Kind(board.NewOrder, board.NewOrder) })
+function texts.NewOrder(value)
+	--: is(value, board.NewOrder)
+	return watching.fields("NewOrder", watching.field("id", watching.quoted(value.id)) .. watching.field("above", watching.optional_text(watching.quoted)(value.above)))
 end
 
 function kinds.Edit(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, board.Edit)
-		if value.is == "new thing" then return kinds.NewThing(watcher).note(value)
-		elseif value.is == "new line" then return kinds.NewLine(watcher).note(value)
-		elseif value.is == "new text" then return kinds.NewText(watcher).note(value)
-		elseif value.is == "new place" then return kinds.NewPlace(watcher).note(value)
-		else return kinds.Removal(watcher).note(value) end
+		if value.is == "add" then return kinds.Add(watcher).note(value)
+		elseif value.is == "remove" then return kinds.Remove(watcher).note(value)
+		elseif value.is == "place" then return kinds.NewPlace(watcher).note(value)
+		elseif value.is == "what" then return kinds.NewWhat(watcher).note(value)
+		elseif value.is == "look" then return kinds.NewLook(watcher).note(value)
+		elseif value.is == "belongs" then return kinds.NewBelongs(watcher).note(value)
+		else return kinds.NewOrder(watcher).note(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
 --: is_function(kinds.Edit, { Watcher }, { watching.Kind(board.Edit, Edit) })
 function texts.Edit(value)
 	--: is(value, Edit)
-		if value.is == "new thing" then return texts.NewThing(value)
-		elseif value.is == "new line" then return texts.NewLine(value)
-		elseif value.is == "new text" then return texts.NewText(value)
-		elseif value.is == "new place" then return texts.NewPlace(value)
-		else return texts.Removal(value) end
+		if value.is == "add" then return texts.Add(value)
+		elseif value.is == "remove" then return texts.Remove(value)
+		elseif value.is == "place" then return texts.NewPlace(value)
+		elseif value.is == "what" then return texts.NewWhat(value)
+		elseif value.is == "look" then return texts.NewLook(value)
+		elseif value.is == "belongs" then return texts.NewBelongs(value)
+		else return texts.NewOrder(value) end
 end
 
 function kinds.Board(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, board.Board)
-		local own = { format = value.format, content = watching.content(keeps(watcher, "Board.content")).note(value.content), things = watching.list(kinds.Thing(watcher)).note(value.things), lines = watching.list(kinds.Line(watcher)).note(value.lines), change = value.change } --: is(own, Board)
-		if keeps(watcher, "AddressThing.address") and keeps(watcher, "Board.content") and keeps(watcher, "FileThing.address") and keeps(watcher, "FileThing.part") and keeps(watcher, "GroupThing.text") and keeps(watcher, "Line.text") and keeps(watcher, "PictureThing.address") and keeps(watcher, "ShapeThing.text") and keeps(watcher, "TextThing.text") then Board_whole[own] = value end
+		local own = { items = watching.list(kinds.Item(watcher)).note(value.items), holds = value.holds } --: is(own, Board)
 		return own
 	end
 	--: is_function(note, { board.Board }, { Board })
-	local function unwrap(value)
-		--: is(value, board.Board)
-		return Board_originals[value] or value
-	end
-	--: is_function(unwrap, { board.Board }, { board.Board })
-	local function wrap(value)
-		--: is(value, board.Board)
-		local own_change = value.change
-		local kept = {} --: is(kept, List(board.Board))
-		local function on() return note(kept[1] or value) end
-		local wrapped = {
-			format = value.format,
-			content = value.content,
-			things = value.things,
-			lines = value.lines,
-			change = function(given, told)
-			local given_noted = watching.list(kinds.Edit(watcher)).note(given)
-			return watching.called(function(own_told) return own_change(watching.list(kinds.Edit(watcher)).unwrap(given), own_told) end, kinds.Board(watcher), watcher.began, function(result)
-				local call = { does = "board.Board.change", on = on(), given = given_noted, result = result } --: is(call, Call)
-				return call
-			end)(told)
-		end,
-		} --: is(wrapped, board.Board)
-		kept[1] = wrapped
-		Board_originals[wrapped] = value
-		return wrapped
-	end
-	--: is_function(wrap, { board.Board }, { board.Board })
-	return { wrap = wrap, unwrap = unwrap, note = note }
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
 --: is_function(kinds.Board, { Watcher }, { watching.Kind(board.Board, Board) })
 function texts.Board(value)
 	--: is(value, Board)
-	return watching.fields("Board", watching.field("format", watching.quoted(value.format)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("things", watching.list_text(texts.Thing)(value.things)) .. watching.field("lines", watching.list_text(texts.Line)(value.lines)))
-end
-function walks.Board(value, visitor)
-	--: is(value, Board)
-	--: is(visitor, Visitor)
-	local take = visitor.Board
-	if take then take(value) end
+	return watching.fields("Board", watching.field("items", watching.list_text(texts.Item)(value.items)) .. watching.field("holds", watching.list_text(watching.quoted)(value.holds)))
 end
 
-function M.Board(value, watcher)
-	--: is(value, board.Board)
+function kinds.Changed(watcher)
 	--: is(watcher, Watcher)
-	return kinds.Board(watcher).wrap(value)
+	local function note(value)
+		--: is(value, board.Changed)
+		local own = { board = kinds.Board(watcher).note(value.board), back = watching.list(kinds.Edit(watcher)).note(value.back), unfit = watching.list(kinds.Edit(watcher)).note(value.unfit) } --: is(own, Changed)
+		return own
+	end
+	--: is_function(note, { board.Changed }, { Changed })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(M.Board, { board.Board, Watcher }, { board.Board })
-
-function M.whole_Board(value)
-	--: is(value, Board)
-	return Board_whole[value]
-end
---: is_function(M.whole_Board, { Board }, { Optional(board.Board) })
-
-function M.visit(call, visitor)
-	--: is(call, Call)
-	--: is(visitor, Visitor)
-	walks.Board(call.on, visitor)
-	watching.walk_result(walks.Board)(call.result, visitor)
+--: is_function(kinds.Changed, { Watcher }, { watching.Kind(board.Changed, Changed) })
+function texts.Changed(value)
+	--: is(value, Changed)
+	return watching.fields("Changed", watching.field("board", texts.Board(value.board)) .. watching.field("back", watching.list_text(texts.Edit)(value.back)) .. watching.field("unfit", watching.list_text(texts.Edit)(value.unfit)))
 end
 
-function M.to_text(call)
-	--: is(call, Call)
-	return texts.Board(call.on) .. ": change(" .. watching.list_text(texts.Edit)(call.given) .. ")" .. watching.result_text(texts.Board)(call.result)
+function kinds.File(watcher)
+	--: is(watcher, Watcher)
+	local function note(value)
+		--: is(value, board.File)
+		local own = { format = value.format, content = watching.content(keeps(watcher, "File.content")).note(value.content), board = kinds.Board(watcher).note(value.board) } --: is(own, File)
+		return own
+	end
+	--: is_function(note, { board.File }, { File })
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, note = note }
 end
---: is_function(M.to_text, { Call }, { String })
+--: is_function(kinds.File, { Watcher }, { watching.Kind(board.File, File) })
+function texts.File(value)
+	--: is(value, File)
+	return watching.fields("File", watching.field("format", watching.quoted(value.format)) .. watching.field("content", watching.content_text(value.content)) .. watching.field("board", texts.Board(value.board)))
+end
 
 -- For the wrappers of interfaces that have these types in them.
 M.kinds, M.texts, M.walks = kinds, texts, walks

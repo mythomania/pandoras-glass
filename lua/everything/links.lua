@@ -4,6 +4,8 @@
 --   links.is_followed(address) -> whether it's one of these, or has no scheme: what runs something, such as javascript:, isn't
 --   links.names(address) -> the names on the way to a file, and whether it begins at the root; nil: the address has another scheme, or leads nowhere. ".." is one folder up. What is behind "?" or "#" is left out
 --   links.path(from, address) -> the path of the file, seen from the one with the path `from`, or nil
+--   links.loaded(address) -> the whole address of a picture on the web, or nil
+--   links.offer(address) -> what stands instead of a picture on the web that isn't loaded, as pages.from_document takes it. links.offered(to) -> the address that such a link is for, or nil
 local percent = require("web.percent")
 local texts = require("unicode.texts")
 
@@ -21,6 +23,26 @@ function M.is_followed(address)
 	-- Browsers leave out what can't be seen in a scheme, so nothing with it counts as having none.
 	return M.is_web(address) or not address:find("[%z\1-\32]") and not (address:match("^[^/?#]*") or ""):find(":", 1, true)
 end
+
+-- It has no scheme, so it's followed as any link, and leads to no file.
+--: Offer = { says = String, to = Optional(String) }
+local OFFER = "?load="
+function M.loaded(address)
+	--: is(address, String)
+	if texts.starts(address, "//") then return "https:" .. address end
+	return M.is_web(address) and not texts.starts(texts.fold(address), "mailto:") and address or nil
+end
+--: is_function(M.loaded, { String }, { Optional(String) })
+function M.offer(address)
+	--: is(address, String)
+	return { says = "Picture from " .. (address:match("^[^/]*//([^/?#]*)") or address), to = OFFER .. address }
+end
+--: is_function(M.offer, { String }, { Offer })
+function M.offered(to)
+	--: is(to, String)
+	return texts.starts(to, OFFER) and to:match("^%?load=(.*)$") or nil
+end
+--: is_function(M.offered, { String }, { Optional(String) })
 
 function M.names(address)
 	--: is(address, String)

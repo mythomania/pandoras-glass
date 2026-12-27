@@ -20,6 +20,7 @@ local kinds = require("backdrop.kind")
 local look_settings = require("everything.look_settings")
 local looks = require("ui.looks")
 local schema_settings = require("data.schema_settings")
+local web_rules = require("everything.web_rules")
 local notations = require("colors.notation")
 local seens = require("everything.seen")
 
@@ -28,7 +29,8 @@ local M = {}
 -- The most that preview_drops_mb can be: this much is held in memory while something is dragged.
 local MOST_PREVIEW_MB = 512
 -- The least and the most that each of model_limits can be.
-local MODEL_LIMITS = { max_reader_memory_mebibytes = { 16, 16384 }, max_read_seconds = { 1, 3600 }, max_geometry_mebibytes = { 1, 16384 }, max_draw_seconds_per_frame = { 1, 600 }, max_texture_size_pixels = { 1, 8192 }, max_texture_memory_mebibytes = { 1, 16384 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
+local MODEL_LIMITS = { max_reader_memory_mebibytes = { 16, 16384 }, max_read_seconds = { 1, 3600 }, max_geometry_mebibytes = { 1, 16384 }, max_draw_seconds_per_frame = { 1, 600 }, max_texture_size_pixels = { 1, 8192 }, max_texture_memory_mebibytes = { 1, 16384 },
+	max_web_page_geometry_mebibytes = { 1, 16384 }, max_web_page_texture_memory_mebibytes = { 1, 16384 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
 
 -- What these were called before they got the usual terms.
 local LIMITS_BEFORE = { memory_mb = "max_reader_memory_mebibytes", read_seconds = "max_read_seconds", geometry_mb = "max_geometry_mebibytes", draw_seconds = "max_draw_seconds_per_frame", texture_side = "max_texture_size_pixels", textures_mb = "max_texture_memory_mebibytes" } --: is(LIMITS_BEFORE, Map(String, String))
@@ -39,7 +41,7 @@ M.LIMITS_BEFORE = LIMITS_BEFORE
 -- backdrop: by surface
 -- edges: of a nine-patch, "picture" and "background"
 --: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), picture = Map(String, String), background = Map(String, String), edges = Map(String, List(Number)), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number), model = Map(String, Number) }
---: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), color_notation = Optional(String), preview_drops_mb = Optional(Number), jpeg_quality = Optional(Number), model_limits = Optional(Map(String, Number)), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
+--: Layers = { views = Map(String, String), schemas = schema_settings.Settings, web_access = web_rules.Settings, graphics_card = Optional(String), color_notation = Optional(String), preview_drops_mb = Optional(Number), jpeg_quality = Optional(Number), model_limits = Optional(Map(String, Number)), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), can_blur = Function({}, { Boolean }), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
 -- The parts that a single opacity value applies to.
@@ -324,7 +326,7 @@ local function read_layers(fields, faults)
 	--: is_function(only, { Map(String, Json), String, Set(String), Map(String, String) }, {})
 	local look = inside(fields, "appearance", "")
 	only(look, "appearance.", { color_scheme = true, default = true, light = true, dark = true, by_type = true, by_path = true }, { as = "color_scheme", all = "default", types = "by_type", things = "by_path" })
-	local out = { views = {}, schemas = schema_settings.none(), graphics_card = nil, color_notation = nil, as = nil, all = read_partial(look.default, "appearance.default", faults), light = read_partial(look.light, "appearance.light", faults), dark = read_partial(look.dark, "appearance.dark", faults), types = {}, things = {} } --: is(out, Layers)
+	local out = { views = {}, web_access = web_rules.none(), schemas = schema_settings.none(), graphics_card = nil, color_notation = nil, as = nil, all = read_partial(look.default, "appearance.default", faults), light = read_partial(look.light, "appearance.light", faults), dark = read_partial(look.dark, "appearance.dark", faults), types = {}, things = {} } --: is(out, Layers)
 	for name, one in pairs(inside(look, "by_type", "appearance.")) do out.types[name] = read_partial(one, "appearance.by_type." .. name, faults) end
 	for path, one in pairs(inside(look, "by_path", "appearance.")) do out.things[path] = read_partial(one, "appearance.by_path.\"" .. path .. "\"", faults) end
 	local as = look.color_scheme
@@ -335,13 +337,16 @@ local function read_layers(fields, faults)
 	end
 	local at = "json_schemas."
 	local given = inside(fields, "json_schemas", "")
-	only(given, at, { enabled = true, enabled_by_format = true, by_file_name = true, allowed_hosts = true }, { on = "enabled", formats = "enabled_by_format", files = "by_file_name", sites = "allowed_hosts" })
+	only(given, at, { enabled = true, enabled_by_format = true, by_file_name = true }, { on = "enabled", formats = "enabled_by_format", files = "by_file_name", sites = "web_access.allow", allowed_hosts = "web_access.allow" })
 	local is_on = given.enabled
 	if type(is_on) == "boolean" then out.schemas.is_on = is_on elseif is_on ~= nil then wrong(at .. "enabled must be true or false") end
-	for _, name in ipairs({ "enabled_by_format", "allowed_hosts" }) do for key, so in pairs(inside(given, name, at)) do
-		if type(so) ~= "boolean" then wrong(("%s%s.%s must be true or false"):format(at, name, key))
-		elseif name == "allowed_hosts" then out.schemas.sites[key] = so or nil else out.schemas.off[key] = not so or nil end
-	end end
+	for key, so in pairs(inside(given, "enabled_by_format", at)) do
+		if type(so) ~= "boolean" then wrong(("%senabled_by_format.%s must be true or false"):format(at, key)) else out.schemas.off[key] = not so or nil end
+	end
+	local web = inside(fields, "web_access", "")
+	only(web, "web_access.", { allow = true, block = true }, {})
+	out.web_access.allow = web_rules.read_rules(web.allow, function(why) wrong("web_access.allow: " .. why) end)
+	out.web_access.block = web_rules.read_rules(web.block, function(why) wrong("web_access.block: " .. why) end)
 	for pattern, address in pairs(inside(given, "by_file_name", at)) do
 		if type(address) == "string" then out.schemas.files[#out.schemas.files + 1] = { pattern = pattern, address = address } else wrong(("%sby_file_name.\"%s\" must be an address, a path or \"none\""):format(at, pattern)) end
 	end
@@ -397,16 +402,17 @@ function M.written(layers)
 	local views, limits = {}, {} --: is(views, Map(String, Json)); is(limits, Map(String, Json))
 	for name, one in pairs(layers.views) do views[name] = one end
 	for key, number in pairs(layers.model_limits or {}) do limits[key] = number end
-	local own, formats, files, sites, schemas = layers.schemas, {}, {}, {}, {} --: is(formats, Map(String, Json)); is(files, Map(String, Json)); is(sites, Map(String, Json)); is(schemas, Map(String, Json))
+	local own, formats, files, schemas, web = layers.schemas, {}, {}, {}, {} --: is(formats, Map(String, Json)); is(files, Map(String, Json)); is(schemas, Map(String, Json)); is(web, Map(String, Json))
 	for name in pairs(own.off) do formats[name] = false end
 	for _, one in ipairs(own.files) do files[one.pattern] = one.address end
-	for name in pairs(own.sites) do sites[name] = true end
+	if #layers.web_access.allow > 0 then web.allow = web_rules.rules_json(layers.web_access.allow) end
+	if #layers.web_access.block > 0 then web.block = web_rules.rules_json(layers.web_access.block) end
 	if not own.is_on then schemas.enabled = false end
 	put(schemas, "enabled_by_format", formats)
 	put(schemas, "by_file_name", files)
-	put(schemas, "allowed_hosts", sites)
 	put(fields, "default_view", views)
 	put(fields, "json_schemas", schemas)
+	put(fields, "web_access", web)
 	put(fields, "model_limits", limits)
 	fields.graphics_card, fields.color_notation, fields.max_drag_preview_megabytes, fields.edited_jpeg_quality = layers.graphics_card, layers.color_notation, layers.preview_drops_mb, layers.jpeg_quality
 	return fields
@@ -443,7 +449,7 @@ local function lay(under, over)
 end
 --: is_function(lay, { Partial, Optional(Partial) }, {})
 
-local function empty() return { views = {}, schemas = schema_settings.none(), graphics_card = nil, color_notation = nil, as = nil, all = none(), light = none(), dark = none(), types = {}, things = {} } end
+local function empty() return { views = {}, web_access = web_rules.none(), schemas = schema_settings.none(), graphics_card = nil, color_notation = nil, as = nil, all = none(), light = none(), dark = none(), types = {}, things = {} } end
 --: is_function(empty, {}, { Layers })
 
 M.empty, M.lay, M.read, M.read_partial, M.written_partial, M.value_of = empty, lay, read_layers, read_partial, written_partial, value_of

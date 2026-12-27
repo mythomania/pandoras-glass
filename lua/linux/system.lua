@@ -37,6 +37,7 @@
 --     opts.index_keeping: finding.indexes' keeping, or nil
 --     open_index(path) -> a finding.filing Filed, for finding.indexed. What is in such a file is as private as what it's about, so its directory has
 --       to be the user's alone, and belongs into their cache. That one for something on an encrypted or removable disk is wanted, finding.indexed wants to be told (finding.indexes)
+--     libarchive: files.libarchive's, with the library of this system (linux.archives)
 --     open_database(path) -> a tables.sqlite Asking for an SQLite database that can come from anybody, in processes of its own (linux.databases)
 --     place_of(path, directory, staying) -> a finding.indexed Place: what `path` is on, for what is known of it and kept in `directory` (finding.indexed's PlaceOf)
 --     sound: sound.output on the user's sound server, which is only looked for when something
@@ -181,7 +182,7 @@ local function watched_folders(about, start, now_ms, is_low)
 	--: is(about, watching.Options); is(start, starting.Start); is(now_ms, Function({}, { Number })); is(is_low, Optional(Boolean))
 	local watch = watching(about)
 	local disk = folders({ start = start, wake = about.socket.wake, now_ms = now_ms, watch = watch.file, is_low = is_low })
-	return { at = disk.at, copy = disk.copy, outline = disk.outline, glance = disk.glance, close = function()
+	return { at = disk.at, copy = disk.copy, outline = disk.outline, move_all = disk.move_all, glance = disk.glance, close = function()
 		disk.close()
 		watch.close()
 	end }
@@ -496,6 +497,7 @@ return function(opts)
 		clipboards = clipboards({ app_id = opts.app_id, desktop = desktops.other(), c = opts.c, memory = memory, socket = socket, connect_to = function(at) return socket.connect(at, false, true) end, getenv = env, read_file = file.read_file, list = file.list, log = log, connect = start_connection, pipes = descriptor, wake = socket.wake, now_ms = process.now_ms }),
 		open_index = index.open,
 		open_database = databases({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }),
+		libarchive = require("linux.archives")({ c = opts.c, memory = memory, architecture = opts.architecture, root = opts.root, socket = socket, now_ms = process.now_ms, log = log }, env),
 		place_of = place_of,
 		graphics = {
 			list = function() return gpu_cards.list({ list = file.list, read_file = file.read_file }) end,

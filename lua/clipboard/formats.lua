@@ -3,6 +3,8 @@
 --   formats.is_secret(types): whether the program marked the copy as a password or something like it. The presence of the type is enough
 --   formats.chosen(types) -> those to be read, the most useful one first. Aliases of text are only read once, as formats.TEXT
 --   formats.is_picture(type), is_text(type). formats.ending(type) -> such as ".png", or ".bin"
+--   formats.of_name(name) -> the type of a file with this name: "application/octet-stream" if it isn't one that this knows by its ending
+--   formats.LINK: a file that holds only an address (loose.naming)
 --   formats.label(type) -> what people call it, or nil if it's of no use to them
 --   formats.line(text, most_bytes) -> the first line that isn't empty, shortened, or nil. formats.file_name(text, ending): the same as a name that is valid everywhere
 local selections = require("window.selections")
@@ -10,6 +12,7 @@ local selections = require("window.selections")
 local M = {}
 
 M.TEXT = "text/plain;charset=utf-8"
+M.LINK = "application/x-mswinurl"
 -- What password managers set, with the value "secret".
 M.SECRET = "x-kde-passwordManagerHint"
 -- The same on Windows and macOS (docs/clipboard.md, "Marks"), which programs from there can bring along.
@@ -32,6 +35,16 @@ end
 --: is_function(set_of, { List(String) }, { Set(String) })
 
 local IS_UNCOMPRESSED = set_of(UNCOMPRESSED)
+
+function M.of_name(name)
+	--: is(name, String)
+	local ending = (name:match("%.%w+$") or ""):lower()
+	if ending == ".jpeg" then ending = ".jpg" end
+	local best = nil --: is(best, Optional(String))
+	for type_, one in pairs(ENDINGS) do if one == ending and ending ~= ".txt" and (not best or type_ < best) then best = type_ end end
+	return best or "application/octet-stream"
+end
+--: is_function(M.of_name, { String }, { String })
 
 function M.is_picture(type_)
 	--: is(type_, String)
