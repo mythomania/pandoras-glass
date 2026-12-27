@@ -6,7 +6,7 @@
 --       encrypted or removable disk, as with thumbnails
 --     most_bytes(): the limit for the cache folder's files together. Above it the least recently used are removed; 0: none are kept
 --   Service.wave(path, length, hear) -> the same as ui.toolbar's Wave, for a slider that goes through `length` seconds
---   sound_peaks.picture(memory, peaks, w, h, color) -> their picture, for a tile
+--   sound_peaks.picture(memory, peaks, w, h, color) -> their picture, for a tile. color: 0xAARRGGBB, not multiplied by its alpha
 --   Service.of(path, hear) -> Peaks, or nil while nothing is known. It may cover only the beginning of the file until is_complete. The same table is given until more is
 --     known. Also: whether nothing more will come, which without Peaks means that the file can't be read. hear (optional): called each time more of this
 --     file is known, and when nothing more will come
@@ -70,10 +70,18 @@ function M.wave(peaks, length)
 end
 --: is_function(M.wave, { films.Peaks, Number }, { toolbars.Wave })
 
--- Their picture, `w` times `h` pixels, in that color (as draw.raster has them, multiplied by its alpha) on nothing, for a tile.
+-- Their picture, `w` times `h` pixels, in that color (0xAARRGGBB, not multiplied by its alpha) on nothing, for a tile.
 function M.picture(memory, peaks, w, h, color)
 	--: is(memory, memories.Memory); is(peaks, films.Peaks); is(w, Number); is(h, Number); is(color, Number)
 	local px, pairs, count = memory.UInt32s(w * h), peaks.pairs, peaks.count
+	-- A raster.Image has its pixels multiplied by their alpha.
+	local alpha = floor(color / 0x1000000) % 256
+	local function part(shift)
+		--: is(shift, Number)
+		return floor(floor(color / shift) % 256 * alpha / 255 + 0.5) * shift
+	end
+	--: is_function(part, { Number }, { Number })
+	color = alpha * 0x1000000 + part(0x10000) + part(0x100) + part(1)
 	local middle = (h - 1) / 2
 	for x = 0, w - 1 do
 		local low, high = 127, -127

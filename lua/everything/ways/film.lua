@@ -52,6 +52,7 @@ local kinds = require("files.kinds")
 --:   display = Optional(Function({}, { moving_levels.Display })),
 --:   show = Optional(Function({ String }, {})),
 --:   peaks_of = Optional(Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean })),
+--:   wave_color = Optional(Function({}, { Number })),
 --:   peaks = Optional(Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) })),
 --: }
 --: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
@@ -85,7 +86,7 @@ local MOST = 7680 * 4320
 local PLAIN_W, PLAIN_H = 360, 72
 -- An audio file without a cover that shows what moves with its sound (logical pixels), and the share of a cover's height that it takes at the bottom.
 local LEVELS_W, LEVELS_H, OVER_COVER = 480, 160, 0.3
--- The color of a waveform on a tile: a gray that is seen on light and on dark, multiplied by its alpha of 0.8.
+-- The color of a waveform on a tile where nothing says the look's: a gray that is seen on light and on dark (0xAARRGGBB).
 local WAVE = 0xCC666C76
 
 local floor, max, min = math.floor, math.max, math.min
@@ -841,7 +842,7 @@ return function(o)
 				local peaks, is_settled = peaks_of(path, hear)
 				if is_told or not is_settled then return end
 				is_told = true
-				told(peaks and { picture = sound_peaks.picture(o.memory, peaks, side, floor(side / 2), WAVE), is_shaped = true } or nil)
+				told(peaks and { picture = sound_peaks.picture(o.memory, peaks, side, floor(side / 2), o.wave_color and o.wave_color() or WAVE), is_shaped = true } or nil)
 			end
 			look(function() look(nil) end)
 		end
