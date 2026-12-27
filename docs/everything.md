@@ -326,6 +326,7 @@ The user went through docs/questions.md. Their words, by entry:
 - Windows over other windows: "is it possible to make stacked windows non transparent"; windows lying on top of each other on
   screen: "not opaque just more opaque (configurable)"
 - Avatars: ".vrm/.vroid previews how hard"
+- Unfocused windows: "also potentially configurable transparency or other effect(s) for unfocused windows"
 
 ## Status, December 27, 2026
 
