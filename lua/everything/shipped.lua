@@ -620,7 +620,7 @@ M.bindings = {
 	{ id = "fly up", scope = "thing", keys = { "e" }, held = true },
 	{ id = "fly faster", scope = "thing", keys = { "shift" }, held = true },
 	-- What a drag from empty space does on a board (boards.selecting). Dragging an item moves it.
-	{ id = "select area", scope = "thing", pointer = { "content:drag", "content:shift+drag" } },
+	{ id = "select area", scope = "thing", pointer = { "content:drag", "content:shift+drag", "content:ctrl+drag" } },
 	-- With Ctrl the wheel zooms every thing ("larger", "smaller"), a model too.
 	{ id = "zoom view", scope = "thing", pointer = { "content:wheel" } },
 	{ id = "menu 1", scope = "menu", keys = { "up" } },
