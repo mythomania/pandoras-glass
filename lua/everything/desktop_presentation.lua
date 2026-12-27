@@ -512,8 +512,12 @@ local function open_window(o, options)
 			had_edges = has_edges
 			if is_new then
 				taken = wants_taken
+				local began = o.now_ms()
 				if not where then places = nil
-				elseif where.rects then places = where.rects()
+				elseif where.rects then
+					places = where.rects()
+					computed_at = o.now_ms()
+					took_ms = computed_at - began
 				elseif where.is_part then
 					local all = {} --: is(all, List(popups.Rect))
 					for _, one in ipairs(given.boxes(where.is_part)) do
@@ -522,7 +526,7 @@ local function open_window(o, options)
 					end
 					places = all
 				else
-					local list, began = given.list(), o.now_ms()
+					local list = given.list()
 					-- In a large window, half the resolution is exact enough, and takes a quarter of the time.
 					local by = win.w * win.h > HALVED_FROM and 2 or 1
 					places = list and filled(o.picture_of(list, math.ceil(win.w / by), math.ceil(win.h / by), win.scale / by), win.scale / by, MOST_PLACES)

@@ -35,7 +35,7 @@ local way = require("everything.way")
 
 --: local Json = json.Json
 --: local Part = pictures.Part
---: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }) }
+--: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(popups.Rect)) }), rects_of = Function({ Function({ Number }, { Number }), Function({ Number }, { Number }), Number, Number, List(popups.Rect) }, { Optional(List(popups.Rect)) }) }
 --: Showing = { large = shown.Large, solid = Optional(Solid), stop = Function({}, {}) }
 --: FilledWith = { picture = Opened, part = Part, shapes = List(drawings.Shape), is_mirrored = Boolean }
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
@@ -480,14 +480,22 @@ return function(o)
 						noted:read("")
 						local all = showing and showing.solid
 						if is_cropping or is_drawing() or not picture.has_alpha or behind() ~= "nothing" then return nil end
-						-- Where a repeated or stretched one is transparent isn't worked out.
-						local how = mode()
-						if how == "stretch" or filling.is_tiled(how) or filling.is_nine(how) then return nil end
 						-- Animated pictures use the union of all frames.
 						if not all then return {} end
 						local x, y, scale = plane.left, plane.top, plane:shows()
-						local boxes, says = drawing and drawing.boxes() or {}, solid_number
+						local boxes, says = {}, solid_number --: is(boxes, List(popups.Rect))
+						for i, one in ipairs(drawing and drawing.boxes() or {}) do boxes[i] = { x = one.x, y = one.y, w = one.w, h = one.h } end
 						for _, one in ipairs(boxes) do says = says .. " " .. one.x .. " " .. one.y .. " " .. one.w .. " " .. one.h end
+						local how, of = mode(), filled
+						if how == "stretch" or filling.is_tiled(how) or filling.is_nine(how) then
+							if not of then return nil end
+							local edges = filling.is_nine(how) and filling.insets(around.seen("picture", around.thing).insets or of.insets, of.width, of.height) or { 0, 0, 0, 0 }
+							local top, right, bottom, left = edges[1] or 0, edges[2] or 0, edges[3] or 0, edges[4] or 0
+							says = ("%s%s %s %s %d %d %d %d %d %d"):format(says, all.is_known() and " known" or "", how, tostring(scale), w, h, top, right, bottom, left)
+							return { says = says, rects = function()
+								return all.rects_of(filling.along(how, of.width, w, scale, left, right, top + bottom > 0 and scale or 1), filling.along(how, of.height, h, scale, top, bottom, left + right > 0 and scale or 1), w, h, boxes)
+							end }
+						end
 						return { says = says .. (all.is_known() and " known " or " ") .. x .. " " .. y .. " " .. scale .. " " .. w .. " " .. h, rects = function()
 							local out = all.rects(x, y, scale, NEAR, w, h)
 							if not out or #boxes == 0 then return out end

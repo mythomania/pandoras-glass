@@ -1,7 +1,7 @@
 -- Opens pictures for everything.ways.picture by decoding the file. Web pages have their own implementation, which loads tiles.
 --
---   opening_pictures({ open, read, png, reading, cropping, memory, home }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: picture.metadata.reading's
---     cropping: picture.crop_file's. pixels(shapes, area): drawings.drawn's, with everything else given
+--   opening_pictures({ open, read, png, reading, cropping, memory, home, unreadable }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: picture.metadata.reading's
+--     cropping: picture.crop_file's. pixels(shapes, area): drawings.drawn's, with everything else given. unreadable(file): the background picture that the settings name so can't be opened
 local changes = require("things.changes")
 local drawings = require("drawings.drawing")
 local memories = require("bind.memory")
@@ -29,7 +29,7 @@ local views = require("everything.ways.picture")
 local way = require("everything.way")
 
 --: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.Filled), why = Optional(String), stop = Function({}, {}) }
---: Options = { memory = memories.Memory, home = String, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping, pixels = Function({ List(drawings.Shape), pictures.Part }, { memories.UInt32s }) }
+--: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping, pixels = Function({ List(drawings.Shape), pictures.Part }, { memories.UInt32s }) }
 --: extends(turned.Step, planes.Step)
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.Large, shown.Large)
@@ -92,7 +92,7 @@ return function(o)
 					end)
 				end)
 			end
-			local new = { large = large, solid = has_solid and { is_known = function() return solid ~= nil and solid.is_known end, rects = function(x, y, scale, leeway, w, h) return solid and solid:rects(x, y, scale, leeway, w, h) end } or nil, stop = function()
+			local new = { large = large, solid = has_solid and { is_known = function() return solid ~= nil and solid.is_known end, rects = function(x, y, scale, leeway, w, h) return solid and solid:rects(x, y, scale, leeway, w, h) end, rects_of = function(across, down, w, h, boxes) return solid and solid:rects_of(o.memory, across, down, w, h, boxes) end } or nil, stop = function()
 				if opening then opening:cancel() end
 				if solid then solid:stop() end
 				close()
@@ -171,7 +171,10 @@ return function(o)
 					if own then own.stop() end
 					picture:close()
 				end
-			else new.why = "Can't read the picture." end
+			else
+				new.why = "Can't read the picture."
+				if not is_over then o.unreadable(file) end
+			end
 			new.changes:wrote("")
 		end)
 		new.stop = function()
