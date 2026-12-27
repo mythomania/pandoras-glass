@@ -63,6 +63,8 @@ local HINTED = { handle = true, name = true, copy_path = true, info = true } --:
 local TOOLBAR, IDLE = 300, 2500
 -- For how long the controls are kept without anything that they note being written (ms).
 local CONTROLS_MS = 50
+-- How long the pointer rests on an item before its preview is shown (ms), how much of a text (bytes, lines), and how far from the pointer it is (logical pixels).
+local HOVER_MS, HOVER_BYTES, HOVER_LINES, HOVER_GAP = 500, 700, 14, 14
 
 local function plate(list, w, h, args)
 	list:round_rect(0, 0, w, h, args[3] or 0, args[1], 1, args[2])
@@ -408,9 +410,8 @@ local function open_window(o, options)
 	end
 	--: is_function(ask_near, { String }, { elements.Element })
 	STANDS.ask = { raw = false, make = ask_near }
-	local function tip_near()
-		noted:read("tip")
-		local ask, colors = tip_of, colors_now()
+	local function tipped(ask, colors)
+		--: is(ask, Optional(Function({}, { toolbars.Tip }))); is(colors, markings.Colors)
 		if not ask then return nothing() end
 		local tip, lines = ask(), {} --: is(lines, List(elements.Element))
 		local picture = tip.picture
@@ -421,7 +422,28 @@ local function open_window(o, options)
 		for text in tip.text:gmatch("[^\n]+") do lines[#lines + 1] = { kind = "group", arrange = WRAPPED, children = { { kind = "text", text = text, style = person.style(13), color = colors.ink, halo = colors.halo } } } end
 		return { kind = "group", arrange = PADDED, is = { role = "tooltip", name = tip.text }, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = arranges.column(4), children = lines } } }
 	end
+	--: is_function(tipped, { Optional(Function({}, { toolbars.Tip })), markings.Colors }, { elements.Element })
+	local function tip_near()
+		noted:read("tip")
+		return tipped(tip_of, colors_now())
+	end
 	--: is_function(tip_near, { String }, { elements.Element })
+	local hovered = nil --: is(hovered, Optional(way.Hovered))
+	local function hover_near()
+		noted:read("hover")
+		local one = hovered
+		if not one then return nothing() end
+		local small, text, count = one.small, "", 0
+		if not small.picture then
+			for line in (small.text or ""):sub(1, HOVER_BYTES):gsub("[\192-\255][\128-\191]*$", ""):gmatch("[^\n]+") do
+				count = count + 1
+				if count <= HOVER_LINES then text = text .. line .. "\n" end
+			end
+		end
+		-- It covers the text of other rows, so it's opaque whatever the settings say.
+		return tipped(function() return { text = text, picture = small.picture } end, options.seen().opaque)
+	end
+	--: is_function(hover_near, { String }, { elements.Element })
 	-- What isn't in o.beside isn't shown, except what is said and asked, which is where the name is.
 	local sides = { said = "bottom_left", typed = "bottom_left" } --: is(sides, Map(String, String))
 	for _, one in ipairs(o.beside) do
@@ -566,6 +588,40 @@ local function open_window(o, options)
 			tip_x = x
 			if tip then tip:show() end
 		end
+		-- hover_ms: when the preview of what lies at hover_x, hover_y is due (logical pixels); nil: the pointer didn't move there since something was done.
+		local buttons_down = 0
+		local hover, hover_ms, hover_x, hover_y = nil, nil, 0, 0 --: is(hover, Optional(nears.Near)); is(hover_ms, Optional(Number))
+		local function end_hover()
+			hover_ms, hovered = nil, nil
+			if hover then hover:close() end
+			hover = nil
+		end
+		local function hover_at(x, y)
+			--: is(x, Number); is(y, Number)
+			if buttons_down > 0 or open_id or not options.hover then return end
+			local before = hovered
+			if before then
+				local now = options.hover(given.at(x, y))
+				if now and now.key == before.key then return end
+				end_hover()
+			end
+			hover_ms, hover_x, hover_y = o.now_ms() + HOVER_MS, x, y
+		end
+		--: is_function(hover_at, { Number, Number }, {})
+		local function show_hover()
+			if open_id or marks:is_open() or hover and hover.gone then return end_hover() end
+			local due = hover_ms
+			if due and o.now_ms() >= due then
+				hover_ms = nil
+				hovered = options.hover and options.hover(given.at(hover_x, hover_y)) or nil
+				noted:wrote("hover")
+				if hovered then
+					hover = open_near(hover_near, { rect = { x = math.max(0, math.min(win.w - 1, math.floor(hover_x * win.scale))), y = math.max(0, math.min(win.h - 1, math.floor(hover_y * win.scale))), w = 1, h = 1 }, anchor = "bottom_right", gravity = "bottom_right",
+						dx = HOVER_GAP * win.scale, dy = HOVER_GAP * win.scale, adjust = { "flip_x", "flip_y", "slide_x", "slide_y" }, passes = true }, nil, function() return {} end)
+				end
+			end
+			if hover then hover:show() end
+		end
 		-- Whether they rest because nothing was done, and not because of typing.
 		local rests_idle = false
 		local function rests_in()
@@ -709,7 +765,7 @@ local function open_window(o, options)
 		local scrolled = nil --: is(scrolled, Optional(windows.Scroll))
 		turn_wheel = function(part) if scrolled then wheel_event(scrolled, part) end end
 		-- What the view was last told (way.View's keep_still). A drag takes the button's release with it, so leaving ends it too.
-		local buttons_down, is_still = 0, false
+		local is_still = false
 		local function tell_still()
 			local now = buttons_down > 0 or marks:is_open()
 			if now == is_still then return end
@@ -721,6 +777,7 @@ local function open_window(o, options)
 			scrolled = e.type == "scroll" and e or nil
 			if e.type == "pointer_button" and not e.popup then buttons_down = math.max(0, buttons_down + (e.down and 1 or -1)) elseif e.type == "pointer_leave" then buttons_down = 0 else end
 			tell_still()
+			if e.type == "pointer_button" or e.type == "pointer_leave" or e.type == "scroll" or e.type == "key" or e.type == "drag" then end_hover() else end
 			if e.type == "pointer_button" then
 				local asked, near = e.down and control("typed") or nil, shown_now:near("typed")
 				local ends = asked and asked.offer_ends
@@ -767,6 +824,7 @@ local function open_window(o, options)
 					return true
 				end
 				moved_at = o.now_ms()
+				hover_at(x, y)
 				shown_now:over(true)
 				return false
 			elseif e.type == "pointer_leave" and not e.popup then
@@ -827,6 +885,7 @@ local function open_window(o, options)
 			end
 			shown_now:show()
 			show_tip()
+			show_hover()
 			show_panel()
 			local field, x, y = given.input:field()
 			helps:show(field, x, y, win.w / win.scale, win.h / win.scale)
@@ -835,6 +894,7 @@ local function open_window(o, options)
 			local out = {} --: is(out, List(behinds.Back))
 			shown_now:backs(out)
 			if tip then tip:backs(out) end
+			if hover then hover:backs(out) end
 			if panel then panel:backs(out) end
 			helps:backs(out)
 			local near = marks.near
@@ -842,10 +902,10 @@ local function open_window(o, options)
 			return out
 		end, is_drawn = function()
 			local near = marks.near
-			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and helps:is_drawn() and shown_now:is_drawn()
+			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and (not hover or hover:is_drawn()) and helps:is_drawn() and shown_now:is_drawn()
 		end, next_ms = function()
 			local least = nil --: is(least, Optional(Number))
-			for _, one in ipairs({ marks:next_ms() or math.huge, shown_now:next_ms() or math.huge, marks.near and marks.near:next_ms() or math.huge, panel and panel:next_ms() or math.huge, tip and tip:next_ms() or math.huge, tip_of and not tip and math.max(0, tip_ms - o.now_ms()) or math.huge, helps:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
+			for _, one in ipairs({ hover_ms and math.max(0, hover_ms - o.now_ms()) or math.huge, hover and hover:next_ms() or math.huge, marks:next_ms() or math.huge, shown_now:next_ms() or math.huge, marks.near and marks.near:next_ms() or math.huge, panel and panel:next_ms() or math.huge, tip and tip:next_ms() or math.huge, tip_of and not tip and math.max(0, tip_ms - o.now_ms()) or math.huge, helps:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
 				if one < (least or math.huge) then least = one end
 			end
 			return least
@@ -853,6 +913,7 @@ local function open_window(o, options)
 			marks:close()
 			if panel then panel:close() end
 			if tip then tip:close() end
+			end_hover()
 			helps:close()
 			shown_now:close()
 		end, field = function()

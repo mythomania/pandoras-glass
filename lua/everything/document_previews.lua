@@ -8,6 +8,7 @@ local documents = require("documents.document")
 local elements = require("ui.elements")
 local formats = require("everything.document_formats")
 local layouts = require("text.layout")
+local lists = require("draw.list")
 local page_fonts = require("pages.fonts")
 local from_document = require("pages.from_document")
 local results = require("results")
@@ -46,10 +47,15 @@ local function new(tools, document, o)
 			fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = ink, removed = ink, marked = raised }
 	end
 	--: is_function(look, {}, { from_document.Look })
+	local function halo()
+		local now = o.seen().document.halo
+		return now and { color = now.color, wide = now.wide } or nil
+	end
+	--: is_function(halo, {}, { Optional(lists.Halo) })
 	local function image(_, told) return results.later(tools, told, results.failed("Previews have no images.")) end
 	--: is(image, viewings.ReadPicture)
 	local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, look = look, is_dark = function() return false end, image = image, is_clear = true,
-		colored = function() return nil end, instead = function() return nil end, follow = function() end })
+		colored = function() return nil end, instead = function() return nil end, follow = function() end, halo = halo })
 	viewing:show({ is = "document", document = document }, false)
 	local around = o.size * AROUND
 	local fitted = { widths = function() return 0, 600 end, place = function(children, room)

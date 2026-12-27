@@ -193,7 +193,9 @@ Taken by the agent that built it (docs/media.md, "Files with a flattened image i
 - **Which image for what.** Taken: `mergedimage.png` wherever the image is looked at; `preview.png` only for thumbnails and tiles that ask for at most 4/3 of its size (it's 256 px at most).
 - **A file without the full image** (`.krz`). Taken: its preview opens as the image, 256 px, with "Preview only: the file has no full-size image." kept beside the name. Open: whether it should rather open as an archive.
 - **A layer is one line:** "Paint layer · visible · 100% · normal". Taken: that. Open: whether kind, visibility, opacity and blend mode should be separate entries, which is four times the lines.
-- **"Show as archive" opens a window of its own,** as "Show metadata" does, and is offered by the file's ending. Taken: that. It has no key.
+- **Hover previews.** Resting on an item of a list for 0.5 s shows its small picture or the first lines of its text next to the pointer. Only what the list has loaded anyway, so no file is read for it. The pointer passes through; it goes on a key, a press, scrolling or leaving. Not in tiles, which show the same, nor beside an open side preview. It's opaque even if menus are transparent, as text over the text of other rows can't be read. `hover_previews = false` turns it off. Open: colors and links in texts, and whether tiles should show a larger one.
+- **A board opens for reading, as everything else.** Items can be selected and copied, links open, and a double click on an item or "Edit" (Ctrl+E) begins changing it; the first tool is "Select". Taken: that (before, a drag moved an item at once, and "Edit" only showed the tools). Open: whether boards should be an exception, as they are in Excalidraw.
+- **"Show as archive" is a view in the file's own window,** as "Show as text" is, on Ctrl+T with the other views, and is offered by the content. Taken: that (it was a second window before).
 - **Blend modes are shown as the file names them** (`normal`, `svg:multiply`), not translated.
 - **A full image over 256 MB** isn't shown, and the preview isn't shown instead. Taken: that, as the preview would pass for the image.
 - **A file whose full image can't be decoded** opens as an archive with the reason. Taken: that, not the preview.
@@ -327,3 +329,17 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **"Signed by"** names who the file says signed it. Taken: no check of the signature or the chain, and no word for "not verified" beside it.
 - **Programs on Linux have no ending,** so "Show metadata" isn't offered for them in a folder, where only the name is known; opening one shows it. Taken: left so.
 - **In a web page** none of this is shown: the page has no tree for data files and no image metadata either.
+
+## Shortcuts from the search window
+
+- **Where a shortcut is set.** Taken: only in the search window, which lists every action that applies now. The marking menu and ☰ show shortcuts, but a press there runs the action. An action that doesn't apply now, such as "Save" without changes, isn't listed, so its shortcut can only be set in the settings then.
+- **A new shortcut replaces all that the action had.** Several for one action are still possible in `settings.toml`.
+- **A shortcut that was taken from another action** doesn't go back by itself when the taker gives it up; Delete on the other action restores it. Taken: this, as in other programs.
+- **In a web page** the search window shows shortcuts but can't set them.
+
+## Comparing two files
+
+- **Which one is the base.** Taken: the older one, by when it was changed. There is no action to swap them.
+- **What is typed in the older file and not saved** isn't compared; what is on the disk is.
+- **One file with one from elsewhere** can't be chosen yet: both have to be selected in the same list. "Compare with…" could ask for the second.
+- **Images** aren't compared. **In a web page** there is no "Compare", as a file has one window there.

@@ -47,7 +47,7 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
 - **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
 
-**Krita and OpenRaster files** show as images (docs/media.md, "Files with a flattened image inside"). "Show as archive" opens what's inside one as a folder, in a window of its own (the Way `contents` in `everything/starting/ways.lua`, which is the archive Way asked for by an action).
+**Krita and OpenRaster files** show as images (docs/media.md, "Files with a flattened image inside"). "Show as archive" shows what's inside one as a folder, in the same window (the Way `contents` in `everything/starting/ways.lua`, which is the archive Way asked for by an action).
 
 **Character cards** (`everything/ways/card.lua`, `lua/character_cards`): "Show as card" (Ctrl+T) shows the card in a PNG (text chunk `ccv3` or `chara`) or a JSON file as a document, in the same window: the name, then each long text folded under a line such as "Description · 3,000 words". "Show as image" or "Show as tree" goes back. The action is only there for a file with a card. With `character_card = "card"` under `default_view`, such files open as the card. Not in the web page.
 
@@ -91,7 +91,11 @@ These present the actions, and can be replaced without changing things, Ways or 
 - **Controls next to the thing** (`ui/beside.lua`): the name and handles. They appear on hover, can be outside of the window, and stay while the pointer moves to them (WCAG 1.4.13). The name is for renaming, and dragging it copies or moves the file. Dragging the handle moves the window.
 - **Layout around the thing** (`everything/around.lua`): a function that receives the page and the actions. Currently it adds nothing. A toolbar, menu bar or tabs would be another function there, selected by `shipped.around`.
 
-**Defaults are data in `everything/shipped.lua`:** labels, shortcuts, menu positions and the look. Every text a person sees (labels, notices, errors, prompts, tooltips, setting descriptions) is worded to [texts.md](texts.md). A text's own actions are in `ui/text_commands.lua`. The user's changes are saved separately and override them. There's no settings page for shortcuts yet, only `keys` and `pointer` in the state file.
+**Defaults are data in `everything/shipped.lua`:** labels, shortcuts, menu positions and the look. Every text a person sees (labels, notices, errors, prompts, tooltips, setting descriptions) is worded to [texts.md](texts.md). A text's own actions are in `ui/text_commands.lua`. The user's changes are in `settings.toml` (`key_bindings`, `pointer_bindings`) and override them.
+
+**Two files are compared** with “Compare”, which is offered when two are selected that can be texts by their names. The newer one opens as text in a window of its own, named “b.txt compared with a.txt”, with the lines that only the older one has above its own. It's an ordinary window of that file: it can be edited, shares its text with others, and comes back after a restart. If the older file changes on the disk, so does the comparison.
+
+**An action gets another shortcut where it's listed** (`everything/key_setting.lua`): in the search window, the shortcut of the selected action is a button, "Add shortcut" if it has none, and Ctrl+Shift+K does the same. The next key becomes the action's only shortcut. Backspace removes it, Delete restores the default one, Escape cancels. A key that others have is only taken from them when it's pressed a second time. A key that types or edits, such as J or Delete, never applies while a text is typed.
 
 Differences from ~/git/interact: actions report their end by a callback, since there are no promises here, and pending work is an object with `cancel` (`actions/pending.lua`). The menu only appears after a third of a second, or on a click. Bindings have no releases, holds, sequences or gamepads. Search results aren't ranked by use, only actions are.
 
@@ -107,10 +111,10 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 |---|---|---|
 | Search files and actions… | Ctrl+K, Ctrl+Space | searches all folders that were opened by name, and indexed folders also by content. For the others, "Search file contents for …" at the end of the list reads all files |
 | Edit, Done editing | Ctrl+E; Escape ends it | a double click in a text begins it there |
-| Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
+| Save, Save as… | Ctrl+S, Ctrl+Shift+S | After "Save as…", the window shows the new file |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
 | Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
-| Show as text, tree, table, graph, board or image, Show formatted | Ctrl+T | for data files, CSV, boards, SVG and documents; the graph for ComfyUI workflows |
+| Show as text, tree, table, graph, board or image, Show formatted | Ctrl+T: the next of them | in the order of `M.offers` in `shipped.lua`, then from the beginning; for data files, CSV, boards, SVG, documents, character cards, chats and layered images |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Next picture mode, or a mode by name | S | how a picture fills its window, see below |
 | Rename, Move to trash | F2, Delete | |

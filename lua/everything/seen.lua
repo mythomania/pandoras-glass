@@ -127,7 +127,7 @@ local function arranged(look)
 			if chosen and #chosen > 0 then filter[group] = table.concat(chosen, " ") end
 		end
 		out[id] = { sort = { by = list.sort_by.value, direction = list.direction.value, names = list.name_order.value, folders = position and position.value or "mixed" }, filter = filter,
-			layout = { as = list.view.value, tiles = table.concat(list.tile_details.value, " "), list = table.concat(list.columns.value, " "), preview = tostring(list.side_preview.value), preview_wide = tostring(list.side_preview_width_pixels.value) } }
+			layout = { as = list.view.value, tiles = table.concat(list.tile_details.value, " "), list = table.concat(list.columns.value, " "), hover = tostring(list.hover_previews.value), preview = tostring(list.side_preview.value), preview_wide = tostring(list.side_preview_width_pixels.value) } }
 	end
 	return out
 end
@@ -386,6 +386,11 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			extras_group = { of = "group", lay = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { "control", "progress" } } } },
 			progress = { of = "range" },
 			title_group = { of = "group", lay = { kind = "down", gap = 0.125 } },
+			-- The layout "squares" (everything.squares). "target": where going in leads, which looks as under the pointer.
+			squares = { of = "plane", when = { { active = true, ring = looks.NONE } } },
+			square_inside = { of = "mark", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), round = 0.25 * round, size = 0.6875, across = 0.25, down = 0.0625, when = { { state = "target", fill = soft }, { chosen = true, fill = chosen, shadows = chosen_around } } },
+			square = { of = "mark", fill = color("other", thin(ink, OVER * tint)), line = lined, round = 0.25 * round, size = 0.6875, across = 0.25, down = 0.0625, when = { { state = "target", fill = soft }, { chosen = true, fill = chosen, shadows = chosen_around } } },
+			square_more = { of = "mark", line = lined, round = 0.25 * round, size = 0.6875, color = palest, across = 0.25, down = 0.0625 },
 		} --: is(rules, looks.Sheet)
 		if wides and head_lay then
 			rules.icon = { of = "cell", least_h = ICON, most_h = ICON }
@@ -457,7 +462,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			row = { lay = { kind = "places", gap = 0.75, columns = { { kind = "fixed", size = 2.25 }, { kind = "fit" }, { kind = "share", of = 1 }, { kind = "fit" } }, lines = { { "small", "label", "note", "hint" } } }, across = 0.5, down = 0.25, round = 0.375 * round,
 				when = { { hovered = true, fill = found_over }, { chosen = true, fill = found, shadows = found_around } } },
 			small = { least_h = 1.75, most_h = 1.75 }, seen = { most_h = 1.75, most_w = 2.25 },
-			label = { down = 0.125, when = { { state = "destructive", color = color("danger", danger), halo = halo_of(danger_halo(finder, backdrop.finder, finder_halo)) } } }, note = { down = 0.125, color = palest }, hint = { down = 0.125, color = palest },
+			label = { down = 0.125, when = { { state = "destructive", color = color("danger", danger), halo = halo_of(danger_halo(finder, backdrop.finder, finder_halo)) } } }, note = { down = 0.125, color = palest }, hint = { down = 0.125, color = palest }, key = { color = palest, line = lined, across = 0.375, round = 0.1875 * round, when = { { hovered = true, fill = soft } } },
 			nothing = { color = palest, across = 1, down = 0.5 },
 			help = { color = palest, size = 0.875, across = 0.3 },
 		}),

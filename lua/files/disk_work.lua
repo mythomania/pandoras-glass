@@ -19,6 +19,9 @@
 --       stop_copying(id): what was copied so far stays, for a folder
 --     begin_copy(path, STATUS, FOLDER, name, true): moves between file systems. The originals are only removed when all of it was copied, is on the disk, and nothing of them has changed since; otherwise
 --       the copy is removed. Rights, times and attributes that the other file system can't keep are only reported. go_on_copying(id) -> its 4th value: whether it's too late to stop
+--     begin_measure(FOLDER, share, most_depth) -> id: of a pass of disks.space_use over all that is below the folder and on its file system; a folder on another one counts as empty.
+--       go_on_measuring(id, with_uses) -> done or not, files, bytes so far, and when it's done or with_uses is true: packed of seven values for each Use: key, is_folder, bytes, files, unknown,
+--       smaller_count, smaller_bytes. Each call does a part. stop_measuring(id)
 --     properties(path, STATUS): Items of Fields: name, text, as in files.named_texts. change_properties(path, STATUS, how, name, text): how: "set", "add another" or "remove"
 --
 -- Another item could take the place of the checked one before the operation. So operations on a file's content use a handle (files.hold), and folders are held while something in them
@@ -36,8 +39,17 @@ local named_texts = require("files.named_texts")
 local on_disk = require("files.on_disk")
 local texts = require("unicode.texts")
 local property = require("finding.property")
+local space_use = require("disks.space_use")
 
 --: local Value = apart_values.Value
+--: Measuring = {
+--:   tally = space_use.Tally,
+--:   device = Number,
+--:   paths = List(String),
+--:   names = List(List(paths.Entry)),
+--:   at = List(Number),
+--:   is_done = Boolean,
+--: }
 --: local Status = on_disk.Status
 
 local NONE = apart_values.NONE
@@ -941,6 +953,82 @@ local function work(disk, memory, random, now_ms)
 			own.give_up()
 		end
 		copying[id] = nil
+		return {}, nil
+	end
+
+	-- A pass of disks.space_use over what is below a folder: where it is. paths, names, at: the folders that it is in, what is in each, and how far it has come there.
+	-- device: of the folder; what is on another file system isn't looked into.
+	local measuring, measure_count = {}, 0 --: is(measuring, Map(String, Measuring))
+	function does.begin_measure(given)
+		local path, device = text(given[1]), nil --: is(device, Optional(Number))
+		local answer, why = in_folder(path, given[2], function(held)
+			local status = held.status()
+			device = status and status.device
+			return {}, nil
+		end)
+		local on = device
+		if not answer or not on then return nil, why end
+		measure_count = measure_count + 1
+		local id = tostring(measure_count)
+		measuring[id] = { tally = space_use.tally(number(given[3]), number(given[4])), device = on, paths = { path }, names = {}, at = {}, is_done = false }
+		return { id }, nil
+	end
+	function does.go_on_measuring(given)
+		local id = text(given[1])
+		local own = measuring[id]
+		if not own then return nil, "it's no longer being measured" end
+		local tally, paths_in, names, at, began = own.tally, own.paths, own.names, own.at, now_ms()
+		while not own.is_done and now_ms() - began < STEP_MS do
+			local depth = #paths_in
+			local here, folder = names[depth], paths_in[depth] or ""
+			if not here then
+				local found, why = disk.list(folder)
+				if not found then
+					if depth == 1 then
+						measuring[id] = nil
+						return nil, why
+					end
+					tally.fail()
+				end
+				names[depth], at[depth] = found or {}, 0
+				continue
+			end
+			local i = (at[depth] or 0) + 1
+			local one = here[i]
+			at[depth] = i
+			if not one then
+				paths_in[depth], names[depth], at[depth] = nil, nil, nil
+				if depth == 1 then own.is_done = true else tally.leave() end
+				continue
+			end
+			local full = at_path(folder, one.name)
+			-- nil: removed in the meantime.
+			local status = disk.status(full)
+			if not status then continue end
+			if status.kind ~= "dir" then
+				tally.add(one.name, status.kind == "file" and status.size or 0)
+			elseif status.device ~= own.device then
+				tally.enter(one.name)
+				tally.leave()
+			else
+				tally.enter(one.name)
+				paths_in[depth + 1] = full
+			end
+		end
+		local out = { own.is_done, tally.files(), tally.bytes() } --: is(out, List(Value))
+		if own.is_done or given[2] == true then
+			local uses = {} --: is(uses, List(Value))
+			for _, use in ipairs(tally.uses()) do
+				local n = #uses
+				uses[n + 1], uses[n + 2], uses[n + 3], uses[n + 4], uses[n + 5], uses[n + 6], uses[n + 7] = use.key, use.is_folder, use.bytes, use.files, use.unknown, use.smaller_count, use.smaller_bytes
+			end
+			out[4] = apart_values.packed(uses)
+		end
+		if own.is_done then measuring[id] = nil end
+		return out, nil
+	end
+	function does.stop_measuring(given)
+		measuring[text(given[1])] = nil
 		return {}, nil
 	end
 

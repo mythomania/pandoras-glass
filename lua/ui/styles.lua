@@ -118,6 +118,8 @@ M.BASE = [[
 			margin: auto;
 		}
 		> span > * { grid-area: 1 / 1; place-self: start left; }
+		/* A mark with a text. */
+		> span > span { overflow: clip; white-space: pre; }
 		> span > img { width: 100%; height: 100%; object-fit: fill; }
 		> span > svg { width: 100%; height: 100%; overflow: hidden; pointer-events: none; white-space: pre; text-shadow: none; }
 		/* Its tiles, the coarser ones below. The last of a row or column can go beyond its edge. */
@@ -765,6 +767,8 @@ local function said(on, w, name, kind, first)
 			for _, one in ipairs(inner) do blocks[#blocks + 1] = one end
 		end
 	end
+	-- A small one would be larger than its place on the plane with room around nothing.
+	if first and kind == "mark" and (w.across or w.down or w.before or w.after or w.top or w.bottom) then blocks[#blocks + 1] = "&:empty {\n\tpadding: 0;\n}" end
 	local area = on.areas[name]
 	if first and area then out[#out + 1] = "grid-area: " .. area end
 	room_of(w, kind, out)

@@ -27,7 +27,7 @@
 --: PointerEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, buttons = Number, detail = Number, timeStamp = Number, clientX = Number, clientY = Number, pointerId = Number, pointerType = String, isPrimary = Boolean }
 --: extends(PointerEvent, MouseEvent)
 -- deltaMode: 0 if the deltas are in CSS pixels, 1 in lines, 2 in pages.
---: WheelEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, clientX = Number, clientY = Number, deltaX = Number, deltaY = Number, deltaMode = Number }
+--: WheelEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, clientX = Number, clientY = Number, deltaX = Number, deltaY = Number, deltaMode = Number, defaultPrevented = Boolean }
 --: Touch = { clientX = Number, clientY = Number }
 --: TouchList = { length = Number, item = Function({ Number }, { Optional(Touch) }) }
 --: TouchEvent = { target = Optional(EventTarget), cancelable = Boolean, preventDefault = Function({}, {}), touches = TouchList }

@@ -224,6 +224,12 @@ function M.route(options, all)
 			if there then return there.picks(inner) end
 			return options.picks(paths)
 		end,
+		hover = function(paths)
+			local one, inner = in_one(paths)
+			local there = one and one.given() or options
+			local ask = there.hover
+			return ask and ask(one and inner or paths) or nil
+		end,
 		passing = { under = function(paths, x, y)
 			local one, inner = in_one(paths)
 			if one ~= held then passing_of(held).over(false) end
