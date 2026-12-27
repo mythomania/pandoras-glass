@@ -96,7 +96,7 @@ local function write(of, written, name, row, list_at)
 	for _, id in ipairs(FACTS) do
 		local part, value = parts[id], named[id]
 		if not part or value == nil then continue end
-		local said = id == "installed_as" and AS[tostring(value)] or written and written(times[id] and part.name or id, value) or tostring(value)
+		local said = id == "installed_as" and (AS[tostring(value)] or tostring(value)) .. (named.installed_as_guessed == "yes" and " (a guess)" or "") or written and written(times[id] and part.name or id, value) or tostring(value)
 		out[#out + 1] = "| " .. part.label .. " | " .. plain(said) .. " |"
 	end
 	local function section(title, lines)

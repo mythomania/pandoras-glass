@@ -50,7 +50,7 @@ return function(o)
 			if folder ~= "" and folder ~= o.home and last and not SHARED[last] and folder ~= o.home .. "/.local" then place = folder end
 		end
 		local package = { key = file, name = own.Name or file, version = own["X-AppImage-Version"], about = own.Comment or own.GenericName, size_bytes = place == program and disk.size(program) or nil,
-			installed_unix_seconds = disk.changed(program), is_requested = true, origin = disk.origin(program), folders = { place }, settings = nil, needs = {}, program = program, entry = path }
+			installed_unix_seconds = disk.changed(program), is_requested = true, is_request_guessed = nil, origin = disk.origin(program), folders = { place }, settings = nil, needs = {}, program = program, entry = path }
 		--: is(package, sources.Package)
 		return package
 	end
