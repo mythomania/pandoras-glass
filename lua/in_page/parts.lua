@@ -52,7 +52,7 @@ local ways = require("everything.way")
 --: DownloadOptions = { types = described.Types, file_of = Function({ Thing }, { files.File }), now_ms = Function({}, { Number }) }
 --: Uploads = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 --: UploadOptions = { reach = reaching.Reach, doing = doing.Doing, now_ms = Function({}, { Number }) }
---: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}) }
+--: PictureOptions = { tiles = tiles.Tiles, file_of = Function({ Thing }, { files.File }), edits = Optional(Function({ Function({ picture_edits.PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Side }
 -- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil
 --: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), tiles = tiles.Tiles, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}) }
 --: Helping = { name = String, wants = Function({}, { seens.Help }), colors = Function({}, { markings.Colors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Running }) }, { results.Running }) }

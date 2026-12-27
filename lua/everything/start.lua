@@ -151,7 +151,15 @@ local journal = require("everything.journal").new({
 -- Each thing that is there from the start is a line in `begins`: what it's called in addresses, and what writes it. Only `open` is: nothing is there that nobody has opened.
 local disk = sys.disk_folders()
 local trash = sys.trash(disk.at)
-local opener = require("everything.opening")({ at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake } })
+-- What reads files that have files in them (docs/archives.md), in the order in which they're tried. Those that the system's libarchive reads are only there where the system gives one.
+local packed_tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }
+local inside_formats = { require("files.formats.zip")(packed_tools), require("files.formats.tar")(packed_tools), require("files.formats.gzip")(packed_tools), require("files.formats.asar")(packed_tools) }
+if sys.libarchive then
+	local with_library = { tools = packed_tools, libarchive = sys.libarchive }
+	for _, name in ipairs({ "7z", "RAR" }) do inside_formats[#inside_formats + 1] = require("files.formats.solid")(with_library, name) end
+	for _, name in ipairs({ "xz", "zstd", "bzip2" }) do inside_formats[#inside_formats + 1] = require("files.formats.packed")(with_library, name) end
+end
+local opener = require("everything.opening")({ at = disk.at, kind = function(path) return sys.files.kind(path) end, home = home, tools = { now_ms = sys.now_ms, wake = sys.wake }, formats = inside_formats })
 local notations = require("colors.notation")
 local copying = require("everything.copies")
 local stores_at = state .. "/stores"
@@ -207,13 +215,19 @@ local lists = require("everything.listed_here")({ disk = disk, reached = reached
 -- Pictures that are only seen in part have no file, and other programs want one. By their content, so that the same one is there once. After a week nobody needs one any more (seconds).
 local given, KEPT_FOR = sys.own_directory("cache"), 7 * 86400
 given = given and made(given .. "/given")
+-- With all in it, as what was unpacked for another program can be a folder (docs/archives.md). Links aren't followed.
+local function remove_given(path)
+	for _, each in ipairs(sys.files.list(path) or {}) do
+		local own = path .. "/" .. each.name
+		local there = sys.files.status(own)
+		if there and there.kind == "dir" then remove_given(own) else sys.files.remove(own) end
+	end
+	sys.files.remove_dir(path)
+end
 for _, one in ipairs(given and sys.files.list(given) or {}) do
 	local own = given .. "/" .. one.name
 	local there = sys.files.status(own)
-	if there and there.kind == "dir" and there.mtime < sys.unix_time() - KEPT_FOR then
-		for _, each in ipairs(sys.files.list(own) or {}) do sys.files.remove(own .. "/" .. each.name) end
-		sys.files.remove_dir(own)
-	end
+	if there and there.kind == "dir" and there.mtime < sys.unix_time() - KEPT_FOR then remove_given(own) end
 end
 local function file_with(name, content)
 	local place = given and made(given .. "/" .. hash.hex(hash.sha256(content)):sub(1, 24))
@@ -636,6 +650,8 @@ local ways = {
 	text_way,
 	require("everything.ways.unknown")(),
 }
+-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
+table.insert(ways, #ways, require("everything.ways.archive")({ folder = ways[1] }))
 -- Before the Way for tables and data, which would show a .gltf as JSON.
 if model_way then table.insert(ways, 4, model_way) end
 
@@ -945,6 +961,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		return there and there.device
 	end,
 	trash = trash, shown = sys.files.shown, file_with = file_with, own = own, home = home, clock = clock_now, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of, date_text = date_text, kind = sys.files.kind, read_file = sys.files.read_file, is_file = function(path) return sys.files.kind(path) == "file" end,
+	open_inside = opener.open_inside, given_place = function(key) return given and made(given .. "/" .. key) or nil end, room = function(path) return sys.room and sys.room(path) or nil end,
 	folder = disk.at, copy = disk.copy, find = function(roots) return looking.new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, reach = reach, types = types, roots = roots, read_properties = metadata.properties, folder_at = disk.at, index = function(path) return indexes.place(path) end, names = names }) end })
 
 local page

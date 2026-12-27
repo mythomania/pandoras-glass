@@ -479,6 +479,8 @@ return function(browser, parts)
 		origin_of = nil, open_link = nil, download_from = nil, find_around = nil, pick_color = nil, switch = nil,
 		-- Folders are listed with what the computer sends about each thing (listed.list). Reading only their names has to be on the computer that has them.
 		list = nil,
+		-- Copying out of an archive is only built for the computer that has the files (docs/archives.md).
+		unpack = nil,
 		look = { seen = seen, is_dark = look.is_dark, by = here.by, again_from = function() return nil end, clearer = here.clearer, set_editor = here.set_editor, has_own = here.has_own, said = here.said, change = here.change, change_all = here.change_all, for_type = here.for_type, for_all = here.for_all, usual = here.usual, for_folders = here.for_folders },
 		follow_link = function(from, address, say)
 			if links.is_web(address) then
