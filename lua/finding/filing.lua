@@ -3,7 +3,7 @@
 --   There are two of these processes: one writes, with low priority, and one only searches, so that nobody waits for what is being indexed (SQLite's write-ahead log allows both at once).
 --
 --   filing.serve({ library, memory, now_ms, wait, say, remove, is_only_read, wake, keeping }): returns when it's no longer needed
---     keeping(ask, say) -> a Keeping, or nil: what keeps indexes up to date in this process (finding.keeping). ask: a filing Ask that is answered here, after the call. Its questions are those whose
+--     keeping(ask, say) -> a Keeping, or nil: what keeps indexes up to date in this process (finding.keeping). is_working(): one of them is being indexed right now. ask: a filing Ask that is answered here, after the call. Its questions are those whose
 --       name begins with "kept ". say(list): to whoever listens to that file in the program (Filed's heard): the list begins with HEARD and the file's path. wake: for those answers
 --     While it writes to a file, it holds a lock on it (LOCK), so that another copy of the program doesn't write to it as well: each would remove what only the other has seen. The lock ends with the process
 --     wait(ms) -> the questions since the last call, each a packed list (finding.telling), or nil when the program is gone; ms: the longest time to wait, -1 for no limit. say(text): sends an answer: one per question, in the same order
@@ -27,7 +27,7 @@ local telling = require("finding.telling")
 local M = {}
 
 --: local Running = results.Running
---: Keeping = { ask = Function({ String, String, List(String) }, { List(String) }), stop = Function({ String }, {}), close = Function({}, {}) }
+--: Keeping = { is_working = Function({}, { Boolean }), ask = Function({ String, String, List(String) }, { List(String) }), stop = Function({ String }, {}), close = Function({}, {}) }
 --: Listen = Function({ String, Optional(Function({ List(String) }, {})) }, {})
 --: Options = { wake = Optional(Function({ Function({}, {}), Optional(Number) }, {})), keeping = Optional(Function({ Ask, Function({ List(String) }, {}) }, { Keeping })), library = c_rows.Library, memory = memories.Memory, now_ms = Function({}, { Number }), wait = Function({ Number }, { Optional(List(String)) }), say = Function({ String }, {}), remove = Function({ String }, {}), is_only_read = Boolean }
 --: Counts = { count = Number, count_unread = Number, count_failed = Number, so = Map(String, Number) }
@@ -237,7 +237,8 @@ function M.serve(options)
 	while true do
 		local asked = options.wait(next(dirty) and REST_MS or -1)
 		if not asked then break end
-		if #asked == 0 then
+		-- What keeps an index up to date asks without being in `asked`: while it works, the log isn't emptied every second, which copies all that was written since.
+		if #asked == 0 and not (keeping and keeping.is_working()) then
 			for path in pairs(dirty) do
 				local file = files[path]
 				if file then attempt(function()
