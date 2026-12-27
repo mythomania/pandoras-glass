@@ -370,7 +370,9 @@ function M.new(look, is_blurred)
 	local own_button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, { active = true, ring = accented } } } --: is(own_button, looks.Rule)
 	local document = { ink = ink, pale = pale, line = thin(line, max(0.5, 0.8 * edge)), accent = accent, raised = thin(ink, 0.08), letters = letters, halo = window_halo > 0 and { color = paper, wide = HALO * window_halo } or nil,
 		sheet = looks.sheet(with_search({ page = { fill = ground, color = inked, halo = window_edge, size = letters }, top = { across = 1.25 * space }, trouble = { size = 0.875, down = 0.375 }, search_bar = { lay = { kind = "across", gap = 0.5 }, down = 0.5 },
-			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } } })) } --: is(document, Document)
+			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } },
+			-- Instead of the document: why it isn't there, and buttons that change that.
+			says = { across = 1, down = 0.75, lay = { kind = "down", gap = 0.625 } }, buttons = { lay = { kind = "across", gap = 0.375 } } })) } --: is(document, Document)
 	return {
 		document = document, search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.behind, background = look.background, picture_mode = look.picture_mode, insets = look.insets, through = look.through, sort = look.sort, filter = look.filter, font = look.font, code_font = look.code_font, layout = look.layout, editor = look.editor, controls = look.controls, model = look.model, help = { problems = look.help.problems ~= false, completion = look.help.completion ~= false, explanations = look.help.explanations ~= false },
 		unknown = looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 1, down = 1 }, text = {} }),
