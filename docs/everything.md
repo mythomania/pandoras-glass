@@ -228,6 +228,7 @@ The user went through docs/questions.md. Their words, by entry:
 - On another program asking the person through the app: whether the app has a reason to decide what is returned, rather than the caller: "probably not :)". Whether surfacing means opening a file in a window for them, or also a list of things waiting for them with notifications: "ya".
 - On another program asking through the app ([asking.md](asking.md)). Closing the window of an ask: "up to you, imo it can return the path BUT also make it clear that it was closed instead of saved. and/or configurable what closing would do, ideally we'd have accept/cancel buttons possibly". Where something new lives after sending: "up to u!". An ask arriving while they do something else: "up to u.". "notifs/tray in the backlog or nah?". "Load anyway" as a visible button and turning a model from the empty space beside it: "up to u".
 - "can i paste clipboard into a folder?". On deleting look.json, which nothing reads anymore: "sure :)". An idea, nothing ordered: "task manager, disk usage, io usage?".
+- An idea, nothing ordered: "disk space squares view with scroll going one step towards selected square? and temporary 'pinning' of the hovered folder while the mouse hasn't moved? hmm or rather hover as a backup selection and scroll should use that idk".
 
 ## Status, December 27, 2026
 
