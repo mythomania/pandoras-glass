@@ -591,6 +591,7 @@ return function(browser, parts)
 		compare = nil, -- A file has one window in a page.
 		open_again = nil,
 		views_of = nil,
+		view_setting = nil,
 		open_inside = open_inside,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,

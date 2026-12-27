@@ -122,7 +122,7 @@ return function(o)
 		local now = sound_now()
 		return now.spectrogram_scale.value, now.spectrogram_colors.value
 	end
-	local spectrograms = require("everything.ways.spectrogram")({ tiles = spectrogram_tiles, look = spectrogram_look, path_of = on_disk.path_of, peaks_of = sound_peaks.of })
+	local spectrograms = require("everything.ways.spectrogram")({ tiles = spectrogram_tiles, look = spectrogram_look, path_of = on_disk.path_of, peaks_of = sound_peaks.of, view_of = function() return settings.now().default_view.audio.value end })
 	settings.follow(function()
 		spectrograms.restyle()
 		return {}
@@ -193,10 +193,14 @@ return function(o)
 	local archive_way = require("everything.ways.archive")({ folder = folder_way })
 	-- An image with layers is an archive as well, and opens as its flattened image.
 	local flattened = require("picture.flattened")
-	local contents = archive_way.other(function(begins) return flattened.recognize(begins) ~= nil end)
+	local LAYERED = { id = "layered_image", value = "archive", back = "image", label = "layered image" }
+	local contents = archive_way.other(function(begins) return flattened.recognize(begins) ~= nil end, function() return LAYERED end, function() return view_of("layered_image") == "archive" end)
+	-- An image that is a text has more formats than SVG, which is the one with a setting.
+	local SVG = { id = "svg", value = "text", back = "image", label = "SVG" }
+	local function svg_of(around) return require("files.kinds").ending(around.thing.name) == "svg" and SVG or nil end
 	local ways = {
 		folder_way,
-		also.new(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { others = { also.text(text_way), card, contents }, back = "as_picture" }),
+		also.new(require("everything.ways.picture")({ checkers = checkers_of, opener = require("everything.opening_pictures")({ open = sys.open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { others = { also.text(text_way, svg_of, function(around) return svg_of(around) ~= nil and view_of("svg") == "text" end), card, contents }, back = "as_picture" }),
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = o.character_names }), sys.font_folder and require("everything.installing_fonts").new({ files = sys.files, home = home, folder = sys.font_folder, files_of = sys.fonts.files_of, path_of = on_disk.path_of }) or nil),

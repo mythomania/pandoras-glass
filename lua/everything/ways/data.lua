@@ -880,7 +880,14 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				if seen then seen.shown:resize(LETTERS * scale) end
 				noted:wrote("page")
 				around.keep()
-			end, is_paper = true, looked = text.looked, reload = text.reload, shows_as = function() return is_text and "as_text" or graph and "as_graph" or not seen and "as_structure" or nil end } --: is(made, way.View)
+			end, is_paper = true, looked = text.looked, reload = text.reload, shows_as = function() return is_text and "as_text" or graph and "as_graph" or not seen and "as_structure" or nil end, default_of = function(id)
+				local value, setting_of = id == "as_structure" and "tree" or id == "as_text" and "text" or nil, around.view_setting
+				local setting = setting_of and setting_of(format.id)
+				if not value or not setting then return nil end
+				local usual = setting.value or format.is_large(text.field:version()) and "text" or "tree"
+				local out = { label = format.label, is_now = usual == value, set = function() setting.set(value) end } --: is(out, way.Default)
+				return out
+			end } --: is(made, way.View)
 			view = made
 			told(made)
 		end)

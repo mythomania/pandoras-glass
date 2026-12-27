@@ -183,7 +183,7 @@ local M = {}
 --:   came_forward = Function({ Own }, {}),
 --: }
 -- open_inside(thing, presentation, told): shows it in there, in a part of another window (everything.nested); told as by open. nil: not supported here
--- views_of(thing, hear): opens it without a window. hear(ids, why): its views, as Wanted.views has them; none, and why, if it can't be opened. nil: not supported here
+-- views_of(thing, hear): opens it without a window. hear(ids, why, defaults): its views, as Wanted.views has them; none, and why, if it can't be opened. nil: not supported here. view_setting: as way.Around has it
 -- asking(at): what another program asks about the thing there; nil: nothing, or nobody can ask here
 -- closing(own, is_lost, go_on): its window is gone, and go_on() is to be called once its view isn't needed for an answer any more
 -- into(thing, own, is_any, steps, view, as_tab): shows it in that window instead -> whether that is taken care of; false: the caller opens it. A folder goes there. Anything else does if it turns out to be shown as a place (Own.is_place),
@@ -206,7 +206,7 @@ local M = {}
 --: Travel = { known = Function({ Own }, { neighbors.Known }), beside = Function({ Own, Number }, { Optional(Function({}, {})) }), show = Function({ Own, neighbors.Known }, {}), into = Function({ Thing, Own, Optional(Boolean), Optional(neighbors.Stepping), Optional(String), Optional(Boolean) }, { Boolean }), back = Function({ Own }, { Optional(Function({}, {})) }), forward = Function({ Own }, { Optional(Function({}, {})) }), up = Function({ Own }, { Optional(Function({}, {})) }) }
 -- What is asked of a thing instead of the view that it opens with. Both go by the actions with the slot group "view" (everything.shipped) that the opened view offers.
 --   view: the id of the one whose view is shown from the start, and no other before it
---   views(ids): no window is opened; it hears the views that the thing has: the one that it opens with, then the others in the order in which they're offered. Not called if no Way shows it
+--   views(ids, defaults): no window is opened; it hears the views that the thing has: the one that it opens with, then the others in the order in which they're offered; and by id, the way.Default of those that a setting can make the usual one. Not called if no Way shows it
 --   apart: given with `into`: only what is shown as a place (way.View) is shown there. Anything else is shown in apart.into, or in the program's own presentation, with the state apart.saved instead of `saved`.
 --     opened(own): for who opens it (everything.program): that was so
 --: Apart = {
@@ -216,7 +216,7 @@ local M = {}
 --: }
 --: Wanted = {
 --:   view = Optional(String),
---:   views = Optional(Function({ List(String) }, {})),
+--:   views = Optional(Function({ List(String), Map(String, way.Default) }, {})),
 --:   apart = Optional(Apart),
 --: }
 --: Program = {
@@ -230,7 +230,8 @@ local M = {}
 --:   open_licenses = Optional(Function({ Own }, {})),
 --:   compare = Optional(Function({ Thing, Thing, Optional(Own) }, {})),
 --:   open_again = Optional(Function({ Thing, Optional(Own), Optional(neighbors.Stepping), Optional(String) }, {})),
---:   views_of = Optional(Function({ Thing, Function({ List(String), String }, {}) }, {})),
+--:   views_of = Optional(Function({ Thing, Function({ List(String), String, Map(String, way.Default) }, {}) }, {})),
+--:   view_setting = Optional(Function({ String }, { Optional(way.ViewSetting) })),
 --:   places = Optional(Places),
 --:   save_as = Optional(Function({ Own, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
 --:   is_draft = Function({ String }, { Boolean }),
@@ -365,6 +366,8 @@ local MOST_KEPT = 100
 -- How much more is seen through at a time, of 1.
 local CLEARER = 0.1
 local KIND = "folders.folder.Folder"
+-- Before a view in the list of "Open as…": files of that kind open so by the settings; or they don't.
+local USUAL, NOT_USUAL = { mark = "✓" }, {} --: is(USUAL, palettes.Small); is(NOT_USUAL, palettes.Small)
 -- So far, in logical pixels, a pointer still points at the same.
 local STILL = 8
 local count = 0
@@ -1171,17 +1174,52 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 			--: is_function(open_in, { String, Optional(String) }, {})
 			add("open_as", function(context)
-				views_of(one, function(ids, why)
+				views_of(one, function(ids, why, defaults)
 					context.finish()
 					local from, person = own, people.open_as
 					if context.work.is_stopped() or not from or not person then return end
 					if #ids < 2 then return say(why ~= "" and why or "“" .. one.name .. "” has only one view.") end
-					program.choose(from, { title = person.label, help = person.asks or "", nothing = function(words) return "No results for “" .. words .. "”" end, ask = function(words, give)
+					-- kind: what the views with a setting call the file's kind; "": they differ, as for a card in a JSON file.
+					local kind = nil --: is(kind, Optional(String))
+					for _, id in ipairs(ids) do
+						local default = defaults[id]
+						if default then kind = (kind == nil or kind == default.label) and default.label or "" end
+					end
+					local function nothing(words)
+						--: is(words, String)
+						return "No results for “" .. words .. "”"
+					end
+					--: is_function(nothing, { String }, { String })
+					-- The views as lines, with a mark on the one that the settings open such files in. run_of(id): what a line does, or nil if it isn't listed.
+					local function lines(words, run_of)
+						--: is(words, String); is(run_of, Function({ String }, { Optional(Function({ Optional(String) }, {})) }))
 						local out = {} --: is(out, List(palettes.Item))
 						for _, id in ipairs(ids) do
-							local label = people[id] and people[id].label or id
-							if finders.matches(label, words) then out[#out + 1] = { key = "view " .. id, label = label, run = function() open_in(id, nil) end, run_in = function(how) open_in(id, how) end } end
+							local label, default, run = people[id] and people[id].label or id, defaults[id], run_of(id)
+							if run and finders.matches(label, words) then
+								out[#out + 1] = { key = "view " .. id, label = label, small = function() return default and default.is_now and USUAL or NOT_USUAL end, run = function() run(nil) end, run_in = run }
+							end
 						end
+						return out
+					end
+					--: is_function(lines, { String, Function({ String }, { Optional(Function({ Optional(String) }, {})) }) }, { List(palettes.Item) })
+					local always = kind == nil and "" or kind == "" and "Always open files of this kind as…" or "Always open " .. kind .. " files as…"
+					local function choose_default()
+						program.choose(from, { title = always, help = person.asks or "", nothing = nothing, ask = function(words, give)
+							give(lines(words, function(id)
+								local default = defaults[id]
+								return default and function()
+									default.set()
+									say("“" .. (people[id] and people[id].label or id) .. "” is now the default for " .. default.label .. " files.")
+								end
+							end))
+							return nil
+						end })
+					end
+					--: is_function(choose_default, {}, {})
+					program.choose(from, { title = person.label, help = person.asks or "", nothing = nothing, ask = function(words, give)
+						local out = lines(words, function(id) return function(how) open_in(id, how) end end)
+						if always ~= "" and finders.matches(always, words) then out[#out + 1] = { key = "always", label = always, is_last = true, run = choose_default } end
 						give(out)
 						return nil
 					end })
@@ -2485,8 +2523,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if now and is_view(now) then ids[1] = now end
 			for _, one in ipairs(new.actions()) do has[one.id] = true end
 			for _, one in ipairs(program.buttons.offers) do if is_view(one) and has[one] and one ~= now then ids[#ids + 1] = one end end
+			local defaults, default_of = {}, new.default_of --: is(defaults, Map(String, way.Default))
+			for _, one in ipairs(ids) do defaults[one] = default_of and default_of(one) end
 			new.close(way.nothing)
-			return hear(ids)
+			return hear(ids, defaults)
 		end
 		local action = nil --: is(action, Optional(invoking.Action))
 		for _, one in ipairs(new.actions()) do if one.id == id and #one.needs == 0 then action = one end end
@@ -2726,7 +2766,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end, is_missing = program.is_missing, empty_text = program.empty_text_of and program.empty_text_of(mine.at) or nil, confirm = program.confirm, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil or wanted ~= nil and wanted.views ~= nil, nest = not inside and program.open_inside ~= nil and place.windows.nest_in ~= nil and function(one, hear)
 			local now = nester
 			return now and now(one, hear)
-		end or nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, steps_in = program.steps_in, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
+		end or nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.written, list = program.list, steps_in = program.steps_in, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut.has(at) end, link_to = program.link_to, view_setting = program.view_setting, opens = function(p) return bindings.has(program.bindings, "open", "thing", bindings.of_press(p)) end, frame = frame, make_room = make_room, window_size = function()
 			local window = opened
 			if not window then return 0, 0 end
 			return window.size()
