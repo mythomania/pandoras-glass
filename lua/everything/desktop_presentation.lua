@@ -170,8 +170,8 @@ local function open_window(o, options, over, is_added)
 	local inside, beside, menu, opened = nil, nil, nil, nil
 	--: is(inside, Optional(ui_windows.Inside)); is(beside, Optional(besides.Beside)); is(menu, Optional(markings.Menu)); is(opened, Optional(ui_windows.Opened))
 	local stays_here = false
-	-- taken: what the current input region was computed from. wants_taken, wanted_since: the same for the next one, and since when it's unchanged.
-	local taken, wants_taken, wanted_since = "", "", 0
+	-- taken: what the current input region was computed from. wants_taken, wanted_since: the same for the next one, and since when it's unchanged. In a window that had another content, that one decided last what the window takes.
+	local taken, wants_taken, wanted_since = over and "\0" or "", "", 0
 	local places, had_edges = nil, false --: is(places, Optional(List(popups.Rect)))
 	local function colors_now() return options.seen().colors end
 	--: is_function(colors_now, {}, { markings.Colors })

@@ -28,6 +28,7 @@
 --   What a change costs is in everything.arranged; rows are made for what is seen.
 local arranged = require("everything.arranged")
 local arranging = require("everything.arranging")
+local bindings = require("ui.bindings")
 local read_values = require("files.read_values")
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
@@ -263,7 +264,12 @@ function M.new(o, around, feed)
 		return out
 	end
 	--: is_function(chosen, {}, { List(Thing) })
-	local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, frames = function(how) return around.drag_of("content:" .. how .. "drag", { "select area" }) ~= nil end, opens = around.opens, open = function(keys)
+	local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, frames = function(how) return around.drag_of("content:" .. how .. "drag", { "select area" }) ~= nil end, opens = around.opens, does = function(key, p)
+		local id, one = around.drag_of(bindings.of_press(p), nil), thing_at(key)
+		if not id or not one then return false end
+		around.run(id, { one })
+		return true
+	end, open = function(keys)
 		local all = {} --: is(all, List(Thing))
 		for _, key in ipairs(keys) do
 			local one = thing_at(key)

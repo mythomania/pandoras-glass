@@ -709,6 +709,8 @@ return function(options)
 	local function measure(path, share, most_depth, hear)
 		--: is(path, String); is(share, Number); is(most_depth, Number); is(hear, Function({ space_use.State }, {}))
 		local disk, is_over, told_at = start(), false, options.now_ms()
+		-- What the disk's process calls the pass while it has one.
+		local measured = nil --: is(measured, Optional(Value))
 		disk.hold()
 		local function finish(state)
 			--: is(state, space_use.State)
@@ -726,8 +728,9 @@ return function(options)
 		disk.ask("begin_measure", { path, disk_work.OUTERMOST, share, most_depth }, function(begun, why)
 			local id = begun and begun[1]
 			if not id then return fail(why) end
+			if is_over then return disk.ask("stop_measuring", { id }, function() end) end
+			measured = id
 			local function go_on()
-				if is_over then return disk.ask("stop_measuring", { id }, function() end) end
 				local with_uses = options.now_ms() - told_at >= USES_MS
 				disk.ask("go_on_measuring", { id, with_uses }, function(got, trouble)
 					if is_over then return end
@@ -743,9 +746,12 @@ return function(options)
 					end
 					local state = { uses = uses, files = files_seen, bytes = bytes, is_done = got[1] == true, why = nil } --: is(state, space_use.State)
 					if state.is_done then return finish(state) end
+					-- Asked before they are heard, and without them: the disk's process answers when a step's time has passed, and goes on by itself meanwhile.
 					told_at = options.now_ms()
-					hear(state)
 					go_on()
+					hear(state)
+					-- From here, so that hearing them takes at most as long as not hearing them, however many there are.
+					told_at = options.now_ms()
 				end)
 			end
 			--: is_function(go_on, {}, {})
@@ -754,6 +760,8 @@ return function(options)
 		return function()
 			if is_over then return end
 			is_over = true
+			-- Before the process is let go, so that it's the one that hears it: the pass goes on by itself there.
+			if measured then disk.ask("stop_measuring", { measured }, function() end) end
 			disk.let_go()
 		end
 	end
