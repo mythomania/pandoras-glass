@@ -368,11 +368,11 @@ end
 
 
 
--- areas: rules that are also the name of a place. nested: rules under which some arrangement has places and another hasn't,
+-- areas: rules that are also the name of a place, or lie over one (`over` of ui.lays.places), each with that place. nested: rules under which some arrangement has places and another hasn't,
 -- so that a name of a place counts only in some of them. kinds: of what has a rule. lays: all that can arrange what is in things of a rule.
 -- elements: what stands for a kind. layered: something has more than a color behind it; framed: and something a frame.
 -- page_layers: how many layers lie behind the page, at most. under: they can be seen behind those of the top.
---: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, Boolean), fits = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.Lay)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean }
+--: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, String), fits = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.Lay)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean }
 
 local function selector_of(on, name)
 	--: is(on, Sheet)
@@ -425,6 +425,13 @@ local function places_of(lay)
 	return names
 end
 --: is_function(places_of, { Optional(lays.Lay) }, { List(String) })
+
+-- What lies over a place, with the name of that place.
+local function over_in(lay)
+	--: is(lay, Optional(lays.Lay))
+	return lay and lay.kind == "places" and lay.over or {}
+end
+--: is_function(over_in, { Optional(lays.Lay) }, { Map(String, String) })
 
 local function is_share(size)
 	--: is(size, Optional(types.Size))
@@ -696,12 +703,24 @@ local function said(on, w, name, kind, first)
 		--: is(inner, List(String))
 		if on.nested[name] and #places > 0 then
 			for _, one in ipairs(places) do inner[#inner + 1] = inner_of(on, kind, one) .. " {\n\tgrid-area: " .. one .. ";\n}" end
+			local over, above = over_in(lay), {}
+			--: is(above, List(String))
+			for one in pairs(over) do above[#above + 1] = one end
+			table.sort(above)
+			for _, one in ipairs(above) do inner[#inner + 1] = inner_of(on, kind, one) .. " {\n\tgrid-area: " .. (over[one] or one) .. ";\n}" end
 		elseif on.nested[name] then
 			local all, seen = {}, {}
 			--: is(all, List(String))
 			--: is(seen, Map(String, Boolean))
 			for _, other in ipairs(on.lays[name] or {}) do
 				for _, one in ipairs(places_of(other)) do
+					if not seen[one] then all[#all + 1], seen[one] = inner_of(on, kind, one), true end
+				end
+				local above = {}
+				--: is(above, List(String))
+				for one in pairs(over_in(other)) do above[#above + 1] = one end
+				table.sort(above)
+				for _, one in ipairs(above) do
 					if not seen[one] then all[#all + 1], seen[one] = inner_of(on, kind, one), true end
 				end
 			end
@@ -737,7 +756,8 @@ local function said(on, w, name, kind, first)
 			for _, one in ipairs(inner) do blocks[#blocks + 1] = one end
 		end
 	end
-	if first and on.areas[name] then out[#out + 1] = "grid-area: " .. name end
+	local area = on.areas[name]
+	if first and area then out[#out + 1] = "grid-area: " .. area end
 	room_of(w, kind, out)
 	if w.least_w then
 		local least = rem(w.least_w)
@@ -1098,7 +1118,8 @@ function M.css(page, pictures, within)
 	end
 	for name, ways in pairs(on.lays) do
 		for _, lay in ipairs(on.nested[name] and {} or ways) do
-			for _, one in ipairs(places_of(lay)) do on.areas[one] = true end
+			for _, one in ipairs(places_of(lay)) do on.areas[one] = one end
+			for one, under in pairs(over_in(lay)) do on.areas[one] = under end
 			for _, one in ipairs(fitted_in(lay)) do on.fits[one] = true end
 		end
 	end

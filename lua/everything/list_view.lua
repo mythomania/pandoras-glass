@@ -311,14 +311,15 @@ function M.new(o, around, feed)
 		return arranging.text(part, has.supply, key, around.written, small and small.count)
 	end
 	--: is_function(text_of, { arranging.Part, String, Optional(way.Small) }, { String })
-	local function control_of(key)
-		--: is(key, String)
+	-- look: of its rule; nil: "control".
+	local function control_of(key, look)
+		--: is(key, String); is(look, Optional(String))
 		local control = feed.control and feed.control(key)
 		if not control then return nil end
-		local button = { kind = "button", key = "control", look = rule("control"), states = control.is_on and ON or nil, text = SIGNS[control.sign] or control.sign, label = control.label, press = control.press } --: is(button, things.Thing)
+		local button = { kind = "button", key = "control", look = rule(look or "control"), states = control.is_on and ON or nil, text = SIGNS[control.sign] or control.sign, label = control.label, press = control.press } --: is(button, things.Thing)
 		return button
 	end
-	--: is_function(control_of, { String }, { Optional(things.Thing) })
+	--: is_function(control_of, { String, Optional(String) }, { Optional(things.Thing) })
 	local function progress_of(key)
 		--: is(key, String)
 		local progress = feed.progress and feed.progress(key)
@@ -367,10 +368,15 @@ function M.new(o, around, feed)
 		local one, icon = thing_at(key), { kind = "group", key = "box", look = rule("icon_other"), children = {} } --: is(icon, things.Thing)
 		local small = nil --: is(small, Optional(way.Small))
 		if not is_unseen then small = small_of(key) end
-		if small and small.picture then icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } }
+		local pictured, progress = small ~= nil and small.picture ~= nil, progress_of(key)
+		local control = control_of(key, pictured and "icon_over" or nil)
+		if pictured then
+			-- The control is over the picture, where the arrangement of icon_middle has it.
+			local layers = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } --: is(layers, List(things.Thing))
+			if control then layers[2] = control end
+			icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = layers }
+		elseif control then icon = { kind = "group", key = "box", look = rule("icon_control"), children = { control } }
 		elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
-		local control, progress = control_of(key), progress_of(key)
-		if control then icon = { kind = "group", key = "box", look = rule("icon_control"), children = { control } } end
 		local link_to, title = around.link_to, { look = rule("title"), text = name_of(key) } --: is(title, things.Cell)
 		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } } end
 		if progress then
