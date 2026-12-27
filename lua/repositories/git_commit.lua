@@ -223,7 +223,7 @@ return function(o)
 		if not now then
 			local film, trouble = o.files.in_memory("repository", "")
 			if not film then return fail(own, trouble or "no room for what is read") end
-			local process, why = o.start({ directory = o.root .. "/lua/", module = "repositories/git_objects_work", libraries = {}, film = film, limits = LIMITS, start_ms = START_MS })
+			local process, why = o.start({ directory = o.root .. "/lua/", module = "repositories/git_objects_work", libraries = {}, film = film, readable = {}, limits = LIMITS, start_ms = START_MS })
 			if not process then
 				film:close()
 				return fail(own, why or "its reader can't be started")

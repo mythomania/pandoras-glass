@@ -3,6 +3,8 @@
 --
 -- Questions, each a word and numbers. `->`: the numbers of the answer. Written: what is in the shared memory then, from its first byte on. All pages and places count from 0. Places on a
 -- page are parts of its width and height, from the top left, whatever the file says about its origin and rotation.
+--   "font" charset, number, face -> nothing. Before "open": text of this charset (FXFONT_*_CHARSET) whose font isn't in the document is drawn with this face, from 0, of this readable file,
+--     from 1. Without one, it isn't drawn
 --   "open PASSWORD" size -> 1, count of pages; or 0, why: PASSWORD, NO_PDF, or FAILED. PASSWORD: its bytes in hex, or "". size: of the file in bytes
 --   "sizes" first -> count: the width and the height of so many pages from this one on, in points. Written: two doubles each. As many as SLICE_MS is enough for, at least one
 --   "tile" page, w, h, x, y, tile_w, tile_h -> tile_w, tile_h. The page is w by h pixels large then, and x, y is where the tile is in it. Written: its pixels, 0xAARRGGBB each
@@ -15,11 +17,15 @@
 --   "target" number -> page, 1 if the place is known, x and y in millionths
 -- An answer without a count that makes sense, such as for a page that can't be read, is an error.
 local child = require("locked.child")
+local c_harfbuzz = require("c.harfbuzz")
 local encodings = require("unicode.encodings")
+local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 local pdfium = require("c.pdfium")
 
---: System = { film = Optional(child.Film), place = child.Place, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { pdfium = pdfium.Library } }
+--: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.Place, memory = memories.Memory, now_ms = Function({}, { Number }), libraries = { pdfium = pdfium.Library, harfbuzz = c_harfbuzz.Library } }
+-- bytes: the font as PDFium gets it, once it was needed; "" if it can't be read
+--: Font = { file = child.Readable, face = Number, bytes = Optional(String) }
 --: Open = { document = pdfium.FPDF_DOCUMENT, pages = List({ index = Number, page = pdfium.FPDF_PAGE }) }
 -- What takes the user space of a page to the parts of it: x = a * x + c * y + e, y = b * x + d * y + f.
 --: Turned = { a = Number, b = Number, c = Number, d = Number, e = Number, f = Number }
@@ -38,6 +44,8 @@ local function work(sys)
 	--: is(sys, System)
 	local c, memory, place = sys.libraries.pdfium, sys.memory, sys.place
 	local file_size, opened = 0, nil --: is(opened, Optional(Open))
+	local fonts = {} --: is(fonts, Map(Number, Font))
+	local shaping = harfbuzz(sys.libraries.harfbuzz, memory)
 	local targets = {} --: is(targets, List(pdfium.FPDF_DEST))
 
 	local function get(at, room)
@@ -62,6 +70,51 @@ local function work(sys)
 		return c.FPDF_LoadCustomDocument(access, password)
 	end
 	--: is_function(load, { Number, Optional(String) }, { Optional(pdfium.FPDF_DOCUMENT) })
+
+	-- PDFium takes the default of a variable font, which is its thinnest weight in some, and thickens what has to be bold by itself.
+	local REGULAR = 400
+	-- All languages of a collection are in the same file.
+	local latest = nil --: is(latest, Optional({ file = child.Readable, bytes = memories.Bytes }))
+	local function bytes_of(font)
+		--: is(font, Font)
+		local known = font.bytes
+		if known then return known end
+		font.bytes = ""
+		local size, got = font.file.size, 0
+		if size == 0 then return "" end
+		local all = latest and latest.file == font.file and latest.bytes
+		if not all then
+			local room = memory.Bytes(size)
+			while got < size do
+				local more = font.file.read(got, room:part(got, size - got))
+				if not more or more == 0 then return "" end
+				got = got + more
+			end
+			all, latest = room, { file = font.file, bytes = room }
+		end
+		local own = shaping.single(all:view(0, size), font.face, REGULAR) or ""
+		font.bytes = own
+		return own
+	end
+	--: is_function(bytes_of, { Font }, { String })
+
+	-- A font's number for PDFium is its charset plus 1, as 0 means that there is none.
+	local function use_fonts()
+		local info = c.new.FPDF_SYSFONTINFO(1)
+		info:set_version(0, 2)
+		info:set_MapFont(0, function(_, _, _, charset) return fonts[charset] and charset + 1 or 0 end)
+		info:set_GetFontData(0, function(_, number, table_tag, room)
+			--: is(number, Number); is(table_tag, Number); is(room, Optional(memories.Bytes))
+			local font = fonts[number - 1]
+			-- Only the whole file is offered, never a table or a collection.
+			if not font or table_tag ~= 0 then return 0 end
+			local bytes = bytes_of(font)
+			if room and room:size() >= #bytes and bytes ~= "" then room:put(0, bytes) end
+			return #bytes
+		end)
+		info:set_DeleteFont(0, function() end)
+		c.FPDF_SetSystemFontInfo(info)
+	end
 
 	local function write(at, bytes)
 		--: is(at, Number); is(bytes, memories.Bytes)
@@ -149,6 +202,12 @@ local function work(sys)
 	--: is_function(target, { Optional(pdfium.FPDF_DEST) }, { Number })
 
 	local asked = {} --: is(asked, Map(String, Function({ List(Number), String }, { List(Number) })))
+	asked.font = function(numbers)
+		local charset, file, face = numbers[1], sys.readable[numbers[2] or 0], numbers[3]
+		if not charset or not file or not face then error("nobody asks that", 0) end
+		fonts[charset] = { file = file, face = face, bytes = nil }
+		return {}
+	end
 	asked.open = function(numbers, password)
 		if password:find("[^%x]") or #password % 2 ~= 0 then error("nobody asks that", 0) end
 		local given = {} --: is(given, List(String))
@@ -286,8 +345,9 @@ local function work(sys)
 	end
 
 	local function prepare()
-		-- LuaJIT makes the memory that C calls it through with the first such function, which a locked process can't.
+		-- LuaJIT makes the memory that C calls it through with the first such function, and lua/bind a type for each kind of them, which a locked process can't.
 		load(0, nil)
+		use_fonts()
 		return function(numbers, text)
 			--: is(numbers, List(Number)); is(text, String)
 			local word, rest = text:match("^(%l+) ?(.*)$")

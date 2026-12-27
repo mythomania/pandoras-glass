@@ -166,9 +166,26 @@ Taken by the agent that built docs/archives.md, not settled by the user.
 Taken by the app's agent for the design in [boards](boards.md), not settled by the user.
 
 - **Clicking a file on a board** selects it; a double-click or Enter goes into it, so that the wheel scrolls its text. Otherwise the wheel moves the board.
-- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button or Space+drag.
+- **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel or the middle button; Space+drag isn't built yet.
+- **A finger** that drags from empty space pans, as a finger has no wheel. Taken: an area is only selected with a mouse or pen.
+- **Ctrl+plus, Ctrl+minus and Ctrl+0 in the page** zoom the whole page, as the browser does, both over pictures and boards; Ctrl+wheel and two fingers zoom the picture or board. Taken: this, as people with poor sight rely on those keys.
+- **Duplicating what the app can't show** (an item of a kind it doesn't know). Taken: it's left out; the item itself stays in the file as it is.
 - **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
 - **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
-- **The background color that Excalidraw keeps in a drawing** isn't shown. Taken: the board has the background of the program, so that it's dark in the dark mode, with the drawing's colors turned around as Excalidraw does it.
+- **The background color that Excalidraw keeps in a drawing** is shown, opaque, in the dark mode turned around as Excalidraw does it. Taken: if the settings say how opaque windows are, it has that opacity.
 - **Web addresses on a board** are cards. Taken: nothing is loaded before a click.
 - **tldraw.** Taken: reading only, and later.
+
+
+## Lists of things that aren't files
+Taken by the agent that wrote the design in [lists](lists.md), not settled by the user. Nothing is built.
+
+- **Squares, while the pointer rests.** With nothing selected, scrolling goes toward the square under the pointer, and after each step the squares are laid out anew. Taken: the folder first scrolled toward stays the target until the pointer moves 8 pixels or a button is pressed, and is drawn as hovered meanwhile. Otherwise each step would go toward whatever landed under the pointer.
+- **Squares, when the selection is the shown folder or above it.** It gives no direction then. Taken: the square under the pointer is the target.
+- **Asking before ending things.** Taken: only "Kill" asks, as the one function marked destructive; "End" and stopping a service don't, and say that they can't be undone or offer Undo. Ending something that the app itself runs under, such as the desktop session, asks too.
+- **A list that re-sorts while you look at it.** Taken: the order stands still while a pointer button is down on it or a menu of it is open, and otherwise follows every update. Open: whether it should only change on a key or click.
+- **Whose processes are listed.** Taken: everyone's, as far as the system shows them; only your own can be ended.
+- **How often processes are measured.** Taken: every 2 seconds, a setting, and only while a window shows them.
+- **Sizes in disk usage.** Taken: the files' own sizes, with a note that holes, compression and shared blocks aren't seen. Space actually taken on disk is later.
+- **Which systemd units.** Taken: services and timers; sockets, mounts and targets not yet.
+- **Processes and services in the page shared with other devices.** Taken: not handed to them.

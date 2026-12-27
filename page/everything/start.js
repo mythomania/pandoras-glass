@@ -1,7 +1,6 @@
 // Starts the program in a browser (lua/in_page/program.lua) with `window`, and with what is written in JavaScript here.
 import start from "../in_page/program.js";
-import { key_of, show } from "../show.js";
-import { sheets } from "../sheets.js";
+import { large_of, native } from "../native.js";
 import { FILES, given_files, given_of } from "../window/transfer.js";
 import { buffers, side } from "../web/asking.js";
 import drawing_documents from "./drawing_documents.js";
@@ -15,11 +14,11 @@ const picture_of = (/** @type {string} */ svg, /** @type {number} */ w, /** @typ
 
 /** For in_page/presentation.lua. */
 const bridge = {
-	FILES, given_of, key_of, picture_of, put_backdrop, sheets,
-	show: (/** @type {any} */ { view, pictures, ...o }) => show({ ...o,
-		pictures: (name) => pictures(name) ?? view?.pictures?.(name) ?? view?.large?.(name)?.picture,
-		stepped: view && ((/** @type {string} */ name) => view.large?.(name)?.stepped),
-		drawn: view && ((/** @type {string} */ name) => view.documents?.(name)) }),
+	FILES, given_of, native, picture_of, put_backdrop,
+	addressed: (/** @type {unknown} */ pictures) => pictures,
+	picture_in: (/** @type {any} */ view, /** @type {string} */ name) => view.pictures?.(name) ?? view.large?.(name)?.picture,
+	large_in: (/** @type {any} */ view, /** @type {string} */ name) => large_of(view.large?.(name)?.stepped),
+	document_in: (/** @type {any} */ view, /** @type {string} */ name) => view.documents?.(name),
 	difference: (/** @type {import("../ui/field.js").Field} */ field) => field.difference(),
 	read_only: (/** @type {any} */ { key, look, letters, field }) => ({ kind: "text", key, look, letters, text: field.text(), coloring: field.coloring }),
 	is_text: (/** @type {EventTarget | undefined} */ node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement,

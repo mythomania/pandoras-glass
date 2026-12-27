@@ -7,6 +7,7 @@ local board_views = require("everything.board_views")
 local board_way = require("everything.ways.board")
 local carried = require("web.carried")
 local files = require("files.file")
+local ids = require("boards.ids")
 local json = require("web.json")
 local paints = require("draw.paint")
 local results = require("results")
@@ -18,7 +19,23 @@ local thing = require("everything.thing")
 return function(o)
 	--: is(o, Options)
 	local kind = board_carried.Board(o.side)
-	local opener = { read = function(around, format, text, told)
+	local opener = { new_id = function()
+		-- The one for pages needs no bytes.
+		return ids(function() return "" end)
+	end, change = function(around, format, edits, told)
+		local file = o.file_of(around.thing)
+		if not file then return told(nil, {}, "it isn't a file") end
+		-- The window only writes over a file that it has read.
+		around.read_again(function(content)
+			if content.is ~= "done" then return told(nil, {}, results.why(content)) end
+			o.boards(function(there)
+				there.change({ file = file, format = format, edits = edits }, function(result)
+					if result.is ~= "done" then return told(nil, {}, results.why(result)) end
+					told(result.value.content, result.value.unfit, nil)
+				end)
+			end)
+		end)
+	end, read = function(around, format, text, told)
 		local steps, file = results.steps(), o.file_of(around.thing)
 		if not file then
 			told(nil, "it isn't a file")

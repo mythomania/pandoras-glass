@@ -1438,14 +1438,14 @@
 --   src/hb-ot-layout-gsubgpos.hh:335  in a struct that is only ever a local variable
 --   src/hb-ot-layout-gsubgpos.hh:398  in a struct that is only ever a local variable
 --   src/hb-ot-layout-gsubgpos.hh:7048  in a table that belongs to the face itself
---   src/hb-ot-layout-gsubgpos.hh:830  only for subsetting, which we don't call
+--   src/hb-ot-layout-gsubgpos.hh:830  only for subsetting: gone when hb_subset_or_fail returns, as nothing asks for an accelerator that stays (hb-subset.cc:423, 509)
 --   src/hb-ot-map.hh:287  in a struct that is only ever a local variable
 --   src/hb-ot-shape.cc:453  in a struct that is only ever a local variable
 --   src/hb-ot-shape.hh:188  in a struct that is only ever a local variable
 --   src/hb-shape-plan.hh:77  in a plan that the face itself keeps and frees
---   src/hb-subset-accelerator.hh:132  only for subsetting, which we don't call
---   src/hb-subset-plan.hh:180  only for subsetting, which we don't call
---   src/hb-subset-plan.hh:187  only for subsetting, which we don't call
+--   src/hb-subset-accelerator.hh:132  only for subsetting: gone when hb_subset_or_fail returns, as nothing asks for an accelerator that stays (hb-subset.cc:423, 509)
+--   src/hb-subset-plan.hh:180  only for subsetting: gone when hb_subset_or_fail returns, as nothing asks for an accelerator that stays (hb-subset.cc:423, 509)
+--   src/hb-subset-plan.hh:187  only for subsetting: gone when hb_subset_or_fail returns, as nothing asks for an accelerator that stays (hb-subset.cc:423, 509)
 --
 -- hb_blob_t
 --   src/OT/Color/svg/svg.hh:164  a document that belongs to a face
@@ -1459,8 +1459,8 @@
 --   src/hb-ot-cff2-table.hh:541  a table that belongs to a face
 --   src/hb-ot-maxp-table.hh:205  a table that belongs to a face
 --   src/hb-sanitize.hh:449  in a struct that is only ever a local variable
---   src/hb-subset-cff-common.hh:728  only for subsetting, which we don't call
---   src/hb-subset.hh:63  only for subsetting, which we don't call
+--   src/hb-subset-cff-common.hh:728  only for subsetting: gone when hb_subset_or_fail returns (hb-subset.cc:423)
+--   src/hb-subset.hh:63  a local variable of hb_subset_or_fail (hb-subset.cc:417-423)
 --
 -- hb_buffer_t
 --   src/hb-aat-layout-common.hh:124  in a struct that is only ever a local variable
@@ -1573,4 +1573,80 @@
 --:   is_between(slant, -1, 1)
 --:     seen_in_code("harfbuzz 15.2.0", "src/hb-font.hh:247")
 --        int64_t x1 = (int64_t) extents->x_bearing + (int64_t) floorf (hb_min (y1 * slant_xy, y2 * slant_xy));
+--: end
+
+-- Its sets are its own, and nothing else changes it here.
+--: takes_any_order(hb_subset_input_t)
+--:   seen_in_code("harfbuzz 15.2.0", "src/hb-subset-input.cc:206")
+--    hb_subset_input_t *input = hb_object_create<hb_subset_input_t>();
+
+--: function c.hb_subset_input_create_or_fail()
+--:   is_failure(NULL)
+--:     documented("harfbuzz 15.2.0", "src/hb-subset-input.cc:198")
+--      Return value: (transfer full): New subset input, or `NULL` if failed. Destroy
+--:   is_released_by(result, hb_subset_input_destroy)
+--:     documented("harfbuzz 15.2.0", "src/hb-subset-input.cc:199")
+--      with hb_subset_input_destroy().
+--:   is_new(result)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-subset-input.cc:206")
+--      hb_subset_input_t *input = hb_object_create<hb_subset_input_t>();
+--: end
+
+--: function c.hb_subset_input_destroy(input)
+--:   releases(input)
+--:     documented("harfbuzz 15.2.0", "src/hb-subset-input.cc:240-241")
+--      Decreases the reference count on @input, and if it reaches zero, destroys
+--: end
+
+--: function c.hb_subset_input_keep_everything(input)
+--:   keeps_nothing(input)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-subset-input.cc:396-421")
+--      hb_set_t *set = hb_subset_input_set (input, idx);
+--: end
+
+--: function c.hb_subset_input_pin_axis_location(input, face, axis_tag, axis_value)
+--:   keeps_nothing(input)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-subset-input.cc:514")
+--      return input->axes_location.set (axis_tag, Triple (val, val, val));
+--:   keeps_nothing(face)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-subset-input.cc:510")
+--      if (!hb_ot_var_find_axis_info (face, axis_tag, &axis_info))
+--:   takes_any(axis_tag)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-subset-input.cc:510")
+--      if (!hb_ot_var_find_axis_info (face, axis_tag, &axis_info))
+--:   is_between(axis_value, -32768, 32767)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-subset-input.cc:513")
+--      double val = hb_clamp((double) axis_value, (double) axis_info.min_value, (double) axis_info.max_value);
+--: end
+
+-- The new face has memory of its own, except for tables that stay as they were, which are parts of the blob of the first.
+--: function c.hb_subset_or_fail(source, input)
+--:   is_kept_by(source, result)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-subset.cc:154")
+--      hb_blob_t* blob = hb_face_reference_table (face, tag);
+--:   keeps_nothing(input)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-subset-plan.cc:777-844")
+--      flags = input->flags;
+--:   is_failure(NULL)
+--:     documented("harfbuzz 15.2.0", "src/hb-subset.cc:401-402")
+--      Subsets a font according to provided input. Returns nullptr
+--:   is_released_by(result, hb_face_destroy)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-subset.cc:514")
+--      return success ? hb_face_reference (plan->dest) : nullptr;
+--:   is_new(result)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-subset-plan.cc:810")
+--      dest = hb_face_builder_create ();
+--: end
+
+--: function c.hb_face_reference_blob(face)
+-- a face of a file gives back the blob that it was made of
+--:   is_new_or_kept_by(result, face)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-face.cc:732")
+--      hb_blob_t *blob = face->reference_table (HB_TAG_NONE);
+--:   is_kept_by(face, result)
+--:     seen_in_code("harfbuzz 15.2.0", "src/hb-face.cc:732")
+--      hb_blob_t *blob = face->reference_table (HB_TAG_NONE);
+--:   is_failure(hb_blob_get_empty())
+--:     documented("harfbuzz 15.2.0", "src/hb-face.cc:724")
+--      face, otherwise it returns an empty blob.
 --: end

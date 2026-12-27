@@ -26,32 +26,30 @@ local COLORS = { "red", "orange", "yellow", "green", "cyan", "purple" } --: is(C
 local NAMELESS = "?"
 local HOLDS = { "text", "file", "address", "group", "line", "color", "order" } --: is(HOLDS, List(String))
 
-local function text_in(place, name)
-	--: is(place, JsonPlace); is(name, String)
-	local own = place.fields[name]
-	return own and schema.text(own.value)
+local function text_in(fields, name)
+	--: is(fields, schema.Fields); is(name, String)
+	return schema.text(fields[name])
 end
---: is_function(text_in, { JsonPlace, String }, { Optional(String) })
-local function number_in(place, name)
-	--: is(place, JsonPlace); is(name, String)
-	local own = place.fields[name]
-	return own and schema.number(own.value) or 0
+--: is_function(text_in, { schema.Fields, String }, { Optional(String) })
+local function number_in(fields, name)
+	--: is(fields, schema.Fields); is(name, String)
+	return schema.number(fields[name]) or 0
 end
---: is_function(number_in, { JsonPlace, String }, { Number })
+--: is_function(number_in, { schema.Fields, String }, { Number })
 local function look_in(place)
-	--: is(place, JsonPlace)
+	--: is(place, schema.Fields)
 	local color = text_in(place, "color")
 	for i, one in ipairs(COLORS) do if color == tostring(i) then color = one break end end
 	return { color = color, fill = nil, line_width = nil, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = true }
 end
---: is_function(look_in, { JsonPlace }, { boards.Look })
+--: is_function(look_in, { schema.Fields }, { boards.Look })
 local function whole(number) return math.floor(number + 0.5) end
 --: is_function(whole, { Number }, { Number })
 local function no_belongs() return { groups = {}, frame = nil, link = nil, is_locked = false } end
 --: is_function(no_belongs, {}, { boards.Belongs })
 
 local function what_of(place)
-	--: is(place, JsonPlace)
+	--: is(place, schema.Fields)
 	local kind = text_in(place, "type") or ""
 	if kind == "text" then return { is = "text", text = text_in(place, "text") or "", is_markdown = true, is_wrapped = true }
 	elseif kind == "file" then
@@ -61,7 +59,7 @@ local function what_of(place)
 	elseif kind == "group" then return { is = "group", text = text_in(place, "label") or "" }
 	else return { is = "unknown", name = kind } end
 end
---: is_function(what_of, { JsonPlace }, { boards.What })
+--: is_function(what_of, { schema.Fields }, { boards.What })
 
 local SIDES = { "top", "right", "bottom", "left" } --: is(SIDES, List(String))
 local function side_of(place, side)
@@ -121,26 +119,36 @@ end
 
 local function read_all(content, pause)
 	--: is(content, String); is(pause, Optional(Function({}, {})))
-	local root, why = json_places.read(content, pause)
+	local nodes, lines, by_id, numbers, edges, all_nodes, all_edges, is_wrong = {}, {}, {}, {}, {}, {}, {}, false
+	-- An edge can come before the nodes that it's between.
+	--: is(all_nodes, List(schema.Fields)); is(all_edges, List(schema.Fields)); is(is_wrong, Boolean)
+	local function keep(all)
+		--: is(all, List(schema.Fields))
+		return function(_, value)
+			--: is(value, Json)
+			local fields = schema.fields(value)
+			if fields then all[#all + 1] = fields else is_wrong = true end
+		end
+	end
+	--: is_function(keep, { List(schema.Fields) }, { Function({ Number, Json }, {}) })
+	local root, why = json_places.outline(content, { nodes = keep(all_nodes), edges = keep(all_edges) }, pause)
 	if not root then return nil, why end
-	if not schema.fields(root.value) then return nil, "this isn't a canvas" end
-	local nodes, lines, by_id, numbers, edges = {}, {}, {}, {}, {}
+	if is_wrong then return nil, "a node or an edge isn't an object" end
 	--: is(nodes, List(Item)); is(lines, List(Item)); is(by_id, Map(String, Item)); is(numbers, Map(String, Number)); is(edges, Map(String, Number))
 	local function id_of(place, sign, number)
-		--: is(place, JsonPlace); is(sign, String); is(number, Number)
+		--: is(place, schema.Fields); is(sign, String); is(number, Number)
 		local id = text_in(place, "id") or ""
 		return (id == "" or by_id[id]) and NAMELESS .. sign .. number or id
 	end
-	--: is_function(id_of, { JsonPlace, String, Number }, { String })
-	for number, place in ipairs(root.fields.nodes and root.fields.nodes.items or {}) do
+	--: is_function(id_of, { schema.Fields, String, Number }, { String })
+	for number, place in ipairs(all_nodes) do
 		if pause then pause() end
-		if not schema.fields(place.value) then return nil, "a node isn't an object" end
 		local id = id_of(place, "", number)
 		local at = { x = number_in(place, "x"), y = number_in(place, "y"), width = number_in(place, "width"), height = number_in(place, "height"), turned_radians = 0 } --: is(at, Place)
 		local own = { id = id, place = at, look = look_in(place), belongs = no_belongs(), what = what_of(place) } --: is(own, Item)
 		nodes[#nodes + 1], by_id[id], numbers[id] = own, own, number
 	end
-	for number, place in ipairs(root.fields.edges and root.fields.edges.items or {}) do
+	for number, place in ipairs(all_edges) do
 		if pause then pause() end
 		local from, to = by_id[text_in(place, "fromNode") or ""], by_id[text_in(place, "toNode") or ""]
 		-- One that leads nowhere is seen by nobody.
@@ -168,9 +176,9 @@ local function read(content, pause)
 end
 --: is_function(read, { String, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
 
-local function write(content, board)
-	--: is(content, String); is(board, boards.Board)
-	local was, why = read_all(content, nil)
+local function write(content, board, pause)
+	--: is(content, String); is(board, boards.Board); is(pause, Optional(Function({}, {})))
+	local was, why = read_all(content, pause)
 	if not was then return nil, why end
 	local by_id, nodes, edges, no_nodes, no_edges = {}, {}, {}, {}, {}
 	--: is(by_id, Map(String, Item)); is(nodes, List(json_items.Wanted)); is(edges, List(json_items.Wanted)); is(no_nodes, List(Number)); is(no_edges, List(Number))
@@ -179,6 +187,7 @@ local function write(content, board)
 	for id, number in pairs(was.numbers) do if not by_id[id] then no_nodes[#no_nodes + 1] = number end end
 	for id, number in pairs(was.edges) do if not by_id[id] then no_edges[#no_edges + 1] = number end end
 	for _, one in ipairs(board.items) do
+		if pause then pause() end
 		local fields, problem = fields_of(one, by_id)
 		if not fields then return nil, problem end
 		local before, number = was.by_id[one.id], was.numbers[one.id] or was.edges[one.id]
@@ -191,14 +200,14 @@ local function write(content, board)
 		if is_line then edges[#edges + 1] = wanted else nodes[#nodes + 1] = wanted end
 	end
 	local function written()
-		local text, problem = json_items.write(content, was.root, "nodes", nodes, no_nodes)
+		local text, problem = json_items.write(content, was.root, "nodes", nodes, no_nodes, pause)
 		local root = was.root
 		if text and text ~= content then
-			local again, trouble = json_places.read(text)
+			local again, trouble = json_places.outline(text, { nodes = function() end, edges = function() end }, pause)
 			if not again then return nil, trouble end
 			root = again
 		end
-		if text then text, problem = json_items.write(text, root, "edges", edges, no_edges) end
+		if text then text, problem = json_items.write(text, root, "edges", edges, no_edges, pause) end
 		return text, problem
 	end
 	--: is_function(written, {}, { Optional(String), Optional(String) })
@@ -210,7 +219,7 @@ local function write(content, board)
 	if not text then return nil, problem end
 	return { format = M.FORMAT, content = text, board = board }, nil
 end
---: is_function(write, { String, boards.Board }, { Optional(boards.File), Optional(String) })
+--: is_function(write, { String, boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
 
 function M.reader(_)
 	return { format = M.FORMAT, read = read, write = write, new = function() return read('{\n\t"nodes":[],\n\t"edges":[]\n}') or error("it can be read") end }

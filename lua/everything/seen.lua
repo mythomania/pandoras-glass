@@ -32,8 +32,8 @@ local floor, max, min = math.floor, math.max, math.min
 --: Backdrop = { window = List(kinds.Effect), finder = List(kinds.Effect), menu = List(kinds.Effect), marking = List(kinds.Effect), panel = List(kinds.Effect) }
 -- What is behind a transparent picture, if that is another one. file: its path as in the settings. mode: of ui.filling. insets: top, right, bottom, left
 --: Background = { file = String, mode = String, scale = Number, insets = Optional(List(Number)) }
--- For a document that lua/pages draws. The sheet is for what is around it. raised: behind code and headings of tables. letters: a factor for their size.
---: Document = { sheet = looks.Sheet, ink = Number, pale = Number, line = Number, accent = Number, raised = Number, letters = Number, halo = Optional({ color = Number, wide = Number }) }
+-- For a document that lua/pages draws. The sheet is for what is around it. raised: behind code and headings of tables. letters: a factor for their size. own_paper: how opaque the background is that a document brings along itself, 0 to 1: all of it, unless the settings say how opaque windows are.
+--: Document = { sheet = looks.Sheet, ink = Number, pale = Number, line = Number, accent = Number, raised = Number, letters = Number, own_paper = Number, halo = Optional({ color = Number, wide = Number }) }
 -- opaque: the colors of a control that lies over other text.
 --: Seen = { opaque = markings.Colors, background = Optional(Background), picture_mode = String, insets = Optional(List(Number)), document = Document, search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String }, { looks.Sheet }), behind = String, through = Boolean, sort = Map(String, String), filter = Map(String, String), layout = Map(String, String), help = Help, editor = declared_settings.TextEditor, hides = Function({ String }, { Boolean }), model = declared_settings.Model, font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.Colors, marking = markings.Colors, panel = markings.Colors, backdrop = Backdrop, marking_opacity = Number, panel_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
 
@@ -123,8 +123,8 @@ local function arranged(look)
 end
 --: is_function(arranged, { declared_settings.Layer }, { Map(String, String), Map(String, String), Map(String, String) })
 
-function M.new(look, is_blurred, least, font, code_font)
-	--: is(look, declared_settings.Layer); is(is_blurred, Boolean); is(least, Optional(Number)); is(font, choices.Choice); is(code_font, choices.Choice)
+function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
+	--: is(look, declared_settings.Layer); is(is_blurred, Boolean); is(least, Optional(Number)); is(font, choices.Choice); is(code_font, choices.Choice); is(is_opacity_set, Boolean)
 	local colors, scale = look.colors, look.background_picture.scale.value
 	local sort, filter, layout = arranged(look)
 	local path = look.background_picture.path.value
@@ -395,9 +395,11 @@ function M.new(look, is_blurred, least, font, code_font)
 	end
 	--: is_function(picture, { String }, { looks.Sheet })
 	local own_button = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, { active = true, ring = accented } } } --: is(own_button, looks.Rule)
-	local document = { ink = ink, pale = pale, line = thin(line, max(0.5, 0.8 * edge)), accent = accent, raised = thin(ink, 0.08), letters = letters, halo = window_halo > 0 and { color = paper, wide = HALO * window_halo } or nil,
+	local document = { ink = ink, pale = pale, line = thin(line, max(0.5, 0.8 * edge)), accent = accent, raised = thin(ink, 0.08), letters = letters, own_paper = is_opacity_set and window or 1, halo = window_halo > 0 and { color = paper, wide = HALO * window_halo } or nil,
 		sheet = looks.sheet(with_search({ page = { fill = ground, color = inked, halo = window_edge, size = letters }, top = { across = 1.25 * space }, trouble = { size = 0.875, down = 0.375 }, search_bar = { lay = { kind = "across", gap = 0.5 }, down = 0.5 },
-			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } } })) } --: is(document, Document)
+			choice = { fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft } } },
+			-- Instead of the document: why it isn't there, and buttons that change that.
+			says = { across = 1, down = 0.75, lay = { kind = "down", gap = 0.625 } }, buttons = { lay = { kind = "across", gap = 0.375 } } })) } --: is(document, Document)
 	return {
 		document = document, search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, behind = look.transparent_picture_background.value, background = background, picture_mode = look.picture.scaling_mode.value, insets = look.picture.nine_patch_edges_pixels.value, through = look.click_through_empty_space.value,
 		sort = sort, filter = filter, font = font, code_font = code_font, layout = layout, editor = look.text_editor, hides = hidden_by(look.window_controls), model = look.model, help = { problems = look.typing_help.problem_markers.value, completion = look.typing_help.completion_suggestions.value, explanations = look.typing_help.hover_explanations.value },
@@ -426,6 +428,6 @@ function M.new(look, is_blurred, least, font, code_font)
 		line = thin(mixed(line, ink, 0.75), edge), round = { window = WINDOW * round, control = CONTROL * round }, window = window, checkers = { one = mixed(paper, ink, 0.92), other = mixed(paper, ink, 0.75) },
 	}
 end
---: is_function(M.new, { declared_settings.Layer, Boolean, Optional(Number), choices.Choice, choices.Choice }, { Seen })
+--: is_function(M.new, { declared_settings.Layer, Boolean, Optional(Number), choices.Choice, choices.Choice, Boolean }, { Seen })
 
 return M

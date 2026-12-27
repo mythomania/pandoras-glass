@@ -73,7 +73,7 @@ function M.collect(reading, part, text, is_xhtml)
 	local function look(element)
 		--: is(element, Element)
 		for _, one in ipairs(tags.children(element, nil)) do
-			local id = one.attributes.id
+			local id = one.attributes.id or one.name == "a" and one.attributes.name or nil
 			if id and not by_id[id] then by_id[id] = one end
 			if has_role(one, "footnote") or has_role(one, "endnote") or has_role(one, "rearnote") then is_note[one] = true end
 			if has_role(one, "noteref") then refers[(one.attributes.href or ""):match("^#(.+)$") or ""] = true end
@@ -85,6 +85,9 @@ function M.collect(reading, part, text, is_xhtml)
 	end
 	--: is_function(look, { Element }, {})
 	look(top)
+	local ids = {} --: is(ids, Map(String, Number))
+	for id, one in pairs(by_id) do ids[id] = one.from end
+	reading.ids[part] = ids
 
 	-- The spaces before it belong to it, so that none are left when it's gone.
 	local function place(from, to)
@@ -641,7 +644,7 @@ function M.reader(tools)
 		--: is(none, List(results.Loss))
 		local reading, why = language.read({ original.content })
 		if not reading then return results.later(tools, told, results.failed(why or "")) end
-		return results.later(tools, told, results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, parts = { original.content }, reading = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), none))
+		return results.later(tools, told, results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, parts = { original.content }, reading = reading, pack = source.pack_text(tools), finish = function(document, its) document.leads_to = source.leads_to(its, source.place_here) end, is_text = true }), none))
 	end }
 end
 --: is_function(M.reader, { results.Tools }, { documents.Reader })

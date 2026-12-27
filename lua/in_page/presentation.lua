@@ -8,6 +8,7 @@ local changes = require("things.changes")
 local copying = require("in_page.copying")
 local desks = require("in_page.desk")
 local fonts = require("in_page.fonts")
+local keys = require("in_page.keys")
 local looks = require("ui.looks")
 local markings = require("ui.marking")
 local offering = require("in_page.offering")
@@ -15,6 +16,8 @@ local palettes = require("in_page.palette")
 local parts = require("in_page.parts")
 local presentations = require("everything.presentation")
 local selections = require("window.selections")
+local sheets = require("in_page.sheets")
+local showing = require("in_page.showing")
 local styles = require("in_page.presentation_styles")
 local things = require("ui.things")
 
@@ -22,7 +25,7 @@ local M = {}
 
 --: local Window = presentations.Window
 
--- Logical pixels: how far a pointer moves before it is a drag (as in planes.js); the size of new windows.
+-- Logical pixels: how far a pointer moves before it is a drag (as in in_page.planes); the size of new windows.
 local SLOP, FIRST_W, FIRST_H = 4, 640, 480
 -- How long after something was done it's saved.
 local SAVE_MS = 300
@@ -80,6 +83,13 @@ function M.new(browser, bridge, shared)
 			end
 		end
 	end
+	-- A press beside the windows would give the focus to <body>, where no key reaches the active one. The way out of a frame, such as that of a PDF, which keeps all keys.
+	document.listen.mousedown(function(e)
+		local target, focused = browser.Element.of(e.target), document.activeElement
+		if not target or not target.matches("html, body, .desk") then return end
+		e.preventDefault()
+		if not focused or focused == document.body or focused.matches("div[role=document]") then desk.focus() end
+	end)
 	document.listen.dragover(refuse)
 	document.listen.drop(refuse)
 	-- What the next window is called, as the interface for all presentations has no word for it.
@@ -232,11 +242,11 @@ function M.new(browser, bridge, shared)
 		end, { signal = signal })
 
 		local pictures = view.pictures
-		local put_on = bridge.sheets(function(name) return pictures and pictures(name) or nil end, root)
+		local put_on = sheets.new(browser, bridge.addressed(function(name) return pictures and pictures(name) or nil end), root)
 		local timer = nil --: is(timer, Optional(browsers.Timer))
 		-- Lists find what is typed. As in a window of the desktop, what is bound to typing comes before that, so this has to hear of it first.
 		root.listen.keydown(function(e)
-			local target, key = browser.Element.of(e.target), bridge.key_of(e)
+			local target, key = browser.Element.of(e.target), keys.of(e)
 			if e.isComposing or not target or bridge.is_text(target) or target.closest("menu, dialog, button") then return end
 			for _, one in ipairs(bindings.presses(key)) do
 				if one == "character" and press(one, false, key.text) then
@@ -245,7 +255,7 @@ function M.new(browser, bridge, shared)
 				end
 			end
 		end, { capture = true, signal = signal })
-		local shown = bridge.show({ root = root, prefix = prefix, signal = signal, kept = options.kept, page = page, view = view, wear = function(now)
+		local shown = showing.new(browser, bridge.native, { root = root, prefix = prefix, signal = signal, kept = options.kept, page = page, wear = function(now)
 			local seen, is_paper, style = options.seen(), view.is_paper == true, root.style
 			fonts.put(style, seen.font, seen.code_font)
 			style.setProperty("--edge", is_paper and looks.hex(seen.line) or "transparent")
@@ -255,7 +265,7 @@ function M.new(browser, bridge, shared)
 			style.setProperty("--round", seen.round.window .. "px")
 			root.classList.toggle("clear", not is_paper or seen.window == 0)
 			return put_on(now)
-		end, pictures = bar.pictures, noted = function()
+		end, pictures = bridge.addressed(function(name) return bar.pictures(name) or bridge.picture_in(view, name) end), large = function(name) return bridge.large_in(view, name) end, drawn = function(name) return bridge.document_in(view, name) end, share = function() return 1 end, noted = function()
 			fit()
 			if timer then return end
 			timer = browser.setTimeout(function()
@@ -320,10 +330,10 @@ function M.new(browser, bridge, shared)
 		document.listen.pointerup(let_go, { capture = true, signal = signal })
 		document.listen.pointercancel(let_go, { capture = true, signal = signal })
 		root.listen.dblclick(function(e) if is_bar(e) then desk.fill(id) end end, { signal = signal })
-		-- After what has the focus had its turn, as show.js listens first.
+		-- After what has the focus had its turn, as in_page.showing listens first.
 		root.listen.keydown(function(e)
 			if e.defaultPrevented or e.isComposing then return end
-			local key = bridge.key_of(e)
+			local key = keys.of(e)
 			local name = bindings.of_key(key)
 			-- It closes the dialog, which the browser does.
 			if key.key == "escape" and root.querySelector("dialog:modal") then return end
@@ -336,7 +346,7 @@ function M.new(browser, bridge, shared)
 		end, { capture = true, signal = signal })
 		-- After what has the focus.
 		root.listen.keydown(function(e)
-			local key = bridge.key_of(e)
+			local key = keys.of(e)
 			if e.isComposing or bindings.is_modifier(key) then return end
 			local ends, is_in_text = offered(), bridge.is_text(e.target)
 			if not e.defaultPrevented then

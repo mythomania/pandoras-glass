@@ -71,11 +71,11 @@ function M.page(document, options)
 	--: is(names, Set(String))
 	--: is(sources, Map(Element, Block)); is(notes, List(documents.Note))
 	local add_blocks
+	local leads, ids = {}, {} --: is(leads, Map(Mark, documents.TextBlock)); is(ids, Map(Block, String))
+	for _, one in ipairs(document.leads_to or {}) do leads[one.link] = one.block end
 
-	-- What links call a heading that has no name of its own: as GitHub and most others have it, so that a list of contents works.
-	local function named(text)
-		--: is(text, String)
-		local plain = text:lower():gsub("[%z\1-\31!-,./:-@%[-%^`{-~]", ""):gsub(" ", "-")
+	local function unique(plain)
+		--: is(plain, String)
 		local name, count = plain, 0
 		while names[name] do
 			count = count + 1
@@ -84,6 +84,27 @@ function M.page(document, options)
 		names[name] = true
 		return name
 	end
+	--: is_function(unique, { String }, { String })
+	-- What links call a heading that has no name of its own: as GitHub and most others have it, so that a list of contents works.
+	local function named(text)
+		--: is(text, String)
+		local plain = text:lower():gsub("[%z\1-\31!-,./:-@%[-%^`{-~]", ""):gsub(" ", "-")
+		return unique(plain)
+	end
+	-- What links call a block that they lead to.
+	local function id_of(block)
+		--: is(block, documents.TextBlock)
+		local id = ids[block]
+		if id then return id end
+		local new_id = "place"
+		if block.is == "heading" then
+			local name = block.name
+			new_id = name and unique(name) or named(block.text)
+		else new_id = unique(new_id) end
+		ids[block] = new_id
+		return new_id
+	end
+	--: is_function(id_of, { documents.TextBlock }, { String })
 
 	-- What a mark puts around its text, or instead of it; nil: nothing.
 	local function around(mark, text)
@@ -92,7 +113,8 @@ function M.page(document, options)
 		elseif mark.is == "code" then return new("code"), false
 		elseif mark.is == "link" then
 			local title = mark.title
-			local own = { href = mark.address }
+			local target = leads[mark]
+			local own = { href = target and "#" .. id_of(target) or mark.address }
 			--: is(own, Map(String, String))
 			if title then own.title = title end
 			return new("a", own), false
@@ -252,9 +274,8 @@ function M.page(document, options)
 			own = new("p", { dir = "auto" })
 			add_text(own, block.text, block.marks)
 		elseif block.is == "heading" then
-			local level, name = math.max(1, math.min(6, block.level)), block.name
-			own = new("h" .. level, { dir = "auto" })
-			own.attributes.id = name or named(block.text)
+			own = new("h" .. math.max(1, math.min(6, block.level)), { dir = "auto" })
+			own.attributes.id = id_of(block)
 			add_text(own, block.text, block.marks)
 		elseif block.is == "code" then
 			own = new("pre")
@@ -357,6 +378,8 @@ function M.page(document, options)
 			i = i + 1
 		end
 	end
+	-- Known only now, as a link can lead to what is after it.
+	for element, block in pairs(sources) do element.attributes.id = element.attributes.id or ids[block] end
 	local page = { root = root, quirks = "no" }
 	--: is(page, tree.Page)
 	return page, sources
