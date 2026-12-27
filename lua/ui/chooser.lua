@@ -4,6 +4,8 @@
 --   chooser.button(chooser, options), chooser.panel(chooser, options) -> elements. Options: person, colors (ui.marking's), is_open: whether the panel is shown; press(): the button was pressed, or something of a group "do"
 --     sign: one of ui.signs' that stands before what the button says; nil: none. shows: what a control with a sign shows, as in ui.buttons. over(hint): the pointer is over something that only shows a sign, or no longer (nil)
 --     room: how wide the button can be (logical pixels); nil: any width
+--     most: { w, h }: the panel is no larger than this (logical pixels): groups with a label that don't fit side by side go below the others, and what is higher than it scrolls. bar: the ui.bar of that,
+--       which the caller keeps while the panel is open. nil, either of them: as large as its content
 --   Chooser: id, label: as of an action, such as "sort", "Sort"
 --     says(): what is set now, such as "Size ↓" or "12 of 340 · images"; nil: nothing
 --     is_kept(): the button is visible even when the pointer is elsewhere, because otherwise something about the content would be misleading, such as files missing
@@ -18,6 +20,7 @@
 --   Choice: sign: one of ui.signs': before its label in a group "do", and alone on a segment. hint: said with its label while the pointer is over its segment, such as its key
 --   Groups with a label stand side by side, the others below them
 local arranges = require("ui.arrange")
+local bars = require("ui.bar")
 local behaviors = require("ui.behaviors")
 local controls = require("ui.control")
 local display = require("draw.list")
@@ -29,12 +32,13 @@ local typing = require("ui.typing")
 
 local M = {}
 
-local floor, max = math.floor, math.max
+local floor, max, min = math.floor, math.max, math.min
 
 --: Choice = { is_destructive = Optional(Boolean), color = Optional(Number), id = String, label = String, note = Optional(String), is_on = Boolean, sign = Optional(String), hint = Optional(String) }
 --: Group = { label = String, is = OneOf("one", "any", "do"), choices = List(Choice), is_segmented = Optional(Boolean) }
 --: Chooser = { color = Optional(Function({}, { Number })), id = String, label = String, says = Function({}, { Optional(String) }), is_kept = Function({}, { Boolean }), clear = Optional(Function({}, {})), is_brief = Optional(Boolean), field = Optional(fields.Field), groups = Function({}, { List(Group) }), pick = Function({ String }, {}) }
---: Options = { person = elements.Person, colors = markings.Colors, is_open = Boolean, press = Function({}, {}), sign = Optional(String), shows = Optional(String), over = Optional(Function({ Optional(String) }, {})), room = Optional(Number) }
+--: Most = { w = Number, h = Number }
+--: Options = { person = elements.Person, colors = markings.Colors, is_open = Boolean, press = Function({}, {}), sign = Optional(String), shows = Optional(String), over = Optional(Function({ Optional(String) }, {})), room = Optional(Number), most = Optional(Most), bar = Optional(bars.Bar) }
 
 -- Logical pixels: the size of the letters, the space around a control, and the size of the signs.
 local LETTERS, ACROSS, DOWN, SIGN = 14, 10, 5, signs.SIDE
@@ -111,24 +115,26 @@ end
 local BRIEF = around(SEGMENT, SEGMENT)
 local CONTROL, SMALL, ENTRY, PANEL = around(ACROSS, DOWN), around(7, DOWN + 2), around(6, 4), around(ACROSS, ACROSS)
 
--- Side by side, from the same top.
+-- Side by side, from the same top. Those that the width has no room for begin again at the side, below the others. BETWEEN: the space between two side by side, and BELOW: between those and the next below (logical pixels).
+local BETWEEN, BELOW = 12, 10
 local COLUMNS = { widths = function(children)
 	local narrow, wide = 0, 0
 	for i = 1, children.count do
-		local a, b = children.at(i):widths()
-		narrow, wide = narrow + a, wide + b
+		local _, b = children.at(i):widths()
+		narrow, wide = max(narrow, b), wide + b
 	end
-	return narrow, wide + (children.count - 1) * 12
+	return narrow, wide + (children.count - 1) * BETWEEN
 end, place = function(children, room)
-	local x, high = 0, 0
+	local x, y, high = 0, 0, 0
 	for i = 1, children.count do
 		local child = children.at(i)
 		local _, wide = child:widths()
+		if x > 0 and x + wide > room.w then x, y, high = 0, y + high + BELOW, 0 end
 		local _, h = child:measure(wide, nil)
-		child:put(room.rtl and room.w - x - wide or x, 0)
-		x, high = x + wide + 12, max(high, h)
+		child:put(room.rtl and room.w - x - wide or x, y)
+		x, high = x + wide + BETWEEN, max(high, h)
 	end
-	return room.w, high
+	return room.w, y + high
 end } --: is(COLUMNS, elements.Arrange)
 local ROW, BESIDE, PAIR, ROWS, PARTS = arranges.row(8, { [2] = 1 }), arranges.row(6), arranges.row(3), arranges.column(1), arranges.column(2)
 
@@ -260,6 +266,43 @@ local function row_of(own, group, one, o)
 end
 --: is_function(row_of, { Chooser, Group, Choice, Options }, { elements.Element })
 
+-- The thumb of a panel that scrolls: its width, the least it's long, and how far it is from the panel's edge (logical pixels).
+local THUMB, LEAST_THUMB, THUMB_IN = 4, 24, 3
+-- args: from where to where the content is visible, of 1, and the color.
+local function thumb(list, w, h, args)
+	local from, to = args[1] or 0, args[2] or 1
+	if to - from >= 1 then return end
+	local start, size = bars.thumb(from, to, h, LEAST_THUMB)
+	list:round_rect(0, start, w, size, w / 2, args[3])
+end
+--: is(thumb, elements.Draw)
+
+-- A panel that is no larger than `most`. Its children: the sheet, the view with the content, and the thumb, which lies in the space beside the content.
+local bounds = {} --: is(bounds, Map(String, elements.Arrange))
+local function bounded(most)
+	--: is(most, Most)
+	local sign = most.w .. " " .. most.h
+	local known = bounds[sign]
+	if known then return known end
+	local new = { widths = function(children)
+		local narrow, wide = children.at(2):widths()
+		return min(narrow + 2 * ACROSS, most.w), min(wide + 2 * ACROSS, most.w)
+	end, place = function(children, room)
+		local inner, bar = children.at(2), children.at(3)
+		local w, h = inner:measure(max(1, min(room.w, most.w) - 2 * ACROSS), max(1, most.h - 2 * ACROSS))
+		inner:put(ACROSS, ACROSS)
+		local wide, high = w + 2 * ACROSS, h + 2 * ACROSS
+		children.at(1):measure(wide, high)
+		children.at(1):put(0, 0)
+		bar:measure(THUMB, h)
+		bar:put(room.rtl and THUMB_IN or wide - THUMB - THUMB_IN, ACROSS)
+		return wide, high
+	end } --: is(new, elements.Arrange)
+	bounds[sign] = new
+	return new
+end
+--: is_function(bounded, { Most }, { elements.Arrange })
+
 function M.panel(own, o)
 	--: is(own, Chooser); is(o, Options)
 	local colors, columns, children, field = o.colors, {}, {}, own.field
@@ -285,7 +328,19 @@ function M.panel(own, o)
 		for k, one in ipairs(group.choices) do rows[k] = row_of(own, group, one, o) end
 		children[#children + 1] = { kind = "group", key = "group " .. i, is = { role = "group", name = own.label }, arrange = ROWS, children = rows }
 	end
-	return { kind = "group", key = "panel", arrange = PANEL, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round * 1.5 }, ground = colors.round * 1.5 }, { kind = "group", key = "all", arrange = PARTS, children = children } } }
+	local back = { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.round * 1.5 }, ground = colors.round * 1.5 } --: is(back, elements.Element)
+	local all = { kind = "group", key = "all", arrange = PARTS, children = children } --: is(all, elements.Element)
+	local most, bar = o.most, o.bar
+	if not most or not bar then return { kind = "group", key = "panel", arrange = PANEL, children = { back, all } } end
+	local pale = colors.pale
+	local shown = elements.part("bar", function()
+		local from, to = bar:shows()
+		return { kind = "drawing", w = THUMB, h = 0, draw = thumb, args = { from, to, pale }, is = behaviors.scroll_bar({ name = own.label, bar = bar, least = LEAST_THUMB, track = function(at)
+			bar:go(at)
+			return true
+		end }) }
+	end)
+	return { kind = "group", key = "panel", arrange = bounded(most), children = { back, elements.only(all, arranges.lines, bar, true), shown } }
 end
 --: is_function(M.panel, { Chooser, Options }, { elements.Element })
 
