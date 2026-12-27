@@ -434,14 +434,15 @@ return function(o)
 						return gone
 					end, unsaved = function()
 						noted:read("")
-						return is_changed()
+						return is_changed() or around.is_draft
 					end, choosers = drawing and drawing.choosers or nil, shape = function()
 						noted:read("")
 						local now = visible()
 						if mode() ~= "fit" then return nil end
 						return placed.shape(now.width, now.height)
-					end, given = function()
-						if not is_changed() then return nil end
+					end, begins_editing = around.is_draft, given = function()
+						-- A draft isn't a file that another program could be pointed to.
+						if not is_changed() and not around.is_draft then return nil end
 						-- Few programs can paste anything but PNG.
 						return { name = new_name("png"), type = "image/png", write = function(give)
 							picture.crop(part, { format = "png" }, shapes, function(new)
@@ -498,6 +499,15 @@ return function(o)
 						end }
 					end,
 					actions = function()
+						-- A draft has no folder that a copy could go to, and nothing to save into: "Save as…" of the window gives it a place.
+						if around.is_draft then
+							local only = {} --: is(only, List(invoking.Action))
+							if is_changed() then only[1] = { id = "discard", needs = {}, run = function(_, context)
+								discard()
+								context.finish()
+							end } end
+							return only
+						end
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
 						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()) }, run = function(given, context)
 							local how = picture_formats.read(given.format)

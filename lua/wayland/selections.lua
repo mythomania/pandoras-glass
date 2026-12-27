@@ -252,6 +252,13 @@ function Selections:is_owner()
 end
 --: is_function(Selections.is_owner, { Selections }, { Boolean })
 
+-- Whether what was copied here is still on the clipboard. The primary selection doesn't count: nobody expects a program to go on for that.
+function Selections:lends()
+	local sel = self.selections.clipboard
+	return sel ~= nil and sel.source ~= nil
+end
+--: is_function(Selections.lends, { Selections }, { Boolean })
+
 function Selections:drag(offered, serial, from, icon)
 	--: is(offered, Offered)
 	--: is(serial, Number)

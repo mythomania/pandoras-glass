@@ -664,7 +664,7 @@ return function(browser, parts)
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
-	local program = { reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
+	local program = { is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		look = { seen = seen, is_dark = look.is_dark, by = here.by, again_from = function() return nil end, clearer = here.clearer, set_editor = here.set_editor, has_own = here.has_own, said = here.said, change = here.change, change_all = here.change_all, for_type = here.for_type, for_all = here.for_all, usual = here.usual, for_folders = here.for_folders },
 		follow_link = function(from, address, say)
 			if links.is_web(address) then

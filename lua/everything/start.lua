@@ -184,6 +184,9 @@ local function made(path)
 	return path
 end
 local function own() return made(assert(sys.own_path("data")) .. "/things") end
+-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
+local drafts_path = state .. "/drafts"
+local function drafts() return made(drafts_path) end
 
 local function clock_now()
 	local now = sys.unix_time()
@@ -878,6 +881,17 @@ local function copy_color(inside)
 	end)
 end
 tools[#tools + 1] = { id = "pick_color", run = copy_color }
+-- A picture of all screens as a PNG file.
+local function capture_screen(told)
+	sys.capturing().take({ from = "screens", with_pointer = false }, function(taken, why)
+		if not taken then return told(nil, why) end
+		local image, is_resampled = require("screens.joined")(sys.memory, taken.parts)
+		if not image then return told(nil, "there is no screen") end
+		told(require("draw.png_file")(sys.memory)(image), nil, is_resampled and "The screens have different scales. Those that aren't the densest were enlarged to fit." or nil)
+	end)
+end
+local function lends() return sys.is_lending ~= nil and sys.is_lending() end
+if sys.capturing then tools[#tools + 1] = { id = "capture_screen", run = function() program.capture_screen() end } end
 copies.restore(function(fn) windows:when_used(fn) end)
 watch_desktop(true)
 
@@ -888,7 +902,7 @@ for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = ending
 local MOST_DOWNLOADED = 256 * 1024 * 1024
 local versions = require("everything.versions").new({ source = source, root = root, id_path = state .. "/newest", files = sys.files, execute = function(line) os.execute(line) end, wake = sys.wake, now_ms = sys.now_ms, own_state = own_state })
 program = require("everything.program").new({ versions = versions, stands = sys.stands, origin_of = require("everything.origins").new(sys.files), open_link = sys.open_address and function(address, told) sys.open_address(address, function(why) if why then told(why) end end) end,
-	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = MOST_DOWNLOADED }), target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
+	download = sys.network and require("everything.downloads")({ to = sys.network.to, secure = sys.network.secure, tools = sys.network.tools, most_bytes = MOST_DOWNLOADED }), target_of = target_of, pick_color = function(got) pick(function(color) if color then got(color) end end) end, copy_color = function() copy_color(nil) end, capture_screen = sys.capturing and capture_screen or nil, drafts = drafts, drafts_path = drafts_path, copies = copies, places = { [copying.PLACE] = "Clipboard history" }, open_with = sys.open_with and sys.open_with(endings), reach = reach, types = types, ways = ways, windows = windows, person = person, person_of = person_of, journal = journal, hold_ending = sys.hold_ending, unix_time = sys.unix_time, follow = follow, now_ms = sys.now_ms, wake = sys.wake, log = log,
 	present = function(bound)
 		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of })
 	end,
@@ -977,8 +991,9 @@ repeat
 			if program.is_opening() then sys.wait(100)
 			-- Others can go on looking at what is shared.
 			-- Nor does it end without a window if the person wants it to stay, to be called up again.
-			elseif (sharing.handing() or sharing.is_preparing() or program.stays()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
-		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing() or program.stays()))
+			-- Nor while something that was copied in a window is still on the clipboard: it would be gone with the program (docs/capture.md).
+			elseif (sharing.handing() or sharing.is_preparing() or program.stays() or lends()) and not program.is_ending() and not windows:is_open() then sys.wait(-1) end
+		until not windows:is_open() and not program.is_opening() and (program.is_ending() or not (sharing.handing() or sharing.is_preparing() or program.stays() or lends()))
 		return true
 	end, function(e)
 		e = tostring(e)

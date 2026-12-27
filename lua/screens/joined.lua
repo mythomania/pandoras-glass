@@ -1,0 +1,52 @@
+-- One picture of several that were taken of screens (screens.capturing), each where its screen is.
+--
+--   joined(memory, parts) -> image, is_resampled; or nil if there is no part. image: premultiplied 0xAARRGGBB, transparent where no screen is
+--     One part is returned as it is. Several are drawn at the scale of the densest screen among them, so that one's pixels stay as they are; a screen with another scale is resampled (the nearest pixel), and
+--     is_resampled says so. Parts without a place are put side by side, from left to right.
+local capturing = require("screens.capturing")
+local memories = require("bind.memory")
+local raster = require("draw.raster")
+
+local floor, max, min = math.floor, math.max, math.min
+
+return function(memory, parts)
+	--: is(memory, memories.Memory); is(parts, List(capturing.Part))
+	local first = parts[1]
+	if not first then return nil, false end
+	if #parts == 1 then return first.picture, false end
+	local placed, beside = {}, 0 --: is(placed, List({ picture = raster.Image, place = capturing.Place }))
+	for _, one in ipairs(parts) do if not one.place then beside = beside + 1 end end
+	local next_x = 0
+	for _, one in ipairs(parts) do
+		-- If the system says of some where they are and of others not, nothing is known about how they lie to each other.
+		local place = beside == 0 and one.place or { x = next_x, y = 0, w = one.picture.w, h = one.picture.h } --: is(place, capturing.Place)
+		next_x = next_x + one.picture.w
+		if place.w > 0 and place.h > 0 then placed[#placed + 1] = { picture = one.picture, place = place } end
+	end
+	if #placed == 0 then return first.picture, false end
+	local scale, left, top, right, bottom = 0, math.huge, math.huge, -math.huge, -math.huge
+	for _, one in ipairs(placed) do
+		local place = one.place
+		scale = max(scale, one.picture.w / place.w)
+		left, top, right, bottom = min(left, place.x), min(top, place.y), max(right, place.x + place.w), max(bottom, place.y + place.h)
+	end
+	local w, h = max(1, floor((right - left) * scale + 0.5)), max(1, floor((bottom - top) * scale + 0.5))
+	local px, is_resampled = memory.UInt32s(w * h), false
+	px:fill(0, w * h, 0)
+	for _, one in ipairs(placed) do
+		local from, place = one.picture, one.place
+		local x0, y0 = floor((place.x - left) * scale + 0.5), floor((place.y - top) * scale + 0.5)
+		local to_w, to_h = min(w - x0, floor(place.w * scale + 0.5)), min(h - y0, floor(place.h * scale + 0.5))
+		if to_w == from.w and to_h == from.h then
+			for y = 0, to_h - 1 do px:copy((y0 + y) * w + x0, from.px, y * from.w, to_w) end
+		else
+			is_resampled = true
+			for y = 0, to_h - 1 do
+				local row, to = min(from.h - 1, floor((y + 0.5) * from.h / to_h)) * from.w, (y0 + y) * w + x0
+				for x = 0, to_w - 1 do px:set(to + x, from.px:get(row + min(from.w - 1, floor((x + 0.5) * from.w / to_w)))) end
+			end
+		end
+	end
+	local image = { px = px, w = w, h = h } --: is(image, raster.Image)
+	return image, is_resampled
+end
