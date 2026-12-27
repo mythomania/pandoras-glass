@@ -42,7 +42,7 @@ local ROLES = {
 	treegrid = { number = 66, name = "tree table" },
 	gridcell = { number = 56, name = "table cell" }, row = { number = 90, name = "table row" },
 	table = { number = 55, name = "table" }, group = { number = 39, name = "panel" }, heading = { number = 83, name = "heading" }, img = { number = 27, name = "image" },
-	listbox = { number = 98, name = "list box" }, menu = { number = 33, name = "menu" },
+	listbox = { number = 98, name = "list box" }, menu = { number = 33, name = "menu" }, meter = { number = 103, name = "level bar" },
 	menuitem = { number = 35, name = "menu item" }, menuitemcheckbox = { number = 8, name = "check menu item" },
 	menuitemradio = { number = 45, name = "radio menu item" }, option = { number = 32, name = "list item" },
 	password = { number = 40, name = "password text" }, radio = { number = 44, name = "radio button" }, radiogroup = { number = 39, name = "panel" },
@@ -53,6 +53,8 @@ local ROLES = {
 }
 --: is(ROLES, Map(String, Role))
 local UNKNOWN = { number = 67, name = "unknown" }
+-- The roles whose `value` is a number from 0 to 1 that nobody sets.
+local VALUED = { progressbar = true, meter = true } --: is(VALUED, Set(String))
 --: is(UNKNOWN, Role)
 
 -- Bits of AtspiStateType.
@@ -357,7 +359,7 @@ local function interfaces_of(object)
 		list[#list + 1] = SPI .. "Text"
 		if is.edit.on.can_change then list[#list + 1] = SPI .. "EditableText" end
 	end
-	if is.bar or is.role == "progressbar" then list[#list + 1] = SPI .. "Value" end
+	if is.bar or VALUED[is.role] then list[#list + 1] = SPI .. "Value" end
 	if is.choice then list[#list + 1] = SPI .. "Selection" end
 	if is_table(is) then list[#list + 1] = SPI .. "Table" end
 	if is_cell(is) then list[#list + 1] = SPI .. "TableCell" end
@@ -370,7 +372,7 @@ local function know(object)
 	local window, id = object.window, object.id
 	local known = window.known[id]
 	if known or id ~= "" and not window.ui.hub.by_path[id] then return known end
-	known = { name = name_of(object), value = object.about.is.role == "progressbar" and object.about.is.value or nil, states = states_of(object), children = nil, count = 0 }
+	known = { name = name_of(object), value = VALUED[object.about.is.role] and object.about.is.value or nil, states = states_of(object), children = nil, count = 0 }
 	--: is(known, Known)
 	window.known[id] = known
 	return known
@@ -814,7 +816,7 @@ local CELL = {
 }
 --: is(CELL, Map(String, Function({ Reader, Object, Values }, { Optional(Answered) })))
 
--- The value of a scroll bar or of a progress indicator.
+-- The value of a scroll bar, of a progress indicator or of a meter.
 local function bar_value(is)
 	--: is(is, controls.Is)
 	local bar = is.bar
@@ -867,7 +869,7 @@ local function property(self, o, interface, name)
 		if name == "Position" then return { "(ii)", v.items({ v.number(row), v.number(column) }) }
 		elseif name == "RowSpan" or name == "ColumnSpan" then return { "i", v.number(1) }
 		elseif name == "Table" then return { "(so)", reference(self, above and path_of(o.window, above)) } end
-	elseif interface == "Value" and (is.bar or is.role == "progressbar") then
+	elseif interface == "Value" and (is.bar or VALUED[is.role]) then
 		if name == "MinimumValue" or name == "MinimumIncrement" then return { "d", v.number(0) }
 		elseif name == "MaximumValue" then return { "d", v.number(1) }
 		elseif name == "CurrentValue" then return { "d", v.number(bar_value(is)) }
@@ -1068,7 +1070,7 @@ local function tell(self, window, id, known)
 		known.name = name
 		object_event(self, window, id, "PropertyChange", "accessible-name", 0, v.variant("s", v.text(name)))
 	end
-	local value = about.is.role == "progressbar" and about.is.value or nil
+	local value = VALUED[about.is.role] and about.is.value or nil
 	if value ~= known.value then
 		known.value = value
 		object_event(self, window, id, "PropertyChange", "accessible-value", 0, v.variant("d", v.number(tonumber(value or "") or 0)))

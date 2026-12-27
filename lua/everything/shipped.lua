@@ -448,6 +448,17 @@ M.list_labels = {
 	history = { layout_for_all = "Always use this view for the history", sort_for_all = "Always use this order for the history", filter_always = "Always open the history with this filter" },
 }
 --: is(M.list_labels, Map(String, Map(String, String)))
+-- What each of those lists shows when nothing is in it, by the id of the kind, which is the list's address too. A folder says "Empty folder" (everything.list_view).
+M.list_empty = {
+	programs = "No running programs",
+	services = "No services",
+	sounds = "No audio apps or devices",
+	drives = "No drives",
+	history = "History is empty",
+	trash = "Trash is empty",
+	software = "No installed software",
+}
+--: is(M.list_empty, Map(String, String))
 
 local WORDS = {
 	add_folder = "add create directory mkdir",
