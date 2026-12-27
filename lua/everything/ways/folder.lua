@@ -122,6 +122,8 @@ return function(o)
 		end } --: is(source, controls.Source)
 		local choice = kept:choice("all")
 		local list = nil --: is(list, Optional(lists.ListBox))
+		-- From so many on, a few stand for all of them (way.Many). Making that many takes about 40 ms.
+		local MANY = 200
 		-- The last answer, since it's asked for several times in a row, and making thousands of things takes seconds.
 		local last_all, last_keys, last_chosen, last_marks = nil, {}, {}, {} --: is(last_all, Optional(listed.Listed)); is(last_marks, Map(String, String)); is(last_keys, List(String)); is(last_chosen, List(Thing))
 		local function chosen()
@@ -129,6 +131,13 @@ return function(o)
 			local is_known = last_all == all_now and #keys == #last_keys
 			if is_known then for i, key in ipairs(keys) do if last_keys[i] ~= key then is_known = false end end end
 			if is_known then return last_chosen end
+			local sample = around.sample
+			if sample and #keys >= MANY then
+				local names = {} --: is(names, List(String))
+				for i, key in ipairs(keys) do names[i] = key end
+				last_all, last_keys, last_chosen, last_marks = all_now, names, sample(names, all_now, folder_at), {}
+				return last_chosen
+			end
 			-- After the folder was read again, those that are still the same needn't be made again.
 			local before = {} --: is(before, Map(String, Thing))
 			for _, one in ipairs(last_chosen) do before[one.name] = one end
@@ -714,7 +723,7 @@ return function(o)
 					return last == "bar" or all_now.index[percent.decoded(last)] ~= nil and all_now.index[percent.decoded(outer:match("[^/]*$") or "")] == nil
 				end }
 			end,
-			things = { chosen = function() return searching and {} or chosen() end, choose = function(one) choice:only({ one.name }) end, came = function(names)
+			things = { chosen = function() return searching and {} or chosen() end, has = function(one) return choice:has(one.name) end, choose = function(one) choice:only({ one.name }) end, came = function(names)
 				-- It can take two listings until all of them are included.
 				brought, chosen_then, waits = names, choice_now(), 2
 				choose_brought()

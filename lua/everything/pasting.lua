@@ -18,6 +18,7 @@ local reaching = require("everything.reach")
 local results = require("results")
 local presentations = require("everything.presentation")
 local thing = require("everything.thing")
+local way = require("everything.way")
 local thing_windows = require("everything.thing_window")
 
 local M = {}
@@ -25,11 +26,12 @@ local M = {}
 --: local Thing = thing.Thing
 --: local Own = thing_windows.Own
 --: Opened = Function({ Optional(Own), String }, {})
---: Options = { reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Running })), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot) }, {}) }
---: Pasting = { download = Optional(Function({ String, String, Own, Boolean }, {})), cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {}) }
+--: Options = { many = Optional(way.Manys), reach = reaching.Reach, types = described.Types, work = doing.Doing, key = Function({ String }, { String }), cancel_key = Function({}, { Optional(String) }), busy = Function({ Number }, {}), download = Optional(Function({ String, Function({ Optional(Downloaded), Optional(String) }, {}) }, { results.Running })), log = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), own_folder = Function({ Function({ Optional(String), String }, {}) }, {}), open = Function({ String, String, Opened, Optional(presentations.Spot) }, {}) }
+--: Pasting = { put_list = Function({ List(Thing), String, String, Optional(Own), Optional(String) }, {}), download = Optional(Function({ String, String, Own, Boolean }, {})), cut = thing_windows.Cutting, stop_copying = Function({ Own }, { Boolean }), add = Function({ String, doing.Content, Optional(String), Optional(Own), Optional(Opened), Optional(String), Optional(List(property.Text)), Optional(presentations.Spot), Optional(Boolean) }, {}), copy = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), move = Function({ List(Thing), String, Optional(Own), doing.Done }, {}), put = Function({ String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {}) }
 --: Downloaded = { name = String, content = String, properties = List(property.Text) }
 --: Copying = { from = Optional(Own), running = results.Running, told = doing.Done }
---: Cut = { all = List(Thing), is_in = Set(String) }
+-- numbers: by key, of the thing in it. thing(i): as it was when it was cut
+--: Cut = { all = List(Thing), numbers = Map(String, Number), thing = Function({ Number }, { Optional(Thing) }) }
 
 local PROGRESS_MS = 500
 
@@ -41,10 +43,12 @@ function M.new(o)
 	local cut, cut_noted = nil, changes.new() --: is(cut, Optional(Cut))
 	local cutting = { has = function(at)
 		cut_noted:read("all")
-		return cut ~= nil and cut.is_in[o.key(at)] == true
+		return cut ~= nil and cut.numbers[o.key(at)] ~= nil
 	end, begin = function(what)
-		local new = { all = what, is_in = {} } --: is(new, Cut)
-		for _, one in ipairs(what) do new.is_in[o.key(one.at)] = true end
+		local many = o.many and o.many.of(what)
+		local new = { all = what, numbers = {}, thing = many and many.thing or function(i) return what[i] end } --: is(new, Cut)
+		if many then for i = 1, many.count do new.numbers[o.key(many.at(i))] = i end
+		else for i, one in ipairs(what) do new.numbers[o.key(one.at)] = i end end
 		cut = new
 		cut_noted:wrote("all")
 		return function()
@@ -109,8 +113,9 @@ function M.new(o)
 	local function transfer(is_move, things, folder_at, from, told)
 		--: is(is_move, Boolean); is(things, List(Thing)); is(folder_at, String); is(from, Optional(Own)); is(told, doing.Done)
 		o.busy(1)
-		local files, percent, is_over = 0, nil, false --: is(percent, Optional(Number))
-		local name, is_said = doing.called(is_move and "Moving" or "Copying", things), false
+		local many = o.many and o.many.of(things)
+		local files, of, percent, is_over = 0, "", nil, false --: is(percent, Optional(Number)); is(of, String)
+		local name, is_said = doing.called(is_move and "Moving" or "Copying", things, many and many.count), false
 		local function ended(change, why)
 			is_over = true
 			o.busy(-1)
@@ -126,13 +131,13 @@ function M.new(o)
 		local follow = running.follow_progress
 		if follow then follow(function(progress)
 			local total = progress.total
-			if progress.unit == "files" then files = progress.done elseif total and total > 0 then percent = math.floor(math.min(progress.done / total, 1) * 100) end
+			if progress.unit == "files" then files, of = progress.done, total and " of " .. total or "" elseif total and total > 0 then percent = math.floor(math.min(progress.done / total, 1) * 100) end
 		end) end
 		local function show()
 			if is_over or not from then return end
 			is_said = true
 			local key = o.cancel_key()
-			from.say(name .. (files > 0 and ": " .. files .. (files == 1 and " file" or " files") or percent and ": " .. percent .. "%" or "") .. "…" .. (key and " To stop, press " .. key .. "." or ""))
+			from.say(name .. (files > 0 and ": " .. files .. (of ~= "" and of or files == 1 and " file" or " files") or percent and ": " .. percent .. "%" or "") .. "…" .. (key and " To stop, press " .. key .. "." or ""))
 			o.wake(show, o.now_ms() + PROGRESS_MS)
 		end
 		o.wake(show, o.now_ms() + PROGRESS_MS)
@@ -184,6 +189,22 @@ function M.new(o)
 		return is_any
 	end
 	--: is_function(stop_copying, { Own }, { Boolean })
+	local MOST_WINDOWS = 50
+	-- As put_things, for a list that stands for many things, into a folder.
+	local function put_list(things, verb, folder_at, from, does)
+		--: is(things, List(Thing)); is(verb, String); is(folder_at, String); is(from, Optional(Own)); is(does, Optional(String))
+		if verb == "carry" then verb = does or "move" end
+		local function told(change, why)
+			if from then from.did(change, why) elseif why ~= "" then o.log(why) end
+		end
+		--: is(told, doing.Done)
+		if verb == "take" then cutting.stop() end
+		if verb == "take" or verb == "move" then return move(things, folder_at, from, told) end
+		local many = o.many
+		if not many then return end
+		many.whole(things, function(all) if verb == "link" then work.link(all, folder_at, told) else copy(all, folder_at, from, told) end end)
+	end
+	--: is_function(put_list, { List(Thing), String, String, Optional(Own), Optional(String) }, {})
 	-- does: for things that were dragged, into a folder: "copy", "move" or "link"; nil: "move".
 	local function put_things(text, folder_at, from, spot, does)
 		--: is(does, Optional(String))
@@ -194,6 +215,10 @@ function M.new(o)
 		local verb, addresses = handed.read(text)
 		if not verb then return end
 		if verb == "carry" and folder_at and does then verb = does end
+		if verb == "carry" and not folder_at and #addresses > MOST_WINDOWS then
+			if from then from.say(("That would open %d windows. Drop at most %d items."):format(#addresses, MOST_WINDOWS)) end
+			return
+		end
 		local found, lost = {}, {} --: is(found, List(Thing)); is(lost, List(String))
 		local function put()
 			local function told(change, why)
@@ -239,7 +264,8 @@ function M.new(o)
 				reach.find(place, function(other)
 					-- A folder has another address with each file in it, but it's still the one that was cut.
 					local own, now = nil, other.is == "done" and thing.read(o.types, other.value.type, other.value.value) or nil --: is(own, Optional(Thing))
-					for _, one in ipairs(verb == "take" and cut and cut.all or {}) do if o.key(one.at) == o.key(place) then own = one end end
+					local number = verb == "take" and cut and cut.numbers[o.key(place)]
+					if cut and number then own = cut.thing(number) end
 					if other.is == "done" and own and now and thing.part(o.types, now, "folders.folder.Folder") and thing.told_by(now) and thing.told_by(now) == thing.told_by(own) then
 						found[#found + 1] = { at = place, seen = other.value.at, type = now.type, name = now.name, value = now.value, can = now.can }
 						return ask(i + 1)
@@ -256,7 +282,7 @@ function M.new(o)
 
 	--: is_function(put_things, { String, Optional(String), Optional(Own), Optional(presentations.Spot), Optional(String) }, {})
 
-	local pasting = { download = fetch and download or nil, cut = cutting, stop_copying = stop_copying, add = add, copy = copy, move = move, put = put_things } --: is(pasting, Pasting)
+	local pasting = { download = fetch and download or nil, cut = cutting, stop_copying = stop_copying, add = add, copy = copy, move = move, put = put_things, put_list = put_list } --: is(pasting, Pasting)
 	return pasting
 end
 --: is_function(M.new, { Options }, { Pasting })

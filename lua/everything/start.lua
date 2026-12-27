@@ -670,7 +670,7 @@ local function begin_shared(now, gives, device, is_private)
 		local drawing_models, tools = require("everything.drawing_models"), { now_ms = sys.now_ms, wake = sys.wake }
 		open_models[device] = open_models[device] or drawing_models.kept()
 		model_writer = model_writer or require("picture.written").new({ tools = tools, write_jpeg = require("picture.jpeg_file")(sys.memory), write_png = require("draw.png_file")(sys.memory) })
-		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device],
+		return drawing_models.new({ tools = tools, memory = sys.memory, opening = model_opening, written = model_writer, path_of = shared.path_of, is_alone = is_alone, kept = open_models[device], most_bytes = function() return model_limit("max_geometry_mebibytes", 256) * 2 ^ 20 end,
 			set_of = function(path) return look.seen("model", path).model end, opens = require("everything.ways.model").opens })
 	end
 	local function limited(folder, path, only_saves)
@@ -898,7 +898,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 	share = function(path, bound)
 		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
-	list = lists.list, smalls = require("everything.smalls")({ glance = lists.glance, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
+	list = lists.list, move_all = disk.move_all, smalls = require("everything.smalls")({ glance = lists.glance, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
 		-- Only a model's preview depends on settings.
 		local name = one.name:lower()
 		if not model_way or not (name:find("%.glb$") or name:find("%.gltf$")) then return "" end

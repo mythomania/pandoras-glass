@@ -7,10 +7,6 @@ layout(location = 0) out vec4 result;
 
 float real(uint name) { return uintBitsToFloat(records[draw + name]); }
 
-// IEC 61966-2-1
-vec3 from_srgb(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
-vec3 to_srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
-
 int wrapped(int at, int size, uint how) {
 	if (how == WRAP_CLAMP) return clamp(at, 0, size - 1);
 	int twice = 2 * size;
@@ -48,20 +44,6 @@ void main() {
 		base *= texel(at);
 	}
 	uint alpha = records[draw + DRAW_ALPHA];
-	if (alpha == ALPHA_MASK && base.a < real(DRAW_CUTOFF)) discard;
-	if (alpha != ALPHA_BLEND) base.a = 1.0;
-
-	vec3 lit = base.rgb;
-	if (records[draw + DRAW_UNLIT] == 0u) {
-		vec3 to_eye = normalize(vec3(eye_x, eye_y, eye_z) - place);
-		vec3 flat_one = cross(dFdx(place), dFdy(place));
-		// Without normals each face is flat, as glTF asks for.
-		vec3 n = normal == vec3(0.0) ? flat_one : normal;
-		n = dot(n, n) > 0.0 ? normalize(n) : to_eye;
-		if (normal == vec3(0.0) ? dot(n, to_eye) < 0.0 : !is_front) n = -n;
-		float direct = max(dot(n, vec3(light_x, light_y, light_z)), 0.0) * light_much;
-		lit *= direct + mix(around_below, around_above, n.y * 0.5 + 0.5);
-	}
-	base.a = clamp(base.a, 0.0, 1.0);
-	result = vec4(to_srgb(clamp(lit, 0.0, 1.0)) * base.a, base.a);
+	result = surface(base, alpha == ALPHA_MASK, real(DRAW_CUTOFF), alpha == ALPHA_BLEND, records[draw + DRAW_UNLIT] != 0u, is_front, place, normal,
+		vec3(eye_x, eye_y, eye_z), vec3(light_x, light_y, light_z), light_much, around_above, around_below);
 }

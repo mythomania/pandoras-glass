@@ -5,6 +5,7 @@
 --   handing.file({ name, type, path, more }) -> offered: as a file, and as its bytes. path(done): gives a path that other programs may have, or nil and why;
 --     it's asked once. more: what else it can be, by type: { type, bytes(done) }
 -- Taken for granted: that whoever is handed a path only reads it, and soon.
+local percent = require("web.percent")
 local selections = require("window.selections")
 
 local M = {}
@@ -14,17 +15,6 @@ M.text = selections.text
 --: Other = { type = String, bytes = Function({ Function({ Optional(String), Optional(String) }, {}) }, {}) }
 -- type: of the file. read: the bytes of a file. log: told why something can't be handed out.
 --: File = { type = Optional(String), path = Function({ Function({ Optional(String), Optional(String) }, {}) }, {}), read = Function({ String }, { Optional(String), Optional(String) }), more = List(Other), log = Function({ String }, {}) }
-
--- RFC 3986: what isn't unreserved or a separator is escaped.
-local function address_of(path)
-	--: is(path, String)
-	return "file://" .. path:gsub("[^%w%-%._~/]", function(c)
-		--: is(c, String)
-		return ("%%%02X"):format(c:byte() or 0)
-	end)
-end
---: is_function(address_of, { String }, { String })
-M.address_of = address_of
 
 function M.file(o)
 	--: is(o, File)
@@ -63,9 +53,9 @@ function M.file(o)
 	end
 	return { types = types, write = function(mime, give)
 		if mime == "text/uri-list" then
-			return path(function(one) give(one and address_of(one) .. "\r\n") end)
+			return path(function(one) give(one and percent.file(one) .. "\r\n") end)
 		elseif mime == "x-special/gnome-copied-files" then
-			return path(function(one) give(one and "copy\n" .. address_of(one)) end)
+			return path(function(one) give(one and "copy\n" .. percent.file(one)) end)
 		end
 		local bytes = by_type[mime]
 		if not bytes then return give(nil) end
