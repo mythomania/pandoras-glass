@@ -5,6 +5,7 @@
 --     kept: a finding.settable_in_store InStore, which has the properties of what can't keep them itself, and what was set recently
 --     path_of(at) -> the path on a disk of this computer, or nil. at_of(path) -> the address of what is at a path. folder(path): the folder there (folders.folder)
 --     kinds: the kinds declared for names (finding.kinds_in_store); nil: every value is a text
+--     where(at) -> what a found row says of where the thing at an address is: its folder, the trash, a list, a web address; nil: the rows don't say
 --     find(at, told): everything.things_at's. With it, the source calls a found thing that has no path and no title as what is at its address is called now, and
 --       notes one that isn't there any more as missing; nil: it's called by the end of its address
 --     today() -> the day it is where the person is, for offering days; nil: none are offered
@@ -61,6 +62,7 @@ local M = {}
 --:   folder = Function({ String }, { folders.Folder }),
 --:   kinds = Optional(kinds_in_store.Kinds),
 --:   find = Optional(Function({ String, Function({ things_at.Found }, {}) }, {})),
+--:   where = Optional(Function({ String }, { String })),
 --:   today = Optional(Function({}, { days.Day })),
 --: }
 -- A result of the source whose name is still to be asked for.
@@ -416,9 +418,12 @@ function M.new(o)
 						local title = property.texts(held.properties, property.names.title)[1]
 						if title then name = title end
 						local known, said = { property.title(name) }, {} --: is(known, List(property.Property)); is(said, List(String))
+						-- First where it is, as every found row says it, whatever place that is.
+						local where = o.where and o.where(at) or ""
+						if where ~= "" then said[1] = where end
 						for _, one in ipairs(held.properties) do if not (title and one.name == property.names.title) then said[#said + 1] = M.said(one) end end
 						for _, one in ipairs(property_kind.readings(held.properties)) do known[#known + 1] = one end
-						if title then said[#said + 1] = at end
+						if title and where ~= at then said[#said + 1] = at end
 						if #out < MOST_FOUND and property.fits(known, conditions) == true then
 							local item = { key = "set " .. at, label = name, note = table.concat(said, " · "), run = function() end } --: is(item, palettes.Item)
 							item.run = function() open(at, item.label) end
