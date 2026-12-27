@@ -36,13 +36,14 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 ## Settings
 - **Names and tables of `settings.toml`:** the list is in [settings.md](settings.md). Taken: `appearance` with `default`, `light`, `dark`, `by_type` and `by_path`, and the names there.
-- **One opacity for everything** (`"opacity": 0.6`) can't be written anymore: windows, the search window, menus and the others each have a line. Taken: one form, although it's more lines for the same value.
+- **One value for everything** (the user: "cascade? hierarchy? general settings should maybe still exist"). Taken: `default` in tables such as `opacity` counts for each line that isn't there. What a later layer says with `default` counts more than a single line of an earlier one: an `opacity.default` for pictures more than an `opacity.window` for everything. Is that the order you expect, and is the name `default` right, as `appearance.default` has it, too?
+- **"Make window more transparent"** writes `window`, `search_window` and `menu`, as it did, and leaves `default` alone. Taken: yes.
 - **The clipboard's usual rules** aren't in the file until someone writes `rules`, which then replace all of them. Taken: this, so that better ones arrive with an update.
 - **A changed setting is saved** three seconds after a change in the program, without Ctrl+S; what is typed in the settings window itself is saved with Ctrl+S like any file. Taken: as it was.
 
 ## Fonts and look
 - **The system's default font** is what fontconfig has for `sans-serif` and `monospace`. GNOME also has a font setting of its own (`org.gnome.desktop.interface`), which GTK apps follow and which can differ. Taken: fontconfig only.
-- **The page blurs only if `backdrop_blur` is on.** Taken: yes.
+- **The page blurs only if `backdrop_effects` says so.** Taken: yes.
 
 ## Sharing and devices
 - **Other devices can only change files over encrypted connections** unless that's allowed in the sharing window. Taken: yes.

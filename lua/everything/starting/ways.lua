@@ -1,10 +1,10 @@
 -- The Ways in which things are shown, in the order in which they're asked. This and everything.start are the places that know which there are.
 --
---   ways({ sys, saving, look, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(shapes, area): shapes drawn as a picture.
+--   ways({ sys, saving, settings, person, coloring, schemas, loading, families, model_way, unreadable, home, path_of, folder, above, picture_of, index_of, shipped }) -> list: the Ways. metadata: picture.metadata.reading. cropping: picture.crop_file. pixels_of(shapes, area): shapes drawn as a picture.
 --     saving: a files.saving. letters(size): how text in a picture is written
 --     schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
 return function(o)
-	local sys, look, person, coloring, data_schemas, loading, font_families, model_way = o.sys, o.look, o.person, o.coloring, o.schemas, o.loading, o.families, o.model_way
+	local sys, settings, person, coloring, data_schemas, loading, font_families, model_way = o.sys, o.settings, o.person, o.coloring, o.schemas, o.loading, o.families, o.model_way
 	local home, on_disk, disk, shipped = o.home, { path_of = o.path_of }, { at = o.folder }, o.shipped
 	local backgrounds = { check = o.unreadable }
 	local pixels = sys.memory.UInt32s(1)
@@ -35,11 +35,16 @@ return function(o)
 		return out
 	end
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
-	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return look.own().jpeg_quality end })
+	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return settings.now().edited_jpeg_quality.value end })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size) return { fonts = person.style(16).fonts, size = size } end
 	local function pixels_of(shapes, area) return require("drawings.drawn").pixels(sys.memory, sys.glyphs, shapes, { x = area.x, y = area.y, w = area.width, h = area.height }, letters) end
-	local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, look.view, data_schemas, font_families)
+	-- How files of this format open; nil: by size.
+	local function view_of(format)
+		local one = settings.now().default_view[format]
+		return one and one.value
+	end
+	local data_way = require("everything.ways.data")({ now_ms = sys.now_ms, wake = sys.wake }, coloring, view_of, data_schemas, font_families)
 	local text_way = require("everything.ways.text")(coloring, nil, require("everything.text_place"))
 	local ways = {
 		require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
@@ -53,11 +58,11 @@ return function(o)
 		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
-		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = look.view }),
+		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
 		data_way,
 		require("everything.ways.metadata")({ reading = metadata, data = data_way }),
 		require("everything.ways.link")(),
-		require("everything.ways.document").new({ text = text_way, view_of = look.view, web = loading and loading.way or nil, drawing = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, colorer = coloring.colorer, languages = function() return sys.languages end,
+		require("everything.ways.document").new({ text = text_way, view_of = view_of, web = loading and loading.way or nil, drawing = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory, unix_time = sys.unix_time }, colorer = coloring.colorer, languages = function() return sys.languages end,
 			path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
 				-- Never a device or a pipe, which a document from somebody else could name.
 				local about = sys.files.status(path)
@@ -71,7 +76,7 @@ return function(o)
 	table.insert(ways, #ways, require("everything.ways.archive")({ folder = ways[1] }))
 	-- Before the Way for data, which would show them as JSON.
 	local opening_boards = require("everything.opening_boards")
-	table.insert(ways, 4, require("everything.ways.board").new({ text = text_way, view_of = look.view, above = o.above, opener = opening_boards.new({
+	table.insert(ways, 4, require("everything.ways.board").new({ text = text_way, view_of = view_of, above = o.above, opener = opening_boards.new({
 		tools = { now_ms = sys.now_ms, wake = sys.wake },
 		readers = opening_boards.readers({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, random = sys.random }),
 		font = letters,

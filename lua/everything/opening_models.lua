@@ -8,6 +8,7 @@ local display = require("draw.list")
 local elements = require("ui.elements")
 local model_opening = require("model.opening")
 local model_way = require("everything.ways.model")
+local declared_settings = require("everything.declared_settings")
 local raster = require("draw.raster")
 local scenes = require("model.scene")
 local shown = require("ui.shown")
@@ -21,7 +22,7 @@ local LARGEST = 16384
 local MOST_SMALL = 64 * 1024 * 1024
 
 -- set_of(path): what the settings say of the model at this path ("model").
---: Options = { path_of = Function({ String }, { Optional(String) }), opening = model_opening.Opening, set_of = Function({ String }, { Map(String, Number) }) }
+--: Options = { path_of = Function({ String }, { Optional(String) }), opening = model_opening.Opening, set_of = Function({ String }, { declared_settings.Model }) }
 
 local Document = {}
 Document.__index = Document

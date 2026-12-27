@@ -1,9 +1,8 @@
 -- What is done to what lies behind a surface: a list of effects, applied one after another. Without drawing: that's in backdrop.behind.
 --
 --   effects.KINDS, effects.kind(id). effects.SURFACES: which surfaces have a list of their own
---   effects.usual(): what `"blur": true` stands for
---   effects.read(json, wrong) -> a list, without what isn't valid. wrong(what): told of that
---   effects.write(list) -> json
+--   effects.usual(): what windows have if the settings don't say
+--   effects.KIND: one effect, for data.declared
 --   effects.is_blurred(list): whether so much is blurred that letters are easier to read over it
 --   effects.asks_blur(list): whether a desktop is to blur it
 --   effects.css(list) -> CSS's backdrop-filter
@@ -16,9 +15,11 @@ local fisheye = require("lens.kinds.fisheye")
 local glass = require("lens.kinds.glass")
 local gravity = require("lens.kinds.gravity")
 local magnifier = require("lens.kinds.magnifier")
+local declared = require("data.declared")
 local json = require("web.json")
 local kinds = require("backdrop.kind")
 local lenses = require("lens.lens")
+local types = require("net.types")
 
 --: local Json = json.Json
 --: local Effect = kinds.Effect
@@ -43,12 +44,14 @@ end
 M.KINDS = { blur.kind, color.kind, noise.kind } --: is(M.KINDS, List(Kind))
 for _, lens in ipairs({ glass.kind, fisheye.kind, magnifier.kind, gravity.kind }) do M.KINDS[#M.KINDS + 1] = of_lens(lens) end
 
-function M.kind(id)
+local KINDS = M.KINDS
+local function kind_of(id)
 	--: is(id, String)
-	for _, one in ipairs(M.KINDS) do if one.id == id then return one end end
+	for _, one in ipairs(KINDS) do if one.id == id then return one end end
 	return nil
 end
---: is_function(M.kind, { String }, { Optional(Kind) })
+--: is_function(kind_of, { String }, { Optional(Kind) })
+M.kind = kind_of
 
 function M.usual()
 	local usual = { kind = "blur", method = nil, values = {} } --: is(usual, Effect)
@@ -60,7 +63,7 @@ local function read_one(value, wrong)
 	--: is(value, Json); is(wrong, Function({ String }, {}))
 	local fields = type(value) == "table" and value.is == "object" and value.fields or nil
 	local id = fields and fields.kind
-	local kind = type(id) == "string" and M.kind(id) or nil
+	local kind = type(id) == "string" and kind_of(id) or nil
 	if not fields or not kind then
 		wrong(type(id) == "string" and "unknown kind “" .. id .. "”" or "each effect must be an object with a kind")
 		return nil
@@ -83,30 +86,42 @@ local function read_one(value, wrong)
 end
 --: is_function(read_one, { Json, Function({ String }, {}) }, { Optional(Effect) })
 
-function M.read(value, wrong)
-	--: is(value, Json); is(wrong, Function({ String }, {}))
-	local out = {} --: is(out, List(Effect))
-	if type(value) ~= "table" or value.is ~= "list" then
-		wrong("it must be a list of effects")
-		return out
-	end
-	for _, one in ipairs(value.items) do out[#out + 1] = read_one(one, wrong) end
-	return out
+local function write_one(one)
+	--: is(one, Effect)
+	local fields, method = { kind = one.kind }, one.method --: is(fields, Map(String, Json))
+	if method then fields.method = method end
+	for name, value in pairs(one.values) do fields[name] = value end
+	return { is = "object", fields = fields }
 end
---: is_function(M.read, { Json, Function({ String }, {}) }, { List(Effect) })
+--: is_function(write_one, { Effect }, { Json })
 
-function M.write(list)
-	--: is(list, List(Effect))
-	local items = {} --: is(items, List(Json))
-	for i, one in ipairs(list) do
-		local fields, method = { kind = one.kind }, one.method --: is(fields, Map(String, Json))
-		if method then fields.method = method end
-		for name, value in pairs(one.values) do fields[name] = value end
-		items[i] = { is = "object", fields = fields }
+-- One type for all kinds.
+local function type_of_all()
+	local ids, methods, values, by_name = {}, {}, {}, {} --: is(ids, List(String)); is(methods, List(String)); is(values, List(types.Field)); is(by_name, Map(String, Number))
+	for i, kind in ipairs(KINDS) do
+		ids[i] = kind.id
+		for _, one in ipairs(kind.methods or {}) do methods[#methods + 1] = one end
+		for _, one in ipairs(kind.values) do
+			local at = by_name[one.name]
+			local before = at and values[at]
+			local old = before and before.type
+			if before and old and old.is == "number" then
+				-- Several kinds have a value of this name.
+				before.type = { is = "number", is_whole = one.is_whole, least = math.min(old.least or one.least, one.least), most = math.max(old.most or one.most, one.most) }
+				before.about = "Strength of noise and lenses. Not set: the usual one of the effect."
+			else
+				values[#values + 1] = { name = one.name, type = { is = "number", is_whole = one.is_whole, least = one.least, most = one.most }, is_required = false, about = one.about }
+				by_name[one.name] = #values
+			end
+		end
 	end
-	return { is = "list", items = items }
+	local fields = { { name = "kind", type = { is = "text", choices = ids }, is_required = false, about = "Type of effect." },
+		{ name = "method", type = { is = "text", choices = methods }, is_required = false, about = "Blur: how it's calculated. gaussian: smooth. dual: faster for a large radius." } } --: is(fields, List(types.Field))
+	for _, one in ipairs(values) do fields[#fields + 1] = one end
+	return { is = "record", fields = fields }
 end
---: is_function(M.write, { List(Effect) }, { Json })
+--: is_function(type_of_all, {}, { types.Type })
+M.KIND = { type = type_of_all(), read = read_one, write = write_one } --: is(M.KIND, declared.Kind(Effect))
 
 local function radius_of(one)
 	--: is(one, Effect)

@@ -160,7 +160,7 @@ function M.new(o)
 		--: is(format, String); is(path, Optional(String)); is(text, String); is(named, Optional(String))
 		local now = o.settings()
 		if built_with ~= now then built, built_with = {}, now end
-		if not now.is_on or now.off[format] then return NONE end
+		if now.off[format] then return NONE end
 		local said, all, origin = schema_names.in_file(format, text, named), {}, "file" --: is(all, List(String)); is(origin, Origin)
 		if said == "none" then return NONE end
 		if said then

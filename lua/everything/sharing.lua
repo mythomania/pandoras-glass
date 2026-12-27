@@ -5,13 +5,15 @@
 --     settings: everything.settings'. read_devices(), write_devices(text): the devices, whose keys are only there as hashes
 --     prepare(told): gets ready what serve needs, which can take half a minute; told(why): why it can't, or nil
 --     serve(settings, bases, devices, keep) -> web.server's Handing, or nil and why. addresses(): linux.addresses'
---   Sharing: settings(): as they are now. set(settings) -> nil, or why it doesn't work: saves and applies them
+--   Sharing: settings(): as they are now. change(f) -> nil, or why it doesn't work: saves and applies the Change that f(everything.declared_settings' Sharing) gives
 --     handing(): while it's on, or nil. problem(): why it isn't on although it should be, or nil. is_preparing(): it's about to be on
 --     bases(settings) -> the addresses that a link can begin with, the best one first. stop(): until the next start
 --     changes: things.changes, "sharing"
---   sharing.written(settings) -> the fields of the table. sharing.gives(path, can_change) -> what a device gets with a link to that. sharing.path_of(gives) -> the path, or nil
+--   sharing.gives(path, can_change) -> what a device gets with a link to that. sharing.path_of(gives) -> the path, or nil
 --   sharing.may_change(settings, gives, is_private) -> whether such a device can change what it gets. is_private: as in web.devices. sharing.is_private(link): whether nobody on the way can read what is sent there
 local changes = require("things.changes")
+local declared = require("data.declared")
+local declared_settings = require("everything.declared_settings")
 local devices = require("web.devices")
 local json = require("web.json")
 local own_settings = require("everything.settings")
@@ -20,55 +22,24 @@ local values = require("web.values")
 
 local M = {}
 
--- One that no known service has, so that a link stays good after a new start. Browsers keep what they are connected by for each port.
-M.PORT = 8427
+
 M.HERE, M.NETWORK = "localhost", "0.0.0.0"
 
 --: local Json = json.Json
 --: Settings = { is_on = Boolean, listen = List(String), port = Number, addresses = List(String), changes_without_encryption = Boolean, keeps_versions = Boolean }
---: Sharing = { settings = Function({}, { Settings }), set = Function({ Settings }, { Optional(String) }), handing = Function({}, { Optional(servers.Handing) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.Changes }
+--: Sharing = { settings = Function({}, { Settings }), change = Function({ Function({ declared_settings.Sharing }, { declared.Change }) }, { Optional(String) }), handing = Function({}, { Optional(servers.Handing) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.Changes }
 --: Options = { settings = own_settings.Settings, read_devices = Function({}, { Optional(String) }), write_devices = Function({ String }, {}), prepare = Function({ Function({ Optional(String) }, {}) }, {}), serve = Function({ Settings, List(String), List(devices.Device), Function({ List(devices.Device) }, {}) }, { Optional(servers.Handing), Optional(String) }), addresses = Function({}, { List(String) }), log = Function({ String }, {}) }
 
-local function list_of(items)
-	--: is(items, List(String))
-	local all = {} --: is(all, List(Json))
-	for i, one in ipairs(items) do all[i] = one end
-	return { is = "list", items = all }
-end
---: is_function(list_of, { List(String) }, { Json })
-
-local function texts_in(value)
-	--: is(value, Optional(Json))
-	local all = {} --: is(all, List(String))
-	for i, one in ipairs(values.items(value)) do all[i] = values.text(one) end
-	return all
-end
---: is_function(texts_in, { Optional(Json) }, { List(String) })
-
--- What isn't said is as it is at first. An error: it isn't written as it should be.
-local function read_settings(f)
-	--: is(f, Map(String, Json))
-	local settings = { is_on = false, listen = { M.HERE }, port = M.PORT, addresses = {}, changes_without_encryption = false, keeps_versions = true } --: is(settings, Settings)
-	if f.enabled ~= nil then settings.is_on = f.enabled == true end
-	if f.listen_addresses ~= nil then settings.listen = texts_in(f.listen_addresses) end
-	if f.port ~= nil then settings.port = values.number(f.port) end
-	if f.public_addresses ~= nil then settings.addresses = texts_in(f.public_addresses) end
-	if f.allow_changes_without_encryption ~= nil then settings.changes_without_encryption = f.allow_changes_without_encryption == true end
-	if f.keep_previous_versions ~= nil then settings.keeps_versions = f.keep_previous_versions ~= false end
-	if settings.port < 0 or settings.port > 65535 or settings.port % 1 ~= 0 then error("“port” must be a whole number up to 65535", 0) end
-	for _, one in ipairs(settings.addresses) do
+-- An error: they can't be used.
+local function read_settings(own)
+	--: is(own, declared_settings.Sharing)
+	for _, one in ipairs(own.public_addresses.value) do
 		if not servers.address(one) then error("“" .. one .. "” isn't an address such as https://example.org or https://example.org/files/", 0) end
 	end
+	local settings = { is_on = own.enabled.value, listen = own.listen_addresses.value, port = own.port.value, addresses = own.public_addresses.value, changes_without_encryption = own.allow_changes_without_encryption.value, keeps_versions = own.keep_previous_versions.value } --: is(settings, Settings)
 	return settings
 end
---: is_function(read_settings, { Map(String, Json) }, { Settings })
-
-function M.written(settings)
-	--: is(settings, Settings)
-	local fields = { enabled = settings.is_on, listen_addresses = list_of(settings.listen), port = settings.port, public_addresses = list_of(settings.addresses), allow_changes_without_encryption = settings.changes_without_encryption, keep_previous_versions = settings.keeps_versions } --: is(fields, Map(String, Json))
-	return fields
-end
---: is_function(M.written, { Settings }, { Map(String, Json) })
+--: is_function(read_settings, { declared_settings.Sharing }, { Settings })
 
 function M.gives(path, can_change)
 	--: is(path, String); is(can_change, Boolean)
@@ -121,12 +92,13 @@ end
 
 local function same(one, other)
 	--: is(one, Settings); is(other, Settings)
-	return #own_settings.differences(M.written(one), M.written(other)) == 0
+	return one.is_on == other.is_on and one.port == other.port and one.changes_without_encryption == other.changes_without_encryption and one.keeps_versions == other.keeps_versions
+		and table.concat(one.listen, "\n") == table.concat(other.listen, "\n") and table.concat(one.addresses, "\n") == table.concat(other.addresses, "\n")
 end
 
 function M.new(o)
 	--: is(o, Options)
-	local noted, settings, handing, problem = changes.new(), read_settings({}), nil, nil
+	local noted, settings, handing, problem = changes.new(), read_settings(declared_settings.NONE.sharing), nil, nil
 	--: is(handing, Optional(servers.Handing)); is(problem, Optional(String))
 	-- Those that are there stay connected when it's turned off and on, or changed.
 	local known = {} --: is(known, List(devices.Device))
@@ -194,8 +166,8 @@ function M.new(o)
 		noted:wrote("sharing")
 	end
 	local is_wrong = false
-	o.settings.add(function(fields)
-		local now, why = attempt(function() return read_settings(fields.sharing ~= nil and values.fields(fields.sharing) or {}) end)
+	o.settings.follow(function(all)
+		local now, why = attempt(function() return read_settings(all.sharing) end)
 		local was_wrong = is_wrong
 		is_wrong = now == nil
 		if not now then
@@ -220,16 +192,7 @@ function M.new(o)
 	end, is_preparing = function()
 		noted:read("sharing")
 		return is_preparing
-	end, set = function(new)
-		-- What somebody has written and can't be used isn't replaced.
-		if is_wrong then return problem end
-		if same(new, settings) then
-			-- Another try.
-			if problem then apply() end
-			return problem
-		end
-		return o.settings.change({ sharing = { is = "object", fields = M.written(settings) } }, { sharing = { is = "object", fields = M.written(new) } }) or problem
-	end, bases = bases }
+	end, change = function(f) return o.settings.change({ f(o.settings.now().sharing) }) or problem end, bases = bases }
 end
 --: is_function(M.new, { Options }, { Sharing })
 

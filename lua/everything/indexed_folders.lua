@@ -25,7 +25,8 @@ local filing = require("finding.filing")
 local finding_indexed = require("finding.indexed")
 local folder_indexed = require("folders.indexed")
 local ignoring = require("files.ignoring")
-local json = require("web.json")
+local declared = require("data.declared")
+local declared_settings = require("everything.declared_settings")
 local own_settings = require("everything.settings")
 local left_out = require("folders.left_out")
 local hash = require("web.hash")
@@ -34,7 +35,6 @@ local values = require("web.values")
 
 local M = {}
 
---: local Json = json.Json
 -- is_allowed: somebody agreed that a copy of its texts is kept on this computer although it's encrypted, removable and so on
 --: Entry = { path = String, is_allowed = Boolean, is_paused = Boolean }
 --: Settings = { is_automatic = Boolean, private = String, folders = List(Entry) }
@@ -52,47 +52,29 @@ local M = {}
 local MOST_INDEXED, LEAST_ROOM = 4 * 2 ^ 20, 5 * 2 ^ 30
 -- How often what is shown about an index is brought up to date, and the room looked at (ms).
 local COUNTS_MS, ROOM_MS = 500, 30000
--- Names of files that usually have passwords or keys (as files.ignoring takes them).
-M.PRIVATE = "id_rsa, id_dsa, id_ecdsa, id_ed25519, *.pem, *.key, *.ppk, *.p12, *.pfx, *.jks, *.keystore, *.kdbx, *.env, .env*, secrets.{json,yaml,yml,toml,ini,txt}, credentials, credentials.{json,yaml,yml,toml,ini}, *.tfstate, .netrc, .pgpass, .htpasswd"
-
-local function texts_in(value)
-	--: is(value, Optional(Json))
-	local all = {} --: is(all, List(String))
-	for i, one in ipairs(value ~= nil and values.items(value) or {}) do all[i] = values.text(one) end
-	return all
-end
---: is_function(texts_in, { Optional(Json) }, { List(String) })
-
--- What isn't said is as it is at first. An error: it isn't written as it should be.
-local function read_settings(fields)
-	--: is(fields, Map(String, Json))
-	local settings = { is_automatic = false, private = M.PRIVATE, folders = {} } --: is(settings, Settings)
-	local f = fields.search_index ~= nil and values.fields(fields.search_index) or {} --: is(f, Map(String, Json))
-	settings.is_automatic = f.index_after_first_search == true
-	if f.excluded_file_names ~= nil then settings.private = table.concat(texts_in(f.excluded_file_names), ", ") end
-	for path, one in pairs(f.folders ~= nil and values.fields(f.folders) or {}) do
-		local own = values.fields(one)
-		if path:sub(1, 1) ~= "/" then error("folders needs whole paths, not “" .. path .. "”", 0) end
-		settings.folders[#settings.folders + 1] = { path = path, is_allowed = own.allow_readable_copy == true, is_paused = own.paused == true }
+-- And what can't be used of them, for people.
+local function read_settings(own)
+	--: is(own, declared_settings.SearchIndex)
+	local settings, faults = { is_automatic = own.index_after_first_search.value, private = table.concat(own.excluded_file_names.value, ", "), folders = {} }, {} --: is(settings, Settings); is(faults, List(String))
+	for _, path in ipairs(own.folders.names) do
+		local one = own.folders.at(path)
+		if path:sub(1, 1) == "/" then settings.folders[#settings.folders + 1] = { path = path, is_allowed = one.allow_readable_copy.value, is_paused = one.paused.value }
+		else faults[#faults + 1] = "search_index.folders needs whole paths, not “" .. path .. "”" end
 	end
-	table.sort(settings.folders, function(a, b) return a.path < b.path end)
-	return settings
+	return settings, faults
 end
---: is_function(read_settings, { Map(String, Json) }, { Settings })
+--: is_function(read_settings, { declared_settings.SearchIndex }, { Settings, List(String) })
 
--- Without what is only changed by hand.
-local function written(settings)
-	--: is(settings, Settings)
-	local folders = {} --: is(folders, Map(String, Json))
-	for _, one in ipairs(settings.folders) do
-		local own = {} --: is(own, Map(String, Json))
-		if one.is_allowed then own.allow_readable_copy = true end
-		if one.is_paused then own.paused = true end
-		folders[one.path] = { is = "object", fields = own }
+local function is_same(one, other)
+	--: is(one, Settings); is(other, Settings)
+	if one.is_automatic ~= other.is_automatic or one.private ~= other.private or #one.folders ~= #other.folders then return false end
+	for i, entry in ipairs(one.folders) do
+		local there = other.folders[i]
+		if not there or there.path ~= entry.path or there.is_allowed ~= entry.is_allowed or there.is_paused ~= entry.is_paused then return false end
 	end
-	return { search_index = { is = "object", fields = { index_after_first_search = settings.is_automatic, folders = { is = "object", fields = folders } } } }
+	return true
 end
---: is_function(written, { Settings }, { Map(String, Json) })
+--: is_function(is_same, { Settings, Settings }, { Boolean })
 
 -- Whether a folder is the other one or in it.
 local function is_in(path, outer)
@@ -121,7 +103,7 @@ function M.new(o)
 	--: is(o, Options)
 	local tools, noted, open = o.tools, changes.new(), {}
 	--: is(open, Map(String, Open))
-	local settings, problem, on_battery, is_full, is_closed = read_settings({}), nil, false, false, false
+	local settings, problem, on_battery, is_full, is_closed = read_settings(declared_settings.NONE.search_index), nil, false, false, false
 	-- By path: folders in it that were indexed separately before.
 	local replaced_in = {} --: is(replaced_in, Map(String, List(String)))
 	--: is(problem, Optional(String)); is(on_battery, Boolean); is(is_full, Boolean); is(is_closed, Boolean)
@@ -218,15 +200,9 @@ function M.new(o)
 		end
 		hold_all()
 	end
-	-- What somebody has written and can't be used isn't replaced.
-	local is_wrong = false
-	local function change(with)
-		--: is(with, Function({ Settings }, {}))
-		if is_wrong then return problem end
-		local new = { is_automatic = settings.is_automatic, private = settings.private, folders = {} } --: is(new, Settings)
-		for i, one in ipairs(settings.folders) do new.folders[i] = { path = one.path, is_allowed = one.is_allowed, is_paused = one.is_paused } end
-		with(new)
-		local trouble = o.settings.change(written(settings), written(new))
+	local function change(all)
+		--: is(all, List(declared.Change))
+		local trouble = o.settings.change(all)
 		if trouble then
 			problem = trouble
 			noted:wrote("folders")
@@ -234,23 +210,16 @@ function M.new(o)
 		end
 		return problem
 	end
-	--: is_function(change, { Function({ Settings }, {}) }, { Optional(String) })
-	local function take(fields)
-		--: is(fields, Map(String, Json))
-		local now, why = attempt(function() return read_settings(fields) end)
-		is_wrong = now == nil
-		if not now then
-			problem = "The settings of search_index can't be used: " .. (why or "")
-			noted:wrote("folders")
-			return { "search_index: " .. (why or "") }
-		end
-		if now.private == settings.private and #own_settings.differences(written(now), written(settings)) == 0 and not problem then return {} end
+	--: is_function(change, { List(declared.Change) }, { Optional(String) })
+	local function folders_now() return o.settings.now().search_index.folders end
+	--: is_function(folders_now, {}, { declared.Named(declared_settings.IndexedFolder) })
+	o.settings.follow(function(all)
+		local now, faults = read_settings(all.search_index)
+		if is_same(now, settings) and not problem then return faults end
 		settings = now
 		apply()
-		return {}
-	end
-	--: is(take, own_settings.Take)
-	o.settings.add(take)
+		return faults
+	end)
 	-- What is left of folders that somebody has taken out of the file while the program didn't run.
 	if not problem then
 		local wanted = {} --: is(wanted, Set(String))
@@ -319,40 +288,29 @@ function M.new(o)
 		return { why = why_not(o.place_of(path, o.directory)) }
 	end, add = function(path, is_agreed)
 		if covering(path) then return nil end
-		return change(function(new)
-			local kept, replaced = {}, {} --: is(kept, List(Entry)); is(replaced, List(String))
-			for _, one in ipairs(new.folders) do
-				if is_in(one.path, path) then
-					replaced[#replaced + 1] = one.path
-					for _, inner in ipairs(replaced_in[one.path] or {}) do replaced[#replaced + 1] = inner end
-				else kept[#kept + 1] = one end
+		local folders, all, replaced = folders_now(), {}, {} --: is(all, List(declared.Change)); is(replaced, List(String))
+		for _, one in ipairs(settings.folders) do
+			if is_in(one.path, path) then
+				replaced[#replaced + 1] = one.path
+				for _, inner in ipairs(replaced_in[one.path] or {}) do replaced[#replaced + 1] = inner end
+				all[#all + 1] = folders.drop(one.path)
 			end
-			replaced_in[path] = replaced
-			kept[#kept + 1] = { path = path, is_allowed = is_agreed, is_paused = false }
-			new.folders = kept
-		end)
-	end, remove = function(path)
-		change(function(new)
-			local kept = {} --: is(kept, List(Entry))
-			for _, one in ipairs(new.folders) do if one.path ~= path then kept[#kept + 1] = one end end
-			new.folders = kept
-		end)
-	end, deleted = function(path)
+		end
+		replaced_in[path] = replaced
+		all[#all + 1] = is_agreed and folders.at(path).allow_readable_copy.to(true) or folders.add(path)
+		return change(all)
+	end, remove = function(path) change({ folders_now().drop(path) }) end, deleted = function(path)
 		local one = covering(path)
 		if one and path ~= one.entry.path then
 			local outer = one.entry.path
 			one.index.take_out({ path:sub(outer == "/" and 2 or #outer + 2) }, function(done) if done.is == "failed" then o.log("The index still has something of a deleted file: " .. done.why) else return end end)
 		end
-		local is_any = false
-		for _, each in ipairs(settings.folders) do is_any = is_any or is_in(each.path, path) end
-		if not is_any then return end
-		change(function(new)
-			local kept = {} --: is(kept, List(Entry))
-			for _, each in ipairs(new.folders) do if not is_in(each.path, path) then kept[#kept + 1] = each end end
-			new.folders = kept
-		end)
+		local folders, all = folders_now(), {} --: is(all, List(declared.Change))
+		for _, each in ipairs(settings.folders) do if is_in(each.path, path) then all[#all + 1] = folders.drop(each.path) end end
+		if #all > 0 then change(all) end
 	end, pause = function(path, so)
-		change(function(new) for _, one in ipairs(new.folders) do if one.path == path then one.is_paused = so end end end)
+		-- What isn't said isn't paused, but the folder has to stay in the file.
+		change({ folders_now().at(path).paused.to(so) })
 	end, list = function()
 		noted:read("folders")
 		local all = {} --: is(all, List(Info))
@@ -369,7 +327,7 @@ function M.new(o)
 		noted:read("folders")
 		return settings.is_automatic
 	end, set_automatic = function(so)
-		change(function(new) new.is_automatic = so end)
+		change({ o.settings.now().search_index.index_after_first_search.to(so) })
 	end, problem = function()
 		noted:read("folders")
 		return problem

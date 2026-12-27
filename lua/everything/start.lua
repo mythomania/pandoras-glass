@@ -178,7 +178,7 @@ local clock = sys.zone()
 local zone = clock and zones.read("here", clock) or zones.utc
 -- Beside a window, once there is one.
 local function say(text) if program then program.say(text) end end
-local clipboard = require("everything.starting.clipboard")({ sys = sys, log = log, state = state, shipped = shipped.clipboard, zone = zone, say = say, file_name = require("everything.settings").NAME })
+local clipboard = require("everything.starting.clipboard")({ sys = sys, log = log, state = state, zone = zone, say = say, file_name = require("everything.settings").NAME })
 local history = clipboard.history
 local begins = { open = function(side) return require("everything.opener_carried").Opener(side).write(opener, "open") end,
 	[copying.PLACE] = function(side) return require("folders.folder_carried").Folder(side).write(require("clipboard.history_folder").folder(history, tools_), copying.PLACE) end }
@@ -228,12 +228,14 @@ windows = require("ui.window").new(sys, bus and require("ui.atspi").new(bus, "Ev
 -- The settings ---------------------------------------------------------------------------------------
 --
 -- One file for the person to read and change (docs/settings.md). It's made when they first change something, or open it. Only this part opens it.
-local own_settings, settings_before, settings_described = require("everything.settings"), require("everything.settings_before"), require("everything.settings_described")
+local own_settings, declared_settings = require("everything.settings"), require("everything.declared_settings")
 local settings_at = assert(sys.own_path("settings"))
 local settings_path = settings_at .. "/" .. own_settings.NAME
+-- early: what was wrong with the file before there were windows to say it in.
+local early
 local function tell(why)
 	log(why)
-	if program then program.say(why) end
+	if program then program.say(why) else early = why end
 end
 -- Where it's written: what a link leads to, if that can be; not one that Home Manager has put there, where what is changed would be gone with the next switch. Nor a file that somebody has made read-only, which could be replaced.
 local function settings_target()
@@ -243,67 +245,30 @@ local function settings_target()
 	if target and sys.files.can_write(target) and sys.files.can_write((target:match("^(.*)/"))) then return target, nil end
 	return nil, own_settings.NAME .. (is_link and " is a link to " .. tostring(target or sys.files.read_link(settings_path)) .. ", which is read-only" or " is read-only") .. ". Changes apply and are kept, but not in this file."
 end
--- What was in several files before is taken over once. They stay as they are.
-local taken_over
-if not sys.files.kind(settings_path) and not sys.files.is_link(settings_path) then
-	local files, faults = {}, {}
-	for _, name in ipairs({ "look", "clipboard", "sharing", "indexing", "notebooks" }) do
-		local path = settings_at .. "/" .. name .. ".json"
-		local text = saving.read(sys.files.realpath(path) or path)
-		if text and text:find("%S") then
-			files[name] = json.read_any(text)
-			if not files[name] then faults[#faults + 1] = name .. ".json, which isn't valid JSON" end
-		end
-	end
-	files.open = json.read_any(saving.read(state .. "/open.json") or "")
-	-- A change of look.json that wasn't written yet.
-	local held = files.open and files.open.is == "object" and files.open.fields.look
-	held = type(held) == "table" and held.is == "object" and held.fields.held
-	if type(held) == "string" and json.read_any(held) then files.look = json.read_any(held) end
-	local fields = settings_before.all(files, json.read_any(shipped.clipboard).fields.rules, settings_described.holds, faults)
-	table.sort(faults)
-	local missing = #faults > 0 and "Not taken over: " .. table.concat(faults, "; ") .. "." or ""
-	if next(fields) then
-		local text, why = own_settings.text_of(fields)
-		if not text then log("The settings of earlier versions can't be taken over: " .. tostring(why))
-		else
-			local ok, trouble = sys.files.make_private(settings_at)
-			if ok then ok, trouble = sys.replace_file(settings_path, text) end
-			-- Then it's tried again with the first change.
-			if not ok then log("Can't save " .. settings_path .. ": " .. tostring(trouble)) end
-			taken_over = text
-		end
-	end
-	if taken_over then missing = "All settings are in " .. own_settings.NAME .. " now. The previous settings files are unchanged, but no longer used. " .. missing end
-	if missing ~= "" then
-		log(missing)
-		-- Beside a window, once there is one.
-		sys.wake(function() if program then program.say(missing) end end, sys.now_ms() + 3000)
-	end
-end
-local card_ids, command_ids = {}, {}
-for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then card_ids[#card_ids + 1] = card.id end end
+-- The names that the settings window offers where a declaration can't have them.
+local known_names = { commands = {}, types = {}, graphics_cards = {} }
+for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then table.insert(known_names.graphics_cards, { name = card.id }) end end
+for i, name in ipairs({ "folder", "picture", "film", "model", "data", "text", "unknown" }) do known_names.types[i] = { name = name } end
 do
-	local known = {}
+	local seen = {}
 	for _, list in ipairs({ shipped.bindings, require("ui.text_commands").bindings }) do for _, one in ipairs(list) do
-		if not known[one.id] then command_ids[#command_ids + 1] = one.id end
-		known[one.id] = true
+		if not seen[one.id] then table.insert(known_names.commands, { name = one.id }) end
+		seen[one.id] = true
 	end end
-	table.sort(command_ids)
+	table.sort(known_names.commands, function(a, b) return a.name < b.name end)
 end
-local settings = own_settings.new({ others = { appearance = true, default_view = true, json_schemas = true, web_access = true, model_limits = true }, now = settings_before.now, problem = function()
+local settings = own_settings.new({ problem = function()
 	local _, why = settings_target()
 	return why
-end, description = { type = settings_described.type({ "folder", "picture", "film", "model", "data", "text", "unknown" }, card_ids, command_ids), names = {}, opens = { "appearance", "appearance/default" }, has_all = true, holds = function(names)
-	return look and look.holds(names) or settings_described.holds(names)
+end, description = { type = require("data.declared").type(declared_settings.read, known_names), names = {}, opens = { "appearance", "appearance/default" }, has_all = true, holds = function(names)
+	return look and look.holds(names)
 end, note = function(names, said) return look and look.note(names, said) end },
-	now_ms = sys.now_ms, wake = sys.wake, told = tell, read = function() return saving.read(sys.files.realpath(settings_path) or settings_path) or taken_over end, write = function(bytes, done)
+	now_ms = sys.now_ms, wake = sys.wake, told = tell, read = function() return saving.read(sys.files.realpath(settings_path) or settings_path) end, write = function(bytes, done)
 		local target, no = settings_target()
 		if not target then return done(false, no) end
 		local there, why = sys.files.make_private(settings_at)
 		if not there then return done(false, "Can't create " .. settings_at .. ": " .. tostring(why)) end
 		saving.replace(target, bytes, function(ok, trouble)
-			if ok then taken_over = nil end
 			done(ok, trouble and "Can't save " .. own_settings.NAME .. ": " .. trouble or "")
 		end)
 	end })
@@ -312,7 +277,7 @@ local function settings_file()
 	settings.flush()
 	if not sys.files.kind(settings_path) then
 		local ok, why = sys.files.make_private(settings_at)
-		if ok then ok, why = sys.replace_file(settings_path, taken_over or "", true) end
+		if ok then ok, why = sys.replace_file(settings_path, "", true) end
 		if not ok then return nil, "Can't save " .. own_settings.NAME .. ": " .. tostring(why) end
 		settings.again()
 	end
@@ -322,11 +287,19 @@ local function open_settings()
 	local path, why = settings_file()
 	if path then program.asked({ path }) else program.say(why) end
 end
-look = require("everything.look").new({ first = shipped.look, settings = settings, usual_font = fonts.usual, told = tell })
-local backgrounds = require("everything.starting.checking_names")({ sys = sys, log = log, look = look, home = home, shipped_face = fonts.shipped_face, say = say })
+look = require("everything.look").new({ first = shipped.look, settings = settings, usual_font = fonts.usual })
+-- For other editors, which know settings.toml from this file (docs/settings.md). After the start, as nobody waits for it.
+sys.wake(function()
+	local folder = sys.own_path("cache")
+	if not folder or not sys.files.make_private(folder) then return end
+	local path, type_ = folder .. "/settings.schema.json", require("data.declared").type(declared_settings.read, known_names)
+	local text = require("web.json").write_any(require("data.schema_of")(type_, "Settings of Everything"))
+	if saving.read(path) ~= text then saving.replace(path, text, function(_, trouble) if trouble then log("Can't save " .. path .. ": " .. trouble) end end) end
+end, sys.now_ms() + 3000)
+local backgrounds = require("everything.starting.checking_names")({ sys = sys, log = log, look = look, settings = settings, home = home, shipped_face = fonts.shipped_face, say = say })
 if sys.graphics then
 	local function card_changed()
-		sys.graphics.choose(look.own().graphics_card or "none", function(why)
+		sys.graphics.choose(settings.now().graphics_card.value, function(why)
 			log(why)
 			if program then program.say(why) end
 		end)
@@ -356,7 +329,7 @@ if sys.last_commit then
 		return path and since.follow(path, told)
 	end, later = function(f) sys.wake(f, 0) end }
 end
-local schemas = require("everything.starting.schemas")({ sys = sys, root = root, log = log, state = state, look = look, saving = saving, home = home, path_of = on_disk.path_of })
+local schemas = require("everything.starting.schemas")({ sys = sys, root = root, log = log, state = state, look = look, settings = settings, saving = saving, home = home, path_of = on_disk.path_of })
 local function target_of(at)
 	local path = on_disk.path_of(at)
 	local real = path and sys.files.realpath(path)
@@ -367,8 +340,8 @@ local function picture_of(list, w, h, scale)
 	list:replay(surface, 0, 0, scale, sys.glyphs)
 	return surface
 end
-local models = require("everything.starting.models")({ sys = sys, look = look, path_of = on_disk.path_of })
-local ways = require("everything.starting.ways")({ sys = sys, saving = saving, look = look, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
+local models = require("everything.starting.models")({ sys = sys, look = look, settings = settings, path_of = on_disk.path_of })
+local ways = require("everything.starting.ways")({ sys = sys, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = on_disk.path_of, folder = disk.at,
 	index_of = function(path) return indexes and indexes.folders.place(path) end, shipped = shipped,
 	above = function(at)
 		local place = (on_disk.path_of(at) or "/"):match("^(.*)/[^/]+$")
@@ -432,14 +405,14 @@ tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end
 for _, one in ipairs(copies.tools) do tools[#tools + 1] = one end
 tools[#tools + 1] = require("everything.font_shown")({ confirm = function(asked) program.confirm(asked) end, say = function(text) program.say(text) end, name_of = sys.fonts.name, shown = sys.files.shown })
 local pick = require("everything.eyedropper").new({ windows = windows, person = person, stands = sys.stands, take_screens = sys.take_screens, pick_elsewhere = sys.pick_color, picture_of = picture_of, style = ways.letters,
-	colors = function() return look.seen(nil, nil).panel end, write = function(color) return notations.by_id(look.own().color_notation).write(color) end,
+	colors = function() return look.seen(nil, nil).panel end, write = function(color) return notations.by_id(settings.now().color_notation.value).write(color) end,
 	now_ms = sys.now_ms, wake = sys.wake, log = log, say = function(text) program.say(text) end })
 -- inside: the window that it was called from, or nil
 local function copy_color(inside)
 	pick(function(color, at)
 		local own = at or inside
 		if not color then return end
-		local text = notations.by_id(look.own().color_notation).write(color)
+		local text = notations.by_id(settings.now().color_notation.value).write(color)
 		if own then own.copy_text("clipboard", text) end
 		program.say((own and "Copied " or "") .. text)
 	end)
@@ -546,6 +519,7 @@ repeat
 			-- Before the start, so that the search window isn't opened beside it.
 			-- An action that was asked for with the start is done before the windows of the last run come back: a picture of the screen is of what was there.
 			hear_asked(true, function() program.start() end)
+			if early then sys.wake(function() program.say(early) end, sys.now_ms() + 1000) end
 		end
 		-- A thing is looked at before it has a window, and while there is none, nobody else waits for what comes.
 		repeat
