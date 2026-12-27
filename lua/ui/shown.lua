@@ -84,6 +84,27 @@ local RANGE = 1.5
 local NONE = {}
 --: is(NONE, looks.Rule)
 local NO_NAMES = dresses.NO_NAMES
+-- For what is held on a plane and drawn scaled around its middle: its only child has the size w, h, around the middle of the room.
+local function held_at(w, h)
+	--: is(w, Number); is(h, Number)
+	return { widths = function() return 0, 0 end, place = function(children, room)
+		local high = room.h or 0
+		for i = 1, children.count do
+			children.at(i):measure(w, h)
+			children.at(i):put((room.w - w) / 2, (high - h) / 2)
+		end
+		return room.w, high
+	end }
+end
+--: is_function(held_at, { Number, Number }, { elements.Arrange })
+-- Each child fills the room.
+local HELD = { widths = function() return 0, 0 end, place = function(children, room)
+	for i = 1, children.count do
+		children.at(i):measure(room.w, room.h)
+		children.at(i):put(0, 0)
+	end
+	return room.w, room.h or 0
+end } --: is(HELD, elements.Arrange)
 local BLACK = looks.color("ink", 0xff000000)
 
 -- Of the thumb of a scroll bar. args: from and to, and the color of the text
@@ -860,6 +881,15 @@ function M.new(o)
 		--: is(places, List(surfaces.Area))
 		local over = el.over
 		if over then children[2], places[1] = { kind = "drawing", key = "over", w = 0, h = 0, draw = over.draw, args = { over.version }, parted = over.parted }, { x = 0, y = 0, w = el.w, h = el.h } end
+		local scale = el.held and el.held[1] and el.plane:shows() or 1
+		for _, one in ipairs(el.held or {}) do
+			local inside = { one.element } --: is(inside, List(elements.Element))
+			-- An empty element that the pointer is over covers the one behind it (ui.input), and what it's over is then the plane.
+			if not one.takes_pointer then inside[2] = { kind = "group", key = "cover", felt = true, arrange = HELD, children = {} } end
+			-- It's laid out at the size that it has at 100 %, and drawn at the scale of the plane, so that zooming doesn't wrap its text differently.
+			local whole = { kind = "group", key = "whole", arrange = HELD, clip = { border = 0, round = 0 }, as = scale ~= 1 and { scaled = scale } or nil, children = inside } --: is(whole, elements.Element)
+			children[#children + 1], places[#places + 1] = { kind = "group", key = "held " .. one.key, arrange = held_at(one.w, one.h), ends_keys = true, children = { whole } }, { x = one.x, y = one.y, w = one.w, h = one.h }
+		end
 		for _, mark in ipairs(el.marks or {}) do
 			local worn = wear(dress, "mark", mark.look)
 			local near = { kind = "mark", name = mark.look and mark.look.name, path = path .. "/" .. tree.step(mark.key), chosen = list ~= nil and list.o.choice:has(mark.key), open = false,
@@ -885,6 +915,15 @@ function M.new(o)
 		return { kind = "group", arrange = kept.arranged, children = children }
 	end
 	--: is_function(on_plane, { Plane, String }, { elements.Element })
+
+	-- All that says where held elements are.
+	local function held_as_text(held)
+		--: is(held, Optional(List(surfaces.Held)))
+		local out = {} --: is(out, List(String))
+		for i, one in ipairs(held or {}) do out[i] = ("%s\0%g %g %g %g %s"):format(one.key, one.x, one.y, one.w, one.h, one.takes_pointer and "1" or "0") end
+		return table.concat(out, "\0")
+	end
+	--: is_function(held_as_text, { Optional(List(surfaces.Held)) }, { String })
 
 	-- All that says where marks are and how they look.
 	local function marks_as_text(marks)
@@ -922,7 +961,7 @@ function M.new(o)
 		local worn, path = wear(dress, "plane", plane_look(el)), around.path .. "/" .. tree.step(el.key)
 		local near = near_of("plane", el.look, around, path, false, el.states)
 		local mask, may = met(worn, near)
-		local ink, bar, kept, sign, given = inked(around.ink, rule_of(worn, mask)), bar_of(path), planes[path], sign_of(near), marks_as_text(el.marks) .. (el.over and "\0\0" .. el.over.version or "")
+		local ink, bar, kept, sign, given = inked(around.ink, rule_of(worn, mask)), bar_of(path), planes[path], sign_of(near), marks_as_text(el.marks) .. (el.over and "\0\0" .. el.over.version or "") .. (el.held and "\0\0\0" .. held_as_text(el.held) or "")
 		if not kept or kept.el.plane ~= el.plane or kept.el.w ~= el.w or kept.el.h ~= el.h or kept.el.picture ~= el.picture or kept.el.list ~= el.list or kept.dress ~= dress
 			or kept.ink ~= ink or kept.sign ~= sign then
 			local plane, w, h, across = el.plane, el.w, el.h, kept and kept.across or bars.new()

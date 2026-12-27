@@ -33,6 +33,7 @@ local presentations = require("everything.presentation")
 local raster = require("draw.raster")
 local shown = require("ui.shown")
 local side_preview = require("everything.side_preview")
+local nested_parts = require("everything.nested_parts")
 local toolbars = require("ui.toolbar")
 local typing = require("ui.typing")
 local ui_windows = require("ui.window")
@@ -994,5 +995,5 @@ end
 
 return function(o)
 	--: is(o, Options)
-	return { preview_beside = side_preview, REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options) end }
+	return { nest_in = nested_parts, preview_beside = side_preview, REMEMBERED = { "session", "place" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options) end }
 end

@@ -1014,6 +1014,7 @@ local function hand_on(self, e)
 			local across = ACROSS[e.key or ""]
 			if across and self.ui:scroll(view.path, 0, across) then return true end
 		end
+		if node.el.kind == "group" and node.el.ends_keys then break end
 		node = node.parent
 	end
 	local focus = is_of(node_of(self, self.ui.hub.focus))
