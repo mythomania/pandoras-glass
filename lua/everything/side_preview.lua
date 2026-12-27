@@ -258,7 +258,7 @@ return function(o)
 		local several = side.several and side.several() or nil
 		local count = several and several.count or many.count(chosen)
 		want(count <= MOST and chosen or {})
-		if count ~= 1 then tell(count == 0 and "Select a file to preview it" or json.number(count) .. " items") end
+		if count ~= 1 then tell(count == 0 and "Select an item to preview it" or json.number(count) .. " items") end
 		if count > 1 or facts then gather_soon() end
 		local says_part = elements.part("says", ground)
 		if #currents == 0 then return { kind = "group", arrange = FULL, clip = { border = 0, round = 0 }, children = { says_part } } end

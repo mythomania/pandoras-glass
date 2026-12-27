@@ -4,6 +4,9 @@
 --     In it is, for each type of the interface, File(side) -> a Carried(file.File). An error if the interface has something that can't be carried
 --     hash(text) -> 8 characters: what is written says by one what the annotations of the interface and of all that it uses were
 --
+-- A type is written as a thing with an address if it has functions, or if a `find_one(key)` of its interface tells it: the way "…/list/KEY" then leads to it, whether
+-- or not anything can be done with it. Everything else is a value and is copied.
+--
 -- What is asked for from afar can't be there at once. So a function that gives something at once is only possible if it compares (results.Key says how).
 local M = {}
 
@@ -56,9 +59,21 @@ function M.write(watched, parse, name, read, hash)
 	end
 	local function has_side(text) return text:find("side", 1, true) and "side" or "_" end
 
+	-- What has an address (above).
+	local function has_functions(name) return own.is_thing(types[name]) end
+	local found_by_key = {}
+	for _, own_name in ipairs(own.declared.order) do
+		local call = types[own_name].type == "Table" and has_functions(own_name) and own.by_field[own_name].find_one
+		if call and call.way == "called" and call.given and kind(call.given) == "carried.text" then
+			local around, args = own.call_of(call.gives)
+			local one = around == "Optional" and own.named(args[1])
+			if one and one.type == "Name" and types[one.name] and types[one.name].type == "Table" then found_by_key[one.name] = true end
+		end
+	end
+	local function is_addressed(own_name) return has_functions(own_name) or found_by_key[own_name] == true end
 	-- What each part of the module is made of, so that what it needs is known before it's written.
 	local function table_of(own_name, node)
-		local thing, body = own.is_thing(node), {}
+		local thing, body = is_addressed(own_name), {}
 		local function add(text, ...) body[#body + 1] = select("#", ...) > 0 and text:format(...) or text end
 		local written, reads, calls, literals, key = {}, {}, {}, {}, nil
 		for _, item in ipairs(node.items) do
@@ -219,7 +234,7 @@ function M.write(watched, parse, name, read, hash)
 	put('local json = require("web.json")')
 	put('local values = require("web.values")')
 	local has_things = false
-	for _, own_name in ipairs(own.declared.order) do has_things = has_things or own.is_thing(types[own_name]) end
+	for _, own_name in ipairs(own.declared.order) do has_things = has_things or is_addressed(own_name) end
 	if has_things then put('local weak = require("web.weak")') end
 	local others = {}
 	for other in pairs(needed) do others[#others + 1] = other end
@@ -242,7 +257,7 @@ function M.write(watched, parse, name, read, hash)
 	put("local M = {}")
 	put("-- What each thing is that was given out, by its Entry; and in the page, where each came from.")
 	for _, own_name in ipairs(own.declared.order) do
-		if own.is_thing(types[own_name]) then
+		if is_addressed(own_name) then
 			put("local %s_of = weak.create() --: is(%s_of, weak.Weak(carried.Entry, %s.%s))", own_name, own_name, short, own_name)
 			put("local %s_at = weak.create() --: is(%s_at, weak.Weak(%s.%s, String))", own_name, own_name, short, own_name)
 		end

@@ -10,6 +10,8 @@ local property_carried = require("finding.property_carried")
 local VERSION = "bb93680e"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
+local Row_of = weak.create() --: is(Row_of, weak.Weak(carried.Entry, trashed.Row))
+local Row_at = weak.create() --: is(Row_at, weak.Weak(trashed.Row, String))
 local Listing_of = weak.create() --: is(Listing_of, weak.Weak(carried.Entry, trashed.Listing))
 local Listing_at = weak.create() --: is(Listing_at, weak.Weak(trashed.Listing, String))
 
@@ -18,13 +20,29 @@ function M.Row(side)
 	local function write(value, way)
 		--: is(value, trashed.Row)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("properties", carried.list(property_carried.Property(side), side).write(value.properties, way .. "/properties")) }) .. "}"
+		local at = Row_at.get(value)
+		if at then return carried.reference(at, {  }) end
+		local calls = {} --: is(calls, Map(String, carried.Callable))
+		local entry = side.add(way, "files.trashed.Row", carried.join({ carried.field("key", carried.text.write(value.key, way .. "/key")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("properties", carried.list(property_carried.Property(side), side).write(value.properties, way .. "/properties")) }), calls)
+		Row_of.set(entry, value)
+		return entry.text
 	end
 	--: is_function(write, { trashed.Row, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { key = carried.text.read(f.key), name = carried.text.read(f.name), properties = carried.list(property_carried.Property(side), side).read(f.properties) }
+		local at = values.text(f.at)
+		if values.is_nil(f.can) then
+			local entry = side.find(at)
+			return entry and Row_of.get(entry) or values.wrong("Row")
+		end
+		local own = {
+			key = carried.text.read(f.key),
+			name = carried.text.read(f.name),
+			properties = carried.list(property_carried.Property(side), side).read(f.properties),
+		} --: is(own, trashed.Row)
+		Row_at.set(own, at)
+		return own
 	end
 	--: is_function(read, { Optional(json.Json) }, { trashed.Row })
 	local function key(value)

@@ -286,7 +286,7 @@ function M.listing(o)
 				all[#all + 1], all[#all + 2], all[#all + 3] = text("install", need_of(first.source.install)), text("remove", need_of(first.source.remove)), text("update", need_of(first.source.update))
 			end
 		end
-		local row = { key = joined.key, name = joined.name, properties = all, remove_software = nil } --: is(row, rows.Row)
+		local row = { key = joined.key, name = joined.name, properties = all } --: is(row, rows.Row)
 		return row
 	end
 	--: is_function(row_of, { Joined, Boolean }, { rows.Row })

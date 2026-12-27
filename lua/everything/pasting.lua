@@ -244,6 +244,7 @@ function M.new(o)
 		--: is(from, Optional(Own))
 		local verb, addresses = handed.read(text)
 		if not verb then return end
+		local is_dragged = verb == "carry"
 		if verb == "carry" and folder_at and does then verb = does end
 		if verb == "carry" and not folder_at and #addresses > thing_windows.MOST_WINDOWS then
 			if from then from.say(("That would open %d windows. Drop at most %d items."):format(#addresses, thing_windows.MOST_WINDOWS)) end
@@ -255,6 +256,26 @@ function M.new(o)
 				if from then from.did(change, why) elseif why ~= "" then o.log(why) end
 			end
 			--: is(told, doing.Done)
+			-- A folder and the trash take what a folder has: files, folders, links. Anything else, such as a row of a list that isn't a folder, has nothing that could be
+			-- moved or copied there: dragged onto a folder it only opens, as where there's no folder, and otherwise it's said.
+			if folder_at or verb == "trash" then
+				local kept, others = {}, {} --: is(kept, List(Thing)); is(others, List(Thing))
+				for _, one in ipairs(found) do
+					if described.fits(o.types, one.type, "folders.folder.Entry") or thing.part(o.types, one, "files.file.File") or thing.part(o.types, one, "folders.folder.Folder") then kept[#kept + 1] = one else others[#others + 1] = one end
+				end
+				local first = others[1]
+				if first then
+					if is_dragged and verb ~= "trash" then
+						for _, one in ipairs(others) do o.open(one.at, one.name, function(own, why) if not own then told(nil, why) end end, spot, from) end
+					else
+						local named, why = #others == 1 and "“" .. first.name .. "”" or #others .. " items", #others == 1 and ": not a file." or ": not files."
+						told(nil, (verb == "trash" and "Can't move " .. named .. " to trash" or "Can't paste " .. named) .. why)
+					end
+					if #kept == 0 then return end
+					for _ = #kept + 1, #found do table.remove(found) end
+					for i, one in ipairs(kept) do found[i] = one end
+				end
+			end
 			if verb == "trash" then
 				if #found > 0 then work.remove(found, told) end
 			elseif folder_at then

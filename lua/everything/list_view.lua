@@ -669,7 +669,7 @@ function M.new(o, around, feed)
 		if not is_first then
 			local count, first = 0, nil --: is(first, Optional(String))
 			for _, name in ipairs(new) do if not order.has(name) then count, first = count + 1, name end end
-			if first then around.say(count == 1 and "“" .. first .. "” is hidden by the filter" or count .. " new items are hidden by the filter") end
+			if first then around.say(count == 1 and "“" .. has.supply.name(first) .. "” is hidden by the filter" or count .. " new items are hidden by the filter") end
 		end
 		-- It went while the window was closed, so its place isn't known. As the active one it would scroll to the beginning.
 		local active = choice.active
