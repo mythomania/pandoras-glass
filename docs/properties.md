@@ -331,5 +331,40 @@ of a thing is put under its one key at start.
 Not tried: an indexed folder (that an index reads its files again, and that ranges then find in it); a move between folders and to the trash; very many kept things;
 a change in a folder with very many entries; the page.
 
-Seen and not followed: while a folder is renamed in one window, a second window that shows that folder says "cannot find" its old path until the rename is undone;
-whether that was so before wasn't checked.
+### A window on what is moved (December 28)
+
+Seen first as: `Pk` and `Pk/Sub` in two windows, `Sub` renamed in the first; the second got the new title and said "cannot find" the old path until Undo. It was so before
+the faults above were touched.
+
+The rule that was wrong: a view is made for one address, and everything it's given there holds it (the folder to list, the file's path, the thing itself; `way.Around`).
+The window heard of a move and changed its own thing and title, and its view was never told. So the view isn't told now either: for another address there is another
+view, in the same window or tab, with the state of the one before (what was selected, where it was scrolled, what is typed and not saved, editing), as when a window
+goes to another folder, without leaving a visit (`travel.again`, called by the program's `moved` once every keeper has the new address). This is my choice; the other
+way, a `moved` of every Way, would have to be written 27 times and forgotten in the 28th.
+
+What a move inside the program carries, and by whom:
+
+| Holder | Carried |
+|---|---|
+| A window's or tab's thing and title, its Back and Forward, recently closed windows, recent things, the shelf, typed and unsaved texts with the state of closed views, changes to the look of a folder, set properties | already, each by its own `moved` |
+| The view of a window or tab on what was moved, or on anything below it | now: shown again there |
+| The folder that a window's thing was opened from, for "next item" (its stepping) | now: made again at the folder's new address |
+| The saved state of the windows | follows from the two above |
+
+Left as they are, and why:
+- The steppings kept inside Back and Forward entries, and a stepping through the results of a search: the first is only used after going back, where the place is read again
+  and a folder that isn't there has no next item; the second is a list of addresses that nobody keeps. Not done; small.
+- The page: its windows have no way to show another view in place (`again` is optional in `Travel`), so there the title follows and the view doesn't, as before.
+- A saved search whose words name a folder, and the list of indexed folders: not looked at.
+- A move to the trash isn't a move of the thing to another address for the windows: a window on it stays, lists what it had and says "In the trash"; Undo brings it back
+  as it was. Pressed; unchanged by this.
+- A move or rename by another program: the program can't know where it went. The window says "cannot find" the old path, as before.
+
+Pressed in a private box, with keys (`t9.sh`, `t10.sh` of the trial; `out/p-a.png`, `p-b.png`, `p-c.png`, `q-all.png`): three windows, a folder, a folder in it and a text
+in that. Rename of the inner folder: its window lists on under the new title, keeps its selection, the keyboard stays in the window of the rename, and a file that
+another program then adds appears in it. Undo. To the trash and Undo. Cut and paste into another folder and Undo: the window lists on. Then moved by another program:
+"cannot find". A text that is being edited with unsaved changes keeps them, the cursor and editing through the rename and its Undo, is saved to where the file is by
+then, and its "1 of 1" stays.
+
+Not pressed: tabs, a film that plays, a picture with unsaved edits, the side preview, a window that has been to other folders (Back after a move), many windows at once.
+

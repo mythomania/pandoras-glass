@@ -837,3 +837,6 @@ Taken without asking:
   while the shelf is open is marked at the next of these, not at once: following every list that has something on the shelf would keep the lists measuring.
 - **A web address is never marked missing:** nothing is fetched to find out.
 - **A name on the shelf has "∕" where the thing's name has "/",** as a folder's entry can't have a slash in its name; a web address without a title is called by its URL, written so.
+- **A window on something that is moved or renamed in the program shows it again where it is by then,** in the same window, with what was selected, typed and
+  unsaved (`docs/properties.md`, "A window on what is moved"). After a move to the trash it stays and says "In the trash"; after a move by another program it says
+  "cannot find". Should a window of something that went to the trash close instead?
