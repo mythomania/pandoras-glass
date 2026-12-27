@@ -10,7 +10,7 @@
 --     control(key), progress(key): what the row of this item has, as everything.list_view's Feed takes them; nil: nothing
 --     toolbars(), actions(), label(id): as way.View has them, for as long as something plays or is paused
 --     close(): the view is gone
---   Voice: times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known
+--   Voice: times in seconds. go(at, is_dragged): as film.player's. length(): 0 until it's known. problem(): why it can't go on, as a reason for people; nil: it can
 --
 -- Where a file stands and how loud it is are kept as its own window keeps them (everything.ways.film's Kept), so the window goes on from there.
 local changes = require("things.changes")
@@ -36,6 +36,7 @@ local M = {}
 --:   is_over = Function({}, { Boolean }),
 --:   position = Function({}, { Number }),
 --:   length = Function({}, { Number }),
+--:   problem = Function({}, { Optional(String) }),
 --: }
 --: Wanted = {
 --:   at = Number,
@@ -134,6 +135,11 @@ function M.new(around, voices, host)
 		local voice = now and now.voice
 		if not now or not voice then return end
 		if not host.thing(now.key) then return stop() end
+		local problem = voice.problem()
+		if problem then
+			stop()
+			return around.say("Can't play “" .. now.name .. "”: " .. problem .. ".")
+		end
 		local is_over = voice.is_over()
 		local said = ("%s %s %d %d"):format(tostring((voice.is_playing())), tostring(is_over), floor(voice.position() * 4), floor(voice.length()))
 		if said == now.said then return end

@@ -44,6 +44,7 @@ local way = require("everything.way")
 local files = require("files.file")
 local in_page = require("in_page.parts")
 local playing = require("in_page.playing")
+local playing_here = require("in_page.playing_here")
 local reaching = require("everything.reach")
 local seens = require("everything.seen")
 
@@ -117,7 +118,7 @@ function M.new(o, told)
 		local palette = {} --: is(palette, List(drawing_tools.Named))
 		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
 		local all_pictures = pictures.new({ browser = o.browser, tiles = found.value, bytes = parts.bytes, side = side })
-		ways[#ways + 1] = folder({ blank = o.blank })
+		ways[#ways + 1] = folder({ blank = o.blank }, playing_here.new(o.browser, o.types))
 		ways[#ways + 1] = picture({ -- The ids of pages need no bytes.
 			draw = o.can_change and { palette = palette, new_id = function() return ids(function() return "" end) end } or nil, opener = opening_pictures({ browser = o.browser, all = all_pictures, bytes = parts.bytes, picture_at = parts.picture_at, side = side, file_of = file_of, edits = o.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
 			reach.find(at, function(there)

@@ -308,12 +308,11 @@ function M.new(o, around, feed)
 		return button
 	end
 	--: is_function(control_of, { String }, { Optional(things.Thing) })
-	-- TODO: a bar that can be dragged, once ui.things has one (RowProgress.seek).
 	local function progress_of(key)
 		--: is(key, String)
 		local progress = feed.progress and feed.progress(key)
 		if not progress then return nil end
-		local bar = { kind = "text", key = "progress", look = rule("progress"), text = math.floor(progress.share * 100 + 0.5) .. "%", label = "Progress", done = progress.share } --: is(bar, things.Thing)
+		local bar = { kind = "range", key = "progress", look = rule("progress"), label = "Progress", value = progress.share, text = math.floor(progress.share * 100 + 0.5) .. "%", set = progress.seek } --: is(bar, things.Thing)
 		return bar
 	end
 	--: is_function(progress_of, { String }, { Optional(things.Thing) })
@@ -343,7 +342,11 @@ function M.new(o, around, feed)
 		if is_missing(key) then texts = { "Missing" } end
 		if #parts > 0 or texts[1] then cells[3] = { look = rule("note"), text = table.concat(texts, " · ") } end
 		local control = control_of(key)
-		if control then cells[#cells + 1] = { look = rule("extras"), thing = { kind = "group", key = "extras", look = rule("extras_group"), children = { control, progress_of(key) } } } end
+		if control then
+			local extras, progress = { control }, progress_of(key) --: is(extras, List(things.Thing))
+			if progress then extras[2] = progress end
+			cells[#cells + 1] = { look = rule("extras"), thing = { kind = "group", key = "extras", look = rule("extras_group"), children = extras } }
+		end
 		return cells
 	end
 	--: is_function(row, { String, Boolean }, { List(things.Cell) })

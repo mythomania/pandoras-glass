@@ -13,6 +13,8 @@ local json = require("web.json")
 local percent = require("web.percent")
 local thing = require("everything.thing")
 
+local texts = require("unicode.texts")
+
 local M = {}
 
 --: local Thing = thing.Thing
@@ -24,6 +26,17 @@ local function address(browser, at, kind)
 	return "content/" .. browser.encodeURIComponent(at) .. "?type=" .. browser.encodeURIComponent(kind)
 end
 --: is_function(address, { browsers.Window, String, String }, { String })
+
+-- By the ending of the name, as the bytes of a file aren't looked at in a page. Not ".ts", which is mostly TypeScript.
+local MEDIA_TYPES = { mov = "video/quicktime", m4a = "audio/mp4", mp4 = "video/mp4", webm = "video/webm", mkv = "video/x-matroska", opus = "audio/ogg", ogg = "video/ogg", avi = "video/x-msvideo", wmv = "video/x-ms-wmv", flv = "video/x-flv",
+	m4v = "video/mp4", oga = "audio/ogg", ogv = "video/ogg", aac = "audio/aac", mpg = "video/mpeg", mpeg = "video/mpeg", m2ts = "video/mp2t", flac = "audio/flac", wav = "audio/wav", mp3 = "audio/mpeg" } --: is(MEDIA_TYPES, Map(String, String))
+
+-- The media type of a video or audio file with this name, for a <video> or <audio>; nil: it isn't one.
+function M.media_type(name)
+	--: is(name, String)
+	return MEDIA_TYPES[texts.fold(name:match("%.([^.]*)$") or "")]
+end
+--: is_function(M.media_type, { String }, { Optional(String) })
 
 function M.address(browser, part, kind)
 	--: is(browser, browsers.Window); is(part, Thing); is(kind, String)

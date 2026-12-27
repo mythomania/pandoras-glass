@@ -364,7 +364,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			control = { of = "button", size = 0.75, across = 0.375, down = 0.0625, round = INNER * round, solid = 0, when = { { within = "row", hovered = true, solid = 1 }, { within = "row", chosen = true, solid = 1 }, { state = "on", solid = 1 }, { hovered = true, fill = over }, { active = true, ring = accented } } },
 			extras = { of = "cell" },
 			extras_group = { of = "group", lay = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { "control", "progress" } } } },
-			progress = { of = "text", size = 0.625, color = palest },
+			progress = { of = "range" },
 			title_group = { of = "group", lay = { kind = "down", gap = 0.125 } },
 		} --: is(rules, looks.Sheet)
 		if wides and head_lay then
