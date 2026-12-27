@@ -555,6 +555,8 @@ M.bindings = {
 	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "save_as", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
 	{ id = "convert", scope = "thing" },
+	-- Before "next_tab" and "previous_tab", which have the same keys: the first binding whose action is there gets a key, so in a file with several tables these are the
+	-- tables' (as in spreadsheet programs), and the tabs' everywhere else (as in browsers). Ctrl+Tab is the tabs' alone.
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
 	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
 	-- While the window of a thing with a shape of its own is resized: it doesn't stay in shape.

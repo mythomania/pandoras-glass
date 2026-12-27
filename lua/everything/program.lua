@@ -850,7 +850,7 @@ function M.new(o)
 
 	local find_for_tab = function(own) end --: is(find_for_tab, Function({ Own }, {}))
 	-- Required here, as this function is at LuaJIT's limit of 60 upvalues.
-	local tab_groups = require("everything.tabs").new({ open = function(at, name, state, into, told, wanted) open_at(at, name, state, told, nil, nil, true, into, nil, wanted) end, find = function(own) find_for_tab(own) end,
+	local tab_groups = require("everything.tabs").new({ open = function(at, name, state, into, told, wanted, spot) open_at(at, name, state, told, nil, spot, true, into, nil, wanted) end, stands = o.stands, find = function(own) find_for_tab(own) end,
 		own_of = function(id)
 			for _, one in ipairs(all) do if one.id == id then return one end end
 			return nil
