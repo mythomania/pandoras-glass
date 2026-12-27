@@ -105,6 +105,7 @@ return {
 		["lua/everything/starting/indexes.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/lenses.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/lists.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
+		["lua/everything/starting/sound_connections.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 
 		["lua/everything/starting/models.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
 		["lua/everything/starting/notebooks.lua"] = "a part of lua/everything/start.lua: it hands on what linux.system gives, which has no types there",
