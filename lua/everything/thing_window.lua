@@ -230,7 +230,8 @@ local M = {}
 -- at: where it stands in the window; nil: where the name of the window's own thing is
 -- What was copied last, if the view makes it only when somebody pastes: content is there once it was made.
 --: Lent = { is_made = Boolean, content = Optional(String), make = Function({ Function({}, {}) }, {}) }
---: Typed = { at = Optional(presentations.Box), is_wide = Boolean, label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
+-- is_offered: as presentation's offer_ends. ends: where the part of the name that is usually changed ends, in bytes.
+--: Typed = { is_offered = Optional(Boolean), at = Optional(presentations.Box), is_wide = Boolean, label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
 
 -- How long something said stays, at least and for each word of a longer text, so that it can be read (ms).
 local SAID_MS, SAID_WORD_MS = 5000, 350
@@ -247,6 +248,8 @@ local MOST_WINDOWS = 50
 M.MOST_WINDOWS = MOST_WINDOWS
 -- After this time, undoing is said to be going on.
 local STEPPING_MS = 500
+-- How often it's looked where the item is whose name is offered, and how many times.
+local OFFER_MS, OFFER_TRIES = 30, 20
 -- After this time, saving is said to be going on.
 local SAVING_MS = 500
 -- So many steps can be taken back after a new start.
@@ -364,6 +367,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		return { is = "list", items = out }
 	end
 	--: is_function(told_of, { List(Change) }, { Json })
+	local offer_name = nil --: is(offer_name, Optional(Function({ String }, {})))
 	-- What somebody has just brought about here is chosen, so that it's found and the next thing can be done with it.
 	local function show_brought(change, is_forth)
 		--: is(change, Change); is(is_forth, Boolean)
@@ -371,7 +375,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 		if not own_things or not brought then return end
 		local here = look_key(mine.at)
 		for _, one in ipairs(brought(is_forth)) do if look_key(one.folder_at) == here then names[#names + 1] = one.name end end
-		if #names > 0 then own_things.came(names) end
+		local only, offer = names[1], offer_name
+		if #names > 0 then own_things.came(names, is_forth and change.offers_name and #names == 1 and only and offer and function() offer(only) end or nil) end
 	end
 	--: is_function(show_brought, { Change, Boolean }, {})
 	local function add_done(change)
@@ -388,6 +393,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 		if change then
 			add_done(change)
 			show_brought(change, true)
+			-- Redoing it isn't adding something new.
+			change.offers_name = nil
 			local verb, rest = change.text:match("^(%l+)(.*)$")
 			local past = verb and PAST[verb]
 			say(past and rest and past .. rest or "Done: " .. change.text)
@@ -454,7 +461,14 @@ function M.open(program, first, saved, told, as, spot, inside)
 	-- Asking for what an action still needs -------------------------------------------------------------------
 
 	local work = pendings.new()
-	local typed = nil --: is(typed, Optional(Typed))
+	local typed, is_offering = nil, false --: is(typed, Optional(Typed))
+	local function end_offer()
+		local now = typed
+		if not now or not now.is_offered then return end
+		typed = nil
+		noted:wrote("typed")
+		now.got(nil)
+	end
 	local function ask_text(param, asking, got)
 		--: is(param, invoking.Param)
 		--: is(asking, invoking.Asking)
@@ -472,7 +486,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		-- What comes after the last dot says what it is, and is rarely what somebody wants to change.
 		local stem = begins:match("^(.+)%.[^.]+$") or begins
 		field:select(0, texts.size(stem))
-		field:ask()
+		if not is_offering then field:ask() end
 		local label = person and (person.asks or person.label) or ""
 		local own_things, now_open, at = view and view.things, opened, nil --: is(at, Optional(presentations.Box))
 		if own_things and now_open and person and person.begins_with and first_one ~= mine.at then
@@ -481,7 +495,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 				return there ~= nil and there.at == first_one
 			end)
 		end
-		local new = { at = at, is_wide = false, label = label, field = field, got = got } --: is(new, Typed)
+		local new = { is_offered = is_offering, at = at, is_wide = false, label = label, field = field, got = got } --: is(new, Typed)
 		typed = new
 		asking.work.when_stopped(function()
 			typed = nil
@@ -1118,6 +1132,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 		local actions, _, needs_all = actions_for(what)
 		local action, many = actions[id], program.many
 		if not action then return false end
+		if not is_offering then end_offer() end
 		if many and needs_all[id] and many.of(what) then
 			if preparing then preparing() end
 			local is_done, count = false, count_of(what)
@@ -1133,7 +1148,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			end
 			return true
 		end
-		if not (people[id] and people[id].is_apart) then program.usage.use((contexts_of(what)), id, nil) end
+		if not is_offering and not (people[id] and people[id].is_apart) then program.usage.use((contexts_of(what)), id, nil) end
 		local all, given = {}, {}
 		--: is(all, List(Json)); is(given, invoking.Args)
 		for i, one in ipairs(what) do all[i] = one.at end
@@ -1143,6 +1158,34 @@ function M.open(program, first, saved, told, as, spot, inside)
 		return true
 	end
 	--: is_function(run, { String, List(Thing), invoking.Trigger, Optional(invoking.Args) }, { Boolean })
+
+	-- The action is already asking for the name, but the folder keeps the keyboard, so that everything else can be done as if it weren't.
+	offer_name = function(name)
+		--: is(name, String)
+		if not bindings.is_bound(program.bindings, "begin rename") then return end
+		local tries, last = 0, nil --: is(last, Optional(presentations.Box))
+		local function look()
+			local window, own_things = opened, view and view.things
+			local all = own_things and own_things.chosen() or {}
+			local one = all[1]
+			if not window or not own_things or typed or #all ~= 1 or not one or one.name ~= name then return end
+			local box, before = window.box(function(path)
+				local there = own_things.at({ path })
+				return there ~= nil and there.at == one.at
+			end), last
+			tries = tries + 1
+			-- It's drawn first, and can still be scrolled into view.
+			if box and before and box.x == before.x and box.y == before.y then
+				is_offering = true
+				run("rename", { one }, { via = "key", at = nil }, nil)
+				is_offering = false
+			elseif tries < OFFER_TRIES then
+				last = box
+				kept:timers():after(OFFER_MS, look)
+			end
+		end
+		look()
+	end
 
 	-- What is meant ---------------------------------------------------------------------------------------------
 
@@ -1250,7 +1293,28 @@ function M.open(program, first, saved, told, as, spot, inside)
 				return #what > 0 and run(id, what, { via = event.on and "control" or "key", at = nil }, nil)
 			end }
 		end
-		out.menu = { run = open_menu }
+		out.menu = { run = function(event)
+			end_offer()
+			return open_menu(event)
+		end }
+		out["begin rename"] = { run = function(event)
+			local now, text, press = typed, event.text, event.press
+			if not now or not now.is_offered then return false end
+			now.is_offered = false
+			local field = now.field
+			local whole = field:text()
+			local stem = whole:match("^(.+)%.[^.]+$") or whole
+			if text then
+				field:replace_with(text .. (whole:match("^.+(%.[^.]+)$") or ""))
+				field:select(texts.size(text), texts.size(text))
+			-- As in a field in which this is selected.
+			elseif press == "left" or press == "home" then field:select(0, 0)
+			elseif press == "right" then field:select(texts.size(stem), texts.size(stem))
+			elseif press == "end" then field:select(texts.size(whole), texts.size(whole)) end
+			field:ask()
+			noted:wrote("typed")
+			return true
+		end }
 		out.cancel = { run = function()
 			if work.cancel() then return true end
 			if preparing then
@@ -1446,7 +1510,8 @@ function M.open(program, first, saved, told, as, spot, inside)
 				placing.got(placed.value(into, name))
 			end }
 		elseif now then
-			out[#out + 1] = { id = "typed", label = now.label, lines = {}, is_kept = true, at = now.at, is_wide = now.is_wide, field = now.field, done = function(text)
+			if now.is_offered and said ~= "" then out[#out + 1] = { id = "said", label = said, lines = {}, is_kept = true } end
+			out[#out + 1] = { id = "typed", offer_ends = now.is_offered and end_offer or nil, label = now.label, lines = {}, is_kept = true, at = now.at, is_wide = now.is_wide, field = now.field, done = function(text)
 				--: is(text, Optional(String))
 				typed = nil
 				noted:wrote("typed")

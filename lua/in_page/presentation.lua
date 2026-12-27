@@ -117,11 +117,17 @@ function M.new(browser, bridge, shared)
 		local on_bar = nil --: is(on_bar, Optional(browsers.PointerEvent))
 		local moves = false
 
-		local function press(name, is_in_text)
-			--: is(name, String); is(is_in_text, Boolean)
-			return options.press(name, is_in_text, { is_held = false })
+		local function press(name, is_in_text, text, is_unused)
+			--: is(name, String); is(is_in_text, Boolean); is(text, Optional(String)); is(is_unused, Optional(Boolean))
+			return options.press(name, is_in_text, { is_held = false, text = text, is_unused = is_unused })
 		end
-		--: is_function(press, { String, Boolean }, { Boolean })
+		--: is_function(press, { String, Boolean, Optional(String), Optional(Boolean) }, { Boolean })
+		-- What ends the offer of a field, if one is offered.
+		local function offered()
+			for _, one in ipairs(options.controls()) do if one.id == "typed" then return one.offer_ends end end
+			return nil
+		end
+		--: is_function(offered, {}, { Optional(Function({}, {})) })
 		local function inside(x, y)
 			--: is(x, Number); is(y, Number)
 			local box = root.getBoundingClientRect()
@@ -228,6 +234,17 @@ function M.new(browser, bridge, shared)
 		local pictures = view.pictures
 		local put_on = bridge.sheets(function(name) return pictures and pictures(name) or nil end, root)
 		local timer = nil --: is(timer, Optional(browsers.Timer))
+		-- Lists find what is typed. As in a window of the desktop, what is bound to typing comes before that, so this has to hear of it first.
+		root.listen.keydown(function(e)
+			local target, key = browser.Element.of(e.target), bridge.key_of(e)
+			if e.isComposing or not target or bridge.is_text(target) or target.closest("menu, dialog, button") then return end
+			for _, one in ipairs(bindings.presses(key)) do
+				if one == "character" and press(one, false, key.text) then
+					e.preventDefault()
+					e.stopImmediatePropagation()
+				end
+			end
+		end, { capture = true, signal = signal })
 		local shown = bridge.show({ root = root, prefix = prefix, signal = signal, kept = options.kept, page = page, view = view, wear = function(now)
 			local seen, is_paper, style = options.seen(), view.is_paper == true, root.style
 			fonts.put(style, seen.font, seen.code_font)
@@ -277,6 +294,8 @@ function M.new(browser, bridge, shared)
 		--: is_function(is_bar, { browsers.MouseEvent }, { Boolean })
 		root.listen.pointerdown(function(e)
 			desk.activate(id)
+			local ends, target = offered(), browser.Element.of(e.target)
+			if ends and target and bridge.is_text(target) and target.closest("article > header") then press("typed:click", false) elseif ends then ends() end
 			if e.button == 0 and not desk.is_single() and is_bar(e) then on_bar, moves = e, false end
 		end, { signal = signal })
 		-- Once the finger is lifted, as it can also scroll to what is wanted.
@@ -305,14 +324,31 @@ function M.new(browser, bridge, shared)
 		root.listen.keydown(function(e)
 			if e.defaultPrevented or e.isComposing then return end
 			local key = bridge.key_of(e)
-			local name, by_text = bindings.of_key(key), bindings.of_text(key)
+			local name = bindings.of_key(key)
 			-- It closes the dialog, which the browser does.
 			if key.key == "escape" and root.querySelector("dialog:modal") then return end
 			local is_in_text, selected = bridge.is_text(e.target), browser.getSelection()
 			-- What is selected is the browser's to copy, and it says itself what is pasted.
 			if name == "ctrl+v" or name == "ctrl+c" and not (selected and selected.isCollapsed) then return end
-			if name and press(name, is_in_text) or by_text and press(by_text, is_in_text) then e.preventDefault() end
+			for _, one in ipairs(bindings.presses(key)) do
+				if press(one, is_in_text, key.text) then return e.preventDefault() end
+			end
 		end, { capture = true, signal = signal })
+		-- After what has the focus.
+		root.listen.keydown(function(e)
+			local key = bridge.key_of(e)
+			if e.isComposing or bindings.is_modifier(key) then return end
+			local ends, is_in_text = offered(), bridge.is_text(e.target)
+			if not e.defaultPrevented then
+				for _, one in ipairs(bindings.presses(key)) do
+					if press(one, is_in_text, key.text, true) then
+						e.preventDefault()
+						break
+					end
+				end
+			end
+			if ends then ends() end
+		end, { signal = signal })
 
 		local function take(given)
 			--: is(given, selections.Given)

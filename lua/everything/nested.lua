@@ -128,7 +128,7 @@ function M.new(o)
 			if one.id == "name" and one.is_kept then
 				out[#out + 1] = { id = "said", label = one.label .. (one.lines[1] and " · " .. table.concat(one.lines, " · ") or ""), lines = {}, is_kept = true, at = at }
 			elseif one.id == "said" or one.id == "typed" or one.id == "changes" or one.id == "tools" or one.toolbar or is_chooser then
-				out[#out + 1] = { id = is_chooser and key .. " " .. one.id or one.id, label = one.label, lines = one.lines, is_kept = one.is_kept, at = one.at or at, is_wide = one.is_wide, field = one.field, done = one.done, buttons = one.buttons, toolbar = one.toolbar, run = one.run, chooser = one.chooser }
+				out[#out + 1] = { id = is_chooser and key .. " " .. one.id or one.id, label = one.label, lines = one.lines, is_kept = one.is_kept, at = one.at or at, is_wide = one.is_wide, field = one.field, done = one.done, offer_ends = one.offer_ends, buttons = one.buttons, toolbar = one.toolbar, run = one.run, chooser = one.chooser }
 			end
 		end
 		return out

@@ -94,6 +94,7 @@ export function uploading({ reach, doing, now_ms }) {
 		})), folder_at, (change, why) => {
 			if (running.get(from) === state) running.delete(from);
 			if (!why) from.say("");
+			if (change) change.offers_name = true;
 			from.did(change, why);
 		});
 	}

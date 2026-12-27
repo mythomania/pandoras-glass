@@ -256,7 +256,7 @@ return function(o)
 		--: is_function(list_row, { String, Boolean }, { List(things.Cell) })
 
 		-- Items that the user has just added, until they appear in the listing, and the selection at that time, which may change before then.
-		local brought, chosen_then, waits = nil, "", 0 --: is(brought, Optional(List(String))); is(waits, Number)
+		local brought, chosen_then, waits, brought_told = nil, "", 0, nil --: is(brought, Optional(List(String))); is(waits, Number); is(brought_told, Optional(Function({}, {})))
 		local function choice_now()
 			local all = {} --: is(all, List(String))
 			for key in pairs(choice:all()) do all[#all + 1] = key end
@@ -285,6 +285,7 @@ return function(o)
 			choice:choose(names)
 			if first then choice:activate(first) end
 			made:ask()
+			if brought_told then brought_told() end
 		end
 		-- Sorts and filters what is there. before: what was there until now; nil: the person has chosen another order or filter, which is shown from its beginning, or where the selection is.
 		local function arrange(before)
@@ -745,9 +746,9 @@ return function(o)
 				local wide = layout and layout.preview == "true" and json.read(layout.preview_wide or arranging.LAYOUT.preview_wide or "") or nil
 				return type(wide) == "number" and wide or nil
 			end, set_wide = function(wide) change_layout(function(new) new.preview_wide = tostring(wide) end) end } or nil,
-			things = { chosen = function() return searching and {} or chosen() end, has = function(one) return choice:has(one.name) end, choose = function(one) choice:only({ one.name }) end, came = function(names)
+			things = { chosen = function() return searching and {} or chosen() end, has = function(one) return choice:has(one.name) end, choose = function(one) choice:only({ one.name }) end, came = function(names, told)
 				-- It can take two listings until all of them are included.
-				brought, chosen_then, waits = names, choice_now(), 2
+				brought, chosen_then, waits, brought_told = names, choice_now(), 2, told
 				choose_brought()
 			end, held = function(now)
 				if now == held then return end

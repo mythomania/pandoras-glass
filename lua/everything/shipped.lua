@@ -409,6 +409,9 @@ M.bindings = {
 	{ id = "open_again", scope = "thing", keys = { "shift+enter" } },
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
+	-- While the name of what was just added is offered to be changed (docs/program.md), typing changes it. Any other key does what it always does.
+	{ id = "begin rename", scope = "thing", keys = { "character" }, pointer = { "typed:click" } },
+	{ id = "begin rename", scope = "thing", keys = { "left", "right", "home", "end" }, if_unused = true },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
 	{ id = "delete_copy", scope = "thing", keys = { "delete" } },
 	{ id = "remove_from_shelf", scope = "thing", keys = { "delete" } },

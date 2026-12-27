@@ -2,13 +2,17 @@
 -- the features that windows need so far: no key releases, holds, sequences or gamepads.
 --
 --   Binding: id: of the command. scope: where it applies, defined by the caller. keys: such as "ctrl+shift+z", with the modifiers in this order: ctrl, alt, shift, super; key names are those of
---     window.window. pointer: inputs named by the caller, such as "right:down" or "handle:drag"; they contain a colon, which no key does. in_text: also applies while typing in a text, and takes precedence over the text
+--     window.window. pointer: inputs named by the caller, such as "right:down" or "handle:drag"; they contain a colon, which no key does.
+--     The key "character" stands for each that types one, except a space and with Ctrl, Alt or Super held. if_unused: only applies if neither what has the focus nor another binding has a use for the key. in_text: also applies while typing in a text, and takes precedence over the text
 --   Command: run(event) -> whether it handled the input; if false, others get it. when(): whether it's currently available
---   Event: the position of the pointer in the window, in logical pixels, and whether its button is still down; both are nil for keys. on: the control
+--   Event: the position of the pointer in the window, in logical pixels, and whether its button is still down; both are nil for keys. on: the control. text: what the key types. press: what was bound, set by run
+--     is_unused: nobody else had a use for the key: only the bindings with if_unused are asked
 --
 --   bindings.of_key(key) -> the key in this notation, or nil
 --   bindings.of_text(key) -> the key by the character it types, without Shift, or nil if that isn't different: "ctrl++" for Ctrl+Shift+1 where that types +. nil for letters, since bindings for those
 --     include Shift. Look it up after of_key
+--   bindings.presses(key) -> all that it can be bound as, in the order in which they are to be tried. bindings.is_modifier(key): it's only held for others
+--   bindings.is_bound(bound, id): whether there is any input for the command
 --   bindings.bind(list, own, own_pointer) -> bound, for lookups. own: the user's keys, by id, which replace the defaults; none if the list is empty. own_pointer: the same for pointer inputs, or nil
 --   bindings.run(bound, commands, scope, press, is_in_text, event) -> whether a command handled it. press: a key in this notation, or a pointer input
 --   bindings.has(bound, id, scope, press): whether this input is bound to this command
@@ -19,8 +23,8 @@ local controls = require("ui.control")
 
 local M = {}
 
---: Binding = { id = String, scope = String, keys = Optional(List(String)), pointer = Optional(List(String)), in_text = Optional(Boolean) }
---: Event = { x = Optional(Number), y = Optional(Number), is_held = Boolean, on = Optional(String) }
+--: Binding = { id = String, scope = String, keys = Optional(List(String)), pointer = Optional(List(String)), in_text = Optional(Boolean), if_unused = Optional(Boolean) }
+--: Event = { x = Optional(Number), y = Optional(Number), is_held = Boolean, on = Optional(String), text = Optional(String), press = Optional(String), is_unused = Optional(Boolean) }
 --: Command = { run = Function({ Event }, { Boolean }), when = Optional(Function({}, { Boolean })) }
 --: Commands = Map(String, Command)
 -- by_press: by scope and input, in the order of the list. by_id: the keys of each command. in_text: whether they apply in a text.
@@ -58,6 +62,25 @@ function M.of_text(e)
 end
 --: is_function(M.of_text, { controls.Key }, { Optional(String) })
 
+local HELD = { shift = true, ctrl = true, control = true, alt = true, altgraph = true, super = true, meta = true, os = true, capslock = true, caps_lock = true } --: is(HELD, Set(String))
+function M.is_modifier(e)
+	--: is(e, controls.Key)
+	local key = e.key
+	return not e.text and (not key or HELD[key] == true)
+end
+--: is_function(M.is_modifier, { controls.Key }, { Boolean })
+
+function M.presses(e)
+	--: is(e, controls.Key)
+	local out, text = {}, e.text --: is(out, List(String))
+	local by_key, by_text = M.of_key(e), M.of_text(e)
+	if by_key then out[1] = by_key end
+	if by_text then out[#out + 1] = by_text end
+	if text and text:find("^[^%c ]") and not e.ctrl and not e.alt and not e.super then out[#out + 1] = "character" end
+	return out
+end
+--: is_function(M.presses, { controls.Key }, { List(String) })
+
 function M.bind(list, own, own_pointer)
 	--: is(list, List(Binding))
 	--: is(own, Map(String, List(String)))
@@ -67,7 +90,7 @@ function M.bind(list, own, own_pointer)
 	for _, given in ipairs(list) do
 		local keys = own[given.id] or given.keys or {}
 		local pointer = own_pointer and own_pointer[given.id] or given.pointer or {}
-		local one = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = given.in_text } --: is(one, Binding)
+		local one = { id = given.id, scope = given.scope, keys = keys, pointer = pointer, in_text = given.in_text, if_unused = given.if_unused } --: is(one, Binding)
 		if not by_id[one.id] and keys[1] then by_id[one.id], in_text[one.id] = keys[1], one.in_text == true end
 		for _, presses in ipairs({ keys, pointer }) do
 			for _, press in ipairs(presses) do
@@ -88,6 +111,13 @@ function M.has(bound, id, scope, press)
 end
 --: is_function(M.has, { Bound, String, String, String }, { Boolean })
 
+function M.is_bound(bound, id)
+	--: is(bound, Bound); is(id, String)
+	for _, there in pairs(bound.by_press) do for _, one in ipairs(there) do if one.id == id then return true end end end
+	return false
+end
+--: is_function(M.is_bound, { Bound, String }, { Boolean })
+
 function M.run(bound, commands, scope, press, is_in_text, event)
 	--: is(bound, Bound)
 	--: is(commands, Commands)
@@ -95,8 +125,9 @@ function M.run(bound, commands, scope, press, is_in_text, event)
 	--: is(press, String)
 	--: is(is_in_text, Boolean)
 	--: is(event, Event)
+	event.press = press
 	for _, one in ipairs(bound.by_press[scope .. " " .. press] or {}) do
-		if not is_in_text or one.in_text then
+		if (not is_in_text or one.in_text) and (one.if_unused == true) == (event.is_unused == true) then
 			local command = commands[one.id]
 			local when = command and command.when
 			if command and (not when or when()) and command.run(event) then return true end

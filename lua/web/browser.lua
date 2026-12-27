@@ -19,7 +19,7 @@
 --: MouseEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, clientX = Number, clientY = Number }
 --: PointerEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, clientX = Number, clientY = Number, pointerId = Number }
 --: extends(PointerEvent, MouseEvent)
---: KeyboardEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), isComposing = Boolean }
+--: KeyboardEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), isComposing = Boolean }
 -- The data can only be read and written while the event is handled.
 --: DataTransfer = { types = List(String), dropEffect = String, effectAllowed = String, setData = Function({ String, String }, {}) }
 --: DragEvent = { ctrlKey = Boolean, shiftKey = Boolean, altKey = Boolean, defaultPrevented = Boolean, target = Optional(EventTarget), relatedTarget = Optional(EventTarget), preventDefault = Function({}, {}), clientX = Number, clientY = Number, dataTransfer = Optional(DataTransfer) }

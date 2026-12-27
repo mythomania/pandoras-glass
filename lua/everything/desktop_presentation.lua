@@ -228,7 +228,8 @@ local function open_window(o, options)
 		local now = control("typed")
 		local on, done = now and now.field, now and now.done
 		if not now or not on or not done then return nothing() end
-		local style, colors = person.style(15), colors_now()
+		-- At an item it covers the name that it has now.
+		local style, colors = person.style(15), now.at and options.seen().opaque or colors_now()
 		local ed = typing.wear(on, style)
 		local field = { kind = "text", key = "field", text = on.on:text(), style = style, color = colors.ink, halo = colors.halo, editor = ed, stamp = on:shown(), selection = colors.marked, selection_line = colors.marked_line, caret = colors.ink,
 			is = typing.edit({ name = now.label, field = on, done = function(how)
@@ -564,12 +565,14 @@ local function open_window(o, options)
 		--: is_function(take_pointer, {}, {})
 		local helps = help_popups.new({ person = person, colors = function() return options.seen().panel end, scale = function() return win.scale end, open = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
 		local size = ""
+		-- What ends the offer of a field once everybody has had the key that was pressed; it does nothing if that has begun it.
+		local offer_ends = nil --: is(offer_ends, Optional(Function({}, {})))
 		local function key_event(e)
 			--: is(e, windows.Key)
 			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time }
 			--: is(key, controls.Key)
-			local name, by_text = bindings.of_key(key), bindings.of_text(key)
-			local event = { x = nil, y = nil, is_held = false, on = nil } --: is(event, bindings.Event)
+			local name = bindings.of_key(key)
+			local event = { x = nil, y = nil, is_held = false, on = nil, text = key.text } --: is(event, bindings.Event)
 			if marks:is_open() then
 				if name then bindings.run(o.bindings, marks:commands(), "menu", name, false, event) end
 				return true
@@ -586,8 +589,11 @@ local function open_window(o, options)
 				if not open_panel:key(key) and name then options.press(name, true, event) end
 				return true
 			end
-			local near = control("typed") and shown_now:near("typed")
-			if near then
+			local asked = control("typed")
+			local near, ends = asked and shown_now:near("typed"), asked and asked.offer_ends
+			if ends then
+				if not bindings.is_modifier(key) then offer_ends = ends end
+			elseif near then
 				if not near:key(key) and name then options.press(name, true, event) end
 				return true
 			end
@@ -597,7 +603,8 @@ local function open_window(o, options)
 			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.ctrl and not bar_now() then shown_now:hide() end
 			local is_in_text = given.input:field() ~= nil
-			return name ~= nil and options.press(name, is_in_text, event) or by_text ~= nil and options.press(by_text, is_in_text, event)
+			for _, press in ipairs(bindings.presses(key)) do if options.press(press, is_in_text, event) then return true end end
+			return false
 		end
 		--: is_function(key_event, { windows.Key }, { Boolean })
 		-- Scrolling counts as one press per step where that's bound to something. Touchpads send many small steps, which are added up to this distance (logical pixels).
@@ -631,6 +638,11 @@ local function open_window(o, options)
 		turn_wheel = function(part) if scrolled then wheel_event(scrolled, part) end end
 		return { event = function(e)
 			scrolled = e.type == "scroll" and e or nil
+			if e.type == "pointer_button" then
+				local asked, near = e.down and control("typed") or nil, shown_now:near("typed")
+				local ends = asked and asked.offer_ends
+				if ends and near and near.popup == e.popup then options.press("typed:click", false, { x = nil, y = nil, is_held = true, on = nil }) elseif ends then ends() end
+			else end
 			if e.type == "resize" and not e.popup then
 				local now = ("%d %d"):format(e.w, e.h)
 				if now ~= size then
@@ -646,6 +658,8 @@ local function open_window(o, options)
 				if e.focused then
 					options.came_forward()
 				else
+					local asked = control("typed")
+					if asked and asked.offer_ends then asked.offer_ends() end
 					marks:close()
 					open_chooser(nil)
 					shown_now:over(false)
@@ -694,7 +708,18 @@ local function open_window(o, options)
 				return true
 			end
 			return shown_now:event(e)
-		end, after = function() end, show = function()
+		end, after = function(e)
+			if e.type ~= "key" then return end
+			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
+			for _, press in ipairs(bindings.presses(key)) do
+				if options.press(press, given.input:field() ~= nil, { x = nil, y = nil, is_held = false, on = nil, text = e.text, is_unused = true }) then return end
+			end
+		end, show = function()
+			local ends = offer_ends
+			if ends then
+				offer_ends = nil
+				ends()
+			end
 			marks:wait()
 			local near = marks.near
 			if near then near:show() end
