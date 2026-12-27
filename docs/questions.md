@@ -504,3 +504,23 @@ Taken without asking; each is one line to change.
 - **The setting is `button_content`** (`icon`, `label`, `icon_and_label`) in `appearance`. The player's bar always shows signs, as its labels change with what plays.
 - **The search window (Ctrl+K) shows no signs yet:** its first cell takes pictures, not drawn shapes. The marking menu has them.
 - **In the page** the signs are pictures made from the same shapes in the colors of the settings, as its other signs already were, not shapes in the text's own color.
+
+## Several selected, and "Compress…"
+Taken by the agent that built them, not settled by the user.
+
+- **Two to four previews** are laid out in a grid that fits the pane (two beside each other, four as two by two), not always in one row.
+- **"Read all" in the side preview** reads the selected files that weren't read, not the whole folder.
+- **Texts of a column** are only said when all selected share one; numbers and dates as "from – to".
+- **In the squares layout and in search results** the side preview only says how many are selected. Open: the grid and the sums there too.
+- **Formats of "Compress…":** ZIP, tar.gz, and tar.zst through the system's libarchive. 7z isn't offered, as the app can't write it. tar.xz and tar.bz2 would come with the same libarchive; left out, as nobody asked.
+- **tar.zst is only offered where libarchive can be loaded,** which is asked once, when the formats are first listed. No tar.zst has been written in a trial: the trial box (NixOS, no `LD_LIBRARY_PATH`) can't load libarchive, so there the format isn't in the list; the tar stream is the one that tar.gz writes, and the packer is the one `files/formats/packed.lua` already used.
+- **The proposed name:** one item gives its name without the ending ("clip.mp4" gives "clip.zip"), several give the name of their folder. Open: the ending kept ("clip.mp4.zip").
+- **Two questions,** the format and then the name. Open: one question with both.
+- **Everything is packed with "deflate",** also films and pictures that don't get smaller. Taken: simple; about 8 MB a second here.
+- **Owners and exact modes aren't kept,** only whether a file is a program; links are stored as links; special files are left out and counted in what is said afterwards.
+- **Where the archive goes** when the selection is from several folders (search results): beside the first. Two items of the same name stop it with a message.
+
+## What is drawn as dangerous (December 27, 2026)
+The user: "also idk why 'move to trash' isnt marked as destructive", and "clearly for normal people its basically delete right?". The coordinator decided: "Move to trash" is drawn in the danger color and still doesn't ask. In `shipped.people`, `shows_danger` is the color and `question` is the asking, apart from each other.
+- **Also drawn so, taken by the agent that built it:** "Delete item" of the clipboard history (it reads as deleting, though Undo brings the item back), "Uninstall…" of a font (its file goes to the trash), and "End" of a running program (it can't be undone, and the program may lose what it had).
+- **Not drawn so:** Cut; deleting items, rows or matches inside a document (an edit with Undo, and nothing is written before Save); "Remove from shelf" and "Clear shelf" (the items stay in the clipboard history); the "Disconnect" actions and "Forget this connection" of sound (connecting again brings all of it back); "Stop" of a run in its own window (closing the window does the same); Close and Quit (unsaved changes are kept).
