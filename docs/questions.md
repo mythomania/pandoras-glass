@@ -65,6 +65,7 @@ The design is docs/launcher.md; section 5 there has the reasons.
 - **What a picked color becomes where only opaque colors are allowed,** as in the appearance settings. Taken: the alpha is dropped.
 
 ## Converting and automating
+- **Converting between formats** is designed in docs/converting.md, not built; section 8 there has 14 questions with what would be taken (one action or a converter window, where copies go, encoders and H.264, and others).
 - **Automation,** which the user expects to need a small language that the app interprets. Taken: not designed; the user said it can't be designed properly yet.
 
 ## Deleting permanently
