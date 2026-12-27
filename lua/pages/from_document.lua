@@ -16,8 +16,8 @@ local M = {}
 --: local Mark = documents.Mark
 -- colored: how the text of a block of code is built, nil: it isn't known, or not yet.
 --: Options = { colored = Function({ documents.Code }, { Optional(syntax.Node) }) }
--- Colors as #rrggbb. text_px: how large most text is. families: as CSS has them.
---: Look = { text = String, faint = String, back = String, raised = String, line = String, accent = String, text_px = Number, families = String, fixed_families = String, word = String, number = String, comment = String, name = String, added = String, removed = String, marked = String }
+-- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text around it, 0.9 if nil.
+--: Look = { fixed_part = Optional(Number), text = String, faint = String, back = String, raised = String, line = String, accent = String, text_px = Number, families = String, fixed_families = String, word = String, number = String, comment = String, name = String, added = String, removed = String, marked = String }
 
 local LOOKS = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub" }
 --: is(LOOKS, Map(String, String))
@@ -34,12 +34,13 @@ li > ul, li > ol { margin: 0.2em 0 }
 li { margin: 0.2em 0 }
 a { color: ACCENT }
 blockquote { padding: 0 0 0 1em; border-left: 3px solid LINE; color: FAINT }
-code, pre { font-family: FIXED; font-size: 0.9em }
+code, pre { font-family: FIXED; font-size: PARTem }
 code { background: RAISED; border-radius: 3px; padding: 0.1em 0.3em }
 pre { background: RAISED; border-radius: 6px; padding: 0.8em 1em; overflow-x: auto; direction: ltr; text-align: left }
 pre code { background: none; padding: 0; font-size: 1em }
 table { border-collapse: collapse }
-td, th { border: 1px solid LINE; padding: 0.3em 0.7em; vertical-align: top; text-align: start }
+td, th { border: 1px solid LINE; padding: 0.3em 0.7em; vertical-align: top }
+td:not([align]), th:not([align]) { text-align: start }
 th { background: RAISED }
 hr { border: 0; border-top: 1px solid LINE; margin: 1.5em 0 }
 img { max-width: 100% }
@@ -51,7 +52,7 @@ del { background: REMOVED }
 .notes { border-top: 1px solid LINE; margin-top: 2em; font-size: 0.9em }
 .task { list-style-type: none }
 .s-text { color: WORD } .s-number { color: NUMBER } .s-comment { color: COMMENT; font-style: italic } .s-name { color: NAME }
-]]):gsub("%u%u%u%u+", { TEXT = look.text, BACK = look.back, SIZE = ("%g"):format(look.text_px), FAMILIES = look.families, ACCENT = look.accent, LINE = look.line, FAINT = look.faint, FIXED = look.fixed_families, RAISED = look.raised, ADDED = look.added,
+]]):gsub("%u%u%u%u+", { PART = ("%g"):format(look.fixed_part or 0.9), TEXT = look.text, BACK = look.back, SIZE = ("%g"):format(look.text_px), FAMILIES = look.families, ACCENT = look.accent, LINE = look.line, FAINT = look.faint, FIXED = look.fixed_families, RAISED = look.raised, ADDED = look.added,
 		REMOVED = look.removed, MARKED = look.marked, WORD = look.word, NUMBER = look.number, COMMENT = look.comment, NAME = look.name })
 end
 
@@ -283,6 +284,8 @@ function M.page(document, options)
 				tree.add(own, tr)
 				for _, cell in ipairs(row) do
 					local td = new(cell.is_heading and "th" or "td", { dir = "auto" })
+					local align = cell.align
+					if align then td.attributes.align = align end
 					if cell.columns > 1 then td.attributes.colspan = ("%d"):format(cell.columns) end
 					if cell.rows > 1 then td.attributes.rowspan = ("%d"):format(cell.rows) end
 					tree.add(tr, td)

@@ -176,6 +176,7 @@ return function(ids, cards)
 	local views = {} --: is(views, List(types.Field))
 	for i, one in ipairs(languages.formats) do views[i] = field(one.id, { is = "text", choices = { "tree", "text" } }, one.label .. " files. Not set: as a tree, or as text if the file is so large that the tree is slow.") end
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
+	views[#views + 1] = field("markdown", { is = "text", choices = { "formatted", "text" } }, "Markdown files. Not set: formatted, or as text if the file is very large.")
 	local formats = {} --: is(formats, List(types.Field))
 	for i, one in ipairs(languages.formats) do formats[i] = field(one.id, { is = "boolean" }, "Use schemas for " .. one.label .. " files.") end
 	local graphics = { "none", "auto" }
@@ -202,7 +203,7 @@ return function(ids, cards)
 		field("dark", partial, "Only with the dark theme."),
 		field("types", { is = "record", fields = of_types, others = partial }, "By type of file."),
 		field("things", { is = "record", fields = {}, others = partial }, "By file or folder, with its path as the name."),
-		field("views", record(views), "How data files open, by format."),
+		field("views", record(views), "How files open, by format."),
 		field("schemas", record({
 			field("on", { is = "boolean" }, "Use schemas, which say what can be in a data file."),
 			field("formats", record(formats), "By format."),

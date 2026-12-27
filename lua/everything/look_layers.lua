@@ -7,7 +7,7 @@
 --     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
 --
 -- The file is JSON, and all fields are optional. Later ones override earlier ones:
---   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "jpeg_quality": 1 to 100 for edited JPEG pictures, nil: as the file has it, "model_limits": { "memory_mb", "read_seconds": of the process that reads a 3D model; "geometry_mb": the most of a model's geometry that is drawn; "draw_seconds": the longest that one picture of a model may take; "texture_side": the most pixels along the longer side of a picture on a model; "textures_mb": the most that all pictures on a model take }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
+--   { "views": { "json": "tree" or "text", "csv": "table" or "text", "markdown": "formatted" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "jpeg_quality": 1 to 100 for edited JPEG pictures, nil: as the file has it, "model_limits": { "memory_mb", "read_seconds": of the process that reads a 3D model; "geometry_mb": the most of a model's geometry that is drawn; "draw_seconds": the longest that one picture of a model may take; "texture_side": the most pixels along the longer side of a picture on a model; "textures_mb": the most that all pictures on a model take }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
 -- Schemas: { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }
 -- Partial:
 --   "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }
@@ -241,7 +241,7 @@ local function read_layers(text, faults)
 	local out = { views = {}, schemas = schema_settings.none(), graphics_card = nil, color_notation = nil, as = nil, all = read_partial(fields.all, "all", faults), light = read_partial(fields.light, "light", faults), dark = read_partial(fields.dark, "dark", faults), types = {}, things = {} } --: is(out, Layers)
 	local as, types, things, views = fields.as, fields.types, fields.things, fields.views
 	if views ~= nil then for name, one in pairs(fields_of(views, "views", faults)) do
-		local usual = (name == "csv" or name == "tsv") and "table" or "tree"
+		local usual = (name == "csv" or name == "tsv") and "table" or name == "markdown" and "formatted" or "tree"
 		if type(one) == "string" and (one == usual or one == "text") then out.views[name] = one else faults[#faults + 1] = ("views: %s must be \"%s\" or \"text\""):format(name, usual) end
 	end end
 	local own = fields.schemas

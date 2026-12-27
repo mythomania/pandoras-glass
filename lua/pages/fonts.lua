@@ -2,6 +2,8 @@
 --
 --   fonts.new(all, options) -> { of }. all: text.fonts. options.system: the system's fonts, as text.system_fonts has them, or nil. options.generic: which families "serif", "sans-serif",
 --     "monospace", "cursive", "fantasy" and "system-ui" stand for here, best first. options.last: the face of last resort
+--   fonts.of_lists(list_of) -> { of }: with the font lists that a program uses for its other text. list_of(families) -> a list (text.fonts) for the first of these families that it has one for. Bold and
+--     italic are what that list has for them
 --   of(families, weight, is_italic) -> Font
 --   font.metrics(size) -> Metrics, in pixels
 local describe = require("text.font_names")
@@ -37,6 +39,56 @@ local function weight_distance(record, want)
 	if want < 400 then return own <= want and want - own or 1000 + own - want end
 	return own >= want and own - want or 1000 + want - own
 end
+
+-- What there is to know of a face, by the size.
+local function metrics_of(primary)
+	--: is(primary, Face)
+	local made = {}
+	--: is(made, Map(Number, Metrics))
+	local function width_of(cp, size)
+		local glyph = primary.font:glyph(cp)
+		if not glyph then return nil end
+		local wide = nil
+		--: is(wide, Optional(Number))
+		primary.font:shape(string.char(cp), 0, 1, false, "Latn", nil, function(_, _, advance) wide = advance end)
+		return wide and wide * size / primary.units or nil
+	end
+	--: is_function(width_of, { Number, Number }, { Optional(Number) })
+	return function(size)
+		--: is(size, Number)
+		local own = made[size]
+		if own then return own end
+		local scale = size / primary.units
+		local x = primary.font:glyph(0x78)
+		local box = x and layouts.glyph_ink(primary, x) or nil
+		own = { ascent = round(primary.ascender * scale), descent = round(-primary.descender * scale), gap = primary.line_gap * scale, x_height = box and box.y1 > 0 and box.y1 * scale or size / 2,
+			zero = width_of(0x30, size) or size / 2, space = width_of(0x20, size) or size / 4 }
+		--: is(own, Metrics)
+		-- As Chromium does if letters can begin at parts of a pixel.
+		if own.descent < -primary.descender * scale and own.ascent >= 1 then own.descent, own.ascent = own.descent + 1, own.ascent - 1 end
+		made[size] = own
+		return own
+	end
+end
+--: is_function(metrics_of, { Face }, { Function({ Number }, { Metrics }) })
+
+function M.of_lists(list_of)
+	--: is(list_of, Function({ List(String) }, { layouts.Fonts }))
+	local known, count = {}, 0 --: is(known, Map(layouts.Fonts, Font))
+	return { of = function(families, weight, is_italic)
+		local list, is_bold = list_of(families), weight >= 600
+		if is_bold or is_italic then list = list:emphasized(is_bold and (is_italic and "bold italic" or "bold") or "italic") end
+		local font = known[list]
+		if not font then
+			count = count + 1
+			font = { id = count, list = list, primary = list.primary, is_slanted = false, is_thickened = false, metrics = metrics_of(list.primary) }
+			--: is(font, Font)
+			known[list] = font
+		end
+		return font
+	end }
+end
+--: is_function(M.of_lists, { Function({ List(String) }, { layouts.Fonts }) }, { Fonts })
 
 function M.new(all, options)
 	--: is(all, All); is(options, Options)
@@ -93,36 +145,8 @@ function M.new(all, options)
 		for _, one in ipairs(options.generic.serif or {}) do add(one) end
 		if #list == 0 then list[1] = options.last end
 		local primary = list[1] or options.last
-		local made = {}
-		--: is(made, Map(Number, Metrics))
 		count = count + 1
-		local id = count
-
-		local function width_of(cp, size)
-			local glyph = primary.font:glyph(cp)
-			if not glyph then return nil end
-			local wide = nil
-			--: is(wide, Optional(Number))
-			primary.font:shape(string.char(cp), 0, 1, false, "Latn", nil, function(_, _, advance) wide = advance end)
-			return wide and wide * size / primary.units or nil
-		end
-		--: is_function(width_of, { Number, Number }, { Optional(Number) })
-
-		local function metrics(size)
-			local own = made[size]
-			if own then return own end
-			local scale = size / primary.units
-			local x = primary.font:glyph(0x78)
-			local box = x and layouts.glyph_ink(primary, x) or nil
-			own = { ascent = round(primary.ascender * scale), descent = round(-primary.descender * scale), gap = primary.line_gap * scale, x_height = box and box.y1 > 0 and box.y1 * scale or size / 2,
-				zero = width_of(0x30, size) or size / 2, space = width_of(0x20, size) or size / 4 }
-			--: is(own, Metrics)
-			-- As Chromium does if letters can begin at parts of a pixel.
-			if own.descent < -primary.descender * scale and own.ascent >= 1 then own.descent, own.ascent = own.descent + 1, own.ascent - 1 end
-			made[size] = own
-			return own
-		end
-		return { id = id, list = all.list(list, { system = true, last = options.last, weight = weight }), primary = primary, is_slanted = is_slanted, is_thickened = is_thickened, metrics = metrics }
+		return { id = count, list = all.list(list, { system = true, last = options.last, weight = weight }), primary = primary, is_slanted = is_slanted, is_thickened = is_thickened, metrics = metrics_of(primary) }
 	end
 	--: is_function(make, { List(String), Number, Boolean }, { Font })
 

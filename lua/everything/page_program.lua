@@ -29,6 +29,7 @@ local following = require("everything.following")
 local handed = require("everything.handed")
 local json = require("web.json")
 local languages = require("writing.languages")
+local links = require("everything.links")
 local looking = require("everything.look_layers")
 local looks = require("ui.looks")
 local markings = require("ui.marking")
@@ -647,6 +648,19 @@ return function(browser, parts)
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
 	local program = { reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		look = { seen = seen, is_dark = look.is_dark, by = here.by, again_from = function() return nil end, clearer = here.clearer, set_editor = here.set_editor, has_own = here.has_own, said = here.said, change = here.change, change_all = here.change_all, for_type = here.for_type, for_all = here.for_all, usual = here.usual, for_folders = here.for_folders },
+		follow_link = function(from, address, say)
+			if links.is_web(address) then
+				browser.open(address, "_blank", "noopener,noreferrer")
+				return
+			end
+			local names, is_rooted = links.names(address)
+			local at = is_rooted and first.begins or thing.place_of(from) --: is(at, Optional(String))
+			for _, one in ipairs(names or {}) do
+				if not at then break end
+				if one == ".." then at = thing.place_of(at) else at = thing.in_folder(reach, at, one) end
+			end
+			if names and at then go(at) else say("This link can't be opened: " .. address) end
+		end,
 		link_to = function(one) return link_to(one.at) end, applied = function() return nil end, path_of = function() return nil end, says_of = function(at) return is_removed(at) and "In the trash" or nil end, file_with = function() return nil end, files_at = function() return nil end, indexing_of = function() return nil end,
 		confirm = function(asked)
 			local about = asked.about

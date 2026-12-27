@@ -26,7 +26,9 @@ local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 -- from, to: bytes of a text. ink: the color of the letters there, nil: as they are.
 --: Range = { from = Number, to = Number, color = Number, ink = Optional(Number) }
 -- picture: the pixels of an element's picture, nil: there are none yet. look: what lies behind parts of the text with that number, such as what is selected. bare: whose background is drawn already.
---: Options = { picture = Function({ Element }, { Optional(paints.Image) }), formula = Function({ Element, Style }, { laying.Laid }), look = Function({ Number }, { List(Range) }), bare = Optional(Element) }
+-- colors: other colors for the letters of parts of that text, which don't overlap and are in its order; nil: none. halo: around all letters.
+--: Tint = { from = Number, to = Number, color = Number }
+--: Options = { picture = Function({ Element }, { Optional(paints.Image) }), formula = Function({ Element, Style }, { laying.Laid }), look = Function({ Number }, { List(Range) }), colors = Optional(Function({ Number }, { Optional(List(Tint)) })), halo = Optional(lists.Halo), bare = Optional(Element) }
 
 local function alpha(color) return floor(color / 0x1000000) end
 
@@ -333,8 +335,32 @@ local function text_line(list, bit, one, x, y)
 	end
 end
 
-local function letters(list, bit, x, y, color, over)
+-- Which of its code points have other colors, as draw.list's text_line takes them.
+local function colored(bit, tints)
+	--: is(bit, inline.TextBit); is(tints, List(Tint))
+	local para, out = bit.para, {} --: is(out, List(layouts.Colored))
+	local from, to = 1, #tints + 1
+	while from < to do
+		local middle = floor((from + to) / 2)
+		local one = tints[middle]
+		if one and one.to <= bit.from then from = middle + 1 else to = middle end
+	end
+	local k = bit.first
+	for i = from, #tints do
+		local one = tints[i]
+		if not one or one.from >= bit.to then break end
+		while k <= bit.last and para.start + (para.offs[k] or 0) < one.from do k = k + 1 end
+		local first = k
+		while k <= bit.last and para.start + (para.offs[k] or 0) < one.to do k = k + 1 end
+		if k > first then out[#out + 1] = { from = first - bit.first, to = k - 1 - bit.first, color = one.color } end
+	end
+	return out
+end
+--: is_function(colored, { inline.TextBit, List(Tint) }, { List(layouts.Colored) })
+
+local function letters(list, bit, x, y, color, over, colors, halo)
 	--: is(list, List_); is(bit, inline.TextBit); is(x, Number); is(y, Number); is(color, Number); is(over, Optional(lists.Over))
+	--: is(colors, Optional(List(layouts.Colored))); is(halo, Optional(lists.Halo))
 	local sized = { size = bit.size }
 	--: is(sized, lists.Sized)
 	if bit.font.is_slanted then
@@ -344,8 +370,8 @@ local function letters(list, bit, x, y, color, over)
 		list:group(own, { map = { 1, 0, -0.25, 1, x, y } })
 		return
 	end
-	list:text_line(sized, bit.drawn, x, y, color, over)
-	if bit.font.is_thickened then list:text_line(sized, bit.drawn, x + bit.size / 24, y, color, over) end
+	list:text_line(sized, bit.drawn, x, y, color, over, colors, halo)
+	if bit.font.is_thickened then list:text_line(sized, bit.drawn, x + bit.size / 24, y, color, over, colors) end
 end
 
 local draw
@@ -366,6 +392,7 @@ local function text(list, content, x, y, options)
 		for _, rect in ipairs(rects) do list:fill(x + rect.x, y + rect.y, rect.w, rect.h, range.color) end
 		if range.ink then overs[#overs + 1] = { rects = rects, ink = range.ink } end
 	end
+	local tints = options.colors and content.number > 0 and options.colors(content.number) or nil
 	for _, line in ipairs(laid.lines) do
 		for _, bit in ipairs(line.texts) do
 			local style = bit.style
@@ -385,7 +412,7 @@ local function text(list, content, x, y, options)
 					end
 					if #rects > 0 then over = { color = own.ink, rects = rects } end
 				end
-				letters(list, bit, x + bit.x, y + bit.y, style.color, over)
+				letters(list, bit, x + bit.x, y + bit.y, style.color, over, tints and colored(bit, tints) or nil, options.halo)
 				for _, one in ipairs(style.decorations) do if one.line == "line-through" then text_line(list, bit, one, x, y) end end
 			end
 		end

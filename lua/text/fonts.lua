@@ -254,6 +254,7 @@ end
 local BOLD = 700
 -- In ems; a slant of 0.2 is about 11 degrees, as in most italics.
 local SYNTHETIC_BOLD, SYNTHETIC_SLANT = 0.03, 0.2
+local SLANTED = { bold = 0, slant = SYNTHETIC_SLANT } --: is(SLANTED, harfbuzz.Synthetic)
 
 -- An order of faces that nothing else tells apart.
 local function comes_first(a, b)
@@ -307,7 +308,7 @@ local function best_system(self, cluster, cps, scripts, after, langs, said)
 		return after - k
 	end)
 	narrow("style", function(rec)
-		return weight_distance(rec, self.weight) + (rec.italic and 1000 or 0) + math.abs(rec.width - 100)
+		return weight_distance(rec, self.weight) + (rec.italic ~= self.is_italic and 1000 or 0) + math.abs(rec.width - 100)
 	end)
 	table.sort(records, comes_first)
 	return records[1]
@@ -377,7 +378,7 @@ function FontList:itemize(cps, scripts, gb, language)
 		end
 		local rec = best_system(self, cluster, cps, scripts, after, langs)
 		local primary = self.primary
-		local found = rec and (#self.faces == 0 and rec.file == primary.file and rec.index == primary.index and primary or self.system_face(rec, self.weight))
+		local found = rec and (#self.faces == 0 and rec.file == primary.file and rec.index == primary.index and primary or self.system_face(rec, self.weight, self.is_italic and not rec.italic and SLANTED or nil))
 		-- Nothing suits: anything that has the glyphs, else the primary
 		-- face's missing glyph.
 		for _, face in ipairs(self.faces) do
@@ -651,13 +652,13 @@ return function(opts)
 	--   system: true to fall back on the system's faces (scanned when first
 	--     needed)
 	--   last: the face of last resort, after the system's
-	--   weight: the weight system faces are wanted at (default 400)
+	--   weight: the weight system faces are wanted at (default 400). is_italic: whether italic ones are
 	--   own: those of the faces that the user has chosen, which suit any language
 	--   families: what the user has chosen, from which fontconfig says what it prefers
 	-- Text is drawn with the list's faces in order where they suit it,
 	-- falling back to the system's faces that suit it best, then to last.
 	-- all:emphasized(kind) -> the list for "bold", "italic" or "bold italic" text of the same families.
-	--: More = { primary = Optional(Face), system = Optional(Boolean), last = Optional(Face), weight = Optional(Number), own = Optional(Map(Face, Boolean)), families = Optional(List(String)) }
+	--: More = { is_italic = Optional(Boolean), primary = Optional(Face), system = Optional(Boolean), last = Optional(Face), weight = Optional(Number), own = Optional(Map(Face, Boolean)), families = Optional(List(String)) }
 	function M.list(list, more)
 		--: is(list, List(Face))
 		--: is(more, Optional(More))
@@ -682,14 +683,14 @@ return function(opts)
 					emphasized[i] = new
 					if own_faces[face] then own_too[new] = true end
 				end
-				local as_here = { primary = #list == 0 and emphasized_face(primary, is_bold, is_italic, usual) or nil, system = uses_system, last = own.last, weight = is_bold and bolder(usual) or usual, own = own_too, families = families }
+				local as_here = { is_italic = is_italic, primary = #list == 0 and emphasized_face(primary, is_bold, is_italic, usual) or nil, system = uses_system, last = own.last, weight = is_bold and bolder(usual) or usual, own = own_too, families = families }
 				--: is(as_here, More)
 				found = M.list(emphasized, as_here)
 				found.is_emphasized = true
 				by_kind[kind] = found
 				return found
 			end,
-			is_emphasized = false, faces = list, primary = primary, last = more.last, weight = usual, own = own_faces, locale = opts.locale, system_face = M.system_face,
+			is_emphasized = false, is_italic = more.is_italic == true, faces = list, primary = primary, last = more.last, weight = usual, own = own_faces, locale = opts.locale, system_face = M.system_face,
 			database = system and system.database or no_system, preferred = system and (families and function(tag) return system.preferred(tag, families) end or system.preferred) or no_preference,
 			covering = {}, near = {}, ranked = {}, languages = {}, declared = declared,
 		}, FontList)
