@@ -299,6 +299,23 @@ local function open_window(o, options, over, is_added)
 	end
 	--: is_function(open_chooser, { Optional(String) }, {})
 	local chooser_nears = {} --: is(chooser_nears, Map(String, Function({ String }, { elements.Element })))
+	-- tip_on: the control that the tip belongs to
+	local tip_on = nil --: is(tip_on, Optional(String))
+	-- tip_ms: when it may appear.
+	local tip_ms = 0
+	local tip_of = nil --: is(tip_of, Optional(Function({}, { toolbars.Tip })))
+	-- Says what something of that control is called while the pointer rests on it, as it only shows a sign.
+	local function hint_for(id)
+		--: is(id, String)
+		return function(hint)
+			--: is(hint, Optional(String))
+			tip_of, tip_on, tip_ms = hint and function() return { text = hint, picture = nil } end or nil, id, o.now_ms() + HINT_MS
+			noted:wrote("tip")
+		end
+	end
+	--: is_function(hint_for, { String }, { Function({ Optional(String) }, {}) })
+	-- Where each control begins, from the left edge of the window; and of a row of buttons that doesn't fit, how many do, with what that was found out for.
+	local begins, fitting = {}, {} --: is(begins, Map(String, Number)); is(fitting, Map(String, Fitting))
 	local function chooser_near(id)
 		--: is(id, String)
 		local known = chooser_nears[id]
@@ -307,8 +324,11 @@ local function open_window(o, options, over, is_added)
 			noted:read("open")
 			local now = control(id)
 			local chooser = now and now.chooser
-			if not chooser then return nothing() end
-			return choosers.button(chooser, { person = person, colors = colors_now(), is_open = open_id == id, press = function()
+			if not now or not chooser then return nothing() end
+			local window = inside
+			noted:read("fits")
+			return choosers.button(chooser, { person = person, colors = colors_now(), is_open = open_id == id, sign = now.sign, shows = options.seen().button_content, over = hint_for(id),
+				room = window and math.max(LEAST_ROW, window.win.w / window.win.scale) - (begins[id] or 0) or nil, press = function()
 				local new = open_id ~= id and id or nil
 				open_chooser(new)
 			end })
@@ -328,11 +348,7 @@ local function open_window(o, options, over, is_added)
 	--: is_function(panel_near, { String }, { elements.Element })
 	-- over_x: where the pointer is on it, from the left edge of the window (logical pixels). tip_of: what a slider says about the place under the pointer
 	-- turn_wheel(part): the wheel was turned over this part of the toolbar
-	-- tip_on: the control that the tip belongs to
-	local tip_on = nil --: is(tip_on, Optional(String))
-	-- tip_ms: when it may appear.
-	local tip_ms = 0
-	local over_x, tip_of, turn_wheel = 0, nil, nil --: is(tip_of, Optional(Function({}, { toolbars.Tip }))); is(turn_wheel, Optional(Function({ String }, {})))
+	local over_x, turn_wheel = 0, nil --: is(turn_wheel, Optional(Function({ String }, {})))
 	local function toolbar_near(id)
 		--: is(id, String)
 		local known = chooser_nears[id]
@@ -345,15 +361,13 @@ local function open_window(o, options, over, is_added)
 			return toolbars.shown(bar, { person = person, colors = colors_now(), wide = at and math.floor(at.w) or math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, over = function(new)
 				tip_of, tip_on, tip_ms = new, id, 0
 				noted:wrote("tip")
-			end, wheel = function(part) if turn_wheel then turn_wheel(part) end end })
+			end, hint = hint_for(id), wheel = function(part) if turn_wheel then turn_wheel(part) end end })
 		end
 		--: is_function(make, { String }, { elements.Element })
 		chooser_nears[id] = make
 		return make
 	end
 	--: is_function(toolbar_near, { String }, { Function({ String }, { elements.Element }) })
-	-- Where each control begins, from the left edge of the window; and of a row of buttons that doesn't fit, how many do, with what that was found out for.
-	local begins, fitting = {}, {} --: is(begins, Map(String, Number)); is(fitting, Map(String, Fitting))
 	local function buttons_near(id)
 		--: is(id, String)
 		local known = chooser_nears[id]
@@ -371,7 +385,7 @@ local function open_window(o, options, over, is_added)
 				room = math.max(LEAST_ROW, window.win.w / window.win.scale) - (begins[id] or 0) - AFTER_ROW
 				local labels = {} --: is(labels, List(String))
 				for i, one in ipairs(all) do labels[i] = one.label end
-				sign = ("%d "):format(room) .. table.concat(labels, "\0")
+				sign = ("%d %s "):format(room, options.seen().button_content) .. table.concat(labels, "\0")
 				local fit = fitting[id]
 				if fit and fit.sign == sign then for i = #all, fit.count + 1, -1 do all[i] = nil end end
 				if #all == 0 then return nothing() end
@@ -380,10 +394,7 @@ local function open_window(o, options, over, is_added)
 				local new = { sign = sign, count = count } --: is(new, Fitting)
 				fitting[id] = new
 				noted:wrote("fits")
-			end, label = now.label, buttons = all, person = person, colors = colors_now(), run = run, over = function(hint)
-				tip_of, tip_on, tip_ms = hint and function() return { text = hint, picture = nil } end or nil, id, o.now_ms() + HINT_MS
-				noted:wrote("tip")
-			end })
+			end, label = now.label, buttons = all, person = person, colors = colors_now(), run = run, over = hint_for(id), shows = options.seen().button_content })
 		end
 		--: is_function(make, { String }, { elements.Element })
 		chooser_nears[id] = make

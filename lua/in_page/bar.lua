@@ -50,7 +50,7 @@ local function danger_halo(name, colors)
 	return halo and { color = looks.color(name, halo.color), wide = halo.wide } or nil
 end
 --: is_function(danger_halo, { String, markings.Colors }, { Optional(looks.Halo) })
-local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
+local DESTRUCTIVE, ON = { "destructive" }, { "on" } --: is(DESTRUCTIVE, List(String)); is(ON, List(String))
 
 local with_rules = weak.create() --: is(with_rules, weak.Weak(looks.Sheet, looks.Sheet))
 function M.with_rules(sheet, seen)
@@ -76,7 +76,10 @@ function M.with_rules(sheet, seen)
 	all.bar_line = { size = 0.875, solid = 0.75, down = 0.25 }
 	all.bar_press = { across = 0.625, down = 0.375, round = 0.375, when = { { hovered = true, fill = looks.color("bar_pointed", 0x20808080) }, { state = "destructive", color = looks.color("bar_panel_danger", panel.danger), halo = danger_halo("bar_panel_danger_halo", panel) } } }
 	-- As opaque as what is beside a window on the desktop, whatever is behind the window.
-	all.bar_button = { across = 0.625, down = 0.375, round = 0.375, line = line, fill = fill, halo = halo, when = { { hovered = true, fill = active }, destructive } }
+	all.bar_button = { across = 0.625, down = 0.375, round = 0.375, line = line, fill = fill, halo = halo, when = { { hovered = true, fill = active }, { state = "on", fill = active }, destructive } }
+	-- One of a few choices that stay in view: joined, the current one marked.
+	all.bar_segments = { lay = { kind = "across", gap = 0 }, round = 0.375, line = line, fill = fill, halo = halo }
+	all.bar_segment = { across = 0.5, down = 0.375, round = 0.375, when = { { hovered = true, fill = active }, { state = "on", fill = active } } }
 	all.changes = { lay = { kind = "down", gap = 0.75 }, across = 0.75, down = 0.5 }
 	all.change = { lay = { kind = "down" } }
 	all.added = { fill = looks.color("added", changed.added), across = 0.25 }
@@ -207,22 +210,16 @@ function M.new(picture_of)
 		if not drawn[name] then drawn[name] = picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="' .. side .. '" height="' .. side .. '">' .. inside .. "</svg>", side, side) end
 		return name
 	end
-	local function polylines(lines, color, wide, transform)
-		--: is(lines, List(List(Number))); is(color, Number); is(wide, Number); is(transform, String)
-		local all = {} --: is(all, List(String))
-		for i, line in ipairs(lines) do
-			local numbers = {} --: is(numbers, List(String))
-			for at, number in ipairs(line) do numbers[at] = tostring(number) end
-			all[i] = '<polyline points="' .. table.concat(numbers, " ") .. '"/>'
-		end
-		return "<g" .. transform .. ' fill="none" stroke="' .. looks.hex(color) .. '" stroke-width="' .. tostring(wide) .. '" stroke-linecap="round" stroke-linejoin="round">' .. table.concat(all) .. "</g>"
+	-- One of ui.signs' in this color: the same shapes as beside a window. nil: there is no such sign.
+	local function sign_picture(name, color)
+		--: is(name, Optional(String)); is(color, Number)
+		if not name then return nil end
+		local strokes, solids = signs.path(name)
+		if not strokes or not solids then return nil end
+		local hex = looks.hex(color)
+		return draw("sign " .. name .. " " .. color, signs.SIDE, '<path d="' .. strokes .. '" fill="none" stroke="' .. hex .. '" stroke-width="' .. tostring(signs.WIDE) .. '" stroke-linecap="round" stroke-linejoin="round"/><path d="' .. solids .. '" fill="' .. hex .. '"/>')
 	end
-	--: is_function(polylines, { List(List(Number)), Number, Number, String }, { String })
-	-- lines: as in lua/ui/buttons.lua
-	local function sign_picture(id, lines, color)
-		--: is(id, String); is(lines, List(List(Number))); is(color, Number)
-		return draw("sign " .. id .. " " .. color, 16, polylines(lines, color, 1.5, ' transform="translate(1 1)"'))
-	end
+	--: is_function(sign_picture, { Optional(String), Number }, { Optional(String) })
 	-- One that is transparent is crossed out.
 	local function swatch(color)
 		--: is(color, Number)
@@ -236,9 +233,8 @@ function M.new(picture_of)
 		local out = {} --: is(out, List(things.Thing))
 		for _, part in ipairs(own.parts()) do
 			if part.is == "button" then
-				local id, sign = part.id, signs.SIGNS[part.sign]
-				out[#out + 1] = { kind = "button", key = id, look = rule("bar_button"), text = sign and "" or part.label, label = part.label, press = function() if run then run(id) end end,
-					picture = sign and draw("tool " .. part.sign .. " " .. color, 16, polylines(sign.strokes, color, sign.wide, "")) or nil }
+				local id, picture = part.id, sign_picture(part.sign, color)
+				out[#out + 1] = { kind = "button", key = id, look = rule("bar_button"), text = picture and "" or part.label, label = part.label, press = function() if run then run(id) end end, picture = picture }
 			elseif part.is == "slider" then
 				local slider = part --: is(slider, toolbars.Slider)
 				local value, text, set = slider.value, slider.text, slider.set
@@ -256,6 +252,14 @@ function M.new(picture_of)
 
 	return { pictures = function(name) return drawn[name] end, of = function(o)
 		local rule, seen, open_chooser = o.rule, o.seen, o.open_chooser
+		-- What a button with a sign shows, as beside a window (ui.buttons).
+		local shows, ink = seen.button_content, seen.colors.ink
+		local function pictured(name, is_destructive)
+			--: is(name, Optional(String)); is(is_destructive, Optional(Boolean))
+			if shows == "label" then return nil end
+			return sign_picture(name, is_destructive and seen.marking.danger or ink)
+		end
+		--: is_function(pictured, { Optional(String), Optional(Boolean) }, { Optional(String) })
 		local path, bar, tools, first, choices, actions, last = {}, {}, {}, {}, {}, {}, {}
 		--: is(path, List(things.Thing)); is(bar, List(things.Thing)); is(tools, List(things.Thing)); is(first, List(things.Thing)); is(choices, List(things.Thing)); is(actions, List(things.Thing)); is(last, List(things.Thing))
 		local playing = {} --: is(playing, List(things.Thing))
@@ -285,19 +289,46 @@ function M.new(picture_of)
 			elseif chooser then
 				local id, label, says, is_all = chooser.id, chooser.label, chooser.says(), chooser.id == "more"
 				local color, text, picture = chooser.color and chooser.color(), "", nil --: is(picture, Optional(String))
-				if color then picture = swatch(color) else text = says or label end
-				if is_all then text = "☰" end
 				local to = is_all and last or choices
-				to[#to + 1] = { kind = "button", key = "chooser " .. id, look = rule("bar_button"), text = text, picture = picture, label = says and label .. ": " .. says or label, press = function() open_chooser(id) end }
+				-- The few choices that everybody knows by their signs stay in view, joined; the button then only opens the rest.
+				local joined = nil --: is(joined, Optional(choosers.Group))
+				for _, group in ipairs(shows == "icon" and chooser.groups() or {}) do
+					local all = group.is_segmented and group.is == "one" and #group.choices >= 2 and #group.choices <= signs.MOST_JOINED
+					for _, choice in ipairs(group.choices) do all = all and choice.sign ~= nil and signs.SIGNS[choice.sign] ~= nil end
+					if all and not joined then joined = group end
+				end
+				if joined then
+					local segments = {} --: is(segments, List(things.Thing))
+					for _, choice in ipairs(joined.choices) do
+						local choice_id, hint = choice.id, choice.hint
+						local name = choice.label .. (choice.is_on and " (on)" or "") .. (hint and " · " .. hint or "")
+						segments[#segments + 1] = { kind = "button", key = choice_id, look = rule("bar_segment"), states = choice.is_on and ON or nil, picture = pictured(choice.sign, false), text = "", label = name, press = function() chooser.pick(choice_id) end }
+					end
+					segments[#segments + 1] = { kind = "button", key = "chooser " .. id, look = rule("bar_segment"), picture = pictured("more_choices", false), text = "", label = label .. " options", press = function() open_chooser(id) end }
+					to[#to + 1] = { kind = "group", key = "segments " .. id, look = rule("bar_segments"), label = label, children = segments }
+				else
+					if color then picture = swatch(color)
+					else
+						local on = nil --: is(on, Optional(String))
+						for _, group in ipairs(one.sign and {} or chooser.groups()) do
+							for _, choice in ipairs(group.is == "one" and group.choices or {}) do if choice.is_on then on = on or choice.sign end end
+						end
+						picture = pictured(one.sign or on, false)
+						if picture and shows == "icon" and (is_all or chooser.is_brief) then text = "" elseif is_all then text = label else text = says or label end
+					end
+					local opener = { kind = "button", key = "chooser " .. id, look = rule("bar_button"), text = text, picture = picture, label = says and label .. ": " .. says or label, press = function() open_chooser(id) end }
+					--: is(opener, things.Button)
+					to[#to + 1] = opener
+				end
 				panels[#panels + 1] = panel_of(chooser, o.opened == id, function() open_chooser(nil) end, rule)
 			elseif buttons then
 				local to = one.id == "actions" and actions or one.id == "tools" and tools or first
 				for _, button in ipairs(buttons()) do
 					local id, label, sign = button.id, button.label, button.sign
 					if id ~= "close" then
-						-- Only the sign, as its name would leave no room for the settings of the tool.
-						local picture = sign and sign_picture(id, sign, seen.colors.ink) or nil
-						to[#to + 1] = { kind = "button", key = one.id .. " " .. id, look = rule("bar_button"), states = button.is_destructive and DESTRUCTIVE or nil, picture = picture, text = (button.is_on and "✓ " or "") .. (picture and "" or label), label = button.is_on and label .. " (on)" or label, press = function()
+						local picture = pictured(sign, button.is_destructive)
+						local is_alone = picture and shows == "icon"
+						to[#to + 1] = { kind = "button", key = one.id .. " " .. id, look = rule("bar_button"), states = button.is_destructive and DESTRUCTIVE or button.is_on and ON or nil, picture = picture, text = is_alone and "" or (button.is_on and not picture and "✓ " or "") .. label, label = button.is_on and label .. " (on)" or label, press = function()
 							if run then run(id) end
 						end }
 					end
@@ -306,7 +337,10 @@ function M.new(picture_of)
 		end
 		for _, one in ipairs(last) do bar[#bar + 1] = one end
 		local close = o.close
-		if close then bar[#bar + 1] = { kind = "button", key = "close", look = rule("bar_button"), text = "×", label = "Close", press = close } end
+		if close then
+			local picture = pictured("close", false)
+			bar[#bar + 1] = { kind = "button", key = "close", look = rule("bar_button"), picture = picture, text = picture and shows == "icon" and "" or "Close", label = "Close", press = close }
+		end
 		-- The menu that a right click opens, wherever that was.
 		bar[#bar + 1] = { kind = "group", key = "menu", label = "Menu", menu = o.menu, children = {} }
 		for _, one in ipairs(playing) do bar[#bar + 1] = one end
