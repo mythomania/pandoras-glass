@@ -4,10 +4,13 @@
 --     filtered (everything.arranging); the id of a part is the name of the property that it shows. labels: of the actions that are worded for this kind of list, by their ids
 --     (everything.shipped's list_labels). is_place: its rows lead to places, such as folders, so it is a place itself: what is opened from it goes on in the same window (everything.travel)
 --
+-- A row that is opened from here steps to its neighbors in this view (everything.list_steps).
+--
 -- A row is known by its key, which is never that of another thing, so what is done to a row goes to the one with that key as it is now, not to the version that was shown: its
 -- numbers are others every few seconds.
 local arranging = require("everything.arranging")
 local json = require("web.json")
+local list_steps = require("everything.list_steps")
 local list_view = require("everything.list_view")
 local property = require("finding.property")
 local results = require("results")
@@ -114,6 +117,14 @@ return function(o, of)
 			hearers[#hearers + 1] = done
 			read_all()
 		end, ask = function() end, stays_at_beginning = true })
+		-- What is opened from here can go to its neighbors here, as from a folder.
+		local own_things = shown.view.things
+		if own_things then own_things.steps = function()
+			return list_steps.new({ order = shown.order, at_of = function(key) return list_at .. key end, key_of = function(one_at)
+				local place = thing.place(one_at)
+				return place:sub(1, #list_at) == list_at and place:sub(#list_at + 1) or nil
+			end, name_of = supply.name, is_closed = shown.is_closed })
+		end end
 
 		local function came(trouble)
 			--: is(trouble, Optional(String))

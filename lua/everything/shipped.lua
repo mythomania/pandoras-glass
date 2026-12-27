@@ -137,6 +137,7 @@ M.people = {
 	show_quantization = { label = "Show or hide quantization", words = "column weights gguf safetensors precision bits", is_here = true },
 	show_context_length = { label = "Show or hide context length", words = "column weights gguf tokens window", is_here = true },
 	show_contained = { label = "Show or hide size with contents", about = "Sizes are the files' own, not the space they take on the disk. A file with two names counts twice. Links aren't followed, and other file systems aren't counted.", words = "column folder size disk usage space", is_here = true },
+	show_repository = { label = "Show or hide repository status", words = "column git version control changed new ignored conflicted modified untracked", is_here = true },
 	filter = { label = "Filter", sign = "filter", words = "show only search in folder hide type", is_here = true },
 	filter_rows = { label = "Filter", sign = "filter", words = "show only rows hide where", is_here = true },
 	sort_by_name = { label = "Sort by name", words = "alphabetical order", is_here = true },
@@ -155,6 +156,7 @@ M.people = {
 	read_all = { label = "Read all", words = "sort length dimensions files inside whole folder", is_here = true },
 	stop_reading = { label = "Stop reading", words = "sort length dimensions files cancel", is_here = true },
 	sort_by_contained = { label = "Sort by size with contents", about = "Sizes are the files' own, not the space they take on the disk. A file with two names counts twice. Links aren't followed, and other file systems aren't counted.", words = "folder size disk usage space largest smallest order", is_here = true },
+	sort_by_repository = { label = "Sort by repository status", words = "git version control changed new ignored conflicted modified untracked order", is_here = true },
 	stop_measuring = { label = "Stop measuring", words = "disk usage space folder size cancel", is_here = true },
 	sort_ascending = { label = "Ascending order", words = "sort reverse", is_here = true },
 	sort_descending = { label = "Descending order", words = "sort reverse", is_here = true },
@@ -298,6 +300,7 @@ M.people = {
 	connect_to_server = { label = "Connect to server…", about = "Opens a folder on another computer over SFTP.", words = "sftp ssh remote network folder address host mount scp", is_here = true },
 	save_server = { label = "Add to saved servers", about = "The search window offers this folder by its name. No password is kept.", words = "sftp remote bookmark remember keep favorite", is_here = true },
 	forget_server = { label = "Remove from saved servers", words = "sftp remote bookmark forget delete favorite", is_here = true },
+	remove_saved_search = { label = "Remove saved search", words = "forget delete unsave smart folder", is_here = true },
 	reconnect_server = { label = "Reconnect", words = "sftp ssh remote server connection retry again log in", is_here = true },
 	disconnect_server = { label = "Disconnect from server", words = "sftp ssh remote connection close log out", is_here = true },
 	running_programs = { label = "Running programs", words = "processes task manager system monitor activity cpu memory top", is_here = true },
@@ -337,6 +340,13 @@ M.people = {
 	set_property = { label = "Set property…", words = "tag label mark flag star favorite bookmark comment note metadata attribute add" },
 	set_property_kind = { label = "Set property type…", words = "kind declare number date list choice metadata attribute tag" },
 	remove_property = { label = "Remove property…", words = "tag label mark flag star favorite bookmark comment note metadata attribute untag delete" },
+	import_bookmarks_firefox = { label = "Import bookmarks from Firefox…", words = "browser favorites places mozilla read" },
+	import_bookmarks_chromium = { label = "Import bookmarks from Chromium…", words = "browser favorites read" },
+	import_bookmarks_chrome = { label = "Import bookmarks from Google Chrome…", words = "browser favorites read" },
+	import_bookmarks_brave = { label = "Import bookmarks from Brave…", words = "browser favorites read" },
+	import_bookmarks_vivaldi = { label = "Import bookmarks from Vivaldi…", words = "browser favorites read" },
+	import_bookmarks_edge = { label = "Import bookmarks from Microsoft Edge…", words = "browser favorites read" },
+	import_bookmarks_file = { label = "Import bookmarks from this file", words = "browser favorites exported html netscape read" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
 	paste_as = { label = "Paste as…", words = "plain text without formatting special", is_here = true },
@@ -448,6 +458,7 @@ M.list_labels = {
 	drives = { layout_for_all = "Always use this view for drives", sort_for_all = "Always use this order for drives", filter_always = "Always open drives with this filter" },
 	sounds = { layout_for_all = "Always use this view for audio apps and devices", sort_for_all = "Always use this order for audio apps and devices", filter_always = "Always open audio apps and devices with this filter" },
 	trash = { layout_for_all = "Always use this view for the trash", sort_for_all = "Always use this order for the trash", filter_always = "Always open the trash with this filter" },
+	saved_search = { layout_for_all = "Always use this view for saved searches", sort_for_all = "Always use this order for saved searches", filter_always = "Always open saved searches with this filter" },
 	history = { layout_for_all = "Always use this view for the history", sort_for_all = "Always use this order for the history", filter_always = "Always open the history with this filter" },
 }
 --: is(M.list_labels, Map(String, Map(String, String)))
@@ -782,6 +793,8 @@ M.slots = {
 	["everything.sound_rows.Row"] = { "copy_path", "rename", "disconnect_all_audio", "close", "open", "remove", "undo", "find" },
 	-- The trash itself, with nothing chosen in it.
 	trash = { "copy_path", "reload", "redo", "close", "filter", "sort", "undo", "find" },
+	-- A saved search itself, with nothing chosen in it.
+	saved_search = { "remove_saved_search", "reload", "redo", "close", "filter", "sort", "undo", "find" },
 	["everything.history_rows.Row"] = { "copy_path", "rename", "go_to_step", "close", "open", "undo_from_step", "undo", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
@@ -901,6 +914,7 @@ M.groups = {
 		set_property
 		remove_property
 		set_property_kind
+		import_bookmarks_file
 		remove
 		put_back
 		delete_permanently
@@ -1017,6 +1031,7 @@ M.groups = {
 		show_quantization
 		show_context_length
 		show_contained
+		show_repository
 		filter
 		filter_rows
 		filter_none
@@ -1038,6 +1053,7 @@ M.groups = {
 		read_all
 		stop_reading
 		sort_by_contained
+		sort_by_repository
 		stop_measuring
 		show_idle_audio
 		hide_idle_audio
@@ -1113,6 +1129,12 @@ M.groups = {
 		switch_same
 		index_folder
 		indexed_folders
+		import_bookmarks_firefox
+		import_bookmarks_chromium
+		import_bookmarks_chrome
+		import_bookmarks_brave
+		import_bookmarks_vivaldi
+		import_bookmarks_edge
 		open_with
 		not_open_with
 		licenses
@@ -1155,6 +1177,7 @@ M.look = values.fields(json.read_any([[
 M.sources = {
 	actions = { label = "Actions", scope = { "action", "actions" } },
 	properties = { label = "Properties", scope = { "property", "properties" } },
+	searches = { label = "Saved searches", scope = { "saved", "searches" } },
 	recent = { label = "Recently opened", scope = { "recent" } },
 	files = { label = "Files", scope = { "file", "files" } },
 	program = { label = "App", scope = { "program", "setting", "settings" } },

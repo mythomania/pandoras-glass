@@ -5,6 +5,7 @@
 --     kept: a finding.settable_in_store InStore, which has the properties of what can't keep them itself, and what was set recently
 --     path_of(at) -> the path on a disk of this computer, or nil. folder(path): the folder there (folders.folder)
 --     kinds: the kinds declared for names (finding.kinds_in_store); nil: every value is a text
+--     changed(): called after properties were set or removed, also by Undo and Redo; nil: nobody is told
 --   SetProperties:
 --     of(thing) -> its Settable: of a file on a disk its own properties, and the kept ones for what the file doesn't take; of anything else the kept ones, by its address
 --     actions_of(things, told) -> "set_property" and "remove_property" for these things. told: everything.doing's Done
@@ -16,6 +17,7 @@
 --     follow(hear) -> stops it. hear(): properties of some things, or the kinds, are different now
 --     source(id, label, scope, open) -> a Source of the search window (everything.sources): the things whose properties are kept in the store, found by them as typed
 --       (everything.typed_search). open(at, name): shows what is at an address
+--     find_kept(words, told): told(all): the address and name of each thing whose properties in the store fit the words, as that source finds them, without a limit
 local doing = require("everything.doing")
 local folders = require("folders.folder")
 local invoking = require("actions.invoking")
@@ -43,8 +45,14 @@ local M = {}
 --:   path_of = Function({ String }, { Optional(String) }),
 --:   folder = Function({ String }, { folders.Folder }),
 --:   kinds = Optional(kinds_in_store.Kinds),
+--:   changed = Optional(Function({}, {})),
+--: }
+--: Kept = {
+--:   at = String,
+--:   name = String,
 --: }
 --: SetProperties = {
+--:   find_kept = Function({ String, Function({ List(Kept) }, {}) }, {}),
 --:   of = Function({ Thing }, { settable.Settable }),
 --:   actions_of = Function({ List(Thing), doing.Done }, { List(invoking.Action) }),
 --:   source = Function({ String, String, List(String), Function({ String, String }, {}) }, { sources.Source }),
@@ -160,8 +168,15 @@ function M.new(o)
 	--: is_function(called, { List(Thing) }, { String })
 
 	-- Does the steps one after the other, each: first what it takes, then what it puts; or the other way round and from the last to the first, to take a step back.
-	local function walk(steps, is_back, hear)
-		--: is(steps, List(Step)); is(is_back, Boolean); is(hear, Function({ Optional(String) }, {}))
+	local function walk(steps, is_back, ended)
+		--: is(steps, List(Step)); is(is_back, Boolean); is(ended, Function({ Optional(String) }, {}))
+		local function hear(why)
+			--: is(why, Optional(String))
+			local changed = o.changed
+			if changed then changed() end
+			ended(why)
+		end
+		--: is_function(hear, { Optional(String) }, {})
 		local function go_on(i)
 			--: is(i, Number)
 			local step = steps[is_back and #steps + 1 - i or i]
@@ -315,8 +330,15 @@ function M.new(o)
 						local at = held.key
 						local _, last = thing.place_of(at)
 						local name = percent.decoded(last or at:match("([^/]*)$") or at)
+						-- What has a title is called that: the end of a web address says little.
+						local title = property.texts(held.properties, property.names.title)[1]
+						if title then name = title end
 						local known, said = { property.title(name) }, {} --: is(known, List(property.Property)); is(said, List(String))
-						for _, one in ipairs(held.properties) do known[#known + 1], said[#said + 1] = one, M.said(one) end
+						for _, one in ipairs(held.properties) do
+							known[#known + 1] = one
+							if not (title and one.name == property.names.title) then said[#said + 1] = M.said(one) end
+						end
+						if title then said[#said + 1] = at end
 						if #out < MOST_FOUND and property.fits(known, conditions) == true then
 							local item = { key = "set " .. at, label = name, note = table.concat(said, " · "), run = function() open(at, name) end } --: is(item, palettes.Item)
 							out[#out + 1] = { item = item, fit = 5, opens = at }
@@ -332,7 +354,26 @@ function M.new(o)
 	end
 	--: is_function(source, { String, String, List(String), Function({ String, String }, {}) }, { sources.Source })
 
-	local own = { of = of, actions_of = actions_of, source = source, kind_of = kind_of, names = function()
+	local function find_kept(words, told)
+		--: is(words, String); is(told, Function({ List(Kept) }, {}))
+		local conditions = typed_search(words, kind_of)
+		if #conditions == 0 then return told({}) end
+		kept.list_all(function(all)
+			local out = {} --: is(out, List(Kept))
+			for _, held in ipairs(all) do
+				local at = held.key
+				local _, last = thing.place_of(at)
+				local name = percent.decoded(last or at:match("([^/]*)$") or at)
+				local known = { property.title(name) } --: is(known, List(property.Property))
+				for _, one in ipairs(held.properties) do known[#known + 1] = one end
+				if property.fits(known, conditions) == true then out[#out + 1] = { at = at, name = name } end
+			end
+			told(out)
+		end)
+	end
+	--: is_function(find_kept, { String, Function({ List(Kept) }, {}) }, {})
+
+	local own = { of = of, actions_of = actions_of, source = source, find_kept = find_kept, kind_of = kind_of, names = function()
 		local out, has = kinds and kinds.names() or {}, {} --: is(has, Set(String))
 		for _, name in ipairs(out) do has[name] = true end
 		for _, one in ipairs(kept.recent()) do if not has[one.name] then out[#out + 1], has[one.name] = one.name, true end end

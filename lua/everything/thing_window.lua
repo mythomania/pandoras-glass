@@ -569,7 +569,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		if own then program.kept_at_once(own) end
 	end
 	-- A change's text begins with a verb, as in "rename “sea”". What has none here is what an action is called.
-	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", compress = "Compressed", extract = "Extracted", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", uninstall = "Uninstalled" } --: is(PAST, Map(String, String))
+	local PAST = { add = "Added", crop = "Cropped", copy = "Copied", create = "Created", compress = "Compressed", extract = "Extracted", import = "Imported", install = "Installed", move = "Moved", put = "Put", remove = "Removed", rename = "Renamed", save = "Saved", uninstall = "Uninstalled", update = "Updated" } --: is(PAST, Map(String, String))
 	local function did(change, why)
 		--: is(change, Optional(Change))
 		--: is(why, String)
@@ -1203,9 +1203,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if only and here and tabbing and where == "new_tab" then return tabbing.open(only, here, steps) end
 			each(function(one) program.open(one, steps_for(one)) end)
 		end)) end
-		local views_of, only_file = program.views_of, #what == 1 and not is_self and what[1] or nil
-		if views_of and only_file and thing.part(types, only_file, "files.file.File") then
-			local one = only_file
+		-- Of anything in a list, not only of a file: which views a thing has is its Ways' to say.
+		local views_of, only_one = program.views_of, #what == 1 and not is_self and what[1] or nil
+		if views_of and only_one then
+			local one = only_one
 			-- how: nil: where "Open" opens it; "new_tab", "new_window": where the actions of those names do.
 			local function open_in(id, how)
 				--: is(id, String); is(how, Optional(String))

@@ -4,7 +4,7 @@
 --     open(at, title): shows what is at an address. at_of_path(path) -> the address of a file or folder of the disk
 --     wave_color(): the color of an audio file's waveform on a tile, as the look has it now (0xAARRGGBB); everything.start makes those tiles again when it changes
 --     saving: a files.saving. letters(size): how text in a picture is written
---     text_help: of everything.starting.checkers, or nil. run_way: of everything.starting.running, or nil. schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped. properties: everything.set_properties', or nil
+--     repositories: of everything.starting.repositories, or nil. text_help: of everything.starting.checkers, or nil. run_way: of everything.starting.running, or nil. schemas, loading: of everything.starting.schemas. families: of everything.starting.fonts. unreadable: checks a background. folder(path): a folder of the disk. above(at): as everything.board_files has it. picture_of(list, w, h): a picture of what is in a display list. index_of(path): its index, or nil. shipped: everything.shipped
 local moving_levels = require("everything.moving_levels")
 
 return function(o)
@@ -190,7 +190,7 @@ return function(o)
 	local folder_way = require("everything.ways.folder")({ blank = blank, values = values, most_read = function() return settings.now().most_files_read_to_sort.value end, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return o.index_of(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
 		return require("ui.grid_shown").new(grid, { person = small.person, kept = small.kept, name = small.key, small = { size = small.size, high = small.high, round = small.seen().round.control * 0.5 }, colors = function() return small.seen().cells end })
-	end }, sound_voices, stage, o.properties and require("everything.set_parts").more({ names = o.properties.names, kind_of = o.properties.kind_of, of = o.properties.of, follow = o.properties.follow }))
+	end }, sound_voices, stage, o.repositories, o.properties and require("everything.set_parts").more({ names = o.properties.names, kind_of = o.properties.kind_of, of = o.properties.of, follow = o.properties.follow }))
 	local archive_way = require("everything.ways.archive")({ folder = folder_way })
 	-- An image with layers is an archive as well, and opens as its flattened image.
 	local flattened = require("picture.flattened")
@@ -235,8 +235,11 @@ return function(o)
 			return key and require("everything.listed_sounds").thing_key(key) or nil
 		end }),
 		-- The trash: its items are files and folders, so they open by the Ways above.
-		require("everything.ways.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trashed.Listing", kind = require("everything.list_kinds").trash, labels = shipped.list_labels.trash or {},
+		require("everything.ways.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "trash", shows = "files.trashed.Listing", kind = require("everything.list_kinds").trash, labels = shipped.list_labels.trash or {}, origin = require("files.trashed").ORIGIN,
 			-- As paths are written elsewhere: the home folder as "~".
+			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
+		-- What a saved search finds: files and folders where they are, by the same Way.
+		require("everything.ways.trash")({ blank = blank, search = nil, draw_table = nil }, { id = "saved_search", shows = "everything.search_rows.Listing", kind = require("everything.list_kinds").saved_search, labels = shipped.list_labels.saved_search or {},
 			shown = function(path) return path == home and "~" or path:sub(1, #home + 1) == home .. "/" and "~" .. path:sub(#home + 1) or path end }),
 		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "history", shows = "everything.history_rows.Listing", row = "everything.history_rows.Row", kind = require("everything.list_kinds").history, labels = shipped.list_labels.history or {} }),
 		require("everything.ways.row")({ id = "history_step", shows = "everything.history_rows.Row", kind = require("everything.list_kinds").history, gone = "no longer in the history", data = data_way, leaves_out = { "title", "order" }, parent = nil }),

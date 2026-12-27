@@ -9,6 +9,7 @@
 --
 -- Everything is as opaque as the look says, down to nothing. Where letters could then have less contrast than the look wants, something of the paper's color is around them, and what is chosen is opaque, with a line around it (ui.highlight).
 local choices = require("text.font_choice")
+local code_colors = require("ui.code_colors")
 local declared_settings = require("everything.declared_settings")
 local effects = require("backdrop.effects")
 local highlights = require("ui.highlight")
@@ -363,6 +364,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			table_lay, row_lay = nil, { kind = "places", gap = 0.75, columns = columns, lines = { line } }
 			head_lay = { kind = "places", gap = 0.75, columns = columns, lines = { head } }
 		end
+		local status_marks = code_colors.marks(ink)
 		local rules = {
 			page = { fill = ground, color = inked, halo = window_edge, size = letters, across = 0.5 * space, down = 0.5 * space },
 			table = { lay = table_lay, down = 0.25, when = { { active = true, ring = looks.NONE }, { state = "over", fill = soft } } },
@@ -387,6 +389,12 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			extras_group = { of = "group", lay = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { "control", "progress" } } } },
 			progress = { of = "range" },
 			title_group = { of = "group", lay = { kind = "down", gap = 0.125 } },
+			-- A sign before a name (list_view's Feed.sign), such as how a file stands in its repository: in the colors of the marks beside changed lines of a text.
+			signed = { of = "group", lay = wides and { kind = "places", gap = 0.25, columns = { { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { "sign", "signed_name" } }, over = { signed_link = "signed_name" } }
+				or { kind = "places", gap = 0.25, columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "sign", "signed_name", "." } }, over = { signed_link = "signed_name" } } },
+			sign = { of = "text", when = { { state = "conflicted", color = color("danger", danger) }, { state = "changed", color = color("status-changed", status_marks.changed) }, { state = "new", color = color("status-new", status_marks.added) }, { state = "ignored", color = palest } } },
+			signed_name = { of = "text", align = wides and "start" or "center" },
+			signed_link = { of = "link", align = wides and "start" or "center" },
 			-- The layout "squares" (everything.squares). "target": where going in leads, which looks as under the pointer.
 			squares = { of = "plane", when = { { active = true, ring = looks.NONE } } },
 			square_inside = { of = "mark", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), round = 0.25 * round, size = 0.6875, across = 0.25, down = 0.0625, when = { { state = "target", fill = soft }, { chosen = true, fill = chosen, shadows = chosen_around } } },
