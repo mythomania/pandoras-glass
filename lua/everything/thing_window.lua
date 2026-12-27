@@ -76,10 +76,12 @@ local M = {}
 -- drop(at): the draft there has a place now: its window closes, and nothing of it is kept
 --: Places = { now = Optional(Placing), changed = Function({}, {}), show = Function({ String }, {}), add = Function({ String, doing.Content, String, Optional(Own), Boolean, Function({ Boolean }, {}) }, {}), drop = Function({ String }, {}) }
 -- way(): the id of the Way that shows it.
+-- is_shared(): its changes are also in the other windows of the same file (way.View)
 -- text(), is_unsaved(), save(): as everything.texts_at has them for what is open
 -- reshape(within, cannot), size(): as of ui.window's Opened. is_over(): it had to be placed over another window of ours.
 -- through: the path of the link that it was opened by, if this isn't the thing's own path.
 --: Own = {
+--:   is_shared = Function({}, { Boolean }),
 --:   placing = Function({}, {}),
 --:   through = Optional(String),
 --:   find_in_files = Function({ Optional(String) }, {}),
@@ -1556,7 +1558,7 @@ function M.open(program, first, saved, told, as, spot)
 			if as then return nil end
 			local now, shows = new.text and new.text() or nil, new.go_to_text
 			return now or shows and shows() or nil
-		end, is_unsaved = function() return new.unsaved ~= nil and new.unsaved() end, save = function() run("save", { mine }, { via = "key", at = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, thing = mine, moved = function(at, name)
+		end, is_shared = function() return new.is_shared == true end, is_unsaved = function() return new.unsaved ~= nil and new.unsaved() end, save = function() run("save", { mine }, { via = "key", at = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, thing = mine, moved = function(at, name)
 			mine = { at = at, seen = at, type = mine.type, name = name, value = mine.value, can = mine.can }
 			if own then own.thing = mine end
 			see_again()

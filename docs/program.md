@@ -68,7 +68,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 
 ### Links
 
-A link opens what it leads to, with that path, so a file has one window and saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
+A link opens what it leads to, with that path, so saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
 
 ## Appearance
 
@@ -104,6 +104,13 @@ transparent_picture_background = "checkerboard"
 - **Keyboard focus and selection are separate:** the focus ring only appears after a key was used, as with `:focus-visible`. The result of an action is selected and scrolled into view.
 
 ## Files and changes
+
+**A file in several windows.** Opening a file that has a window brings that window to the front. "Open in new window" (Shift+Enter in a folder) shows it once more.
+
+- **Texts** (also Markdown and structured data): all windows show the same text, with one undo history, one encoding and one saved state (`File` in `everything/open_text.lua`). Selection, folding and comparison belong to each window. In memory, `text/edit.lua` has twins of a text, and `ui/field.lua` a field for each.
+- **Tables and pictures:** each window has its own unsaved changes. When one is saved, the others read the file again. Changed cells stay; a crop is dropped, because it was of another picture.
+- **Closing** one of several windows keeps its unsaved changes beside those of the others (`left` in `everything/written.lua`). Opening the file again gives them back, the latest first.
+- **In a web page** a file has one window, since a page's fields (`page/ui/field.js`) can't have twins.
 
 **Files are only written by "Save".** Closing a window and "Quit" don't ask. Unsaved changes are kept, restored when the thing is opened again, indicated below its name, and can be discarded with "Discard changes". State without unsaved changes is deleted after 60 days.
 If another program has changed the file, it isn't overwritten: the window offers "Overwrite with my version" and "Load the version on disk". The old content of a picture goes to the trash first.

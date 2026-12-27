@@ -648,13 +648,16 @@ function M.new(o)
 			return told(nil, "")
 		end
 		-- Restore its state from the last run if it couldn't be opened at the start, or from when its window was closed.
-		local was = before --: is(was, Optional(Json))
+		local was, is_put_away = before, false --: is(was, Optional(Json)); is(is_put_away, Boolean)
 		if was == nil then
 			for _, one in ipairs(not_shown) do
 				local there = attempt(function() return values.text(values.fields(one).at) end)
 				if path and there and values.fields(one).as == as and disk.path_of(there) == path then was = one break end
 			end
-			if was == nil and not as then was = done_in.before(key_of(at)) end
+			if was == nil and not as then
+				was = done_in.before(key_of(at))
+				is_put_away = was ~= nil
+			end
 		end
 		opening = opening + 1
 		local loaded = loading(name)
@@ -664,6 +667,7 @@ function M.new(o)
 			loaded()
 			if own then
 				if through then own.through = through elseif was then own.through = through_of(was) end
+				if is_put_away then done_in.took(key_of(at)) end
 				all[#all + 1] = own
 				opened_count = opened_count + 1
 				for i, one in ipairs(not_shown) do if one == was then table.remove(not_shown, i) break end end
@@ -1639,9 +1643,12 @@ function M.new(o)
 			local path = disk.path_of(at)
 			return path and o.applied(path) or nil
 		end, texts = function(at) return done_in.texts(key_of(at)) end, adopt = function(at, name, text) done_in.adopt(key_of(at), name, text) end, gone = function(own, is_lost, out, is_unsaved, is_wanted)
-			local is_elsewhere = false
-			for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and not one.as and key_of(one.thing.at) == key_of(own.thing.at) end
-			if not own.as and not is_deleted[own.id] and not is_elsewhere then done_in.closed(key_of(own.thing.at), out, is_unsaved, is_wanted) end
+			local key, is_shared, is_elsewhere = key_of(own.thing.at), own.is_shared(), false
+			for _, one in ipairs(all) do is_elsewhere = is_elsewhere or one ~= own and one.is_shared() and key_of(one.thing.at) == key end
+			if own.as or is_deleted[own.id] then -- Nothing of it is kept.
+			elseif not is_shared then done_in.left(key, out, is_unsaved, is_wanted)
+			-- What isn't saved is still in the other window.
+			elseif not is_elsewhere then done_in.closed(key, out, is_unsaved, is_wanted) end
 			-- If the connection to the compositor was lost, all windows are gone, but the user hasn't closed them.
 			if is_lost and not is_ending then
 				keep(nothing)
