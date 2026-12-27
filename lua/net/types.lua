@@ -232,7 +232,7 @@ function check(value, type_, names, place, found)
 	elseif type_.is == "number" then
 		if type(value) ~= "number" then return wrong(type_.is_whole and "a whole number" or "a number") end
 		if type_.is_whole and value % 1 ~= 0 then return off("a whole number was expected") end
-		if type_.is_whole and (value >= EXACT or value <= -EXACT) then return off("too large to be exact here") end
+		if type_.is_whole and (value >= EXACT or value <= -EXACT) then return off("too large to be exact") end
 		local choices = type_.choices
 		if choices then
 			for _, choice in ipairs(choices) do if choice == value then return end end

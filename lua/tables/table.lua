@@ -541,7 +541,7 @@ end
 
 function M.typed(text, column, kinds, before)
 	--: is(text, String); is(column, Column); is(kinds, List(Kind)); is(before, Value)
-	if column.is_fixed then return nil, column.name .. " is calculated and can't be changed" end
+	if column.is_fixed then return nil, "“" .. column.name .. "” is a calculated column" end
 	if M.kind(before) == "nested" then return nil, "a nested value can't be changed in its cell" end
 	local holds = {}
 	--: is(holds, Set(Kind))

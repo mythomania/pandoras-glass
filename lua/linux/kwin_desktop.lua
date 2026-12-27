@@ -60,7 +60,7 @@ local function kwin_desktop(o)
 		local path = ("%s/%s.%s.js"):format(o.directory, own_name, id)
 		local ok, why = o.files.replace_file(path, ("const asked = {pid: %d, id: %s, to: %s, request: %s};\n"):format(o.pid, json.write(id), json.write(own_name), request) .. o.script, true)
 		if not ok then return told(nil, why) end
-		local function expire() finish(id, nil, "KWin doesn't answer") end
+		local function expire() finish(id, nil, "KWin doesn't respond") end
 		waiting[id] = { path = path, told = told, expire = expire }
 		o.wake(expire, o.now_ms() + PATIENCE_MS)
 		scripting.call({ interface = "org.kde.kwin.Scripting", member = "loadScript", signature = "ss", write = function(to)

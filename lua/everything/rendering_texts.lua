@@ -61,7 +61,7 @@ return function(o)
 		return { stop = function() end }
 	end
 	--: is_function(fail, { Function({ results.Trouble }, {}), String }, { results.Running })
-	local TOO_LARGE, UNKNOWN = "This file is too large to format.", "This format can't be read."
+	local TOO_LARGE, UNKNOWN = "This file is too large to format.", "Unsupported format."
 	-- The document in an archive. is_kept: for its pictures.
 	local function read_packed(file, format, is_kept, told)
 		--: is(file, files.File); is(format, String); is(is_kept, Boolean); is(told, results.Told(documents.Document))
@@ -89,7 +89,7 @@ return function(o)
 			--: is(document, documents.Document)
 			local page, sources = from_document.page(document, { colored = function() return nil end, instead = instead })
 			local body = tree.all(page.root, "body")[1]
-			if not body then return told(results.failed("There is nothing in it.")) end
+			if not body then return told(results.failed("It's empty.")) end
 			found(body, sources, document)
 		end
 		--: is_function(render, { documents.Document }, {})
@@ -140,7 +140,7 @@ return function(o)
 		local function render(document)
 			--: is(document, documents.Document)
 			local body = tree.all(from_document.page(formats.beginning(document), { colored = function() return nil end, instead = nil }).root, "body")[1]
-			if not body or #document.blocks == 0 then return told(results.failed("There is nothing in it.")) end
+			if not body or #document.blocks == 0 then return told(results.failed("It's empty.")) end
 			for _, element in ipairs(tree.all(body, "img")) do
 				local alt = element.attributes.alt
 				element.name, element.attributes = "span", {}
@@ -194,17 +194,17 @@ return function(o)
 				if not one or not read then return told(results.failed("It isn't in the document.")) end
 				steps.now(read(one, function(found)
 					if found.is ~= "done" then return told(found) end
-					if not is_picture(found.value) then return told(results.failed("It isn't a picture of a known kind.")) end
+					if not is_picture(found.value) then return told(results.failed("Unsupported image format.")) end
 					told(results.done(in_memory(tools, found.value)))
 				end))
 			end))
 			return steps.running
 		end
 		if not web or not remote then return results.later(tools, told, results.failed("It isn't on the web.")) end
-		if wanted.is_once and not o.can_change then return results.later(tools, told, results.failed("This device can only look.")) end
+		if wanted.is_once and not o.can_change then return results.later(tools, told, results.failed("This device can only view.")) end
 		return web.get(remote, path_of(wanted.file), wanted.is_once, function(bytes, why)
 			if not bytes then return told(results.failed(why or "It can't be loaded.")) end
-			if not is_picture(bytes) then return told(results.failed("It isn't a picture of a known kind.")) end
+			if not is_picture(bytes) then return told(results.failed("Unsupported image format.")) end
 			told(results.done(in_memory(tools, bytes)))
 		end)
 	end } --: is(own, rendered_texts.RenderedTexts)

@@ -59,7 +59,7 @@ local function read_settings(own)
 	for _, path in ipairs(own.folders.names) do
 		local one = own.folders.at(path)
 		if path:sub(1, 1) == "/" then settings.folders[#settings.folders + 1] = { path = path, is_allowed = one.allow_readable_copy.value, is_paused = one.paused.value }
-		else faults[#faults + 1] = "search_index.folders needs whole paths, not “" .. path .. "”" end
+		else faults[#faults + 1] = "search_index.folders: expected an absolute path, not “" .. path .. "”" end
 	end
 	return settings, faults
 end
@@ -85,7 +85,7 @@ end
 
 local function why_not(place)
 	--: is(place, finding_indexed.Place)
-	local kept = " The index would keep a readable copy of its texts on this computer."
+	local kept = " The index would keep a readable copy of its text on this computer."
 	if place.is_encrypted then return "This folder is encrypted." .. kept end
 	if place.is_removable then return "This folder is on a removable disk." .. kept end
 	if place.needs_password then return "This folder needs a password." .. kept end
@@ -253,14 +253,14 @@ function M.new(o)
 		if state.is_whole and left == 0 then
 			if not state.is_known then return "Checking for changes…", true end
 			local text = counts and counted(counts.count - counts.hidden - counts.ignored) or ""
-			if not state.is_heard then text = text .. " · changes in some folders are only noticed every 15 minutes, because the system can't watch more folders" end
+			if not state.is_heard then text = text .. " · some folders are rescanned every 15 minutes: inotify watch limit reached" end
 			return text, true
 		end
 		local progress = "Looking for files…"
 		if state.is_whole and counts then progress = ("Indexing: %s of %s"):format(grouped(counts.count - left), counted(counts.count)) end
 		if one.entry.is_paused then return "Paused · " .. progress:gsub("^Indexing: ", ""), false end
 		if on_battery then return "Paused while on battery · " .. progress:gsub("^Indexing: ", ""), false end
-		if is_full then return "Paused: less than 5 GB of disk space are free", false end
+		if is_full then return "Paused: less than 5 GB of disk space free", false end
 		return progress, false
 	end
 	--: is_function(said, { Open }, { String, Boolean })
@@ -316,7 +316,7 @@ function M.new(o)
 		local all = {} --: is(all, List(Info))
 		for _, entry in ipairs(settings.folders) do
 			local one = open[entry.path]
-			if one then all[#all + 1] = info_of(one) else all[#all + 1] = { path = entry.path, said = "Not indexed: it's encrypted, removable or on another computer. To allow it, remove it here and index it again.", is_paused = false, is_done = false, bytes = 0, private = 0, replaced = replaced_in[entry.path] or {} } end
+			if one then all[#all + 1] = info_of(one) else all[#all + 1] = { path = entry.path, said = "Not indexed: encrypted, removable or on another computer. To index it anyway, remove it here and index it again.", is_paused = false, is_done = false, bytes = 0, private = 0, replaced = replaced_in[entry.path] or {} } end
 		end
 		return all
 	end, info = function(path)

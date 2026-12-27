@@ -71,16 +71,16 @@ end
 local TEXT, SWITCH = { is = "text" }, { is = "boolean" } --: is(TEXT, types.Type); is(SWITCH, types.Type)
 M.KIND = { type = { is = "record", fields = {
 	field("when", { is = "record", fields = {
-		field("program", either_list(TEXT), "ID of the program."),
+		field("program", either_list(TEXT), "App ID."),
 		field("origin", either_list({ is = "text", choices = { M.THIS, M.ANOTHER } }), nil),
-		field("mime_type", either_list(TEXT), "MIME type of what was copied, such as image/png."),
+		field("mime_type", either_list(TEXT), "MIME type, e.g. image/png."),
 		field("secret", SWITCH, "Marked as a password."),
-		field("encrypted_disk", SWITCH, "It's a file on an encrypted disk."),
-		field("removable_disk", SWITCH, "It's a file on a removable disk."),
+		field("encrypted_disk", SWITCH, "File on an encrypted disk."),
+		field("removable_disk", SWITCH, "File on a removable disk."),
 		field("hour", either_list({ is = "number", is_whole = true, least = 0, most = 23 }), "Hour of the day."),
-	} }, "All of it has to match. Empty: everything matches."),
+	} }, "All conditions must match. Empty: matches everything."),
 	{ name = "remember", type = { is = "text", choices = { "no", "until the program ends", "on disk" } }, is_required = true, about = nil },
-	field("days", { is = "number", is_whole = false, least = 0, most = 36500 }, "How long it's remembered. Not set: until there is too much."),
+	field("days", { is = "number", is_whole = false, least = 0, most = 36500 }, "Days it's kept. Default: until the history exceeds its size limit."),
 } }, read = function(value, wrong)
 	local rule, why = attempt(function() return rule_of(value) end)
 	if not rule then wrong("can't be used: " .. tostring(why)) end

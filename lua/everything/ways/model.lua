@@ -1,13 +1,13 @@
--- Shows a 3D model as pictures of it for where it's looked at from (model.camera). Dragging turns it, and the view can be moved and zoomed.
+-- Shows a 3D model as frames rendered from a camera (model.camera). Dragging turns it, and the view can be moved and zoomed.
 --
 --   ways.new({ now_ms, opener }) -> a Way
---   Opener: everything.opening_models for windows, page/everything/opening_models.js for web pages
+--   Opener: everything.opening_models for windows, in_page.opening_models for web pages
 --     open(around, told): told(opened); told(nil, why) if the model can't be read, told(nil) if there's no way to it
 --     small(side, told, of): as Way's
 --   Opened: cameras: those of the file that one can stand at, with the matrix and the field of view. lacks: what isn't shown of it
 --     show(done): done(shown), or done(nil, why); once. close()
 --     surface(is, wants) -> a document (ui.shown) that shows the last frame. is(): what it is and does. wants(w, h): called when it gets this size, in device pixels
---   Shown: load: nil, or it's only a picture of the model, as loading it is much for this device, and load() loads it anyway; the Way says so and has the button. least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not). changed(hear): hear() when the same call would give another frame
+--   Shown: load: nil, or it's only an image of the model, as it's large for this device, and load() loads it anyway; the Way says so and has the button. least, most: the corners of the box around it. draw(projection, w, h, done): done(whether there's a new frame, why not). changed(hear): hear() when the same call would give another frame
 --
 -- A frame is asked for when the view or the size changes, never while one is on its way, so the window doesn't wait
 -- for the drawer: until the new frame is there, the last one is shown at the new size.
@@ -29,7 +29,8 @@ local way = require("everything.way")
 local M = {}
 
 --: local Json = json.Json
---: Lack = { text = String, is_minor = Boolean }
+-- is_mark: a few words for the line beside the name, instead of a notice.
+--: Lack = { text = String, is_minor = Boolean, is_mark = Optional(Boolean) }
 --: Shown = { least = List(Number), most = List(Number), lacks = List(Lack), draw = Function({ cameras.Projection, Number, Number, Function({ Boolean, Optional(String) }, {}) }, {}), changed = Function({ Function({}, {}) }, {}), load = Optional(Function({}, {})) }
 --: Opened = { cameras = List(cameras.Standing), lacks = List(Lack), show = Function({ Function({ Optional(Shown), Optional(String) }, {}) }, {}),
 --:     surface = Function({ Function({}, { controls.Is }), Function({ Number, Number }, {}) }, { shown.Shown }), close = Function({}, {}) }
@@ -47,8 +48,14 @@ local TURN, STEP = pi, pi / 12
 local SLOW_MS = 40
 -- After this time without a move (ms), the view is drawn at full size again.
 local RESTS_MS = 150
+-- What the held bindings with these ids move the view by: to the right, up and forward (camera.fly).
+local FLIES = { ["fly forward"] = { 0, 0, 1 }, ["fly back"] = { 0, 0, -1 }, ["fly left"] = { -1, 0, 0 }, ["fly right"] = { 1, 0, 0 }, ["fly up"] = { 0, 1, 0 }, ["fly down"] = { 0, -1, 0 } }
+--: is(FLIES, Map(String, List(Number)))
+-- A second of flying moves by this much of the distance to the point that the view circles, so that a room and a ring both move sensibly, and zooming in slows it. FASTER: times this
+-- with "fly faster" held. FLY_MS: between two moves. LONGEST_MS: a move counts as no longer than this, if the program was busy.
+local FLY, FASTER, FLY_MS, LONGEST_MS = 0.4, 3, 16, 100
 -- Said above a picture that stands for the model (Shown.load), with the button that loads it.
-local STILL = "This model is large for this device, so this is a picture of it."
+local STILL = "Large model: shown as an image."
 
 local function is_model(name)
 	--: is(name, String)
@@ -247,6 +254,45 @@ function M.new(o)
 				request()
 			end)
 
+			-- flying: the held ids of FLIES. Several at once add up, and a diagonal is as fast as a straight line.
+			local flying, is_faster, flies, flew_at = {}, false, nil, 0
+			--: is(flying, Set(String)); is(flies, Optional(timing.Timer))
+			local function fly()
+				flies = nil
+				local seen = view
+				if is_closed or not seen then return end
+				local right, up, forward = 0, 0, 0
+				for id in pairs(flying) do
+					local by = FLIES[id] or {}
+					right, up, forward = right + (by[1] or 0), up + (by[2] or 0), forward + (by[3] or 0)
+				end
+				if next(flying) == nil then return end
+				local now = o.now_ms()
+				local long = math.sqrt(right * right + up * up + forward * forward)
+				if long > 0 then
+					local by = (seen.half and 2 * seen.half or seen.distance) * FLY * (is_faster and FASTER or 1) * min(LONGEST_MS, now - flew_at) / 1000 / long
+					moved()
+					look(cameras.fly(seen, right * by, up * by, forward * by))
+				end
+				flew_at = now
+				flies = timers:after(FLY_MS, fly)
+			end
+			local function hold(id, is_down)
+				--: is(id, String); is(is_down, Boolean)
+				if id == "fly faster" then
+					is_faster = is_down
+					return view ~= nil
+				end
+				if not FLIES[id] or not view then return false end
+				if is_down then flying[id] = true else flying[id] = nil end
+				if is_down and not flies then
+					flew_at = o.now_ms()
+					flies = timers:after(FLY_MS, fly)
+				end
+				return true
+			end
+			--: is_function(hold, { String, Boolean }, { Boolean })
+
 			local function stand(index)
 				--: is(index, Number)
 				local now, camera = showing, opened.cameras[index]
@@ -281,7 +327,7 @@ function M.new(o)
 				return camera and camera.name or nil
 			end, is_kept = function() return false end, clear = nil, field = nil, groups = function()
 				noted:read("camera")
-				local choices = { { id = "0", label = "Free", is_on = standing == 0 } }
+				local choices = { { id = "0", label = "Orbit", is_on = standing == 0 } }
 				--: is(choices, List(choosers.Choice))
 				for index, camera in ipairs(opened.cameras) do choices[#choices + 1] = { id = ("%d"):format(index), label = camera.name, is_on = standing == index } end
 				return { { label = "", is = "one", choices = choices } }
@@ -347,7 +393,15 @@ function M.new(o)
 				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)
 			end, zoom = function(by)
 				if by then zoom_at(by, size_w / 2, size_h / 2) else reset() end
-			end, behind = behind, takes = function()
+			end, about = function()
+				noted:read("says")
+				-- What isn't worth a notice, but is to be seen: fewer pixels in its textures than the file has.
+				local now, out = showing, nil --: is(out, Optional(String))
+				for _, lack in ipairs(now and now.lacks or opened.lacks) do
+					if lack.is_mark then out = out and out .. " · " .. lack.text or lack.text end
+				end
+				return out
+			end, hold = hold, behind = behind, takes = function()
 				-- As a picture with clear parts: where nothing of the model is drawn, the pointer goes to what is behind the window.
 				if behind() ~= "nothing" then return nil end
 				return {}
@@ -356,7 +410,7 @@ function M.new(o)
 				if trouble then return trouble end
 				local now = showing
 				for _, lack in ipairs(now and now.lacks or opened.lacks) do
-					if not lack.is_minor then return lack.text end
+					if not lack.is_minor and not lack.is_mark then return lack.text end
 				end
 				return nil
 			end, out = function()

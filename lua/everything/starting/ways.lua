@@ -35,6 +35,23 @@ return function(o)
 		return out
 	end
 	local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
+	-- What a film's container says (film.facts), of a file of the disk.
+	local function film_facts(at, told)
+		local path = on_disk.path_of(at)
+		local file = path and sys.files.open(path)
+		local size = file and file:size()
+		if not file or not size then
+			if file then file:close() end
+			return told(nil)
+		end
+		require("film.facts").read(size, function(from, count, give)
+			local view = file:bytes(from, count)
+			give(view and view:text(0, view:size()) or "")
+		end, function(found)
+			file:close()
+			told(found)
+		end)
+	end
 	local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return settings.now().edited_jpeg_quality.value end, write = sys.write_pictures })
 	-- Without the size of the interface: a picture has its own.
 	local function letters(size) return { fonts = person.style(16).fonts, size = size } end
@@ -64,7 +81,7 @@ return function(o)
 		require("everything.ways.pdf").new(require("everything.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
 			fonts = function() return pdf_fonts(person.style(16).fonts) end })),
 		require("everything.ways.font").new(require("everything.opening_fonts")({ reader = sys.read_fonts, path_of = on_disk.path_of, names = character_names })),
-		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, beside = subtitles_beside, small = function(from, side, told)
+		require("everything.ways.film")({ open = sys.open_film, play = sys.play_film, memory = sys.memory, takes_planes = sys.graphics and sys.graphics.draws, path_of = on_disk.path_of, facts = film_facts, beside = subtitles_beside, small = function(from, side, told)
 			sys.read_picture(from, { fit = { width = side, height = side } }, function(image) told(image) end)
 		end }),
 		require("everything.ways.table")({ tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, memory = sys.memory }, open_database = sys.open_database, path_of = on_disk.path_of, coloring = coloring, view_of = view_of }),
@@ -75,10 +92,11 @@ return function(o)
 			path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, web = loading and loading.drawn or nil, read_picture = function(path, fit, done)
 				-- Never a device or a pipe, which a document from somebody else could name.
 				local about = sys.files.status(path)
-				if not about or about.kind ~= "file" then return done(nil, "It isn't there.") end
+				if not about or about.kind ~= "file" then return done(nil, "No file at this path.") end
 				sys.read_picture({ path = path }, { fit = fit }, done)
 			end, picture_of = function(bytes, fit, done) sys.read_picture({ bytes = bytes }, { fit = fit }, done) end }) }),
 		text_way,
+		require("everything.ways.list")({ blank = blank, search = nil, draw_table = nil }, { id = "programs", shows = "running.program_rows.Listing", row = "running.program_rows.Row", kind = require("everything.list_kinds").programs }),
 		require("everything.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
@@ -95,5 +113,5 @@ return function(o)
 	}) }))
 	-- Before the Way for tables and data, which would show a .gltf as JSON.
 	if model_way then table.insert(ways, 4, model_way) end
-	return { list = ways, metadata = metadata, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
+	return { list = ways, metadata = { read = metadata.read, properties = require("film.facts").found_by(metadata.properties) }, cropping = cropping, pixels_of = pixels_of, letters = letters, blank = blank }
 end

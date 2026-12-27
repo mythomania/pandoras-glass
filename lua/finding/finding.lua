@@ -83,7 +83,7 @@ function M.by_asking(list, ask_for)
 					local function fail(result)
 						--: is(result, results.Trouble)
 						if result.is ~= "failed" then return tell(result) end
-						losses[#losses + 1] = { what = "the properties of something", content = nil, why = result.why }
+						losses[#losses + 1] = { what = "an item's properties", content = nil, why = result.why }
 						return next_one()
 					end
 					--: is_function(fail, { results.Trouble }, {})

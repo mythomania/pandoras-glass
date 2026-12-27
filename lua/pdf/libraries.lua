@@ -123,7 +123,7 @@ function M.fetch(o, told)
 		local found, texts = nil, {} --: is(found, Optional(String)); is(texts, List({ path = String, content = String }))
 		local function save()
 			local whole = found
-			if not whole or #whole ~= build.size then return told(results.failed("The download isn't complete.")) end
+			if not whole or #whole ~= build.size then return told(results.failed("The download is incomplete.")) end
 			local index = 0
 			-- The library comes last, as with it everything is there.
 			local function next_one()
@@ -131,7 +131,7 @@ function M.fetch(o, told)
 				if steps.is_stopped() then return told({ is = "stopped" }) end
 				local text, path = texts[index], library.folder .. "/" .. build.file
 				o.saving.replace(text and library.folder .. "/" .. text.path or path, text and text.content or whole, function(ok, why)
-					if not ok then return told(results.failed("PDFium can't be saved: " .. (why or ""))) end
+					if not ok then return told(results.failed("Can't save PDFium: " .. (why or ""))) end
 					if text then return next_one() end
 					told(results.done("pdfium=" .. path))
 				end)
@@ -141,7 +141,7 @@ function M.fetch(o, told)
 		end
 		--: is_function(save, {}, {})
 		local function unpack_()
-			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The download isn't the expected version of PDFium.")) end
+			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The PDFium download has the wrong checksum.")) end
 			local decoder = inflates(o.tools.memory).decoder()
 			local take = untar(function(path) return path == build.member or path:find("^licenses/[%w_.-]+$") ~= nil or path == "LICENSE" end, function(path, one)
 				if path == build.member then found = M.shortened(build, one) else texts[#texts + 1] = { path = path == "LICENSE" and "licenses/pdfium-binaries.txt" or path, content = one } end
@@ -151,7 +151,7 @@ function M.fetch(o, told)
 				return not ok and (why or "it's damaged") or nil
 			end, function(why)
 				if steps.is_stopped() then return told({ is = "stopped" }) end
-				if why then return told(results.failed("The download can't be unpacked: " .. why)) end
+				if why then return told(results.failed("Can't unpack the download: " .. why)) end
 				save()
 			end)
 		end

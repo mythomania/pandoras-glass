@@ -3,8 +3,8 @@
 --
 --   json(options) -> a Language (data.language). has_lines: a value on each line. is_loose: a comma after the last one is fine, as it is wherever there are comments
 --
--- A long list is read where somebody looks: where its entries are is known from data.brackets. What is in brackets is passed over in the same way, so reading a list or record takes as long as it has entries, whatever is in these.
--- What is broken goes on at the next comma, line or bracket, so that a mistake takes only the entry that it's in: no text reaches beyond its line, and a bracket that is never closed is known as that.
+-- A long array is read where it's looked at: where its items are is known from data.brackets. What is in brackets is passed over in the same way, so reading an array or object takes as long as it has items, whatever is in these.
+-- What is broken goes on at the next comma, line or bracket, so that a syntax error takes only the item that it's in: no text reaches beyond its line, and a bracket that is never closed is known as that.
 local brackets = require("data.brackets")
 local edits = require("text.edit")
 local json = require("web.json")
@@ -165,7 +165,7 @@ local function value_at(r, p)
 	local word = WORDS[source]
 	if word then return word, last, 0, nil end
 	if is_number(source) then return "number", last, 0, nil end
-	return "mistake", last, 0, "“" .. (#source > 40 and sub(source, 1, 40):gsub("[\192-\255][\128-\191]*$", "") .. "…" or source) .. "” isn't a valid value. Text needs quotes."
+	return "mistake", last, 0, "“" .. (#source > 40 and sub(source, 1, 40):gsub("[\192-\255][\128-\191]*$", "") .. "…" or source) .. "” isn't a valid value. Strings need quotes."
 end
 --: is_function(value_at, { Reader, Number }, { String, Number, Number, Optional(String) })
 
@@ -234,7 +234,7 @@ local function read_inside(r, at, key, o, some)
 				if not closed then why = "Missing closing quote." end
 			else
 				local last = (find_in(r, '[%s:,{}%[%]"]', start) or r.length + 1) - 1
-				if last >= start then name, name_to, named, why = cut(r, start, last), last, true, "Names need quotes." end
+				if last >= start then name, name_to, named, why = cut(r, start, last), last, true, "Keys need quotes." end
 			end
 			if named then
 				local colon = skip(r, name_to + 1, nil)
@@ -255,7 +255,7 @@ local function read_inside(r, at, key, o, some)
 				end
 			else
 				local _, last = value_at(r, start)
-				value_to, why = last, "Missing name."
+				value_to, why = last, "Missing key."
 			end
 		else
 			is, value_to, count, why = value_at(r, start)
@@ -264,7 +264,7 @@ local function read_inside(r, at, key, o, some)
 		local step = kind == "record" and (name or "~n" .. index) or tostring(index - 1)
 		local times = (names[step] or 0) + 1
 		names[step] = times
-		if times > 1 and name then why = why or "Duplicate name. Most programs use the last one." end
+		if times > 1 and name then why = why or "Duplicate key. Most parsers use the last one." end
 		local own_key = key .. step_of(step) .. (times > 1 and "~d" .. times or "")
 		local to, comma = value_to, nil
 		--: is(comma, Optional(Number))
@@ -670,7 +670,7 @@ return function(o)
 		end, rename = function(entry, name)
 			--: is(entry, Entry); is(name, String)
 			local now = above(entry)
-			if not now or now.kind ~= "record" then return nil, "List items have no name." end
+			if not now or now.kind ~= "record" then return nil, "Array items have no key." end
 			for _, one in ipairs(language.entries(now)) do if one.name == name and one.index ~= entry.index then return nil, "“" .. name .. "” already exists." end end
 			local w, source = window(r, now, entry.index, entry.index, o), quoted(name)
 			local wanted, one = wanted_of(w), w.now.entries[entry.index]
@@ -755,7 +755,7 @@ return function(o)
 			for k, one in ipairs(new) do
 				local name = one.name
 				if now.kind == "record" then
-					if not name then return nil, "Entries here need a name." end
+					if not name then return nil, "Items here need a key." end
 					local own, n = name, 2
 					while names[own] do own, n = name .. " " .. n, n + 1 end
 					names[own] = true
@@ -848,7 +848,7 @@ return function(o)
 		local out = {} --: is(out, List(New))
 		for _, one in ipairs(found.entries) do
 			if needs_names then
-				if one.kind ~= "record" then return nil, "Can't paste here: entries need a name." end
+				if one.kind ~= "record" then return nil, "Can't paste here: items need a key." end
 				for _, inner in ipairs(read_inside(reader(pieces.of(pasted)), one.value_from, "", o, nil).entries) do out[#out + 1] = { name = inner.name, source = sub(pasted, inner.value_from + 1, inner.value_to) } end
 			else out[#out + 1] = { name = nil, source = sub(pasted, one.value_from + 1, one.value_to) } end
 		end

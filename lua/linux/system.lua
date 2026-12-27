@@ -85,6 +85,7 @@
 --     staying(path, saving) -> files.staying's Staying: which disks stay, as the person says, kept in that file
 --     small_looks({ staying, most_bytes }) -> picture.looks' Looks: small pictures of what is on the disk, kept there, or nil and why. staying: as above. most_bytes(): so much of what this program made stays
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
+--     process_rows(interval_ms) -> a running.program_rows.Listing of all processes that this user can see (linux.running_rows); interval_ms(): between two times of looking
 --     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
 --     answering(path, came): linux.answering's serve, at which others wait for an answer
@@ -229,7 +230,7 @@ return function(opts)
 	--: is_function(base, { Which }, { String })
 	local function own_path(which)
 		--: is(which, Which)
-		if not own_name then return nil, "this program has no directories of its own" end
+		if not own_name then return nil, "this app has no directories of its own" end
 		return path.join(base(which), own_name)
 	end
 	--: is_function(own_path, { Which }, { Optional(String), Optional(String) })
@@ -480,7 +481,7 @@ return function(opts)
 	local rows = opts.rows
 	local open_store = rows and keepers({ start = companion.start, memory = memory, library = rows, wake = socket.wake, files = on_disk,
 		random = random, unix_time = process.unix_time, now_ms = process.now_ms, log = log })
-		or function() return nil, "this program was started without what stores need" end
+		or function() return nil, "this app was started without SQLite" end
 	local capacity = capacities({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms })
 	local index = indexes({ keeping = opts.index_keeping, start = companion.start, wake = socket.wake, now_ms = process.now_ms, log = log })
 
@@ -598,6 +599,7 @@ return function(opts)
 		power = capacity.power,
 		room = capacity.room,
 		most_followed = capacity.most_followed,
+		process_rows = require("linux.running_rows")({ c = opts.c, memory = memory, socket = socket, now_ms = process.now_ms, root = opts.root }),
 		build_page = function(to)
 			--: is(to, String)
 			return companion.start("everything/page_start.lua", { to })

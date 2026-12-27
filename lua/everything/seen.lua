@@ -348,10 +348,10 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			row = { lay = row_lay, across = 0.5, down = wides and 0.1875 or 0.5, round = ITEM * round, when = rows },
 			-- `of`, as a page writes its style sheet before it knows what is in the rows.
 			small = { of = "cell", least_h = side, most_h = side },
-			middle = { of = "group", least_h = side, lay = { kind = "places", to_end = true, columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "seen", "." } } } },
+			middle = { of = "group", least_h = side, lay = { kind = "places", columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "seen", "." } } } },
 			seen = { of = "picture", most_h = side, most_w = side },
 			rounded = seen_in(size),
-			middle_rounded = { of = "group", least_h = side, lay = { kind = "places", to_end = true, columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "rounded", "." } } } },
+			middle_rounded = { of = "group", least_h = side, lay = { kind = "places", columns = { { kind = "share", of = 1 }, { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { ".", "rounded", "." } } } },
 			words = { of = "cell", fill = sheet_fill, line = lined, round = INNER * round, across = 0.5, down = 0.375, size = 0.75, least_h = side, most_h = side },
 			card = { of = "cell", fill = sheet_fill, line = lined, round = INNER * round, least_h = side, most_h = side },
 			-- Something that others are in.

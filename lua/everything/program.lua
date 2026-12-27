@@ -138,7 +138,7 @@ local M = {}
 --:   asked = Optional(Function({ Map(String, Json), Optional(String), asking.Asker, Function({}, {}) }, {})),
 --: }
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
--- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window
+-- pick_color: as in everything.way. copy_color(): picks a color and copies it as text, without a window. lists: actions that open lists that aren't folders (everything.starting.lists)
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
 -- write_file(path, bytes): writes a file where another program asked for one; why, if it can't. nil: not here
 -- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
@@ -171,6 +171,7 @@ local M = {}
 --:   target_of = Function({ String }, { String }),
 --:   pick_color = Optional(Function({ Function({ Number }, {}) }, {})),
 --:   copy_color = Optional(Function({}, {})),
+--:   lists = Optional(List(General)),
 --:   notebooks = Optional(Notebooks),
 --:   anywhere = Optional(Anywhere),
 --:   sources = Optional(List(sources.Source)),
@@ -360,7 +361,7 @@ function M.new(o)
 	local save_soon = nil --: is(save_soon, Optional(Function({}, {})))
 	local done_in = written.new({ journal = o.journal, saved = type(saved) == "table" and saved.is == "object" and saved.fields.written or nil, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake, changed = function() if save_soon then save_soon() end end, trouble = function(why)
 		o.log("Unsaved changes can't be backed up: " .. why)
-		for _, one in ipairs(all) do one.say("Unsaved changes can't be backed up: " .. why .. ". Save the file to keep them.") end
+		for _, one in ipairs(all) do one.say("Can't back up unsaved changes: " .. why .. ". Save the file to keep them.") end
 	end })
 	-- Those that are shown in a part of another window (open_inside); whether their state is in done_in.
 	local insides = {} --: is(insides, Map(Own, Boolean))
@@ -505,7 +506,7 @@ function M.new(o)
 	local move_all = o.move_all
 	local work = doing.new({ many = many, move_all = move_all and function(from_at, to_at, items, told)
 		local from, to = disk.path_of(from_at), disk.path_of(to_at)
-		if not from or not to then return told({}, "Files can't be moved together here.") end
+		if not from or not to then return told({}, "Moving several items at once isn't supported here.") end
 		move_all(from, to, items, told)
 	end or nil, path_of = disk.path_of, files = here, reach = reach, types = o.types, is_wanted = function(name)
 		local person = o.shipped.people[name]
@@ -641,7 +642,7 @@ function M.new(o)
 		reach.find(at, function(found)
 			if found.is ~= "done" then return told(nil, name .. ": " .. results.why(found)) end
 			local one = thing.read(o.types, found.value.type, found.value.value)
-			if not one then return told(nil, name .. " can't be shown.") end
+			if not one then return told(nil, "Can't open “" .. name .. "”.") end
 			if one.type == thing.LINK then return told(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.leads_to) .. "” doesn't exist.") end
 			-- The result includes the available functions, but its address or name can be missing.
 			local own = { at = thing.place(at), seen = found.value.at, type = one.type, name = one.name ~= "" and one.name or name, value = one.value, can = one.can } --: is(own, Thing)
@@ -877,9 +878,9 @@ function M.new(o)
 					end)
 				elseif bytes then
 					local source = one.from
-					local name = naming.of_bytes(one.name, source, one.type) or "Picture " .. stamp .. naming.ending(one.type)
+					local name = naming.of_bytes(one.name, source, one.type) or "Image " .. stamp .. naming.ending(one.type)
 					-- Without network access there's nothing to offer.
-					local said = source and o.download and one.is_converted and "The browser gave a converted copy of the picture. “Download original” gets the file itself." or nil
+					local said = source and o.download and one.is_converted and "Pasted the browser's converted copy. “Download original” gets the original file." or nil
 					add(name, bytes, folder_at, from, nil, said, source and origins.properties(source, one.is_converted == true) or nil, spot)
 				elseif link then add(link_files.name(link, one.title), link_files.content(link), folder_at, from, nil, nil, nil, spot)
 				elseif text then add("Text " .. stamp .. (one.type == "text/html" and ".html" or ".txt"), text, folder_at, from, nil, nil, nil, spot) end
@@ -1161,7 +1162,7 @@ function M.new(o)
 		--: is(done, Function({}, {})); is(hear, Optional(Function({ Optional(String), String }, {})))
 		local take = o.capture_screen
 		if not take or is_capturing or is_ending then
-			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "The program is ending." or "A screenshot is being taken already.") end
+			if hear then hear(nil, not take and "The screen can't be captured here." or is_ending and "Everything is quitting." or "A screenshot is being taken already.") end
 			return done()
 		end
 		is_capturing = true
@@ -1219,6 +1220,7 @@ function M.new(o)
 		add("clipboard_history", o.copies.show)
 		add("waiting", function() show_waiting() end)
 		if o.copy_color then add("pick_color", o.copy_color) end
+		for _, one in ipairs(o.lists or {}) do out[#out + 1] = one end
 		if o.capture_screen then out[#out + 1] = { id = "capture_screen", run = function() capture_screen(nothing, nil) end, first = function(done) capture_screen(done, nil) end } end
 		-- `show` and `ask` (docs/asking.md): about a path, about what the asker had on its standard input, or about something new. The last two are drafts.
 		local function ask_about(shows, given, token, asker, done)
@@ -1232,13 +1234,13 @@ function M.new(o)
 			local texts = {} --: is(texts, Map(String, String))
 			for name, value in pairs(given) do
 				local is_need = name == "thing" or name == "new" or name == "name" or name == "question" or not shows and (name == "returns" or name == "closing")
-				if not is_need then return refuse("“" .. (shows and "show" or "ask") .. "” has no need “" .. name .. "”.") end
-				if type(value) ~= "string" then return refuse("“" .. name .. "” must be a text.") end
+				if not is_need then return refuse("“" .. (shows and "show" or "ask") .. "” has no argument “" .. name .. "”.") end
+				if type(value) ~= "string" then return refuse("“" .. name .. "” must be a string.") end
 				texts[name] = value
 			end
 			local returns, closing, new, name = texts.returns or "path", texts.closing or "ends", texts.new or "text", texts.name
 			if not asking.RETURNS[returns] then return refuse("“returns” is “path” or “content”.") end
-			if not asking.CLOSING[closing] then return refuse("“closing” is “ends”, “waits”, “accepts” or “gives up”.") end
+			if not asking.CLOSING[closing] then return refuse("“closing” must be “ends”, “waits”, “accepts” or “gives up”.") end
 			if name and (name == "" or name:find("/", 1, true)) then return refuse("“name” can't be empty or contain “/”.") end
 			local how = { shows = shows, question = texts.question, returns = returns, closing = closing, is_new = false, writes_to = nil } --: is(how, asking.How)
 			local function begin(path, called)
@@ -1260,7 +1262,7 @@ function M.new(o)
 			local function draft(called, content)
 				--: is(called, String); is(content, String)
 				local folder, trouble = o.drafts()
-				if not folder then return refuse(trouble or "There is no folder for it.") end
+				if not folder then return refuse(trouble or "Can't create the drafts folder.") end
 				-- The program doesn't end meanwhile, if this came as its last window closed.
 				acting = acting + 1
 				work.add(called, content, disk.folder_at(reach, folder), function(change, no, at)
@@ -1282,7 +1284,7 @@ function M.new(o)
 			if new == "text" then return draft(name or "Untitled.txt", "") end
 			if new == "picture" then
 				local blank = o.blank_picture
-				if not blank then return refuse("A new picture can't be made here.") end
+				if not blank then return refuse("Can't create a new image here.") end
 				return draft(name or "Untitled.png", blank())
 			end
 			if new ~= "screenshot" then return refuse("“new” is “text”, “picture” or “screenshot”.") end
@@ -1483,13 +1485,13 @@ function M.new(o)
 				if has_newer then offer("restart", restart) end
 				offer(stays and "no_stay" or "stay", function()
 					local is_on = not stays
-					if change(o.settings.now().desktop.keep_running_without_windows.to(is_on)) then notice(is_on and "Everything stays open without windows. “Quit” ends it." or "Everything ends with its last window.", nil) end
+					if change(o.settings.now().desktop.keep_running_without_windows.to(is_on)) then notice(is_on and "Everything keeps running without windows. “Quit” stops it." or "Everything quits when its last window closes.", nil) end
 				end)
 				offer(o.copies.is_on() and "clipboard_off" or "clipboard_on", function() o.copies.set_on(not o.copies.is_on()) end)
 				if typed ~= "" then offer("clear_clipboard", o.copies.clear) end
 				offer(drops and "no_drops" or "drops", function()
 					local is_on = not drops
-					if change(o.settings.now().desktop.accept_drops_on_desktop.to(is_on)) and is_on then notice("What you drop on empty space now opens here. Meanwhile, clicks there don't reach your wallpaper or desktop shell.\nTo turn it off, search for “Stop accepting drops on the desktop”.", nil) end
+					if change(o.settings.now().desktop.accept_drops_on_desktop.to(is_on)) and is_on then notice("Files dropped on the desktop now open in Everything. Clicks on the desktop don't reach the wallpaper or desktop shell.\nTo turn off: “Stop accepting drops on the desktop”.", nil) end
 				end)
 				-- A folder of notes is named where it is shown.
 				local notebooks, front = o.notebooks, all[#all]
@@ -1498,7 +1500,7 @@ function M.new(o)
 					local is_one = notebooks.has(folder)
 					offer(is_one and "no_notes_here" or "notes_here", function()
 						local why = notebooks.set(folder, not is_one)
-						notice(why or (is_one and "Notes in “" .. short(folder) .. "” are no longer searched." or "Notes in “" .. short(folder) .. "” are searched from now on." .. (notebooks.has_texts(folder) and "" or "\nBy their names. Choose “Index this folder” to search their text, too.")), nil)
+						notice(why or (is_one and "Notes in “" .. short(folder) .. "” are no longer searched." or "Notes in “" .. short(folder) .. "” are now searched." .. (notebooks.has_texts(folder) and "" or "\nNames only. “Index this folder” adds their text.")), nil)
 					end)
 				end
 				add(out)
@@ -1566,7 +1568,7 @@ function M.new(o)
 	end
 	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed) }, { Optional(finders.Finder) })
 	show_waiting = function()
-		open_finder(nil, "all", "", function() end, { title = "Waiting for you", help = "A name, a program or a question", nothing = function(words) return words == "" and "No program is waiting for you" or "Nothing waiting with “" .. words .. "”" end,
+		open_finder(nil, "all", "", function() end, { title = "Waiting for you", help = "Name, app or question", nothing = function(words) return words == "" and "No app is waiting for you" or "No results for “" .. words .. "”" end,
 			ask = function(words, add)
 				add(waiting_rows(words))
 				return nil
@@ -1687,15 +1689,15 @@ function M.new(o)
 		--: is_function(open, { Optional(String) }, {})
 		local own = { can_add = function() return folders.can_add(path) end, add = function()
 			local offer = folders.offer(path)
-			if not offer then return say("This folder can't be indexed.") end
+			if not offer then return say("Can't index this folder.") end
 			if offer.why then return open(path) end
 			local why = folders.add(path, true)
-			say(why or "Indexing this folder in the background")
+			say(why or "Indexing this folder…")
 		end, searched = function()
 			if not folders.is_automatic() then return end
 			local offer = folders.offer(path)
 			if not offer or offer.why then return end
-			say(folders.add(path, false) or "Indexing this folder in the background, so that the next search is faster")
+			say(folders.add(path, false) or "Indexing this folder…")
 		end, info = function()
 			local info = folders.info(path)
 			return info and { said = info.said, is_done = info.is_done } or nil
@@ -1768,7 +1770,7 @@ function M.new(o)
 			end
 			local here = disk.path_of(from)
 			local path = here and links.path(here, address)
-			if not path then return say("This link can't be opened: " .. address) end
+			if not path then return say("Can't open link: " .. address) end
 			if not o.kind(path) then return say("“" .. name_of(path) .. "” doesn't exist.") end
 			open_at(disk.at_of(reach, path), name_of(path), nil, function(_, trouble) if trouble ~= "" then say(trouble) end end)
 		end, download_from = pasted.download, stop_copying = function(own)

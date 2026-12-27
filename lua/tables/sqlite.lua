@@ -61,7 +61,7 @@ local function problem_of(shape, values)
 	for _, value in ipairs(values) do
 		if type(value) == "table" then
 			if value.is == "integer" then
-				if not value.digits:find("^%-?%d+$") or tables.compare(value, { is = "integer", digits = "9223372036854775807" }) > 0 or tables.compare(value, { is = "integer", digits = "-9223372036854775808" }) < 0 then return "a whole number doesn't fit into 64 bits" end
+				if not value.digits:find("^%-?%d+$") or tables.compare(value, { is = "integer", digits = "9223372036854775807" }) > 0 or tables.compare(value, { is = "integer", digits = "-9223372036854775808" }) < 0 then return "an integer doesn't fit into 64 bits" end
 			else continue end
 		end
 	end
@@ -498,7 +498,7 @@ function M.tables(options)
 		-- Adds what changes this table, or says why it can't.
 		local function add_changes(changes, called, doing)
 			--: is(changes, tables.Changes); is(called, tables.Called); is(doing, Doing)
-			if shape.is_view then return shape.name .. " is a view of other tables, so it can't be changed" end
+			if shape.is_view then return shape.name .. " is a view and can't be changed" end
 			local itself, out = "main." .. named(shape.name), doing.statements
 			local problem = nil
 			--: is(problem, Optional(String))
@@ -527,7 +527,7 @@ function M.tables(options)
 					if not name then return "there is no such column" end
 					if tables.same(cell.value, cell.was) then continue end
 					problem = problem or problem_of(shape, { cell.value })
-					if not shape.can_change[cell.column] then problem = problem or name .. " is calculated and can't be changed" end
+					if not shape.can_change[cell.column] then problem = problem or name .. " is a generated column" end
 					sets[#sets + 1] = named(name) .. "=" .. literal(cell.value)
 					checks[#checks + 1] = " AND " .. is_it(name, cell.value)
 					for k, key in ipairs(shape.keys) do if key == named(name) then new_key[k], is_renamed = literal(cell.value), true end end
@@ -551,7 +551,7 @@ function M.tables(options)
 				for i, value in ipairs(row.values) do
 					local name = names[i]
 					if name and tables.kind(value) ~= "nothing" then
-						if not shape.can_change[i] then problem = problem or name .. " is calculated: it has to be nothing in a new row" end
+						if not shape.can_change[i] then problem = problem or name .. " is a generated column: it must be empty in a new row" end
 						given[#given + 1], written[#written + 1] = named(name), literal(value)
 						checks[#checks + 1] = " AND " .. is_it(name, value)
 					end

@@ -1,66 +1,66 @@
--- Films, and files with sound or subtitles alone: what is in them, and each picture and sample
+-- Videos, and files with only audio or subtitles: their streams, and each frame and sample
 -- exactly. FFmpeg reads them in locked processes (locked.process, film.work), and if
 -- one of those dies or takes too long, that's an error here. docs/media.md has the
 -- reasons.
 --
 --   films(opts) -> open; opts: { files, memory, root, socket, start, now_ms, libraries }: as linux.system
 --     has them; files: linux.files; start: locked.process'. libraries: film.libraries', which say which FFmpeg
---     reads what: the small one everything that is sound alone, the full one the rest. nil: "ffmpeg" in native/ all
+--     reads what: the small one everything that is audio only, the full one the rest. nil: "ffmpeg" in native/ all
 --   open(from, done): from: { path } or { bytes }. done(film, why) gets the Film, or
 --     nil and why. Whoever has one closes it: it has processes and an open file
 --
 -- Nothing here waits. What takes time gets a function `done`, which is called
--- while the program waits for something else, with what was asked for, or with nil and why
+-- while the app waits for something else, with what was asked for, or with nil and why
 -- there is none; and it gives back a request, whose cancel() makes that nobody
--- hears of it any more. The pictures are found one after the other, and so is each sound.
+-- hears of it any more. Frames are read one after the other, and so is each audio track.
 --
 --   Film:
 --     length: how many seconds it has, or nil. Files can be wrong about this
 --     pictures: { width, height, rate, turned, codec, count }, or nil. width,
---       height: as it is seen, with square pixels. rate: pictures a second, on average,
+--       height: as it is seen, with square pixels. rate: frames per second, on average,
 --       or nil. turned: by how many degrees they have to be turned clockwise: 0,
 --       90, 180 or 270. count: once count_pictures or picture_number has found it
---     sounds: a list of { rate, channels, language, title, codec, length, is_measured }.
+--     sounds: the audio tracks, a list of { rate, channels, language, title, codec, length, is_measured }.
 --       channels: 1, 2, 6 or 8, as sound.output takes them. length: seconds, or nil.
 --       is_measured: the length isn't what the file says, but where the samples ended
 --     texts: a list of the subtitles, { language, title, codec, is_text }. is_text: they are text, and not
---       pictures of it, as on DVD and Blu-ray
+--       bitmaps, as on DVD and Blu-ray
 --     chapters: a list of { at, title }
 --     about: what the file says of itself, by lower-case names such as "title" and "artist"
---     has_cover: whether there's a picture that belongs to it, such as that of an album
+--     has_cover: whether it has cover art, such as an album's
 --     problems: a list of { at, why }: what couldn't be read. at: when, or nil. At most 100, and
 --       problem_count: how many there were
---     picture(at, done, size): what is seen at that time: a Picture. size:
+--     picture(at, done, size): the frame shown at that time: a Picture. size:
 --       { width, height } that it gets, or nil for its own
 --     picture_after(picture, done, size), picture_before(...): the one next to it. Without
---       a picture and a reason, there is none
---     Whoever draws with draw.planes passes true after size, to picture, picture_after, picture_before and key_picture: then most pictures come as
---       the decoder returned them, in the size of the film
+--       a frame and a reason, there is none
+--     Whoever draws with draw.planes passes true after size, to picture, picture_after, picture_before and key_picture: then most frames come as
+--       the decoder returned them, in the video's resolution
 --     key_picture(at, done, size): one that is seen then or before, which is found
 --       sooner, for as long as somebody drags
 --     picture_number(n, done, size): the first is 0. The file has to be read once for this
 --     count_pictures(done)
 --     cover(done, size)
---     sound(n, from, count, done): samples of the n-th of sounds, as
+--     sound(n, from, count, done): samples of the n-th audio track, as
 --       bind.memory's Floats, those of one moment beside each other, from -1 to 1.
---       Sample 0 is where the film begins. Where the sound has none, there's silence
---     lines(n, from, to, done): those of the n-th of texts, also if they are pictures, that are seen at some moment from one time to before the
+--       Sample 0 is where the video begins. Where the track has none, there's silence
+--     lines(n, from, to, done): those of the n-th of texts, also if they are bitmaps, that are shown at some moment from one time to before the
 --       other: a list of Lines, in their order. One that began more than 10 seconds before `from` can be missing, as no file says that it's there
---     give(px): pixels of a picture that nobody has any more. The next one of this size is written over them, as new memory of that size takes longer than
+--     give(px): pixels of a frame that nobody holds anymore. The next one of this size is written over them, as new memory of that size takes longer than
 --       filling it
 --     room(count): such memory, or new, with anything in it
 --     rest(): ends the processes that have nothing to do, which frees their memory. The next question starts them again, which takes about 0.1 s
 --     close()
 --   Line: { at, length, pictures } and film.styled's { text, parts, place, event }. pictures: if it isn't text, which is "" then: a list of
---     { px, w, h, left, top, width, height }: px, w, h as draw.list's image takes them; and where that is on the film's picture, whose
---     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a film's black edges were cut off. length: nil if the file doesn't say and no other
+--     { px, w, h, left, top, width, height }: px, w, h as draw.list's image takes them; and where that is on the video's frame, whose
+--     left and upper edges are 0 and whose right and lower ones are 1. It can be beyond them, if a video's black bars were cropped. length: nil if the file doesn't say and no other
 --     line comes soon after `to`: then it's seen beyond that
 --   Picture: { px, w, h }, as draw.list's image takes them, and { at, length }:
 --     when it is seen and for how long, or nil; has_alpha: whether it can have transparent pixels.
 --     With `planes`, it's draw.planes' Planes, already with the turn that the film needs, and px are their words
 --
--- Times are seconds from where the film begins, which needn't be 0 in the file. A
--- Number has 53 bits, so a time that comes from here says exactly which picture
+-- Times are seconds from where the video begins, which needn't be 0 in the file. A
+-- Number has 53 bits, so a time that comes from here says exactly which frame
 -- it was.
 local files = require("files.on_disk")
 local libraries_of = require("film.libraries")
@@ -290,10 +290,10 @@ local function show(self, worker, request, word, tick, size, done, takes_planes)
 		if is == 3 then
 			format = planes.unpack(numbers[5] or 0, numbers[6] or 0)
 			size_of = format and planes.layout(format).size or math.huge
-			if not takes_planes or size_of > LIMITS.file then return done(nil, "the picture can't be read") end
+			if not takes_planes or size_of > LIMITS.file then return done(nil, "the frame can't be read") end
 		end
 		local px = self:room(math.ceil(size_of / 4))
-		if not process:read(0, px:bytes()) then return done(nil, "the picture can't be read") end
+		if not process:read(0, px:bytes()) then return done(nil, "the frame can't be read") end
 		if is == 1 then multiply(px, w * h) end
 		if format then
 			own = { words = px, turned = (self.pictures and self.pictures.turned or 0) / 90, w = format.w, h = format.h, depth = format.depth, shift = format.shift, step = format.step, shift_x = format.shift_x,
@@ -401,7 +401,7 @@ local function with_index(self, request, done)
 		local count = answer.numbers[2] or 0
 		local is_right = count >= 0 and count * 8 <= LIMITS.file
 		local ticks = self.opts.memory.Doubles(is_right and count or 0)
-		if not is_right or not process:read(0, ticks:bytes()) then return done(nil, "the times of the pictures can't be read") end
+		if not is_right or not process:read(0, ticks:bytes()) then return done(nil, "the frame timestamps can't be read") end
 		stop(indexer)
 		self.ticks, pictures.count = ticks, count
 		done(ticks)
@@ -423,9 +423,9 @@ function Film:picture_number(n, done, size)
 	local request = new_request()
 	with_index(self, request, function(ticks, why)
 		if not ticks then return done(nil, why) end
-		if not (n >= 0 and n < ticks:size() and n % 1 == 0) then return done(nil, "there is no picture " .. n) end
+		if not (n >= 0 and n < ticks:size() and n % 1 == 0) then return done(nil, "there is no frame " .. n) end
 		local tick = ticks:get(n)
-		if tick % 1 ~= 0 then return done(nil, "the times of the pictures are invalid") end
+		if tick % 1 ~= 0 then return done(nil, "the frame timestamps are invalid") end
 		show(self, worker, request, "at", tick, its_size, done)
 	end)
 	return request
@@ -450,7 +450,7 @@ function Film:sound(n, from, count, done)
 		local process = worker.process
 		if not answer or not process then return done(nil, why) end
 		local floats = self.opts.memory.Floats(size)
-		if not process:read(0, floats:bytes()) then return done(nil, "the sound can't be read") end
+		if not process:read(0, floats:bytes()) then return done(nil, "the audio can't be read") end
 		local ends_at = answer.numbers[2] or -1
 		if ends_at >= 0 then sound.length, sound.is_measured = ends_at / sound.rate, true end
 		done(floats)
@@ -685,7 +685,7 @@ local function read_about(self, all)
 					codec = codec, count = nil }
 				self.length = self.length or length
 			else
-				problem("pictures of " .. w .. "x" .. h .. " pixels aren't supported")
+				problem("a resolution of " .. w .. " × " .. h .. " px isn't supported")
 			end
 		elseif kind == "cover" then
 			local worker = track("pictures", reader:number(), reader:number(), reader:number())
@@ -703,7 +703,7 @@ local function read_about(self, all)
 				self.sounds[#self.sounds + 1] = sound
 				self.listening[#self.listening + 1] = worker
 			else
-				problem("a sound with " .. sound.rate .. " samples per second isn't supported")
+				problem("a sample rate of " .. sound.rate .. " Hz isn't supported")
 			end
 		elseif kind == "text" then
 			local number, num, den = reader:number(), reader:number(), reader:number()

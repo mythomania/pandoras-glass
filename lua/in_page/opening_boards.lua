@@ -64,7 +64,7 @@ return function(o)
 					if image then o.let_go(image) end
 					return
 				end
-				new.image, new.why = image, image and "" or "This picture can't be read."
+				new.image, new.why = image, image and "" or "This image can't be read."
 				told()
 			end
 			--: is_function(put, { Optional(paints.Image) }, {})

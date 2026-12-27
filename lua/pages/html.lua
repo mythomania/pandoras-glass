@@ -177,7 +177,7 @@ function M.decoded(bytes, said)
 	if letters then return from_single(bytes, letters) end
 	if charset == "gbk" then charset = "gb18030" end
 	if charset and TWO_BYTES[charset] then return (encodings.decoded(bytes, charset):gsub("\239[\158\159][\128-\191]", REPLACEMENT)) end
-	return nil, "The character encoding " .. (charset or "") .. " isn't supported yet."
+	return nil, "The character encoding " .. (charset or "") .. " isn't supported."
 end
 --: is_function(M.decoded, { String, Optional(String) }, { Optional(String), Optional(String) })
 

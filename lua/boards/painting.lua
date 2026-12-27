@@ -475,7 +475,7 @@ function M.item(pen, item, colors, sources, is_far)
 		card(pen, box, item, colors)
 		note(pen, what.address, inside(box, CARD_EDGE, CARD_EDGE), colors.ink, is_far, true)
 	elseif what.is == "picture" then
-		local image, why = nil, "The picture isn't in the file." --: is(image, Optional(paints.Image)); is(why, String)
+		local image, why = nil, "The image isn't in the file." --: is(image, Optional(paints.Image)); is(why, String)
 		if what.address then image, why = sources.picture(what.address) end
 		local crop = what.crop
 		if image then

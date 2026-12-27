@@ -11,7 +11,7 @@ return function(c, memory)
 	--: is(memory, memories.Memory)
 	local function why(code)
 		--: is(code, Optional(Number))
-		if not code then return "no reason given" end
+		if not code then return "unknown error" end
 		local room = memory.Bytes(1024)
 		return room:text(0, math.min(c.win_message(math.abs(code), room), 1024))
 	end

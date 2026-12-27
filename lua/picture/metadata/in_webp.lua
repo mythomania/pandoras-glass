@@ -20,8 +20,8 @@ local function chunks(s, failed)
 	while at + 7 <= ends do
 		local size = number(s, at + 4, 4, true)
 		if at + 7 + size > #s then
-			if not failed then error("the file ends too early", 0) end
-			failed("the file ends too early")
+			if not failed then error("the file is truncated", 0) end
+			failed("the file is truncated")
 			return out, #s + 1
 		end
 		out[#out + 1] = { kind = s:sub(at, at + 3), at = at, size = size }

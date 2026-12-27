@@ -1,14 +1,14 @@
--- A Drawer (model.drawing) that draws on a graphics card, with the shaders for triangles (gpu.solid): the scene's
--- buffers go to the card once, as records (model.on_card), and each picture is one order whose pixels are read back.
+-- A Drawer (model.drawing) that draws on the GPU, with the shaders for triangles (gpu.solid): the scene's
+-- buffers go to the GPU once, as records (model.on_card), and each frame is one order whose pixels are read back.
 --
 --   card_drawer({ memory, card, wake, now_ms, most_bytes, longest_ms }) -> a Drawer
---     card: writer() -> where the next order for the card's process is written (model.card_writer), or nil while there
+--     card: writer() -> where the next order for the GPU process is written (model.card_writer), or nil while there
 --       is no such process. A new process has a new one, and knows nothing of what the old one was sent.
 --       send(pixels, done): sends what was written. pixels: how many pixels the order reads back, or nil.
 --       done(is_done, those pixels)
---     wake(f, at): calls f at this time (ms, as now_ms), after what else is waiting. most_bytes(): of geometry on the card. longest_ms(): one picture that isn't done after this is given up
+--     wake(f, at): calls f at this time (ms, as now_ms), after what else is waiting. most_bytes(): of geometry on the GPU. longest_ms(): a frame that isn't done after this is given up
 --
--- The bytes that go to the card are a copy that nobody else can change, and only what scene.check_primitive found
+-- The bytes that go to the GPU are a copy that nobody else can change, and only what scene.check_primitive found
 -- sound in that copy is drawn: the shaders read wherever indices and Views lead.
 local cameras = require("model.camera")
 local checking = require("model.checking")
@@ -49,11 +49,12 @@ local LIGHT, LIGHT_MUCH, ABOVE, BELOW = { -0.371, 0.743, 0.557 }, 0.8, 0.35, 0.1
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
-local function megabytes(bytes)
+-- As the limits in the settings count: 2^20 bytes.
+local function mebibytes(bytes)
 	--: is(bytes, Number)
-	return ("%.0f MB"):format(bytes / 1e6)
+	return ("%.0f MiB"):format(bytes / 2 ^ 20)
 end
---: is_function(megabytes, { Number }, { String })
+--: is_function(mebibytes, { Number }, { String })
 
 return function(o)
 	--: is(o, Options)
@@ -64,7 +65,7 @@ return function(o)
 		if not layout then return told(nil, why) end
 		local most_bytes = o.most_bytes()
 		if layout.words * 4 > most_bytes then
-			return told(nil, "its geometry has " .. megabytes(layout.words * 4) .. ", and up to " .. megabytes(most_bytes) .. " are shown")
+			return told(nil, "its geometry is " .. mebibytes(layout.words * 4) .. ", and the limit is " .. mebibytes(most_bytes))
 		end
 		local words = o.memory.UInt32s(layout.words)
 		local bytes, views = words:bytes(), {}
@@ -127,7 +128,7 @@ return function(o)
 			local own = o.card.writer()
 			if is_closed then return done(nil, nil) end
 			if not own then
-				if o.now_ms() - since > STARTS_MS then return done(nil, "there is no graphics card that can draw it") end
+				if o.now_ms() - since > STARTS_MS then return done(nil, "no GPU can draw it") end
 				return o.wake(function() draw_since(projection, w, h, done, since) end, o.now_ms() + LOOKS_MS)
 			end
 			if own ~= process then
@@ -193,19 +194,19 @@ return function(o)
 				--: is(y, Number)
 				local now = o.card.writer()
 				if is_closed then return done(nil, nil) end
-				if not now or now ~= process then return done(nil, "the graphics card gave no picture") end
-				if o.now_ms() - began > o.longest_ms() then return done(nil, "it takes too long to draw") end
+				if not now or now ~= process then return done(nil, "the GPU returned no frame") end
+				if o.now_ms() - began > o.longest_ms() then return done(nil, "rendering timed out") end
 				local longest = own.costs.longest
 				local rows = min(h - y, floor(longest / max(1e-9, solid.shrink_cost(own.costs, by, w, 1))))
 				while rows >= 1 and solid.shrink_cost(own.costs, by, w, rows) > longest do rows = rows - 1 end
-				if rows < 1 then return done(nil, "the graphics card is too slow for it") end
+				if rows < 1 then return done(nil, "the GPU is too slow") end
 				-- What is written in parts is emptied as a whole first (gpu.card).
 				if y == 0 then orders.code.draw(now.steps, small, 0, 0, w, h, true, 0, 0, {}, {}) end
 				orders.code.shrink(now.steps, picture, small, by, 0, y, w, rows)
 				local is_last = y + rows >= h
 				if is_last then orders.code.read(now.steps, small, 0, 0, w, h, 0) end
 				o.card.send(is_last and w * h or nil, function(is_done, px)
-					if not is_done or is_last and not px then return done(nil, "the graphics card gave no picture") end
+					if not is_done or is_last and not px then return done(nil, "the GPU returned no frame") end
 					if is_last and px then return done({ px = px, w = w, h = h }, nil) end
 					lessen(y + rows)
 				end)
@@ -214,13 +215,13 @@ return function(o)
 			local function piece()
 				local now = o.card.writer()
 				if is_closed then return done(nil, nil) end
-				if not now or now ~= process then return done(nil, "the graphics card gave no picture") end
-				if o.now_ms() - began > o.longest_ms() then return done(nil, "it takes too long to draw") end
+				if not now or now ~= process then return done(nil, "the GPU returned no frame") end
+				if o.now_ms() - began > o.longest_ms() then return done(nil, "rendering timed out") end
 				local longest = own.costs.longest
 				local most = longest > solid.ON_CARD and min(longest, following) or longest
 				local how = walk.fill(cost, most, BOXES, add)
 				if how == "more" then return o.wake(piece, 0) end
-				if how == "stuck" then return done(nil, "the graphics card is too slow for it") end
+				if how == "stuck" then return done(nil, "the GPU is too slow") end
 				local is_last = how == "done"
 				orders.code.solid(now.steps, picture, is_first, list)
 				local filled, sent = counted, o.now_ms()
@@ -234,7 +235,7 @@ return function(o)
 				if reads then orders.code.read(now.steps, by > 1 and small or picture, 0, 0, w, h, 0) end
 				is_first = false
 				o.card.send(reads and w * h or nil, function(is_done, px)
-					if not is_done or reads and not px then return done(nil, "the graphics card gave no picture") end
+					if not is_done or reads and not px then return done(nil, "the GPU returned no frame") end
 					local took = max(1, o.now_ms() - sent)
 					-- An order that wasn't filled says nothing about a larger one, unless it was slow already.
 					if filled >= most / 2 or took > PIECE_MS then following = max(solid.ON_CARD, most * max(1 / GROWS, min(GROWS, PIECE_MS / took))) end
@@ -250,11 +251,11 @@ return function(o)
 		local function draw(projection, w, h, done)
 			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
 			--: is(done, Function({ Optional(raster.Image), Optional(String) }, {}))
-			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "the picture is too large") end
+			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "unsupported view size") end
 			local how = pieces.check(function(index) return draws[index] end, (on_card.folded(fold, projection.to_screen, projection.eye)), fold.scale)
-			if how == "large" then return done(nil, "it's too large for a graphics card to draw") end
-			if how == "small" then return done(nil, "it's too small for a graphics card to draw") end
-			if how == "far" then return done(nil, "this view is too far away to draw") end
+			if how == "large" then return done(nil, "its coordinates are too large for the GPU") end
+			if how == "small" then return done(nil, "its coordinates are too small for the GPU") end
+			if how == "far" then return done(nil, "the camera is too far away") end
 			draw_since(projection, w, h, done, o.now_ms())
 		end
 
@@ -285,8 +286,9 @@ return function(o)
 				end
 			end
 			table.sort(wanted)
-			local missing, lessened, held, most = {}, {}, 0, o.most_textures()
-			--: is(missing, List(String)); is(lessened, Set(Number))
+			-- whole: how wide and high each picture is in the file.
+			local missing, whole, held, most = {}, {}, 0, o.most_textures()
+			--: is(missing, List(String)); is(whole, Map(Number, List(Number)))
 			local function name_of(image)
 				local of = scene.images[image]
 				return of and of.name ~= "" and of.name or "picture " .. image
@@ -296,10 +298,11 @@ return function(o)
 			local function ask()
 				local image = wanted[#wanted - awaited + 1]
 				if not image then return end
-				source.picture(image, function(pixels)
+				source.picture(image, function(pixels, wide, high)
 					awaited = awaited - 1
 					if is_closed then return end
 					if pixels and pixels.w * pixels.h <= MOST_PIXELS then
+						whole[image] = { wide or pixels.w, high or pixels.h }
 						textures[image], pictures[image], is_pictured, held = pixels, { id = 0, w = pixels.w, h = pixels.h }, false, held + 4 * pixels.w * pixels.h
 						while held > most do
 							local largest, size = 0, 1
@@ -310,7 +313,7 @@ return function(o)
 							local before = textures[largest]
 							if not before then break end
 							local half = smaller.halve(o.memory, before)
-							textures[largest], lessened[largest], held = half, true, held - 4 * size + 4 * half.w * half.h
+							textures[largest], held = half, held - 4 * size + 4 * half.w * half.h
 							local known, own = pictures[largest], o.card.writer()
 							if known and known.id ~= 0 and own and own == process then orders.code.gone(own.steps, known.id) end
 							pictures[largest], is_pictured = { id = 0, w = half.w, h = half.h }, false
@@ -319,12 +322,23 @@ return function(o)
 						missing[#missing + 1] = name_of(image)
 					end
 					if awaited > 0 then return ask() end
-					lack("texture", #missing == 1 and "One picture on it can't be read or is too large, so its plain color is shown." or #missing .. " pictures on it can't be read or are too large, so their plain colors are shown.", missing)
-					local smaller = {}
+					lack("texture", #missing == 1 and "1 texture can't be loaded." or #missing .. " textures can't be loaded.", missing)
+					-- Those that are shown smaller than the file has them: the reader fits each to the longest side that is allowed, and the largest are halved here until all fit the memory.
+					-- least, largest: the longer side that they have now.
+					local smaller, least, largest = {}, math.huge, 0
 					--: is(smaller, List(String))
-					for _, at in ipairs(wanted) do if lessened[at] then smaller[#smaller + 1] = name_of(at) end end
+					for _, at in ipairs(wanted) do
+						local was, now = whole[at], textures[at]
+						local wide, high = was and was[1] or 0, was and was[2] or 0
+						if now and (now.w < wide or now.h < high) then
+							smaller[#smaller + 1] = ("%s: %d × %d → %d × %d"):format(name_of(at), wide, high, now.w, now.h)
+							least, largest = math.min(least, math.max(now.w, now.h)), math.max(largest, math.max(now.w, now.h))
+						end
+					end
 					if #smaller > 0 then
-						lacks[#lacks + 1] = { kind = "texture size", text = (#smaller == 1 and "One picture on it is shown less sharp" or #smaller .. " pictures on it are shown less sharp") .. (", as the pictures of a model may take %d MB together."):format(floor(most / 2 ^ 20)), count = #smaller, is_minor = false, details = smaller }
+						-- Minor: the Way says it beside the name, not at every opening.
+						lacks[#lacks + 1] = { kind = "texture size", text = (#smaller == 1 and "1 texture" or #smaller .. " textures") .. " downscaled to " .. (least == largest and ("%d px"):format(largest) or ("%d–%d px"):format(least, largest)),
+							count = #smaller, is_minor = true, details = smaller }
 					end
 					for _, hear in ipairs(hears) do hear() end
 				end)
@@ -338,7 +352,7 @@ return function(o)
 			local least, most = on_card.bound(scene, has)
 			if least and most then fold = on_card.fold(least, most) end
 			rewrite()
-			if not least or not most or #draws == 0 then return told(nil, "it has no triangles that can be shown") end
+			if not least or not most or #draws == 0 then return told(nil, "it has no triangles") end
 			ask_pictures()
 			told({ least = least, most = most, lacks = lacks, draw = draw, changed = function(hear) hears[#hears + 1] = hear end, is_whole = function() return awaited == 0 end, close = close }, nil)
 		end
@@ -346,7 +360,7 @@ return function(o)
 		local function check()
 			checking.run({ wake = o.wake, now_ms = o.now_ms }, scene, views, function() return is_closed end, function(found, damaged)
 				has = found
-				lack("damaged", #damaged == 1 and "One part is damaged and left out." or #damaged .. " parts are damaged and left out.", damaged)
+				lack("damaged", #damaged == 1 and "1 primitive skipped: invalid data." or #damaged .. " primitives skipped: invalid data.", damaged)
 				finish()
 			end)
 		end
@@ -358,7 +372,7 @@ return function(o)
 			local buffer = scene.buffers[index]
 			if is_closed then return end
 			if not buffer then
-				lack("outside", #unread == 1 and "One file that belongs to it can't be read, so a part is left out." or #unread .. " files that belong to it can't be read, so parts are left out.", unread)
+				lack("outside", #unread == 1 and "1 buffer file can't be read: part of the model is missing." or #unread .. " buffer files can't be read: parts of the model are missing.", unread)
 				return check()
 			end
 			local place = layout.places[index] or 0

@@ -27,15 +27,17 @@ function M.new(side, types)
 		return side.ask({ at = at, name = "", does = "reads", given = nil, version = "" }, function(heard)
 			if heard.is ~= "done" then return told(heard) end
 			local value = heard.value
-			if value == nil then return told(results.failed("The response can't be read.")) end
+			if value == nil then return told(results.failed("Invalid response.")) end
 			local own = type(value) == "table" and value.is == "object" and value.fields.at or nil
 			told({ is = "done", value = { at = type(own) == "string" and own or at, type = heard.type or "", value = value, holds = "content" } })
 		end)
 	end, call = function(at, name, given, told)
 		return side.ask({ at = at, name = name, does = reads[name] and not changes[name] and "reads" or "changes", given = given ~= nil and json.write_any(given) or nil, version = "" }, function(heard)
 			if heard.is ~= "done" then return told(heard) end
+			local value = heard.value
 			local nothing = { is = "null" } --: is(nothing, Json)
-			told({ is = "done", value = { value = heard.value == nil and nothing or heard.value, holds = "content" } })
+			if value == nil then value = nothing end
+			told({ is = "done", value = { value = value, holds = "content" } })
 		end)
 	end, follow = function(at, name, hear)
 		local follow = side.follow

@@ -24,7 +24,7 @@ local M = {}
 --: Got = { value = Json, holds = carried.Holds }
 --: Reach = { find = Function({ String, results.Told(Found) }, { results.Running }), call = Function({ String, String, Optional(Json), results.Told(Got) }, { results.Running }), follow = Function({ String, String, Function({ carried.Followed }, {}) }, { results.Running }), way_of = Function({ String, String, Optional(Json) }, { String }), way_beside = Function({ String, String }, { String }), types = described.Types }
 
-local WRONG = "The response can't be read."
+local WRONG = "Invalid response."
 
 function M.here(reached, types)
 	--: is(reached, reaching.Reached)

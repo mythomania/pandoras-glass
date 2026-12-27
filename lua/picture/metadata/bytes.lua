@@ -19,7 +19,7 @@ local M = {}
 --: Patch = { at = Number, bytes = String }
 --: Inflate = Function({ String, Number }, { String })
 
-local CUT_OFF = "the data ends too early"
+local CUT_OFF = "the data is truncated"
 
 function M.number(s, at, size, is_little)
 	--: is(s, String); is(at, Number); is(size, Number); is(is_little, Boolean)
@@ -127,7 +127,7 @@ function M.inflater(memory)
 		local decoder, out, size = new(), {}, 0 --: is(out, List(String))
 		local ok, why = decoder:push(data, function(part)
 			size = size + #part
-			if size > most then error("it's larger than " .. math.floor(most / 2 ^ 20) .. " MB after decompression", 0) end
+			if size > most then error("it's larger than " .. math.floor(most / 2 ^ 20) .. " MiB after decompression", 0) end
 			out[#out + 1] = part
 		end)
 		if ok then ok, why = decoder:finish() end

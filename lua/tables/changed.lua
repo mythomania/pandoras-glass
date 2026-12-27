@@ -457,7 +457,7 @@ end
 
 function Changed:why_not()
 	if self.is_saving then return "it's being saved" end
-	if not self.o.tables.change then return "this can't be changed here" end
+	if not self.o.tables.change then return "this table is read-only" end
 	return nil
 end
 --: is_function(Changed.why_not, { Changed }, { Optional(String) })
@@ -488,7 +488,7 @@ function Changed:set(what, puts, added)
 	for _, put in ipairs(puts) do
 		local column, row = self.source.columns[put.column], put.row
 		if not column then return nil, "there is no such column" end
-		if column.is_fixed then return nil, column.name .. " is calculated and can't be changed" end
+		if column.is_fixed then return nil, "“" .. column.name .. "” is a calculated column" end
 		problem = tables.problem_of(self.source.name, self.source.kinds, { put.value })
 		if problem then return nil, problem end
 		if row.unsaved and row.unsaved.is == "removed" then return nil, "this row will be removed" end
@@ -530,7 +530,7 @@ function Changed:remove(what, rows, next_key)
 	if problem then return nil, problem end
 	for i, row in ipairs(rows) do
 		if row.unsaved and row.unsaved.is == "removed" then continue end
-		if not self.source.removes and not is_new(row.key) then return nil, "rows can't be removed here, only emptied" end
+		if not self.source.removes and not is_new(row.key) then return nil, "rows can't be deleted here, only cleared" end
 		local following, source = rows[i + 1], self.sources[row]
 		parts[#parts + 1] = { is = "row", key = row.key, values = is_new(row.key) and row.values or source and source.values or row.values, next_key = following and following.key or next_key or "", at = row.at or 0, is_added = false }
 	end
@@ -787,7 +787,7 @@ local function save(all, told)
 	for _, one in ipairs(all) do
 		local problem = one:why_not()
 		if problem then return results.later(options.tools, told, results.failed(problem)) end
-		if one.others > 0 then return results.later(options.tools, told, results.failed("Some of these rows were changed by another program. Choose which version to keep first.")) end
+		if one.others > 0 then return results.later(options.tools, told, results.failed("Another app changed some of these rows. Choose which version to keep first.")) end
 		if one:count() > 0 then meant[#meant + 1] = one end
 	end
 	if #meant == 0 or not change then return results.later(options.tools, told, results.nothing) end
@@ -818,7 +818,7 @@ local function save(all, told)
 			if changed.is ~= "done" then
 				if changed.is ~= "failed" then return finish(changed) end
 				return check(1, 0, function(others)
-					if others > 0 then return finish(results.failed(others == 1 and "Not saved: another program has changed one of these rows." or ("Not saved: another program has changed %d of these rows."):format(others))) end
+					if others > 0 then return finish(results.failed(others == 1 and "Not saved: another app changed 1 of these rows." or ("Not saved: another app changed %d of these rows."):format(others))) end
 					finish(changed)
 				end)
 			end
@@ -851,7 +851,7 @@ local function save(all, told)
 		local one = meant[i]
 		if not one then
 			local loss = untold[1]
-			if loss then return finish(results.failed("Not saved yet. Saving removes " .. loss.what .. ". Save again to continue.")) end
+			if loss then return finish(results.failed("Not saved. Saving removes " .. loss.what .. ". Save again to confirm.")) end
 			return write()
 		end
 		if one.is_lost_known then return look(i + 1) end

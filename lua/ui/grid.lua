@@ -1706,7 +1706,7 @@ function Grid:begin(text)
 	if not active then return hint(self, "No cell is selected") end
 	local column = self.table.columns[active.column]
 	if not column then return end
-	if column.is_fixed then return hint(self, column.name .. " is calculated and can't be changed") end
+	if column.is_fixed then return hint(self, "“" .. column.name .. "” is a calculated column") end
 	later(self, function(done)
 		find_row(self, active.key, function(index)
 			local line = self.lines[index]
@@ -1723,7 +1723,7 @@ function Grid:begin(text)
 					return done()
 				end
 				if row.unsaved and row.unsaved.is == "removed" then self.hint = "This row will be deleted"
-				elseif not old then self.hint = "This value isn't text and can't be edited"
+				elseif not old then self.hint = "Not text: can't be edited"
 				else
 					self.areas = { area_of(active, active, false, false) }
 					local typed = { key = active.key, at = active.at, column = active.column, column_shown = column, text = text or old, row = row, first = first, before = before, is_new_text = text ~= nil, problem = nil } --: is(typed, Typed)
@@ -1790,7 +1790,7 @@ local function gather(self, area, from_column, to_column, most, told)
 			if #all <= most and final and not is_over then return go({ is = "after", key = final.key }) end
 			self.changing = self.changing - 1
 			if read.is ~= "done" then return hint(self, "Can't read these rows") end
-			if self.table ~= table_ then return hint(self, "The table changed in the meantime, so nothing was done") end
+			if self.table ~= table_ then return hint(self, "Not done: the table changed") end
 			if #all > most then return hint(self, "Too many cells to change at once") end
 			told(all, following)
 		end)
@@ -1888,7 +1888,7 @@ local function paste(self, given, values, as_typed, moved)
 	-- If the pasted cells fit evenly into the selection, repeat them to fill it.
 	local across = (last - first + 1) % wide == 0 and last - first + 1 or wide
 	last = first + across - 1
-	if last > #columns then return hint(self, ("Can't paste here: the table has only %d columns"):format(#columns)) end
+	if last > #columns then return hint(self, ("Can't paste here: too few columns (%d)"):format(#columns)) end
 	if high * across > MOST_CELLS then return hint(self, "Too many cells to change at once") end
 	-- Determines the new value of each cell, or why pasting isn't possible.
 	local function meant(row, index, before)
@@ -1898,14 +1898,14 @@ local function paste(self, given, values, as_typed, moved)
 		if values then
 			local own = values[i]
 			local value = tables.given(own and own[k])
-			if column.is_fixed then return nil, column.name .. " is calculated and can't be changed" end
+			if column.is_fixed then return nil, "“" .. column.name .. "” is a calculated column" end
 			local by_hand = as_typed[i]
 			if by_hand and by_hand[k] then return tables.typed(tables.text(value), column, kinds, before) end
 			-- A formula would refer to other cells there, so its result is pasted.
 			if type(value) == "table" then if value.is == "formula" then value = tables.given(value.result) else value = tables.given(value) end end
 			if tables.kind(before) == "nested" then return tables.typed("", column, kinds, before) end
 			-- The displayed content is only a shortened preview.
-			if tables.kind(value) == "nested" then return nil, "a nested value can't be copied as a cell" end
+			if tables.kind(value) == "nested" then return nil, "a nested value can't be pasted into a cell" end
 			for _, kind in ipairs(kinds) do if kind == tables.kind(value) then return value, nil end end
 			if tables.kind(value) == "null" then return tables.typed("", column, kinds, tables.NOTHING) end
 			return tables.typed(tables.text(value), column, kinds, tables.NOTHING)
@@ -1929,7 +1929,7 @@ local function paste(self, given, values, as_typed, moved)
 			end
 			if not row then added[#added + 1] = own end
 		end
-		if #added > 0 and not self.table.adds then return hint(self, ("Can't paste here: only %d rows are left, and rows can't be added"):format(#rows)) end
+		if #added > 0 and not self.table.adds then return hint(self, ("Can't paste here: too few rows (%d), and rows can't be added"):format(#rows)) end
 		if moved and moved.from == self then
 			-- One step to undo. The two areas can overlap.
 			local is_target = {} --: is(is_target, Set(String))
@@ -1991,7 +1991,7 @@ function Grid:move_here(rows, from)
 	emptied(from, { cut.area }, function(puts, refused)
 		if refused then return hint(self, "Can't move these cells: " .. refused) end
 		-- It can have been changed while its rows were read.
-		if from.cut ~= cut then return hint(self, "The cells were changed in the meantime, so nothing was moved") end
+		if from.cut ~= cut then return hint(self, "Not moved: the cells changed") end
 		paste(self, {}, rows, {}, { puts = puts, from = from })
 	end)
 end

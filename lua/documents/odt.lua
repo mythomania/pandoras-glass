@@ -145,7 +145,7 @@ local function read(parts)
 	reading.author_names[1] = first_author or author
 
 	local body = child(child(content, "body") or content, "text")
-	if not body then return nil, "there is no text in it" end
+	if not body then return nil, "it has no text content" end
 	local ids = {} --: is(ids, Map(String, Number))
 	reading.ids[1] = ids
 
@@ -509,7 +509,7 @@ function M.reader(tools)
 					return { reading = own, why = trouble }
 				end)
 				local got = ok and ok.reading
-				if not got then return told(results.failed("this isn't an OpenDocument text that can be read: " .. (ok and ok.why or reading or why or ""))) end
+				if not got then return told(results.failed("it isn't a readable OpenDocument text: " .. (ok and ok.why or reading or why or ""))) end
 				local document = { format = M.FORMAT, content = original.content, title = got.title, author_names = got.author_names, blocks = got.blocks, change = nil, suggest = nil, read_picture = function(picture, heard)
 					return archive.read(percent.decoded(picture.address), heard)
 				end, find_in_source = nil, leads_to = source.leads_to(got, place_of(got.ids[1] or {})) } --: is(document, documents.Document)
@@ -522,13 +522,13 @@ function M.reader(tools)
 				local path = wanted[number]
 				if not path then return finish() end
 				if not archive.files[path] then
-					if path == "content.xml" then return told(results.failed("there is no text in it")) end
+					if path == "content.xml" then return told(results.failed("it has no text content")) end
 					return read_next(number + 1)
 				end
 				steps.now(archive.read(path, function(text)
 					if text.is ~= "done" then return told(text) end
 					found[path] = text.value
-					if number == 1 and text.value:find("encryption-data", 1, true) then return told(results.failed("it's protected with a password")) end
+					if number == 1 and text.value:find("encryption-data", 1, true) then return told(results.failed("it's password-protected")) end
 					if path == "content.xml" then
 						-- Formulas are documents of their own.
 						local known = {} --: is(known, Set(String))

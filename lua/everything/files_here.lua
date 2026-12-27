@@ -45,7 +45,7 @@ return function(o)
 				if found.is ~= "done" then return fail(results.why(found)) end
 				local entry = found.value
 				if not names[i + 1] then return next_(entry, from) end
-				if entry.is ~= "folder" then return fail(name .. " isn't a folder.") end
+				if entry.is ~= "folder" then return fail("“" .. name .. "” isn't a folder.") end
 				go_on(entry, i + 1)
 			end))
 		end
@@ -90,7 +90,7 @@ return function(o)
 		local function fits(bytes)
 			--: is(bytes, Number)
 			if not room or bytes <= room then return true end
-			fail(("It unpacks to %s, and only %s are free there."):format(words.bytes(bytes), words.bytes(room)))
+			fail(("It extracts to %s, and only %s is free there."):format(words.bytes(bytes), words.bytes(room)))
 			return false
 		end
 		--: is_function(fits, { Number }, { Boolean })
@@ -150,7 +150,7 @@ return function(o)
 		local inside = not path and not takes and disk.inside_of(thing.place(one.at)) or nil
 		if inside and to then return copy_out(inside, to, name, told) end
 		if (path or inside) and not to and disk.inside_of(thing.place(folder_at)) then
-			o.wake(function() told("Archives can't be changed here yet. Extract it, change the files, and pack them again.", {}, nil) end, o.now_ms())
+			o.wake(function() told("Archives are read-only. Extract it to change its files.", {}, nil) end, o.now_ms())
 			return { stop = function() end }
 		end
 		if not path or not to then return nil end

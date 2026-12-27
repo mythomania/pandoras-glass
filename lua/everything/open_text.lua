@@ -157,7 +157,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	local function conflict(content, said)
 		--: is(content, Version); is(said, Optional(String))
 		s.theirs = content
-		wrong(said or "Another program changed this file. Your changes aren't saved.")
+		wrong(said or "Another app changed this file. Your changes aren't saved.")
 		for _, one in ipairs(file.views) do one.show() end
 	end
 	--: is_function(conflict, { Version, Optional(String) }, {})
@@ -254,7 +254,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 			if result.is ~= "done" then wrong("Can't read the file: " .. results.why(result))
 			elseif not now then
 				s.theirs = s.theirs or fields.version("")
-				wrong("Another program changed this file, and it's no longer text.")
+				wrong("Another app changed this file: it's no longer text.")
 			else
 				s.version = around.version and around.version()
 				local mine, on, content, new_form = typed(), field, now.content, now.form
@@ -280,7 +280,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 						now_given(content)
 						wrong(nil)
 						on:replace_with(both)
-						around.say("Merged with changes made by another program")
+						around.say("Merged with another app's changes")
 					else
 						conflict(fields.sharing(content, s.given), said)
 					end
@@ -309,7 +309,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		end
 	end }, not is_first and file.views[1] and file.views[1].field or nil)
 	field = on
-	on.on.stuck = function(is_forth) around.say((is_forth and "Can't redo: typing. The file with the text" or "Can't undo: typing. The file with the removed text") .. " can't be read.") end
+	on.on.stuck = function(is_forth) around.say((is_forth and "Can't redo typing: the stored text" or "Can't undo typing: the stored removed text") .. " can't be read.") end
 	-- What was read from the journal is another string.
 	if is_first then on:share(s.given) end
 	-- Whether that was what the file had when it was here the last time.
@@ -522,9 +522,9 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if applied and is_unsaved and applied.problem() then
 			add("copy_changes", function()
 				local offered, gone = applied.copied(fields.text_of(s.given), on:text())
-				if not offered then return around.say("Can't copy the changes: the text has an error.") end
+				if not offered then return around.say("Can't copy the changes: the file has a syntax error.") end
 				around.copy(offered)
-				around.say(#gone == 0 and "Copied the changes" or "Copied the changes. Also delete there: " .. table.concat(gone, ", "))
+				around.say(#gone == 0 and "Changes copied" or "Changes copied. Also delete there: " .. table.concat(gone, ", "))
 			end)
 		end
 		if is_unsaved then add("save_copy", function() s.encoding.add(around.thing.name, text_files.write(on:text(), s.form)) end) end

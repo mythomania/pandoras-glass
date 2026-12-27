@@ -67,7 +67,7 @@ function M.new(o)
 		if not read then
 			local path = said:gsub("^~/", function() return o.home .. "/" end)
 			if path:sub(1, 1) ~= "/" then
-				if not folder then return nil, "Enter the whole path of the schema." end
+				if not folder then return nil, "Enter the full path of the schema." end
 				path = folder .. "/" .. path
 			end
 			local base = addresses.read("file:///")
@@ -76,7 +76,7 @@ function M.new(o)
 		end
 		read.fragment = nil
 		if read.scheme == "file" then return addresses.write(read), nil end
-		if read.scheme ~= "https" and read.scheme ~= "http" then return nil, "Can't open schemas with an address that begins with " .. read.scheme .. ":." end
+		if read.scheme ~= "https" and read.scheme ~= "http" then return nil, "Can't open schemas from URLs that begin with " .. read.scheme .. ":." end
 		if is_near(read.host) and not is_entered then return nil, "The schema is on this computer or the local network: " .. said .. ". To use it, choose it with “Choose schema…”." end
 		-- What a stranger could change on the way isn't taken; most sites have both.
 		if read.scheme == "http" and not (is_entered and is_near(read.host)) then

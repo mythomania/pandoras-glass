@@ -328,7 +328,7 @@ return function(connection, notes)
 		end, function(got, problem)
 			if not got then return done(problem) end
 			local result = got.body:u()
-			done(result ~= OWNER and result ~= OWNED_ALREADY and problems.new("not_now", "another program has the name " .. name) or nil)
+			done(result ~= OWNER and result ~= OWNED_ALREADY and problems.new("not_now", "another app has the name " .. name) or nil)
 		end)
 		return function() ask_bus("ReleaseName", "s", function(to) to:s(name) end, function() end) end
 	end

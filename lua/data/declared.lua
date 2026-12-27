@@ -108,7 +108,7 @@ end
 --: is_function(M.text, { types.Type, Function({ String }, { Boolean }), String }, { Kind(String) })
 local function any_text(_) return true end
 --: is_function(any_text, { String }, { Boolean })
-M.TEXT = M.text({ is = "text" }, any_text, "a text")
+M.TEXT = M.text({ is = "text" }, any_text, "a string")
 
 function M.choice(choices)
 	--: is(choices, List(String))
@@ -123,7 +123,7 @@ local function amount(least, most, is_whole)
 	--: is(least, Number); is(most, Number); is(is_whole, Boolean)
 	return { type = { is = "number", is_whole = is_whole, least = least, most = most }, read = function(value, wrong)
 		if type(value) == "number" and value >= least and value <= most and (not is_whole or value % 1 == 0) then return value end
-		wrong(("must be a %snumber from %s to %s"):format(is_whole and "whole " or "", least, most))
+		wrong(("must be %s from %s to %s"):format(is_whole and "an integer" or "a number", least, most))
 		return nil
 	end, write = function(value) return value end }
 end
@@ -150,16 +150,16 @@ function M.list(kind, least, most)
 	--: is(kind, Kind(T)); is(least, Optional(Number)); is(most, Optional(Number))
 	return { type = { is = "list", of = kind.type, least = least, most = most }, read = function(value, wrong)
 		if type(value) ~= "table" or value.is ~= "list" then
-			wrong("must be a list")
+			wrong("must be an array")
 			return nil
 		end
 		local out = {} --: is(out, List(T))
 		for i, one in ipairs(value.items) do
-			local own = kind.read(one, function(why) wrong(("part %d %s"):format(i, why)) end)
+			local own = kind.read(one, function(why) wrong(("item %d %s"):format(i, why)) end)
 			if own ~= nil then out[#out + 1] = own end
 		end
 		if least and #out < least or most and #out > most then
-			wrong(("must have %d parts"):format(least or most or 0))
+			wrong(("must have length %d"):format(least or most or 0))
 			return nil
 		end
 		return out

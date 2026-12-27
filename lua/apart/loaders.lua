@@ -71,7 +71,7 @@ return function(files, architecture)
 		if file then
 			local said = asks(file)
 			file:close()
-			if not said then return nil, path .. " is no library for a machine with 64 bits" end
+			if not said then return nil, path .. " isn't a 64-bit library" end
 			for _, need in ipairs(said.needs) do
 				if need:find("^libc%.musl") then return "ours" end
 			end

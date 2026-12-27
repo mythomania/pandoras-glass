@@ -1,13 +1,13 @@
--- YAML 1.2.2 as it's written: what is in it, with the place of everything, also if something is wrong with it. The types are those of the core schema (section 10.3), so `no` is a text; what readers of 1.1 take for
+-- YAML 1.2.2 as it's written: what is in it, with the place of everything, also if something is wrong with it. The types are those of the core schema (section 10.3), so `no` is a string; what readers of 1.1 take for
 -- something else is told by `doubt`.
 --
 --   yaml_read.read(text) -> tree.Read. Its root has a node for each document
 --   yaml_read.alone(source) -> the Node of a value that stands alone, or nil and why it isn't one
 --   yaml_read.kind_of(source) -> what a text without quotes is: "text", "number", "yes or no" or "nothing"
 --   yaml_read.doubt(source) -> what others take a text without quotes for, in words, or nil
--- Node.style: "plain", '"', "'", "|", ">", "block", "flow", "pair" (`[a: b]`), or "" where nothing is written. Node.value of what is the same as another (kind "same"): that one's name; Node.same is that one, always one above it.
+-- Node.style: "plain", '"', "'", "|", ">", "block", "flow", "pair" (`[a: b]`), or "" where nothing is written. Node.value of an alias (kind "same"): the anchor's name; Node.same is the anchored node, always above it.
 --
--- A mistake takes the entry that it's in, with all lines that are further in than this one.
+-- A syntax error takes the item that it's in, with all lines that are further in than this one.
 local tree = require("data.tree")
 local utf8 = require("unicode.utf8")
 
@@ -21,7 +21,7 @@ local M = {}
 local byte, find, max, sub = string.byte, string.find, math.max, string.sub
 local TAB, NEWLINE, RETURN, SPACE, QUOTE, HASH, SINGLE, COMMA, DASH, COLON, QUESTION, OPEN_LIST, CLOSE_LIST, OPEN_RECORD, CLOSE_RECORD = 9, 10, 13, 32, 34, 35, 39, 44, 45, 58, 63, 91, 93, 123, 125
 local MOST_DEPTH = 200
-M.TWICE = "Duplicate name. YAML doesn't allow this."
+M.TWICE = "Duplicate key."
 
 -- What a plain text is -------------------------------------------------------------------------
 
@@ -54,8 +54,8 @@ function M.doubt(source)
 	local word = #source <= 3 and OLD_WORDS[source:lower()]
 	if word and (source == source:lower() or source == source:upper() or source == source:sub(1, 1):upper() .. source:sub(2):lower()) then return word end
 	if not find(source, "^[-+.%d]") then return nil end
-	if find(source, "^[-+]?%d[%d_]*:[0-5]?%d") and find(source, "^[-+]?%d[%d_:]*%.?[%d_]*$") then return "a number, counted in sixties" end
-	if find(source, "^[-+]?0[0-7_]+$") then return "a number with eight digits, not ten" end
+	if find(source, "^[-+]?%d[%d_]*:[0-5]?%d") and find(source, "^[-+]?%d[%d_:]*%.?[%d_]*$") then return "a sexagesimal number" end
+	if find(source, "^[-+]?0[0-7_]+$") then return "an octal number" end
 	if find(source, "^[-+]?0b[01_]+$") or kind_of(source) == "text" and find(source, "^[-+]?[%d.][%d_.]*$") and find(source, "_", 1, true) then return "a number" end
 	return nil
 end
@@ -295,7 +295,7 @@ local function lines_text(r, p, col)
 	local head = sub(text, p, first_last)
 	local style, marks, rest = head:match("^([|>])([%d+-]*)(.*)$")
 	local digit, sign = (marks or ""):match("%d"), (marks or ""):match("[+-]")
-	if not style or not rest or #(marks or "") > 2 or digit == "0" or rest:find("[^ \t]") and not rest:find("^[ \t]+#") then return broken(p, region_end(r, p, col), text, "Nothing can stand here behind " .. (style or "|") .. " but a comment."), region_end(r, p, col) + 1 end
+	if not style or not rest or #(marks or "") > 2 or digit == "0" or rest:find("[^ \t]") and not rest:find("^[ \t]+#") then return broken(p, region_end(r, p, col), text, "Only a comment is allowed after " .. (style or "|") .. "."), region_end(r, p, col) + 1 end
 	local comment = rest:find("#", 1, true)
 	if comment then r.comments[#r.comments + 1] = { from = p + #head - #rest + comment - 2, to = first_last } end
 	local own, indent, last, at = {}, digit and max(col, 0) + (tonumber(digit) or 0), first_last, find(text, "\n", first_last + 1, true)
@@ -389,13 +389,13 @@ local function value(r, p, col, in_brackets)
 		if name and after then
 			local node = tree.new("same", p - 1, after - 1)
 			node.value, node.same = name, r.named[name]
-			if not node.same then node.entry.why = "*" .. name .. " needs &" .. name .. " somewhere above it." end
+			if not node.same then node.entry.why = "*" .. name .. " has no anchor &" .. name .. " above it." end
 			return node, after
 		end
 	end
 	if find(text, "^[%%@`|>*]", p) then
 		local last = in_brackets and max(p, plain_end(r, p, true)) or line_end(r, p)
-		return broken(p, last, text, "A text can't begin with " .. sub(text, p, p) .. " without quotes."), last + 1
+		return broken(p, last, text, "A string that begins with " .. sub(text, p, p) .. " needs quotes."), last + 1
 	end
 	return plain(r, p, col, in_brackets)
 end
@@ -476,7 +476,7 @@ flow = function(r, p, col)
 			else item = tree.new("nothing", after - 1, after - 1) end
 			local entry = item.entry
 			entry.name, entry.name_from, entry.name_to, entry.from, entry.first = named.value, named.entry.value_from, named.entry.value_to, q - 1, q - 1
-			if tree.is_holder(named) then entry.name, entry.why = sub(text, named.entry.value_from + 1, named.entry.value_to), "A name that is a list or a record can only be edited as text." end
+			if tree.is_holder(named) then entry.name, entry.why = sub(text, named.entry.value_from + 1, named.entry.value_to), "A key that is a list or a mapping can only be edited as text." end
 			if named.entry.why and not entry.why then entry.why = named.entry.why end
 			entry.to = max(after - 1, entry.name_to)
 			entry.last = entry.to
@@ -501,7 +501,7 @@ local function key_at(r, p)
 	local text = r.text
 	local _, _, from = marks_at(r, p)
 	local c = byte(text, from) or 0
-	if c == QUESTION and is_space(byte(text, from + 1)) then return { from = from, to = from, name = "?", after = from + 1, why = "A name after ? can only be edited as text." } end
+	if c == QUESTION and is_space(byte(text, from + 1)) then return { from = from, to = from, name = "?", after = from + 1, why = "A key after ? can only be edited as text." } end
 	if c == QUOTE or c == SINGLE then
 		local closed, last = quote_end(r, from, 0), line_end(r, from)
 		if not closed or closed > last then return nil end
@@ -545,7 +545,7 @@ local function after_mark(r, p, col, is_named, from)
 					table.remove(found, 1)
 				end
 				node, after = block(r, q, far, is_named and far == col and col - 1 or col)
-				if find(sub(text, q - far, q - 1), "\t", 1, true) then node.entry.why = node.entry.why or "YAML doesn't allow tabs for indenting." end
+				if find(sub(text, q - far, q - 1), "\t", 1, true) then node.entry.why = node.entry.why or "YAML doesn't allow tabs for indentation." end
 				if tree.is_holder(node) and node.style == "block" then for i, one in ipairs(found) do table.insert(node.comments, i, one) end end
 				for _, one in ipairs(found) do r.comments[#r.comments + 1] = one end
 				if behind then
@@ -567,7 +567,7 @@ local function after_mark(r, p, col, is_named, from)
 			if rest <= r.stop and c2 ~= NEWLINE and not (c2 == HASH and is_space(byte(text, rest - 1))) then
 				local last = region_end(r, first, col)
 				local why = node.entry.why
-				if not why then why = c2 == COLON and "A text with a colon and a space needs quotes." or "Only one value can be here." end
+				if not why then why = c2 == COLON and "A string with “: ” needs quotes." or "Only one value is allowed here." end
 				node, after = broken(first, last, text, why), last + 1
 			end
 		end
@@ -616,7 +616,7 @@ block = function(r, p, col, parent)
 			entry.name, entry.name_from, entry.name_to = key.name, key.from - 1, key.to
 		else
 			after = region_end(r, at, col) + 1
-			item = broken(at, after - 1, text, is_list and "Items of this list begin with -." or is_dash(text, at) and "An item of a list can't be between names." or "Missing colon and value.")
+			item = broken(at, after - 1, text, is_list and "Items of this list must begin with -." or is_dash(text, at) and "A list item can't be between keys." or "Missing colon and value.")
 		end
 		node.items[#node.items + 1] = item
 		last = max(after - 1, item.entry.to)
@@ -624,7 +624,7 @@ block = function(r, p, col, parent)
 		local q, far = gap(r, after, found)
 		if q <= r.stop and far and far > col then
 			local end_ = region_end(r, q, col)
-			local extra = broken(q, end_, text, "This line is indented, but nothing above it can have more in it.")
+			local extra = broken(q, end_, text, "Unexpected indentation.")
 			for _, one in ipairs(found) do node.comments[#node.comments + 1], r.comments[#r.comments + 1] = one, one end
 			node.items[#node.items + 1], last, found = extra, end_, {}
 			q, far = gap(r, end_ + 1, found)
@@ -655,7 +655,7 @@ local function doubts_in(node, uses)
 	local entry = node.entry
 	if node.kind == "text" and node.style == "plain" and node.tag == "" or node.kind == "number" then
 		local other = M.doubt(node.value)
-		if other then entry.note = "Some programs read this as " .. other .. "." end
+		if other then entry.note = "Some parsers read this as " .. other .. "." end
 	end
 	local many = node.anchor ~= "" and uses[node.anchor] or 0
 	if many > 0 then entry.uses, entry.note = many, "Also used in " .. many .. (many == 1 and " other place." or " other places.") end
@@ -745,7 +745,7 @@ function M.alone(source)
 	local read = M.read(source, nil)
 	local one, first = read.root.items[1], read.mistakes[1]
 	if first then return nil, first.why end
-	if not one or #read.root.items ~= 1 then return nil, "Only one value can be here." end
+	if not one or #read.root.items ~= 1 then return nil, "Only one value is allowed here." end
 	return one, nil
 end
 --: is_function(M.alone, { String }, { Optional(Node), Optional(String) })

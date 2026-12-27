@@ -183,7 +183,7 @@ function M.new(o)
 				-- It can't be checked right now, for example without a connection.
 				if found.is ~= "done" and found.is ~= "failed" then return told(why) end
 				o.another(at)
-				told(found.is == "done" and "“" .. name .. "” was changed or replaced in the meantime, so nothing was done. The current version is shown now."
+				told(found.is == "done" and "“" .. name .. "” has changed on disk. Nothing was done."
 					or "“" .. name .. "” no longer exists.")
 			end)
 		end)
@@ -207,7 +207,7 @@ function M.new(o)
 			local now = thing.told_by(one)
 			if told_by and now and now ~= told_by then
 				if thing.part(types, one, "folders.folder.Folder") then return told(nil, "“" .. name .. "” was replaced by another folder.") end
-				if is_own then return told(nil, "“" .. name .. "” was changed in the meantime. To remove it, move it to the trash.") end
+				if is_own then return told(nil, "“" .. name .. "” has changed on disk. To remove it, move it to the trash.") end
 			end
 			told(one.seen, "")
 		end)
@@ -217,7 +217,7 @@ function M.new(o)
 	local function losses_text(verb, losses)
 		--: is(verb, String); is(losses, List(results.Loss))
 		local first = losses[1]
-		return first and (#losses == 1 and "1 thing" or #losses .. " things") .. " couldn't be " .. verb .. ": " .. first.what .. " (" .. first.why .. ")" or nil
+		return first and (#losses == 1 and "1 item" or #losses .. " items") .. " couldn't be " .. verb .. ": " .. first.what .. " (" .. first.why .. ")" or nil
 	end
 	--: is_function(losses_text, { String, List(results.Loss) }, { Optional(String) })
 
@@ -391,7 +391,7 @@ function M.new(o)
 		--: is(from_at, String); is(to_at, String); is(each, Function({ Number }, { Optional(way.ToMove) })); is(moved, Function({ Number, way.MovedItem }, {}))
 		--: is(is_stopped, Function({}, { Boolean })); is(told, Told)
 		local ask, at = o.move_all, 0
-		if not ask then return told("Files can't be moved together here.") end
+		if not ask then return told("Moving several items at once isn't supported here.") end
 		local function go_on()
 			local items = {} --: is(items, List(way.ToMove))
 			if not is_stopped() then

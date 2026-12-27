@@ -2,7 +2,7 @@
 --
 --   zip(tools) -> the Format. tools: { now_ms, wake, unix_time(), memory: bind.memory }. An empty file is an archive with nothing in it
 --
--- What nothing here can do: read content that is encrypted or packed in another way than "deflate". Such entries are there, and are renamed and kept as they are.
+-- What nothing here can do: read content that is encrypted or compressed with another method than "deflate". Such entries are there, and are renamed and kept as they are.
 -- When something was changed is known if the archive says it in UTC, as Info-ZIP does; else it has a time without a time zone.
 -- Entries that overlap have no honest reason, and are how a small archive unpacks to a huge one, so such an archive fails.
 -- What was signed is only known by the names of the signatures: META-INF of a jar, and those of Office's documents. An APK's is behind the last entry.
@@ -141,7 +141,7 @@ local function read_entries(list, count, shift, listed_at)
 		local names, extras, comments = number(list, own + 28, 2), number(list, own + 30, 2), number(list, own + 32, 2)
 		local extra_at = own + LISTED_BYTES + names
 		local after = extra_at + extras + comments
-		if list:sub(own, own + 3) ~= LISTED or after > #list + 1 then return nil, "its directory is incomplete" end
+		if list:sub(own, own + 3) ~= LISTED or after > #list + 1 then return nil, "its central directory is truncated" end
 		local extra, long = without_64(list:sub(extra_at, extra_at + extras - 1))
 		local packed_bytes, size, at = number(list, own + 20, 4), number(list, own + 24, 4), number(list, own + 42, 4)
 		if long then
@@ -246,7 +246,7 @@ return function(tools)
 		steps.now(file.read_part({ from_byte = entry.at, count_bytes = ENTRY_BYTES }, function(head)
 			if head.is ~= "done" then return fail(head) end
 			local from = entry.at + ENTRY_BYTES + number(head.value, 27, 2) + number(head.value, 29, 2)
-			if head.value:sub(1, 4) ~= ENTRY or from + entry.packed_bytes > entry.next_at then return fail(results.failed("it's damaged: its data isn't where the archive says")) end
+			if head.value:sub(1, 4) ~= ENTRY or from + entry.packed_bytes > entry.next_at then return fail(results.failed("it's damaged: its local file header doesn't match the central directory")) end
 			next_(from)
 		end))
 	end
@@ -255,7 +255,7 @@ return function(tools)
 		--: is(file, files.File)
 		--: is(item, archives.Item)
 		local entry = assert(known[item])
-		local why = entry.flags % 2 == IS_ENCRYPTED and "it's encrypted" or entry.method ~= STORED and entry.method ~= DEFLATED and "it's packed in a way that can't be read here" or nil
+		local why = entry.flags % 2 == IS_ENCRYPTED and "it's encrypted" or entry.method ~= STORED and entry.method ~= DEFLATED and "its compression method isn't supported" or nil
 		if why then return { unpacks_before_bytes = nil, read_part = function(_, told) return results.later(tools, told, results.failed(why)) end } end
 		if entry.method == STORED then
 			local from, crc, checked = nil, 0, 0
