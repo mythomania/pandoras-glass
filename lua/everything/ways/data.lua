@@ -1,6 +1,6 @@
 -- Shows files with structured data, such as JSON, as a tree, as a table for a list of records (data.records), or as text. All of them are views of one open text (everything.open_text), so they share undo and saving.
 --
---   data(tools, coloring, view_of, schemas, fonts) -> a Way. fonts(): what can be chosen as a font, the general ones first; nil if they can't be known. coloring: as for open_text.open. view_of(format): "tree" or "text", as set by the user for files of that format; nil: as a tree, unless the file is too large to edit quickly that way. The view
+--   data(tools, coloring, view_of, schemas, fonts, drawing) -> a Way. fonts(): what can be chosen as a font, the general ones first; nil if they can't be known. drawing: everything.ways.document's, for the texts that `around.render` makes documents of: such a row folds, and holds the document once it's unfolded; nil: they are shown as they are written. coloring: as for open_text.open. view_of(format): "tree" or "text", as set by the user for files of that format; nil: as a tree, unless the file is too large to edit quickly that way. The view
 --     that was selected for a file is stored with its window
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
@@ -34,6 +34,8 @@ local things = require("ui.things")
 local typing = require("ui.typing")
 local values = require("web.values")
 local way = require("everything.way")
+local document_way = require("everything.ways.document")
+local seens = require("everything.seen")
 
 --: local Entry = language.Entry
 --: extends(grid_shown.Shown, shown.Shown); extends(grid_shown.Colors, drawings.Colors)
@@ -55,6 +57,13 @@ local SAID = { name = "said" } --: is(SAID, looks.Rule)
 local swatches = {} --: is(swatches, Map(looks.Rule, Map(Number, looks.Rule)))
 -- is_general: a default instead of an installed family
 --: Family = { name = String, label = String, is_fixed = Boolean, is_general = Boolean }
+-- A text that is shown as a document: what draws it, and what it shows and how it looks by now.
+--: Unfolded = {
+--:   drawn = document_way.Drawn,
+--:   content = Optional(String),
+--:   worn = Optional(seens.Document),
+--:   scale = Number,
+--: }
 local function swatch_of(color, rule)
 	--: is(color, Number); is(rule, looks.Rule)
 	local all = swatches[rule] or {} --: is(all, Map(Number, looks.Rule))
@@ -94,8 +103,8 @@ end
 --: is_function(at_level, { String, Number, Optional(looks.Color) }, { looks.Rule })
 
 
-return function(tools, coloring, view_of, schemas_, families_of)
-	--: is(families_of, Optional(Function({}, { List(Family) })))
+return function(tools, coloring, view_of, schemas_, families_of, drawing)
+	--: is(families_of, Optional(Function({}, { List(Family) }))); is(drawing, Optional(document_way.Drawing))
 	--: is(schemas_, Schemas)
 	--: is(tools, results.Tools); is(coloring, open_text.Coloring); is(view_of, Function({ String }, { Optional(String) }))
 	local function open(around, told)
@@ -202,6 +211,50 @@ return function(tools, coloring, view_of, schemas_, families_of)
 			end
 			--: is_function(color_cell, { String, looks.Rule, String }, { things.Cell })
 
+			-- The texts that are unfolded, by the key of their entry, with what draws them once they were seen.
+			local unfolded, documents = {}, {} --: is(unfolded, Set(String)); is(documents, Map(String, Unfolded))
+			local kept_unfolded = saved.unfolded
+			for _, one in ipairs(kept_unfolded and values.items(kept_unfolded) or {}) do if type(one) == "string" then unfolded[one] = true end end
+			local function rendered_of(line)
+				--: is(line, structures.Line)
+				local render, one = around.render, line.entry
+				if not drawing or not render or not around.is_derived or one.kind ~= "text" or line.unset then return nil end
+				-- Of derived data, what is shown is the value itself.
+				return render(structure.names(line), structure.shown(one))
+			end
+			--: is_function(rendered_of, { structures.Line }, { Optional(way.Rendered) })
+			local function fold(key, is_open)
+				--: is(key, String); is(is_open, Boolean)
+				unfolded[key] = is_open or nil
+				local known = documents[key]
+				if known and not is_open then
+					known.drawn.close()
+					documents[key] = nil
+				end
+				noted:wrote("unfolded")
+				around.keep()
+			end
+			--: is_function(fold, { String, Boolean }, {})
+			local function document_of(key)
+				--: is(key, String)
+				local draws = drawing
+				if not draws then error("nothing draws documents here", 0) end
+				local known = documents[key] or { drawn = draws.draw(around, function() end, "document " .. key), content = nil, worn = nil, scale = 0 } --: is(known, Unfolded)
+				documents[key] = known
+				local look, line = around.seen("text", around.thing).document, structure.line(key)
+				if known.worn ~= look or known.scale ~= scale then
+					known.worn, known.scale = look, scale
+					known.drawn.wear(look, scale)
+				end
+				local rendered = line and rendered_of(line)
+				if rendered and known.content ~= rendered.content then
+					known.content = rendered.content
+					known.drawn.show(rendered.content, rendered.format, function(why) if why then around.say(why) end end)
+				end
+				return known.drawn.shown
+			end
+			--: is_function(document_of, { String }, { shown.Shown })
+
 			local function row(key)
 				--: is(key, String)
 				local line, now, out = structure.line(key), structure.typing(), {}
@@ -210,12 +263,15 @@ return function(tools, coloring, view_of, schemas_, families_of)
 				local one, level, unset, options = line.entry, line.level, line.unset, structure.can_change() and descriptions.choices(line.type) or nil
 				if one.kind == "comment" then return { { look = at_level("comment", level + 1, rule("comment").color), text = structure.shown(one) } } end
 				local typed = now and now.key == key and now or nil
+				noted:read("unfolded")
+				local rendered = not typed and rendered_of(line) or nil
 				-- The name, or the position in a list.
 				local name_look, holds = at_level("name", level, nil), one.kind == "record" or one.kind == "list"
 				if typed and typed.what == "name" then out[1] = field_cell(typed, name_look)
 				else
 					local children = {} --: is(children, List(things.Thing))
-					if (holds or unset and line.is_open ~= nil) and one.count > 0 then children[1] = { kind = "group", key = "mark", look = MARKED, children = { { kind = "text", key = "sign", look = rule(line.is_open and "open" or "closed"), text = "" } } } end
+					if (holds or unset and line.is_open ~= nil) and one.count > 0 then children[1] = { kind = "group", key = "mark", look = MARKED, children = { { kind = "text", key = "sign", look = rule(line.is_open and "open" or "closed"), text = "" } } }
+					elseif rendered then children[1] = { kind = "group", key = "mark", look = MARKED, children = { { kind = "text", key = "sign", look = rule(unfolded[key] and "open" or "closed"), text = "" } } } end
 					local said = one.name
 					children[#children + 1] = { kind = "text", key = "said", look = said and not unset and rule("said") or seen_as("said", rule("number")), text = said or one.index > 0 and tostring(one.index - 1) or "" }
 					out[1] = { look = name_look, thing = { kind = "group", key = "in", look = rule("in"), children = children } }
@@ -225,6 +281,8 @@ return function(tools, coloring, view_of, schemas_, families_of)
 				local missing = nil --: is(missing, Optional(String))
 				if typed and typed.what == "value" then out[2] = field_cell(typed, look)
 				elseif one.key == "new" then out[2] = { look = look, text = "" }
+				elseif rendered and unfolded[key] then out[2] = { look = look, thing = { kind = "document", key = "rendered", document = key, label = one.name or "" } }
+				elseif rendered then out[2] = { look = seen_as("value", rule("much")), text = rendered.summary }
 				elseif options and options[1] ~= "true" then
 					local now = unset and unset.holds or not unset and structure.typed_of(one) or nil
 					local is_known = false
@@ -269,11 +327,25 @@ return function(tools, coloring, view_of, schemas_, families_of)
 			-- Clicking the arrow expands or collapses the entry.
 			list.o.pressed = function(key, p)
 				local line = structure.line(key)
-				if not line or line.is_open == nil or line.entry.count == 0 and not line.unset or p.shift or p.ctrl then return false end
+				if not line or p.shift or p.ctrl then return false end
+				local folds = rendered_of(line) ~= nil
+				if not folds and (line.is_open == nil or line.entry.count == 0 and not line.unset) then return false end
 				local em = around.person.style(16).size * scale
 				if p.x > (BEFORE + (line.level - 1) * LEVEL + MARK) * em then return false end
-				structure.toggle(key)
+				if folds then fold(key, not unfolded[key]) else structure.toggle(key) end
 				return true
+			end
+			-- Enter and the arrows fold a text that is a document, as they open a record.
+			local first_key = list.o.first
+			list.o.first = function(e)
+				local meant = structure.active()
+				local key = meant and not e.ctrl and not e.alt and not e.shift and (e.key == "enter" or e.key == "right" or e.key == "left") and meant.key
+				local line = key and structure.line(key)
+				if key and line and rendered_of(line) and (e.key == "enter" or (e.key == "right") ~= (unfolded[key] == true)) then
+					if not e.again then fold(key, not unfolded[key]) end
+					return true
+				end
+				return first_key ~= nil and first_key(e)
 			end
 
 			local function end_search()
@@ -624,7 +696,8 @@ return function(tools, coloring, view_of, schemas_, families_of)
 					above[#above + 1] = { kind = "button", key = "as_tree", look = sheet.choice, text = around.label("as_structure"), press = function() show("tree") end }
 				end
 				return text.page(sheet, above)
-			end, documents = function()
+			end, documents = function(name)
+				if name ~= "table" then return document_of(name) end
 				local now = seen
 				if not now then error("there is no table", 0) end
 				return now.shown
@@ -656,6 +729,7 @@ return function(tools, coloring, view_of, schemas_, families_of)
 					now.grid:end_cut(nil)
 				end
 				stop_following()
+				for _, one in pairs(documents) do one.drawn.close() end
 				structure.close()
 				text.field:help_with(nil)
 				text.close(tell)
@@ -673,6 +747,10 @@ return function(tools, coloring, view_of, schemas_, families_of)
 				for i, key in ipairs(is_text and opened or structure.out()) do open_now[i] = key end
 				local fields_, now = { scale = scale, as = chosen, open = { is = "list", items = open_now } }, seen --: is(fields_, Map(String, json.Json))
 				if now then fields_.list, fields_.grid = now.key, now.grid:out() end
+				local folded_out = {} --: is(folded_out, List(json.Json))
+				for key in pairs(unfolded) do folded_out[#folded_out + 1] = key end
+				table.sort(folded_out, function(a, b) return tostring(a) < tostring(b) end)
+				if #folded_out > 0 then fields_.unfolded = { is = "list", items = folded_out } end
 				if graph then fields_.graph = graph_key end
 				if is_put_off then fields_.no_schema = true end
 				if shows_unset then fields_.unset = true end

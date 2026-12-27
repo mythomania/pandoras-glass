@@ -222,6 +222,8 @@ Taken by the agent that wrote the design in [lists](lists.md), not settled by th
 - **What the card shows:** name, creator, character version, tags, the long texts, alternate and group-only greetings, example messages. Taken: no picture, lorebook or extensions, which the info panel has.
 - **`{{user}}` is shown as "You",** `{{char}}` as the nickname or name. Taken: other placeholders, such as `{{time}}`, stay as written.
 - **A card field with the escapes `\r\n` as text** (a card that was escaped twice) shows them as text. Taken: left, as that is what the file says.
+- **A long text unfolded in the metadata window** is at most 320 pixels high and scrolls inside its row, as every document that isn't a window's main part. Taken: that. Open: whether it should be as high as its text, so that only the window scrolls.
+- **Which texts fold there:** those of more than 80 bytes or more than one line; shorter ones are shown as before, with `{{char}}` as written. Taken: that.
 - **Cards in the web page.** Taken: not there. A page can't read the bytes of a PNG, so the computer has to read the card for it.
 
 ## Checking scripts, and running them
