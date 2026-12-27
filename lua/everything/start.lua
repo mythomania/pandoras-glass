@@ -198,10 +198,12 @@ end
 -- What it's shown with ---------------------------------------------------------------------------------
 
 local count, session = 0, tostring(sys.unix_time())
-local reach = require("everything.reach").here(require("web.reaching").new({ begins = begins, log = log, change_key = function()
+local reached = require("web.reaching").new({ begins = begins, log = log, change_key = function()
 	count = count + 1
 	return session .. "-" .. count
-end }), types)
+end })
+local reach = require("everything.reach").here(reached, types)
+local lists = require("everything.listed_here")({ disk = disk, reached = reached, reach = reach, types = types, path_of = on_disk.path_of })
 -- Pictures that are only seen in part have no file, and other programs want one. By their content, so that the same one is there once. After a week nobody needs one any more (seconds).
 local given, KEPT_FOR = sys.own_directory("cache"), 7 * 86400
 given = given and made(given .. "/given")
@@ -357,7 +359,7 @@ do
 	end end
 	table.sort(command_ids)
 end
-local settings = own_settings.new({ others = { appearance = true, data_files = true, model_limits = true }, now = settings_before.now, problem = function()
+local settings = own_settings.new({ others = { appearance = true, default_view = true, json_schemas = true, model_limits = true }, now = settings_before.now, problem = function()
 	local _, why = settings_target()
 	return why
 end, description = { type = settings_described.type({ "folder", "picture", "film", "model", "data", "text", "unknown" }, card_ids, command_ids), names = {}, opens = { "appearance", "appearance/default" }, has_all = true, holds = function(names)
@@ -608,6 +610,7 @@ local model_opening = model_card and read_model and require("model.opening")({ m
 		most_bytes = function() return model_limit("max_geometry_mebibytes", 256) * 2 ^ 20 end, longest_ms = function() return model_limit("max_draw_seconds_per_frame", 10) * 1000 end,
 		most_textures = function() return model_limit("max_texture_memory_mebibytes", 256) * 2 ^ 20 end }) })
 local model_way = model_opening and require("everything.ways.model").new({ now_ms = sys.now_ms, opener = require("everything.opening_models")({ path_of = on_disk.path_of, opening = model_opening, set_of = function(path) return look.seen("model", path).model end }) })
+local text_way = require("everything.ways.text")(coloring, nil, require("everything.text_place"))
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -623,7 +626,14 @@ local ways = {
 	data_way,
 	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
 	require("everything.ways.link")(),
-	require("everything.ways.text")(coloring, nil, require("everything.text_place")),
+	require("everything.ways.document").new({ text = text_way, view_of = look.view, draw = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake }, colorer = coloring.colorer, languages = function() return sys.languages end,
+		path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, read_picture = function(path, fit, done)
+			-- Never a device or a pipe, which a document from somebody else could name.
+			local about = sys.files.status(path)
+			if not about or about.kind ~= "file" then return done(nil, "It isn't there.") end
+			sys.read_picture({ path = path }, { fit = fit }, done)
+		end }) }),
+	text_way,
 	require("everything.ways.unknown")(),
 }
 -- Before the Way for tables and data, which would show a .gltf as JSON.
@@ -727,7 +737,7 @@ local function serve(now, bases, devices, keep)
 			return false
 		end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
 		return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
-	end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
+	end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools), documents = require("everything.rendering_texts")(tools),
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 		look = settings.fields })
 end
@@ -882,7 +892,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 	share = function(path, bound)
 		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
-	smalls = require("everything.smalls")({ now_ms = sys.now_ms, wake = sys.wake, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
+	list = lists.list, smalls = require("everything.smalls")({ glance = lists.glance, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
 		-- Only a model's preview depends on settings.
 		local name = one.name:lower()
 		if not model_way or not (name:find("%.glb$") or name:find("%.gltf$")) then return "" end

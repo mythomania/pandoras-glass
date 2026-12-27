@@ -102,6 +102,7 @@ function M.type(ids, cards, commands)
 	of_types[#of_types + 1] = field("interface", partial, "Search, menus and dialogs. Toolbars only take the fonts.")
 	local views = {} --: is(views, List(types.Field))
 	for i, one in ipairs(languages.formats) do views[i] = field(one.id, { is = "text", choices = { "tree", "text" } }, one.label .. " files. Not set: as a tree, or as text if the file is so large that the tree is slow.") end
+	views[#views + 1] = field("markdown", { is = "text", choices = { "formatted", "text" } }, "Markdown files. Not set: formatted, or as text if the file is very large.")
 	for _, id in ipairs({ "csv", "tsv" }) do views[#views + 1] = field(id, { is = "text", choices = { "table", "text" } }, id:upper() .. " files. Not set: as a table.") end
 	local formats = {} --: is(formats, List(types.Field))
 	for i, one in ipairs(languages.formats) do formats[i] = field(one.id, { is = "boolean" }, "Use schemas for " .. one.label .. " files.") end
@@ -138,15 +139,13 @@ function M.type(ids, cards, commands)
 			field("by_type", { is = "record", fields = of_types, others = partial }, "By type of file."),
 			field("by_path", { is = "record", fields = {}, others = partial }, "By file or folder, with its path as the name."),
 		}), "Colors, fonts, transparency, and how things are shown. What is said of a type counts more than the default, and of a path more than of its type."),
-		field("data_files", record({
-			field("default_view", record(views), "How data files open, by format."),
-			field("schemas", record({
-				field("enabled", BOOLEAN, "Use schemas, which say what can be in a data file."),
-				field("enabled_by_format", record(formats), "By format."),
-				field("by_file_name", { is = "record", fields = {}, others = TEXT }, "Name or pattern such as *.app.json, and the address or path of its schema, or none."),
-				field("allowed_hosts", { is = "record", fields = {}, others = BOOLEAN }, "Hosts from which schemas are always downloaded without asking."),
-			}), "Schemas of data files."),
-		}), "JSON, YAML, TOML and similar files."),
+		field("default_view", record(views), "How files open, by format."),
+		field("json_schemas", record({
+			field("enabled", BOOLEAN, "Use schemas, which say what can be in a data file."),
+			field("enabled_by_format", record(formats), "By format."),
+			field("by_file_name", { is = "record", fields = {}, others = TEXT }, "Name or pattern such as *.app.json, and the address or path of its schema, or none."),
+			field("allowed_hosts", { is = "record", fields = {}, others = BOOLEAN }, "Hosts from which schemas are always downloaded without asking."),
+		}), "JSON Schemas of data files (JSON, YAML, TOML and similar)."),
 		field("clipboard_history", record({
 			field("enabled", BOOLEAN, "Remember what is copied."),
 			field("record_other_programs", BOOLEAN, "Also what is copied in other programs."),

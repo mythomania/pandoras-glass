@@ -337,7 +337,11 @@ function M.new(o)
 				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)
 			end, zoom = function(by)
 				if by then zoom_at(by, size_w / 2, size_h / 2) else reset() end
-			end, behind = behind, says = function()
+			end, behind = behind, takes = function()
+				-- As a picture with clear parts: where nothing of the model is drawn, the pointer goes to what is behind the window.
+				if behind() ~= "nothing" then return nil end
+				return {}
+			end, says = function()
 				noted:read("says")
 				if trouble then return trouble end
 				local now = showing

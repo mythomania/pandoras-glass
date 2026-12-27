@@ -75,7 +75,8 @@ local M = {}
 --: ListBlock = { is = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
 --: Quote = { is = "quote", blocks = List(Block) }
 --: Group = { is = "group", what = results.Content(String), blocks = List(Block) }
---: Cell = { blocks = List(Block), is_heading = Boolean, columns = Number, rows = Number }
+-- align: "left", "center" or "right"; nil: not said.
+--: Cell = { blocks = List(Block), is_heading = Boolean, align = Optional(String), columns = Number, rows = Number }
 --: TableBlock = { is = "table", rows = List(List(Cell)) }
 --: Line = { is = "line" }
 --: Unknown = { is = "unknown", what = results.Content(String) }

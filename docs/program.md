@@ -19,6 +19,14 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 
 **A Way** (`everything/way.lua`) shows one kind of thing. `start.lua` has the list, and the first one that supports a thing is used. A Way provides its own actions (`actions`), editing tools (`tools`) and the things it contains (`things`). It doesn't define shortcuts, gestures, menus or anything around the thing. Things without a Way are shown by name.
 
+**A Markdown file opens formatted** (`everything/ways/document.lua`). `lua/documents/markdown.lua` reads it. In a window, `lua/pages` draws it (`everything/drawn_document.lua`); in a web page the computer sends HTML made from the same tree (`everything/rendering_texts.lua`) and the browser lays it out (`page/everything/drawing_documents.js`).
+
+- **"Edit"** (Ctrl+E) shows the text at the place that was read, "Show formatted" goes back; in a web page the text begins at its start. Both show the same open text, so undo, saving and what isn't saved are those of the text. `markdown` under `default_view` in the settings is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.
+- **Links** (`everything/links.lua`): to a heading, to a file seen from this one (an address that begins with `/` begins at the root of the file system, in a web page at the shared folder), or on the web, which opens in the browser. Other schemes do nothing.
+- **Pictures** are files that the text names, read when they come into view. Nothing is loaded from the network: the picture's description stands there.
+- **Code** has the editor's colors if its language is given and known, up to 256 KB each.
+- **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
+
 **All actions have the same form,** `{ id, needs, run }`, based on ~/git/interact (`lua/actions/`). The actions of a thing come from the functions of its interface, and their parameters are what the action needs (`everything/doing.lua`). If something is missing, it's requested in a way that fits how the action was started: after a gesture, by clicking a folder; from the command palette, with a picker; for an area, on the picture itself.
 
 These present the actions, and can be replaced without changing things, Ways or actions:
@@ -104,6 +112,9 @@ If another program has changed the file, it isn't overwritten: the window offers
 - Nothing is overwritten. If a name is taken, a number is added. The system call guarantees this, even if another program creates the file at the same moment.
 - **Moving to another file system** copies everything, checks that nothing was changed meanwhile, and only then removes the originals (`files/disk_work.lua`). If it fails or is stopped before that, the copy is removed. It isn't built for Windows.
 - While a folder keeps changing, it's listed again more seldom the longer that takes (`everything/paced.lua`).
+- **A folder window keeps a name and about 100 bytes of status per file** (`everything/listed.lua`). The rest is made for the rows that are drawn, and for what is selected. With 30,000 files, that's 13 MB more than an empty folder. Selecting all of them takes about 5 s and 300 MB, because the actions need each thing.
+- **A folder's tile has a count and the first 12 names,** and isn't watched. It's made again when its folder's date has changed, which the window looks at when it gets the keyboard. In a web page, it needs "Reload".
+- **Several items are moved one after the other,** about 100 per second.
 - Read-only files aren't replaced.
 - Deleted files go to the system's trash (`files/trash.lua`).
 - "Delete permanently" (`deleting.lua`) counts what goes before it can be confirmed, and also removes unsaved changes, undo steps and index entries of it. Links are deleted themselves, except in a window that was opened through one: there the original is deleted, and the question says so. Folders that contain another file system are refused.
@@ -212,4 +223,4 @@ The current behavior is given first.
 5. **Log:** until the program ends, without content and without calls that only read.
 6. **Passwords:** requested after each start. Or stored, for example in the desktop's keyring?
 7. **Confirmation dialogs:** none, since everything can be undone.
-8. **`lua/loose`, `bin/loose`, `examples/` and `lua/example`:** may they be deleted once the program replaces them?
+8. **`lua/loose`, `bin/loose`, `examples/` and `lua/example`:** answered "yes". They are deleted, with the tests that depended on them; `lua/loose` keeps `handing.lua`, `naming.lua` and `taking.lua`, which the program uses.

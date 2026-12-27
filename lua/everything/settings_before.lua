@@ -13,7 +13,7 @@ local M = {}
 --: local Json = json.Json
 --: Fields = Map(String, Json)
 
-M.TABLES = { views = "data_files.default_view", schemas = "data_files.schemas", as = "appearance.color_scheme", all = "appearance.default", light = "appearance.light", dark = "appearance.dark", types = "appearance.by_type", things = "appearance.by_path", preview_drops_mb = "max_drag_preview_megabytes", jpeg_quality = "edited_jpeg_quality" }
+M.TABLES = { views = "default_view", schemas = "json_schemas", as = "appearance.color_scheme", all = "appearance.default", light = "appearance.light", dark = "appearance.dark", types = "appearance.by_type", things = "appearance.by_path", preview_drops_mb = "max_drag_preview_megabytes", jpeg_quality = "edited_jpeg_quality" }
 --: is(M.TABLES, Map(String, String))
 local CLIPBOARD = { on = "enabled", other_programs = "record_other_programs", largest_format_mib = "max_format_mebibytes", all_mib = "max_total_mebibytes" } --: is(CLIPBOARD, Map(String, String))
 local WHEN = { format = "mime_type", encrypted = "encrypted_disk", removable = "removable_disk" } --: is(WHEN, Map(String, String))
@@ -101,7 +101,7 @@ end
 
 function M.look(from, faults)
 	--: is(from, Fields); is(faults, List(String))
-	local out, look, data = {}, {}, {} --: is(out, Fields); is(look, Fields); is(data, Fields)
+	local out, look = {}, {} --: is(out, Fields); is(look, Fields)
 	for name, one in pairs(from) do
 		if name == "as" then look.color_scheme = one
 		elseif name == "all" then look.default = M.partial(one, faults, "all.")
@@ -110,8 +110,8 @@ function M.look(from, faults)
 			local all = {} --: is(all, Fields)
 			for key, each in pairs(fields_of(one)) do all[key] = M.partial(each, faults, name .. "." .. key .. ".") end
 			put(look, name == "types" and "by_type" or "by_path", all)
-		elseif name == "views" then data.default_view = one
-		elseif name == "schemas" then put(data, "schemas", renamed(fields_of(one), { on = "enabled", formats = "enabled_by_format", files = "by_file_name", sites = "allowed_hosts" }, "schemas.", faults))
+		elseif name == "views" then out.default_view = one
+		elseif name == "schemas" then put(out, "json_schemas", renamed(fields_of(one), { on = "enabled", formats = "enabled_by_format", files = "by_file_name", sites = "allowed_hosts" }, "schemas.", faults))
 		elseif name == "model_limits" then
 			local limits = {} --: is(limits, Fields)
 			for key, each in pairs(fields_of(one)) do limits[look_layers.LIMITS_BEFORE[key] or key] = each end
@@ -121,7 +121,6 @@ function M.look(from, faults)
 		else faults[#faults + 1] = name end
 	end
 	put(out, "appearance", look)
-	put(out, "data_files", data)
 	return out
 end
 --: is_function(M.look, { Fields, List(String) }, { Fields })

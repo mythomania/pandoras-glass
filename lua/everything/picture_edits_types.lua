@@ -46,6 +46,7 @@ local own = {
 		fields = {
 			{ name = "is_png", kind = { is = "yes or no" } },
 			{ name = "is_jpeg", kind = { is = "yes or no" } },
+			{ name = "formats", kind = { is = "optional", of = { is = "list", of = { is = "text", holds = "nothing private" } } } },
 			{ name = "jpeg", kind = { is = "optional", of = { is = "type", name = "everything.picture_edits.Jpeg" } } },
 		},
 		functions = {},
@@ -56,6 +57,11 @@ local own = {
 			{ name = "part", kind = { is = "optional", of = { is = "type", name = "everything.picture_edits.Area" } } },
 			{ name = "is_bare", kind = { is = "yes or no" } },
 			{ name = "is_png", kind = { is = "yes or no" } },
+			{ name = "is_jpeg", kind = { is = "optional", of = { is = "yes or no" } } },
+			{ name = "format", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "step", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "most_bytes", kind = { is = "optional", of = { is = "number" } } },
+			{ name = "like_jpeg", kind = { is = "optional", of = { is = "number" } } },
 			{ name = "shapes", kind = { is = "optional", of = { is = "list", of = { is = "type", name = "everything.picture_edits.Shape" } } } },
 		},
 		functions = {},
@@ -64,6 +70,7 @@ local own = {
 		fields = {
 			{ name = "id", kind = { is = "text", holds = "nothing private" } },
 			{ name = "is_png", kind = { is = "yes or no" } },
+			{ name = "format", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
 			{ name = "said", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
 		},
 		functions = {},

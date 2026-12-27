@@ -298,6 +298,60 @@ In the settings, for all, per type (`appearance.by_type.model`) or per file (`ap
 | the limits above | as listed |
 | whether an animation plays at opening (step 3) | no |
 
+## In a web page: the browser draws the model (design, not built)
+
+The first version drew every view on the computer and sent a picture for each turn. That went in as a taken default, and the user overturned it when
+they saw it: "bandwidth AND latency????????", then "consider downscaling textures + progressive streaming idk". They had settled long before that
+the page is a thin client that is "not fucking vnc". So in a page the browser draws the model, and turning it costs no round trip. What follows is the
+design; `lua/everything/drawing_models.lua` and `page/everything/opening_models.js` still do it the old way until it's built.
+
+**What the device gets.** "What a device may see it may keep" is settled, so the model's data is sent. Three kinds of answer, all reads, addressed
+by the file and its hash so that a browser keeps them and nothing stays open on the computer:
+
+- *The description* (JSON, small): the box around the scene, the cameras, what is lacking, the materials as the drawer understands them, the node
+  matrices (folded as `on_card.fold` does), and for each draw where its attributes and indices lie in the pieces, with their kind, stride and count.
+- *Geometry in pieces* of a few MiB: the ranges of the file's buffers that the shown primitives use, as they are stored. glTF's views are what
+  `vertexAttribPointer` and `drawElements` take (kind, parts, normalized, stride, offset; 8-, 16- and 32-bit indices), so the computer converts
+  nothing and the page reads no single number. What the reader's check found damaged is left out, as on the card. Not sent: what no shown primitive
+  uses, and anything else in the file.
+- *Textures*, decoded and scaled down on the computer and encoded again (JPEG, or PNG where there is alpha) so the browser decodes them itself: first
+  all of them at 64 pixels in one answer, then each at the size this device can show, which is the least of `max_texture_size_pixels`, the device's
+  `MAX_TEXTURE_SIZE` and twice the longer side of its view, under a total as `max_texture_memory_mebibytes` gives one on the computer.
+
+**In which order it arrives.** The tile's picture of the model (the small preview, which the page has) stands in the window at once. Then the
+description, then the pieces of the draws that are largest in the opening view first, and the model is turnable as soon as the first draw is
+whole; then the small textures, then the larger ones. A coarse stand-in for a single huge mesh (made by merging vertices on a grid) is not in
+this design: it is a second thing to build and keep right, and is only worth it if large models turn out to feel slow. That is the user's to say.
+
+**What the computer holds, and what preparing costs.** After reading, the computer has the Scene (tables from the file's description) and which
+primitives are sound; the buffers stay in the file and are read by range. The description and the check are kept by the file's hash. Pieces cost a
+read of the file. Textures cost a decode and an encode each, in the locked process that decodes pictures today, and are kept like small previews.
+
+**One drawer or two.** Two ways to the pixels, one of everything else. Shared: reading and checking the file, the Scene, the bounds and the fold,
+the camera (`model/camera.lua`) and the Way with its pointer handling and settings (`ways/model.lua`), both of which already run in the page, and
+how a material is understood. The shading (light, colors, alpha) is one piece of GLSL that both fragment shaders include. Unavoidably twice: the
+calls (Vulkan orders, WebGL calls) and how a vertex is fetched (the card's shader pulls it from a storage buffer, which WebGL 2 doesn't have; the
+browser uses attributes). Not needed in the browser: the count that keeps an order short on the user's card, since a browser guards its own
+graphics process. Different in the browser: textures are sampled with the browser's own samplers and smaller levels; edges are smoothed by its
+multisampling (4 samples where `supersampling_per_axis` is above 1); and depth is turned around only where the browser offers
+`EXT_clip_control`, otherwise near and far are fitted to the scene as the card did before.
+
+**WebGL 2 is the floor.** 32-bit indices, textures of any size with smaller levels, sRGB textures, multisampling and the shader language's
+derivatives are all part of it, and every current browser has it. Where there is none, or the context can't be made, the page shows a picture.
+
+**A weak device.** Next to nothing is known about a device beforehand, so the page measures: it begins with what arrives first and times its
+frames. While a frame takes long it draws smaller during turning, as the Way already does. Limits of its own, lower than the computer's: geometry
+above a limit isn't loaded, and the window shows a still picture from the computer and says so ("This model is too large to turn on this device.
+This is a picture of it.") with a way to load it anyway. Contexts are few (a browser drops the oldest beyond about 16, and a phone drops them in
+the background): a hidden window lets go of its context, and a lost one is filled again from what the browser kept of the answers.
+
+**Small previews and tiles** in a page stay still pictures from the computer.
+
+**Not in this design:** moving parts. The matrices are sent folded, so an animation would need them sent differently.
+
+**Who builds what:** the page gets typed arrays and fetching an answer as bytes from the page's side first (they are missing in the Lua that is
+compiled for the page); the WebGL part is then a Lua module of the page with its GLSL as a text, and no JavaScript file is added.
+
 ## What a model with a million triangles costs
 
 A closed mesh has about half as many vertices as triangles; I take 600,000, each with position, normal and one texture

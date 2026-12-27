@@ -25,7 +25,7 @@ local watching = require("watching")
 --: ListBlock = { is = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
 --: Quote = { is = "quote", blocks = List(Block) }
 --: Group = { is = "group", what = watching.Content, blocks = List(Block) }
---: Cell = { blocks = List(Block), is_heading = Boolean, columns = Number, rows = Number }
+--: Cell = { blocks = List(Block), is_heading = Boolean, align = Optional(String), columns = Number, rows = Number }
 --: TableBlock = { is = "table", rows = List(List(Cell)) }
 --: Unknown = { is = "unknown", what = watching.Content }
 --: Block = OneOf(Paragraph, Heading, Code, ListBlock, Quote, Group, TableBlock, document.Line, Unknown)
@@ -475,7 +475,7 @@ function kinds.Cell(watcher)
 	--: is(watcher, Watcher)
 	local function note(value)
 		--: is(value, document.Cell)
-		local own = { blocks = watching.list(kinds.Block(watcher)).note(value.blocks), is_heading = value.is_heading, columns = value.columns, rows = value.rows } --: is(own, Cell)
+		local own = { blocks = watching.list(kinds.Block(watcher)).note(value.blocks), is_heading = value.is_heading, align = value.align, columns = value.columns, rows = value.rows } --: is(own, Cell)
 		return own
 	end
 	--: is_function(note, { document.Cell }, { Cell })
@@ -484,7 +484,7 @@ end
 --: is_function(kinds.Cell, { Watcher }, { watching.Kind(document.Cell, Cell) })
 function texts.Cell(value)
 	--: is(value, Cell)
-	return watching.fields("Cell", watching.field("blocks", watching.list_text(texts.Block)(value.blocks)) .. watching.field("is_heading", watching.boolean_text(value.is_heading)) .. watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.number_text(value.rows)))
+	return watching.fields("Cell", watching.field("blocks", watching.list_text(texts.Block)(value.blocks)) .. watching.field("is_heading", watching.boolean_text(value.is_heading)) .. watching.field("align", watching.optional_text(watching.quoted)(value.align)) .. watching.field("columns", watching.number_text(value.columns)) .. watching.field("rows", watching.number_text(value.rows)))
 end
 
 function kinds.TableBlock(watcher)

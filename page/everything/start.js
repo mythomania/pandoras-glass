@@ -4,6 +4,7 @@ import { FILES } from "../window/transfer.js";
 import { side } from "../web/asking.js";
 import { dragged, downloading } from "./downloading.js";
 import { offer } from "./handed.js";
+import drawing_documents from "./drawing_documents.js";
 import { look_here } from "./look_here.js";
 import opening_models from "./opening_models.js";
 import opening_pictures from "./opening_pictures.js";
@@ -35,6 +36,7 @@ const parts = {
 		} };
 	},
 	opening_pictures: (/** @type {any} */ o) => opening_pictures({ ...o, edits: o.edits && new Promise(o.edits) }),
+	drawing_documents,
 	opening_models: (/** @type {any} */ o) => opening_models({ ...o, models: new Promise(o.models) }),
 };
 start(/** @type {any} */ (window), /** @type {Parts} */ (parts));

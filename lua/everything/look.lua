@@ -14,7 +14,7 @@
 --     for_type(type, key), for_all(key): applies the settings of this thing to its type, or to everything
 --     change_all(f): as change, for everything. for_folders(key, what): what "sort", "filter" or "layout" says for this folder applies to all folders, replacing their own settings
 --     usual(key): removes the thing's own settings. has_own(key). moved(f): f(address) -> its new address, or nil
---     view(format): how files of that format (data.languages) should open: "tree", "text", or nil: not set
+--     view(format): how files of that format (data.languages, "csv", "tsv" or "markdown") should open, as look_layers has it, or nil: not set
 --     schemas() -> data.schema_settings' Settings. set_schema(pattern, address): address nil: removes the setting. allow_site(host). Both return why it isn't possible, or nil. follow(f) -> stop: calls f() after any change
 --     holds(names) -> what counts for a setting of the file that isn't there, as data.description's; nil: not known, or it isn't one of these. note(names, said): the same for data.description's note
 --   Step: a change that was made. back(), forth(): undo and redo. kept(text): serializes it, with a label. again_from(kept): restores it after a restart; nil: it isn't one
@@ -178,10 +178,8 @@ function M.new(o)
 		--: is(names, List(String))
 		local first, name = names[1] or "", names[2] or ""
 		if first == "graphics_card" then return "none" elseif first == "color_notation" then return notations.by_id(nil).id elseif first == "max_drag_preview_megabytes" then return "16" elseif first == "edited_jpeg_quality" then return "as the file"
-		elseif first == "data_files" then
-			local part = names[3] or ""
-			if name == "default_view" and names[3] then return (part == "csv" or part == "tsv") and "table" or "by size" end
-			return name == "schemas" and (part == "enabled" or part == "enabled_by_format" and names[4]) and "true" or nil
+		elseif first == "default_view" then return names[2] and ((name == "csv" or name == "tsv") and "table" or "by size") or nil
+		elseif first == "json_schemas" then return (name == "enabled" or name == "enabled_by_format" and names[3]) and "true" or nil
 		elseif first ~= "appearance" then return nil elseif name == "color_scheme" then return "system" end
 		local all, at_ = none(), (name == "default" or name == "light" or name == "dark") and 3 or 4
 		for _, layers in ipairs({ o.first, look.own() }) do

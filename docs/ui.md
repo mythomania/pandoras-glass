@@ -46,7 +46,7 @@ If another view of the same data should show it too, it belongs to the data. Oth
 - An element's identity is the path of the `key`s around it. Elements without a key don't count, so wrapping something in a group changes nothing. Keys must be unique among siblings.
 - The focused item of a list stays alive when it's scrolled out of view. If the focused element disappears, the focus returns to where it came from, or to the nearest focusable ancestor.
 
-Undo isn't part of the layer. Text fields undo typing; everything else is up to the program. `things/history.lua` provides a history with a memory limit.
+Undo isn't part of the layer. Text fields undo typing; everything else is up to the program.
 
 ## Layout
 
@@ -130,5 +130,3 @@ With 100,000 songs in a window of 900×1200 pixels, including drawing: selecting
 | `kept`, `choice`, `field`, `place`, `state` | UI state |
 | `meaning`, `atspi` | accessibility |
 | `window`, `person` | windows; text scale, direction and fonts |
-
-`bin/luajit examples/run.lua songs` and `controls` show examples.

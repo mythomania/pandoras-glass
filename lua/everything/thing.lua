@@ -153,10 +153,15 @@ function M.list(reach, types, folder_at, told)
 end
 --: is_function(M.list, { reaching.Reach, described.Types, String, Function({ Optional(List(Thing)), String }, {}) }, {})
 
+function M.is_hidden_name(name)
+	--: is(name, String)
+	return texts.starts(name, ".")
+end
+
 -- Whether file managers hide it by default: its name begins with a dot, or the system marks it as hidden.
 function M.is_hidden(one)
 	--: is(one, Thing)
-	return texts.starts(one.name, ".") or one.value.is_hidden == true
+	return M.is_hidden_name(one.name) or one.value.is_hidden == true
 end
 --: is_function(M.is_hidden, { Thing }, { Boolean })
 

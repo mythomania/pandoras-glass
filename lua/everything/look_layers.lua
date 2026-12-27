@@ -315,14 +315,12 @@ local function read_layers(fields, faults)
 	for path, one in pairs(inside(look, "by_path", "appearance.")) do out.things[path] = read_partial(one, "appearance.by_path.\"" .. path .. "\"", faults) end
 	local as = look.color_scheme
 	if type(as) == "string" and (as == "dark" or as == "light") then out.as = as elseif as ~= nil then wrong("appearance.color_scheme must be \"dark\" or \"light\"") end
-	local data = inside(fields, "data_files", "")
-	only(data, "data_files.", { default_view = true, schemas = true }, { views = "default_view" })
-	for name, one in pairs(inside(data, "default_view", "data_files.")) do
-		local usual = (name == "csv" or name == "tsv") and "table" or "tree"
-		if type(one) == "string" and (one == usual or one == "text") then out.views[name] = one else wrong(("data_files.default_view.%s must be \"%s\" or \"text\""):format(name, usual)) end
+	for name, one in pairs(inside(fields, "default_view", "")) do
+		local usual = (name == "csv" or name == "tsv") and "table" or name == "markdown" and "formatted" or "tree"
+		if type(one) == "string" and (one == usual or one == "text") then out.views[name] = one else wrong(("default_view.%s must be \"%s\" or \"text\""):format(name, usual)) end
 	end
-	local at = "data_files.schemas."
-	local given = inside(data, "schemas", "data_files.")
+	local at = "json_schemas."
+	local given = inside(fields, "json_schemas", "")
 	only(given, at, { enabled = true, enabled_by_format = true, by_file_name = true, allowed_hosts = true }, { on = "enabled", formats = "enabled_by_format", files = "by_file_name", sites = "allowed_hosts" })
 	local is_on = given.enabled
 	if type(is_on) == "boolean" then out.schemas.is_on = is_on elseif is_on ~= nil then wrong(at .. "enabled must be true or false") end
@@ -361,7 +359,7 @@ end
 
 function M.written(layers)
 	--: is(layers, Layers)
-	local fields, look, data = {}, {}, {} --: is(fields, Map(String, Json)); is(look, Map(String, Json)); is(data, Map(String, Json))
+	local fields, look = {}, {} --: is(fields, Map(String, Json)); is(look, Map(String, Json))
 	-- What is empty isn't there, nor what would only have that in it.
 	local function put(into, name, own)
 		--: is(into, Map(String, Json)); is(name, String); is(own, Map(String, Json))
@@ -393,9 +391,8 @@ function M.written(layers)
 	put(schemas, "enabled_by_format", formats)
 	put(schemas, "by_file_name", files)
 	put(schemas, "allowed_hosts", sites)
-	put(data, "default_view", views)
-	put(data, "schemas", schemas)
-	put(fields, "data_files", data)
+	put(fields, "default_view", views)
+	put(fields, "json_schemas", schemas)
 	put(fields, "model_limits", limits)
 	fields.graphics_card, fields.color_notation, fields.max_drag_preview_megabytes, fields.edited_jpeg_quality = layers.graphics_card, layers.color_notation, layers.preview_drops_mb, layers.jpeg_quality
 	return fields

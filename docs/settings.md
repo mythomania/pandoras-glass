@@ -26,7 +26,7 @@ undo = ["ctrl+z"]
 | (top) | `graphics_card`, `color_notation`, `max_drag_preview_megabytes`, `edited_jpeg_quality` |
 | `appearance` | `color_scheme`, and the same settings in five layers, where later ones override earlier ones: `default`, `light` or `dark`, `by_type`, `by_path` |
 | `model_limits` | memory and time for 3D models |
-| `data_files` | `default_view` and `schemas` for JSON, YAML, TOML and the like |
+| `default_view`, `json_schemas` | how files open, by format, and what is known of data files |
 | `clipboard_history`, `sharing`, `search_index`, `notebooks` | |
 | `desktop` | global search shortcut, running without windows, drops on the desktop |
 | `key_bindings`, `pointer_bindings` | by action; they replace the default ones of that action, and an empty list removes them |
@@ -56,7 +56,7 @@ If `settings.toml` doesn't exist, it's made once from the five files and the cho
 
 ## Schemas
 
-A TOML file can name its JSON Schema as in VS Code with Even Better TOML (Taplo): `#:schema <path or URL>` as a comment at the beginning. Without that, `data_files.schemas.by_file_name` and SchemaStore's list decide by file name, as for JSON.
+A TOML file can name its JSON Schema as in VS Code with Even Better TOML (Taplo): `#:schema <path or URL>` as a comment at the beginning. Without that, `json_schemas.by_file_name` and SchemaStore's list decide by file name, as for JSON.
 
 ## As one program of a settings manager
 
@@ -72,8 +72,8 @@ Each name is to be understood alone, with the standard term where there is one, 
 | `as` | `appearance.color_scheme` |
 | `all`, `light`, `dark` | `appearance.default`, `.light`, `.dark` |
 | `types`, `things` | `appearance.by_type`, `.by_path` |
-| `views` | `data_files.default_view` |
-| `schemas`: `on`, `formats`, `files`, `sites` | `data_files.schemas`: `enabled`, `enabled_by_format`, `by_file_name`, `allowed_hosts` |
+| `views` | `default_view` |
+| `schemas`: `on`, `formats`, `files`, `sites` | `json_schemas`: `enabled`, `enabled_by_format`, `by_file_name`, `allowed_hosts` |
 | `preview_drops_mb`, `jpeg_quality` | `max_drag_preview_megabytes`, `edited_jpeg_quality` |
 | **clipboard.json** | `clipboard_history` |
 | `on`, `other_programs` | `enabled`, `record_other_programs` |
