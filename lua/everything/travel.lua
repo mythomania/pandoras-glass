@@ -1,7 +1,7 @@
 -- Goes from one folder to another in the same window, as file managers do, and back.
 --
 --   travel.new(options) -> thing_window's Travel, for windows that show a folder or what is in an archive. From any other, such as the shelf, into() says false
---     open(at, name, state, into, told): opens the thing with this state in that presentation; told(its window), or told(nil, why)
+--     open(at, name, state, into, told, from): opens the thing with this state in that presentation, in which `from` is shown until then; told(its window), or told(nil, why)
 --     before(key at) -> the state of a thing that was closed, or nil; took(at): it's shown again
 --     quietly(own, is_quiet): the view of this window is closed without the person closing a window
 --   A place that is gone to has the selection and scroll position that it was left with: by Back and Forward the ones of that visit, else those of its last window.
@@ -27,7 +27,7 @@ local NOT_KEPT = { visits = true, through = true, session = true, place = true, 
 --: Options = {
 --:   reach = reaching.Reach,
 --:   types = described.Types,
---:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}) }, {}),
+--:   open = Function({ String, String, Json, presentations.Presentation, Function({ Optional(Own), String }, {}), Own }, {}),
 --:   before = Function({ String }, { Optional(Json) }),
 --:   took = Function({ String }, {}),
 --:   quietly = Function({ Own, Boolean }, {}),
@@ -96,7 +96,7 @@ function M.new(o)
 			new.visits = before
 			done(new, left)
 			arrived(own, new)
-		end)
+		end, own)
 		return true
 	end
 	--: is_function(go, { Own, String, String, Optional(visits.Entry), Function({ Own, visits.Entry }, {}) }, { Boolean })
@@ -130,7 +130,7 @@ function M.new(o)
 		--: is(own, Own); is(is_forth, Boolean)
 		local been = own.visits
 		local entry = been and been.next(is_forth)
-		if not been or not entry or not is_place(own) then return nil end
+		if not been or not entry then return nil end
 		return function()
 			in_turn(own, function(now)
 				local to = been.next(is_forth)
@@ -140,8 +140,8 @@ function M.new(o)
 	end
 	--: is_function(step, { Own, Boolean }, { Optional(Function({}, {})) })
 
-	return { into = function(one, own)
-		if not is_place(own) or not thing.part(o.types, one, KIND) then return false end
+	return { into = function(one, own, is_any)
+		if not is_place(own) or not is_any and not thing.part(o.types, one, KIND) then return false end
 		-- Pressed again while the first press is still being followed: that was meant once.
 		if waiting[own.id] then return true end
 		return go(own, one.at, one.name, nil, left_by)
