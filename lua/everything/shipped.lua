@@ -958,6 +958,7 @@ M.sources = {
 	waiting = { label = "Waiting for you", scope = { "asks", "asked" } },
 	notes = { label = "Notes", scope = { "note", "notes" } },
 	tasks = { label = "Tasks in notes", scope = { "task", "tasks", "todo" } },
+	programs = { label = "Running programs", scope = { "process", "processes" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },
 } --: is(M.sources, Map(String, Source))
 
