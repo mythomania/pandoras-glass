@@ -1202,9 +1202,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if only and here and tabbing and where == "new_tab" then return tabbing.open(only, here, steps) end
 			each(function(one) program.open(one, steps_for(one)) end)
 		end)) end
-		local views_of, only_file = program.views_of, #what == 1 and not is_self and what[1] or nil
-		if views_of and only_file and thing.part(types, only_file, "files.file.File") then
-			local one = only_file
+		-- Of anything in a list, not only of a file: which views a thing has is its Ways' to say.
+		local views_of, only_one = program.views_of, #what == 1 and not is_self and what[1] or nil
+		if views_of and only_one then
+			local one = only_one
 			-- how: nil: where "Open" opens it; "new_tab", "new_window": where the actions of those names do.
 			local function open_in(id, how)
 				--: is(id, String); is(how, Optional(String))

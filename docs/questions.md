@@ -555,7 +555,7 @@ From public sources, nothing run against a real client. The official client's pa
 - **Opening a row** opens "Sound connections" in a window of the row, with the thing selected and shown though it may be idle; not a window with the row's properties, as for a running program.
 - **"Disconnect from everything"** is the one thing offered on a row, without a question and without Undo (the lists have none). Open: whether it should be there at all, as the session manager connects an app's audio to the usual device again when it starts playing anew.
 - **Its names:** "Audio apps and devices" for the list and the search source (`audio`, `sound`), while the view is called "Sound connections".
-- **The search finds a row by its name only,** as it does a running program: "Level 1" is found, its app "Trial Game" isn't, unless the name has it.
+- **The search finds a row by its name and by the texts of its properties,** as it does every list's rows since "Things that aren't files" (below): "Level 1" is found, and by its app "Trial Game" too (the second not tried: the box of that work had no sound server).
 - **A window title that changes** shows in the list with the next change of the sound server, not by itself: the view asks for titles every 2 s while it's drawn, the list asks nothing between changes.
 
 ## Sound connections: not in the page (December 27, 2026)
@@ -738,3 +738,19 @@ Built on the coordinator's pick of what comes next, not on words of the user's; 
 - **When it's read again.** Taken: whenever the folder is listed again, so after a change in it, Reload, and when its window is looked at again. A commit or a change of branch made elsewhere that touches no file of the folder shows only then; nothing follows `.git`.
 - **The next version control system.** Only git is installed on this machine (jj, hg, svn, pijul, fossil, bzr and darcs aren't), so git is the only implementation. Jujutsu would be next, as `lua/repositories/jj.lua` already runs it for the other interface. A Jujutsu repository that keeps a `.git` beside its `.jj` gets Git's signs now; what its own implementation would add is where the folder stands as Jujutsu sees it (a change, not a branch).
 - **In a web page** folders have no signs: the reading would have to be served to the page.
+
+## Things that aren't files (December 27, 2026)
+
+The coordinator's pick, after the user's "not everything is a file. probably very little": each list of things that aren't files was pressed for what a file gets, and what was missing in the mechanism that all lists share was built (lists.md, "What a file gets, and a row", has the table and what was changed). Left unbuilt, as they are the user's to decide:
+
+- **A thing that isn't a file, kept somewhere.** The shelf, a board and a folder keep files. "Put on shelf" isn't offered for a running program, a drive, a step or installed software; dropped on the shelf it says "This can't be put on the shelf."; dropped on a board or into a folder its window opens and nothing is kept. All three would need the same thing: a reference to what is at an address. Open: what such a reference is when the thing is gone (a program that ended, a drive that was unplugged): a link that leads nowhere, as the shelf shows a deleted file? A copy of its properties as they were? And whether a row dropped into a folder should make a file at all. Taken: nothing is kept.
+- **Undo of what was done to a row.** Pause, Continue, End, Mount, Unmount, Eject, starting and stopping a service and "Disconnect from everything" are no steps: Ctrl+Z does nothing after them and "History" doesn't list them. lists.md ("Actions that need care") proposes the opposite action (Continue for Pause, Unmount for Mount, Start for Stop if it ran), and nothing for End and Eject. Open: whether the opposite action is what Undo means there, given "Undo depends on ***INTENT***": a program that was paused may have been continued and paused again by something else in between, and unmounting a drive that a program writes to since fails. Taken: no Undo.
+
+Taken without asking, while building:
+
+- **"Next item" from a row goes through the list as its window shows it at that moment,** and ends when that window closes; after a restart a row's window has none. A folder's is the order and filter of the moment of opening and goes on without the folder's window (above, "Next item, previous item"). Reason: such a list sorts itself anew every few seconds, and listing it again per step would start its measuring. Open: whether both should be the same, and which.
+- **The search finds a row by every text of its properties,** not only by those shown as columns: a running program by its command line, user and state. Rows that fit by name come first, and each list offers at most 20. Open: whether the command line is too much (the name of a folder finds every program started from it).
+- **"Open as…" is offered for every single thing in a list,** as for every file: a row's views are its properties as a tree or as text, a software row's its page or the page's source. Ctrl+Shift+Enter on a drive opened the volume before, as Enter does.
+- **A thing that isn't a file, dropped on a folder, opens in a window there.** Before, the folder tried to move it and failed with its key. Open: whether it should say so instead ("Can't move “NAME”: not a file.").
+- **"Select an item to preview it"** in the empty side preview of every list, a folder's too (was "Select a file to preview it"). The page still says "file": it lists only shared folders.
+- **Not built:** search sources for the trash and for services (each typed text would list all of it again); a notice per new row that a filter hides, which in "Running programs" is every program that starts.

@@ -3,8 +3,7 @@
 --
 --   Listing: as finding.listing's, of these rows. Nothing is told between two listings: what is installed is read when it's listed
 --   Row: key, name, properties: as finding.listing's. name: what the desktop's menu calls it, where it has one entry there, and the package's name otherwise
---     remove_software(told): removes it through its source. No row has it yet: nothing here changes what is installed (docs/software.md). It is declared so
---       that a row is a thing with an address, as the rows of the other lists are, which the list's view tells rows apart by
+--     A row has no functions: nothing here changes what is installed (docs/software.md). It has an address all the same, as what a list tells by its key does (web.carried)
 --   Properties, of which a row has those that are known:
 --     package: the name that its source has for it. version. source: the source's name; one for each source that has it. size_bytes. installed: a time
 --     installed_as: "requested": a person asked for it. "dependency": other software needs it. installed_as_guessed: that "requested" is what its source takes
@@ -20,12 +19,10 @@ local property = require("finding.property")
 local results = require("results")
 
 --: local Running = results.Running
---: local Nothing = results.Nothing
 --: Row = {
 --:   key = results.Key(String),
 --:   name = String,
 --:   properties = List(property.Property),
---:   remove_software = Optional(Function({ results.Told(Nothing) }, { Running })),
 --: }
 --: extends(Row, listing.Row)
 --: Changes = {

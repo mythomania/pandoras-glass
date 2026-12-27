@@ -11,6 +11,7 @@ local arranging = require("everything.arranging")
 local disk = require("everything.disk")
 local json = require("web.json")
 local kinds = require("files.kinds")
+local list_steps = require("everything.list_steps")
 local list_view = require("everything.list_view")
 local listed = require("everything.listed")
 local paced = require("everything.paced")
@@ -158,6 +159,17 @@ return function(o, of)
 			hearers[#hearers + 1] = done
 			if pace then pace.ask() end
 		end, ask = function() if pace then pace.ask() end end })
+		-- What is opened from here can go to its neighbors here, as from a folder.
+		local own_things = shown.view.things
+		if own_things then own_things.steps = function()
+			return list_steps.new({ order = shown.order, at_of = function(key)
+				local item = items[key]
+				return item and item.at or at
+			end, key_of = function(one_at) return by_at[thing.place(one_at)] end, name_of = function(key)
+				local item = items[key]
+				return item and item.called or key
+			end, is_closed = shown.is_closed })
+		end end
 
 		local function came(now, lists, trouble)
 			--: is(now, Map(String, Item)); is(lists, Map(String, listed.Listed)); is(trouble, Optional(String))

@@ -9,9 +9,7 @@ local own = {
 			{ name = "name", kind = { is = "text", holds = "nothing private" } },
 			{ name = "properties", kind = { is = "list", of = { is = "type", name = "finding.property.Property" } } },
 		},
-		functions = {
-			{ name = "remove_software", does = "changes", destroys = false, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
-		},
+		functions = {},
 		key = "key", counts_as = {  } },
 	["software.software_rows.Changes"] = { is = "record",
 		fields = {
