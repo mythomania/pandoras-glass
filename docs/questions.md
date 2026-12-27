@@ -639,3 +639,12 @@ The user settled: popups stay where the compositor stacks them with their window
 - **The setting** is `controls_beside_windows` under `desktop`, with `by_desktop`, `popups` and `part_of_window`. `part_of_window` does something only where the desktop says where windows are, and was tried on sway only; on Hyprland it changes nothing, as a part outside of a window gets no pointer there.
 - **They're fitted to the workspace**, not the whole screen as sway fits popups: a part of a window is under sway's bar.
 - **A move that no event tells of** (a key binding of sway while the pointer rests in the window) is seen within a second only if a control was pushed in by an edge before; one that moves towards an edge that way stays cut off until the pointer or the focus enters or leaves.
+
+## Keys in hover texts
+
+"Previous item" and "Next item" now show their key when the pointer rests on them, and Page Up, Page Down, Home, End, Tab and Backspace are named as on the keyboard wherever a key is shown (they were "PAGE_UP", "TAB"). Not asked, and left as they were:
+
+- **Two forms beside the same window:** a button of a row says "Close · Ctrl+W", a button of a toolbar (the player, the items) says "Next item (Alt+Page Down)". Taken: the toolbars' form, as the player has it. Open: which one it should be everywhere.
+- **Left and Right** also step where the view has no use for them; the hover text names only Alt+Page Up and Alt+Page Down.
+- **The controls with a gesture text** (the path, the metadata, the handle) say "Click to copy the path" and never the key (Ctrl+Shift+C, Alt+Enter, Menu), and "All actions" has no key of its own id. Open: whether they should name the key too.
+- **The media keys** are still shown as "MEDIA_NEXT", "MEDIA_PREVIOUS", "MEDIA_PLAY" on the player's buttons. Open: what to call them.

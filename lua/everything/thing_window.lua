@@ -2133,7 +2133,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if items_end then items_end() end
 			items_of, items_bar, items_end = steps, nil, nil
 			if steps and travel then
-				items_bar = neighbors.toolbar(steps, label_of, function()
+				items_bar = neighbors.toolbar(steps, label_of, key_of, function()
 					local here = own
 					return here and travel.known(here) or { at = mine.at, name = mine.name }
 				end, function(to)
