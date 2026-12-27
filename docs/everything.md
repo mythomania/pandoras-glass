@@ -482,6 +482,14 @@ The user went through docs/questions.md. Their words, by entry:
   but like there's inevitably stuff that's proprietary right? it sucks so just like. L". On Discord's terms forbidding the
   automation of a normal account: "exactly". "like. idk. i don't think it makes sense to puncture the walled gardens"
 
+- "we just have to make the outside better than the walled gardens /j". On people staying in Discord for who's there, whatever
+  the software: "doubt". On enough better software having moved people every time: "but we aren't making software". On that
+  meaning it isn't in the contest: "no no. that's how high the bar is. we *need* to compete with something that picked a
+  direction and spent years refining it, and come out immeasurably better. that sounds impossible." On refinement coming from
+  everyone in it: "unreliable, we need to be better from the start". What better from the start has to rest on: "architecture i
+  guess? i havent thought hard enough to have a solution yet, and tbf that's partly not the point (yet) there are other points
+  to get to"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
