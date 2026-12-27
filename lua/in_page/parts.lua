@@ -3,6 +3,7 @@ local bindings = require("ui.bindings")
 local browsers = require("web.browser")
 local carried = require("web.carried")
 local colorers = require("writing.colorer")
+local controls = require("ui.control")
 local described = require("web.described")
 local doing = require("everything.doing")
 local drawn = require("drawings.drawn")
@@ -10,6 +11,8 @@ local elements = require("ui.elements")
 local fields = require("ui.field")
 local files = require("files.file")
 local folders = require("folders.folder")
+local keeping = require("ui.kept")
+local kinds = require("backdrop.kind")
 local markings = require("ui.marking")
 local model_views = require("everything.model_views")
 local model_way = require("everything.ways.model")
@@ -25,7 +28,9 @@ local text_colors = require("everything.text_colors")
 local text_helping = require("everything.text_helping")
 local thing = require("everything.thing")
 local thing_windows = require("everything.thing_window")
+local things = require("ui.things")
 local tiles = require("picture.tiles")
+local ways = require("everything.way")
 
 --: local Own = thing_windows.Own
 --: local Thing = thing.Thing
@@ -33,6 +38,15 @@ local tiles = require("picture.tiles")
 --: Named = { id = String, above = Function({}, { List(Above) }), takes_files = Boolean }
 --: Shared = { activated = Function({ Optional(String) }, {}), log = Function({ String }, {}), bindings = bindings.Bound }
 --: Shown = { own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}) }
+-- One of the two ranges can be empty. Lines are counted from 0, and `to` isn't included.
+--: Region = { from_before = Number, to_before = Number, from_after = Number, to_after = Number }
+--: Difference = { before = List(String), after = List(String), regions = List(Region) }
+-- What in_page.presentation needs. show, sheets, key_of, put_backdrop, given_of: as in page/. view: for its pictures and drawings. difference: what was changed in a text, if that is to be shown. read_only: the text of a field that can't be changed. is_text: whether that is a field for text.
+-- show_line: selects that line of a textarea, counted from 1. pick_files: asks for files of this device.
+--: Showing = { keep = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
+--: ToShow = { root = browsers.Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Function({ String }, { Optional(paints.Image) }), view = Optional(ways.View), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})) }
+--: Bridge = { FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), show = Function({ ToShow }, { Showing }), sheets = Function({ Function({ String }, { Optional(paints.Image) }), browsers.Element }, { Function({ things.Page }, { Boolean }) }), key_of = Function({ browsers.KeyboardEvent }, { controls.Key }), put_backdrop = Function({ browsers.Style, String, List(kinds.Effect), Number }, {}),
+--:   given_of = Function({ browsers.DataTransfer }, { selections.Given }), pick_files = Function({ Function({ selections.Given }, {}) }, {}), difference = Function({ fields.Field }, { Optional(Difference) }), read_only = Function({ things.Field }, { things.Text }), is_text = Function({ Optional(browsers.EventTarget) }, { Boolean }), show_line = Function({ browsers.Element, Number }, {}) }
 --: Downloads = { add = Function({ List(Thing), Own }, {}), stop = Function({ Own }, { Boolean }) }
 --: DownloadOptions = { types = described.Types, file_of = Function({ Thing }, { files.File }), now_ms = Function({}, { Number }) }
 --: Uploads = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
@@ -44,7 +58,7 @@ local tiles = require("picture.tiles")
 --: Buffers = { side = carried.Side, take = Function({ String }, { Optional(browsers.ArrayBuffer) }) }
 -- side: of page/web/asking.js. FILES: the type of files that come from outside.
 --: Color = Function({ text_colors.What, results.Told(text_colors.Colors) }, { results.Running })
---: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), letters = drawn.Style, colorer = Function({ Color }, { colorers.Colorer }), FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), side = Function({}, { carried.Side }), buffers = Function({}, { Buffers }), presentation = Function({ Shared }, { Shown }),
+--: Parts = { person_of = Function({ Function({}, { seens.Seen }) }, { elements.Person }), letters = drawn.Style, colorer = Function({ Color }, { colorers.Colorer }), FILES = String, picture_of = Function({ String, Number, Number }, { paints.Image }), side = Function({}, { carried.Side }), buffers = Function({}, { Buffers }), bridge = Bridge,
 --:   downloading = Function({ DownloadOptions }, { Downloads }), uploading = Function({ UploadOptions }, { Uploads }), dragged = Function({ described.Types, List(Thing) }, { Optional(String) }), opening_pictures = Function({ PictureOptions }, { picture.Opener }), opening_models = Function({ ModelOptions }, { model_way.Opener }), help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

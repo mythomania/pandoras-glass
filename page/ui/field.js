@@ -256,7 +256,7 @@ export class Field {
 		if (this.#difference?.base !== base || this.#difference.text !== text) this.#difference = { base, text, is: difference(base, text) };
 		return this.#difference.is;
 	}
-	/** All of them are beside the text (page_presentation.js), beginning with the first. */
+	/** All of them are beside the text (in_page/bar.lua), beginning with the first. */
 	go_to_change() {}
 	/** Indenting is only there in windows so far. @param {Code} code */
 	write_as(code) {

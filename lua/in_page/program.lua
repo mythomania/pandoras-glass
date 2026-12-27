@@ -27,6 +27,7 @@ local looks = require("ui.looks")
 local offering = require("in_page.offering")
 local offered = require("everything.offered")
 local palettes = require("ui.palette")
+local page_presentations = require("in_page.presentation")
 local page_reach = require("in_page.reach")
 local pasting = require("everything.pasting")
 local results = require("results")
@@ -320,7 +321,7 @@ return function(browser, parts)
 		open(at, nil)
 	end
 
-	local shown = parts.presentation({ log = log, bindings = bound, activated = function(id)
+	local shown = page_presentations.new(browser, parts.bridge, { log = log, bindings = bound, activated = function(id)
 		dress()
 		if not id then
 			go(first.begins)

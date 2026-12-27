@@ -7,16 +7,44 @@
 --   A promise is heard with promise["then"](done, failed), as `then` is a word of Lua
 -- Only what is used is here. What browsers have, and where it can be null: the IDL of the standards (https://github.com/w3c/webref); which event is of which class is only in their prose.
 
---: Style = { background = String, colorScheme = String, setProperty = Function({ String, String }, {}), removeProperty = Function({ String }, {}) }
---: Listening = { capture = Optional(Boolean), once = Optional(Boolean), passive = Optional(Boolean) }
+--: Style = { background = String, colorScheme = String, getPropertyValue = Function({ String }, { String }), setProperty = Function({ String, String }, {}), removeProperty = Function({ String }, {}) }
+--: Listening = { capture = Optional(Boolean), once = Optional(Boolean), passive = Optional(Boolean), signal = Optional(AbortSignal) }
+--: function Listen(E) return Function({ Function({ E }, {}), Optional(Listening) }, {}) end
+--: AbortEvents = { abort = Listen(Event) }
+--: AbortSignal = { aborted = Boolean, listen = AbortEvents }
+--: AbortController = { signal = AbortSignal, abort = Function({}, {}) }
+--: AbortControllers = { new = Function({}, { AbortController }) }
 --: Event = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}) }
---: MouseEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean }
+-- button: 0 is the main one. clientX, clientY: CSS pixels, relative to the visible part of the page.
+--: MouseEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, clientX = Number, clientY = Number }
+--: PointerEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, button = Number, clientX = Number, clientY = Number, pointerId = Number }
+--: extends(PointerEvent, MouseEvent)
+--: KeyboardEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), isComposing = Boolean }
+-- The data can only be read and written while the event is handled.
+--: DataTransfer = { types = List(String), dropEffect = String, effectAllowed = String, setData = Function({ String, String }, {}) }
+--: DragEvent = { defaultPrevented = Boolean, target = Optional(EventTarget), relatedTarget = Optional(EventTarget), preventDefault = Function({}, {}), clientX = Number, clientY = Number, dataTransfer = Optional(DataTransfer) }
+--: ClipboardEvent = { target = Optional(EventTarget), preventDefault = Function({}, {}), stopImmediatePropagation = Function({}, {}), clipboardData = Optional(DataTransfer) }
 --: EventTarget = {}
---: NodeEvents = { click = Function({ Function({ MouseEvent }, {}), Optional(Listening) }, {}) }
---: Element = { role = Optional(String), textContent = Optional(String), closest = Function({ String }, { Optional(Element) }), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), remove = Function({}, {}), listen = NodeEvents }
---: Root = { style = Style }
+--: NodeEvents = { click = Listen(MouseEvent), dblclick = Listen(MouseEvent), pointerdown = Listen(PointerEvent), pointermove = Listen(PointerEvent), pointerup = Listen(PointerEvent), pointercancel = Listen(PointerEvent), keydown = Listen(KeyboardEvent), paste = Listen(ClipboardEvent), copy = Listen(ClipboardEvent), cut = Listen(ClipboardEvent), dragstart = Listen(DragEvent), dragover = Listen(DragEvent), dragleave = Listen(DragEvent), drop = Listen(DragEvent), close = Listen(Event) }
+--: DOMRect = { left = Number, top = Number, right = Number, bottom = Number, width = Number, height = Number }
+--: DOMTokenList = { contains = Function({ String }, { Boolean }), toggle = Function({ String, Boolean }, {}) }
+-- Counted from 0. That of `children` follows what changes, that of querySelectorAll doesn't.
+--: NodeList = { length = Number, item = Function({ Number }, { Optional(Element) }) }
+--: FocusOptions = { preventScroll = Optional(Boolean) }
+--: Element = { role = Optional(String), textContent = Optional(String), closest = Function({ String }, { Optional(Element) }), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), remove = Function({}, {}), replaceChildren = Function({ Rest(Element) }, {}), listen = NodeEvents,
+--:   id = String, className = String, classList = DOMTokenList, style = Style, hidden = Boolean, tabIndex = Number, parentElement = Optional(Element), children = NodeList, setAttribute = Function({ String, String }, {}), contains = Function({ Optional(Element) }, { Boolean }), querySelector = Function({ String }, { Optional(Element) }), querySelectorAll = Function({ String }, { NodeList }),
+--:   focus = Function({ FocusOptions }, {}), getBoundingClientRect = Function({}, { DOMRect }), setPointerCapture = Function({ Number }, {}), clientWidth = Number, offsetTop = Number, offsetHeight = Number, scrollTop = Number }
+--: extends(Element, EventTarget)
+--: HTMLDialogElement = { showModal = Function({}, {}), close = Function({}, {}) }
+--: Dialogs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLDialogElement) }) }
+--: Selection = { isCollapsed = Boolean }
+--: ResizeObserver = { observe = Function({ Element }, {}), disconnect = Function({}, {}) }
+--: ResizeObservers = { new = Function({ Function({}, {}) }, { ResizeObserver }) }
+--: CSSStyleSheet = { replaceSync = Function({ String }, {}) }
+--: CSSStyleSheets = { new = Function({}, { CSSStyleSheet }) }
+--: AdoptedStyleSheets = { push = Function({ CSSStyleSheet }, {}) }
 --: Elements = { of = Function({ Optional(EventTarget) }, { Optional(Element) }) }
---: Document = { title = String, body = Element, documentElement = Root, querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { Element }), listen = NodeEvents }
+--: Document = { title = String, body = Element, documentElement = Element, activeElement = Optional(Element), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(Element) }), elementFromPoint = Function({ Number, Number }, { Optional(Element) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { Element }), listen = NodeEvents }
 
 --: Location = { search = String, pathname = String }
 --: History = { pushState = Function({ Optional(String), String, String }, {}), replaceState = Function({ Optional(String), String, String }, {}) }
@@ -67,8 +95,9 @@
 --: Console = { warn = Function({ String }, {}) }
 -- key: nil if all was removed.
 --: StorageEvent = { key = Optional(String) }
---: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(Listening) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Function({ Function({ Event }, {}), Optional(Listening) }, {}) }
---: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents,
+--: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(Listening) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(Listening) }, {}), popstate = Listen(Event), resize = Listen(Event), copy = Listen(ClipboardEvent) }
+--: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Clock, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
+--:   AbortController = AbortControllers, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
