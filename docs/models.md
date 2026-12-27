@@ -126,8 +126,8 @@ settings:
 |---|---|---|
 | memory and CPU time of the reader's process | 512 MiB, 20 s | "Can't read this model: its description is too large." |
 | geometry on the card | 256 MiB | the model isn't loaded. The window says how large it is and offers "Show anyway" |
-| a texture's longer side | 2048 pixels | decoded smaller (`read_picture`'s `size`) |
-| all textures of a model | 256 MiB | the largest are halved until it fits, and the window says so |
+| a texture's longer side | 2048 pixels | decoded smaller (`read_picture`'s `fit`) |
+| all textures of a model | 256 MiB | the largest is halved until it fits, and the window says so. Textures are decoded one after the other, so what is held never exceeds this by more than one texture |
 | a file for a small preview | 64 MiB, as for all previews today [R] | no preview |
 
 **Other files** that a `.gltf` names:
@@ -223,8 +223,13 @@ blends four texels by hand in the shader, and draws at twice the size against fl
 process into the same picture with a border of one texel, and chooses the level from the slope. Neither adds a call. A sampler with real mip levels
 adds objects, a layout for each level and their rules; the card agent prefers it this way round, and so do I.
 
-**Edges** are smoothed by drawing at twice the size and scaling down on the card with the existing `draw` step, which reads the mean. The factor is
-a setting (1, 2 or 3).
+**Edges** are smoothed by drawing at twice the size and scaling down on the card with its `shrink` step, which writes the mean of each 2 × 2
+(or 3 × 3) pixels. The factor is the setting `smooth` under `model` in look.json (1, 2 or 3; 2 is usual), with the actions "Smoother edges" and
+"Rougher edges". The larger picture's pixels are in the count of each order as before, and the step has a count of its own
+(`gpu.solid.shrink_cost`): it goes into the last order if it fits there, otherwise into orders of its own, in strips of as many rows as the card's
+longest allows. The mean is taken of the stored values, which are sRGB colors multiplied with alpha over a picture emptied to nothing, so an edge
+against nothing is the color times how much of the pixel is covered, and has no dark fringe. A picture that is drawn smaller to keep up while
+turning isn't drawn larger for its edges. A view from the page is as smooth as the computer's setting says.
 
 ### Light and materials
 
@@ -399,6 +404,10 @@ make a frame depend on what is seen; each primitive has its box for that, and it
 
    With the rectangles alone, a torus with a million triangles was counted as 2.8 s, since its runs of 128 are long and thin, and took 237 to 293 ms per picture in 43 to 45 orders on the built-in graphics.
    Now it takes 5 to 6 ms (median; 90 % within 9) in 2 to 5 orders, the longest 2.8 ms, and a scene with 20 draws 2.5 ms in 1 to 3 orders (800x600, while turning, two runs of 30 pictures; one picture took 57 ms). A triangle that alone is above the limit is drawn once for each part of its rectangle.
+
+   **Smooth edges:** a "shrink" step (`gpu/card.lua`, `solid_shrink.frag`) makes a picture that was drawn 2 or 3 times as large into one of the wanted size, each pixel the mean of 2x2 or 3x3.
+   It's the mean of the stored values, which are multiplied by their alpha, so an edge against nothing doesn't get darker. Like windows and the compositor, it mixes the encoded colors, not linear light.
+   Its time is part of the count (`solid.shrink_cost`), which is far above the real one: for 4096x4096 pixels 11 ms are counted, and the built-in graphics takes about 1 ms.
 
    **On the software driver** nothing resets anything, so an order has no strict limit: it's filled so that it takes about 50 ms, by how long the last one took. The torus takes 80 to 88 ms there (median; 90 % within 111).
    Models are drawn on the card that draws windows, and by the software driver if none does; `MODELS_ON` in the environment names another for trials.

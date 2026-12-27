@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "923de4ca"
+local VERSION = "b92c688f"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local ModelViews_of = weak.create() --: is(ModelViews_of, weak.Weak(carried.Entry, model_views.ModelViews))
@@ -92,6 +92,26 @@ function M.Shown(side)
 end
 --: is_function(M.Shown, { carried.Side }, { carried.Carried(model_views.Shown) })
 
+function M.Whole(side)
+	--: is(side, carried.Side)
+	local function write(value, way)
+		--: is(value, model_views.Whole)
+		--: is(way, String)
+		return "{" .. carried.join({ carried.field("lacks", carried.list(M.Lack(side), side).write(value.lacks, way .. "/lacks")) }) .. "}"
+	end
+	--: is_function(write, { model_views.Whole, String }, { String })
+	local function read(value)
+		--: is(value, Optional(json.Json))
+		local f = values.fields(value)
+		return { lacks = carried.list(M.Lack(side), side).read(f.lacks) }
+	end
+	--: is_function(read, { Optional(json.Json) }, { model_views.Whole })
+	local function key() return nil end
+	--: is_function(key, { model_views.Whole }, { Optional(String) })
+	return { write = write, read = read, key = key, version = VERSION }
+end
+--: is_function(M.Whole, { carried.Side }, { carried.Carried(model_views.Whole) })
+
 function M.ToDraw(side)
 	--: is(side, carried.Side)
 	local function write(value, way)
@@ -153,7 +173,7 @@ function M.ModelViews(side)
 		local own_await_textures = value.await_textures
 		calls["await_textures"] = { does = "reads", call = function(given, own_way, hear)
 			local own_given = carried.text.read(given)
-			return carried.give(function(told) return own_await_textures(own_given, told) end, carried.nothing, own_way, hear)
+			return carried.give(function(told) return own_await_textures(own_given, told) end, M.Whole(side), own_way, hear)
 		end }
 		local own_draw = value.draw
 		calls["draw"] = { does = "reads", call = function(given, own_way, hear)
@@ -186,7 +206,7 @@ function M.ModelViews(side)
 		local own = {
 			open = function(given, told) return carried.ask(side, at, "open", "reads", file_carried.File(side).write(given, ""), M.Read(side), told) end,
 			show = function(given, told) return carried.ask(side, at, "show", "reads", carried.text.write(given, ""), M.Shown(side), told) end,
-			await_textures = function(given, told) return carried.ask(side, at, "await_textures", "reads", carried.text.write(given, ""), carried.nothing, told) end,
+			await_textures = function(given, told) return carried.ask(side, at, "await_textures", "reads", carried.text.write(given, ""), M.Whole(side), told) end,
 			draw = function(given, told) return carried.ask(side, at, "draw", "reads", M.ToDraw(side).write(given, ""), carried.content, told) end,
 			close = function(given, told) return carried.ask(side, at, "close", "reads", carried.text.write(given, ""), carried.nothing, told) end,
 			small = function(given, told) return carried.ask(side, at, "small", "reads", M.ToPreview(side).write(given, ""), carried.content, told) end,

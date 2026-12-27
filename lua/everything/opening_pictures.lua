@@ -106,15 +106,13 @@ return function(o)
 				end)
 			end)
 		end
-		local jpeg, is_png, grid = o.cropping.look(bytes), is_still_png(bytes), nil --: is(grid, Optional(planes.Grid))
+		local jpeg, is_png, is_jpeg, grid = o.cropping.look(bytes), is_still_png(bytes), o.cropping.is_jpeg(bytes), nil --: is(grid, Optional(planes.Grid))
 		if jpeg then
 			local x, y = o.cropping.grid(picture, jpeg)
 			grid = { x = x, y = y }
 		end
-		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, can_save = function(part)
-			return is_png or jpeg ~= nil and o.cropping.is_whole(picture, jpeg, part)
-		end, show = show, again = again, crop = function(part, is_png_wanted, shapes, give)
-			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = not is_png_wanted and jpeg or nil, part = part, is_bare = false, over = over_of(shapes) }, function(made) give(made and { content = made.bytes, is_png = made.is_png, lost = made.lost }) end)
+		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, can_save = function() return is_png or is_jpeg end, show = show, again = again, crop = function(part, is_png_wanted, shapes, give)
+			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = jpeg, part = part, is_png = is_png_wanted, is_bare = false, over = over_of(shapes) }, function(made) give(made and { content = made.bytes, is_png = made.is_png, lost = made.lost }) end)
 		end, without = function(part, shapes, give) without(bytes, part, over_of(shapes), function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
 		--: is(new, views.Opened)
 		return new

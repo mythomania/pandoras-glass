@@ -174,6 +174,34 @@ contradicts a quote, the quote wins. Add new decisions here as they're made.
   avoid technical terms by paraphrasing them ("where the window takes the pointer" for input region, "whoever", "what is there", "can be had"). An LLM's instructions caused that, and
   agents copied it from each other; the user calls it "poisoned context". Don't imitate it, and fix it in the text you're changing anyway.
 
+### Answered from the question list (December 27)
+
+The user went through docs/questions.md. Their words, by entry:
+
+- **Publishing:** "repo: yeah public it". Branches: "yes together as master. eventually we want just master locally again similarly". FFmpeg sources in git: "depends on repo size mostly". CI: "arent we on gh already. ci... eventually".
+- **Demos and `bin/loose`:** "mess poisons context".
+- **Converting between formats:** "would be neat to ahve".
+- **Dropping on empty space of the desktop:** "ideally on eventually, not sure how we can guarantee that it doesnt break anything of the user's". How large a previewed picture may be: "configurable, anything reasonable i think". A preview on empty desktop space: "up to u".
+- **Deleting permanently:** "use common sense and standard behavior i guess".
+- **Checking the page's hand-written JavaScript:** "idk i have a feeling we should look into checking if we can write the 'handwritten js' in lua using type annotations for dom idk".
+- **Clipboard history:** "imo other programs' from the start as long as we are clear we are a clipboard manager too and behave as users expect and the clipboard manager can be turned off".
+- **Default handlers:** "also maybe we can start taking over as default handlers for file types we support, eventually. this one needs asking the user. also part of folding in `~/git/rhizone/settings` support i guess".
+- **Blur in the page only if `blur` is on:** "idk :) default depends on what users expect i guess".
+- **Fonts:** "sensible defaults means app's default starts as the system's default no?"
+- **Dragging turns a 3D model:** "standard contoles were confirmed no?"
+- **Git marks beside lines:** "i mean we should behave as usefully as possible ootb i guess".
+- **Go to definition and find uses:** "i like the idea of being very useful eventually :) just not sure if lsp is worth the investment rn".
+- **Line and column only on hover:** "possibly :) maybe vim/emacs controls and relative lines etc in the far future".
+- **☰ stays in the web page:** "sure". **New windows on top of the previous one:** "sure for now". **Marking menu at least 90 % opaque:** "sure".
+- **The same file can't be open in two windows:** "no what that's restrictive".
+- **The search window at opacity 0:** "yes configurable. on that note idk how to make it not opacity 0 lmao".
+- **A cropped image keeps its location:** "ya".
+- **Dropping a cropped, unsaved image onto a folder:** "not sure. what does the user expect".
+- **An exact crop of a JPEG saved as a PNG copy:** "who said users expect image editing to be lossless. not to mention pngs are often huge relative to pngs + ur preservog jpeg artifacts then".
+- **Edit begins with the crop tool:** "see qti's screenshot tool for reference".
+- New ideas in the same message: "ooh what about tiling images/various modes of background tiling/fit" and "also what about 9patch".
+- Later the same day. **A model whose numbers a graphics card can't calculate with:** "we can optionally pre-scale on cpu iff we think it makes sense". **Settings for models in look.json:** "for now. things like single point source e.g. seem arbitrary"; of `field` and `file_camera`: "these settings names aren't self-contained". **Limits for models:** "sure". **A model that can't be read:** "sure". And: "why tf is it called look.json anyway". On a tile of a folder with 30,000 files taking 735 MB: "yeah that seems wrong lmao". They asked "btw do we have previews for md files yet" (no: Markdown opens as text).
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It

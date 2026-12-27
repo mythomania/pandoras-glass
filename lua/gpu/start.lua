@@ -115,7 +115,8 @@ local function open(settings)
 	local limits = settings.limits.fields
 	local shaders = { vertex = contents(root .. "/data/shaders/quad.vert.spv"), fragment = contents(root .. "/data/shaders/item.frag.spv"),
 		plain_fragment = contents(root .. "/data/shaders/plain.frag.spv"), planes_fragment = contents(root .. "/data/shaders/planes.frag.spv"),
-		solid_vertex = contents(root .. "/data/shaders/solid.vert.spv"), solid_fragment = contents(root .. "/data/shaders/solid.frag.spv") }
+		solid_vertex = contents(root .. "/data/shaders/solid.vert.spv"), solid_fragment = contents(root .. "/data/shaders/solid.frag.spv"),
+		solid_shrink = contents(root .. "/data/shaders/solid_shrink.frag.spv") }
 	dofile(root .. "/lua/apart/lock.lua")(ffi, { read = texts(limits.read), write = texts(limits.write), sockets = {}, libraries = texts(limits.libraries), calls = texts(limits.calls),
 		domains = {}, landlock = limits.landlock.fields, architecture = limits.architecture, socket = limits.socket, has_network = false, may_be_open = true })
 	local vk, memory = dofile(root .. "/lua/card.lua")(root, settings.driver)

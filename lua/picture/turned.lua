@@ -3,6 +3,7 @@
 --   spread(way, w, h) -> where the pixels of a picture of w x h go when it's turned: first, right, down: pixel x, y goes to
 --     first + x * right + y * down. way: 1 to 8, as EXIF counts how it's stored
 --   as_stored(way, w, h, part) -> where a part as it's seen is in the picture as it's stored, which has w x h
+--   as_seen(way, w, h, part) -> the other way round. w, h: as it's stored
 --   grid(way, w, h, step_x, step_y) -> x, y: where blocks of this size, counted from the stored picture's first pixel, begin in the picture as it's seen: each a Step
 --     Step: every: how far apart they are; first: where the first one begins, less than `every`
 
@@ -34,6 +35,15 @@ local function as_stored(way, w, h, part)
 end
 --: is_function(as_stored, { Number, Number, Number, Area }, { Area })
 
+local function as_seen(way, w, h, part)
+	--: is(way, Number); is(w, Number); is(h, Number); is(part, Area)
+	local _, right, down = spread(way, w, h)
+	local x, y = right > 0 and part.x or w - part.x - part.width, down > 0 and part.y or h - part.y - part.height
+	if way > 4 then return { x = y, y = x, width = part.height, height = part.width } end
+	return { x = x, y = y, width = part.width, height = part.height }
+end
+--: is_function(as_seen, { Number, Number, Number, Area }, { Area })
+
 local function grid(way, w, h, step_x, step_y)
 	--: is(way, Number); is(w, Number); is(h, Number); is(step_x, Number); is(step_y, Number)
 	local _, right, down = spread(way, w, h)
@@ -43,4 +53,4 @@ local function grid(way, w, h, step_x, step_y)
 end
 --: is_function(grid, { Number, Number, Number, Number, Number }, { Step, Step })
 
-return { spread = spread, as_stored = as_stored, grid = grid }
+return { spread = spread, as_stored = as_stored, as_seen = as_seen, grid = grid }

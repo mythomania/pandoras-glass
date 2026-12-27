@@ -162,7 +162,7 @@ local tools_ = { now_ms = sys.now_ms, wake = sys.wake }
 local clipboard_rules = require("clipboard.rules")
 local settings_text = require("clipboard.settings_text")
 local json = require("web.json")
-local NONE = { rules = {}, other_programs = false, most_format_bytes = 0, most_bytes = 0 }
+local NONE = { is_on = false, rules = {}, other_programs = false, most_format_bytes = 0, most_bytes = 0 }
 local first_rules = assert(clipboard_rules.read(json.read_any(shipped.clipboard), NONE))
 local own_rules = first_rules
 local clock = sys.zone()
@@ -224,9 +224,9 @@ local function file_with(name, content)
 	return path
 end
 local follow = require("everything.following").new({ reach = reach, path_of = on_disk.path_of, at_path = function(path) return on_disk.folder_at(reach, path) end, now_ms = sys.now_ms, wake = sys.wake })
-local fonts = sys.fonts.list({ assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf")) }, { system = true })
 local lettered, choices, persons = {}, require("text.font_choice"), require("ui.person")
-local shipped_face = fonts.primary
+-- For what the system has no font for, or if it's chosen.
+local shipped_face = assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf"))
 -- The fonts for each choice that was made, false for those that there would be anyway.
 local chosen_fonts = {}
 local function fonts_for(choice, letters)
@@ -242,16 +242,23 @@ local function letters_of(letters)
 	end
 	return lettered[letters] or nil
 end
--- What can be chosen as a font: first the program's own, and those that the system's settings (fontconfig) have for the general names.
+local fonts = assert(letters_of("sans-serif"))
+-- The name of the font without a setting.
+local function usual_font(is_code)
+	local name = is_code and "monospace" or "sans-serif"
+	return sys.fonts.preferred_face({ name }, nil, nil) and name or sys.fonts.family(shipped_face)
+end
+-- What can be chosen as a font: first those that the system's settings (fontconfig) have for the general names, and the program's own.
 local font_choices
 local function font_families()
 	if font_choices then return font_choices end
 	local shipped_name = sys.fonts.family(shipped_face)
-	font_choices = { { name = shipped_name, label = shipped_name .. " (app default)", is_fixed = false, is_general = true } }
+	font_choices = {}
 	for _, name in ipairs({ "sans-serif", "serif", "monospace" }) do
 		local face = sys.fonts.preferred_face({ name }, nil, nil)
 		if face then font_choices[#font_choices + 1] = { name = name, label = name .. " (" .. sys.fonts.family(face) .. ")", is_fixed = name == "monospace", is_general = true } end
 	end
+	font_choices[#font_choices + 1] = { name = shipped_name, label = shipped_name .. " (built-in)", is_fixed = false, is_general = true }
 	for _, one in ipairs(sys.fonts.families()) do
 		if one.name ~= shipped_name then font_choices[#font_choices + 1] = { name = one.name, label = one.name, is_fixed = one.is_fixed, is_general = false } end
 	end
@@ -326,9 +333,7 @@ for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id 
 look = require("everything.look").new({ first = shipped.look, cards = card_ids, ids = { "folder", "picture", "film", "model", "data", "text", "unknown" }, problem = function()
 	local _, why = look_target()
 	return why
-end, usual_font = function(is_code)
-	return is_code and "monospace" or sys.fonts.family(shipped_face)
-end, now_ms = sys.now_ms, wake = sys.wake, read = function() return read_settings(look_path) end, write = write_look, told = function(why)
+end, usual_font = usual_font, now_ms = sys.now_ms, wake = sys.wake, read = function() return read_settings(look_path) end, write = write_look, told = function(why)
 	log(why)
 	if program then program.say(why) end
 end })
@@ -388,10 +393,16 @@ end
 local clipboard_path = settings .. "/clipboard.json"
 -- The clipboard of the desktop, once it's open; nil: there is none that programs without focus can use.
 local desktop
-local function watch_desktop()
-	if desktop or not copies or not sys.clipboards then return end
-	desktop = sys.clipboards.open(own_rules.other_programs)
-	if desktop then copies.watch(desktop) end
+-- Whether that is the one of XWayland, which only runs for it on some desktops.
+local is_x11 = false
+local function watch_desktop(is_start)
+	if desktop or not copies or not sys.clipboards or not own_rules.is_on then return end
+	desktop = sys.clipboards.open(false)
+	if not desktop and own_rules.other_programs then
+		desktop = sys.clipboards.open(true)
+		is_x11 = desktop ~= nil
+	end
+	if desktop then copies.watch(desktop, is_start == true) end
 end
 local rules_text
 local function read_rules()
@@ -402,7 +413,7 @@ local function read_rules()
 	local new, why = clipboard_rules.read(json.read_any(text), first_rules)
 	if new then
 		own_rules = new
-		return watch_desktop()
+		return watch_desktop(false)
 	end
 	log("clipboard.json: " .. tostring(why))
 	if program then program.say("The clipboard settings have an error, so the previous ones still apply: " .. tostring(why)) end
@@ -435,8 +446,16 @@ local function change_clipboard(change, is_right)
 	return true
 end
 local function remember_others(is_on)
-	if not change_clipboard(function(text) return settings_text.with_others(text, is_on) end, function(read) return read.other_programs == is_on end) then return end
+	if not change_clipboard(function(text) return settings_text.with(text, "other_programs", is_on) end, function(read) return read.other_programs == is_on end) then return end
 	program.say(not is_on and "Copies from other programs are no longer remembered" or desktop and "Copies from other programs are remembered now" or "This desktop doesn't tell programs what other programs copy")
+end
+local function switch_clipboard(is_on)
+	change_clipboard(function(text) return settings_text.with(text, "on", is_on) end, function(read) return read.is_on == is_on end)
+end
+-- For how long what is copied now is kept, as far as the rules don't depend on what it is.
+local function days_kept()
+	local rule = clipboard_rules.decide(own_rules)(clipboard_rules.properties({ types = {}, origin = own_rules.other_programs and clipboard_rules.ANOTHER or clipboard_rules.THIS, program = nil, is_secret = false, is_encrypted = false, is_removable = false, hour = 0 }))
+	return keeper and rule and rule.remember == "on disk" and rule.days or nil
 end
 local function leave_out(id, is_so)
 	local name = sys.clipboards.name_of(id)
@@ -466,6 +485,14 @@ local function outlined()
 	return outlined_languages
 end
 local coloring = { languages = sys.languages, colorer = sys.colorer(function() return sys.languages end), language = sys.locale, outliner = sys.colorer(outlined), outlined = outlined }
+if sys.last_commit then
+	-- Those of other version control systems would come after it in this list.
+	local since = require("files.earlier").first({ sys.last_commit(disk.at) })
+	coloring.since = { of = function(at, told)
+		local path = on_disk.path_of(at)
+		return path and since.follow(path, told)
+	end, later = function(f) sys.wake(f, 0) end }
+end
 -- Which schemas data files have. Those that were downloaded are kept in the cache.
 local schema_files = require("data.schemas")
 local schema_list, schemas_kept = nil, (sys.own_path("cache") or state) .. "/schemas"
@@ -512,7 +539,7 @@ local function subtitles_beside(path)
 	return out
 end
 local metadata = require("picture.metadata.reading").new({ memory = sys.memory, open = sys.open_picture, chunk = require("draw.png_chunk")(sys.memory) })
-local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake })
+local cropping = require("picture.crop_file").new({ memory = sys.memory, reading = metadata, now_ms = sys.now_ms, wake = sys.wake, quality = function() return look.own().jpeg_quality end })
 -- Without the size of the interface: a picture has its own.
 local function letters(size) return { fonts = person.style(16).fonts, size = size } end
 local function target_of(at)
@@ -568,9 +595,13 @@ limit_models()
 look.follow(limit_models)
 local model_opening = model_card and read_model and require("model.opening")({ memory = sys.memory, wake = sys.wake,
 	read = function(path, done) read_model({ path = path, bytes = nil }, done) end, beside = model_beside, path_beside = model_path_beside,
-	picture = function(from, done) sys.read_picture(from, {}, done) end,
+	picture = function(from, done)
+		local side = math.floor(model_limit("texture_side", 2048))
+		sys.read_picture(from, { fit = { width = side, height = side } }, done)
+	end,
 	drawer = require("model.card_drawer")({ memory = sys.memory, card = model_card, wake = sys.wake, now_ms = sys.now_ms,
-		most_bytes = function() return model_limit("geometry_mb", 256) * 2 ^ 20 end, longest_ms = function() return model_limit("draw_seconds", 10) * 1000 end }) })
+		most_bytes = function() return model_limit("geometry_mb", 256) * 2 ^ 20 end, longest_ms = function() return model_limit("draw_seconds", 10) * 1000 end,
+		most_textures = function() return model_limit("textures_mb", 256) * 2 ^ 20 end }) })
 local model_way = model_opening and require("everything.ways.model").new({ now_ms = sys.now_ms, opener = require("everything.opening_models")({ path_of = on_disk.path_of, opening = model_opening, set_of = function(path) return look.seen("model", path).model end }) })
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
@@ -817,8 +848,8 @@ for _, one in ipairs(commands.bindings) do keys[#keys + 1] = one end
 for _, one in ipairs(commands.list) do if one.label then people[one.id] = { label = one.label, is_here = true } end end
 
 local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" }
-copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):gsub(".", function(c) return ("%02x"):format(c:byte()) end), others = sys.clipboards and { is_on = function() return own_rules.other_programs end, needs_x11 = function() return desktop == nil end, set = remember_others, name_of = sys.clipboards.name_of, leaves_out = function(id) return clipboard_rules.leaves_out(own_rules, id) end, leave_out = leave_out } or nil,
-	history = history, reach = reach, path_of = on_disk.path_of, shown = sys.files.shown, read_file = sys.files.read_file, file_with = function(name, content)
+copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):gsub(".", function(c) return ("%02x"):format(c:byte()) end), others = sys.clipboards and { is_on = function() return own_rules.other_programs end, needs_x11 = function() return desktop == nil end, uses_x11 = function() return is_x11 end, set = remember_others, name_of = sys.clipboards.name_of, leaves_out = function(id) return clipboard_rules.leaves_out(own_rules, id) end, leave_out = leave_out } or nil,
+	switch = { is_on = function() return own_rules.is_on end, set = switch_clipboard, days = days_kept }, history = history, reach = reach, path_of = on_disk.path_of, shown = sys.files.shown, read_file = sys.files.read_file, file_with = function(name, content)
 		local path = file_with(name, content)
 		return path and require("loose.handing").address_of(path)
 	end, open_list = function(list) return program.open_list(list) end, open = function(at, name) program.open(at, name) end, confirm = function(asked) program.confirm(asked) end, settings = open_clipboard_settings,
@@ -847,7 +878,7 @@ local function copy_color(inside)
 end
 tools[#tools + 1] = { id = "pick_color", run = copy_color }
 copies.restore(function(fn) windows:when_used(fn) end)
-watch_desktop()
+watch_desktop(true)
 
 local endings = shipped.opens
 for _, one in ipairs(sys.languages) do if #one.endings > 0 then endings = endings .. " " .. table.concat(one.endings, " ") end end
@@ -881,7 +912,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		local how = require("everything.ways.model").opens(look.seen("model", on_disk.path_of(one.at) or one.at).model)
 		local all = {}
 		for i, number in ipairs(how.light) do all[i] = ("%g"):format(number) end
-		return table.concat(all, " ") .. (" %g %s"):format(how.field or 0, how.file_camera and "camera" or "free")
+		return table.concat(all, " ") .. (" %g %s %g"):format(how.field or 0, how.file_camera and "camera" or "free", how.smooth or 0)
 	end }),
 	notebooks = notebooks,
 	anywhere = (function()

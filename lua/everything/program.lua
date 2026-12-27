@@ -156,6 +156,8 @@ function M.new(o)
 	-- Whether a key of the desktop calls up the search window, and whether the program stays when its last window closes. Both are off until the person turns them on.
 	-- drops: whether what is dropped where no window is opens here (everything.drop_surface). Off as well, as it takes clicks.
 	local has_key, stays, drops = false, false, false --: is(has_key, Boolean); is(stays, Boolean); is(drops, Boolean)
+	-- Whether they have been told that what they copy is remembered.
+	local knows_copies, introduction = false, nil --: is(knows_copies, Boolean); is(introduction, Optional(String))
 	-- What was picked in the search window, by the text that was typed for it.
 	local chosen_state = sources.no_choices()
 	--: is(use_state, usages.State); is(slot_state, slots.State); is(own_keys, Map(String, List(String))); is(own_pointer, Map(String, List(String)))
@@ -171,6 +173,7 @@ function M.new(o)
 		if f.key_anywhere ~= nil then has_key = values.boolean(f.key_anywhere) end
 		if f.stays ~= nil then stays = values.boolean(f.stays) end
 		if f.drops ~= nil then drops = values.boolean(f.drops) end
+		if f.knows_copies ~= nil then knows_copies = values.boolean(f.knows_copies) end
 		if f.recent ~= nil then
 			for _, one in ipairs(values.items(f.recent)) do
 				local r = values.fields(one)
@@ -287,7 +290,7 @@ function M.new(o)
 			if own then typed[#typed + 1] = object({ text = text, uses = uses_out(own) }) end
 		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ look = o.look.out(), finding = finding, key_anywhere = has_key, stays = stays, drops = drops, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), chosen = object({ typed = { is = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in), keys = presses_out(own_keys), pointer = presses_out(own_pointer) }), done)
+		o.journal:keep(object({ look = o.look.out(), finding = finding, key_anywhere = has_key, stays = stays, drops = drops, knows_copies = knows_copies, written = done_in.out(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), chosen = object({ typed = { is = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in), keys = presses_out(own_keys), pointer = presses_out(own_pointer) }), done)
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
@@ -301,6 +304,11 @@ function M.new(o)
 		is_due = true
 		hold_ending(true)
 		o.wake(keep_now, o.now_ms() + KEEP_MS)
+	end
+	-- What they have to know about the clipboard history has been shown.
+	local function introduced()
+		knows_copies, introduction = true, nil
+		save()
 	end
 	save_soon = save
 	o.look.changed(save)
@@ -895,6 +903,8 @@ function M.new(o)
 					save()
 					notice(stays and "Everything stays open without windows. “Quit” ends it." or "Everything ends with its last window.", nil)
 				end)
+				offer(o.copies.is_on() and "clipboard_off" or "clipboard_on", function() o.copies.set_on(not o.copies.is_on()) end)
+				if typed ~= "" then offer("clear_clipboard", o.copies.clear) end
 				offer(drops and "no_drops" or "drops", function()
 					drops = not drops
 					save()
@@ -958,7 +968,8 @@ function M.new(o)
 			end, wants_folder and "names" or reads_all and "all" or "indexed")
 		end)
 		if not wants_folder then for _, one in ipairs(o.sources or {}) do searched[#searched + 1] = one end end
-		local new, why = finders.open({ list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, sources = searched, chosen = chosen, wake = o.wake, complete = complete, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
+		local message = not list and not wants_folder and introduction or nil
+		local new, why = finders.open({ message = message, list = list, show = windows.open_palette, wants = wants, words = words, quit = quit, picked = picked, sources = searched, chosen = chosen, wake = o.wake, complete = complete, open = open_found, small = small_in_finder, seen = function() return o.look.seen(nil, nil) end, blank = o.shipped.blank, now_ms = o.now_ms,
 			takes = takes, take = function(given, is_read) take(given, nil, nil, is_read) end, closed = function(lost)
 				if finder == mine then finder = nil end
 				if lost and not is_ending then
@@ -970,7 +981,7 @@ function M.new(o)
 		if not new then
 			o.log(why or "there is no window")
 			picked(nil)
-		end
+		elseif message then introduced() end
 		return new
 	end
 	--: is_function(open_finder, { Optional(Own), String, String, Function({ Optional(String) }, {}), Optional(finders.Listed) }, { Optional(finders.Finder) })
@@ -1248,8 +1259,17 @@ function M.new(o)
 		end
 	end
 	--: is_function(open_asked, {}, {})
+	local function introduce_copies()
+		local text, front = introduction, all[#all]
+		-- The search window has said it itself.
+		if not text or is_ending then return end
+		if opening > 0 or finder then return o.wake(introduce_copies, o.now_ms() + PATIENCE_MS) end
+		if front then front.say(text) else notice(text, o.copies.show) end
+		introduced()
+	end
 	return { start = function()
 		for i, one in ipairs(left) do waiting[i] = one end
+		introduction = not knows_copies and o.copies.introduction(bindings.shown(bound, "clipboard_history")) or nil
 		-- The last used window is opened last, so that it's in front again. Slow ones, such as remote files, don't delay the others.
 		local function go_on(i)
 			--: is(i, Number)
@@ -1262,6 +1282,7 @@ function M.new(o)
 				for _, each in ipairs(dropped) do take(each.given, nil, nil, nil, each.spot) end
 				look_for_one()
 				tell_hidden()
+				introduce_copies()
 				return
 			end
 			local function next_one()

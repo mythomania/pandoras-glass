@@ -7,7 +7,7 @@
 --     seen(type, key) -> everything.seen's Seen for a thing of that type at that path; nil: for things that don't belong to one. Whoever calls it while drawing is notified when it changes
 --
 -- The file is JSON, and all fields are optional. Later ones override earlier ones:
---   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "model_limits": { "memory_mb", "read_seconds": of the process that reads a 3D model; "geometry_mb": the most of a model's geometry that is drawn; "draw_seconds": the longest that one picture of a model may take }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
+--   { "views": { "json": "tree" or "text", "csv": "table" or "text", … }, "schemas": Schemas, "graphics_card": "none", "auto" or a PCI id (linux.card), "color_notation": an id of colors.notation, "preview_drops_mb": a number, "jpeg_quality": 1 to 100 for edited JPEG pictures, nil: as the file has it, "model_limits": { "memory_mb", "read_seconds": of the process that reads a 3D model; "geometry_mb": the most of a model's geometry that is drawn; "draw_seconds": the longest that one picture of a model may take; "texture_side": the most pixels along the longer side of a picture on a model; "textures_mb": the most that all pictures on a model take }, "as": "dark" or "light", "all": Partial, "light": Partial, "dark": Partial, "types": { "picture": Partial, … }, "things": { a path: Partial } }
 -- Schemas: { "on": true or false, "formats": { "yaml": false, … }, "files": { a pattern: the address or path of a schema, or "none" }, "sites": { a host: true } }
 -- Partial:
 --   "colors": { "paper": "#ffffff", "ink", "pale", "line", "accent" }
@@ -23,9 +23,10 @@
 --   "controls": { "actions", "more", "tools", … }: false: this isn't shown beside windows. CONTROLS has all names
 --   "model": how 3D models are shown, each a number: "light", "around": how strong the light and the light from around are, 1 as usual.
 --     "light_side", "light_height": where the light comes from, in degrees: to the right of the front of the scene (its +z axis), seen from above, and above the ground.
---     "field": the angle of view of the free camera, in degrees. "file_camera": true (usual): a model opens at the first camera of its file, false: at the free one
+--     "field": the angle of view of the free camera, in degrees. "file_camera": true (usual): a model opens at the first camera of its file, false: at the free one.
+--     "smooth": how many times as large it is drawn in each direction, so that edges are smooth: 1 (not at all), 2 (usual) or 3
 --   "crop": { "outside": how much what is left out is covered with the color "mask", 0 to 1; "outline": the width of the line around what is kept, relative to a normal one }
---   "editor": { "line_numbers", "wrap", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
+--   "editor": { "line_numbers", "wrap", "changed_lines", "indent_guides", "whitespace", "same_word", "position", "position_always" }: true or false. One that isn't set depends on the text (everything.open_text)
 --   "behind": "nothing", "color" or "checkerboard"
 --   "font", "code_font": { "family": a name or a path, "fallback": [the same, …], "size": 0.5 to 4, "weight": 1 to 1000, "features": { "ss01": 1 }, "axes": { "opsz": 20 } }. docs/fonts.md
 -- What doesn't belong to a thing, such as search and menus, has the type "interface".
@@ -44,13 +45,13 @@ local M = {}
 -- The most that preview_drops_mb can be: this much is held in memory while something is dragged.
 local MOST_PREVIEW_MB = 512
 -- The least and the most that each of model_limits can be.
-local MODEL_LIMITS = { memory_mb = { 16, 16384 }, read_seconds = { 1, 3600 }, geometry_mb = { 1, 16384 }, draw_seconds = { 1, 600 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
+local MODEL_LIMITS = { memory_mb = { 16, 16384 }, read_seconds = { 1, 3600 }, geometry_mb = { 1, 16384 }, draw_seconds = { 1, 600 }, texture_side = { 1, 8192 }, textures_mb = { 1, 16384 } } --: is(MODEL_LIMITS, Map(String, List(Number)))
 
 --: local Json = json.Json
 -- model: file_camera is 1 or 0 here.
 -- backdrop: by surface; "": for all that aren't there
 --: Partial = { colors = Map(String, Number), opacity = Map(String, Number), contrast = Map(String, Number), sizes = Map(String, Number), behind = Optional(String), backdrop = Map(String, List(kinds.Effect)), blur = Optional(Boolean), through = Optional(Boolean), sort = Optional(Map(String, String)), filter = Optional(Map(String, String)), layout = Optional(Map(String, String)), help = Map(String, Boolean), font = Optional(choices.Choice), code_font = Optional(choices.Choice), editor = Map(String, Boolean), controls = Map(String, Boolean), crop = Map(String, Number), model = Map(String, Number) }
---: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), color_notation = Optional(String), preview_drops_mb = Optional(Number), model_limits = Optional(Map(String, Number)), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
+--: Layers = { views = Map(String, String), schemas = schema_settings.Settings, graphics_card = Optional(String), color_notation = Optional(String), preview_drops_mb = Optional(Number), jpeg_quality = Optional(Number), model_limits = Optional(Map(String, Number)), as = Optional(String), all = Partial, light = Partial, dark = Partial, types = Map(String, Partial), things = Map(String, Partial) }
 --: Look = { set = Function({ Layers }, {}), own = Function({}, { Layers }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), is_dark = Function({}, { Boolean }), blurs = Function({ Boolean }, {}), can_blur = Function({}, { Boolean }), by_desktop = Function({ Boolean }, {}), redress = Function({}, {}) }
 
 local COLORS = { mask = true, paper = true, ink = true, pale = true, line = true, accent = true } --: is(COLORS, Set(String))
@@ -61,14 +62,14 @@ local SURE = { plain = true, blurred = true } --: is(SURE, Set(String))
 -- The allowed ranges.
 local SIZES = { letters = { 0.5, 4 }, round = { 0, 4 }, space = { 0, 4 }, outline = { 0, 4 } } --: is(SIZES, Map(String, List(Number)))
 local HELP = { problems = true, completion = true, explanations = true } --: is(HELP, Set(String))
-local EDITOR = { line_numbers = true, wrap = true, indent_guides = true, whitespace = true, same_word = true, position = true, position_always = true } --: is(EDITOR, Set(String))
+local EDITOR = { line_numbers = true, wrap = true, changed_lines = true, indent_guides = true, whitespace = true, same_word = true, position = true, position_always = true } --: is(EDITOR, Set(String))
 local BEHIND = { nothing = true, color = true, checkerboard = true } --: is(BEHIND, Set(String))
 
 -- What can stand beside a window (everything.shipped has where), except for what is said and typed there.
 M.CONTROLS = { "name", "handle", "copy_path", "info", "actions", "more", "tools", "changes", "player", "speed", "sound_track", "subtitles", "filter", "filter_rows", "sort", "layout" } --: is(M.CONTROLS, List(String))
 local CONTROLS = {} --: is(CONTROLS, Set(String))
 for _, one in ipairs(M.CONTROLS) do CONTROLS[one] = true end
-local MODEL = { light = { 0, 10 }, around = { 0, 10 }, light_side = { -180, 180 }, light_height = { -90, 90 }, field = { 1, 170 }, file_camera = { 0, 1 } } --: is(MODEL, Map(String, List(Number)))
+local MODEL = { light = { 0, 10 }, around = { 0, 10 }, light_side = { -180, 180 }, light_height = { -90, 90 }, field = { 1, 170 }, file_camera = { 0, 1 }, smooth = { 1, 3 } } --: is(MODEL, Map(String, List(Number)))
 local CROP = { outside = { 0, 1 }, outline = { 0, 4 } } --: is(CROP, Map(String, List(Number)))
 
 M.TOGETHER, M.SIZES = TOGETHER, SIZES
@@ -285,10 +286,12 @@ local function read_layers(text, faults)
 	end
 	local most = fields.preview_drops_mb
 	if type(most) == "number" and most >= 0 and most <= MOST_PREVIEW_MB then out.preview_drops_mb = most elseif most ~= nil then faults[#faults + 1] = "preview_drops_mb must be between 0 and " .. MOST_PREVIEW_MB end
+	local quality = fields.jpeg_quality
+	if type(quality) == "number" and quality >= 1 and quality <= 100 and quality % 1 == 0 then out.jpeg_quality = quality elseif quality ~= nil then faults[#faults + 1] = "jpeg_quality must be a whole number from 1 to 100" end
 	if types ~= nil then for name, one in pairs(fields_of(types, "types", faults)) do out.types[name] = read_partial(one, name, faults) end end
 	if things ~= nil then for name, one in pairs(fields_of(things, "things", faults)) do out.things[name] = read_partial(one, name, faults) end end
 	for name in pairs(fields) do
-		if name ~= "views" and name ~= "schemas" and name ~= "graphics_card" and name ~= "color_notation" and name ~= "preview_drops_mb" and name ~= "model_limits" and name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
+		if name ~= "views" and name ~= "schemas" and name ~= "graphics_card" and name ~= "color_notation" and name ~= "preview_drops_mb" and name ~= "jpeg_quality" and name ~= "model_limits" and name ~= "as" and name ~= "all" and name ~= "light" and name ~= "dark" and name ~= "types" and name ~= "things" then faults[#faults + 1] = ("unknown setting “%s”"):format(name) end
 	end
 	table.sort(faults)
 	return out

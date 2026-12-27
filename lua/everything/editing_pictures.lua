@@ -89,7 +89,7 @@ function M.new(o)
 		local steps = results.steps()
 		open(file, steps, function(result) told(result) end, function(picture, bytes)
 			local jpeg = cropping.look(bytes)
-			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.count == 1, jpeg = jpeg and { way = picture.way, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.Look)
+			local out = { is_png = bytes:sub(1, #PNG) == PNG and picture.count == 1, is_jpeg = cropping.is_jpeg(bytes), jpeg = jpeg and { way = picture.way, width = jpeg.width, height = jpeg.height, step_x = jpeg.step_x, step_y = jpeg.step_y } or nil } --: is(out, edits.Look)
 			picture:close()
 			told(results.done(out))
 		end)
@@ -142,8 +142,7 @@ function M.new(o)
 				picture:close()
 				return told(results.failed("The picture has changed."))
 			end
-			local jpeg = not wanted.is_png and cropping.look(bytes) or nil
-			cropping.crop({ picture = picture, bytes = bytes, jpeg = jpeg, part = { x = x, y = y, width = w, height = h }, is_bare = false, over = over }, function(new, why)
+			cropping.crop({ picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = x, y = y, width = w, height = h }, is_png = wanted.is_png, is_bare = false, over = over }, function(new, why)
 				picture:close()
 				if not new then return told(results.failed("Can't read the picture" .. (why and ": " .. why or "."))) end
 				local out = { bytes = new.bytes, is_png = new.is_png, said = new.lost, from = text_files.digest(bytes) } --: is(out, Rendered)

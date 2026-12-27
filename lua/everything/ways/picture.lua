@@ -3,11 +3,11 @@
 --
 --   picture({ checkers, opener, draw }) -> a Way. draw(wanted) -> the tools for drawing over it (drawings.tools); nil: it can't be drawn on. checkers(one, other) -> a picture of 2 by 2 squares in these colors
 --   Opener: first(around, told): the picture in the file, or nil if it isn't one. of_content(content, told): the picture for this file content, or nil. small: as in Way
---   Opened: content: of the file. is_png: whether it's a PNG without animation. can_save(part): whether that part can be saved in the format of the file without encoding it with loss. close(): the picture is no longer shown
---     grid: where the edges of an area can be so that it can be saved like this; nil: anywhere
+--   Opened: content: of the file. is_png: whether it's a PNG without animation. can_save(): whether an edited version can be saved in the format of the file. close(): the picture is no longer shown
+--     grid: where the edges of an area can be so that the file isn't encoded again when it's saved; nil: that makes no difference
 --     show(part or nil, timers, told) -> Showing: that part, or the whole picture. told(): `solid` is available now
 --     again(around, is_anew, hear): checks the file again. is_anew: reopens it even if it's unchanged
---     crop(part, is_png, shapes, give): give(new): the part as a file, with these shapes (drawings.drawing) over it, or nil. is_png: it has to be a PNG; otherwise it's one unless can_save. new: content: of the file, or what writes it, if it's on another computer; is_png; lost: a message about what the file has and this one doesn't, or nil
+--     crop(part, is_png, shapes, give): give(new): the part as a file, with these shapes (drawings.drawing) over it, or nil. is_png: it has to be a PNG; otherwise a JPEG stays one, and anything else becomes one. new: content: of the file, or what writes it, if it's on another computer; read(told): then the content itself, or nil; is_png; lost: a message about what the file has and this one doesn't, or nil
 --     without(part or nil, shapes, give): that part, or the whole picture, without metadata. give(content, is_png, said), content: as in New: as in picture.metadata.removing; nil: not supported
 --       replace: nil: the content is here. Otherwise it's on the computer of the file: puts it there, and what was there before into the trash. told(before, said): that back in its place, as another Replace, and what the user should know, or ""; told(nil, why)
 --   Again: opened: the new picture. gone: why the file can't be read. why: why it can be read but not shown. All nil: the picture is unchanged
@@ -34,8 +34,8 @@ local way = require("everything.way")
 --: Showing = { large = shown.Large, solid = Optional(Solid), stop = Function({}, {}) }
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
---: New = { content = way.Content, is_png = Boolean, lost = Optional(String), replace = Optional(Replace) }
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({ Part }, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Boolean, List(drawings.Shape), Function({ Optional(New) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+--: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, lost = Optional(String), replace = Optional(Replace) }
+--: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Boolean, List(drawings.Shape), Function({ Optional(New) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: extends(drawings.Tool, way.Tool)
 --: Drawn = { plane = planes.Plane, origin = Function({}, { Number, Number }), shapes = Function({}, { List(drawings.Shape) }), edit = Function({ drawings.Edit, String }, {}), size = Number, say = Function({ String }, {}), ask = drawings.Ask, pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(Json) }
@@ -279,7 +279,6 @@ return function(o)
 					around.say("Saving…")
 					picture.crop(part, false, shapes, function(new)
 						if not new then return around.say("Can't read the picture.") end
-						if new.is_png ~= its.is_png then return around.say("Not saved, because the file is damaged. You can save a copy instead.") end
 						local lost, confirm, content, there = new.lost, around.confirm, new.content, new.replace
 						-- It may have been closed or changed meanwhile, or while the question was open.
 						local function has_changed()
@@ -325,7 +324,7 @@ return function(o)
 				end, give_up = function() return false end } --: is(crops, way.Tool)
 				crops.begin = function()
 					-- On another computer, the grid is only known some time after the picture was opened.
-					crops.says = "Drag over the part to keep" .. (picture.grid and ". Hold Ctrl to keep it a JPEG" or "")
+					crops.says = "Drag over the part to keep" .. (picture.grid and ". Hold Ctrl to avoid encoding it again" or "")
 					is_cropping = true
 					look_at(part)
 					plane:fit("all")
@@ -378,6 +377,7 @@ return function(o)
 						-- Few programs can paste anything but PNG.
 						return { name = new_name(true), type = "image/png", write = function(give)
 							picture.crop(part, true, shapes, function(new)
+								if new and new.read then return new.read(give) end
 								local content = new and new.content
 								give(type(content) == "string" and content or nil)
 							end)
@@ -444,7 +444,14 @@ return function(o)
 							end)
 						end } } --: is(out, List(invoking.Action))
 						for _, one in ipairs(rest) do out[#out + 1] = one end
-						if picture.can_save(part) and (picture.is_png or #shapes == 0) then out[#out + 1] = { id = "save", needs = {}, run = function(_, context)
+						if not picture.is_png then out[#out + 1] = { id = "save_copy_as_png", needs = {}, run = function(_, context)
+							around.say("Saving a copy…")
+							picture.crop(part, true, shapes, function(new)
+								if new then around.add(new_name(true), new.content, new.lost) else around.say("Can't read the picture.") end
+								context.finish()
+							end)
+						end } end
+						if picture.can_save() then out[#out + 1] = { id = "save", needs = {}, run = function(_, context)
 							save()
 							context.finish()
 						end } end

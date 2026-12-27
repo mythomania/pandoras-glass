@@ -90,8 +90,8 @@ local M = {}
 -- at: where it stands in the window; nil: where the name of the window's own thing is
 --: Typed = { at = Optional(presentations.Box), is_wide = Boolean, label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
 
--- How long something said stays (ms).
-local SAID_MS = 5000
+-- How long something said stays, at least and for each word of a longer text, so that it can be read (ms).
+local SAID_MS, SAID_WORD_MS = 5000, 350
 -- Something in progress, which ends with "…", stays until the next message; at most this long, if there is none.
 local PROGRESS_MS = 120000
 -- As long as a second press counts as part of a double click (ms), as in ui.input.
@@ -177,9 +177,10 @@ function M.open(program, first, saved, told, as, spot)
 		--: is(text, String)
 		said = text
 		noted:wrote("said")
-		local before = said_timer
+		local before, words = said_timer, 0
+		for _ in text:gmatch("%S+") do words = words + 1 end
 		if before then kept:timers():stop(before) end
-		said_timer = kept:timers():after(text:match("…$") and PROGRESS_MS or SAID_MS, function()
+		said_timer = kept:timers():after(text:match("…$") and PROGRESS_MS or math.max(SAID_MS, words * SAID_WORD_MS), function()
 			said = ""
 			noted:wrote("said")
 		end)
@@ -453,7 +454,7 @@ function M.open(program, first, saved, told, as, spot)
 		if set_editor and own_text then
 			local change = set_editor --: is(change, Function({ String, String, String, Boolean }, { Optional(everything_looks.Step), String }))
 			local set, is_code = look.seen("text", key).editor, own_text.code ~= nil
-			for name, usual in pairs({ line_numbers = is_code, wrap = true, indent_guides = is_code, whitespace = false, same_word = true, position = is_code, position_always = false }) do
+			for name, usual in pairs({ line_numbers = is_code, wrap = true, changed_lines = true, indent_guides = is_code, whitespace = false, same_word = true, position = is_code, position_always = false }) do
 				local so = set[name]
 				if so == nil then so = usual end
 				if name == "position_always" and (set.position == false or set.position == nil and not is_code) then continue end

@@ -22,6 +22,7 @@
 --     solid(out, into, clear, draws): triangles into a picture of the kind "solid" (gpu.card). draws: { records, picture,
 --       blends, count, x, y, w, h, pixels, index_at, index_size, constants..., ... }: eleven numbers and then gpu.solid.CONSTANTS for each; records: which were kept
 --       under this number, never this order's; picture: 0 for none; blends: 1 or 0
+--     shrink(out, from, into, by, x, y, w, h): this part of a "color" picture from a "solid" one that is `by` times as large
 --   orders.run(card, memory, source, there) -> a Ticket and the Answers, or
 --     nil and why not. there: what stays from one order to the next: { pictures
 --     = {}, records = {}, before = {} } at first. The caller may add pictures
@@ -43,7 +44,7 @@ local memories = require("bind.memory")
 --: Source = { size = Number, read = Function({ Bytes, Number, Number }, {}) }
 --: Answer = { room = Room, at = Number, size = Number }
 
-local PICTURE, GONE, UPLOAD, COPY, DRAW, READ, RECORDS, SOLID = 1, 2, 3, 4, 5, 6, 7, 8
+local PICTURE, GONE, UPLOAD, COPY, DRAW, READ, RECORDS, SOLID, SHRINK = 1, 2, 3, 4, 5, 6, 7, 8, 9
 local KINDS = { "mask", "color", "solid" }
 -- How many numbers a draw of a "solid" step has before its constants.
 local SOLID_FIELDS = 11
@@ -76,6 +77,7 @@ M.code = {
 		for _, value in ipairs(draws) do out[#out + 1] = value end
 	end,
 	read = function(out, from, x, y, w, h, at) add(out, READ, from, x, y, w, h, at) end,
+	shrink = function(out, from, into, by, x, y, w, h) add(out, SHRINK, from, into, by, x, y, w, h) end,
 	solid = function(out, into, clear, draws)
 		--: is(clear, Boolean)
 		--: is(draws, List(Number))
@@ -202,6 +204,8 @@ function M.run(card, memory, source, there)
 				step.draws[index] = draw
 			end
 			steps[#steps + 1] = step
+		elseif kind == SHRINK then
+			steps[#steps + 1] = { kind = "shrink", from = picture(), into = picture(), by = number(), x = number(), y = number(), w = number(), h = number() }
 		elseif kind == READ then
 			local step_from, x, y, w, h, place = picture(), number(), number(), number(), number(), number()
 			local room, trouble = card:room(w * h * 4)

@@ -1,4 +1,4 @@
--- What the shaders for triangles with depth take (data/shaders/solid.vert, solid.frag), as gpu.interface says it for
+-- What the shaders for triangles with depth take (data/shaders/solid.vert, solid.frag, solid_shrink.frag), as gpu.interface says it for
 -- the quads: said once, here. tools/card/shaders.lua makes the start of their GLSL from it and compares the compiled
 -- ones with it; model.on_card writes what they read.
 --
@@ -38,7 +38,7 @@ M.wraps = { ["repeat"] = 0, mirror = 1, clamp = 2 }
 M.bindings = { "records", "masks", "picture", "behind" }
 --: is(M.bindings, List(String))
 -- 32 bits each, whole numbers. at: the word of the draw's table. clears: 1 if the draw only empties the picture and
--- its depth, and reads nothing. first: the number of the draw's first vertex, a multiple of 3, so that a draw can be
+-- its depth, and reads nothing; for solid_shrink.frag, how many pixels in each direction it takes the mean of. first: the number of the draw's first vertex, a multiple of 3, so that a draw can be
 -- made in pieces. textured: 1 if the draw has a picture, which the card says itself, so that the records needn't
 -- change when a picture arrives. indexed: 1 if the card has read the vertex's index already (index_size in gpu.card), which the
 -- card says itself, too. `first` counts for nothing then
@@ -74,6 +74,15 @@ function M.most_pixels(count, w, h) return count / 3 * (w + 2) * (h + 2) end
 -- touches lie within 2 sqrt(2) of it, the diagonal of a block, so they cover at most area + 2 sqrt(2) perimeter + 8 pi. Twice the perimeter is for the edges that clipping adds.
 function M.pixels_of(count, area, perimeter) return area + 4 * math.sqrt(2) * perimeter + count / 3 * 8 * math.pi end
 --: is_function(M.pixels_of, { Number, Number, Number }, { Number })
+-- At most so many pixels in each direction become one in a "shrink" step.
+M.MOST_SHRINK = 3
+-- What a "shrink" step that writes w x h pixels costs at most, each the mean of `by` x `by`. The measured fragment reads four texels outside of
+-- the cache, and is lit and blended besides.
+function M.shrink_cost(costs, by, w, h)
+	--: is(costs, Costs); is(by, Number); is(w, Number); is(h, Number)
+	return M.cost(costs, 3, M.most_pixels(3, w, h) * math.max(1, by * by / 4))
+end
+--: is_function(M.shrink_cost, { Costs, Number, Number, Number }, { Number })
 -- What the vertex stage hands on: place in the scene, normal, uv, color, and the word of the draw's table.
 M.between = { 3, 3, 2, 4, 0 }
 --: is(M.between, List(Number))
@@ -87,6 +96,7 @@ function M.glsl()
 	local function number(name, value) return ("const uint %s = %du;"):format(name:upper(), value) end
 	--: is_function(number, { String, Number }, { String })
 	for index, name in ipairs(M.draw) do lines[#lines + 1] = number("draw_" .. name, index - 1) end
+	lines[#lines + 1] = number("most_shrink", M.MOST_SHRINK)
 	local named = {}
 	for group, values in pairs({ kind = M.kinds, mode = M.modes, alpha = M.alphas, wrap = M.wraps }) do
 		for name, value in pairs(values) do named[#named + 1] = number(group .. "_" .. name, value) end

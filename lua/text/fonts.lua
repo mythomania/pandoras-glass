@@ -371,8 +371,8 @@ function FontList:itemize(cps, scripts, gb, language)
 			if suits(self, face, cluster, langs) then return face end
 		end
 		local kept = current
-		if kept and cluster.script == current_script and covers(kept, cluster.needs)
-			and (cluster.color == nil or kept.color == cluster.color) then
+		-- Emoji fonts have spaces and digits, too, but those belong to the text.
+		if kept and cluster.script == current_script and covers(kept, cluster.needs) and kept.color == (cluster.color == true) then
 			return kept
 		end
 		local rec = best_system(self, cluster, cps, scripts, after, langs)
@@ -785,14 +785,14 @@ return function(opts)
 	end
 	--: is_function(named_face, { String, Number, choices.Choice, Face }, { Optional(Face), String })
 
-	-- The fonts for what the user has chosen, and why some of them can't be used. letters: "fixed" for code, nil for other text. usual: the program's font, for text.
+	-- The fonts for what the user has chosen, and why some of them can't be used. letters: "fixed" for code, nil for other text. Without a family it's the system's general one. usual: the program's font, for what the system has none for.
 	-- nil: nothing is chosen.
 	function M.chosen(choice, letters, usual)
 		--: is(choice, choices.Choice); is(letters, Optional(String)); is(usual, Face)
 		local faults, nothing = {}, choices.none() --: is(faults, List(String))
 		if choices.key(choice) == choices.key(nothing) then return nil, faults end
 		local general = letters and "monospace" or "sans-serif"
-		local family, more = choice.family or letters and general or M.family(usual), choice.fallback or {}
+		local family, more = choice.family or general, choice.fallback or {}
 		local weight, faces, own, names, has = choice.weight or 400, {}, {}, {}, {} --: is(faces, List(Face)); is(own, Map(Face, Boolean)); is(names, List(String)); is(has, Set(Face))
 		local first = nil --: is(first, Optional(Face))
 		for i = 0, #more do
@@ -800,7 +800,8 @@ return function(opts)
 			local face, why = named_face(name, weight, i == 0 and choice or nothing, usual)
 			local is_program = name == M.family(usual)
 			if not name:find("^~?/") and not is_program then names[#names + 1] = name end
-			if not face then faults[#faults + 1] = why
+			-- Nobody has asked for the general one.
+			if not face then faults[#faults + 1] = (i > 0 or choice.family) and why or nil
 			elseif not has[face] then
 				-- Which font a general name stands for can depend on the language, so without others after it, the system's order decides alone.
 				if i == 0 and GENERIC[name] and #more == 0 then first = face

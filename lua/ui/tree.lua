@@ -1784,6 +1784,27 @@ local function draw_folds(list, inside, node, el, on, first, last, left, gutter)
 end
 --: is_function(draw_folds, { display.DisplayList, display.DisplayList, Node, elements.Text, editor.Editor, Number, Number, Number, Number }, {})
 
+-- Beside the lines that differ from an earlier version. Their shapes differ as well as their colors: a line for what was added, one with gaps for what was changed, and one across where something was removed.
+local MARK, MARK_LINE, MARK_GAP = 3, 5, 3
+local function draw_changes(list, el, on, first, last, gutter)
+	--: is(list, display.DisplayList); is(el, elements.Text); is(on, editor.Editor); is(first, Number); is(last, Number); is(gutter, Number)
+	local by_kind = code_colors.marks(el.color)
+	-- Between the numbers and the signs for folding; without these, in the space beside the text.
+	local x = gutter > 0 and gutter - gap_of(el.style) + 1 or -2 * MARK
+	for _, one in ipairs(on:change_marks(first, last)) do
+		if one.kind == "removed" then list:fill(x, max(0, one.y - 1), 3 * MARK, 2, by_kind.removed)
+		elseif one.kind == "added" then list:fill(x, one.y, MARK, one.h, by_kind.added)
+		else
+			local at = 0
+			while at < one.h do
+				list:fill(x, one.y + at, MARK, min(MARK_LINE, one.h - at), by_kind.changed)
+				at = at + MARK_LINE + MARK_GAP
+			end
+		end
+	end
+end
+--: is_function(draw_changes, { display.DisplayList, elements.Text, editor.Editor, Number, Number, Number }, {})
+
 -- For signs that stand for something in the text, such as a space.
 local function dimmed(color)
 	--: is(color, Number)
@@ -1862,6 +1883,7 @@ local function draw_lines(list, node, el, on)
 		for _, r in ipairs(changes.added) do list:text(plus, sign_x(el, plus, left), r.y, el.color, nil, el.halo) end
 	end
 	draw_folds(beside, list, node, el, on, shown.first, shown.last, left, gutter)
+	if on.differs then draw_changes(beside, el, on, shown.first, shown.last, gutter) end
 	if on.help then
 		local by_kind = code_colors.problems(el.color)
 		for _, one in ipairs(on:problem_marks(shown.first, shown.last)) do
@@ -2039,12 +2061,14 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 	if clips(el) then
 		local border = el.kind == "group" and el.clip and el.clip.border or 0
 		local left, w, around = x + border, node.w - 2 * border, node.seen and node.parent
+
 		-- What extends beyond the sides of a view, such as the shadows of its items, is visible up to the edge of its parent.
 		if around then
 			local off = node.x
 			while around.el.kind == "part" and around.parent do around, off = around.parent, off + around.x end
 			left, w = x - off, around.w
 		end
+
 		x0, y0 = max(x0, floor(left * scale + 0.5)), max(y0, floor((y + border) * scale + 0.5))
 		x1, y1 = min(x1, floor((left + w) * scale + 0.5)), min(y1, floor((y + node.h - border) * scale + 0.5))
 	end
@@ -2078,6 +2102,9 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 			node.list = list
 		end
 		if not on.whole then drawn_at(hub, node, x, y, fresh, list) end
+		-- The marks beside changed lines (draw_changes) are in the space around the text, unless something else hides its edge.
+		local has_marks = el.kind == "text" and el.editor ~= nil and el.editor.differs ~= nil
+		if has_marks and x0 == floor(x * scale + 0.5) then x0 = x0 - ceil(2 * MARK * scale) end
 		local leaves = on.leaves
 		leaves[#leaves + 1] = { x = x, y = y, list = without_corners(node, list, on.corners, x, y), x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 	else
