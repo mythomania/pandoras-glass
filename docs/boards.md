@@ -29,7 +29,15 @@ Both formats open as boards today, in windows and in the page. They can't be cha
 
 Known limits: how large a text is depends on the font, so the writer estimates it for a text in a shape or on a line. `write` takes a `pause` like `read`, so that saving can be divided too.
 
-**Memory.** The readers go through a file element by element (`json_places.outline`) and keep only where each one is, not its parsed fields; writing opens the few that change. The app with a drawing of 20,000 elements (9.5 MB) takes 273 MB when all of them are drawn, instead of 730 MB. Of that, the board is about 21 MB, the places in the file and its text about 22 MB, and the display lists of all items about 37 MB.
+**Memory after saving.** LuaJIT starts collecting when its heap has doubled and returns little to the system afterwards, so the process stays about as large as the heap ever was. What counts is therefore how much garbage a step makes. Measured in the app with 20,000 items, all moved and saved, then moved and saved again: the process had 490 to 570 MB after the first save and 630 to 660 MB after the second (highest 860 MB) and kept growing; now it has 390 to 450 MB after both (highest 605 MB), with 130 to 180 MB of live data. Three causes were removed:
+
+- The painter never freed the drawing of an item that was replaced: the drawing referred to its item, which was its key in a table with weak keys, and LuaJIT has no ephemerons. Each save reads the board again, so each one left 20,000 drawings behind.
+- Writing parsed every changed element completely, with a place for each value in it: 960 MB of garbage for a file of 10 MB. `json_places.object_with` only looks for where the fields of the element itself are: 310 MB, of which 136 MB is reading the file. `Reader.change` reads the file once instead of twice.
+- Between the slices of reading and writing, garbage is collected for 1 ms (`opening_boards.sliced`), which makes a save 8 % slower.
+
+What remains: moving all 20,000 takes the process from 240 to 400 MB, and after a save the board is read again and all its drawings are made again, during which the heap reaches 400 MB.
+
+**Memory when shown.** The readers go through a file element by element (`json_places.outline`) and keep only where each one is, not its parsed fields; writing opens the few that change. The app with a drawing of 20,000 elements (9.5 MB) takes 273 MB when all of them are drawn, instead of 730 MB. Of that, the board is about 21 MB, the places in the file and its text about 22 MB, and the display lists of all items about 37 MB.
 
 ## The view
 

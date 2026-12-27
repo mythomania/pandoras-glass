@@ -92,7 +92,7 @@ return function(o)
 			end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
 			return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
 		end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
-			boards = function(side) return require("everything.reading_boards")({ tools = tools, side = side, readers = require("everything.opening_boards").readers({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, random = sys.random }) }) end,
+			boards = function(side) return require("everything.reading_boards")({ tools = { now_ms = sys.now_ms, wake = sys.wake, collect_for = sys.collect_for }, side = side, readers = require("everything.opening_boards").readers({ now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time, random = sys.random }) }) end,
 			helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = o.schemas.settings, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 			look = settings.fields, background = function(path)
 				if path:sub(1, 2) == "~/" then path = home .. path:sub(2) end

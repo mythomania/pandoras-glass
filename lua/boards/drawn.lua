@@ -26,8 +26,21 @@ local MOST_MS = 6
 -- halo: around letters, where what is behind them isn't known. sources, colors, halo: the same ones as long as nothing about them has changed.
 -- back: 0xAARRGGBB of what lies behind the board.
 --: Look = { back = Optional(Number), colors = painting.Colors, halo = Optional(display.Halo), sources = painting.Sources }
--- item: what it was made of.
---: Kept = { item = Item, list = display.DisplayList, is_far = Boolean, colors = painting.Colors, halo = Optional(display.Halo), there = Optional(painting.There), image = Optional(paints.Image), why = String }
+-- look, x, y, width, height: of the item that it was made of. The item itself isn't in it: these are values of tables with weak keys, and such a table never lets go of a key that its own value refers to.
+--: Kept = {
+--:   look = boards.Look,
+--:   x = Number,
+--:   y = Number,
+--:   width = Number,
+--:   height = Number,
+--:   list = display.DisplayList,
+--:   is_far = Boolean,
+--:   colors = painting.Colors,
+--:   halo = Optional(display.Halo),
+--:   there = Optional(painting.There),
+--:   image = Optional(paints.Image),
+--:   why = String,
+--: }
 --: Drawn = { draw = Function({ display.DisplayList, boards.Board, Number, Number, Number, Box, Look }, { Boolean }), measure = Function({ String, Number }, { Number, Number }), go_on = Function({}, { Boolean }) }
 
 local function shape_of(kind, box, round, border)
@@ -92,11 +105,12 @@ function M.new(font, now_ms)
 		if not before then
 			-- The same one at another place.
 			local other = by_what[item.what]
-			if other and other.item.look == item.look and abs(other.item.place.width - item.place.width) < 0.001 and abs(other.item.place.height - item.place.height) < 0.001 then before, known[item] = other, other end
+			if other and other.look == item.look and abs(other.width - item.place.width) < 0.001 and abs(other.height - item.place.height) < 0.001 then before, known[item] = other, other end
 		end
 		if before and before.is_far == is_far and before.colors == look.colors and before.halo == look.halo and before.there == there and before.image == image and before.why == why then return before, true end
 		return before, false, function()
-			local new = { item = item, list = display.new(), is_far = is_far, colors = look.colors, halo = look.halo, there = there, image = image, why = why } --: is(new, Kept)
+			local place = item.place
+			local new = { look = item.look, x = place.x, y = place.y, width = place.width, height = place.height, list = display.new(), is_far = is_far, colors = look.colors, halo = look.halo, there = there, image = image, why = why } --: is(new, Kept)
 			known[item], by_what[item.what] = new, new
 			painting.item(pen_on(new.list, look.halo), item, look.colors, look.sources, is_far)
 			return new
@@ -128,7 +142,7 @@ function M.new(font, now_ms)
 			if not before then continue end
 			local place, opacity = item.place, item.look.opacity
 			-- Lines have their points where they are.
-			local dx, dy = place.x - before.item.place.x, place.y - before.item.place.y
+			local dx, dy = place.x - before.x, place.y - before.y
 			if place.turned_radians == 0 and not opacity and dx == 0 and dy == 0 then all:group(before.list, {}) else
 				local map = display.turned(place.x + place.width / 2, place.y + place.height / 2, place.turned_radians, 1, 1)
 				local a, b, c, d, e, f = map[1] or 1, map[2] or 0, map[3] or 0, map[4] or 1, map[5] or 0, map[6] or 0

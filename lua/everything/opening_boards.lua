@@ -6,6 +6,8 @@
 --   opening_boards.changed(tools, reader, content, edits, told) -> a function that stops it: told(the content with these edits, those that don't fit it), or told(nil, {}, why)
 --   opening_boards.readers(tools) -> all that there are
 --   opening_boards.sliced(tools, work, told) -> a function that stops it: does work(pause), for at most SLICE_MS at a time, and then told()
+--     Tools: collect_for(ms): computer.lua's, or nil. With it, garbage is collected for COLLECT_MS after each slice. Reading or writing a board of 10 MB leaves 150 to 300 MB of it,
+--       and LuaJIT only begins to collect when the heap has doubled, and gives little of what it took back to the system
 local board_way = require("everything.ways.board")
 local boards = require("boards.board")
 local display = require("draw.list")
@@ -24,14 +26,28 @@ local M = {}
 
 -- So that a frame is still drawn in time.
 local SLICE_MS = 4
+local COLLECT_MS = 1
 -- Device pixels: a picture in a board is decoded at most this large.
 local MOST = 2048
 -- Around the board in a preview, as a part of its side.
 local BESIDE = 0.03
 
+--: Tools = {
+--:   now_ms = Function({}, { Number }),
+--:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
+--:   collect_for = Optional(Function({ Number }, { Boolean })),
+--: }
+--: extends(Tools, results.Tools)
 --: Embedded = { image = Optional(paints.Image), why = String }
---: Options = { palette = List(drawing_tools.Named), random = Function({ Number }, { String }), tools = results.Tools, readers = Map(String, readers.Reader), read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
---:     picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }), font = Function({ Number }, { layouts.Wanted }) }
+--: Options = {
+--:   palette = List(drawing_tools.Named),
+--:   random = Function({ Number }, { String }),
+--:   tools = Tools,
+--:   readers = Map(String, readers.Reader),
+--:   read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
+--:   picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }),
+--:   font = Function({ Number }, { layouts.Wanted }),
+--: }
 
 function M.readers(tools)
 	--: is(tools, readers.Tools)
@@ -40,37 +56,31 @@ end
 --: is_function(M.readers, { readers.Tools }, { Map(String, readers.Reader) })
 
 function M.sliced(tools, work, told)
-	--: is(tools, results.Tools); is(work, Function({ Function({}, {}) }, {})); is(told, Function({}, {}))
-	local ends_ms, is_stopped = 0, false
+	--: is(tools, Tools); is(work, Function({ Function({}, {}) }, {})); is(told, Function({}, {}))
+	local ends_ms, is_stopped, collect_for = 0, false, tools.collect_for
 	local go_on = in_pieces(function(pause) work(function() if tools.now_ms() >= ends_ms then pause() end end) end)
 	local function go()
 		if is_stopped then return end
 		ends_ms = tools.now_ms() + SLICE_MS
 		if go_on() then return told() end
+		if collect_for then collect_for(COLLECT_MS) end
 		tools.wake(go, tools.now_ms())
 	end
 	--: is_function(go, {}, {})
 	tools.wake(go, tools.now_ms())
 	return function() is_stopped = true end
 end
---: is_function(M.sliced, { results.Tools, Function({ Function({}, {}) }, {}), Function({}, {}) }, { Function({}, {}) })
+--: is_function(M.sliced, { Tools, Function({ Function({}, {}) }, {}), Function({}, {}) }, { Function({}, {}) })
 
 function M.changed(tools, reader, content, edits, told)
-	--: is(tools, results.Tools); is(reader, readers.Reader); is(content, String); is(edits, List(boards.Edit)); is(told, Function({ Optional(String), List(boards.Edit), Optional(String) }, {}))
+	--: is(tools, Tools); is(reader, readers.Reader); is(content, String); is(edits, List(boards.Edit)); is(told, Function({ Optional(String), List(boards.Edit), Optional(String) }, {}))
 	local written, unfit, why = nil, {}, nil --: is(written, Optional(String)); is(unfit, List(boards.Edit)); is(why, Optional(String))
 	return M.sliced(tools, function(pause)
-		local file, trouble = reader.read(content, pause)
-		if not file then
-			why = trouble
-			return
-		end
-		local new = boards.change(file.board, edits)
-		pause()
-		local out, problem = reader.write(content, new.board, pause)
-		written, unfit, why = out and out.content, new.unfit, problem
+		local out, left, problem = reader.change(content, edits, pause)
+		written, unfit, why = out and out.content, left, problem
 	end, function() told(written, unfit, why) end)
 end
---: is_function(M.changed, { results.Tools, readers.Reader, String, List(boards.Edit), Function({ Optional(String), List(boards.Edit), Optional(String) }, {}) }, { Function({}, {}) })
+--: is_function(M.changed, { Tools, readers.Reader, String, List(boards.Edit), Function({ Optional(String), List(boards.Edit), Optional(String) }, {}) }, { Function({}, {}) })
 
 -- The bytes in a data: URL, or nil. Everything else would be loaded from somewhere.
 local function bytes_in(address)
