@@ -35,8 +35,8 @@ local way = require("everything.way")
 --: Showing = { large = shown.Large, solid = Optional(Solid), stop = Function({}, {}) }
 --: Again = { opened = Optional(Opened), gone = Optional(String), why = Optional(String) }
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
---: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, lost = Optional(String), replace = Optional(Replace) }
---: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(drawings.Shape), Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+--: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, format = Optional(String), lost = Optional(String), replace = Optional(Replace) }
+--: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(drawings.Shape), Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(drawings.Shape), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}) }, {})) }
 --: extends(drawings.Tool, way.Tool)
 --: Drawn = { plane = planes.Plane, origin = Function({}, { Number, Number }), shapes = Function({}, { List(drawings.Shape) }), edit = Function({ drawings.Edit, String }, {}), size = Number, say = Function({ String }, {}), ask = drawings.Ask, pick_color = Optional(Function({ Function({ Number }, {}) }, {})), saved = Optional(Json) }
@@ -200,13 +200,14 @@ return function(o)
 					end)
 				end
 				-- The name of a copy: that of the file, what was done to it, and the ending of what it became. If it's taken, the folder adds a number.
-				local function new_name(is_png, is_other)
-					--: is(is_png, Boolean); is(is_other, Boolean)
+				local function new_name(new_ending)
+					--: is(new_ending, Optional(String))
 					local stem, ending = around.thing.name:match("^(.+)%.([^.]+)$")
 					local done = #shapes > 0 and " edited" or is_cropped() and " cropped" or ""
-					return (stem or around.thing.name) .. done .. (is_png and ".png" or is_other and ".jpg" or ending and "." .. ending or "")
+					new_ending = new_ending or ending
+					return (stem or around.thing.name) .. done .. (new_ending and "." .. new_ending or "")
 				end
-				--: is_function(new_name, { Boolean, Boolean }, { String })
+				--: is_function(new_name, { Optional(String) }, { String })
 				-- Writes new content to the file, and updates the visible part and the undo steps.
 				local function write(to, new_part, new_shapes, done)
 					--: is(to, String); is(new_part, pictures.Part); is(new_shapes, List(drawings.Shape))
@@ -378,7 +379,7 @@ return function(o)
 					end, given = function()
 						if not is_changed() then return nil end
 						-- Few programs can paste anything but PNG.
-						return { name = new_name(true, false), type = "image/png", write = function(give)
+						return { name = new_name("png"), type = "image/png", write = function(give)
 							picture.crop(part, { format = "png" }, shapes, function(new)
 								if new and new.read then return new.read(give) end
 								local content = new and new.content
@@ -427,16 +428,16 @@ return function(o)
 					end,
 					actions = function()
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
-						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha) }, run = function(given, context)
+						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()) }, run = function(given, context)
 							local how = picture_formats.read(given.format)
 							if not how then
-								around.say("Not saved: a copy can be a PNG or a JPEG.")
+								around.say("Not saved: a copy can't have this format.")
 								return context.finish()
 							end
 							-- Encoding a large picture takes a few seconds, and more of them for a size.
 							around.say("Saving a copy…")
 							picture.crop(part, how, shapes, function(new, why)
-								if new then around.add(new_name(new.is_png, true), new.content, new.lost) else around.say("Not saved: " .. (why or "the picture can't be read") .. ".") end
+								if new then around.add(new_name(picture_formats.ending(new.is_png, new.format or "jpeg")), new.content, new.lost) else around.say("Not saved: " .. (why or "the picture can't be read") .. ".") end
 								context.finish()
 							end)
 						end }
@@ -455,7 +456,7 @@ return function(o)
 							-- Encoding a large picture takes a few seconds.
 							around.say("Saving a copy…")
 							picture.crop(part, nil, shapes, function(new)
-								if new then around.add(new_name(new.is_png, false), new.content, new.lost) else around.say("Can't read the picture.") end
+								if new then around.add(new_name(new.is_png and "png" or nil), new.content, new.lost) else around.say("Can't read the picture.") end
 								context.finish()
 							end)
 						end } } --: is(out, List(invoking.Action))
