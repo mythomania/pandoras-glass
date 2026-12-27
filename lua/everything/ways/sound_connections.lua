@@ -13,10 +13,14 @@
 --   than one that a person made.
 local changes = require("things.changes")
 local controls = require("ui.control")
+local icon_files = require("applications.icon_files")
 local invoking = require("actions.invoking")
+local display = require("draw.list")
 local json = require("web.json")
 local lists = require("ui.list")
 local looks = require("ui.looks")
+local other_windows = require("wayland.other_windows")
+local paints = require("draw.paint")
 local planes = require("ui.plane")
 local results = require("results")
 local seens = require("everything.seen")
@@ -42,6 +46,12 @@ local way = require("everything.way")
 --:   is_moved = Boolean,
 --:   over = Optional(String),
 --: }
+-- icon(names, told): told(the picture of the program's icon), or told(nil) if it has none; names: as applications.icon_files has them.
+-- windows(told): told(the windows of all programs), or told(nil) where the desktop doesn't say them.
+--: Options = {
+--:   icon = Function({ icon_files.Names, Function({ Optional(paints.Image) }, {}) }, {}),
+--:   windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}),
+--: }
 --: Rules = {
 --:   of = seens.Document,
 --:   sheet = looks.Sheet,
@@ -62,7 +72,11 @@ local QUIET = 0.004
 -- While something moves, it says so this long after it was drawn (ms): the screen's next frame is later than that (everything.moving_levels). While nothing moves, it's
 -- drawn again every IDLE_MS, so that a following nobody sees is noticed after UNSEEN_MS.
 local FRAME, IDLE_MS, UNSEEN_MS = 4, 1000, 2500
+-- How old the titles of windows may be while it's drawn (ms).
+local TITLES_MS = 2000
 local POINTS = 24
+-- Units of the plane, from a tile's top: where what it says small begins.
+local SMALL_AT = 25
 local TARGET, DIM, BUSY = "target", "dim", "busy"
 
 local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
@@ -101,9 +115,10 @@ local function read_graph(value)
 		local f = type(one) == "table" and one.is == "object" and one.fields or nil
 		local key, gives, kind, name, is_busy = f and f.key, f and f.gives, f and f.kind, f and f.name, f and f.is_busy
 		if f and type(key) == "string" and type(gives) == "boolean" and type(kind) == "string" and type(name) == "string" and type(is_busy) == "boolean" then
-			local about, icon, process = f.about, f.icon_name, f.process_number
+			local about, icon, process, id, file, other = f.about, f.icon_name, f.process_number, f.application_id, f.program_file, f.other_side
 			graph.things[#graph.things + 1] = { key = key, gives = gives, kind = kind, name = name, about = type(about) == "string" and about or nil, icon_name = type(icon) == "string" and icon or nil,
-				process_number = type(process) == "number" and process or nil, is_busy = is_busy }
+				process_number = type(process) == "number" and process or nil, application_id = type(id) == "string" and id or nil, program_file = type(file) == "string" and file or nil,
+				other_side = type(other) == "string" and other or nil, is_busy = is_busy }
 		end
 	end
 	for _, one in ipairs(values.is_list(value.fields.lines) and values.items(value.fields.lines) or {}) do
@@ -117,7 +132,8 @@ local function read_graph(value)
 end
 --: is_function(read_graph, { Json }, { sound_views.Graph })
 
-return function()
+return function(o)
+	--: is(o, Options)
 	local function open(around, told)
 		--: is(around, way.Around)
 		--: is(told, Function({ Optional(way.View) }, {}))
@@ -125,7 +141,7 @@ return function()
 		local saved = around.saved
 		local shows_everything = type(saved) == "table" and saved.is == "object" and saved.fields.shows_everything == true
 		local graph, trouble, is_closed, is_told = nil, nil, false, false --: is(graph, Optional(sound_views.Graph)); is(trouble, Optional(String))
-		local laid = sound_connections.lay({ things = {}, lines = {} }, {})
+		local laid = sound_connections.lay({ things = {}, lines = {} }, {}, {})
 		local order = {} --: is(order, List(String))
 		local places = {} --: is(places, Map(String, Number))
 		local plane, choice = kept:plane("sounds"), kept:choice("sounds")
@@ -136,6 +152,10 @@ return function()
 		local peaks, levels, drawn_ms, seen_ms = {}, {}, nil, nil --: is(peaks, Map(String, Number)); is(levels, Map(String, Number)); is(drawn_ms, Optional(Number)); is(seen_ms, Optional(Number))
 		local followed, following_levels, is_ticking, frames = "", nil, false, 0 --: is(following_levels, Optional(results.Running))
 		local rules = nil --: is(rules, Optional(Rules))
+		-- windows: of all programs, as they were told last. asked_ms: when they were asked for. icons: by what a thing says of itself; icons_asked: those that were asked for.
+		local windows, asked_ms = {}, nil --: is(windows, List(other_windows.Window)); is(asked_ms, Optional(Number))
+		local icons, icons_asked = {}, {} --: is(icons, Map(String, paints.Image)); is(icons_asked, Set(String))
+		local lay_again = function() end
 
 		local function changed()
 			noted:wrote("")
@@ -187,6 +207,7 @@ return function()
 			--: is(moves, Boolean)
 			seen_ms = around.now_ms()
 			follow_levels()
+			lay_again()
 			if is_ticking then return end
 			is_ticking = true
 			around.timers:after(moves and FRAME or IDLE_MS, tick)
@@ -227,7 +248,7 @@ return function()
 			graph, trouble = new, nil
 			local before = {} --: is(before, Map(String, Number))
 			for i, tile in ipairs(laid.tiles) do before[tile.key] = i end
-			laid = sound_connections.lay(sound_connections.shown(new, shows_everything, keeps), before)
+			laid = sound_connections.lay(sound_connections.shown(new, shows_everything, keeps), before, windows)
 			order, places = {}, {}
 			for _, tile in ipairs(laid.tiles) do order[#order + 1] = tile.key end
 			for _, line in ipairs(laid.lines) do order[#order + 1] = sound_connections.line_key(line) end
@@ -235,13 +256,45 @@ return function()
 			changed()
 		end
 		--: is_function(took, { sound_views.Graph }, {})
+		-- What a thing says of itself that leads to its icon, and that as one text.
+		local function icon_names(thing)
+			--: is(thing, sound_views.Thing)
+			local ids = {} --: is(ids, List(String))
+			for _, id in ipairs({ thing.application_id or "", thing.program_file or "", (thing.application_id or ""):lower(), thing.name:lower() }) do if id ~= "" then ids[#ids + 1] = id end end
+			local names = { icon = thing.icon_name, ids = ids } --: is(names, icon_files.Names)
+			return names, (thing.icon_name or "") .. "\n" .. table.concat(ids, "\n")
+		end
+		--: is_function(icon_names, { sound_views.Thing }, { icon_files.Names, String })
+		-- Asks for the icons that weren't asked for yet, and for the windows' titles if they're older than TITLES_MS: titles change without the graph changing.
+		lay_again = function()
+			for _, tile in ipairs(laid.tiles) do
+				local names, sign = icon_names(tile.thing)
+				if tile.thing.kind == "program" and not icons_asked[sign] then
+					icons_asked[sign] = true
+					o.icon(names, function(image)
+						if is_closed or not image then return end
+						icons[sign] = image
+						changed()
+					end)
+				end
+			end
+			local time = around.now_ms()
+			if asked_ms and time - asked_ms < TITLES_MS then return end
+			asked_ms = time
+			o.windows(function(all)
+				local now = graph
+				if is_closed or not all or not now then return end
+				windows = all
+				took(now)
+			end)
+		end
 		local view = nil --: is(view, Optional(way.View))
 		local function look()
 			reach.call(at, "look", nil, function(result)
 				if is_closed then return end
 				if result.is == "done" then took(read_graph(result.value.value)) else
 					graph, trouble = nil, results.why(result)
-					laid = sound_connections.lay({ things = {}, lines = {} }, {})
+					laid = sound_connections.lay({ things = {}, lines = {} }, {}, {})
 					order, places = {}, {}
 					stop_levels()
 					changed()
@@ -384,7 +437,8 @@ return function()
 			if known and known.of == document then return known.sheet, document end
 			local ink, accent = looks.color("sound-ink", document.ink), looks.color("sound-accent", document.accent)
 			local sheet = looks.sheet({
-				sound_tile = { of = "mark", round = 8, size = 0.875, color = ink, before = (ICON + 2 * INSET) / 14, after = 0.5, top = 1.1, when = { { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent } } },
+				sound_small = { of = "mark", size = 0.75, color = looks.color("sound-pale", document.pale), before = (ICON + 2 * INSET) / 12 - 0.8, after = 0.5, when = { { state = DIM, solid = 0.35 } } },
+				sound_tile = { of = "mark", round = 8, size = 0.875, color = ink, before = (ICON + 2 * INSET) / 14, after = 0.5, top = 0.45, when = { { state = DIM, solid = 0.35 }, { state = TARGET, line = accent, ring = accent }, { chosen = true, line = accent } } },
 				sound_head = { of = "mark", size = 0.8125, color = looks.color("sound-pale", document.pale) },
 			})
 			rules = { of = document, sheet = sheet }
@@ -435,7 +489,13 @@ return function()
 				local faint = path and not path[tile.key] and 0.35 or 1
 				local x, y, wide, high = tile.x * scale, tile.y * scale, tile.w * scale, tile.h * scale
 				list_:round_rect(x, y, wide, high, 8 * scale, thin(document.raised, faint), scale, thin(document.line, faint))
-				list_:round_rect(x + INSET * scale, y + (tile.h - ICON) / 2 * scale, ICON * scale, ICON * scale, 6 * scale, thin(tile.thing.kind == "program" and document.accent or document.pale, 0.35 * faint), 0, nil)
+				local _, sign = icon_names(tile.thing)
+				local icon, icon_x, icon_y = icons[sign], x + INSET * scale, y + (tile.h - ICON) / 2 * scale
+				if icon then
+					local pictured = display.new()
+					pictured:shape({ x = icon_x, y = icon_y, w = ICON * scale, h = ICON * scale }, { kind = "picture", image = icon, x = icon_x, y = icon_y, w = ICON * scale, h = ICON * scale })
+					list_:group(pictured, { solid = faint })
+				else list_:round_rect(icon_x, icon_y, ICON * scale, ICON * scale, 6 * scale, thin(tile.thing.kind == "program" and document.accent or document.pale, 0.35 * faint), 0, nil) end
 				local level = now[tile.key] or 0
 				local room = tile.w - ICON - 3 * INSET
 				local left, top = x + (ICON + 2 * INSET) * scale, y + (tile.h - INSET - METER) * scale
@@ -505,6 +565,8 @@ return function()
 				if holding and takes(tile, holding) and tile.key ~= holding.key then states[#states + 1] = TARGET end
 				if tile.thing.is_busy then states[#states + 1] = BUSY end
 				marks[#marks + 1] = { key = tile.key, look = sheet.sound_tile, states = states, x = tile.x, y = tile.y, w = tile.w, h = tile.h, text = tile.title }
+				local small = tile.small
+				if small then marks[#marks + 1] = { key = tile.key .. "\nsmall", look = sheet.sound_small, states = states, x = tile.x, y = tile.y + SMALL_AT, w = tile.w, h = tile.h - SMALL_AT - INSET, text = small } end
 			end
 			over.version = over.version + 1
 			local top = {} --: is(top, List(things.Thing))

@@ -425,7 +425,7 @@ end
 tools[#tools + 1] = { id = "shelf", run = function() program.show_shelf(nil) end }
 local listings = require("everything.starting.lists")({ sys = sys, folder = disk.at, interval_ms = function() return settings.now().live_list_interval_seconds.value * 1000 end, open = function(at, title) program.open(at, title) end, reach = reach, shipped = shipped, written = require("everything.words").new({ zone = zone, unix_time = sys.unix_time }).of })
 for at, write in pairs(listings.begins) do begins[at] = write end
-local sound_connections = require("everything.starting.sound_connections")({ sys = sys, open = function(at, title) program.open(at, title) end })
+local sound_connections = require("everything.starting.sound_connections").places({ sys = sys, open = function(at, title) program.open(at, title) end })
 for at, write in pairs(sound_connections.begins) do begins[at] = write end
 -- Among the lists' actions, which also work without a window.
 for _, one in ipairs(sound_connections.tools) do listings.tools[#listings.tools + 1] = one end

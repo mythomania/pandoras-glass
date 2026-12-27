@@ -4,6 +4,7 @@
 --     hyprland(again) -> wayland.hyprland, or nil. again: the compositor has been restarted
 --     other() -> another one, by wayland.placing, or nil
 --     stands() -> window.stands' Stands of the one that runs, or nil
+--     windows(told): told(the windows of all programs, as wayland.other_windows has them), or told(nil) where the desktop doesn't say them: only sway and Hyprland do
 local connections = require("linux.connections")
 local path = require("path")
 local gnome_desktop = require("linux.gnome_desktop")
@@ -11,6 +12,7 @@ local hyprland = require("wayland.hyprland")
 local kwin_desktop = require("linux.kwin_desktop")
 local libc = require("c.libc")
 local memories = require("bind.memory")
+local other_windows = require("wayland.other_windows")
 local placing = require("wayland.placing")
 local scripted = require("wayland.scripted")
 local services = require("dbus.service")
@@ -23,12 +25,14 @@ local wire = require("wayland.wire")
 --: extends(connections.Connection, streams.Stream); extends(Files, kwin_desktop.Files)
 --: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
---: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), stands = Function({}, { Optional(stands.Stands) }) }
+--: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.Stands) }) }
 
 -- What is read of an answer at most.
 local MOST = 4 * 1024 * 1024
 -- See sway-ipc(7).
 local SWAY_MAGIC, SWAY_HEADER = "i3-ipc", 14
+-- The type of the message GET_TREE.
+local SWAY_TREE = 4
 
 local function desktops(o)
 	--: is(o, Options)
@@ -63,9 +67,9 @@ local function desktops(o)
 
 	-- Hyprland's own socket: one question each, and its answer until it closes.
 	local signature = env("HYPRLAND_INSTANCE_SIGNATURE") --: is(signature, Optional(String))
-	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, ask = function(text, told)
+	local function ask_hyprland(text, told)
 		--: is(text, String); is(told, Function({ Optional(String) }, {}))
-		local stream = signature and connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock")
+		local stream = signature and runtime_directory and connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock")
 		if not stream then return told(nil) end
 		local pieces, size = {}, 0 --: is(pieces, List(String))
 		-- At once and not when the stream is next served: Hyprland takes the connection and then does nothing else until it has the question or 5 s are over (0.49).
@@ -77,13 +81,15 @@ local function desktops(o)
 			size = size + #data
 			if size < MOST then pieces[#pieces + 1] = data end
 		end, ended = function() told(size < MOST and size > 0 and table.concat(pieces) or nil) end })
-	end }) or nil
+	end
+	--: is(ask_hyprland, hyprland.Ask)
+	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, ask = ask_hyprland }) or nil
 
 	-- One connection for each message. The header: SWAY_MAGIC, then the length and the type, 32 bits each.
 	local sway_at = env("SWAYSOCK") --: is(sway_at, Optional(String))
-	local other = sway_at and sway.new({ pid = c.getpid(), log = o.log, ask = function(kind, text, told)
+	local function ask_sway(kind, text, told)
 		--: is(kind, Number); is(text, String); is(told, Function({ Optional(String) }, {}))
-		local stream = connect(sway_at)
+		local stream = sway_at and connect(sway_at)
 		if not stream then return told(nil) end
 		local message = SWAY_MAGIC .. wire.u32(#text) .. wire.u32(kind) .. text
 		if stream:write(message) ~= #message then
@@ -110,7 +116,9 @@ local function desktops(o)
 			if all > MOST then return done(nil) end
 			if size >= SWAY_HEADER + all then done(table.concat(pieces):sub(SWAY_HEADER + 1, SWAY_HEADER + all)) end
 		end, ended = function() told(nil) end })
-	end }) or nil
+	end
+	--: is(ask_sway, sway.Ask)
+	local other = sway_at and sway.new({ pid = c.getpid(), log = o.log, ask = ask_sway }) or nil
 
 	-- Whoever wants to know this asks up to 60 times a second. That is too much for KWin, where each question is a script, and hasn't been tried on GNOME.
 	local other_stands = other and placing.stands(other) or nil
@@ -130,7 +138,11 @@ local function desktops(o)
 		-- The environment still names the instance from before. A new one has its lock file before it answers on Wayland.
 		if again or not signature then signature = find_hyprland() end
 		return signature and desktop or nil
-	end, other = function() return other end, stands = function()
+	end, other = function() return other end, windows = function(told)
+		if signature and runtime_directory then return ask_hyprland("j/clients", function(answer) told(answer and other_windows.of_hyprland(answer) or nil) end) end
+		if sway_at then return ask_sway(SWAY_TREE, "", function(answer) told(answer and other_windows.of_sway(answer) or nil) end) end
+		told(nil)
+	end, stands = function()
 		if signature and desktop then return desktop.stands end
 		return other_stands
 	end }

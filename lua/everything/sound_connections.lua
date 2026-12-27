@@ -6,14 +6,17 @@
 --     the other end of such a thing's busy lines, so that a path is never shown half, and the things with the keys in `keeps`: what a person just disconnected here,
 --     which may get no sound any more. Never what an app put there for its own use ("made here"), such as its level meters, nor a line to it.
 --     A line is shown if both its ends are
---   sound_connections.title(thing) -> what it's called: what it says that it plays or records, then its name; a monitor says that it is one
---   sound_connections.lay(shown, before) -> a Laid: tiles with places in units of the plane (a logical pixel at 100 %), and its size
+--   sound_connections.words(thing, windows) -> what a tile says first, and what it says small after that or nil. First the title of the program's window, if `windows`
+--     (wayland.other_windows') has one of its process, or exactly one of its application id; else what it says that it plays or records; else its name. Small: its
+--     name, if that isn't first. Never a path first: of a path, the file's name is said small. A monitor is called as its device, and "Monitor"
+--   sound_connections.lay(shown, before, windows) -> a Laid: tiles with places in units of the plane (a logical pixel at 100 %), and its size
 --     before: the row that each tile had the last time, by key: those keep their order, so that nothing changes places under the hand; what is new comes after them
 --   sound_connections.line_key(line) -> the key of a line among the tiles' keys, which are the things' own
 --   sound_connections.on_path(laid, chosen) -> the keys of the tiles and lines that are on the path of what is chosen; nil if nothing of it is shown
 --   sound_connections.others(laid, line) -> what else its giver is heard through and what else its taker hears, for a line that plugs a program into another
 --   sound_connections.curve(from, to, count) -> the points of the line between two tiles, x and y in turn, and how long it is
 --   sound_connections.near(points, x, y) -> how far a place is from that line, and how far along it the nearest point is, from 0 to 1
+local other_windows = require("wayland.other_windows")
 local sound_views = require("everything.sound_views")
 
 local M = {}
@@ -30,6 +33,7 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --:   key = String,
 --:   thing = Thing,
 --:   title = String,
+--:   small = Optional(String),
 --:   x = Number,
 --:   y = Number,
 --:   w = Number,
@@ -59,15 +63,40 @@ function M.line_key(line)
 end
 --: is_function(M.line_key, { Line }, { String })
 
-function M.title(thing)
-	--: is(thing, Thing)
-	local about = thing.about
-	-- What a device plays, to be recorded, has the device's name.
-	if thing.kind == "monitor" then return thing.name .. " · Monitor" end
-	if about and about ~= "" and about ~= thing.name then return about .. " · " .. thing.name end
-	return thing.name
+local function is_path(text)
+	--: is(text, String)
+	return text:find("^[/~]") ~= nil or text:find("^%a:[/\\]") ~= nil or text:find("^%a+://") ~= nil
 end
---: is_function(M.title, { Thing }, { String })
+--: is_function(is_path, { String }, { Boolean })
+
+-- The title of the window that a thing's sound belongs to: of its process, or the only one of its application.
+local function window_of(thing, windows)
+	--: is(thing, Thing); is(windows, List(other_windows.Window))
+	local id, file, only, count = (thing.application_id or ""):lower(), (thing.program_file or ""):lower(), nil, 0 --: is(only, Optional(String))
+	for _, one in ipairs(windows) do
+		if one.title ~= "" then
+			if thing.process_number and one.process_number == thing.process_number then return one.title end
+			local theirs = (one.application_id or ""):lower()
+			if theirs ~= "" and (theirs == id or theirs == file) then only, count = one.title, count + 1 end
+		end
+	end
+	return count == 1 and only or nil
+end
+--: is_function(window_of, { Thing, List(other_windows.Window) }, { Optional(String) })
+
+function M.words(thing, windows)
+	--: is(thing, Thing); is(windows, List(other_windows.Window))
+	local name, about = thing.name, thing.about
+	if thing.kind == "monitor" then return name, "Monitor" end
+	local window = thing.kind == "program" and window_of(thing, windows) or nil
+	if window and window ~= name then return window, name end
+	if about and about ~= "" and about ~= name then
+		if not is_path(about) then return about, name end
+		return name, about:match("[^/\\]+$")
+	end
+	return name, nil
+end
+--: is_function(M.words, { Thing, List(other_windows.Window) }, { String, Optional(String) })
 
 function M.shown(graph, shows_everything, keeps)
 	--: is(graph, sound_views.Graph); is(shows_everything, Boolean); is(keeps, Set(String))
@@ -102,10 +131,13 @@ function M.shown(graph, shows_everything, keeps)
 end
 --: is_function(M.shown, { sound_views.Graph, Boolean, Set(String) }, { Shown })
 
-function M.lay(shown, before)
-	--: is(shown, Shown); is(before, Map(String, Number))
+function M.lay(shown, before, windows)
+	--: is(shown, Shown); is(before, Map(String, Number)); is(windows, List(other_windows.Window))
 	local sorted = {} --: is(sorted, List(Tile))
-	for i, one in ipairs(shown.things) do sorted[i] = { key = one.key, thing = one, title = M.title(one), x = 0, y = 0, w = M.WIDE, h = M.HIGH } end
+	for i, one in ipairs(shown.things) do
+		local title, small = M.words(one, windows)
+		sorted[i] = { key = one.key, thing = one, title = title, small = small, x = 0, y = 0, w = M.WIDE, h = M.HIGH }
+	end
 	-- Programs before devices, then by what they're called: a place that doesn't depend on what sounds now, so that tiles don't jump while one looks.
 	table.sort(sorted, function(a, b)
 		local ka, kb = KINDS[a.thing.kind] or 9, KINDS[b.thing.kind] or 9
@@ -147,7 +179,7 @@ function M.lay(shown, before)
 	end
 	return laid
 end
---: is_function(M.lay, { Shown, Map(String, Number) }, { Laid })
+--: is_function(M.lay, { Shown, Map(String, Number), List(other_windows.Window) }, { Laid })
 
 function M.on_path(laid, chosen)
 	--: is(laid, Laid); is(chosen, Set(String))

@@ -25,6 +25,9 @@ local M = {}
 --:   about = Optional(String),
 --:   icon_name = Optional(String),
 --:   process_number = Optional(Number),
+--:   application_id = Optional(String),
+--:   program_file = Optional(String),
+--:   other_side = Optional(String),
 --:   is_busy = Boolean,
 --: }
 --: Line = {
@@ -71,7 +74,7 @@ function M.of(tools, graph)
 			if looked.is ~= "done" then return told(looked) end
 			local things, lines = {}, {} --: is(things, List(Thing)); is(lines, List(Line))
 			for i, one in ipairs(looked.value.things) do
-				things[i] = { key = one.key, gives = one.gives, kind = one.kind, name = one.name, about = one.about, icon_name = one.icon_name, process_number = one.process_number, is_busy = one.is_busy }
+				things[i] = { key = one.key, gives = one.gives, kind = one.kind, name = one.name, about = one.about, icon_name = one.icon_name, process_number = one.process_number, application_id = one.application_id, program_file = one.program_file, other_side = one.other_side, is_busy = one.is_busy }
 			end
 			for i, one in ipairs(looked.value.lines) do lines[i] = { from = one.from, to = one.to, is_busy = one.is_busy, made_by = one.made_by } end
 			local graph_now = { things = things, lines = lines } --: is(graph_now, Graph)
