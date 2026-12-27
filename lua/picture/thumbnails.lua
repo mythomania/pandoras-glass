@@ -30,7 +30,7 @@ local SIZES = { { name = "normal", side = 128 }, { name = "large", side = 256 },
 -- One is enough with so much of what is asked for.
 local SHARE = 3 / 4
 -- Raised when more kinds of files can be read, so that those that failed are tried again.
-local READS = 1
+local READS = 2
 -- For how long it writes until the program can do something else (ms).
 local SLICE = 4
 -- What a file says about itself is no longer than that, unpacked as well; and it's in so much of its beginning.

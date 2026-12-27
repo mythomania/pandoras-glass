@@ -147,6 +147,9 @@ M.people = {
 	select_all_items = { label = "Select all", words = "everything items", is_here = true },
 	duplicate_items = { label = "Duplicate", words = "copy clone items", is_here = true },
 	delete_items = { label = "Delete", words = "remove erase items", is_here = true },
+	copy_items = { label = "Copy items", words = "clipboard selection", is_here = true },
+	cut_items = { label = "Cut items", words = "clipboard selection move", is_here = true },
+	paste_items = { label = "Paste items", words = "clipboard insert image text file", is_here = true },
 	open_item_link = { label = "Open link", words = "follow address web", is_here = true },
 	as_board = { label = "Show as board", slot_group = "view", words = "canvas excalidraw drawing", is_here = true },
 	as_picture = { label = "Show as image", slot_group = "view", words = "picture drawing", is_here = true },
@@ -177,8 +180,9 @@ M.people = {
 	run_script = { label = "Run…", words = "execute start script program shebang" },
 	run_again = { label = "Run again", is_here = true },
 	stop_program = { label = "Stop", is_here = true },
-	as_card = { label = "Show as card", is_here = true },
-	as_chat = { label = "Show as chat", is_here = true },
+	as_card = { label = "Show as card", slot_group = "view", is_here = true },
+	as_chat = { label = "Show as chat", slot_group = "view", is_here = true },
+	show_as_archive = { label = "Show as archive" },
 	copy_entry_path = { label = "Copy path to item", is_here = true },
 	find_entry = { label = "Find", is_here = true },
 	next_mistake = { label = "Next error", is_here = true },
@@ -288,7 +292,7 @@ M.people = {
 	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
 	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
 	usual_speed = { label = "Normal speed", words = "playback rate reset 1", is_here = true },
-	go_to_location = { label = "Go to location…", words = "path address folder type paste open directory", is_here = true },
+	go_to_location = { label = "Go to location…", about = "The folder opens in place of this window. “Reopen closed window” brings this one back.", words = "path address folder type paste open directory", is_here = true },
 	go_to_page = { label = "Go to page…", words = "pdf number jump", is_here = true },
 	reset_view = { label = "Reset view", words = "model camera home frame all fit", is_here = true },
 	camera = { label = "Camera", words = "model view viewpoint", is_here = true },
@@ -369,6 +373,7 @@ local WORDS = {
 	show_metadata = "exif xmp iptc properties information camera location prompt generation parameters workflow character card",
 	as_card = "character card description scenario greeting first message sillytavern tavern chub",
 	as_chat = "chat log conversation messages swipes sillytavern tavern jsonl",
+	show_as_archive = "contents inside zip layers files open folder krita kra openraster ora",
 	copy_entry_path = "copy where the entry is key",
 	choose_schema = "json schema description validate",
 	show_unset = "possible optional properties defaults schema",
@@ -467,6 +472,7 @@ M.bindings = {
 	{ id = "show_metadata", scope = "thing", keys = { "alt+enter", "ctrl+i" }, pointer = { "info:click" } },
 	{ id = "as_card", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_chat", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "show_as_archive", scope = "thing" },
 	{ id = "find", scope = "thing", keys = { "ctrl+k", "ctrl+space" }, in_text = true },
 	-- As browsers search tabs. Ctrl+Tab leaves what uses Tab itself (ui.control).
 	{ id = "show_wrap", scope = "thing", keys = { "alt+z" }, in_text = true },
@@ -484,6 +490,9 @@ M.bindings = {
 	{ id = "delete_items", scope = "thing", keys = { "delete", "backspace" } },
 	{ id = "select_all_items", scope = "thing", keys = { "ctrl+a" } },
 	{ id = "duplicate_items", scope = "thing", keys = { "ctrl+d" } },
+	{ id = "cut_items", scope = "thing", keys = { "ctrl+x" } },
+	{ id = "copy_items", scope = "thing", keys = { "ctrl+c" } },
+	{ id = "paste_items", scope = "thing", keys = { "ctrl+v" } },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
 	{ id = "delete_copy", scope = "thing", keys = { "delete" } },
 	{ id = "remove_from_shelf", scope = "thing", keys = { "delete" } },
@@ -625,7 +634,7 @@ M.changes = { "save", "save_as", "discard", "undo", "redo" }
 --: is(M.changes, List(String))
 -- Offered before the most used ones, whenever they can be done: they're about this thing only, or come rarely, or show it in another way in the same window. Of those, each way offers all others,
 -- so what goes back is where the one was that led there.
-M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_text", "as_graph" }
+M.offers = { "restart", "download_original", "as_formatted", "as_structure", "as_table", "as_board", "as_picture", "as_text", "as_graph", "as_card", "as_chat" }
 --: is(M.offers, List(String))
 -- What is shown instead of the label on the button of a tool, as in ui.buttons.
 M.signs = {
@@ -672,6 +681,9 @@ M.groups = {
 		select_all_items
 		duplicate_items
 		delete_items
+		cut_items
+		copy_items
+		paste_items
 		open_item_link
 		copy
 		take
@@ -706,6 +718,7 @@ M.groups = {
 		stop_program
 		as_card
 		as_chat
+		show_as_archive
 		unpack
 		share
 		save

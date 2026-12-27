@@ -3,7 +3,7 @@
 The model and the view are built (stages 1 and 2), the rest is a design. The user asked for Excalidraw and tldraw files and "our own infinite and/or finite canvas". A format of our own is optional for now, so the app edits `.excalidraw` files and JSON Canvas (`.canvas`)
 in place. Collaboration isn't planned, but every change is data, so it could be sent elsewhere later.
 
-Both formats open as boards today, in windows and in the page. They can't be changed there yet, only as text (Ctrl+T).
+Both formats open as boards today, in windows and in the page, and can be changed there, or as text (Ctrl+T).
 
 ## What it comes down to
 
@@ -29,7 +29,15 @@ Both formats open as boards today, in windows and in the page. They can't be cha
 
 Known limits: how large a text is depends on the font, so the writer estimates it for a text in a shape or on a line. `write` takes a `pause` like `read`, so that saving can be divided too.
 
-**Memory.** The readers go through a file element by element (`json_places.outline`) and keep only where each one is, not its parsed fields; writing opens the few that change. The app with a drawing of 20,000 elements (9.5 MB) takes 273 MB when all of them are drawn, instead of 730 MB. Of that, the board is about 21 MB, the places in the file and its text about 22 MB, and the display lists of all items about 37 MB.
+**Memory after saving.** LuaJIT starts collecting when its heap has doubled and returns little to the system afterwards, so the process stays about as large as the heap ever was. What counts is therefore how much garbage a step makes. Measured in the app with 20,000 items, all moved and saved, then moved and saved again: the process had 490 to 570 MB after the first save and 630 to 660 MB after the second (highest 860 MB) and kept growing; now it has 390 to 450 MB after both (highest 605 MB), with 130 to 180 MB of live data. Three causes were removed:
+
+- The painter never freed the drawing of an item that was replaced: the drawing referred to its item, which was its key in a table with weak keys, and LuaJIT has no ephemerons. Each save reads the board again, so each one left 20,000 drawings behind.
+- Writing parsed every changed element completely, with a place for each value in it: 960 MB of garbage for a file of 10 MB. `json_places.object_with` only looks for where the fields of the element itself are: 310 MB, of which 136 MB is reading the file. `Reader.change` reads the file once instead of twice.
+- Between the slices of reading and writing, garbage is collected for 1 ms (`opening_boards.sliced`), which makes a save 8 % slower.
+
+What remains: moving all 20,000 takes the process from 240 to 400 MB, and after a save the board is read again and all its drawings are made again, during which the heap reaches 400 MB.
+
+**Memory when shown.** The readers go through a file element by element (`json_places.outline`) and keep only where each one is, not its parsed fields; writing opens the few that change. The app with a drawing of 20,000 elements (9.5 MB) takes 273 MB when all of them are drawn, instead of 730 MB. Of that, the board is about 21 MB, the places in the file and its text about 22 MB, and the display lists of all items about 37 MB.
 
 ## The view
 
@@ -56,9 +64,18 @@ The Way `board` (`lua/everything/ways/board.lua`) shows a `Plane`, so the wheel 
 - **Whether Excalidraw opens what is written hasn't been established.** One changed board was compared with a description of Excalidraw's check (`data/validate.ts`) and of its repairs (`data/restore.ts`), not with the code itself, and it wasn't opened in Excalidraw. By that description a file needs the type, a list of elements and an object as `appState`; elements of unknown types are dropped, and references to missing ones are repaired.
   To try it: in Excalidraw, draw two boxes with an arrow between them and text in one, and save it as a file. Open that file here. Move a box, duplicate it (Ctrl+D), add a rectangle, an ellipse, an arrow from one shape to another, a pen line and a text, and change the text in the box. Save (Ctrl+S; it's written into the same file), and open it in Excalidraw. Everything should be there, nothing reported as invalid, and the arrows should follow when a box is moved.
 - **Text and board** can't have unsaved changes at once: one has to be saved or discarded first.
-- **Known limits:** a step with more than 2,000 edits can't be undone after a restart, though its result is kept. Moving all 20,000 elements at once takes up to 170 ms per movement, and 0.4 s when they are dropped, since unsaved edits are written down at each step.
+- **Moving many:** while a drag moves items, those that it only shifts stay as they are in the board and are drawn shifted, as one group for each run of them (`painting.Moved`); only lines of which one end stays are made anew at each movement. The edits are made once, at the drop. A step of more than 500 edits is written down for the next start in slices right after it; a crash in that moment loses that step, closing the window doesn't.
+  Measured with 20,000 items, all selected, in a window that shows all of them, drawn on the CPU: a movement with its frame took 118 ms and takes 100 ms, where scrolling the same board by a step takes 89 ms, so what is left is drawing 20,000 items. A frame while they are only selected took 30 ms and takes 3 ms. At the drop, recording the step took 420 ms and takes 10 ms; making its 20,000 edits before that wasn't measured by itself.
+- **Known limits:** a step with more than 2,000 edits can't be undone after a restart, though its result is kept. Each time the window's state is kept, all unsaved edits are written out again (`thing_window`), which takes about 130 ms for 20,000.
 
-Not built yet: copy and paste, Space+drag, the order, dashes and rounded corners, typing without a separate field.
+- **Copy, cut and paste** (Ctrl+C, Ctrl+X, Ctrl+V; `drawings/clipboard.lua`, `boards/copying.lua`), within a board, between boards and between a board and what is drawn over an image, in windows and in the page. Each is one step to undo.
+  - **On the clipboard** are the selected items, with what is in selected frames, as a `Board` in JSON (`application/x-everything-board`, written by `board_carried`), and their texts as plain text for other programs. The earlier plan was the board's own file format as text, read back by the computer for the page. It wasn't taken: an edit can only add what the model has, so the file format would carry nothing more into the board than the model does (a duplicate has the same limit); a page has to put something on the clipboard while the key is handled, which a round trip to the computer doesn't allow; and what is drawn over an image has no file format. So the page needs nothing from the computer to paste items.
+  - **Pasting** goes through `changing.copies`, with new ids, into the middle of the visible part. `copying.fit` first makes each item one that the target can have, by its `holds`, and leaves out the rest; how many were left out is said.
+  - **From another program:** a text becomes a text (a card on a JSON Canvas), a web address a link, an image an embedded image in Excalidraw, a file an image, a box with its name and a link, or a file node in the vault. Reading the clipboard is `loose/taking.lua` in windows, as for folders; the opener (`opening_boards`) makes the `Came` list for both.
+  - Ctrl+C and Ctrl+X mean the file while nothing is selected. Ctrl+V always means the board.
+  - Not tried: the clipboard of a real browser from a real key (the trial recorded what Ctrl+C set and sent it in a paste event), pasting into a drawing over an image in the page, items from the clipboard history, a board of 20,000 items.
+
+Not built yet: Space+drag, the order, dashes and rounded corners, typing without a separate field.
 
 **Drawing.** `drawings/tools.lua` has the tools for boards and for pictures: select, pen, rectangle, ellipse, arrow, text and eraser, with a color, a fill and a width. They make board edits. What is drawn over a picture is a board, too (`drawings/drawing.lua`), so there it can be resized, turned, duplicated and selected with several others, and arrows attach.
 

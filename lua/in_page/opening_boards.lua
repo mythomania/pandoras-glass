@@ -3,19 +3,27 @@
 --   opening_boards({ palette, boards, side, file_of, image_of, let_go }) -> an Opener. boards(told): told(the BoardViews). file_of(thing) -> the File that it is, or nil
 --     image_of, let_go: of in_page.parts
 local board_carried = require("boards.board_carried")
+local clipboards = require("drawings.clipboard")
 local board_views = require("everything.board_views")
 local board_way = require("everything.ways.board")
 local carried = require("web.carried")
+local browsers = require("web.browser")
 local color_choosers = require("ui.color_chooser")
 local files = require("files.file")
 local ids = require("boards.ids")
 local json = require("web.json")
 local paints = require("draw.paint")
 local results = require("results")
+local selections = require("window.selections")
+local texts = require("unicode.texts")
 local thing = require("everything.thing")
+local transfer = require("in_page.transfer")
 
---: Options = { palette = List(color_choosers.Named), boards = Function({ Function({ board_views.BoardViews }, {}) }, {}), side = carried.Side, file_of = Function({ thing.Thing }, { Optional(files.File) }), image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}) }
+--: Options = { palette = List(color_choosers.Named), boards = Function({ Function({ board_views.BoardViews }, {}) }, {}), side = carried.Side, file_of = Function({ thing.Thing }, { Optional(files.File) }), image_of = Function({ String, Function({ Optional(paints.Image) }, {}) }, {}), let_go = Function({ paints.Image }, {}), browser = browsers.Window }
 --: Embedded = { image = Optional(paints.Image), why = String }
+
+-- Bytes: as everything.opening_boards has it.
+local MOST_EMBEDDED = 16 * 1000 * 1000
 
 return function(o)
 	--: is(o, Options)
@@ -78,6 +86,49 @@ return function(o)
 			end
 			all = {}
 		end }
+	end, take = function(given, _, told)
+		-- Files of this device: only a picture can be on a board, as the computer doesn't have the others.
+		local all, out, why = transfer.files_of(given), {}, nil --: is(out, List(clipboards.Came)); is(why, Optional(String))
+		local function add(name, text, picture, wide, high)
+			--: is(name, String); is(text, Optional(String)); is(picture, Optional(String)); is(wide, Number); is(high, Number)
+			out[#out + 1] = { text = text, link = nil, picture = picture, wide = wide, high = high, path = nil, name = name }
+		end
+		--: is_function(add, { String, Optional(String), Optional(String), Number, Number }, {})
+		local function go(i)
+			--: is(i, Number)
+			local one = all[i]
+			if not one then return told(out, why) end
+			local file, name = one.file, one.name
+			local kind = file and texts.starts(file.type, "image/") and file.type or clipboards.is_picture(name)
+			local function skip(trouble)
+				--: is(trouble, Optional(String))
+				why = why or trouble
+				add(name, nil, nil, 0, 0)
+				go(i + 1)
+			end
+			--: is_function(skip, { Optional(String) }, {})
+			if not file or not kind then return skip(nil) end
+			if file.size > MOST_EMBEDDED then return skip(("Can't paste “%s”: larger than %d MB."):format(name, MOST_EMBEDDED / 1000000)) end
+			local reader = o.browser.FileReader.new()
+			reader.listen.error(function() skip("Can't paste “" .. name .. "”: the browser can't read it.") end)
+			reader.listen.load(function()
+				local address = reader.result
+				if not address then return skip(nil) end
+				o.image_of(address, function(image)
+					if not image then return skip("Can't paste “" .. name .. "”: unknown format.") end
+					add(name, nil, address, image.w, image.h)
+					o.let_go(image)
+					go(i + 1)
+				end)
+			end)
+			reader.readAsDataURL(file)
+		end
+		--: is_function(go, { Number }, {})
+		if all[1] or not selections.text_type(given.types) then return go(1) end
+		selections.read_text(given, function(text)
+			if text then add("", text, nil, 0, 0) end
+			told(out, nil)
+		end)
 	end, small = nil } --: is(opener, board_way.Opener)
 	return opener
 end

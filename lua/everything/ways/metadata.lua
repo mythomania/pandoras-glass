@@ -19,7 +19,7 @@ local way = require("everything.way")
 
 -- For files in a folder, whose content hasn't been read yet.
 local ENDINGS = {} --: is(ENDINGS, Set(String))
-for one in ("png apng jpg jpeg jpe jfif webp gif tif tiff heic heif avif"):gmatch("%S+") do ENDINGS[one] = true end
+for one in ("png apng jpg jpeg jpe jfif webp gif tif tiff heic heif avif kra krz ora"):gmatch("%S+") do ENDINGS[one] = true end
 
 -- The section of a character card (picture.metadata.interpreting), and those of its texts that the card's own view shows as documents (picture.metadata.generators' labels).
 local CARD, GREETINGS, EXAMPLES = "Character card", "Alternate greetings", "Example messages"

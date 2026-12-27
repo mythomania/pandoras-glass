@@ -9,10 +9,11 @@
 --     ask(label, text, area, got): asks for a text. area: where it's going to be, in units of the plane, or nil
 --     say(text): tells the user something. open(item): a double click on something without text. pick_color; saved: a previous out(), or nil
 --   Tools: tools: Tools as in everything.way. hands: boards.selecting's
---     shown(): the board as it's seen, with what is just being drawn, moved or erased. draw(list, scale, accent, paper): what is over it, such as handles
+--     shown() -> the board as it's seen, with what is just being drawn or erased, and what a drag moves of it, as boards.selecting has both. draw(list, scale, accent, paper): what is over it, such as handles
 --     resize(by): the lines are so many of the offered sizes wider, or with less than 0 thinner
 --     choosers(): for the colors and the width (ui.chooser). They're those of what is selected, and of what is drawn next
 --     out(): these settings, to be kept. in_use(): the id of the tool, or nil
+--     text_item(text) -> an Item with this text as the text tool makes it now, at 0, 0. paste(source, x, y): as boards.selecting has it, with the letters of that tool
 local boards = require("boards.board")
 local changes = require("things.changes")
 local changing = require("boards.changing")
@@ -22,6 +23,7 @@ local display = require("draw.list")
 local drawings = require("drawings.drawing")
 local json = require("web.json")
 local looks = require("ui.looks")
+local painting = require("boards.painting")
 local planes = require("ui.plane")
 local selecting = require("boards.selecting")
 local values = require("web.values")
@@ -38,7 +40,18 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --: local Named = color_choosers.Named
 --: Options = { color_dialog = Optional(color_choosers.Dialog), plane = planes.Plane, origin = Function({}, { Number, Number }), board = Function({}, { Optional(Board) }), edit = Function({ List(Edit), String }, {}), changed = Function({}, {}), drag_of = Function({ String }, { Optional(String) }), new_id = Function({}, { String }),
 --:   only = Optional(List(String)), is_always = Boolean, measure = drawings.Measure, color = Number, size = Number, letters = Number, is_free = Boolean, palette = List(Named), ask = drawings.Ask, say = Function({ String }, {}), open = Function({ Item }, {}), pick_color = Optional(color_choosers.Pick), saved = Optional(Json) }
---: Tools = { tools = List(drawings.Tool), hands = selecting.Selecting, shown = Function({}, { Optional(Board) }), draw = Function({ display.DisplayList, Number, Number, Number }, {}), resize = Function({ Number }, {}), choosers = Function({}, { List(choosers.Chooser) }), out = Function({}, { Json }), in_use = Function({}, { Optional(String) }) }
+--: Tools = {
+--:   tools = List(drawings.Tool),
+--:   hands = selecting.Selecting,
+--:   shown = Function({}, { Optional(Board), Optional(painting.Moved) }),
+--:   draw = Function({ display.DisplayList, Number, Number, Number }, {}),
+--:   resize = Function({ Number }, {}),
+--:   choosers = Function({}, { List(choosers.Chooser) }),
+--:   out = Function({}, { Json }),
+--:   in_use = Function({}, { Optional(String) }),
+--:   text_item = Function({ String }, { Item }),
+--:   paste = Function({ Board, Number, Number }, { Number }),
+--: }
 -- What is being drawn: its points on the board. start: what it begins at. from, to: what the line holds on to: not where both ends are at the same.
 --: Draft = { is = String, points = List(Point), start = Optional(String), from = Optional(String), to = Optional(String) }
 
@@ -180,20 +193,30 @@ function M.new(o)
 		o.ask(label, text, { x = place.x - x, y = place.y - y, w = place.width, h = place.height }, got)
 	end
 	--: is_function(ask_for, { String, String, boards.Place, Function({ String }, {}) }, {})
+	-- A board without sizes of letters has cards instead of texts.
+	local function has_cards()
+		local board = o.board()
+		return board ~= nil and not boards.can_have(board, "text_size")
+	end
+	--: is_function(has_cards, {}, { Boolean })
+	local function text_item(text, x, y)
+		--: is(text, String); is(x, Number); is(y, Number)
+		local look, is_card, w, h = look_of("text"), has_cards(), CARD_WIDE, CARD_HIGH
+		if is_card then look.color, look.text_size = nil, nil else w, h = o.measure(text, look.text_size or 1) end
+		return { id = o.new_id(), place = { x = x, y = y, width = w, height = h, turned_radians = 0 }, look = look, belongs = { groups = {}, frame = nil, link = nil, is_locked = false }, what = { is = "text", text = text, is_markdown = is_card, is_wrapped = is_card } }
+	end
+	--: is_function(text_item, { String, Number, Number }, { Item })
 	-- A new text that begins here.
 	local function write_new(x, y)
 		--: is(x, Number); is(y, Number)
-		local board = o.board()
-		if not board then return end
-		local look, is_card = look_of("text"), not boards.can_have(board, "text_size")
+		local is_card = has_cards()
+		if not o.board() then return end
 		local high = is_card and CARD_HIGH or size * o.letters * 1.25
 		ask_for("Text", "", { x = x, y = y, width = is_card and CARD_WIDE or high * 6, height = high, turned_radians = 0 }, function(text)
 			if text == "" then return end
-			local w, h = CARD_WIDE, CARD_HIGH
-			if is_card then look.color, look.text_size = nil, nil else w, h = o.measure(text, look.text_size or 1) end
-			local id = o.new_id()
-			add({ id = id, place = { x = x, y = y, width = w, height = h, turned_radians = 0 }, look = look, belongs = { groups = {}, frame = nil, link = nil, is_locked = false }, what = { is = "text", text = text, is_markdown = is_card, is_wrapped = is_card } }, "add text")
-			if made_hands and (not using or using == "draw_select") then made_hands.choose({ id }) end
+			local item = text_item(text, x, y)
+			add(item, "add text")
+			if made_hands and (not using or using == "draw_select") then made_hands.choose({ item.id }) end
 		end)
 	end
 	--: is_function(write_new, { Number, Number }, {})
@@ -407,13 +430,14 @@ function M.new(o)
 
 	return { tools = tools, hands = hands, shown = function()
 		noted:read("")
-		local board, now, gone = hands.shown(), draft, erased
-		if not board or not now and not gone then return board end
+		local board, moved = hands.shown()
+		local now, gone = draft, erased
+		if not board or not now and not gone then return board, moved end
 		local all = {} --: is(all, List(Item))
 		for _, one in ipairs(board.items) do if not gone or not gone[one.id] then all[#all + 1] = one end end
 		local new = now and now.is ~= "text" and made("", now, board) or nil
 		if new then all[#all + 1] = new end
-		return { items = all, holds = board.holds, background = board.background }
+		return { items = all, holds = board.holds, background = board.background }, moved
 	end, draw = function(list, scale, accent, paper) if using == "draw_select" or not using and o.is_always then hands.draw(list, scale, accent, paper) end end, resize = function(by)
 		local at = 1
 		for i, one in ipairs(SIZES) do if one <= size then at = i end end
@@ -434,6 +458,10 @@ function M.new(o)
 	end, out = function() return { is = "object", fields = { stroke = stroke, fill = fill, size = size } } end, in_use = function()
 		noted:read("")
 		return using
+	end, text_item = function(text) return text_item(text, 0, 0) end, paste = function(source, x, y)
+		local count = hands.paste(source, x, y, size * o.letters)
+		changed()
+		return count
 	end }
 end
 --: is_function(M.new, { Options }, { Tools })

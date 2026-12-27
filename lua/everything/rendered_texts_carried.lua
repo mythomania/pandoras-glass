@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "bb83859a"
+local VERSION = "8d20d800"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local RenderedTexts_of = weak.create() --: is(RenderedTexts_of, weak.Weak(carried.Entry, rendered_texts.RenderedTexts))
@@ -18,13 +18,13 @@ function M.What(side)
 	local function write(value, way)
 		--: is(value, rendered_texts.What)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("format", carried.text.write(value.format, way .. "/format")), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("file", carried.optional(file_carried.File(side)).write(value.file, way .. "/file")), carried.field("is_once", carried.boolean.write(value.is_once, way .. "/is_once")) }) .. "}"
+		return "{" .. carried.join({ carried.field("format", carried.text.write(value.format, way .. "/format")), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("file", carried.optional(file_carried.File(side)).write(value.file, way .. "/file")), carried.field("is_once", carried.boolean.write(value.is_once, way .. "/is_once")), carried.field("from", carried.optional(carried.text).write(value.from, way .. "/from")) }) .. "}"
 	end
 	--: is_function(write, { rendered_texts.What, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { format = carried.text.read(f.format), text = carried.content.read(f.text), file = carried.optional(file_carried.File(side)).read(f.file), is_once = carried.boolean.read(f.is_once) }
+		return { format = carried.text.read(f.format), text = carried.content.read(f.text), file = carried.optional(file_carried.File(side)).read(f.file), is_once = carried.boolean.read(f.is_once), from = carried.optional(carried.text).read(f.from) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { rendered_texts.What })
 	local function key() return nil end
@@ -57,13 +57,13 @@ function M.Rendered(_)
 	local function write(value, way)
 		--: is(value, rendered_texts.Rendered)
 		--: is(way, String)
-		return "{" .. carried.join({ carried.field("html", carried.content.write(value.html, way .. "/html")), carried.field("css", carried.text.write(value.css, way .. "/css")) }) .. "}"
+		return "{" .. carried.join({ carried.field("html", carried.content.write(value.html, way .. "/html")), carried.field("css", carried.text.write(value.css, way .. "/css")), carried.field("next", carried.optional(carried.text).write(value.next, way .. "/next")) }) .. "}"
 	end
 	--: is_function(write, { rendered_texts.Rendered, String }, { String })
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		local f = values.fields(value)
-		return { html = carried.content.read(f.html), css = carried.text.read(f.css) }
+		return { html = carried.content.read(f.html), css = carried.text.read(f.css), next = carried.optional(carried.text).read(f.next) }
 	end
 	--: is_function(read, { Optional(json.Json) }, { rendered_texts.Rendered })
 	local function key() return nil end

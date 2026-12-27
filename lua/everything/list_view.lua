@@ -159,6 +159,9 @@ function M.new(o, around, feed)
 	-- has: all that is in the list. order: what of it is shown, and where. version: another one whenever `has` has something else.
 	local has, order, version, trouble, is_closed = NOTHING, arranged.new(), 0, nil, false
 	--: is(has, Has); is(trouble, Optional(String)); is(version, Number)
+	-- While the person has a button down in the list or a menu of it open (way.View's keep_still), no row changes its place: changed_still are those that are different,
+	-- new or gone since, all_changed_still: nobody knows which; they're filed when it ends. names_still: what the rows that were seen were called, for one that is gone meanwhile.
+	local is_still, changed_still, all_changed_still, names_still = false, {}, false, {} --: is(changed_still, Set(String)); is(names_still, Map(String, String))
 	local function thing_at(key) return has.thing(key) end
 	--: is_function(thing_at, { String }, { Optional(Thing) })
 	local function key_of(one)
@@ -287,6 +290,11 @@ function M.new(o, around, feed)
 		return new
 	end
 	--: is_function(cells_of, { String, way.Small }, { Optional(shown.Shown) })
+	local function name_of(key)
+		--: is(key, String)
+		return not is_there(key) and names_still[key] or has.supply.name(key)
+	end
+	--: is_function(name_of, { String }, { String })
 	local function is_missing(key)
 		--: is(key, String)
 		local ask, one = around.is_missing, thing_at(key)
@@ -338,7 +346,7 @@ function M.new(o, around, feed)
 		elseif small and (small.table and o.draw_table or small.drawn) then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
 		elseif small and small.text then seen = { look = rule("words"), text = small.text }
 		else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
-		local link_to, title = around.link_to, { look = rule("title"), text = has.supply.name(key) } --: is(title, things.Cell)
+		local link_to, title = around.link_to, { look = rule("title"), text = name_of(key) } --: is(title, things.Cell)
 		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } } end
 		local cells = { seen, title } --: is(cells, List(things.Cell))
 		local texts = {} --: is(texts, List(String))
@@ -367,7 +375,7 @@ function M.new(o, around, feed)
 		elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
 		local control, progress = control_of(key), progress_of(key)
 		if control then icon = { kind = "group", key = "box", look = rule("icon_control"), children = { control } } end
-		local link_to, title = around.link_to, { look = rule("title"), text = has.supply.name(key) } --: is(title, things.Cell)
+		local link_to, title = around.link_to, { look = rule("title"), text = name_of(key) } --: is(title, things.Cell)
 		if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } } end
 		if progress then
 			local name = link_to and one and { kind = "link", key = "open", text = has.supply.name(key), to = link_to(one) } or { kind = "text", key = "name", text = has.supply.name(key) } --: is(name, things.Thing)
@@ -493,6 +501,15 @@ function M.new(o, around, feed)
 	local function took(keys)
 		--: is(keys, Optional(List(String)))
 		version = version + 1
+		if is_still then
+			-- Each is drawn again where it is, with what it has now; what is gone keeps its row until the order is made again.
+			for _, key in ipairs(keys or {}) do
+				changed_still[key] = true
+				noted:wrote("entry " .. key)
+			end
+			all_changed_still = all_changed_still or keys == nil
+			return
+		end
 		for name in pairs(drawn) do if not is_there(name) then drawn[name] = nil end end
 		local new, is_listed = {}, keys == nil --: is(new, List(String))
 		if keys and to_read > 0 then
@@ -831,6 +848,18 @@ function M.new(o, around, feed)
 			source = source, row = wides and list_row or row, row_states = states_of, list = made, can_drag = true } --: is(main, things.Thing)
 		if order.count() == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or order.total() > 0 and "No items match the filter" or around.empty_text or "Empty folder", live = "status" } end
 		return { title = around.thing.name, look = sheet(), top = wides and order.count() > 0 and { head() } or {}, main = main }
+	end, keep_still = function(now)
+		if now == is_still then return end
+		is_still = now
+		if now then
+			for key in pairs(shown_now) do if is_there(key) then names_still[key] = has.supply.name(key) end end
+			return
+		end
+		local keys, is_all = {}, all_changed_still --: is(keys, List(String))
+		for key in pairs(changed_still) do keys[#keys + 1] = key end
+		changed_still, all_changed_still, names_still = {}, false, {}
+		if is_closed then return end
+		if is_all then took(nil) elseif #keys > 0 then took(keys) end
 	end, find_in_files = find_text, size = function() return WIDE, HIGH end, close = function(done)
 		is_closed = true
 		local now = searching
