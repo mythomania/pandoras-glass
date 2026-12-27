@@ -1,7 +1,8 @@
 -- New archives of files and folders, written once from the first byte to the last, so that nothing has to hold all of one (docs/archives.md, "Compress…").
 --
 --   packing({ tools, libarchive }) -> Packing. tools: { now_ms, wake, unix_time(), memory: bind.memory }. libarchive: files.libarchive's, or nil where the system has none
---     formats: what can be written here, in the order in which it's offered. id: such as "tar.gz"; ending: of the archive's name, with the dot; label: what people call it
+--     formats(): what can be written here, in the order in which it's offered. What needs libarchive is only in it once the library has packed something, which is tried when this
+--       is first asked, so the first answer is without it. id: such as "tar.gz"; ending: of the archive's name, with the dot; label: what people call it
 --     writer(id) -> a Writer, or nil for a format that isn't in `formats`
 --     write(writer, items, total_bytes, take, told) -> a Running with progress in bytes of content: everything in `items`, folders with all that is in them, then the end of the
 --       archive. take(bytes, told): appends them to the archive. told: what couldn't be in it. After any result the writer is used up. Links are stored as links
@@ -36,7 +37,7 @@ local unpacked = require("files.unpacked")
 -- What a format makes of the items, before anything packs all of it. Each returns the bytes, or nil and why not.
 --: Raw = { add = Function({ Head }, { Optional(String), Optional(String) }), piece = Function({ String }, { String }), end_file = Function({}, { String }), finish = Function({}, { String }) }
 --: Item = { path = String, entry = folders.Entry }
---: Packing = { formats = List(Format), writer = Function({ String }, { Optional(Writer) }), write = Function({ Writer, List(Item), Optional(Number), Function({ String, results.Told(results.Nothing) }, { Running }), results.Told(List(results.Loss)) }, { Running }) }
+--: Packing = { formats = Function({}, { List(Format) }), writer = Function({ String }, { Optional(Writer) }), write = Function({ Writer, List(Item), Optional(Number), Function({ String, results.Told(results.Nothing) }, { Running }), results.Told(List(results.Loss)) }, { Running }) }
 
 return function(o)
 	--: is(o, Options)
@@ -158,14 +159,29 @@ return function(o)
 	end
 	--: is_function(writer_of, { Raw, Boolean, Optional(one_content.Packer) }, { Writer })
 
-	local formats = { { id = "zip", ending = ".zip", label = "ZIP" }, { id = "tar.gz", ending = ".tar.gz", label = "tar.gz" } } --: is(formats, List(Format))
-	if libarchive then formats[#formats + 1] = { id = "tar.zst", ending = ".tar.zst", label = "tar.zst" } end
+	local own_formats = { { id = "zip", ending = ".zip", label = "ZIP" }, { id = "tar.gz", ending = ".tar.gz", label = "tar.gz" } } --: is(own_formats, List(Format))
+	-- Whether libarchive was asked, and whether it packed: the system can have the library's name without anything that loads.
+	local is_asked, is_loaded = false, false
+	local function formats()
+		if libarchive and not is_asked then
+			is_asked = true
+			local trial = libarchive.packer("zstd")
+			trial.piece("trial", function(packed)
+				trial.close()
+				if packed.is ~= "done" or is_loaded then return end
+				is_loaded = true
+				own_formats[#own_formats + 1] = { id = "tar.zst", ending = ".tar.zst", label = "tar.zst" }
+			end)
+		end
+		return own_formats
+	end
+	--: is_function(formats, {}, { List(Format) })
 
 	local function writer(id)
 		--: is(id, String)
 		if id == "zip" then return writer_of(zip(), true, nil) end
 		if id == "tar.gz" then return writer_of(tar(), false, gzip_packer(tools, deflate.pack, crc32, nil, nil)) end
-		if id == "tar.zst" and libarchive then return writer_of(tar(), false, libarchive.packer("zstd")) end
+		if id == "tar.zst" and libarchive and is_loaded then return writer_of(tar(), false, libarchive.packer("zstd")) end
 		return nil
 	end
 	--: is_function(writer, { String }, { Optional(Writer) })

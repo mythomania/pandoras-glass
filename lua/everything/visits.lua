@@ -8,6 +8,8 @@
 --     moved(after): after(at) -> the thing's new address and name, or nil if it hasn't moved
 --     out() -> JSON, or nil if there is nothing to go to
 --   Entry: at, name: of the thing. view, kept: how it was left: of the window's out(), such as what was selected and where it was scrolled to
+--     w, h, place: the size and the place that its window had, as in the window's out(); nil: unknown
+--     steps: the place that it was opened from, as its everything.stepping wrote it; nil: none that can be reached again
 --   At most MOST entries are kept in each direction.
 local json = require("web.json")
 local values = require("web.values")
@@ -17,7 +19,7 @@ local M = {}
 local MOST = 50
 
 --: local Json = json.Json
---: Entry = { at = String, name = String, view = Optional(Json), kept = Optional(Json) }
+--: Entry = { at = String, name = String, view = Optional(Json), kept = Optional(Json), steps = Optional(Json), w = Optional(Json), h = Optional(Json), place = Optional(Json) }
 --: Visits = { left = Function({ Entry }, {}), next = Function({ Boolean }, { Optional(Entry) }), went = Function({ Boolean, Entry }, {}), drop = Function({ Boolean }, {}), moved = Function({ Function({ String }, { Optional(String), Optional(String) }) }, {}), out = Function({}, { Optional(Json) }) }
 
 local function read(saved)
@@ -25,7 +27,7 @@ local function read(saved)
 	local out = {} --: is(out, List(Entry))
 	for _, one in ipairs(values.items(saved)) do
 		local fields = values.fields(one)
-		out[#out + 1] = { at = values.text(fields.at), name = values.text(fields.name), view = fields.view, kept = fields.kept }
+		out[#out + 1] = { at = values.text(fields.at), name = values.text(fields.name), view = fields.view, kept = fields.kept, steps = fields.steps, w = fields.w, h = fields.h, place = fields.place }
 	end
 	return out
 end
@@ -38,6 +40,10 @@ local function written(list)
 		local fields = { at = one.at, name = one.name } --: is(fields, Map(String, Json))
 		if one.view ~= nil then fields.view = one.view end
 		if one.kept ~= nil then fields.kept = one.kept end
+		if one.steps ~= nil then fields.steps = one.steps end
+		if one.w ~= nil then fields.w = one.w end
+		if one.h ~= nil then fields.h = one.h end
+		if one.place ~= nil then fields.place = one.place end
 		items[i] = { is = "object", fields = fields }
 	end
 	return { is = "list", items = items }

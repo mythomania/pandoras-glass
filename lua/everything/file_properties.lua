@@ -3,7 +3,7 @@
 --
 --   file_properties.chain({ pictures, executables, memory }) -> a files.finding ReadProperties. pictures: picture.metadata.reading's `properties`. executables: an executables.reading
 --     Both are made by the process that reads: the one for the app's windows can decode images and look for a script's interpreter, the one that keeps indexes can't
---     What the columns of folders show (lengths, dimensions, fonts' and models' facts) is read the same by both, as a column takes it from either
+--     What the columns of folders show (lengths, dimensions, fonts', models' and avatars' facts) is read the same by both, as a column takes it from either
 --   What has width_px and height_px also gets megapixels, their product in millions: the size of an image or a video's frame as one number, for filters and searches
 local file_finding = require("files.finding")
 local film_facts = require("film.facts")
@@ -13,6 +13,7 @@ local programs = require("executables.reading")
 local property = require("finding.property")
 local recognized = require("everything.recognized")
 local weights = require("weights.reading")
+local avatars = require("model.vrm")
 
 local M = {}
 
@@ -48,7 +49,7 @@ end
 
 function M.chain(o)
 	--: is(o, Parts)
-	return with_megapixels(recognized.found_by(o.executables.find_by(weights.find_by(fonts.find_by({ memory = o.memory }, film_facts.found_by(o.pictures))))))
+	return with_megapixels(recognized.found_by(o.executables.find_by(weights.find_by(avatars.find_by(fonts.find_by({ memory = o.memory }, film_facts.found_by(o.pictures)))))))
 end
 --: is_function(M.chain, { Parts }, { file_finding.ReadProperties })
 

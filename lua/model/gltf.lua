@@ -22,6 +22,10 @@
 --     diffuse color and texture; EXT_texture_webp and EXT_texture_avif as images like any other
 --   KHR_draco_mesh_compression, EXT_meshopt_compression: only what the file also has uncompressed
 --   KHR_texture_basisu: those textures are missing
+--   VRM (https://github.com/vrm-c/vrm-specification), an avatar in a binary glTF: version 0 has `VRM`, whose model faces -Z, and version 1
+--     `VRMC_vrm`, whose model faces +Z. An MToon material (VRMC_materials_mtoon, or "VRM/MToon" in materialProperties of version 0) is
+--     shown in its base color without light, the stand-in that its specification allows; the shade color, rim and outline aren't drawn.
+--     Expressions, spring bones, look-at and constraints move nothing here. model.vrm reads what such a file says about itself
 -- Morph targets, skins and animations are in the Scene as data. The number types of KHR_mesh_quantization are taken
 -- whether or not the file declares the extension, as a View describes them either way.
 --
@@ -326,8 +330,10 @@ local TEXTS = {
 }
 --: is(TEXTS, Map(String, List(String)))
 
--- Extensions that change nothing for a file that only uses them, each with its notice.
-local READ = { KHR_mesh_quantization = true, KHR_texture_transform = true, KHR_materials_unlit = true }
+-- Extensions that are read, or that only say how a model moves, so that a still one loses nothing without them.
+local READ = { KHR_mesh_quantization = true, KHR_texture_transform = true, KHR_materials_unlit = true, VRM = true, VRMC_vrm = true,
+	VRMC_materials_mtoon = true, VRMC_springBone = true, VRMC_springBone_extended_collider = true, VRMC_node_constraint = true,
+	VRMC_materials_hdr_emissiveMultiplier = true }
 --: is(READ, Map(String, Boolean))
 -- Those where each missing part or texture gets a notice.
 local SAID_BY_PART = { KHR_draco_mesh_compression = true, EXT_meshopt_compression = true, KHR_texture_basisu = true, EXT_texture_webp = true,
@@ -730,7 +736,7 @@ local function build(root, source, bin, most_made)
 		if fields.extensions ~= nil then
 			local extensions = fields_of(fields.extensions)
 			if not extensions then return nil end
-			is_unlit = extensions.KHR_materials_unlit ~= nil
+			is_unlit = extensions.KHR_materials_unlit ~= nil or extensions.VRMC_materials_mtoon ~= nil
 			-- Used only by a file that has nothing else, as the specification's own material is the better stand-in.
 			local glossy = fields_of(extensions.KHR_materials_pbrSpecularGlossiness)
 			if glossy and fields.pbrMetallicRoughness == nil then
@@ -759,12 +765,18 @@ local function build(root, source, bin, most_made)
 	--: is_function(read_material, { Map(String, Json) }, { Optional(scenes.Material) })
 
 	local file_materials = items_of(root.materials) or NONE
+	-- VRM 0 says the shader of each material in a list beside them.
+	local root_extensions = fields_of(root.extensions)
+	local vrm_0 = root_extensions and fields_of(root_extensions.VRM)
+	local shaders = vrm_0 and items_of(vrm_0.materialProperties) or NONE
 	local materials, material_at = {}, {}
 	--: is(materials, List(scenes.Material))
 	--: is(material_at, Map(Number, Number))
 	for position, raw in ipairs(file_materials) do
 		local fields = fields_of(raw)
 		local material = fields and read_material(fields)
+		local shader = fields_of(shaders[position])
+		if material and shader and shader.shader == "VRM/MToon" then material.is_unlit = true end
 		if material then
 			materials[#materials + 1] = material
 			material_at[position] = #materials
@@ -1169,7 +1181,7 @@ local function build(root, source, bin, most_made)
 	end
 
 	return { nodes = nodes, roots = first and first.roots or {}, places = places, meshes = meshes, materials = materials, images = images,
-		cameras = cameras, skins = skins, animations = animations, buffers = buffers, lacks = lacks }
+		cameras = cameras, skins = skins, animations = animations, buffers = buffers, lacks = lacks, front = vrm_0 and math.pi or 0 }
 end
 --: is_function(build, { Map(String, Json), Source, Optional(Range), Number }, { scenes.Scene })
 

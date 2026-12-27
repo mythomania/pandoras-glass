@@ -287,6 +287,69 @@ The user went through docs/questions.md. Their words, by entry:
 - Which end of Discord a game's sound goes to: "true but i mean discord stream capture"
 - Dead controls while a folder was measured: the row above the window; the pointer "idk, probably tried both"; "visible but dead yes.
   the other controls worked iirc"; later "hmm seems fine now". Measuring the home folder: "im only getting 60k/s on ~"
+- The dead controls again: "oh god the x/squares not working is back. maybe its when its opened in squares mode like e.g. 'reopen
+  last window'"
+- Painting a value: "should e.g. drag on a list of checkbox controls toggle them all to whatever value the first one was? too ad-hoc?"
+- The side preview with several items chosen: "'several items are selected' in side preview is weird"; "hmm what would a user
+  expect there"; to what other file managers do: "going by what users want?"; then: "i guess we *would* possibly want
+  summaries/aggregate statistics or whatever as well right?", "tangentially related, possibly quick actions for multi-select
+  (contextual actions)", "e.g. archive into any of various formats".
+- Where the side preview is: "also idk if side preview opening on the right (in the same window too) is not ad-hoc", "although tbf i
+  think things opening in separate windows vs same window should both be supported. not sure which side preview should be by
+  default, but global toggle for default (e.g. controls inside window and/or 'standard' controls, and sidebar inside window etc)",
+  "idk!!!"
+- A preview on a held key, and what shows on hover: "would be possibly neat if you could hold a key to open a hover preview possibly
+  inside the window but not sure if that makes sense (ok maybe 'inside the window' is copout and restrictive), or (sorta like
+  windows but less ass) hover contextual actions and stuff (info, open in x/y/z, i guess kinda like a marking menu + info and stuff)"
+- Several things in one window, to my "the missing sibling: a split": "*layout? grid, rows, cols, canvas/freeform etc etc? timeline?
+  idk what timeline is tbf"
+- Next and previous: "should left/right on an image preview go to next/prev item? is it ad hoc for it to bring its directory context?"
+- Layouts, after timeline: "possibly calendar too. idk of course not exhaustive"
+- Next and previous, to my "a window opened from a list remembers that list and where it was in it": "seems arbitrary and
+  potentially unnecessary for it to be mandatory"; to asking the thing's containing folder instead: "implying single containing
+  folder"
+- Next and previous, continued: to the following window telling the list to move its selection: "seems forced"; to a list shown one
+  item at a time: "but what if i want to browse things in their native preview format", "to browse only images there's a thing for
+  that (filter)", "??? but what if i opened a picture but i want to move between items"; to "opening it any other way gives it
+  none": "no"; to "the address it was opened by": "no", "it's completely semantically wrong", "it's trivially true that the image
+  was opened from somewhere"; then: "but what if it's opened from somewhere the app doesnt know how to step through- hmm DIP"
+- With next and previous: "what about a scrubber and count"
+- With a scrubber and count: "what if no known index and count"
+- A fault: "a failed drag onto one of our windows seems to... force the cursor to the center?"
+- Opening a .kra: "how can i open a kra as folder without opening preview"
+- Tabs and opening: "did we ever establish when to open the file in the same tab"; to my asking when the same tab is the right place:
+  "???? new tab should be ctrl+click no?"; to middle click and Ctrl+double click, since Ctrl+click toggles the selection in a list:
+  "possibly both yes. whatever's intuitive right?"
+- Icons: "also why almost everything names instead of icons"; to icons for the handful everyone knows with the name on hover and
+  words for everything else: "yes sounds about right"; on list/tiles/squares: "these could be a radio button bar sorta thing with
+  icons maybe but up to u"
+- Windows over other windows: "is it possible to make stacked windows non transparent"; windows lying on top of each other on
+  screen: "not opaque just more opaque (configurable)"
+- Avatars: ".vrm/.vroid previews how hard"
+- Unfocused windows: "also potentially configurable transparency or other effect(s) for unfocused windows"
+- A folder in pieces: "splitting a folder down the middle into two windows would be funny"; "i was thinking like a split kb so it'd
+  be one 'synced' window with two discontinuous halves"; "it's a thought experiment for now. how hard would it be for e.g. resizes
+  and moves and scroll state etc to be synced for example without ad hoc everything"; "what about splitting folders into a deck and
+  animated shuffle"; "uhh i mean a deck of windows not a deck of items"; not one window per item: "no, e.g. 2/3/6/13/52 subsets of
+  the folder"
+- Windows over windows, continued: "i would maybe like to think about uhh as an alternative to the darkening stacked windows, also
+  considering clipping windows below (we'd have to track our own geomety tho)"; to files under a dragged image vanishing: "only if
+  image counts as ui that would make things unreadable!"; per view or per region: "up to u :)", "possibly. i think in the end every
+  possible interpretation should be possible, and a lot of what we're implementing would be stepping stones to full generality"
+- The sound player: "mp3 scrubber too choppy? and why's its waveform made of little rectangles", "spectrum inconsistently sometimes
+  works and sometimes doesnt", "smooth vs pars", "etc etc"
+- Priorities, to my taking full generality as the measure for briefs: "maybe. i think our goal more or less for this initial stretch
+  is breadth in the sense of usefulness. 'what is/are the most useful tasks that we still can't do'"
+- The disk, December 27: agents' made-up trees of millions of small files filled the btrfs metadata of the user's root file system
+  until renames failed. Since then: no trial tree over 100,000 files, run folders deleted when a run ends, no run above 21 GiB of
+  metadata used.
+- Same tab is for places, not for every file. I had made a plain open of any file go in the same tab; the user: "when did i say
+  ????", "wtf, it was about opening folders no??? who made it about everything", "its about folders and folder-like things bc what
+  if you wanted to open something 7 levels deep"
+- A thing that is both itself and a place: ".kra are both images and folders no? not sure how to open as image vs poen as folder";
+  whether the folder view gets its own gesture: "*for now* depends on how often users would want one vs the other"; whether a choice
+  sticks: "??? for both questions it should depend on what users are actually doing in those cases no?"
+- "ooo imagine telemetry (esp. for things the app thinks are friction)"
 
 ## Status, December 27, 2026
 

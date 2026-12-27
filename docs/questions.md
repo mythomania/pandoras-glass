@@ -34,6 +34,8 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 - **Flying through a model with held keys** (the user: "should wasd on model browser work"; built on the coordinator's word). Taken: Q down and E up, not Space and C, as Space is to hold for dragging on boards; Shift three times as fast; speed 0.4 of the distance to the orbit's center a second; flying moves the orbit's center along instead of a second camera style with a switch; up and down follow the scene's up, not the camera's.
 - **Downscaled textures** are said beside the model's name with their size now, not as a notice at every opening (the user called the old notice "slop"). Taken, not asked. Open: an information window (Ctrl+I) for models that lists them.
 - **A model in an archive** opens and has a preview as in a folder, and a `.gltf` there takes its `.bin` and textures from the entries beside it. Taken: it's read as a whole, so up to 256 MiB ("Can't read this model: files over 256 MiB can only be read from a disk."); the preview's limit of 64 MB is the same as on a disk. Open: PDFs and database tables in an archive still show only their name, as models did, because their readers take a path; and a web page doesn't open archives as folders at all.
+- **VRM avatars** open as models, face the viewer in both versions, and have their metadata under Ctrl+I. Taken: MToon materials are shown flat, in their base color and texture without light (the stand-in their specification allows); the shade color isn't drawn, as it isn't cheap (docs/models.md, "Avatars"). Taken: a tile is the avatar's own thumbnail if it has one, as that took a tenth of the time of drawing. Open: expressions, spring bones and look-at aren't animated; in a web page tiles are drawn and "Show metadata" wasn't looked at; `license:` and the permissions can't be searched for.
+- **`.vroid` (VRoid Studio projects) aren't shown.** pixiv doesn't document the format. One unofficial source (the README of JAmadoD/vroid-files-mcp, checked by its author against VRoid Studio 2.14) says it's a ZIP with `meta.json`, `v1model/meta.json`, `v1model/data.bin` (protobuf without a public schema: textures, layers, parameters) and `thumbnails/thumbnail.jpg`; nothing says it's encrypted. No file was looked at. If that holds, such a file already opens as a folder, where the thumbnail can be seen. To show it as "Preview only": one more entry in `lua/picture/flattened.lua` with `small = "thumbnails/thumbnail.jpg"`, recognized by its ending, as it has no `mimetype` entry. Not built on one unofficial source; a file from the user's own VRoid Studio would settle it.
 - **A model in a web page is drawn by the browser** (docs/models.md has the design; the user: "bandwidth AND latency????????", "consider downscaling textures + progressive streaming idk"). Four things in it are taken, not asked: (1) The parts arrive in order, the largest in the opening view first, and the textures small first and then sharp. There is no coarse stand-in for a huge mesh until a large model is seen to feel slow. (2) A model that is too heavy for the device shows a still picture from the computer, says so, and has the button "Load anyway" beside that note and in its menu (built; the coordinator's choice, as the user left it open: "up to u"). Too heavy is geometry above `max_web_page_geometry_mebibytes` (taken: 64, about two million triangles) under `model_limits`; textures in a page together stay below `max_web_page_texture_memory_mebibytes` (taken: 64). (3) Edges are smoothed by the browser's multisampling where `supersampling_per_axis` is above 1, not by drawing larger. (4) Nothing moves: animations aren't played, as in the windows. Is any of these wrong?
 - **How smooth a model's edges are** is `supersampling_per_axis` under `"model"` (1, 2 or 3 times the size in each direction, drawn and made smaller on the card). Taken by the agent that built it: 2 as usual, that it's left out while a slow picture is drawn smaller during turning, that the page gets what the computer's setting says, and that a picture too large for it (more than 2^25 pixels when enlarged, which is 256 MiB on the card; a 3840 x 2160 window still gets 2) gets the next smaller factor without a note.
 
@@ -396,10 +398,23 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **What is seen while a tab is dragged** is a small picture of the window's content, as for a dragged file, not the tab.
 - **With the strip above the controls** (`strip_position = "above_controls"`), where the strip stands while the controls are hidden has not been looked at.
 
+## Next item, previous item
+The user's words are in everything.md; these were taken while building and nobody has said anything on them.
+- **Keys:** Alt+Page Down and Alt+Page Up in every view; Right and Left where the view has no use for them.
+- **The order and filter are those of the moment of opening.** Sorting the folder's window otherwise afterwards doesn't change where an open image steps to; opening another one from it does.
+- **A folder that is opened from a list** is handed nothing, as it is a place itself: only files (archives among them) get "Next item". Stepping from a file still arrives at a folder that is its neighbor, and goes on from there.
+- **A file whose window exists already** and is opened again from another place steps through that place from then on.
+- **From the command line and a typed path** only files are handed the folder that their path names; a folder that is named is the place itself. The path is taken as it was typed, so a link steps through the folder that the link is in.
+- **After a restart and "Reopen closed window":** a folder's stepping is made again from its address, sort and filter; if the folder is gone, there is no next item. A search's results aren't kept.
+- **The slider opens the item when the drag ends,** not while it rests on one. Reason: the row with the slider belongs to the content of the window, and each step replaces that content and makes its controls anew, so a drag that opened something on the way would lose its slider. Opening while it rests needs the slider to live outside of the content.
+- **While the slider is dragged, only the name is shown,** no small picture: a folder that isn't shown has none loaded, and the app's previews read the file when asked.
+- **A count that grows:** the search window closes when something is picked and ends its search, so the count stays "at least" for that window. No place is followed while it still searches.
+- **The audio player's next and previous** weren't changed: they act on the folder's own window and skip what isn't audio.
+
 ## Sound connections: the sound server
 - **How the app talks to PipeWire.** Taken: PipeWire's own protocol over its socket, in Lua (`lua/sounds/pipewire_native.lua`), for what there is, connecting and disconnecting; no library and no `pw-link`. Levels come through the PulseAudio protocol that PipeWire also serves, as a volume meter gets them. On PulseAudio alone nothing can be connected, and the view says so.
 - **"Plug the game into the voice chat" is plain connections.** PipeWire mixes everything that is connected to an input, so nothing is put between: the game is connected to the voice chat beside the microphone. Taken: no virtual microphone. A voice chat that cancels noise or echo may treat the game as noise; not tried with a real one.
-- **A connection made here stays after the app quits,** until one of its two ends goes away. Taken: that, as a person asked for it, and quitting shouldn't cut a call. It isn't made again when the game or the voice chat is restarted: nothing remembers it.
+- **A connection made here stays after the app quits,** until one of its two ends goes away. Taken: that, as a person asked for it, and quitting shouldn't cut a call. It's made again when the game or the voice chat is restarted only while the app runs (see "Remembered connections" below).
 - **What the desktop connected by itself and a person removed here stays removed** while both ends live (seen with WirePlumber 0.5.18; other versions and pipewire-media-session not tried). It comes back when the program starts its audio again.
 - **Which connections count as the person's.** Taken: every one that the session manager (WirePlumber, pipewire-media-session) didn't make: from here, `pw-link`, qpwgraph, or a module of the server.
 - **A level meter listens.** Each meter is a recording stream of this app on the thing it shows, so a desktop that shows who records may show the app while the view is open. Taken: meters only on what is shown, only while the view is visible, and they don't keep a device awake.
@@ -411,11 +426,15 @@ What the first version of the view took (docs/sound_connections.md); the user ha
 - **Two columns, "Audio from" and "Audio to",** placed by the app. Taken: programs before devices, by name; a tile keeps its row while the view is open, so the order isn't the one with the fewest crossing lines after something was connected.
 - **What is shown without "Show idle audio":** programs and devices that sound goes through now, everything at a connection that a person made, and what such things are connected to. Monitors, idle devices and apps' own level meters are hidden. Is that "what does the user care about"?
 - **A program that records nothing after it was disconnected here** stays shown until the view closes, then it's hidden like anything idle.
-- **No icons and no window titles yet:** a tile has a plain square and what the program says that it plays, then its name ("Level 1 · Trial Game"). The app has no lookup of the desktop's icons and no list of other apps' windows.
+- **Window titles only on sway and Hyprland,** which tell them with process numbers over their own sockets. Elsewhere a tile says what the program says that it plays. Taken: not the foreign-toplevel protocols, which give no process number and which GNOME and KDE don't offer to ordinary programs either.
+- **Icons only from the "hicolor" folders and "pixmaps",** where programs install their own; the desktop's icon theme (which may redraw them) isn't read.
+- **A thing that gives and takes** (a made-up microphone) is one tile in a middle column below the others, when both its sides are shown. A sound card's output and input stay two tiles: they're different things that share a name.
+- **One program with several inlets** is a box with a tile per inlet; inlets that say the same are one tile, and a drag onto it connects to the first of them only. Which word an unnamed inlet gets ("Microphone", "Recording", "Playback") is taken.
+- **Which things are one program:** those of one process number. A program whose streams come from several processes (a browser's) shows as several.
 - **Plugging a game into a voice chat leaves the game on the loudspeakers and the microphone in the chat.** With that line selected, the search offers "Disconnect “Game” from “Speakers”" and "Disconnect “Microphone” from “Chat”". Should the drag ask, or offer these at once on the line?
-- **A removed connection can't be undone** with Ctrl+Z; dragging again connects it. One that the session manager made doesn't come back by itself.
-- **Movement:** stripes run along a line, faster and stronger with the level; each tile has a meter. Pulses or one of the two alone may read better.
-- **Lines are chosen with the pointer only;** arrow keys go through tiles and lines in one order, and nothing shows which line the keyboard is on.
+- **Undo** takes back a connect, a disconnect, a forget and a moved end, by the window's own undo. Taken: a step is by the streams as they were, so after the game restarted its audio it can't be undone (the window says so; "Skip step" removes it), and steps don't survive a restart of the app. One that the session manager made and a person removed comes back by Undo as a connection of the person's.
+- **Movement:** stripes in the meters' blue run along a line, wider and faster the louder it is (by dB); a silent line is a thin still line; each tile has a meter. Taken: wider, not denser, as stripes that change their spacing jump. Pulses may read better.
+- **Keys.** Before, no key chose anything in the view: a plane gives keys to its tool only. Taken: Right and Left follow the sound (tile, its line, the tile at the other end), Up and Down stay within a column or among the lines; Enter on a tile, the arrows and Enter again connect, as a drag's two ends chosen one after the other (ARIA has no pattern for connecting two things; its listbox keys are what moving and selecting follow). A ring or halo shows where the keys are only after a key was used, as browsers do. Is "Right goes onto the line" what a person expects, or should Right go to the next tile and lines be reached another way?
 - **The page** doesn't have the view: devices aren't handed the computer's sound.
 
 ## Painting a value (December 27, 2026)
@@ -431,6 +450,39 @@ The user asked: "should e.g. drag on a list of checkbox controls toggle them all
 - **In a web page** checkboxes are the browser's, and nothing is painted.
 - **Columns and filters of a list aren't undone at all** (Ctrl+Z does nothing after choosing one, painted or clicked; that was so before). Taken: left so; a stroke there can only be taken back with Escape while it's made.
 
+## Open as… (December 27, 2026)
+
+The user asked "how can i open a kra as folder without opening preview". "Open as…" (Ctrl+Shift+Enter, the marking menu, the search) lists a file's views and opens it in the chosen one; in that list, Ctrl+Enter opens it in a new tab and Shift+Enter in a new window.
+
+- **A choice holds for that one open.** The coordinator's decision, from the user's "it should depend on what users are actually doing in those cases": a file that is also a place (`.kra`) opens as itself on a plain open, and "Open as…" is the way in. Taken: that; the window doesn't keep the chosen view for the next plain open.
+- **"Always open … files this way"** at the end of the list, which would set `default_view`: decided, not built. `default_view` has no entry for a Krita or OpenRaster file, an SVG or an audio file, and a file with a card has two settings at once (its format's and `character_card`), so "this way" isn't one setting's value for every view.
+- **The action is offered for every file,** also for one with a single view, where choosing it says "“notes.txt” has only one view." Which views a file has is only known once a Way has opened it, and nothing is opened before the person chooses the action. Taken: that.
+- **The list names the views as the open window does** ("Show as archive", "Show as image"), the one that "Open" gives first. Open: whether it should mark that one.
+- **A file that a window shows already** comes forward in that window and changes to the chosen view there, where "Open" would only bring it forward. Taken: that.
+- **Only the keys** open the chosen view in a new tab or window; Ctrl+click and Shift+click on a line of the list do what a click does.
+- **The page** doesn't have the action.
+
+## Sound connections: remembered connections (December 27, 2026)
+
+The coordinator ordered remembering; the user has said nothing on it. What was taken:
+
+- **Every connection made in the view is remembered,** without asking and with no switch. Is that wanted, or should remembering be chosen per connection ("Remember this connection")?
+- **Only while the app runs.** Nothing makes a connection again when the app isn't running; the app has no part that starts with the session.
+- **Disconnect leaves it remembered;** only "Forget this connection" ends it. A disconnected, remembered line stays in the view as a dashed line, so that it can be forgotten.
+- **The end of a line dragged onto another tile** forgets the old connection and remembers the new one. Dragged off into nothing is a plain disconnect.
+- **Two instances of a program** both get the connection as givers; as takers, one stream per process does (the keeper's rule).
+- **By application id, and with it every stream of the program** unless the program had several of that direction when it was remembered: a game remembered while it played one stream is connected with all its later streams.
+- **A dot at each end** marks a remembered line that is connected. Taken as cheap; whether it reads as "this stays" is open.
+- **Kept in `sound_connections.json` in the state folder,** beside `devices.json`, written at once, and not in `open.json` with the recently closed windows: that file is written by `program.lua` a second after a change and only it knows its fields.
+- **A tile that isn't there can't be connected to.** Dragging onto it could mean "remember this for when it's back"; not built.
+- **Other windows of the view** learn of a change to what is remembered at once; a second app process (another device's page) doesn't have the view.
+
+## Sound connections: Discord's stream (read, not tried)
+From public sources, nothing run against a real client. The official client's parts have no public source: they are others' reverse engineering and users' reports.
+- **The official Discord client** records a shared stream's audio with one recording stream for each thing that plays through the PulseAudio protocol (`application.name` "discord_capture", `media.name` "game capture"), only while a share with audio runs; its voice input is "WEBRTC VoiceEngine" / "recStream". So it already takes every PulseAudio-protocol program, and misses programs that talk to PipeWire directly. Taken: the two names belong to one program by its process, the captures show as one inlet, and a game dragged onto it is connected to one of them. Not known: whether Discord would make its captures anew and drop the connection, and whether its noise suppression touches the stream.
+- **Vesktop (venmic)** makes two devices after sources were picked in its own dialog, "vencord-sink" and a made-up microphone "vencord-screen-share", and records from the latter; it never removes connections that it didn't make. Taken: these show as devices, and a game dragged onto "vencord-screen-share" should be in the stream; "vencord-sink" is muted until Vesktop unmutes it.
+- **A remembered connection into such an inlet** is made again when the inlet appears, to one capture per process.
+
 ## Several selected, and "Compress…"
 Taken by the agent that built them, not settled by the user.
 
@@ -439,7 +491,7 @@ Taken by the agent that built them, not settled by the user.
 - **Texts of a column** are only said when all selected share one; numbers and dates as "from – to".
 - **In the squares layout and in search results** the side preview only says how many are selected. Open: the grid and the sums there too.
 - **Formats of "Compress…":** ZIP, tar.gz, and tar.zst through the system's libarchive. 7z isn't offered, as the app can't write it. tar.xz and tar.bz2 would come with the same libarchive; left out, as nobody asked.
-- **tar.zst is offered wherever the system object for libarchive exists,** also where the library itself can't be loaded (NixOS without `LD_LIBRARY_PATH`); choosing it there says "Can't compress: libarchive can't be used: …" and leaves nothing behind. Open: ask the library first and leave the format out.
+- **tar.zst is only offered where libarchive can be loaded,** which is asked once, when the formats are first listed. No tar.zst has been written in a trial: the trial box (NixOS, no `LD_LIBRARY_PATH`) can't load libarchive, so there the format isn't in the list; the tar stream is the one that tar.gz writes, and the packer is the one `files/formats/packed.lua` already used.
 - **The proposed name:** one item gives its name without the ending ("clip.mp4" gives "clip.zip"), several give the name of their folder. Open: the ending kept ("clip.mp4.zip").
 - **Two questions,** the format and then the name. Open: one question with both.
 - **Everything is packed with "deflate",** also films and pictures that don't get smaller. Taken: simple; about 8 MB a second here.
