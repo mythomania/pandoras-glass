@@ -34,7 +34,6 @@ local M = {}
 local MOST_WIDE, MOST_HIGH, SAYS_W, SAYS_H, BESIDE = 900, 1000, 440, 160, 24
 local PIXELS_PER_POINT = 4 / 3
 
-local SAYS, ROW = { across = 1, down = 0.75, lay = { kind = "down", gap = 0.625 } }, { lay = { kind = "across", gap = 0.375 } } --: is(SAYS, looks.Rule); is(ROW, looks.Rule)
 
 local function is_pdf(name)
 	--: is(name, String)
@@ -110,7 +109,7 @@ function M.new(opener)
 			local function button(key, text, press)
 				--: is(key, String); is(text, String); is(press, Function({}, {}))
 				-- In a row, so that it isn't wider than its text.
-				out[#out + 1] = { kind = "group", key = key .. " row", look = ROW, children = { { kind = "button", key = key, look = sheet.choice, text = text, press = press } } }
+				out[#out + 1] = { kind = "group", key = key .. " row", look = sheet.buttons, children = { { kind = "button", key = key, look = sheet.choice, text = text, press = press } } }
 			end
 			if trouble then say("trouble", trouble)
 			elseif state == "missing" and about then
@@ -143,7 +142,7 @@ function M.new(opener)
 			if now then return { title = name, look = sheet, top = {}, main = { kind = "document", key = "pdf", document = "pdf", label = name } } end
 			-- It was downloaded, for this window or another one.
 			if not is_opening and not trouble and not needs_password and opener.state() == "ready" then around.timers:after(0, function() begin_here(nil) end) end
-			return { title = name, look = sheet, top = {}, main = { kind = "group", key = "says", look = SAYS, children = saying(sheet) } }
+			return { title = name, look = sheet, top = {}, main = { kind = "group", key = "says", look = sheet.says, children = saying(sheet) } }
 		end, documents = function()
 			local now = opened
 			if not now then error("no document is open", 0) end

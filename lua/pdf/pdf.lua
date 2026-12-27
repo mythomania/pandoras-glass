@@ -3,7 +3,8 @@
 --
 --   pdf.reader({ start, files, memory, root, wake, now_ms, library }) -> a Reader. start: a locked.process'. library(): what lua/linux.lua takes for PDFium, or nil if it isn't there
 --   Reader:
---     open(path, password, told): told(document), or told(nil, why, needs_password): once, while the program waits for something. password: nil at first
+--     open(path, password, fonts, told): told(document), or told(nil, why, needs_password): once, while the program waits for something. password: nil at first. fonts: for text whose font isn't
+--       in the file. script: ISO 15924, one of M.SCRIPTS; file: its path; face: which of its faces, from 0
 --   Document:
 --     count: how many pages it has. They count from 1, everywhere here
 --     size(page) -> its width and height in points. Those of pages that weren't looked at yet are taken from the last that is known. changed(hear): hear() when more of them are known, or when
@@ -39,6 +40,10 @@ local PASSWORD, NO_PDF = 1, 2
 local GENERATED, SOFT = 2 ^ 21, 2 ^ 22
 local USUAL_W, USUAL_H = 612, 792
 
+-- The scripts that have a charset of their own in PDFium, but no font (FXFONT_*_CHARSET in fpdf_sysfontinfo.h).
+M.SCRIPTS = { Jpan = 128, Kore = 129, Hans = 134, Hant = 136 } --: is(M.SCRIPTS, Map(String, Number))
+
+--: Font = { script = String, file = String, face = Number }
 --: Target = { number = Number, turn = Number }
 --: Letters = { codes = List(Number), is_soft = List(Boolean), boxes = memories.Doubles }
 --: Link = { left = Number, top = Number, right = Number, bottom = Number, address = Optional(String), target = Optional(Target) }
@@ -48,7 +53,7 @@ local USUAL_W, USUAL_H = 612, 792
 --:     text = Function({ Number, Function({ Optional(Letters), Optional(String) }, {}) }, {}), words = Function({ Number, Function({ Optional(List(String)), Optional(String) }, {}) }, {}), links = Function({ Number, Function({ Optional(List(Link)), Optional(String) }, {}) }, {}),
 --:     outline = Function({ Function({ Optional(List(Entry)), Optional(String) }, {}) }, {}), target = Function({ Target, Function({ Optional(Number), Optional(Number) }, {}) }, {}), close = Function({}, {}) }
 --: Opened = Function({ Optional(Document), Optional(String), Optional(Boolean) }, {})
---: Reader = { open = Function({ String, Optional(String), Opened }, {}) }
+--: Reader = { open = Function({ String, Optional(String), List(Font), Opened }, {}) }
 --: Options = { start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), files = files.Files, memory = memories.Memory, root = String,
 --:     wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), library = Function({}, { Optional(String) }) }
 -- turn: which of the processes, one after the other, it was asked for. answered: with the numbers, or nil and why
@@ -62,8 +67,8 @@ function M.reader(o)
 	local memory = o.memory
 
 	-- first: whether it's opened for the first time. told: once it is open, with the count of its pages
-	local function begin(path, password, told)
-		--: is(path, String); is(password, Optional(String)); is(told, Function({ Optional(Started), Number, Optional(String), Boolean }, {}))
+	local function begin(path, password, fonts, told)
+		--: is(path, String); is(password, Optional(String)); is(fonts, List(Font)); is(told, Function({ Optional(Started), Number, Optional(String), Boolean }, {}))
 		local library = o.library()
 		if not library then return told(nil, 0, "there is no reader for it", false) end
 		local file, why = o.files.open(path)
@@ -74,7 +79,17 @@ function M.reader(o)
 			own:close()
 			return told(nil, 0, trouble or "it can't be read", false)
 		end
-		local work = { directory = o.root .. "/lua/", module = "pdf/work", libraries = { library }, film = own, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
+		local paths, asks = {}, {} --: is(paths, List(String)); is(asks, List(List(Number)))
+		for _, font in ipairs(fonts) do
+			local charset, number = M.SCRIPTS[font.script], nil --: is(number, Optional(Number))
+			for i, known in ipairs(paths) do number = known == font.file and i or number end
+			if not number then
+				number = #paths + 1
+				paths[number] = font.file
+			end
+			if charset then asks[#asks + 1] = { charset, number, font.face } end
+		end
+		local work = { directory = o.root .. "/lua/", module = "pdf/work", libraries = { library, "harfbuzz" }, film = own, readable = paths, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
 		--: is(work, processes.Work)
 		local process, cause = o.start(work)
 		if not process then
@@ -82,6 +97,8 @@ function M.reader(o)
 			return told(nil, 0, cause or "its reader can't be started", false)
 		end
 		local running = process
+		-- If this fails, the process has ended, which the next question tells.
+		for _, numbers in ipairs(asks) do running:ask(numbers, "font", OPEN_MS, function() end) end
 		local hex = (password or ""):gsub(".", function(letter) return ("%02x"):format(letter:byte() or 0) end)
 		running:ask({ size }, "open " .. hex, OPEN_MS, function(answer, stops)
 			--: is(answer, Optional(message.Message)); is(stops, Optional(String))
@@ -95,10 +112,10 @@ function M.reader(o)
 			told(nil, 0, count == NO_PDF and "it isn't a PDF file, or it's damaged" or "it's damaged or protected in a way that isn't supported", count == PASSWORD)
 		end)
 	end
-	--: is_function(begin, { String, Optional(String), Function({ Optional(Started), Number, Optional(String), Boolean }, {}) }, {})
+	--: is_function(begin, { String, Optional(String), List(Font), Function({ Optional(Started), Number, Optional(String), Boolean }, {}) }, {})
 
-	local function document(path, password, first, count)
-		--: is(path, String); is(password, Optional(String)); is(first, Started); is(count, Number)
+	local function document(path, password, fonts, first, count)
+		--: is(path, String); is(password, Optional(String)); is(fonts, List(Font)); is(first, Started); is(count, Number)
 		-- turn: how many processes there were. bad: the pages that ended one of them, which aren't asked for again.
 		local running, turn, is_closed, is_busy, is_starting = first, 1, false, false, false
 		local bad, questions, hear = {}, {}, function() end --: is(bad, Map(Number, String)); is(questions, List(Question))
@@ -147,7 +164,7 @@ function M.reader(o)
 					if page then bad[page] = ended end
 					is_starting = true
 					running.file:close()
-					begin(path, password, function(new, new_count, no)
+					begin(path, password, fonts, function(new, new_count, no)
 						is_starting = false
 						if is_closed then
 							if new then
@@ -310,12 +327,12 @@ function M.reader(o)
 		--: is(own, Document)
 		return own
 	end
-	--: is_function(document, { String, Optional(String), Started, Number }, { Document })
+	--: is_function(document, { String, Optional(String), List(Font), Started, Number }, { Document })
 
-	local reader = { open = function(path, password, told)
-		begin(path, password, function(started, count, why, needs_password)
+	local reader = { open = function(path, password, fonts, told)
+		begin(path, password, fonts, function(started, count, why, needs_password)
 			if not started then return told(nil, why, needs_password) end
-			told(document(path, password, started, count), nil, false)
+			told(document(path, password, fonts, started, count), nil, false)
 		end)
 	end }
 	--: is(reader, Reader)

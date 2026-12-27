@@ -27,6 +27,15 @@ local memory = require("bind.memory")
 --: 	set_m_GetBlock = Method({ Number, Optional(Function({ Number, Bytes }, { Number })) }, {}) }
 --: FPDF_LINK = { is_open = Method({}, { Boolean }) }
 --: FPDF_PAGE = { is_open = Method({}, { Boolean }) }
+--: FPDF_SYSFONTINFO = { size = Method({}, { Number }),
+--: 	get_version = Method({ Number }, { Number }),
+--: 	set_version = Method({ Number, Number }, {}),
+--: 	get_MapFont = Method({ Number }, { Optional(Function({ Number, Number, Number, Number, Number, String, Number }, { Number })) }),
+--: 	set_MapFont = Method({ Number, Optional(Function({ Number, Number, Number, Number, Number, String, Number }, { Number })) }, {}),
+--: 	get_GetFontData = Method({ Number }, { Optional(Function({ Number, Number, Number, Optional(Bytes) }, { Number })) }),
+--: 	set_GetFontData = Method({ Number, Optional(Function({ Number, Number, Number, Optional(Bytes) }, { Number })) }, {}),
+--: 	get_DeleteFont = Method({ Number }, { Optional(Function({ Number, Number }, {  })) }),
+--: 	set_DeleteFont = Method({ Number, Optional(Function({ Number, Number }, {  })) }, {}) }
 --: FPDF_TEXTPAGE = { is_open = Method({}, { Boolean }) }
 --: FS_MATRIX = { size = Method({}, { Number }),
 --: 	get_a = Method({ Number }, { Number }),
@@ -62,6 +71,7 @@ local memory = require("bind.memory")
 --: 	part = Method({ Number, Number }, { FS_SIZEF }),
 --: 	copy = Method({ Number, FS_SIZEF, Number, Number }, {}) }
 --: New = { FPDF_FILEACCESS = Function({ Number }, { FPDF_FILEACCESS }),
+--: 	FPDF_SYSFONTINFO = Function({ Number }, { FPDF_SYSFONTINFO }),
 --: 	FS_MATRIX = Function({ Number }, { FS_MATRIX }),
 --: 	FS_RECTF = Function({ Number }, { FS_RECTF }),
 --: 	FS_SIZEF = Function({ Number }, { FS_SIZEF }) }
@@ -104,6 +114,7 @@ local memory = require("bind.memory")
 --: 	FPDF_LoadPage = Function({ FPDF_DOCUMENT, Number }, { Optional(FPDF_PAGE) }),
 --: 	FPDF_PageToDevice = Function({ FPDF_PAGE, Number, Number, Number, Number, Number, Number, Number }, { Optional(Number), Optional(Number), Optional(Number) }),
 --: 	FPDF_RenderPageBitmapWithMatrix = Function({ FPDF_BITMAP, FPDF_PAGE, FS_MATRIX, FS_RECTF, Number }, {}),
+--: 	FPDF_SetSystemFontInfo = Function({ FPDF_SYSFONTINFO }, {}),
 --: 	DuplexFlipLongEdge = Number,
 --: 	DuplexFlipShortEdge = Number,
 --: 	DuplexUndefined = Number,
@@ -164,6 +175,25 @@ local memory = require("bind.memory")
 --: 	FPDF_TEXTRENDERMODE_STROKE = Number,
 --: 	FPDF_TEXTRENDERMODE_STROKE_CLIP = Number,
 --: 	FPDF_TEXTRENDERMODE_UNKNOWN = Number,
+--: 	FXFONT_ANSI_CHARSET = Number,
+--: 	FXFONT_ARABIC_CHARSET = Number,
+--: 	FXFONT_CHINESEBIG5_CHARSET = Number,
+--: 	FXFONT_CYRILLIC_CHARSET = Number,
+--: 	FXFONT_DEFAULT_CHARSET = Number,
+--: 	FXFONT_EASTERNEUROPEAN_CHARSET = Number,
+--: 	FXFONT_FF_FIXEDPITCH = Number,
+--: 	FXFONT_FF_ROMAN = Number,
+--: 	FXFONT_FF_SCRIPT = Number,
+--: 	FXFONT_FW_BOLD = Number,
+--: 	FXFONT_FW_NORMAL = Number,
+--: 	FXFONT_GB2312_CHARSET = Number,
+--: 	FXFONT_GREEK_CHARSET = Number,
+--: 	FXFONT_HANGEUL_CHARSET = Number,
+--: 	FXFONT_HEBREW_CHARSET = Number,
+--: 	FXFONT_SHIFTJIS_CHARSET = Number,
+--: 	FXFONT_SYMBOL_CHARSET = Number,
+--: 	FXFONT_THAI_CHARSET = Number,
+--: 	FXFONT_VIETNAMESE_CHARSET = Number,
 --: 	PDFACTION_EMBEDDEDGOTO = Number,
 --: 	PDFACTION_GOTO = Number,
 --: 	PDFACTION_LAUNCH = Number,

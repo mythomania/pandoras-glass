@@ -139,7 +139,7 @@ function M.reader(options)
 				local losses = {}
 				--: is(losses, List(results.Loss))
 				warnings(said, losses)
-				local document = { format = original.format, content = original.content, title = read.title, author_names = read.author_names, blocks = read.blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil }
+				local document = { format = original.format, content = original.content, title = read.title, author_names = read.author_names, blocks = read.blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, leads_to = nil }
 				--: is(document, documents.Document)
 				done(results.with_losses(document, losses))
 			end)

@@ -19,7 +19,7 @@ return function(root)
 			-- Those in bin/. No function of musl says its version.
 			builds = { ["linux-x86_64"] = { d1656128169ecc566bb0afcbbcbda02c5ac8cd74 = "musl 1.2.6" },
 				["linux-aarch64"] = { a2407ccede8e47850e8ee6af52d0f8cc2effa2e0 = "musl 1.2.6" } } },
-		harfbuzz = { name = "harfbuzz", version = "harfbuzz 15.2.0", headers = { "hb.h", "hb-ot.h" },
+		harfbuzz = { name = "harfbuzz", version = "harfbuzz 15.2.0", headers = { "hb.h", "hb-ot.h", "hb-subset.h" },
 			directories = { c .. "harfbuzz/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/harfbuzz/comments.claims", c .. "claims/harfbuzz/looked-up.claims" },
 			platforms = all, root = root, kept = c .. "kept/harfbuzz.PLATFORM", builds = {} },
@@ -45,7 +45,7 @@ return function(root)
 			claims = { c .. "claims/tls/looked-up.claims" },
 			platforms = all, root = root, kept = c .. "kept/tls.PLATFORM", builds = {} },
 		-- Not in native/, as it isn't built here and is large: lua/pdf/libraries.lua says where it comes from.
-		pdfium = { name = "pdfium", version = "pdfium 8230", headers = { "fpdfview.h", "fpdf_text.h", "fpdf_doc.h" },
+		pdfium = { name = "pdfium", version = "pdfium 8230", headers = { "fpdfview.h", "fpdf_text.h", "fpdf_doc.h", "fpdf_sysfontinfo.h" },
 			directories = { c .. "pdfium/", c .. "LIBC/" }, defines = { __WINDOWS__ = "1", HDC = "void *" },
 			claims = { c .. "claims/pdfium/looked-up.claims" },
 			platforms = all, root = root, kept = c .. "kept/pdfium.PLATFORM",

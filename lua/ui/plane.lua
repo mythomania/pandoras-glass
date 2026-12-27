@@ -26,7 +26,8 @@
 --   plane:is(on) -> controls.Is
 --   plane:use(hand): gives what the left button, a finger or a pen does on the plane to a tool; nil: back to the plane
 --     Hand: begin(at), move(at), done(at): one press until it's released. cancel(): it was taken away, or canceled -> whether there was one. cursor(at): the shape of the pointer there; nil: the usual one
---     At: x, y: in units of the plane, not rounded, and maybe outside it. unit: how many of them a logical pixel is. count: 2 for the second press of a double click
+--     At: x, y: in units of the plane, not rounded, and maybe outside it. unit: how many of them a logical pixel is. count: 2 for the second press of a double click. button: "left" or "middle", for begin
+--     takes_middle: it gets the middle button too. key(name): a key without Ctrl, such as "shift+left" -> whether it used it; nil: none
 --   plane:follow(on): call it before put(). Scrolls the active mark into view if it has changed
 --   plane:stands(left, top): the current position, if put() didn't set it, because browsers scroll by themselves
 --   plane:let_go(): the pointer was taken away during a drag
@@ -76,8 +77,8 @@ local PATIENCE_MS = 200
 -- press: where there is no mark that does something.
 --: On = { label = String, marks = Optional(List(Mark)), list = Optional(lists.ListBox), press = Optional(Function({ controls.Press }, {})) }
 
---: At = { x = Number, y = Number, unit = Number, count = Number, shift = Boolean, ctrl = Boolean }
---: Hand = { begin = Function({ At }, {}), move = Function({ At }, {}), done = Function({ At }, {}), cancel = Function({}, { Boolean }), cursor = Function({ Optional(At) }, { Optional(String) }) }
+--: At = { x = Number, y = Number, unit = Number, count = Number, shift = Boolean, ctrl = Boolean, button = String, device = String }
+--: Hand = { takes_middle = Optional(Boolean), key = Optional(Function({ String }, { Boolean })), begin = Function({ At }, {}), move = Function({ At }, {}), done = Function({ At }, {}), cancel = Function({}, { Boolean }), cursor = Function({ Optional(At) }, { Optional(String) }) }
 -- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args, status): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
 -- parted: it's told in status.seen which part of that is visible, and called again when that changes.
 --: Over = { draw = elements.Draw, version = Number, parted = Optional(Boolean) }
@@ -578,9 +579,9 @@ end
 local function hand_points(self, hand, p)
 	--: is(self, Plane); is(hand, Hand); is(p, controls.Pointing)
 	local scale = self.shown or 1
-	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.count, shift = p.shift, ctrl = p.ctrl } --: is(at, At)
+	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.count, shift = p.shift, ctrl = p.ctrl, button = p.button or "", device = p.device } --: is(at, At)
 	local was_held, is_used = self.is_held, false
-	if p.is == "press" and p.button == "left" then
+	if p.is == "press" and (p.button == "left" or p.button == "middle" and hand.takes_middle) then
 		self.is_held, is_used = true, true
 		self:ask()
 		hand.begin(at)
@@ -744,6 +745,9 @@ function Plane:is(on)
 			if e.alt or e.super then return false end
 			if giving and (not e.ctrl or giving.grid) and key_area(self, giving, e) then return true end
 			if e.ctrl then return false end
+			local hand = self.hand
+			local of_hand, name = hand and hand.key, e.key
+			if of_hand and name and of_hand((e.shift and "shift+" or "") .. name) then return true end
 			if e.text == "+" then self:by(STEP) elseif e.text == "-" then self:by(1 / STEP) elseif e.text == "0" then self:be_original() else return false end
 			return true
 		end,

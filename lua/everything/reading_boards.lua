@@ -17,7 +17,37 @@ local MOST, AGAIN_MS = 4, 1000
 return function(o)
 	--: is(o, Options)
 	local count, kind = 0, board_carried.Item(o.side)
-	local own = { read = function(what, told)
+	local own = { change = function(what, told)
+		local reader = o.readers[what.format]
+		if not reader or count >= MOST then
+			local no = { is = "not now", why = "Too many boards are being read.", again_in_ms = AGAIN_MS } --: is(no, results.Result(board_views.Changed))
+			local unknown = results.failed("This kind of board isn't known.") --: is(unknown, results.Result(board_views.Changed))
+			return results.later(o.tools, told, reader and no or unknown)
+		end
+		count = count + 1
+		local steps, stop, is_over = results.steps(), function() end, false --: is(stop, Function({}, {}))
+		local function finish(result)
+			--: is(result, results.Result(board_views.Changed))
+			if is_over then return end
+			is_over, count = true, count - 1
+			told(result)
+		end
+		--: is_function(finish, { results.Result(board_views.Changed) }, {})
+		steps.now(what.file.read(function(content)
+			if is_over then return end
+			if content.is ~= "done" then return finish(content) end
+			stop = opening_boards.changed(o.tools, reader, content.value, what.edits, function(new, unfit, why)
+				if not new then return finish(results.failed(why or "This board can't be written.")) end
+				local out = { content = new, unfit = unfit } --: is(out, board_views.Changed)
+				finish(results.done(out))
+			end)
+		end))
+		return { stop = function()
+			stop()
+			steps.running.stop()
+			finish({ is = "stopped" })
+		end }
+	end, read = function(what, told)
 		local reader = o.readers[what.format]
 		if not reader then
 			local unknown = results.failed("This kind of board isn't known.") --: is(unknown, results.Result(String))
@@ -53,7 +83,8 @@ return function(o)
 				end
 				local holds = {} --: is(holds, List(String))
 				for i, one in ipairs(file.board.holds) do holds[i] = json.any_text(one) end
-				written = '{"items":[' .. table.concat(items, ",") .. '],"holds":[' .. table.concat(holds, ",") .. "]}"
+				local background = file.board.background
+				written = '{"items":[' .. table.concat(items, ",") .. '],"holds":[' .. table.concat(holds, ",") .. "]" .. (background and ',"background":' .. json.any_text(background) or "") .. "}"
 			end, function() if written then finish(results.done(written)) else finish(results.failed(trouble or "This board can't be read.")) end end)
 		end
 		--: is_function(read, { String }, {})
