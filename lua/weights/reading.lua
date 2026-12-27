@@ -4,6 +4,7 @@
 --   reading.is_named(name) -> whether the name ends like one of these
 --   reading.matches(begins) -> whether a file that begins like this is one of these
 --   reading.read(file, name, told) -> a Running: told(done(Read)); done(nil) for a file of another format; failed for one of these that is damaged, with the reason as a fragment
+--   reading.show(file, name, told) -> the same as { json, open }, or done(nil)
 --   reading.write_json(read) -> what is shown of it, for the view of data files: the facts first, then everything in the file, then the tensors as a list of records
 --   reading.find_by(others) -> a files.finding ReadProperties: these of files that are named as weights, and what `others` reads of the rest
 --   Read: facts: nil where the file doesn't say it. entries: metadata.entries'. open: the entries that are unfolded at first, as the view of data files names them
@@ -42,6 +43,7 @@ local M = {}
 --:   present_bytes = Optional(Number),
 --:   expected_bytes = Number,
 --: }
+--: Shown = { json = String, open = List(String) }
 --: Read = {
 --:   facts = Facts,
 --:   entries = List(Entry),
@@ -229,6 +231,19 @@ function M.read(file, name, told)
 	return read(file, name, told, false)
 end
 --: is_function(M.read, { files.File, Optional(String), results.Told(Optional(Read)) }, { results.Running })
+
+-- What everything.ways.facts takes.
+function M.show(file, name, told)
+	--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(Shown)))
+	return read(file, name, function(found)
+		if found.is ~= "done" then return told(found) end
+		local own = found.value
+		local shown = nil --: is(shown, Optional(Shown))
+		if own then shown = { json = entries.write(own.entries), open = own.open } end
+		told(results.done(shown))
+	end, false)
+end
+--: is_function(M.show, { files.File, Optional(String), results.Told(Optional(Shown)) }, { results.Running })
 
 function M.write_json(read_)
 	--: is(read_, Read)

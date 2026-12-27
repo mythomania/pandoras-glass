@@ -11,7 +11,9 @@ local property = require("finding.property")
 -- A name that can be typed is another line here. All of these come from picture.metadata.interpreting.
 local NAMES = { camera = "camera", lens = "lens", prompt = "prompt", model = "model", author = "author", keyword = "keywords", keywords = "keywords", description = "description", software = "software", taken = "taken_at",
 	-- Of weights.reading.
-	architecture = "architecture", quantization = "quantization", base = "base_model", format = "format" } --: is(NAMES, Map(String, String))
+	architecture = "architecture", quantization = "quantization", base = "base_model", format = "format",
+	-- Of executables.reading.
+	interpreter = "interpreter", subsystem = "subsystem", product = "product", company = "company", version = "version", signed = "signed_by" } --: is(NAMES, Map(String, String))
 
 local DAY = 86400
 
