@@ -5,6 +5,8 @@
 --   bin/everything drop=FILE opens what was dropped on another program, such as the shell that draws the desktop, as everything.handed_over describes it; drop=- reads it from the input. If the program doesn't run yet, that
 --                            starts it as a program of its own and ends at once, so that it doesn't end with whoever called it
 --   bin/everything do ACTION [ARGUMENTS]  does an action that needs no window, such as shelf or capture_screen: something for a key of the desktop. ARGUMENTS: a JSON object
+--                            It waits for the action and prints its result (docs/asking.md). It ends with 0: done, or the person accepted; 1: they gave up;
+--                            2: they closed the window without answering; 3: the program ended first or couldn't be started; 4: the command was wrong
 --   bin/everything state=DIR where it keeps what is open, instead of where the system has such things
 --   bin/everything web=PATH  also shares that file or folder with a browser on this computer, only to be read and until the program ends, and prints the link
 --   bin/everything change=PATH  the same, and it can be changed there
@@ -46,8 +48,8 @@ for _, one in ipairs(arguments) do
 	else named[#named + 1] = one end
 end
 if action and not action:find("^[%w_.]+$") then
-	log("Usage: everything do ACTION [ARGUMENTS as a JSON object]. A file that is called “do” is opened with: everything -- do")
-	os.exit(1)
+	log("Usage: everything do ACTION [ARGUMENTS as a JSON object]. A file that is called “do” is opened with: everything -- do\nIt ends with 0: done, or you accepted; 1: you gave up; 2: you closed the window without answering; 3: the program ended first or couldn't be started; 4: the command was wrong")
+	os.exit(require("everything.asked").EXIT.wrong)
 end
 -- If the program runs already, a start only passes on what to open, or calls up finding. That is done with the C library alone: loading all that a program with windows needs
 -- takes about six times as long. In the same order as below: what to open is written before the other is told. The folder is the one that the system has for the state.
@@ -61,10 +63,32 @@ if jit.os == "Linux" and not state and not on_web then
 	if token == "" then token = nil end
 	local directory = join(state_home, "everything")
 	local asks = require("everything.asked")
+	-- An action is handed over with a ticket, and this waits for its result at the program's socket. If no instance runs, one is started that doesn't end with this.
+	if action then
+		local ticket = (files.random(8):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
+		local ok, trouble = on_disk.make_private(directory)
+		if ok then ok, trouble = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random }).put_action(action, action_args, token, ticket) end
+		if ok and not require("linux.calling")(few.c, few.memory, "everything " .. directory) then
+			local file = io.open(root .. "/source", "rb")
+			local from = file and file:read("*a") or root
+			if file then file:close() end
+			if os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((from .. "/bin/everything"):gsub("'", "'\\''"))) ~= 0 then ok, trouble = nil, "the program can't be started" end
+		end
+		local answer = nil
+		if ok then answer, trouble = require("linux.answering").awaiting(few.c, few.memory, require("linux.sockets")(few.c, few.memory, log))(directory .. "/asked/answer.socket", ticket, 20000) end
+		local status, text = (answer or ""):match("^(%d+)\n(.*)$")
+		if not status then
+			log("No answer: " .. tostring(trouble or "it wasn't one"))
+			os.exit(asks.EXIT.unreachable)
+		end
+		-- What went wrong is for people; a result is for whoever called.
+		if tonumber(status) == asks.EXIT.wrong then log(text) else io.stdout:write(text) end
+		os.exit(tonumber(status))
+	end
 	local wanted, not_there = asks.files_in(named, on_disk)
 	if (#named == 0 or #wanted > 0) and on_disk.kind(directory) == "dir" then
 		local asking = asks.new({ files = on_disk, directory = directory .. "/asked", unix_time = require("linux.processes")(few.c).unix_time, random = files.random })
-		if action then is_passed = asking.put_action(action, action_args, token) == true
+		if action then is_passed = asking.put_action(action, action_args, token, "") == true
 		elseif #wanted > 0 or token and not dropped then is_passed = asking.put(wanted, token) == true end
 		if dropped and asking.put_given(dropped, token) then dropped, is_passed = nil, true end
 		if (is_passed or #wanted == 0 and not token and not dropped and not action) and require("linux.calling")(few.c, few.memory, "everything " .. directory) then
@@ -104,7 +128,7 @@ end
 -- Here no instance runs: it would have been told above.
 if is_handed and jit.os == "Linux" and #named == 0 and not own_state and not on_web and os.execute(("setsid -f '%s' </dev/null >/dev/null 2>&1"):format((sys.files.realpath(source .. "/bin/everything") or source .. "/bin/everything"):gsub("'", "'\\''"))) == 0 then os.exit(0) end
 if action and not is_passed then
-	local ok, trouble = asked.put_action(action, action_args, token)
+	local ok, trouble = asked.put_action(action, action_args, token, "")
 	if not ok then log("Can't pass on what to do: " .. tostring(trouble)) end
 elseif (#wanted > 0 or token) and not is_passed then
 	local ok, trouble = asked.put(wanted, token)
@@ -112,6 +136,8 @@ elseif (#wanted > 0 or token) and not is_passed then
 end
 
 local program, sharing, indexes, windows
+-- Where a start with `do` waits for its action's result: there once this is the one instance. nil where no system gives such a place.
+local answers
 -- done: called when the actions that were asked for allow other windows to open.
 local function hear_asked(is_start, done)
 	-- The same can have been asked for twice, such as by a start that failed.
@@ -132,7 +158,10 @@ local function hear_asked(is_start, done)
 	local function go(i)
 		local one = acts[i]
 		if not one then return done() end
-		program.act(one.id, one.args, by, function() go(i + 1) end)
+		local waited = one.ticket and answers and answers.expect(one.ticket)
+		program.act(one.id, one.args, by, function(status, text)
+			if waited then waited.finish(status, text) elseif status == asks.EXIT.wrong then program.say(text) end
+		end, function() go(i + 1) end)
 	end
 	go(1)
 end
@@ -141,6 +170,10 @@ local free, why = sys.only_one("everything " .. state, function() if program the
 if not free then
 	if why ~= "it runs already" then log(why) end
 	os.exit(why == "it runs already" and #not_there == 0 and 0 or 1)
+end
+if sys.answering then
+	assert(sys.files.make_private(state .. "/asked"))
+	answers = require("everything.starting.answers")({ serve = sys.answering, path = state .. "/asked/answer.socket", wake = sys.wake, now_ms = sys.now_ms, log = log })
 end
 
 local described = require("web.described")
@@ -552,6 +585,7 @@ indexes.close()
 if page then page:stop() end
 disk.close()
 saving.finish()
+if answers then answers.stop() end
 free()
 if versions then versions.finish() end
 if not ok and was_shown ~= INTERRUPTED then error(was_shown, 0) end

@@ -53,12 +53,16 @@ Nothing is printed otherwise. Messages for a human go to standard error.
 
 | Exit status | Ending |
 |---|---|
-| 0 | the person accepted |
+| 0 | the person accepted; also an action that asks nothing and is done |
 | 1 | the person gave up |
-| 2 | the command was wrong: no such action, arguments that aren't its needs, a path that doesn't exist |
+| 2 | the person closed the window without answering: what is printed is the thing as it then was |
 | 3 | the app ended, or couldn't be started or reached, before there was an answer |
+| 4 | the command was wrong: no such action, arguments that aren't its needs, a path that doesn't exist. Why is on standard error |
 
-**When the app ends meanwhile,** the caller gets 3. What the person had typed isn't lost: it's unsaved changes of a file, or a draft, and both are restored [C]. The ask
+What closing the window does is a need of `ask`, `closing`: `"ends"` (the usual: status 2), `"waits"` (the ask stays in the list), `"accepts"` or `"gives up"`. The
+user: "it can return the path BUT also make it clear that it was closed instead of saved. and/or configurable what closing would do".
+
+**When the app ends meanwhile,** the caller gets 3 (above). What the person had typed isn't lost: it's unsaved changes of a file, or a draft, and both are restored [C]. The ask
 itself is over; a restart doesn't revive it, because nobody is waiting.
 
 **When the caller is killed meanwhile,** the window stays and the controls for answering go; the line beside it says that whoever asked is gone. The person's work
@@ -66,8 +70,12 @@ is theirs to keep or delete.
 
 **How the answer travels.** Today a start writes a file into a directory that only this user can use and signals the running instance; the signal carries nothing
 [C]. That can't carry an answer back or notice that either side died. A waiting `do` instead connects to a Unix socket in that same directory and keeps the connection
-open: the request goes over it, the answer comes back over it, and a closed connection tells each side that the other is gone [I]. Starts that don't wait stay as they
-are.
+open: the answer comes back over it, and a closed connection tells each side that the other is gone. Starts that don't wait stay as they are.
+
+As built (step 1): the action itself still travels as a file, with a ticket; the caller then connects to `asked/answer.socket` in the state folder and sends the
+ticket, and the answer is the status, a newline and what to print (`linux/answering.lua`, `everything/starting/answers.lua`). That keeps one way in, and an action
+that came with a start is still done before the windows of the last run return. If no instance runs, `do` starts one that doesn't end with the caller (`setsid`),
+and waits for it. `do` with `state=DIR` doesn't wait yet.
 
 ## What the person sees
 
@@ -116,15 +124,14 @@ side that docs/capture.md plans for the file chooser (its steps 6 to 8). Not des
 
 ## For the user to decide
 
-1. **Closing the window of an ask.** *I'd take:* it stays waiting, and only the buttons answer. The other choice is what `$EDITOR` callers expect: closing means
-   accept. If both are wanted, it's one need of the action (`"closing": "accepts"`), off by default.
+1. **Closing the window of an ask.** Answered: it ends the ask with a status of its own, and a need says otherwise (above).
 2. **What accept and give up are called.** The user said "send" and "accept or whatever". *I'd take* "Send" and "Don't send" for something new, "Done" and "Give up"
    for a file that was handed in, and not let the caller choose the words, so that a button always means the same.
-3. **Where something new lives after it was sent.** *I'd take:* it stays a draft in the app's state, the path of its file is what the caller gets, and it's forgotten
+3. **Where something new lives after it was sent.** The user: "up to u!". Taken: it stays a draft in the app's state, the path of its file is what the caller gets, and it's forgotten
    like any draft (today: never by itself; docs/questions.md). The other choice is a file in the caller's working directory, which leaves files behind.
 4. **`"content"` for a long text.** The user's "depending on e.g. length" could mean that the caller wants a path above some size. *I'd take:* the caller says
    `"path"` or `"content"` and nothing in between; a caller that cares about length asks for the path and looks.
-5. **May a window come to the front by itself** when the caller has no token to give? *I'd take:* no. A notification and the list.
+5. **May a window come to the front by itself** when the caller has no token to give? The user: "up to u." Taken: no. A notification and the list.
 6. **Notifications for `show`.** *I'd take:* none unless the caller asks with a need `"notify": true`; an agent that shows ten files shouldn't ring ten times.
 7. **Several things in one ask** ("look at these three files, then accept"). *I'd take:* not now; one ask, one thing.
 8. **A thing that only the person may see** and the caller may not get back, such as a question with choices but no thing. *I'd take:* later, as a need with
