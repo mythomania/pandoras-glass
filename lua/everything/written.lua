@@ -9,6 +9,8 @@
 --     unsaved() -> the keys of the things whose texts aren't saved, as far as is known here: one in a window can have been saved since. is_unsaved(key): whether it's one of them
 --     before(key) -> the view's state from when the window was closed, as JSON, or nil
 --     closed(key, how, is_unsaved, is_wanted): the window was closed. how: the view's state. is_wanted: keep that state even if there are no texts
+--     left(key, how, is_unsaved, is_wanted): the same for a window whose changes no other window of the thing had. Unsaved ones that another such window has left stay, and before() gives them after these
+--     took(key): a window has what before() gave, and keeps it itself from now on
 --     settle(): writes pending edits
 --     moved(after): after(key) -> the thing's new location, or nil if it hasn't moved
 --     forget(is_gone): is_gone(key): the thing there was permanently deleted, so its texts and undo steps are, too
@@ -24,7 +26,8 @@ local M = {}
 
 --: local Json = json.Json
 --: extends(edits.Saved, fields.Saved)
---: Entry = { texts = Map(String, Number), how = Optional(Json), is_unsaved = Boolean, seen = Number }
+-- more: the states of other windows that were closed with unsaved changes, the last one last.
+--: Entry = { texts = Map(String, Number), how = Optional(Json), more = List(Json), is_unsaved = Boolean, seen = Number }
 -- A long text that is still being written. steps: the edits since. whole(): all of it was added. failed(why): writing it failed.
 --: Begun = { number = Number, go_on = journals.GoOn, steps = List(journals.Step), whole = Function({}, {}), failed = Function({ String }, {}) }
 -- A file that isn't on the disk as a whole yet. before: the number of the one that it replaces, which applies until then.
@@ -32,7 +35,7 @@ local M = {}
 -- A text that was edited since the program started. waiting: the part of its last step that isn't written yet. since: when that began.
 --: Live = { key = String, name = String, number = Optional(Number), waiting = Optional(OneOf(journals.New, journals.More)), since = Number }
 --: Options = { journal = journals.Journal, saved = Optional(Json), unix_time = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), changed = Function({}, {}), trouble = Function({ String }, {}) }
---: Written_ = { forget = Function({ Function({ String }, { Boolean }) }, {}), unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
+--: Written_ = { took = Function({ String }, {}), left = Function({ String, Json, Boolean, Boolean }, {}), forget = Function({ Function({ String }, { Boolean }) }, {}), unsaved = Function({}, { List(String) }), is_unsaved = Function({ String }, { Boolean }), texts = Function({ String }, { Map(String, fields.Saved) }), heard = Function({ String, String, String, edits.Edit, fields.Field }, {}), adopt = Function({ String, String, fields.Saved }, {}), before = Function({ String }, { Optional(Json) }), closed = Function({ String, Json, Boolean, Boolean }, {}), settle = Function({}, {}), moved = Function({ Function({ String }, { Optional(String) }) }, {}), out = Function({}, { Json }) }
 
 local DAYS = 60
 -- The most that can be lost if the program or computer crashes (ms).
@@ -55,7 +58,7 @@ function M.new(o)
 	--: is(all, Map(String, Entry)); is(live, Map(String, Live)); is(begun, List(Begun)); is(is_failing, Boolean)
 	local function entry_of(key)
 		--: is(key, String)
-		local one = all[key] or { texts = {}, how = nil, is_unsaved = false, seen = o.unix_time() }
+		local one = all[key] or { texts = {}, how = nil, more = {}, is_unsaved = false, seen = o.unix_time() }
 		--: is(one, Entry)
 		all[key] = one
 		return one
@@ -67,7 +70,7 @@ function M.new(o)
 			attempt(function()
 				local f, texts = values.fields(one), {} --: is(texts, Map(String, Number))
 				for name, number in pairs(values.fields(f.texts)) do texts[name] = values.number(number) end
-				all[key] = { texts = texts, how = f.how, is_unsaved = values.boolean(f.is_unsaved), seen = values.number(f.seen) }
+				all[key] = { texts = texts, how = f.how, more = type(f.more) == "table" and values.items(f.more) or {}, is_unsaved = values.boolean(f.is_unsaved), seen = values.number(f.seen) }
 				return true
 			end)
 		end
@@ -216,6 +219,18 @@ function M.new(o)
 	end
 	--: is_function(look, {}, {})
 
+	local function closed(key, how, is_unsaved, is_wanted)
+		--: is(key, String); is(how, Json); is(is_unsaved, Boolean); is(is_wanted, Boolean)
+		for name, one in pairs(live) do if one.key == key then
+			settle_one(one)
+			live[name] = nil
+		end end
+		if not is_wanted and not all[key] then return end
+		local entry = entry_of(key)
+		entry.how, entry.is_unsaved, entry.seen = how, is_unsaved, o.unix_time()
+		o.changed()
+	end
+	--: is_function(closed, { String, Json, Boolean, Boolean }, {})
 	local out = {
 		texts = function(key)
 			local found, entry = {}, all[key] --: is(found, Map(String, fields.Saved))
@@ -281,14 +296,21 @@ function M.new(o)
 			return out
 		end,
 		is_unsaved = function(key) return all[key] ~= nil and all[key].is_unsaved end,
-		closed = function(key, how, is_unsaved, is_wanted)
-			for name, one in pairs(live) do if one.key == key then
-				settle_one(one)
-				live[name] = nil
-			end end
-			if not is_wanted and not all[key] then return end
-			local entry = entry_of(key)
-			entry.how, entry.is_unsaved, entry.seen = how, is_unsaved, o.unix_time()
+		closed = closed,
+		left = function(key, how, is_unsaved, is_wanted)
+			local entry = all[key]
+			local before = entry and entry.is_unsaved and entry.how
+			if entry and before then
+				if not is_unsaved then return end
+				entry.more[#entry.more + 1] = before
+			end
+			closed(key, how, is_unsaved, is_wanted)
+		end,
+		took = function(key)
+			local entry = all[key]
+			if not entry then return end
+			entry.how = table.remove(entry.more)
+			if not entry.how and next(entry.texts) == nil then entry.is_unsaved = false end
 			o.changed()
 		end,
 		settle = function()
@@ -331,7 +353,7 @@ function M.new(o)
 					local own = fresh[number]
 					if own then texts[name] = own.before else texts[name] = number end
 				end
-				by_key[key] = object({ texts = object(texts), how = one.how, is_unsaved = one.is_unsaved, seen = one.seen })
+				by_key[key] = object({ texts = object(texts), how = one.how, more = #one.more > 0 and { is = "list", items = one.more } or nil, is_unsaved = one.is_unsaved, seen = one.seen })
 			end
 			return object(by_key)
 		end,

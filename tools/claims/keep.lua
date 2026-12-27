@@ -54,7 +54,7 @@ local function make(root, modules, core, entry, platform, path, read)
 		end
 		opened.close()
 	else
-		for build, version in pairs(entry.builds[platform]) do
+		for build, version in pairs(assert(entry.builds[platform], entry.name)) do
 			assert(version == entry.version)
 			file = build
 		end
@@ -108,7 +108,7 @@ local function make(root, modules, core, entry, platform, path, read)
 			ids[key] = table.concat({ id.type, id.struct, id.size, id.check }, " ")
 		end
 		for _, one in ipairs({ { "id", ids }, { "layout", own.layouts }, { "kind", kinds }, { "release", own.releases },
-			{ "empty", own.empties } }) do
+			{ "empty", own.empties }, { "start", own.starts } }) do
 			for _, key in ipairs(sorted(one[2])) do
 				note(one[1], key, one[2][key])
 				list[#list + 1] = one[1] .. " " .. key .. ";"
@@ -272,7 +272,8 @@ end
 for name, entry in pairs(libraries) do
 	local shapes = {}
 	for _, platform in ipairs(entry.platforms or { "linux-x86_64", "linux-aarch64" }) do
-		local path = name ~= "libc" and name ~= "windows" and ROOT .. "/native/" .. platform .. "/" .. (platform:find("^windows") and name .. ".dll" or "lib" .. name .. ".so") or nil
+		-- PDFium isn't in native/: lua/bind/libraries.lua has the digests of what pdf.libraries downloads.
+		local path = name ~= "libc" and name ~= "windows" and name ~= "pdfium" and ROOT .. "/native/" .. platform .. "/" .. (platform:find("^windows") and name .. ".dll" or "lib" .. name .. ".so") or nil
 		local text, shape = make(ROOT .. "/", modules, core, entry, platform, path, read)
 		shapes[#shapes + 1] = shape
 		put((entry.kept:gsub("PLATFORM", platform)), text)

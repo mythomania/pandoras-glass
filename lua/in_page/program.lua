@@ -9,6 +9,7 @@ local bindings = require("ui.bindings")
 local browsers = require("web.browser")
 local carried = require("web.carried")
 local described = require("web.described")
+local contents = require("in_page.contents")
 local doing = require("everything.doing")
 local fields = require("ui.field")
 local file_carried = require("files.file_carried")
@@ -187,7 +188,7 @@ return function(browser, parts)
 		local faults = {} --: is(faults, List(String))
 		local read, why = attempt(function() return looking.read(values.fields(json.read(own_look)), faults) end)
 		if read then computer = read else log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
-		if #faults > 0 then log("Ignored in the settings: " .. table.concat(faults, "; ")) end
+		if #faults > 0 then log("Mistake in the settings: " .. table.concat(faults, "; ")) end
 	end
 	-- All browsers can.
 	look.blurs(true)
@@ -419,7 +420,6 @@ return function(browser, parts)
 	local pasted = pasting.new({ reach = reach, types = types, work = work, key = function(at) return at end, cancel_key = function() return bindings.shown(bound, "cancel") end, busy = function() end, log = log, wake = wake, now_ms = now_ms,
 		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
 	local uploads = parts.uploading({ reach = reach, doing = work, now_ms = now_ms })
-	local downloads = parts.downloading({ types = types, file_of = file_of, now_ms = now_ms })
 	local drops = dropping.new({ keys = shipped.drops, can_link = false })
 	local function take(given, to, from)
 		--: is(given, selections.Given); is(to, Optional(Thing)); is(from, Optional(Own))
@@ -503,7 +503,7 @@ return function(browser, parts)
 			-- In seconds since 1970, with the midnight of this device.
 			local now = browser.Date.new()
 			return { now = now.getTime() / 1000, midnight = browser.Date.new(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000 }
-		end, written = writing(browser), cut = pasted.cut, move = pasted.move, stop_copying = function(own) return uploads.stop(own) or downloads.stop(own) or pasted.stop_copying(own) end,
+		end, written = writing(browser), cut = pasted.cut, move = pasted.move, stop_copying = function(own) return uploads.stop(own) or pasted.stop_copying(own) end,
 		add = function(name, content, folder_at, own, said) pasted.add(name, content, folder_at, own, nil, said) end, kept_at_once = keep, edited = function(own, name, _, _, field)
 			local typed = typed_in[own] or {} --: is(typed, Map(String, fields.Field))
 			typed[name] = field
@@ -513,7 +513,7 @@ return function(browser, parts)
 			local one, out = not_saved.find(at), {} --: is(out, Map(String, fields.Saved))
 			for name, content in pairs(one and one.texts or {}) do out[name] = { content = fields.version(content), anchor = 0, caret = 0, affinity = "down", done = {}, undone = {} } end
 			return out
-		end, adopt = function() end, open_look = function() end, open_as = function() end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
+		end, adopt = function() end, open_look = function() end, open_licenses = nil, open_as = function() end, buttons = { signs = shipped.signs, most = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = groups, keeps_more = true }, first_slots = shipped.slots, layout = arounds.nothing,
 		doing = work, small = smalls.small, small_again = smalls.again, usage = usage, slots = slots.new({ is_apart = function(id)
 			local one = people[id]
 			return one ~= nil and one.is_apart == true
@@ -526,9 +526,9 @@ return function(browser, parts)
 			local many = 0
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
-		end, asked = nil, download = downloads.add, take = take, drops = drops, offer = function(things, verb)
+		end, asked = nil, download = function(things) contents.download(browser, types, things) end, take = take, drops = drops, offer = function(things, verb)
 			if verb == "carry" then drops.carry(things, "move", true) end
-			return offering.offer(things, verb, parts.dragged(types, things))
+			return offering.offer(things, verb, contents.dragged(browser, types, things))
 		end, takes = function(given)
 			if not first.can_arrange then return nil end
 			return given.types[handed.OWN] and handed.OWN or given.types[parts.FILES] and parts.FILES or selections.text_type(given.types)

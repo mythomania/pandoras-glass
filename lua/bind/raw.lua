@@ -73,6 +73,9 @@ return function(outside)
 	function raw.copy(memory, address, count)
 		copy(memory.p, address, count)
 	end
+	function raw.copy_out(address, memory, count)
+		copy(address, memory.p, count)
+	end
 	function raw.clear(memory, count)
 		ffi.fill(memory.p, count)
 	end
@@ -790,7 +793,7 @@ return function(outside)
 	function raw.new_library(loaded, number)
 		local prefix = "bind" .. number .. "_"
 		loaded = loaded or system.library()
-		return { kinds = {}, layouts = {}, endings = {}, empties = {}, callbacks = {}, callback_count = 0, through_count = 0, texts = {},
+		return { kinds = {}, layouts = {}, endings = {}, empties = {}, starts = {}, callbacks = {}, callback_count = 0, through_count = 0, texts = {},
 			ids = {}, busy = 0, kept = {}, next_purge = 32, rounds = 0,
 			declare = function(text)
 				ffi.cdef((text:gsub("@", prefix)))
@@ -802,6 +805,9 @@ return function(outside)
 			find = function(name)
 				return loaded[prefix .. name]
 			end }
+	end
+	function raw.start(call)
+		call()
 	end
 	function raw.empty(library, name)
 		return library.find(name)()

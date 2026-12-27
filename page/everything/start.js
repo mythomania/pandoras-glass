@@ -4,8 +4,8 @@ import { key_of, show } from "../show.js";
 import { sheets } from "../sheets.js";
 import { FILES, given_files, given_of } from "../window/transfer.js";
 import { buffers, side } from "../web/asking.js";
-import { dragged, downloading } from "./downloading.js";
 import drawing_documents from "./drawing_documents.js";
+import framed_pdf from "./framed_pdf.js";
 import opening_pictures from "./opening_pictures.js";
 import { put as put_backdrop } from "./backdrop.js";
 import { uploading } from "./uploading.js";
@@ -41,7 +41,7 @@ const bridge = {
 
 /** @type {any} Where what is here has other fields than what Lua has under that name: pictures have an address instead of pixels, and a text field has its text as a string. */
 const parts = {
-	FILES, side, buffers, downloading, dragged, bridge, picture_of,
+	FILES, side, buffers, bridge, picture_of,
 	// Texts are as large as the fonts of the settings make them; the browser has the rest.
 	person_of: (/** @type {() => import("./seen.js").Seen} */ seen) => ({ rtl: false, has_weights: true, style: (/** @type {number} */ size) => ({ size: size * (seen().font?.size ?? 1) }) }),
 	letters: (/** @type {number} */ size) => ({ size }),
@@ -56,6 +56,7 @@ const parts = {
 	},
 	opening_pictures: (/** @type {any} */ o) => opening_pictures({ ...o, edits: o.edits && new Promise(o.edits) }),
 	canvas_shown: (/** @type {() => unknown} */ is, /** @type {(w: number, h: number) => void} */ wants, /** @type {(node: HTMLCanvasElement) => void} */ put) => ({ is, put, wants }),
+	put_there: (/** @type {(node: HTMLElement) => void} */ put) => ({ is: () => ({ role: "document" }), put, wants() {} }),
 	picture_at: (/** @type {string} */ address, /** @type {number} */ w, /** @type {number} */ h) => ({ address, w, h }),
 	image_of(/** @type {string} */ address, /** @type {(image: { address: string, w: number, h: number } | undefined) => void} */ told) {
 		// The page's rules don't let it show a data: URL.
@@ -77,5 +78,6 @@ const parts = {
 	},
 	let_go: (/** @type {{ address: string }} */ { address }) => URL.revokeObjectURL(address),
 	drawing_documents,
+	framed_pdf,
 };
 start(/** @type {any} */ (window), /** @type {Parts} */ (parts));

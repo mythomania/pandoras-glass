@@ -224,6 +224,8 @@ The user went through docs/questions.md. Their words, by entry:
 - An idea: "hmm the mouse could carry its own inventory- ahem i mean marking menu. its trigger condition would probably need to be slightly different vs standard ones to avoid conflict and idk what could use it. temp clipboard?"
 - Its reference: "warframe gear wheel/emote wheel...".
 - On the pointer's own menu and the gear wheel: "well the gear wheel is a slightly different concept". On the old settings files: "migrate them for me and remove the back compat?". On one opacity line per surface: "cascade? hierarchy? general settings should maybe still exist"; "plus points if the entire settings file is statically typed in our app". On the page: "also hopefully we mostly omit e.g. virtualization on browser if it makes sense, like play to the browsers' strengths".
+- Ideas, nothing ordered: "adapters? systemd/other init systems?"; "our own systemd service? daemon?"; "a way for e.g. claude code to surface things to me? files etc? what about e.g a way for claude code to use this 'everything' to show me an editor which i can send and when i press accept or whatever it returns to claude code with e.g. image path or file path or text content epending on e.g. length". On PDFium being downloaded on first use from a third-party build: "ya thats whatever".
+- On another program asking the person through the app: whether the app has a reason to decide what is returned, rather than the caller: "probably not :)". Whether surfacing means opening a file in a window for them, or also a list of things waiting for them with notifications: "ya".
 
 ## Status, December 27, 2026
 

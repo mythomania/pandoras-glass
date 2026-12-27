@@ -76,10 +76,12 @@ local M = {}
 -- drop(at): the draft there has a place now: its window closes, and nothing of it is kept
 --: Places = { now = Optional(Placing), changed = Function({}, {}), show = Function({ String }, {}), add = Function({ String, doing.Content, String, Optional(Own), Boolean, Function({ Boolean }, {}) }, {}), drop = Function({ String }, {}) }
 -- way(): the id of the Way that shows it.
+-- is_shared(): its changes are also in the other windows of the same file (way.View)
 -- text(), is_unsaved(), save(): as everything.texts_at has them for what is open
 -- reshape(within, cannot), size(): as of ui.window's Opened. is_over(): it had to be placed over another window of ours.
 -- through: the path of the link that it was opened by, if this isn't the thing's own path.
 --: Own = {
+--:   is_shared = Function({}, { Boolean }),
 --:   placing = Function({}, {}),
 --:   through = Optional(String),
 --:   find_in_files = Function({ Optional(String) }, {}),
@@ -139,6 +141,7 @@ local M = {}
 --: }
 --: extends(everything_looks.Looks, Look)
 --: Program = {
+--:   open_licenses = Optional(Function({ Own }, {})),
 --:   open_again = Optional(Function({ Thing, Optional(Own) }, {})),
 --:   places = Optional(Places),
 --:   is_draft = Function({ String }, { Boolean }),
@@ -785,6 +788,11 @@ function M.open(program, first, saved, told, as, spot)
 			if own then program.open_look(own) end
 			context.finish()
 		end)
+		local open_licenses = program.open_licenses
+		if open_licenses then add("licenses", function(context)
+			if own then open_licenses(own) end
+			context.finish()
+		end) end
 		local with = program.open_with
 		if with then
 			local is_on = with.is_on()
@@ -984,6 +992,20 @@ function M.open(program, first, saved, told, as, spot)
 		if is_self and view and view.tools then
 			if editing then add("apply", now(function() edit(false, nil) end)) else add("edit", now(function() edit(true, nil) end)) end
 			for _, tool in ipairs(view and view.tools or {}) do if people[tool.id] and tool ~= editing then add(tool.id, now(function() edit(true, tool) end)) end end
+			local in_hand, all_tools = editing, view and view.tools or {}
+			if in_hand and #all_tools > 1 then
+				local function step(by)
+					--: is(by, Number)
+					return now(function()
+						local at = 1
+						for i, tool in ipairs(all_tools) do if tool == in_hand then at = i end end
+						edit(true, all_tools[(at - 1 + by) % #all_tools + 1])
+					end)
+				end
+				--: is_function(step, { Number }, { Function({ invoking.Context }, {}) })
+				add("next_tool", step(1))
+				add("previous_tool", step(-1))
+			end
 		end
 		local reload = is_self and view and view.reload or nil
 		if reload then add("reload", now(function()
@@ -1556,7 +1578,7 @@ function M.open(program, first, saved, told, as, spot)
 			if as then return nil end
 			local now, shows = new.text and new.text() or nil, new.go_to_text
 			return now or shows and shows() or nil
-		end, is_unsaved = function() return new.unsaved ~= nil and new.unsaved() end, save = function() run("save", { mine }, { via = "key", at = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, thing = mine, moved = function(at, name)
+		end, is_shared = function() return new.is_shared == true end, is_unsaved = function() return new.unsaved ~= nil and new.unsaved() end, save = function() run("save", { mine }, { via = "key", at = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, thing = mine, moved = function(at, name)
 			mine = { at = at, seen = at, type = mine.type, name = name, value = mine.value, can = mine.can }
 			if own then own.thing = mine end
 			see_again()

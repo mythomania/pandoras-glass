@@ -38,6 +38,8 @@ M.people = {
 	key_anywhere = { label = "Open search with a key from anywhere", words = "global shortcut hotkey launcher summon desktop", is_here = true },
 	no_key_anywhere = { label = "Stop opening search with a key from anywhere", words = "global shortcut hotkey launcher", is_here = true },
 	shelf_key = { label = "Open the shelf with a key from anywhere", words = "global shortcut hotkey desktop drag", is_here = true },
+	capture_screen_key = { label = "Take a screenshot with a key from anywhere", words = "global shortcut hotkey print screen capture", is_here = true },
+	no_capture_screen_key = { label = "Stop taking a screenshot with a key from anywhere", words = "global shortcut hotkey print screen capture", is_here = true },
 	no_shelf_key = { label = "Stop opening the shelf with a key from anywhere", words = "global shortcut hotkey", is_here = true },
 	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	notes_here = { label = "Search this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
@@ -104,6 +106,10 @@ M.people = {
 	draw_ellipse = { label = "Ellipse", words = "draw shape circle", is_here = true },
 	draw_arrow = { label = "Arrow", words = "draw shape line", is_here = true },
 	draw_text = { label = "Text", words = "draw write letters", is_here = true },
+	next_tool = { label = "Next tool", words = "edit draw switch", is_here = true },
+	previous_tool = { label = "Previous tool", words = "edit draw switch", is_here = true },
+	thicker = { label = "Thicker lines", words = "draw size width larger stroke", is_here = true },
+	thinner = { label = "Thinner lines", words = "draw size width smaller stroke", is_here = true },
 	stroke_color = { label = "Color", words = "drawing stroke line", is_here = true },
 	fill_color = { label = "Fill", words = "drawing background color", is_here = true },
 	stroke_size = { label = "Size", words = "drawing width thickness line font", is_here = true },
@@ -222,6 +228,7 @@ M.people = {
 	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
 	look_usual = { label = "Reset appearance of this window", is_here = true },
 	edit_look = { label = "Settings…", is_here = true },
+	licenses = { label = "Licenses" },
 	open_with = { label = "Add Everything to “Open with” menus", is_here = true },
 	not_open_with = { label = "Remove Everything from “Open with” menus", is_here = true },
 	play_pause = { label = "Play", words = "pause stop resume continue", is_here = true },
@@ -241,6 +248,7 @@ M.people = {
 	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
 	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
 	usual_speed = { label = "Normal speed", words = "playback rate reset 1", is_here = true },
+	go_to_page = { label = "Go to page…", words = "pdf number jump", is_here = true },
 	reset_view = { label = "Reset view", words = "model camera home frame all fit", is_here = true },
 	camera = { label = "Camera", words = "model view viewpoint", is_here = true },
 	turn_left = { label = "Turn left", words = "model rotate orbit", is_here = true },
@@ -325,6 +333,7 @@ local WORDS = {
 	look_for_type = "let all of this kind look like one",
 	look_for_all = "let everything look like one",
 	look_usual = "let look like the others",
+	licenses = "about legal copyright open source third-party notices",
 	edit_look = "appearance preferences options configuration colors theme opacity transparency keys shortcuts settings.toml",
 	open_with = "open with register default program file types explorer",
 	not_open_with = "open with unregister default program file types explorer",
@@ -419,6 +428,11 @@ M.bindings = {
 	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, pointer = { "ctrl+wheel:down" }, in_text = true },
 	-- On French keyboards, à is on the key that types 0 with Shift.
 	{ id = "next_mode", scope = "thing", keys = { "s" } },
+	-- While a drawing tool is in use, as in qti's screenshot editor. With Ctrl the wheel still zooms ("larger", "smaller").
+	{ id = "thicker", scope = "thing", pointer = { "wheel:up" } },
+	{ id = "thinner", scope = "thing", pointer = { "wheel:down" } },
+	{ id = "next_tool", scope = "thing", keys = { "]" } },
+	{ id = "previous_tool", scope = "thing", keys = { "[" } },
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
 	-- As in mpv, VLC and browsers, as far as they agree. A click on the film plays or pauses and the wheel over it moves through it, as the user said. Not bound to anything yet: "content:double".
 	{ id = "play_pause", scope = "thing", keys = { "space", "k" }, pointer = { "content:click" } },
@@ -459,6 +473,7 @@ M.bindings = {
 	{ id = "model_rougher", scope = "thing" },
 	{ id = "model_load_anyway", scope = "thing" },
 	{ id = "reset_view", scope = "thing", keys = { "home" } },
+	{ id = "go_to_page", scope = "thing", keys = { "ctrl+l" } },
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
@@ -493,6 +508,7 @@ M.slots = {
 	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
 	film = { "copy_path", "rename", "mute", "close", "play_pause", "remove", "undo", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "show_metadata", "find" },
+	pdf = { "copy_path", "rename", "redo", "close", "go_to_page", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
@@ -526,7 +542,8 @@ M.signs = {
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
 --: is(M.palette, List({ label = String, color = Number }))
 -- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
-M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false } }
+-- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
+M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false } }
 --: is(M.anywhere, Map(String, { key = String, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }))
 -- The menu with all actions. Those that aren't here are in the first group.
 M.groups = {
@@ -544,6 +561,10 @@ M.groups = {
 		draw_arrow
 		draw_text
 		draw_erase
+		next_tool
+		previous_tool
+		thicker
+		thinner
 		stroke_color
 		fill_color
 		stroke_size
@@ -619,6 +640,7 @@ M.groups = {
 		next_subtitles
 	]] },
 	{ label = "View", ids = [[
+		go_to_page
 		as_formatted
 		as_text
 		as_board
@@ -752,6 +774,7 @@ M.groups = {
 		indexed_folders
 		open_with
 		not_open_with
+		licenses
 		close
 		restart
 		quit

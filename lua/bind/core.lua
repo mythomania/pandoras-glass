@@ -53,10 +53,10 @@ local floor = math.floor
 --:     most = Number, length_of = String, needed = Optional(Function({ Address, Number }, { Number })),
 --:     reads = Boolean, write = Function({ Address, Number, Optional(Address), Number }, {}),
 --:     length = Optional(Function({ Address, Number }, { Number })), read = Function({ Address, Number }, { Address }),
---:     type = String, convert = Optional(Address), answer = Optional(Address), has_threads = Boolean, starts = Boolean }
+--:     type = String, convert = Optional(Address), answer = Optional(Address), has_threads = Boolean, starts = Boolean, is_through = Boolean }
 --   per: this many elements count as one. length_of: the field with the length. Two links can share one, and must then agree.
 --     needed: the exact length, if other fields determine it
---   read: returns the current address. type, convert, answer, has_threads: of a callback, as for tools.callback. starts:
+--   read: returns the current address. type, convert, answer, is_through, has_threads: of a callback, as for tools.callback. starts:
 --     whether the initial value of a new struct may stay there
 -- The values that Lua assigned to such fields of one struct, by field name.
 --: Links = { memories = Map(String, Memory), handles = Map(String, Handle), texts = Map(String, String),
@@ -81,8 +81,9 @@ local floor = math.floor
 --: Loaded = { kinds = Map(String, Kind), layouts = Map(String, Layout), endings = Map(String, Ending),
 --:     empties = Map(String, Address), callbacks = Map(Cell, Boolean), callback_count = Number, through_count = Number, texts = Map(String, String),
 --:     ids = Map(String, IdKind), busy = Number, kept = List(Kept), next_purge = Number, rounds = Number,
---:     has_threads = Optional(Boolean), calls_from_threads = Optional(Boolean),
+--:     has_threads = Optional(Boolean), calls_from_threads = Optional(Boolean), starts = Map(String, Function({ Address }, {})),
 --:     declare = Function({ String }, {}), find = Function({ String }, { Function({ Address }, {}) }) }
+--   starts: the functions that have to be called before all others, and weren't yet
 -- failed: whether a callback raised an error, with message. given: the cells that C may use. anchors: values to keep
 -- alive
 --: Running = { library = Optional(Loaded), given = List(Cell), anchors = Optional(Address), failed = Boolean, message = Optional(Address) }
@@ -106,6 +107,7 @@ local floor = math.floor
 --: Raw = { tools = Address, add_tools = Function({ Function({}, {}) }, {}), handles = Map(Cell, Handle), uncompiled = Function({ Function({ Cell }, {}) }, {}), core = Functions,
 --:     number_of = Function({ Address }, { Number }), guard = Function({ Function({}, {}) }, { Guard }),
 --:     unguard = Function({ Guard }, {}), anchor = Function({ Cell, String }, {}), copy = Function({ Memory, Address, Number }, {}),
+--:     copy_out = Function({ Address, Memory, Number }, {}), start = Function({ Function({ Address }, {}) }, {}),
 --:     clear = Function({ Memory, Number }, {}), field = Function({ Layout, Address, String }, { Number }),
 --:     string_of = Function({ Address, Number }, { String }), place = Function({ Memory, Number, Number }, { Address }),
 --:     put = Function({ Address, String, Number }, {}),
@@ -283,6 +285,16 @@ return function(outside)
 			raw.copy(memory, address, memory.length * layout.size)
 		end
 		return memory
+	end
+
+	-- Memory for a callback to fill, and what puts it where C expects it after that.
+	function tools.room(layout, size)
+		--: is(layout, Layout); is(size, Number)
+		return allocate(layout, size)
+	end
+	function tools.fill(address, memory)
+		--: is(address, Address); is(memory, Memory)
+		raw.copy_out(address, memory, memory.length * memory.layout.size)
 	end
 
 	-- Like `copied`, for one struct that states its own size in bytes, which can differ from its declaration.
@@ -509,7 +521,7 @@ return function(outside)
 		--: is(library, Loaded)
 		local convert = link.convert
 		if convert then
-			local cell = tools.callback(library, label, link.type, f, convert, link.answer, false, link.has_threads)
+			local cell = tools.callback(library, label, link.type, f, convert, link.answer, link.is_through, link.has_threads)
 			cell.count = 1
 			lent[#lent + 1] = { memory = memory, index = index, link = link, before = link.read(memory.p, index), cell = cell }
 			link.write(memory.p, index, cell.pointer, 0)
@@ -522,6 +534,19 @@ return function(outside)
 			local one = table.remove(lent)
 			if one then
 				one.link.write(one.memory.p, one.index, one.before, 0)
+				cells.drop(one.cell)
+			end
+		end
+	end
+
+	-- Instead of give_back, if the object `keeper` keeps the callbacks.
+	function tools.keep_lent(label, count, keeper)
+		--: is(label, String); is(count, Number); is(keeper, Cell)
+		while #lent > count do
+			local one = table.remove(lent)
+			if one then
+				one.link.write(one.memory.p, one.index, one.before, 0)
+				cells.attach(label, keeper, one.cell)
 				cells.drop(one.cell)
 			end
 		end
@@ -547,6 +572,9 @@ return function(outside)
 					if f then
 						lend(label .. "." .. path, memory, index, link, f, library)
 					elseif not link.starts then
+						if not link.nullable then
+							error(label .. ": " .. path .. " has to be set", 3)
+						end
 						link.write(p, index, nil, 0)
 					end
 				elseif text then
@@ -1052,6 +1080,11 @@ return function(outside)
 				-- With a star, C takes a pointer to the address.
 				call = c_name:sub(1, 1) == "*" and raw.ending_at(own.find(c_name:sub(2))) or own.find(c_name) }
 		end
+		for symbol, c_name in pairs(description.starts) do
+			if not is_known(own.texts, "start " .. symbol, c_name) then
+				own.starts[symbol] = own.find(c_name)
+			end
+		end
 		for own_name, id in pairs(description.ids) do
 			if not is_known(own.texts, "id " .. own_name, id.type .. " " .. id.check) then
 				own.ids[own_name] = raw.id_kind(own, id, own.find(id.check))
@@ -1073,6 +1106,10 @@ return function(outside)
 		for own_name, text in pairs(description.calls) do
 			result.calls[own_name] = raw.wrapper(own_name, text, own, function()
 				state.is_in_use = true
+				for symbol, start in pairs(own.starts) do
+					own.starts[symbol] = nil
+					raw.start(start)
+				end
 			end)
 		end
 		return result

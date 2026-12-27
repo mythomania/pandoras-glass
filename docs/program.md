@@ -19,14 +19,28 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 
 **A Way** (`everything/way.lua`) shows one kind of thing. `start.lua` has the list, and the first one that supports a thing is used. A Way provides its own actions (`actions`), editing tools (`tools`) and the things it contains (`things`). It doesn't define shortcuts, gestures, menus or anything around the thing. Things without a Way are shown by name.
 
-**A Markdown file opens formatted** (`everything/ways/document.lua`). `lua/documents/markdown.lua` reads it. In a window, `lua/pages` draws it (`everything/drawn_document.lua`); in a web page the computer sends HTML made from the same tree (`everything/rendering_texts.lua`) and the browser lays it out (`page/everything/drawing_documents.js`).
+**Documents open formatted** (`everything/ways/document.lua`): Markdown, HTML, Org, EPUB and Word (docx), by their names (`everything/formatted.lua`) and read by `lua/documents`. In a window, `lua/pages` draws it (`everything/drawn_document.lua`); in a web page the computer sends HTML made from the same tree (`everything/rendering_texts.lua`) and the browser lays it out (`page/everything/drawing_documents.js`).
 
-- **"Edit"** (Ctrl+E) shows the text at the place that was read, "Show formatted" goes back; in a web page the text begins at its start. Both show the same open text, so undo, saving and what isn't saved are those of the text. `markdown` under `default_view` in the settings is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.
+- **"Edit"** (Ctrl+E) shows the text at the place that was read, "Show formatted" goes back. Both show the same open text, so undo, saving and what isn't saved are those of the text. `markdown` under `default_view` in the settings is `formatted` (default) or `text`, and what was chosen for a file stays with its window. Files over 1 MB open as text and offer to format them.
+- **Only what is text has "Edit"**, so EPUB and Word files don't. HTML looks like the other documents and not as its own style sheets have it; forms and what scripts add aren't there. Org hides what isn't text: TODO, priorities, tags, dates and drawers, which "Edit" shows. A document in another format of `lua/documents` (such as odt) needs an installed program, and opens as before.
+- **EPUB:** all chapters are one page. Links to a place in another chapter work, those to a chapter as a whole don't. In a web page the computer reads the file, and only what is shown is sent.
+- **Previews** in tiles show the beginning formatted (`everything/document_previews.lua`), without pictures. Of text only the first 4 KB are read for it, of EPUB and Word files all. Web pages show the text.
 - **Links** (`everything/links.lua`): to a heading, to a file seen from this one (an address that begins with `/` begins at the root of the file system, in a web page at the shared folder), or on the web, which opens in the browser. Other schemes do nothing.
 - **Pictures** are files that the text names, read when they come into view. A picture on the web is only loaded if a rule allows it (web_access.md), as its server learns when the file is opened and from which network address. Otherwise a link stands there, which offers to load it once, or always
   for the file, the folder, the host or everything. SVG pictures, which many badges are, can't be shown in windows yet.
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
 - **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
+
+**PDF files** (`everything/ways/pdf.lua` in windows). PDFium reads them, in a locked process that gets nothing but the open file (`lua/pdf/work.lua`), so a file that is made to break it can't reach anything else. If it crashes, the process is started again without that page.
+
+- **The library** isn't in the repository. When a PDF is first opened, the window asks to download it (8 MB, github.com/bblanchon/pdfium-binaries, a third party's builds). `lua/pdf/libraries.lua` has the checksum of the download, `lua/bind/libraries.lua` that of what is kept, in `libraries` of the program's data. About half of the file is for debuggers and is left out. "Licenses" shows where it's from.
+- **Another reader** can take its place: `lua/pdf/pdf.lua` has the interface (Reader and Document) that the view uses.
+- **Pages** are drawn as they're seen, in tiles of 1024 pixels at exactly the size on the screen, so they're sharp at any zoom. Until a tile is there, the page is white. Without a zoom of its own, each page is as wide as the window.
+- **Text** can be selected, copied and searched; words that are divided at the end of a line are whole then. Search reads the text of all pages, about 1 ms each. Scans have no text.
+- **Going somewhere:** links, the outline (in the search window, as headings of other documents) and "Go to page…" (Ctrl+L).
+- **The file** is read as PDFium asks for it, not all at once: 5000 pages (23 MB) open in about 16 ms.
+- **In a web page** the browser's own viewer shows the file (`page/everything/framed_pdf.js`), so nothing has to be downloaded on the computer. The whole file is sent. While the viewer has the keyboard, the app's shortcuts don't work. Browsers without a viewer, such as Chrome on Android, show PDF files as unknown files.
+- **Not there yet:** forms, comments, signatures, printing, changes. Fonts that aren't in the file are replaced by PDFium's own, which have no letters for Chinese, Japanese and Korean, among others. Windows has the code, but it wasn't tried there.
 
 **All actions have the same form,** `{ id, needs, run }`, based on ~/git/interact (`lua/actions/`). The actions of a thing come from the functions of its interface, and their parameters are what the action needs (`everything/doing.lua`). If something is missing, it's requested in a way that fits how the action was started: after a gesture, by clicking a folder; from the command palette, with a picker; for an area, on the picture itself.
 
@@ -68,7 +82,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 
 ### Links
 
-A link opens what it leads to, with that path, so a file has one window and saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
+A link opens what it leads to, with that path, so saving never replaces a link by a file. The folder's own functions never follow links (`lua/folders/folder.lua`); only the program does, for what the user opens and for previews.
 
 ## Appearance
 
@@ -104,6 +118,13 @@ transparent_picture_background = "checkerboard"
 - **Keyboard focus and selection are separate:** the focus ring only appears after a key was used, as with `:focus-visible`. The result of an action is selected and scrolled into view.
 
 ## Files and changes
+
+**A file in several windows.** Opening a file that has a window brings that window to the front. "Open in new window" (Shift+Enter in a folder) shows it once more.
+
+- **Texts** (also Markdown and structured data): all windows show the same text, with one undo history, one encoding and one saved state (`File` in `everything/open_text.lua`). Selection, folding and comparison belong to each window. In memory, `text/edit.lua` has twins of a text, and `ui/field.lua` a field for each.
+- **Tables and pictures:** each window has its own unsaved changes. When one is saved, the others read the file again. Changed cells stay; a crop is dropped, because it was of another picture.
+- **Closing** one of several windows keeps its unsaved changes beside those of the others (`left` in `everything/written.lua`). Opening the file again gives them back, the latest first.
+- **In a web page** a file has one window, since a page's fields (`page/ui/field.js`) can't have twins.
 
 **Files are only written by "Save".** Closing a window and "Quit" don't ask. Unsaved changes are kept, restored when the thing is opened again, indicated below its name, and can be discarded with "Discard changes". State without unsaved changes is deleted after 60 days.
 If another program has changed the file, it isn't overwritten: the window offers "Overwrite with my version" and "Load the version on disk". The old content of a picture goes to the trash first.

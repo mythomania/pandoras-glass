@@ -13,6 +13,7 @@
 --     size(w, h): the preferred size in logical pixels. w, h: the available space, nil if unknown
 --     shape(): the aspect ratio (width / height) at any size; nil: any
 --     out(): the state to restore after a restart, passed as around.saved
+--     is_shared: other windows of the thing have the same changes, as they show the same (everything.open_text). Otherwise each window has its own
 --     unsaved(): whether there are changes that aren't in the thing yet. Only actions write them, usually `save`. Until then they're kept, even if the window is closed
 --     closing(): called before the window closes, to finish writes that don't need to be requested
 --     close(told): the view is no longer shown. told() is called when it has finished writing
@@ -61,6 +62,7 @@ local texts_at = require("everything.texts_at")
 local timers = require("ui.timer")
 local described = require("web.described")
 local descriptions = require("data.description")
+
 local elements = require("ui.elements")
 local invoking = require("actions.invoking")
 local json = require("web.json")
@@ -92,9 +94,10 @@ M.STOPPED = "It was stopped."
 --: Brought = { folder_at = String, name = String }
 --: Change = { text = String, stop = Optional(Function({}, {})), brought = Optional(Function({ Boolean }, { List(Brought) })), kept = Optional(Function({}, { Json })), back = Function({ Function({ Optional(String) }, {}) }, {}), forth = Function({ Function({ Optional(String) }, {}) }, {}) }
 -- is_shaped: it has transparent parts, and so its own shape. way: the Way that made it, once known.
--- table: the first rows, for ui.grid_shown.
+-- table: the first rows, for ui.grid_shown. drawn(options): draws it itself; text has the same without its look. size: of usual text, high: of all of it, logical pixels. seen(): how its Way looks.
+--: Drawing = { person = elements.Person, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
 -- count: of a folder, how many items it has that aren't hidden.
---: Small = { count = Optional(Number), table = Optional(tables.Table), picture = Optional(paints.Image), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
+--: Small = { count = Optional(Number), table = Optional(tables.Table), drawn = Optional(Function({ Drawing }, { shown.Shown })), picture = Optional(paints.Image), text = Optional(String), is_shaped = Optional(Boolean), way = Optional(String) }
 --: SmallOf = { at = String, name = String, reach = reaching.Reach, types = described.Types, part = thing.Thing }
 -- What is dragged over a view, before it's there.
 --: Held = { name = String, small = Small }
@@ -233,6 +236,7 @@ M.STOPPED = "It was stopped."
 --: Place = { key = String, label = String, words = Optional(String), note = String, go = Function({}, {}) }
 -- about(): a line on what it is, such as the size of an image.
 --: View = {
+--:   is_shared = Optional(Boolean),
 --:   begins_editing = Optional(Boolean),
 --:   mode = Optional(Function({}, { Optional(String) })),
 --:   go_to_text = Optional(Function({}, { fields.Field })),

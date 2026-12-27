@@ -9,6 +9,7 @@ local described = require("web.described")
 local board_views_carried = require("everything.board_views_carried")
 local board_way = require("everything.ways.board")
 local document_way = require("everything.ways.document")
+local pdf = require("in_page.pdf")
 local drawing_tools = require("drawings.tools")
 local fields = require("ui.field")
 local folder = require("everything.ways.folder")
@@ -38,6 +39,7 @@ local unknown = require("everything.ways.unknown")
 local way = require("everything.way")
 local files = require("files.file")
 local in_page = require("in_page.parts")
+local playing = require("in_page.playing")
 local reaching = require("everything.reach")
 local seens = require("everything.seen")
 
@@ -128,6 +130,7 @@ function M.new(o, told)
 			end
 			return known
 		end })
+		ways[#ways + 1] = playing.new(o.browser, parts.put_there)
 		local model_buffers = parts.buffers()
 		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = opening_models({ browser = o.browser, buffers = model_buffers, file_of = file_of, canvas_shown = parts.canvas_shown, picture_at = parts.picture_at, models = coming("models", model_views_carried.ModelViews(model_buffers.side), model_buffers.side, log) }) }) end
 		local text_way = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
@@ -162,13 +165,14 @@ function M.new(o, told)
 				end)
 			end)
 		end } --: is(web, document_way.Web)
-		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, draw = parts.drawing_documents({ documents = documents, file_at = file_at, color = color, tiles = found.value, language_of = function(name)
+		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, web = o.can_change and web or nil, drawing = parts.drawing_documents({ documents = documents, file_at = file_at, color = color, tiles = found.value, language_of = function(name)
 			local one = languages.called(known_languages, name)
 			return one and one.name or nil
 		end, picture_at = function(from, address, told)
 			local at = not links.is_web(address) and o.linked(from, address) or nil
 			if at then file_at(at, told) else told(nil) end
 		end }) })
+		ways[#ways + 1] = pdf.new(parts.framed_pdf)
 		ways[#ways + 1] = text_way
 		ways[#ways + 1] = unknown()
 		told(ways, "")
