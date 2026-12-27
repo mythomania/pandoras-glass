@@ -403,14 +403,30 @@ Whoever gives the walk a new way to learn about another file has to record it in
 
 The *identity* of a file is a hash of all its units and everything reachable from them. If the identities of all required files are unchanged, nothing the
 file could have used has changed, so its result is found by one lookup (`way` in `kept.lua`) without reading any units. Only when an identity changed are the
-units compared.
+units compared. A file whose result is reused this way keeps its identity, so files that require it are found by the one lookup again.
 
 "A unit and everything reachable from it" is one hash, `reach_of` in `kept.lua`: of the units of the same file that it leads to, each with its key and the
 hash of its stream, and of what the units of other files that those name reach. It is worked out once per unit in a run, so a key costs the edges of its own
 units and not a walk over all that they reach. Two units have the same hash exactly if they reach the same units with the same streams: a stream names the
 units it leads to, so equal streams have equal edges.
 
-The hash of a stream is made while `divide` writes it (`stream`, `add` and `key_of` in `cache.lua`), so there is no list of its values. A file whose result is reused this way keeps its identity, so files that require it are found by the one lookup again.
+The hash of a stream is made while `divide` writes it (`stream`, `add` and `key_of` in `cache.lua`), so there is no list of its values.
+
+## Several processes
+
+`check.lua --workers N` starts N more processes of itself (`check/all` passes `CHECK_WORKERS`, and starts none without it). They only fill the cache: each
+checks the files it is told and keeps the results as any run does. The process that started them then checks every file as it always does, finds the results
+kept, and prints. So what is printed can't depend on the processes, their number or the order: it is the output of one process over a cache, and a result in
+the cache is the same whoever wrote it. A wrong order, a process that dies or a file that two of them check costs time only.
+
+- `workers.lua` tells a process a file once the files it seems to require are done, so the process finds those kept and walks that file alone. What a file
+  seems to require is every `require("...")` in its source, read as text: too many or too few only change the order.
+- Before any process is started, `find_kept` in `checker.lua` finds what is kept without walking. If fewer than two files per process could be walked at
+  once, the starting process walks those itself and looks again, up to three times: after an edit to one file, most others are usually found kept once that
+  file is walked. Only if many files wait are processes started.
+- A file with an error is never kept, so every process that needs it walks it, and so does the starting process, which reports the error.
+- A process takes up to 0.6 GB in a full check, as it unpacks the types of all that its files require.
+- Processes are told files through their standard input and answer through a named pipe, so there are none on Windows.
 
 ## Implementation and tests
 

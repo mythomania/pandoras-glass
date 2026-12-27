@@ -11,6 +11,11 @@
 --   steps(body): calls it, and returns how many thousands of instructions of the interpreter that took: a measure of
 --     time that doesn't depend on the machine or on what else it does
 --   limited(steps, body): pcall(body), which ends with an error after so many thousand instructions
+--   line(): the next line of the standard input, or nil. writer(path) -> write(text): adds a line to a file
+--   start_workers(count, arguments) -> { send, receive, stop }, or nil where it can't: starts so many processes of this
+--     program with these arguments, a named pipe and the number of each. send(index, line): to the standard input of
+--     one. receive() -> index, text: the next line that one wrote to the pipe as "<its number> <text>"; text is "" once
+--     it has ended; nil when all have. stop(): ends them and waits. What they print is dropped
 --   sha256(text) -> 32 bytes. cache(others) -> see cache.lua. After that, no more files of this directory can be loaded, as what is
 --     kept there depends on them. others?: { [path] = true }: files that were loaded and that it doesn't depend on
 --   As a function, it takes { program, arguments, directory, sandbox, outside }, and returns whether all went well: for another program that has loaded
@@ -150,6 +155,65 @@ local outside = {
 	end,
 	sha256 = sha256,
 	cache = cache,
+	line = function() return io.stdin:read("*l") end,
+	writer = function(path)
+		-- For reading too, so that it opens when nobody reads a named pipe yet.
+		local file = assert(io.open(path, "r+"))
+		return function(text)
+			file:write(text, "\n")
+			file:flush()
+		end
+	end,
+	start_workers = function(count, arguments)
+		if jit.os == "Windows" then
+			return nil
+		end
+		local ffi = require("ffi")
+		ffi.cdef("int mkfifo(const char *path, unsigned int mode); void *signal(int number, void *handler);")
+		local back = os.tmpname()
+		os.remove(back)
+		if ffi.C.mkfifo(back, 384) ~= 0 then
+			return nil
+		end
+		-- Writing to a process that has ended fails, and doesn't end this one: SIGPIPE is ignored.
+		ffi.C.signal(13, ffi.cast("void *", 1))
+		local function quoted(text)
+			return "'" .. tostring(text):gsub("'", "'\\''") .. "'"
+		end
+		local pipes = {}
+		for index = 1, count do
+			local parts = { quoted(directory .. "../bin/luajit"), quoted(directory .. "start.lua"), quoted(arg[1]) }
+			for _, argument in ipairs(arguments) do
+				parts[#parts + 1] = quoted(argument)
+			end
+			parts[#parts + 1], parts[#parts + 2] = quoted(back), index
+			-- When it has ended, however, its number alone is written. `<>` opens the pipe also if nobody reads it any more.
+			pipes[index] = io.popen(table.concat(parts, " ") .. " > /dev/null 2>&1; echo " .. index .. " 1<> " .. quoted(back), "w")
+		end
+		-- For writing too: it opens before any process has opened it, and never ends.
+		local answers = io.open(back, "r+")
+		return {
+			send = function(index, line)
+				pipes[index]:write(line, "\n")
+				pipes[index]:flush()
+			end,
+			receive = function()
+				local line = answers and answers:read("*l")
+				local index, text = (line or ""):match("^(%d+) ?(.*)$")
+				return tonumber(index), text
+			end,
+			stop = function()
+				-- Each ends when it can read no more, and is waited for.
+				for _, pipe in ipairs(pipes) do
+					pipe:close()
+				end
+				if answers then
+					answers:close()
+				end
+				os.remove(back)
+			end,
+		}
+	end,
 	names = sandbox.names(),
 	inside = { globals = names_of(inside, 2), modules = { bit = names_of(inside.require("bit"), 1) } },
 	luajit = luajit,

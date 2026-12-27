@@ -837,3 +837,27 @@ Taken without asking:
   while the shelf is open is marked at the next of these, not at once: following every list that has something on the shelf would keep the lists measuring.
 - **A web address is never marked missing:** nothing is fetched to find out.
 - **A name on the shelf has "∕" where the thing's name has "/",** as a folder's entry can't have a slash in its name; a web address without a title is called by its URL, written so.
+
+## The type checker's speed (December 28, 2026)
+
+Taken without asking:
+
+- **No more processes unless asked.** `check/all` starts worker processes only if `CHECK_WORKERS` is set, as each takes a core and up to 0.6 GB, and agents
+  are held to four cores. Open: what the number should be on a person's own computer when nothing is set, such as one per core.
+- **The garbage collector's settings stay** (`setpause` 160, `setstepmul` 400 in `check/start.lua`). Measured on a full check: pause 180 with stepmul 1000
+  takes 6 to 9% less time and 6% more memory (0.80 GB for 0.76), pause 200 takes 12% less time for the same memory as 180. Open: whether the time is worth
+  the memory.
+- **Generated files are checked like any other.** The 323 files under `lua/dbus/made` and `lua/commands/made` are written by `tools/dbus/write.lua` and
+  `tools/commands/typed.lua` with their annotations. Their types could be written out by the generator only if the checker trusted them without walking the
+  code, and then a mistake in the generator would be code that no check has seen. They are walked once and kept; they only cost in a check from an empty
+  cache, where worker processes take them in parallel.
+
+Open:
+
+- **Where a node of another file is in its source** (`places` in `check/interface.lua`) is kept beside a file's types and is in no unit, so a comment added
+  to a file doesn't make the files that require it be checked again. This was so before units. Only messages read these positions; nothing keeps code that
+  decides a type from reading them. Making that impossible means that positions of other files are handed to `errors.lua` alone.
+- **Types are unpacked whole.** A full check unpacks 11 million values of kept types, of which the files that require them can reach 6.1 million (13,326 of
+  35,677 units). Unpacking a unit only when something leads to it would take about 150 MB and the garbage collector's share of them off a full check, and off
+  each worker process. Not built: a file's returned table would have to get its fields as they are asked for, and every message that lists the fields of a
+  table would have to load them all first.

@@ -1,6 +1,9 @@
 -- Checks files, each once: parses them, finds their names, and walks them. What a file requires is checked before it is walked.
 -- Only files that require each other in a circle, and those above them, are walked inside of each other.
 --
+-- check.find_kept(paths) -> left, first: finds the kept results of files and of all that they require without walking
+--   any. left: those of `paths` that it has no result for. first: the files that have to be walked before more can be
+--   known. It is nil without a cache. check.is_done(path): whether it has a result. check.resolve: of names.lua
 -- checker(repository, inside, files, read, has_facts, cache) -> check. The first three as names.lua wants them; read(path) -> its
 -- source, and with a cache the SHA-256 of that; has_facts?: whether check.facts is there. Then nothing of a file is dropped, and
 -- otherwise all but what interface.lua keeps. cache?: a store of cache.lua, for what earlier runs found, see kept.lua. A file with
@@ -294,26 +297,47 @@ return function(repository, inside, files, read, has_facts, cache)
 
 	-- has_circle[path]: whether it requires a file, directly or not, that requires itself. settling: those `settle` is at now
 	local has_circle, settling = {}, {}
+	-- only_kept: no file is walked. A file whose result isn't kept, or that requires such a file, is in `unkept` then,
+	-- and nothing else is known of it afterwards. first_unkept: those of them whose required files are all done
+	-- asked[path] = { source, key, requires, uses }: what was read of a file while only_kept, for when it is asked again
+	local only_kept, unkept, first_unkept, asked = false, {}, {}, {}
 	-- Checks a file and all that it requires, unless there is a circle in that. Returns whether it is done.
 	local function settle(path)
 		if results[path] then
 			return results[path].is_checked and not results[path].keeps_all
-		elseif settling[path] or has_circle[path] then
+		elseif settling[path] or has_circle[path] or only_kept and unkept[path] then
 			return false
 		end
 		settling[path] = true
-		local source, hash = read(path)
-		local key, requires, uses, own
-		if kept then
+		local source, hash, key, requires, uses, own
+		local was_asked = asked[path]
+		if was_asked then
+			source, key, requires, uses = was_asked[1], was_asked[2], was_asked[3], was_asked[4]
+		else
+			source, hash = read(path)
+		end
+		if kept and not was_asked then
 			key, requires, uses = kept.requires(path, hash)
 		end
-		if not requires then
+		-- What isn't kept yet can be by the time it is asked again: another process may have walked the file.
+		if only_kept and requires then
+			asked[path] = { source, key, requires, uses }
+		end
+		if not requires and only_kept then
+			settling[path], unkept[path], first_unkept[#first_unkept + 1] = nil, true, path
+			return false
+		elseif not requires then
 			own = parse(path, source)
 			requires = own.requires
 		end
 		for _, other in ipairs(requires) do
 			if not settle(other) then
-				settling[path], has_circle[path] = nil, true
+				settling[path] = nil
+				if only_kept then
+					unkept[path] = true
+				else
+					has_circle[path] = true
+				end
 				return false
 			end
 		end
@@ -324,11 +348,28 @@ return function(repository, inside, files, read, has_facts, cache)
 		end
 		local found = uses and kept.find(key, requires, uses)
 		if found then
-			results[path], checked[#checked + 1] = found, path
+			results[path], checked[#checked + 1], asked[path] = found, path, nil
 			return true
+		elseif only_kept then
+			unkept[path], first_unkept[#first_unkept + 1] = true, path
+			return false
 		end
+		asked[path] = nil
 		walk_file(path, own or parse(path, source), key)
 		return true
+	end
+	-- Finds the kept results of files and of all that they require, and walks none: -> those of `paths` that it has no
+	-- result for, and the files that have to be walked before more can be known.
+	local function find_kept(paths)
+		local left = {}
+		only_kept, unkept, first_unkept = true, {}, {}
+		for _, path in ipairs(paths) do
+			if not settle(path) and not results[path] then
+				left[#left + 1] = path
+			end
+		end
+		only_kept = false
+		return left, first_unkept
 	end
 
 	-- What a file that was walked took of each file that it requires, in the form that kept.lua keeps.
@@ -427,7 +468,9 @@ return function(repository, inside, files, read, has_facts, cache)
 		result.taken = nil
 	end
 
-	return setmetatable({ facts = function(path)
+	return setmetatable({ resolve = resolve, find_kept = kept and find_kept, is_done = function(path)
+		return results[path] ~= nil
+	end, facts = function(path)
 		return results[path] and results[path].facts
 	end, checked = function()
 		return checked

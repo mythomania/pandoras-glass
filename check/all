@@ -5,13 +5,14 @@ set -eu
 cd "$(dirname "$0")/.."
 
 # A run takes up to 2 GB of memory and three cores, so at most two run at a time on a computer, whichever checkouts they are in. The others wait.
+# CHECK_WORKERS: so many more processes check types at the same time, each on a core of its own with up to 0.6 GB. Without it there are none.
 if command -v flock > /dev/null; then
 	lock=/tmp/everything-check-$(id -u)
 	exec 8> "$lock-1" 9> "$lock-2"
 	flock -n 8 || flock -n 9 || flock 8
 fi
 
-printf 'check.lua --all\ncheck_names.lua\nto_js.lua --page --check\n' | xargs -P 3 -I{} sh -c '
+printf 'check.lua --workers %d --all\ncheck_names.lua\nto_js.lua --page --check\n' "${CHECK_WORKERS:-1}" | xargs -P 3 -I{} sh -c '
 	set -- {}
 	result=0
 	printed=$(find . -name .git -prune -o \( -name "*.lua" -o -path "./page/*.js" \) -printf "%P\0" | LC_ALL=C sort -z | check/run "$@" 2>&1) || result=$?
