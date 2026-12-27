@@ -20,7 +20,10 @@ local M = {}
 --   is_destructive: what it takes away can't be had back afterwards, by undoing or from the trash, or is work that isn't saved. It's shown in the color `danger` wherever it's offered
 --   question: for a function of a thing that is_destructive: what is asked before it's called (everything.confirm): the text before and the text after the thing's name in quotes, or how many there are.
 --     `about` is what the question says below it
---: Person = { question = Optional(List(String)), about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
+--   question_counts: for such a question: a number property of the things (finding.property) that tells how many more go with each. If their sum is 1, `one` comes after
+--     the name, else `many`, around the sum
+--: Counts = { property = String, one = String, many = List(String) }
+--: Person = { question = Optional(List(String)), question_counts = Optional(Counts), about = Optional(String), is_destructive = Optional(Boolean), label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), slot_group = Optional(String), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
 	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
@@ -238,7 +241,9 @@ M.people = {
 	pause = { label = "Pause", words = "stop suspend freeze", of_interface = true },
 	go_on = { label = "Continue", words = "resume unfreeze", of_interface = true },
 	ask_to_end = { label = "End", words = "quit terminate close stop", of_interface = true },
-	end_now = { label = "End now…", question = { "End ", " now?" }, about = "It ends at once, with all that it started. Unsaved work there is lost.", words = "kill force quit terminate stop", is_destructive = true, is_apart = true, of_interface = true },
+	end_now = { label = "End now…", question = { "End ", " now?" }, question_counts = { property = "started_count", one = " and the program it started", many = { " and the ", " programs it started" } }, about = "Unsaved work there is lost.", words = "kill force quit terminate stop", is_destructive = true, is_last = true, of_interface = true },
+	-- Worded by the Way that has it (everything.ways.row).
+	open_parent = { label = "Open the row above it", is_here = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
 	remove_from_shelf = { label = "Remove from shelf", words = "delete unpin", only_chosen = true },
 	clear_shelf = { label = "Clear shelf", words = "remove empty all" },
@@ -623,7 +628,8 @@ M.slots = {
 	font = { "copy_path", "rename", "redo", "close", "font_usual", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
 	-- A row of a list that isn't a folder, by the type of its rows.
-	["running.program_rows.Row"] = { "go_on", "rename", "pause", "close", "open", "remove", "ask_to_end", "find" },
+	["running.program_rows.Row"] = { "go_on", "rename", "pause", "close", "open", "end_now", "ask_to_end", "find" },
+	program = { "go_on", "copy_value", "pause", "close", "open_parent", "end_now", "ask_to_end", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
 

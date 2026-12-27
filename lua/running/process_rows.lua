@@ -46,6 +46,8 @@ local running = require("running.running_program")
 --:   row = Optional(rows.Row),
 --:   pass = Number,
 --:   is_measured = Boolean,
+--:   started = Number,
+--:   counted = Number,
 --: }
 
 -- include/asm-generic/param.h: USER_HZ, in which /proc counts time on every architecture that this runs on.
@@ -66,6 +68,8 @@ local TAKES = { ["--library-path"] = true, ["--preload"] = true, ["--argv0"] = t
 
 -- The name of a program that was started through its dynamic loader ("ld-linux-x86-64.so.2 PROGRAM", as programs that bring their own libc are), where the kernel's name and the
 -- first argument are the loader's. arguments: as /proc has them, each ended by a zero byte. nil: it wasn't started so
+local DEEPEST = 64
+
 local function loaded(arguments)
 	--: is(arguments, String)
 	local parts = {} --: is(parts, List(String))
@@ -147,6 +151,7 @@ return function(options)
 		if own.written_rate then all[#all + 1] = number("written_bytes_per_second", own.written_rate) end
 		if own.read then all[#all + 1] = number("read_bytes", own.read) end
 		if own.written then all[#all + 1] = number("written_bytes", own.written) end
+		if own.started > 0 then all[#all + 1] = number("started_count", own.started) end
 		local before = own.row
 		local row = { key = own.key, name = own.name, properties = all,
 			pause = own.state ~= "paused" and acts(own, function(program, told) return program.pausing and program.pausing.pause(told) end) or nil,
@@ -196,7 +201,7 @@ return function(options)
 		if not own then
 			local name, command = name_process(pid, kernel_name)
 			own = { pid = pid, began = start, key = pid .. "-" .. start, kernel_name = kernel_name, name = name, command = command, parent = tonumber(parent) or 0, state = says, ticks = ticks, at_ms = now_ms,
-				user = nil, memory = nil, read = nil, written = nil, share = nil, read_rate = nil, written_rate = nil, row = nil, pass = passes, is_measured = false }
+				user = nil, memory = nil, read = nil, written = nil, share = nil, read_rate = nil, written_rate = nil, row = nil, started = 0, counted = 0, pass = passes, is_measured = false }
 			--: is(own, Known)
 			if not known[pid] then count = count + 1 end
 			known[pid], is_new = own, true
@@ -271,6 +276,24 @@ return function(options)
 								by_key[own.key] = nil
 								changes.gone[#changes.gone + 1] = own.key
 							end
+						end
+					end
+					-- How many each has started that still run, with what those started: what ends with it. DEEPEST bounds the way up, should /proc name parents in a circle.
+					for _, own in pairs(known) do own.counted = 0 end
+					for _, own in pairs(known) do
+						local above = known[own.parent]
+						for _ = 1, DEEPEST do
+							if not above then break end
+							above.counted = above.counted + 1
+							above = known[above.parent]
+						end
+					end
+					local is_listed = {} --: is(is_listed, Set(Known))
+					for _, own in ipairs(others) do is_listed[own] = true end
+					for _, own in pairs(known) do
+						if own.counted ~= own.started then
+							own.started = own.counted
+							if not is_listed[own] then others[#others + 1] = own end
 						end
 					end
 					-- After all are known, as a row names its parent by its key.
