@@ -1734,7 +1734,7 @@ function M.open(program, first, saved, told, as, spot, inside)
 			local given = program.is_draft(mine.at) and new.given and new.given() or nil
 			if given then
 				return given.write(function(bytes)
-					if not bytes then return told("its content can't be made", false) end
+					if not bytes then return told("the window returned no content", false) end
 					reach.find(mine.at, function(found)
 						if found.is ~= "done" then return told(results.why(found), false) end
 						local one = thing.read(types, found.value.type, found.value.value)

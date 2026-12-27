@@ -1234,7 +1234,7 @@ function M.new(o)
 			local texts = {} --: is(texts, Map(String, String))
 			for name, value in pairs(given) do
 				local is_need = name == "thing" or name == "new" or name == "name" or name == "question" or not shows and (name == "returns" or name == "closing")
-				if not is_need then return refuse("“" .. (shows and "show" or "ask") .. "” has no need “" .. name .. "”.") end
+				if not is_need then return refuse("“" .. (shows and "show" or "ask") .. "” has no argument “" .. name .. "”.") end
 				if type(value) ~= "string" then return refuse("“" .. name .. "” must be a string.") end
 				texts[name] = value
 			end
@@ -1262,7 +1262,7 @@ function M.new(o)
 			local function draft(called, content)
 				--: is(called, String); is(content, String)
 				local folder, trouble = o.drafts()
-				if not folder then return refuse(trouble or "There is no folder for it.") end
+				if not folder then return refuse(trouble or "Can't create the drafts folder.") end
 				-- The program doesn't end meanwhile, if this came as its last window closed.
 				acting = acting + 1
 				work.add(called, content, disk.folder_at(reach, folder), function(change, no, at)
