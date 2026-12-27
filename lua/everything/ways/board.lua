@@ -322,7 +322,15 @@ function M.new(o)
 		local seen_last = nil --: is(seen_last, Optional(painting.Box))
 		local clipboard = clipboards.new({ board = function() return board end, seen = function() return seen_last end, lift = hands.lift, remove = hands.remove, paste = all.paste, text_item = all.text_item,
 			measure = function(words, size) return painter.measure(words, size) end, copy = around.copy, copied = around.copied, say = around.say, take = o.opener.take, path_on = there.path_on })
-		for _, one in ipairs(all.tools) do tools[#tools + 1] = one end
+		for _, one in ipairs(all.tools) do
+			local press = one.press
+			-- A key that a file on the board has no use for isn't the tool's either: it would delete, move or unselect the file's item. Escape leaves the file, as it does while no tool is in use (cancel).
+			tools[#tools + 1] = { id = one.id, stays = one.stays, yields_escape = one.yields_escape, says = one.says, begin = one.begin, finish = one.finish, give_up = function()
+				if not there.is_entered() then return one.give_up() end
+				plane:ask()
+				return true
+			end, press = press and function(name) return not there.is_entered() and press(name) end or nil }
+		end
 
 		-- content: of its text, if that is what counts; nil: the file.
 		local function read(content, done)

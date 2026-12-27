@@ -238,6 +238,7 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
   - Its text is drawn at the board's zoom, so at a small zoom it's too small to read; below 96 by 64 pixels the preview is shown instead.
   - A double-click on a live file goes into it and no longer opens its window; "Open file in new window" is an action for the selected file.
   - Closing the board asks nothing about the text's unsaved changes: they're kept as those of a closed window.
+- **A text field that is open on a board when its editing ends** ("Done editing", Ctrl+E) stays open, and what is typed into it is still applied, although the board is view-only by then. Taken: left so, as the field was opened while editing. Open: whether ending the editing should apply the text at once, or discard it.
 
 ## Lists of things that aren't files
 Taken by the agent that wrote the design in [lists](lists.md), not settled by the user. Nothing is built.
