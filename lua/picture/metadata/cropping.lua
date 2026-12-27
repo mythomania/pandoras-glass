@@ -125,7 +125,7 @@ function M.kept(read, w, h, way)
 		if why then damaged[#damaged + 1] = one.name end
 	end
 	-- Report unreadable parts, as they aren't copied.
-	for _, one in ipairs(read.found.problems) do if one.what ~= "Color profile" and one.what ~= "Metadata in the pixels" and #damaged == 0 then damaged[1] = "damaged metadata" end end
+	for _, one in ipairs(read.container and read.found.problems or {}) do if one.what ~= "Color profile" and one.what ~= "Metadata in the pixels" and #damaged == 0 then damaged[1] = "damaged metadata" end end
 	-- Cropping destroys metadata hidden in the pixels, so it's written as text.
 	local hidden = read.hidden
 	if hidden then
@@ -133,7 +133,8 @@ function M.kept(read, w, h, way)
 	end
 	if is_turned then out[#out + 1] = M.turned(way or 1) end
 	local said = {} --: is(said, List(String))
-	if #left > 0 then said[1] = words.lines("Removed (could show the cropped area): ", left) end
+	if not read.container then said[1] = "Metadata of this format isn't copied." end
+	if #left > 0 then said[#said + 1] = words.lines("Removed (could show the cropped area): ", left) end
 	if #damaged > 0 then said[#said + 1] = words.lines("Removed (damaged): ", damaged) end
 	return out, #said > 0 and table.concat(said, "\n") or nil
 end

@@ -28,7 +28,7 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Previews** in tiles show the beginning formatted (`everything/document_previews.lua`), without pictures. Of text only the first 4 KB are read for it, of EPUB, Word and OpenDocument files all. For a web page, the computer reads the beginning (`read_beginning` of `everything/rendered_texts.lua`) and the browser lays it out.
 - **Links** (`everything/links.lua`): to a heading, to a file seen from this one (an address that begins with `/` begins at the root of the file system, in a web page at the shared folder), or on the web, which opens in the browser. Other schemes do nothing.
 - **Pictures** are files that the text names, read when they come into view. A picture on the web is only loaded if a rule allows it (web_access.md), as its server learns when the file is opened and from which network address. Otherwise a link stands there, which offers to load it once, or always
-  for the file, the folder, the host or everything. SVG pictures, which many badges are, can't be shown in windows yet.
+  for the file, the folder, the host or everything.
 - **Code** has the editor's colors if its language is given and known, up to 256 KB each.
 - **HTML in Markdown** is read by `lua/documents/html.lua`: paragraphs, headings, lists, tables, pictures, links, emphasis, `<kbd>` and `<details>` become what they are, though `<details>` is always unfolded. Left out: comments, sound, video, frames and scripts, `style`, `class`, and the attributes for size and alignment, such as `width` and `align="center"`.
 
@@ -48,7 +48,7 @@ Windows use the same representation as web pages (interfaces.md): a thing is its
 - **Another reader** can take its place: `lua/pdf/pdf.lua` has the interface (Reader and Document) that the view uses.
 - **Pages** are drawn as they're seen, in tiles of 1024 pixels at exactly the size on the screen, so they're sharp at any zoom. Until a tile is there, the page is white. Without a zoom of its own, each page is as wide as the window.
 - **Text** can be selected, copied and searched; words that are divided at the end of a line are whole then. Search reads the text of all pages, about 1 ms each. Scans have no text.
-- **Going somewhere:** links, the outline (in the search window, as headings of other documents) and "Go to page…" (Ctrl+L).
+- **Going somewhere:** links, the outline (in the search window, as headings of other documents) "Go to page…" (Ctrl+L in a PDF) and "Go to location…" (Ctrl+L in a folder: its path in the search window, where a typed or pasted path is completed and Enter goes there).
 - **The file** is read as PDFium asks for it, not all at once: 5000 pages (23 MB) open in about 16 ms.
 - **In a web page** the browser's own viewer shows the file (`page/everything/framed_pdf.js`), so nothing has to be downloaded on the computer. The viewer gets the file's address and asks for the parts it needs, if the browser does that. When a file opens, the app keeps the keyboard. After a click into the viewer, all keys go to it, and the app's shortcuts don't work (Firefox and Chrome) until a click outside of it, or Shift+Tab until its toolbar is behind. A page can't change that. In a browser without a viewer, such as Chrome on Android, the window says so and has a "Download" button.
 - **Not there yet:** forms, comments, signatures, printing, changes. Fonts that aren't in the file are replaced: by the app's font for Chinese, Japanese and Korean text, and otherwise by PDFium's own, which have no Arabic, Hebrew or Thai, among others. Windows has the code, but it wasn't tried there.
@@ -82,7 +82,7 @@ Differences from ~/git/interact: actions report their end by a callback, since t
 | Save, Save a copy | Ctrl+S, Ctrl+Shift+S | |
 | Show changes, Hide changes | Ctrl+Shift+D | shows in the text itself how it differs from the saved file |
 | Show changes since last commit | | the same for the last commit of the Git repository. Lines that differ are also marked beside the text (documents.md) |
-| Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows |
+| Show as text, tree, table or graph | Ctrl+T | for structured data and tables; the graph for ComfyUI workflows. For SVG: Show as text, Show as image |
 | Zoom in, Zoom out, Reset zoom | Ctrl++, Ctrl+-, Ctrl+0, Ctrl+wheel | for everything with a Way. The window grows with a picture until it fills the screen |
 | Next picture mode, or a mode by name | S | how a picture fills its window, see below |
 | Rename, Move to trash | F2, Delete | |

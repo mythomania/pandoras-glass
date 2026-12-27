@@ -1,16 +1,18 @@
 -- Opens the file of a 3D model: a scene (model.scene) that a reader made of it, and frames of it from a drawer (model.drawing).
 --
---   opening({ memory, wake, read, beside, path_beside, picture, drawer }) -> Opening. wake: linux.system's
---     read(path, done): done(model), or done(nil, why) if the file isn't a model that
---       can be read. Model: scene; read(at, into) -> whether the file has bytes for all of `into` from byte `at`,
---       which are there then; close()
---     beside(path, names, into, done): fills `into` with the first bytes of the file that these names lead to from
---       the folder of the model's file, one folder or file after the other; done(why), nil if all are there
---     path_beside(path, names) -> the path of that file, or nil if it isn't below the folder of the model's file
+--   opening({ memory, wake, picture, drawer }) -> Opening. wake: linux.system's
 --     picture(from, done): done(what is in this image file, colors multiplied with alpha; and how wide and high the file's image is, if this is a smaller one), or done(nil). from: path,
 --       or bytes
---   Opening: open(path, is_alone, done): done(opened), or done(nil, why). is_alone: files that the model names aren't read
---     small(path, side, is_alone, how, done): done(a preview of `side` pixels), or done(nil). how: the light as a Projection has it, the free camera's
+--   File: the file of a model wherever it is, such as on a disk or in an archive (everything.model_files makes them)
+--     read(done): done(model), or done(nil, why) if the file isn't a model that
+--       can be read. Model: scene; read(at, into) -> whether the file has bytes for all of `into` from byte `at`,
+--       which are there then; close()
+--     beside(names, into, done): fills `into` with the first bytes of the file that these names lead to from
+--       the folder of the model's file, one folder or file after the other; done(why), nil if all are there
+--     picture_beside(names, done): done(where the image file is that these names lead to: its path, or its bytes), or done(nil) if it isn't below
+--       the folder of the model's file
+--   Opening: open(file, is_alone, done): done(opened), or done(nil, why). is_alone: files that the model names aren't read
+--     small(file, side, is_alone, how, done): done(a preview of `side` pixels), or done(nil). how: the light as a Projection has it, the free camera's
 --       field of view (nil: the default), and whether it's seen from the file's first camera if it has one
 --   Opened: scene, source: what a drawer gets of it, for who makes something else of it. cameras: those of the file that one can stand at. pose: the matrix of the camera's node. lacks: what isn't shown of it
 --     show(done): done(a drawer's Shown), or done(nil, why); not after close(). close(): also closes what was shown
@@ -29,14 +31,14 @@ local PIECE = 4 * 1024 * 1024
 
 --: Model = { scene = scenes.Scene, read = Function({ Number, memories.Bytes }, { Boolean }), close = Function({}, {}) }
 --: From = { path = Optional(String), bytes = Optional(String) }
+--: File = { read = Function({ Function({ Optional(Model), Optional(String) }, {}) }, {}),
+--:     beside = Function({ List(String), memories.Bytes, Function({ Optional(String) }, {}) }, {}),
+--:     picture_beside = Function({ List(String), Function({ Optional(From) }, {}) }, {}) }
 --: Options = { memory = memories.Memory, wake = Function({ Function({}, {}), Optional(Number) }, {}),
---:     read = Function({ String, Function({ Optional(Model), Optional(String) }, {}) }, {}),
---:     beside = Function({ String, List(String), memories.Bytes, Function({ Optional(String) }, {}) }, {}),
---:     path_beside = Function({ String, List(String) }, { Optional(String) }),
 --:     picture = Function({ From, Function({ Optional(raster.Image), Optional(Number), Optional(Number) }, {}) }, {}), drawer = drawing.Drawer }
 --: Opened = { scene = scenes.Scene, source = drawing.Source, cameras = List(cameras.Standing), lacks = List(scenes.Lack), show = Function({ Function({ Optional(drawing.Shown), Optional(String) }, {}) }, {}), close = Function({}, {}) }
 
---: Opening = { open = Function({ String, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {}), small = Function({ String, Number, Boolean, cameras.How, Function({ Optional(raster.Image) }, {}) }, {}) }
+--: Opening = { open = Function({ File, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {}), small = Function({ File, Number, Boolean, cameras.How, Function({ Optional(raster.Image) }, {}) }, {}) }
 
 -- An image's colors as they were before they were multiplied with alpha, in a memory of its own.
 local function plain(memory, image)
@@ -102,9 +104,9 @@ return function(o)
 		go_on()
 	end
 	--: is_function(read, { Model, Number, memories.Bytes, Function({}, { Boolean }), Function({ Optional(String) }, {}) }, {})
-	-- What a drawer takes of this model, whose file is at own_path. is_closed(): nobody wants it anymore.
-	local function source_of(model, own_path, is_alone, is_closed)
-		--: is(model, Model); is(own_path, String); is(is_alone, Boolean); is(is_closed, Function({}, { Boolean }))
+	-- What a drawer takes of this model, which was read from `file`. is_closed(): nobody wants it anymore.
+	local function source_of(model, file, is_alone, is_closed)
+		--: is(model, Model); is(file, File); is(is_alone, Boolean); is(is_closed, Function({}, { Boolean }))
 		local scene = model.scene
 		local source = { fill = function(index, into, done)
 			local buffer = scene.buffers[index]
@@ -114,7 +116,7 @@ return function(o)
 				return read(model, buffer.at, into, is_closed, done)
 			elseif buffer.from == "beside" and names then
 				if is_alone then return done("the files that it names aren't shared") end
-				return o.beside(own_path, names, into, done)
+				return file.beside(names, into, done)
 			elseif buffer.from == "made" and bytes and #bytes == into:size() then
 				into:put(0, bytes)
 				return done(nil)
@@ -132,9 +134,10 @@ return function(o)
 			local names = image.file
 			if names then
 				if is_alone then return done(nil) end
-				local beside = o.path_beside(own_path, names)
-				if not beside then return done(nil) end
-				return o.picture({ path = beside, bytes = nil }, decoded)
+				return file.picture_beside(names, function(beside)
+					if not beside then return done(nil) end
+					o.picture(beside, decoded)
+				end)
 			end
 			if not buffer or image.size < 1 or image.at + image.size > buffer.size then return done(nil) end
 			local stored, bytes, names_beside = o.memory.Bytes(image.size), buffer.bytes, buffer.name
@@ -148,7 +151,7 @@ return function(o)
 			elseif buffer.from == "beside" and names_beside then
 				if is_alone then return done(nil) end
 				local whole = o.memory.Bytes(buffer.size)
-				return o.beside(own_path, names_beside, whole, function(why)
+				return file.beside(names_beside, whole, function(why)
 					if why then return done(nil) end
 					o.picture({ path = nil, bytes = whole:text(image.at, image.size) }, decoded)
 				end)
@@ -160,14 +163,14 @@ return function(o)
 		--: is(source, drawing.Source)
 		return source
 	end
-	--: is_function(source_of, { Model, String, Boolean, Function({}, { Boolean }) }, { drawing.Source })
+	--: is_function(source_of, { Model, File, Boolean, Function({}, { Boolean }) }, { drawing.Source })
 
-	local function open(path, is_alone, done)
-		--: is(path, String); is(is_alone, Boolean); is(done, Function({ Optional(Opened), Optional(String) }, {}))
-		o.read(path, function(model, why)
+	local function open(file, is_alone, done)
+		--: is(file, File); is(is_alone, Boolean); is(done, Function({ Optional(Opened), Optional(String) }, {}))
+		file.read(function(model, why)
 			if not model then return done(nil, why) end
 			local showing, is_closed = nil, false --: is(showing, Optional(drawing.Shown))
-			local source = source_of(model, path, is_alone, function() return is_closed end)
+			local source = source_of(model, file, is_alone, function() return is_closed end)
 			local opened = { scene = model.scene, source = source, cameras = cameras_of(model.scene), lacks = model.scene.lacks, show = function(told)
 				o.drawer.show(model.scene, source, function(now, trouble)
 					if is_closed then
@@ -187,10 +190,10 @@ return function(o)
 			done(opened, nil)
 		end)
 	end
-	--: is_function(open, { String, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {})
-	local function small(path, side, is_alone, how, done)
-		--: is(path, String); is(side, Number); is(is_alone, Boolean); is(how, cameras.How); is(done, Function({ Optional(raster.Image) }, {}))
-		o.read(path, function(model)
+	--: is_function(open, { File, Boolean, Function({ Optional(Opened), Optional(String) }, {}) }, {})
+	local function small(file, side, is_alone, how, done)
+		--: is(file, File); is(side, Number); is(is_alone, Boolean); is(how, cameras.How); is(done, Function({ Optional(raster.Image) }, {}))
+		file.read(function(model)
 			if not model then return done(nil) end
 			local bytes, is_done = 0, false
 			for _, buffer in ipairs(model.scene.buffers) do bytes = bytes + buffer.size end
@@ -198,7 +201,7 @@ return function(o)
 				model.close()
 				return done(nil)
 			end
-			o.drawer.show(model.scene, source_of(model, path, is_alone, function() return is_done end), function(now)
+			o.drawer.show(model.scene, source_of(model, file, is_alone, function() return is_done end), function(now)
 				if not now then
 					model.close()
 					return done(nil)
@@ -222,7 +225,7 @@ return function(o)
 			end)
 		end)
 	end
-	--: is_function(small, { String, Number, Boolean, cameras.How, Function({ Optional(raster.Image) }, {}) }, {})
+	--: is_function(small, { File, Number, Boolean, cameras.How, Function({ Optional(raster.Image) }, {}) }, {})
 	local own = { open = open, small = small } --: is(own, Opening)
 	return own
 end
