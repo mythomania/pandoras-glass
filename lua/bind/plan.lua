@@ -38,6 +38,7 @@
 --     "place": an out parameter for `least` numbers, handles or structs. "exchange": an in/out parameter for a number
 --     "handle": of the kind `kind`. "callback"
 --     "part": a field of the object in the parameter `part_of`
+--     "room", only in a callback: a memory for Lua to fill, which C receives after the callback
 --     "value": the first element of a memory of the layout `memory`, by value. "id": of the kind `kind`. "bits": 64 bits, from two
 --       Numbers. "handed": an integer in place of an address that C only passes back
 --   part: an access of fields.lua: C receives this field of the object, or its address, instead of the object; or "". is_at: C receives a pointer to
@@ -73,10 +74,11 @@
 --   how: "never", "value", "null", or "object": the one that the function `name` returns. "error": any number but 0, which is
 --     also the reason. "below": less than `value`; also the reason
 --: Callback = { type = String, params = List(Param), answer = Number, result = Optional(Param), keeper = Number,
---:     is_through = Boolean, is_during = Boolean, has_threads = Boolean, unused = Number }
+--:     is_through = Boolean, is_during = Boolean, stays = Boolean, has_threads = Boolean, unused = Number }
 --   params: the conversion of C's arguments. answer: C's result after an error. keeper: the parameter that keeps it.
 --     is_through: C only calls it during calls whose arguments include the keeper, or something connected to it
 --     is_during: only called until this call returns; nothing keeps it. has_threads: threads of the library may call it.
+--     stays: only for one in a struct: the object that the call returns keeps it
 --     unused: the number of unused registers before parameters on the stack
 --: Call = { name = String, symbol = String, c_name = String, params = List(Param), results = List(Result),
 --:     failure = Failure, sets_errno = Boolean, arguments = Number, asks = List(Ask), remembers = Number,
@@ -116,9 +118,11 @@
 --   An id in the form of a struct. type: for passing it to C; struct: its own type; check: the function that knows whether it's
 --     still valid
 --: Library = { declarations = List(String), layouts = Map(String, Layout), calls = Map(String, Call),
---:     kinds = Map(String, Kind), releases = Map(String, String), empties = Map(String, String), ids = Map(String, Id) }
+--:     kinds = Map(String, Kind), releases = Map(String, String), empties = Map(String, String), ids = Map(String, Id),
+--:     starts = Map(String, String) }
 --   declarations: C, with "@" before our own names. releases: the C names of the functions that end something, by
---     symbol. empties: likewise, for functions that return the object that represents a failure
+--     symbol. empties: likewise, for functions that return the object that represents a failure. starts: for the function
+--     that is called before all others
 local plan = {}
 
 function plan.param(how, label)

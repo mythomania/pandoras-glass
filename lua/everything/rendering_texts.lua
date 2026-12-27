@@ -4,21 +4,28 @@
 --     web: nil: nothing is loaded from the web. may(path, address), get(address, path, is_once, told): as everything.web_loading has it. allow(path, done): all pictures of that file; done(why)
 local documents = require("documents.document")
 local files = require("files.file")
+local formats = require("everything.document_formats")
+local formatted = require("everything.formatted")
+local zips = require("files.formats.zip")
 local from_document = require("pages.from_document")
 local html = require("pages.html")
 local in_memory = require("files.in_memory")
 local links = require("everything.links")
-local markdown = require("documents.markdown")
+
 local rendered_texts = require("everything.rendered_texts")
 local results = require("results")
 local tree = require("pages.tree")
 
 
 --: Web = { may = Function({ Optional(String), String }, { Boolean }), get = Function({ String, Optional(String), Boolean, Function({ Optional(String), Optional(String) }, {}) }, { results.Running }), allow = Function({ String, Function({ Optional(String) }, {}) }, {}) }
---: Options = { tools = results.Tools, path_of = Function({ files.File }, { Optional(String) }), web = Optional(Web), can_change = Boolean }
+--: Held = { format = String, file = files.File, changed = Optional(Number), size = Optional(Number), document = documents.Document }
+--: extends(zips.Tools, results.Tools)
+--: Options = { tools = zips.Tools, path_of = Function({ files.File }, { Optional(String) }), web = Optional(Web), can_change = Boolean }
 
 -- In bytes. Nothing else is done meanwhile, which is about a second here.
 local LONGEST = 4 * 2 ^ 20
+-- An archive, most of which is pictures.
+local LONGEST_PACKED = 64 * 2 ^ 20
 
 
 local function sheet()
@@ -38,28 +45,57 @@ end
 return function(o)
 	--: is(o, Options)
 	local tools, web = o.tools, o.web
-	local reader, css = markdown.reader(tools, nil), sheet()
+	local readers, css = formats.readers(tools), sheet()
+	-- The last archive that was read, for the pictures in it.
+	local held = nil --: is(held, Optional(Held))
 	local function path_of(file)
 		--: is(file, Optional(files.File))
 		return file and o.path_of(file) or nil
 	end
 	--: is_function(path_of, { Optional(files.File) }, { Optional(String) })
+	local function fail(told, why)
+		--: is(told, Function({ results.Trouble }, {})); is(why, String)
+		tools.wake(function() told({ is = "failed", why = why }) end, tools.now_ms())
+		return { stop = function() end }
+	end
+	--: is_function(fail, { Function({ results.Trouble }, {}), String }, { results.Running })
+	local TOO_LARGE, UNKNOWN = "This file is too large to format.", "This format can't be read."
+	-- The document in an archive.
+	local function read_packed(file, format, told)
+		--: is(file, files.File); is(format, String); is(told, results.Told(documents.Document))
+		local one, now, steps = readers[format], held, results.steps()
+		if now and now.format == format and now.file.is_same_as(file) and now.changed == file.changed_at_unix_seconds and now.size == file.size_bytes then return results.later(tools, told, results.done(now.document)) end
+		if not one then return fail(told, UNKNOWN) end
+		if (file.size_bytes or 0) > LONGEST_PACKED then return fail(told, TOO_LARGE) end
+		steps.now(file.read(function(content)
+			if content.is ~= "done" then return told(content) end
+			steps.now(one.reader.read({ content = content.value, format = one.format }, function(result)
+				if result.is ~= "done" then return told(result) end
+				held = { format = format, file = file, changed = file.changed_at_unix_seconds, size = file.size_bytes, document = result.value.value }
+				told(results.done(result.value.value))
+			end))
+		end))
+		return steps.running
+	end
+	--: is_function(read_packed, { files.File, String, results.Told(documents.Document) }, { results.Running })
 	-- found(body, sources, document)
-	local function rendered_of(text, instead, told, found)
-		--: is(text, String); is(instead, Optional(from_document.Instead)); is(told, Function({ results.Trouble }, {})); is(found, Function({ tree.Element, Map(tree.Element, documents.Block), documents.Document }, {}))
-		if #text > LONGEST then
-			tools.wake(function() told({ is = "failed", why = "This file is too large to format." }) end, tools.now_ms())
-			return { stop = function() end }
-		end
-		return reader.read({ content = text, format = markdown.FORMAT }, function(result)
-			if result.is ~= "done" then return told(result) end
-			local page, sources = from_document.page(result.value.value, { colored = function() return nil end, instead = instead })
+	local function rendered_of(text, format, file, instead, told, found)
+		--: is(text, String); is(format, String); is(file, Optional(files.File)); is(instead, Optional(from_document.Instead)); is(told, Function({ results.Trouble }, {})); is(found, Function({ tree.Element, Map(tree.Element, documents.Block), documents.Document }, {}))
+		local one = readers[format]
+		if #text > LONGEST then return fail(told, TOO_LARGE) end
+		local function render(document)
+			--: is(document, documents.Document)
+			local page, sources = from_document.page(document, { colored = function() return nil end, instead = instead })
 			local body = tree.all(page.root, "body")[1]
 			if not body then return told(results.failed("There is nothing in it.")) end
-			found(body, sources, result.value.value)
-		end)
+			found(body, sources, document)
+		end
+		--: is_function(render, { documents.Document }, {})
+		if file and formatted.PACKED[format] then return read_packed(file, format, function(result) if result.is == "done" then render(result.value) else told(result) end end) end
+		if not one then return fail(told, UNKNOWN) end
+		return one.reader.read({ content = text, format = one.format }, function(result) if result.is == "done" then render(result.value.value) else told(result) end end)
 	end
-	--: is_function(rendered_of, { String, Optional(from_document.Instead), Function({ results.Trouble }, {}), Function({ tree.Element, Map(tree.Element, documents.Block), documents.Document }, {}) }, { results.Running })
+	--: is_function(rendered_of, { String, String, Optional(files.File), Optional(from_document.Instead), Function({ results.Trouble }, {}), Function({ tree.Element, Map(tree.Element, documents.Block), documents.Document }, {}) }, { results.Running })
 	-- A list or a quote has no text itself, but what is in it has.
 	local function first_text(element, sources)
 		--: is(element, tree.Element); is(sources, Map(tree.Element, documents.Block))
@@ -76,7 +112,7 @@ return function(o)
 	--: is_function(first_text, { tree.Element, Map(tree.Element, documents.Block) }, { Optional(documents.TextBlock) })
 	local own = { read = function(what, told)
 		local path = path_of(what.file)
-		return rendered_of(what.text, function(address)
+		return rendered_of(what.text, what.format, what.file, function(address)
 			local remote = links.loaded(address)
 			if not remote or not web or what.is_once or web.may(path, remote) then return nil end
 			local offer = links.offer(remote)
@@ -93,7 +129,7 @@ return function(o)
 			told(results.done(rendered))
 		end)
 	end, find_block = function(wanted, told)
-		return rendered_of(wanted.text, nil, told, function(body, sources, document)
+		return rendered_of(wanted.text, wanted.format, nil, nil, told, function(body, sources, document)
 			local count, block = 0, nil --: is(count, Number); is(block, Optional(documents.TextBlock))
 			for _, node in ipairs(body.nodes) do
 				if node.is == "element" then
@@ -110,7 +146,21 @@ return function(o)
 			end)
 		end)
 	end, load_picture = function(wanted, told)
-		local remote = links.loaded(wanted.address)
+		local remote, file = links.loaded(wanted.address), wanted.file
+		if not remote and file and formatted.PACKED[wanted.format] then
+			local steps = results.steps()
+			steps.now(read_packed(file, wanted.format, function(result)
+				if result.is ~= "done" then return told(result) end
+				local one, read = formats.pictures(result.value)[wanted.address], result.value.read_picture
+				if not one or not read then return told(results.failed("It isn't in the document.")) end
+				steps.now(read(one, function(found)
+					if found.is ~= "done" then return told(found) end
+					if not is_picture(found.value) then return told(results.failed("It isn't a picture of a known kind.")) end
+					told(results.done(in_memory(tools, found.value)))
+				end))
+			end))
+			return steps.running
+		end
 		if not web or not remote then return results.later(tools, told, results.failed("It isn't on the web.")) end
 		if wanted.is_once and not o.can_change then return results.later(tools, told, results.failed("This device can only look.")) end
 		return web.get(remote, path_of(wanted.file), wanted.is_once, function(bytes, why)

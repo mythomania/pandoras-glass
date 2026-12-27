@@ -1,6 +1,6 @@
 -- Where everything stands in a text of JSON, to change some of it while all other bytes stay: also the order of fields, spaces, and what nobody here knows.
 --
---   json_places.read(text) -> the Place of all of it, or nil and why. An empty text is an empty object, as some programs begin a file so
+--   json_places.read(text, pause) -> the Place of all of it, or nil and why. An empty text is an empty object, as some programs begin a file so. pause: nil, or called between values, as in_pieces has it
 --     Place: from_byte to to_byte: the first and the last, counted from 1. value: as web.json has it
 --       fields: the Place of the value of each field. items: of each item of a list
 --   json_places.changes(text) -> Changes, all of them about places in that text:
@@ -16,12 +16,14 @@ local M = {}
 --: Changes = { set = Function({ Place, String, Optional(Json) }, {}), add = Function({ Place, Json }, {}), remove = Function({ Place, Number }, {}), text = Function({}, { String }) }
 
 local DEEPEST = 64
+-- Of all that is neither an object nor a list. Nothing is ever put in.
+local NO_FIELDS, NO_PLACES, NO_NAMES = {}, {}, {} --: is(NO_FIELDS, Map(String, Place)); is(NO_PLACES, List(Place)); is(NO_NAMES, List(String))
 
-function M.read(text)
-	--: is(text, String)
+function M.read(text, pause)
+	--: is(text, String); is(pause, Optional(Function({}, {})))
 	if not text:find("%S") then text = "{}" end
-	local value, why = json.read(text, DEEPEST)
-	if value == nil then return nil, why end
+	local value = json.read(text, DEEPEST, pause)
+	if value == nil then return nil, "it isn't valid JSON" end
 	-- From here on it's known to be right.
 	local at = 1
 	local function space() at = text:match("^[ \t\r\n]*()", at) or at end
@@ -29,13 +31,17 @@ function M.read(text)
 	local function take(own)
 		--: is(own, Json)
 		space()
-		local place = { from_byte = at, to_byte = at, value = own, fields = {}, items = {}, names = {}, name_places = {} } --: is(place, Place)
+		if pause then pause() end
+		local is_object, is_list = false, false
+		if type(own) == "table" then is_object, is_list = own.is == "object", own.is == "list" end
+		-- Most values have nothing in them, and share the empty ones.
+		local place = { from_byte = at, to_byte = at, value = own, fields = is_object and {} or NO_FIELDS, items = is_list and {} or NO_PLACES, names = is_object and {} or NO_NAMES, name_places = is_object and {} or NO_PLACES } --: is(place, Place)
 		local first = text:sub(at, at)
 		if first == '"' then
 			at = at + 1
 			while text:sub(at, at) ~= '"' do at = at + (text:sub(at, at) == "\\" and 2 or 1) end
 			at = at + 1
-		elseif type(own) == "table" and own.is == "object" then
+		elseif is_object and type(own) == "table" and own.is == "object" then
 			at = at + 1
 			space()
 			while text:sub(at, at) ~= "}" do
@@ -53,7 +59,7 @@ function M.read(text)
 				space()
 			end
 			at = at + 1
-		elseif type(own) == "table" and own.is == "list" then
+		elseif is_list and type(own) == "table" and own.is == "list" then
 			at = at + 1
 			space()
 			while text:sub(at, at) ~= "]" do
@@ -71,7 +77,7 @@ function M.read(text)
 	--: is_function(take, { Json }, { Place })
 	return take(value), nil
 end
---: is_function(M.read, { String }, { Optional(Place), Optional(String) })
+--: is_function(M.read, { String, Optional(Function({}, {})) }, { Optional(Place), Optional(String) })
 
 function M.changes(text)
 	--: is(text, String)

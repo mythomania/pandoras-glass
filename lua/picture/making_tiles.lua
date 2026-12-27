@@ -3,6 +3,7 @@
 --   making_tiles.new({ tools, open_picture (linux.system's), written (picture.written) }) -> a Tiles
 local files = require("files.file")
 local picture = require("picture.picture")
+local recognizing = require("media.recognizing")
 local results = require("results")
 local source = require("film.source")
 local steps = require("picture.steps")
@@ -17,6 +18,8 @@ local SHOWN = { mjpeg = true, png = true, apng = true, gif = true, webp = true, 
 local SMALL_PIXELS = 2 ^ 25
 -- A small look is taken where it has less than this part of the bytes of the file.
 local CLEARLY = 0.8
+-- Bytes. Anything can be asked for, as whoever asks may only know names. What doesn't begin like a picture is tried nevertheless, as some formats have nothing that says so, but only up to this size.
+local MOST_UNKNOWN = 2 ^ 24
 -- For how long a picture stays open for its next tile (ms), and how many do. Each can have one of the four processes that the windows also need.
 local STAYS_MS, MOST_OPEN = 10000, 2
 
@@ -81,13 +84,17 @@ function M.new(o)
 			end
 			for _, one in ipairs(waiting) do one(result) end
 		end
-		file.read(function(got)
-			if got.is ~= "done" then return tell(got) end
-			new.content = got.value
-			o.open_picture({ bytes = got.value }, function(opened, why)
-				if not opened then return tell(results.failed(why or "The picture can't be read.")) end
-				new.picture = opened
-				tell(results.done(new))
+		file.read_part({ from_byte = 0, count_bytes = recognizing.MOST_BYTES }, function(begins)
+			if begins.is ~= "done" then return tell(begins) end
+			if not recognizing.picture(begins.value) and (recognizing.film(begins.value) or (size or 0) > MOST_UNKNOWN) then return tell(results.failed("This isn't a picture.")) end
+			file.read(function(got)
+				if got.is ~= "done" then return tell(got) end
+				new.content = got.value
+				o.open_picture({ bytes = got.value }, function(opened, why)
+					if not opened then return tell(results.failed(why or "The picture can't be read.")) end
+					new.picture = opened
+					tell(results.done(new))
+				end)
 			end)
 		end)
 	end

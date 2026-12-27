@@ -8,7 +8,7 @@
 --   also <digest>...              of other builds of this version with the same functions
 --   input <digest or -> <path>    what the rest is made from, below the root. "-": there was no such file
 -- Then what core.load's description consists of, with a tab after each name:
---   declare <name> <C>, kind <name> <number or address>, release <symbol> <C name>, empty <name> <C name>
+--   declare <name> <C>, kind <name> <number or address>, release <symbol> <C name>, start <symbol> <C name>, empty <name> <C name>
 --   id <name> <type> <struct> <size> <C name>    as in plan.lua
 --   needs <name> <kind of line> <name>;...    what a function or struct needs besides itself
 --   call <name> <offset> <length>, layout <name> <offset> <length>    where its Lua is, after the first empty line
@@ -124,7 +124,7 @@ function kept.select(text, names)
 	for key, value in text:sub(1, stop):gmatch("\n(%l+ [^\t\n]+)\t([^\n]*)") do
 		lines[key or ""] = value
 	end
-	local description = { declarations = {}, layouts = {}, calls = {}, kinds = {}, releases = {}, empties = {}, ids = {} }
+	local description = { declarations = {}, layouts = {}, calls = {}, kinds = {}, releases = {}, empties = {}, ids = {}, starts = {} }
 	--: is(description, Description)
 	local constants, strings, values = {}, {}, nil
 	--: is(constants, Map(String, Number)); is(strings, Map(String, String))
@@ -146,6 +146,8 @@ function kept.select(text, names)
 			description.releases[name] = value
 		elseif kind == "empty" then
 			description.empties[name] = value
+		elseif kind == "start" then
+			description.starts[name] = value
 		elseif kind == "id" then
 			local type, struct, size, check = value:match("^(%S+) (%S+) (%d+) (%S+)$")
 			description.ids[name] = { name = name, type = type or "", struct = struct or "", size = tonumber(size or "") or 0, check = check or "" }

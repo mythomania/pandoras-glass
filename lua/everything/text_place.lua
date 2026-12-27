@@ -17,7 +17,7 @@ end
 return function(around, field)
 	--: is(around, way.Around); is(field, fields.Field)
 	local set = around.seen("text", around.thing).editor
-	local wanted, stays = set.position, set.position_always == true
+	local wanted, stays = set.cursor_position.value, set.cursor_position_always_visible.value
 	if wanted == false or wanted == nil and not field.code then return nil, false end
 	field:shown()
 	local on, content, letters, from, to = field.on, field.on.content, 0, math.huge, 0 --: is(letters, Optional(Number))

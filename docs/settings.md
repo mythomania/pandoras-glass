@@ -10,6 +10,7 @@ color_scheme = "dark"
 
 [appearance.default]
 text_scale = 1.1
+opacity = { default = 0.9, menu = 1 }
 
 [appearance.by_type.picture]
 transparent_picture_background = "checkerboard"
@@ -32,7 +33,41 @@ undo = ["ctrl+z"]
 | `desktop` | global shortcuts for search and the shelf, running without windows, drops on the desktop |
 | `key_bindings`, `pointer_bindings` | by action; they replace the default ones of that action, and an empty list removes them |
 
-"Settings…" in the search window (Ctrl+K) opens the file like any other TOML file, with all settings, their defaults and what they mean, from `everything/settings_described.lua`.
+"Settings…" in the search window (Ctrl+K) opens the file like any other TOML file, with all settings, their defaults and what they mean.
+
+## Said once, or by surface
+
+**`default` in a table whose lines are all the same kind of value counts for every line of that table that isn't there.** So one line says it for everything, and others only say what differs:
+
+```toml
+[appearance.default.opacity]
+default = 0.8
+menu = 1
+```
+
+These tables have it: `opacity`, `backdrop_effects`, `minimum_text_contrast`, `window_controls`, `typing_help` in each layer of `appearance`, and `json_schemas.enabled_by_format`. The colors, scales and fonts don't, as one value for all of them would mean nothing.
+
+Two things are put together:
+
+1. **Within one layer,** a line counts as it's written there. If it isn't there, that of the surface that it follows does: `marking_menu` follows `menu`, `panel` follows `marking_menu`, and in `opacity`, `folder_item` follows `window`. Then `default`.
+2. **The layers are put over each other,** each as worked out in step 1: `default`, `light` or `dark`, `by_type`, `by_path`. The last one that says something counts.
+
+So `by_type.picture.opacity.default` counts more than `default.opacity.window`: what is said of pictures is more specific than what is said of windows. The marking menu is at least 90 % opaque unless a line of its own says otherwise, as it has to be readable over anything.
+
+## Declaration
+
+**Everything that can be in the file is declared once, in `lua/everything/declared_settings.lua`:** each table is a class whose `read` function has one line per setting, with its name, kind, default and description, made with `lua/data/declared.lua`. From that come
+
+- **the types:** the checker infers them, so `settings.now().clipboard_history.enabled.value` is a Boolean, and a misspelled or renamed setting is an error at the place that uses it;
+- **reading:** defaults, validation, layers, and the messages about what can't be used;
+- **writing:** each setting has `to(value)`, a change for `settings.change`, so a write names the setting and not a path as text, and its value is checked, too;
+- **the description** in the settings window, and **a JSON Schema** for other editors.
+
+To add a setting, add its line there and use it. Names are only given as text where a person or a file gives them: in the window that shows the file, and in steps to undo that were kept from an earlier run.
+
+What has to act on a change uses `settings.follow(f)`: `f(now)` is called at the start and after any change, and gives back what it can't use.
+
+**For other editors,** the program keeps the schema in `$XDG_CACHE_HOME/everything/settings.schema.json`, with the actions and graphics cards of this computer. VS Code with Even Better TOML takes it from the first line of the file: `#:schema file:///home/NAME/.cache/everything/settings.schema.json`.
 
 ## Settings and state
 
@@ -42,10 +77,10 @@ Changes in the browser stay in that browser ([web.md](web.md)). The page only ge
 
 ## Reading and writing
 
-- **`everything/settings.lua` is the only module that opens the file.** Each feature adds a function that gets the values, at the start and whenever they change.
+- **`everything/settings.lua` is the only module that opens the file.** It also reads it: everything else gets the typed values.
 - **What isn't set has its default,** and the program writes only what was changed. A change from the program edits that line, or adds one, also in a list; comments, order and everything else stay as they are.
 - **The file is reloaded when it changes,** and everything in it applies at once.
-- **Values that can't be used are ignored,** one by one, and named in a message beside the window. If the file isn't valid TOML, the previous settings stay, and the program doesn't write to it until it is.
+- **Values that can't be used are ignored,** one by one, and named in a message beside the window. Only `web_access` is stricter: a mistake in `block`, or a name in `web_access` that isn't known, blocks everything until it's corrected. If the file isn't valid TOML, the previous settings stay, and the program doesn't write to it until it is.
 - **Read-only files,** such as Home Manager's links, aren't replaced. A change still applies, also after a restart: the program keeps it in its state and says once that it isn't in the file. The settings window shows it as unsaved, so it can be copied to where the file is made. When that file changes, the kept change is applied to the new one.
 - **TOML rather than JSON:** one setting per line gives small diffs, it has comments, and adding a line doesn't change the one before. The price is long table names for deep settings (`[appearance.by_type.text.text_editor]`).
 
@@ -55,7 +90,7 @@ A TOML file can name its JSON Schema as in VS Code with Even Better TOML (Taplo)
 
 ## As one program of a settings manager
 
-`~/git/rhizone/settings` describes a program's settings in a manifest. This file fits one: a TOML store in the config folder with `live = { type = "watch" }`, a stable path for each key, a known default, and no value for what the user hasn't set. Collections are tables whose keys are the identity (`notebooks."/path"`, `search_index.folders."/path"`, `appearance.by_type.text`), not lists. The exceptions are `clipboard_history.rules`, where the order counts, and the conditions in `web_access`, which have no name. State isn't in the file, so nothing in it has to be left out. The manifest itself isn't written yet; its keys, types and defaults can come from `settings_described.lua`.
+`~/git/rhizone/settings` describes a program's settings in a manifest. This file fits one: a TOML store in the config folder with `live = { type = "watch" }`, a stable path for each key, a known default, and no value for what the user hasn't set. Collections are tables whose keys are the identity (`notebooks."/path"`, `search_index.folders."/path"`, `appearance.by_type.text`), not lists. The exceptions are `clipboard_history.rules`, where the order counts, and the conditions in `web_access`, which have no name. State isn't in the file, so nothing in it has to be left out. The manifest itself isn't written yet; its keys, types and defaults can come from the declaration.
 
 ## Names
 

@@ -1,10 +1,10 @@
 -- Serves the program as a web page: the browser runs the same views and only requests the data they need. It's off until the user turns it on.
 --
---   web_page.serve({ web, port, places, bases, devices, keep, begin, search, tiles, colors, helping, script, look }) -> web.server's Handing, or nil and why
+--   web_page.serve({ web, port, places, bases, devices, keep, begin, search, tiles, colors, boards, helping, script, look }) -> web.server's Handing, or nil and why
 --     web: linux.system's. port, places, devices, keep: as for web.server. bases: the public addresses, the one for links first
 --     begin(gives, device, is_private) -> the Beginning of a device, or nil and why there is none. gives, is_private: what web.devices stores for the device. The device can reach everything from there
 --     Beginning: { folder, name, notebooks, shows, can_change, files, removed }. notebooks(): those in it, as everything.shared_notebooks' Shared. can_change: nil: the device can only read. files, removed: as everything.shared_folder has them. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
---     search(root, notebooks): an everything.search for what is in everything.looking's Root. tiles: picture.tiles'. colors: everything.text_colors'. helping: everything.text_helping's. script: page/everything/start.js with all its imports (page/build). look() -> the fields of the user's settings
+--     search(root, notebooks): an everything.search for what is in everything.looking's Root. tiles: picture.tiles'. colors: everything.text_colors'. boards(side): everything.board_views'. helping: everything.text_helping's. script: page/everything/start.js with all its imports (page/build). look() -> the fields of the user's settings
 --     background(path) -> a folder.Folder with only the picture there, which only reads. It's asked for the settings' background pictures; the device isn't told their paths, but names that are made up here
 local backgrounds = require("everything.backgrounds")
 local carried = require("web.carried")
@@ -29,6 +29,8 @@ local servers = require("web.server")
 local shared_notebooks = require("everything.shared_notebooks")
 local rendered_texts = require("everything.rendered_texts")
 local rendered_texts_carried = require("everything.rendered_texts_carried")
+local board_views = require("everything.board_views")
+local board_views_carried = require("everything.board_views_carried")
 local text_colors = require("everything.text_colors")
 local text_colors_carried = require("everything.text_colors_carried")
 local text_helping = require("everything.text_helping")
@@ -41,7 +43,7 @@ local M = {}
 --: local Json = json.Json
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
 --: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews) }
---: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
+--: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Side }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
 
 local AT, REMOVED = "shared", "removed"
 
@@ -128,7 +130,7 @@ function M.serve(o)
 		local one = begin(device)
 		if not one then return nil end
 		local search = o.search({ at = AT, name = one.name, folder = one.folder }, one.notebooks)
-		local begins = { search = function(side) return search_carried.Search(side).write(search, "search") end, [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_carried.TextColors(side).write(o.colors, "colors") end, documents = function(side) return rendered_texts_carried.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_carried.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.Beginnings)
+		local begins = { search = function(side) return search_carried.Search(side).write(search, "search") end, [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_carried.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_carried.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_carried.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_carried.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.Beginnings)
 		local own_files, removed, edits = one.files, one.removed, one.edits
 		if edits then begins.edits = function(side) return picture_edits_carried.PictureEdits(side).write(edits, "edits") end end
 		look_for_page(o.look(), function(path)

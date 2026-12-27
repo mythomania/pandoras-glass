@@ -18,7 +18,7 @@ local PATH = "/org/freedesktop/portal/desktop"
 local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
 -- The "XDG shortcuts" specification has the names of xkbcommon; these are the ones that differ.
 local NAMES = { tab = "Tab", enter = "Return", space = "space", escape = "Escape", backspace = "BackSpace", delete = "Delete", insert = "Insert", left = "Left", right = "Right", up = "Up", down = "Down",
-	page_up = "Page_Up", page_down = "Page_Down", home = "Home", ["end"] = "End", menu = "Menu" }
+	page_up = "Page_Up", page_down = "Page_Down", home = "Home", ["end"] = "End", menu = "Menu", print = "Print" }
 --: is(NAMES, Map(String, String))
 
 --: local Heard = keys.Heard

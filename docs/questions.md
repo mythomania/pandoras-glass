@@ -36,13 +36,14 @@ Open questions that work didn't wait for. The user asked for this list on Decemb
 
 ## Settings
 - **Names and tables of `settings.toml`:** the list is in [settings.md](settings.md). Taken: `appearance` with `default`, `light`, `dark`, `by_type` and `by_path`, and the names there.
-- **One opacity for everything** (`"opacity": 0.6`) can't be written anymore: windows, the search window, menus and the others each have a line. Taken: one form, although it's more lines for the same value.
+- **One value for everything** (the user: "cascade? hierarchy? general settings should maybe still exist"). Taken: `default` in tables such as `opacity` counts for each line that isn't there. What a later layer says with `default` counts more than a single line of an earlier one: an `opacity.default` for pictures more than an `opacity.window` for everything. Is that the order you expect, and is the name `default` right, as `appearance.default` has it, too?
+- **"Make window more transparent"** writes `window`, `search_window` and `menu`, as it did, and leaves `default` alone. Taken: yes.
 - **The clipboard's usual rules** aren't in the file until someone writes `rules`, which then replace all of them. Taken: this, so that better ones arrive with an update.
 - **A changed setting is saved** three seconds after a change in the program, without Ctrl+S; what is typed in the settings window itself is saved with Ctrl+S like any file. Taken: as it was.
 
 ## Fonts and look
 - **The system's default font** is what fontconfig has for `sans-serif` and `monospace`. GNOME also has a font setting of its own (`org.gnome.desktop.interface`), which GTK apps follow and which can differ. Taken: fontconfig only.
-- **The page blurs only if `backdrop_blur` is on.** Taken: yes.
+- **The page blurs only if `backdrop_effects` says so.** Taken: yes.
 
 ## Sharing and devices
 - **Other devices can only change files over encrypted connections** unless that's allowed in the sharing window. Taken: yes.
@@ -111,6 +112,24 @@ Taken by the app's agent, not settled by the user.
 - **A background without a mode.** Taken: `cover`, as desktops do.
 - **A picture behind windows of other kinds,** such as folders and texts. Taken: only behind transparent pictures so far, as with the checkerboard.
 
+## Screenshots, the dialog for a place, and the portal
+Taken by the app's agent, not settled by the user. The design and its reasons are in docs/capture.md, section 5, with the same numbers.
+
+1. **Where a screenshot lives until it's saved.** Taken: as a draft in the app's state, not among the person's files. Built as a PNG file in the state folder (`drafts/`), so that opening, restoring and unsaved changes work as for any file.
+2. **Closing an unsaved screenshot.** Taken: closing keeps the draft, and the search lists closed ones ("draft" narrows to them). Like unsaved changes, a draft isn't forgotten after a time: it stays until somebody saves it or deletes it in its window. Open: whether drafts that nobody opened for long should go by themselves.
+3. **Whether the window closes after Copy or Save.** Taken: yes for one that the key from anywhere started, no otherwise, as one setting. Not built: no window closes after Copy. After Save, the draft's window is replaced by the saved file's.
+4. **An ordinary window, or the frozen screens with the editor on top.** Taken: the ordinary window first; the covering form later.
+5. **What is captured.** Taken: all screens, without the pointer. Screens with different scales are joined at the densest one's, the others enlarged, and the window says so.
+6. **Whether the app may write `portals.conf`.** Not taken: asked of the user.
+7. **Which portal interfaces, in what order.** Not taken: asked of the user.
+8. **Whether a program's request may start the app.** Not taken: asked of the user.
+9. **The app's own dialog or the system's.** Taken: its own, which is what is built. The system's as a choice isn't built.
+10. **The command line.** Taken: `bin/everything do <action id> [arguments as a JSON object]`, for actions that need no window. A file called `do` is opened with `everything -- do`.
+11. **The key.** Taken: Print is proposed, and nothing is bound by the app: `desktop.global_shortcuts` is empty until the person names an action in it, and then the desktop is asked. The app never writes a compositor's configuration; where a desktop has no such shortcuts, the person binds a key to `everything do capture_screen`. Each action that proposes a key has two actions that turn it on and off ("Take a screenshot with a key from anywhere"), and they say the command to bind where the desktop gives programs no keys. The shelf's key is the same mechanism (`everything do shelf`).
+12. **The wheel in Edit.** Taken: four actions (next and previous tool, thicker and thinner), the plain wheel changes the size while a drawing tool is active, Ctrl+wheel stays zoom. Built as bindings like any other: `thicker` and `thinner` on the plain wheel, `next_tool` and `previous_tool` on `]` and `[`. Open: which keys; the tools go around from the last to the first.
+13. **A font for the text tool.** Taken: the app's font chooser, after everything else. Not built.
+- **A name that is taken.** Taken: "Save as…" replaces nothing; the new file gets a number, as everywhere in the app. Open: whether to ask about replacing, as other programs do.
+- **A name without a known ending.** Taken: a picture is saved as PNG and `.png` is added.
 ## The shelf
 
 [shelf.md](shelf.md) has the reasons.
@@ -150,5 +169,6 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
 - **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel, the middle button or Space+drag.
 - **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
 - **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.
+- **The background color that Excalidraw keeps in a drawing** isn't shown. Taken: the board has the background of the program, so that it's dark in the dark mode, with the drawing's colors turned around as Excalidraw does it.
 - **Web addresses on a board** are cards. Taken: nothing is loaded before a click.
 - **tldraw.** Taken: reading only, and later.

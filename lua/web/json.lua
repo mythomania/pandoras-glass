@@ -5,7 +5,7 @@
 --   json.read(text) -> value, or nil and why not. A text, a number or a boolean is itself; the others are tables that
 --     say which they are, as an empty list and an empty object would be the same: { is = "null" }, { is = "list", items },
 --     { is = "object", fields }. text has to be valid UTF-8 already.
---     deepest: how deep it may be instead of DEEPEST, for what isn't from strangers alone.
+--     json.read(text, deepest, pause): deepest: how deep it may be instead of DEEPEST, for what isn't from strangers alone. pause: called between values, as in_pieces has it
 --   json.read_in_order(text, deepest): the same, where each object also has `order`: the names of its fields as they come in the text
 --   json.text(s), json.number(n): as JSON; an error if it can't be
 --   json.any_text(s): also of what isn't UTF-8, such as the name of a file: each byte that isn't is half of a pair, U+DC00 and the byte, as Python does it (PEP 383)
@@ -120,9 +120,14 @@ local function read_number(text, at)
 end
 --: is_function(read_number, { String, Number }, { Number, Number })
 
+-- pause: called between values, as in_pieces has it.
+--: How = { is_any = Boolean, keeps_order = Boolean, pause = Optional(Function({}, {})) }
+local USUAL, ANY, IN_ORDER = { is_any = false, keeps_order = false, pause = nil }, { is_any = true, keeps_order = false, pause = nil }, { is_any = false, keeps_order = true, pause = nil }
+--: is(USUAL, How); is(ANY, How); is(IN_ORDER, How)
+
 local read_value
-local function read_list(text, at, depth, is_any)
-	--: is(is_any, Boolean)
+local function read_list(text, at, depth, how)
+	--: is(how, How)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(depth, Number)
@@ -131,7 +136,7 @@ local function read_list(text, at, depth, is_any)
 	at = skip(text, at + 1)
 	if byte(text, at) == 93 then return { is = "list", items = items }, at + 1 end
 	while true do
-		local item, after = read_value(text, at, depth, is_any)
+		local item, after = read_value(text, at, depth, how)
 		items[#items + 1] = item
 		after = skip(text, after)
 		local mark = byte(text, after)
@@ -140,28 +145,26 @@ local function read_list(text, at, depth, is_any)
 		at = after + 1
 	end
 end
---: is_function(read_list, { String, Number, Number, Boolean }, { Items, Number })
+--: is_function(read_list, { String, Number, Number, How }, { Items, Number })
 
--- Set only while read_in_order runs, as it's nothing that a reader further in decides.
-local keeps_order = false
-local function read_object(text, at, depth, is_any)
-	--: is(is_any, Boolean)
+local function read_object(text, at, depth, how)
+	--: is(how, How)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(depth, Number)
 	local fields = {}
 	--: is(fields, Map(String, Json))
-	local order = keeps_order and {} or nil --: is(order, Optional(List(String)))
+	local order = how.keeps_order and {} or nil --: is(order, Optional(List(String)))
 	at = skip(text, at + 1)
 	if byte(text, at) == 125 then return { is = "object", fields = fields, order = order }, at + 1 end
 	while true do
 		at = skip(text, at)
 		if byte(text, at) ~= 34 then error("a field without a name", 0) end
-		local name, colon = read_string(text, at, is_any)
+		local name, colon = read_string(text, at, how.is_any)
 		colon = skip(text, colon)
 		if byte(text, colon) ~= 58 then error("a field without a value", 0) end
 		if fields[name] ~= nil then error("a field twice", 0) end
-		local value, after = read_value(text, colon + 1, depth, is_any)
+		local value, after = read_value(text, colon + 1, depth, how)
 		fields[name] = value
 		if order then order[#order + 1] = name end
 		after = skip(text, after)
@@ -171,53 +174,55 @@ local function read_object(text, at, depth, is_any)
 		at = after + 1
 	end
 end
---: is_function(read_object, { String, Number, Number, Boolean }, { Object, Number })
+--: is_function(read_object, { String, Number, Number, How }, { Object, Number })
 
 local WORDS = { { "true", true }, { "false", false }, { "null", { is = "null" } } }
 --: is(WORDS, List({ String, Json }))
 
-function read_value(text, at, depth, is_any)
-	--: is(is_any, Boolean)
+function read_value(text, at, depth, how)
+	--: is(how, How)
 	--: is(text, String)
 	--: is(at, Number)
 	--: is(depth, Number)
 	at = skip(text, at)
 	local first = byte(text, at)
-	if first == 34 then return read_string(text, at, is_any) end
+	if first == 34 then return read_string(text, at, how.is_any) end
 	if first == 91 or first == 123 then
+		local pause = how.pause
+		if pause then pause() end
 		if depth >= DEEPEST then error("too deep", 0) end
-		if first == 91 then return read_list(text, at, depth + 1, is_any) end
-		return read_object(text, at, depth + 1, is_any)
+		if first == 91 then return read_list(text, at, depth + 1, how) end
+		return read_object(text, at, depth + 1, how)
 	end
 	for _, word in ipairs(WORDS) do
 		if text:sub(at, at + #word[1] - 1) == word[1] then return word[2], at + #word[1] end
 	end
 	return read_number(text, at)
 end
---: is_function(read_value, { String, Number, Number, Boolean }, { Json, Number })
+--: is_function(read_value, { String, Number, Number, How }, { Json, Number })
 
-local function read(text, deepest, is_any)
+local function read(text, deepest, how)
 	--: is(text, String)
 	--: is(deepest, Optional(Number))
-	--: is(is_any, Boolean)
+	--: is(how, How)
 	return attempt(function()
-		local value, after = read_value(text, 1, DEEPEST - (deepest or DEEPEST), is_any)
+		local value, after = read_value(text, 1, DEEPEST - (deepest or DEEPEST), how)
 		if skip(text, after) <= #text then error("more after the value", 0) end
 		-- attempt takes false for a result like any other.
 		return value
 	end)
 end
---: is_function(read, { String, Optional(Number), Boolean }, { Optional(Json), Optional(String) })
-function M.read(text, deepest) return read(text, deepest, false) end
---: is_function(M.read, { String, Optional(Number) }, { Optional(Json), Optional(String) })
-function M.read_any(text) return read(text, nil, true) end
+--: is_function(read, { String, Optional(Number), How }, { Optional(Json), Optional(String) })
+function M.read(text, deepest, pause)
+	--: is(text, String); is(deepest, Optional(Number)); is(pause, Optional(Function({}, {})))
+	return read(text, deepest, pause and { is_any = false, keeps_order = false, pause = pause } or USUAL)
+end
+--: is_function(M.read, { String, Optional(Number), Optional(Function({}, {})) }, { Optional(Json), Optional(String) })
+function M.read_any(text) return read(text, nil, ANY) end
 --: is_function(M.read_any, { String }, { Optional(Json), Optional(String) })
 function M.read_in_order(text, deepest)
 	--: is(text, String); is(deepest, Optional(Number))
-	keeps_order = true
-	local value, why = read(text, deepest, false)
-	keeps_order = false
-	return value, why
+	return read(text, deepest, IN_ORDER)
 end
 --: is_function(M.read_in_order, { String, Optional(Number) }, { Optional(Json), Optional(String) })
 

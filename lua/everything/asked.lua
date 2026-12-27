@@ -6,21 +6,23 @@
 --   asked.new({ files, directory, unix_time, random }) -> { put, take }; files: files.on_disk's Files; random(n) -> n random bytes
 --   put(paths, token) -> true, or nil and why. token: allows the new windows to come to the front (window.window's ask_to_show), or nil
 --   put_given(text, token): the same for something that was dropped on another program, as everything.handed_over reads it
---   put_shown(name, token): asks for something of the program itself to be shown: "shelf"
+--   asked.action_in(args) -> id, arguments, the other args: reads `do ID [ARGUMENTS]`
+--   put_action(id, args, token): the same for an action that needs no window (`everything do ID [ARGUMENTS]`). args: a JSON object as text, or ""
 --   take() -> all requests since the last call, oldest first, and removes them
 local on_disk = require("files.on_disk")
 local taking = require("loose.taking")
 
--- given: the text that put_given got; shown: the name that put_shown got. Then there are no paths.
---: Asked = { paths = List(String), shown = Optional(String), given = Optional(String), token = Optional(String) }
+-- given: the text that put_given got. Then there are no paths.
+--: Action = { id = String, args = String }
+--: Asked = { paths = List(String), action = Optional(Action), given = Optional(String), token = Optional(String) }
 --: Options = { files = on_disk.Files, directory = String, unix_time = Function({}, { Number }), random = Function({ Number }, { String }) }
 --: Tools = { written = Function({ String }, { Optional(String) }), kind = Function({ String }, { Optional(String) }) }
---: Asking = { put_shown = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({}, { List(Asked) }) }
+--: Asking = { put_action = Function({ String, String, Optional(String) }, { Optional(Boolean), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({}, { List(Asked) }) }
 
 local M = {}
 
 -- Incomplete files have a different extension. Paths can contain any byte except NUL.
-local ENDING, GIVEN, SHOWN, UNFINISHED = ".asked", ".given", ".shown", ".new"
+local ENDING, GIVEN, ACTION, UNFINISHED = ".asked", ".given", ".do", ".new"
 
 function M.files_in(args, tools)
 	--: is(args, List(String)); is(tools, Tools)
@@ -37,6 +39,23 @@ function M.files_in(args, tools)
 end
 --: is_function(M.files_in, { List(String), Tools }, { List(String), List(String) })
 
+-- `do ID [ARGUMENTS]` among command line arguments, where a path could begin: the id, the arguments ("" if none) and the other arguments; without it nil, "" and all of them.
+function M.action_in(args)
+	--: is(args, List(String))
+	local rest = {} --: is(rest, List(String))
+	for i, one in ipairs(args) do
+		if one == "do" then
+			for j = i + 3, #args do rest[#rest + 1] = args[j] end
+			return args[i + 1] or "", args[i + 2] or "", rest
+		end
+		-- An option, such as state=DIR. Anything else is a path, and so is all after "--".
+		if not one:find("^%l+=") then return nil, "", args end
+		rest[#rest + 1] = one
+	end
+	return nil, "", args
+end
+--: is_function(M.action_in, { List(String) }, { Optional(String), String, List(String) })
+
 function M.new(o)
 	--: is(o, Options)
 	local files, directory, count = o.files, o.directory, 0
@@ -52,10 +71,10 @@ function M.new(o)
 		return ok, why
 	end
 	--: is_function(write, { String, String }, { Optional(Boolean), Optional(String) })
-	return { put = function(paths, token) return write((token or "") .. "\0" .. table.concat(paths, "\0"), ENDING) end, put_given = function(text, token) return write((token or "") .. "\0" .. text, GIVEN) end, put_shown = function(name, token) return write((token or "") .. "\0" .. name, SHOWN) end, take = function()
+	return { put = function(paths, token) return write((token or "") .. "\0" .. table.concat(paths, "\0"), ENDING) end, put_given = function(text, token) return write((token or "") .. "\0" .. text, GIVEN) end, put_action = function(id, args, token) return write((token or "") .. "\0" .. id .. "\0" .. args, ACTION) end, take = function()
 		local out = {} --: is(out, List(Asked))
 		local names = {} --: is(names, List(String))
-		for _, one in ipairs(files.list(directory) or {}) do if one.name:sub(-#ENDING) == ENDING or one.name:sub(-#GIVEN) == GIVEN or one.name:sub(-#SHOWN) == SHOWN then names[#names + 1] = one.name end end
+		for _, one in ipairs(files.list(directory) or {}) do if one.name:sub(-#ENDING) == ENDING or one.name:sub(-#GIVEN) == GIVEN or one.name:sub(-#ACTION) == ACTION then names[#names + 1] = one.name end end
 		table.sort(names)
 		for _, name in ipairs(names) do
 			local path = directory .. "/" .. name
@@ -65,9 +84,10 @@ function M.new(o)
 			if token and rest then
 				local paths = {} --: is(paths, List(String))
 				local given = name:sub(-#GIVEN) == GIVEN and rest or nil
-				local shown = name:sub(-#SHOWN) == SHOWN and rest or nil
-				if not given and not shown then for one in rest:gmatch("%Z+") do paths[#paths + 1] = one end end
-				out[#out + 1] = { paths = paths, shown = shown, given = given, token = token ~= "" and token or nil }
+				local id, args = nil, nil --: is(id, Optional(String)); is(args, Optional(String))
+				if name:sub(-#ACTION) == ACTION then id, args = rest:match("^(%Z+)%z(.*)$") end
+				if not given and name:sub(-#ACTION) ~= ACTION then for one in rest:gmatch("%Z+") do paths[#paths + 1] = one end end
+				out[#out + 1] = { paths = paths, action = id and { id = id, args = args or "" } or nil, given = given, token = token ~= "" and token or nil }
 			end
 		end
 		return out

@@ -6,7 +6,7 @@
 --
 -- MODULE is what the process is for, a file of DIRECTORY (which ends in "/"),
 -- after those of lua/: it returns function(sys) -> prepare, of locked.child.
--- sys: a System of locked.child, with memory and libraries. LIBRARY: as for linux.lua; windows.lua only takes names.
+-- sys: a System of locked.child, with memory and libraries. LIBRARY: as for linux.lua.
 -- PARENT: the id of the process that started it. MEMORY, FILE: the limits.
 local root, directory, module, parent, most_memory, most_file = ...
 

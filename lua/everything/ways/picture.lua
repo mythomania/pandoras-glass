@@ -16,6 +16,7 @@
 local changes = require("things.changes")
 local invoking = require("actions.invoking")
 local picture_formats = require("everything.picture_formats")
+local places = require("actions.places")
 local drawings = require("drawings.drawing")
 local fillings = require("picture.filled")
 local filling = require("ui.filling")
@@ -434,14 +435,15 @@ return function(o)
 						return gone
 					end, unsaved = function()
 						noted:read("")
-						return is_changed()
+						return is_changed() or around.is_draft
 					end, choosers = drawing and drawing.choosers or nil, shape = function()
 						noted:read("")
 						local now = visible()
 						if mode() ~= "fit" then return nil end
 						return placed.shape(now.width, now.height)
-					end, given = function()
-						if not is_changed() then return nil end
+					end, begins_editing = around.is_draft, given = function()
+						-- A draft isn't a file that another program could be pointed to.
+						if not is_changed() and not around.is_draft then return nil end
 						-- Few programs can paste anything but PNG.
 						return { name = new_name("png"), type = "image/png", write = function(give)
 							picture.crop(part, { format = "png" }, shapes, function(new)
@@ -506,6 +508,63 @@ return function(o)
 						end }
 					end,
 					actions = function()
+						-- Into a place that somebody chose: the name says the format, unless one was asked for before. moves: it's a draft that is this file from now on.
+						-- While something is drawn, how wide its lines are: for the wheel, as in other programs that draw.
+						local function with_sizes(list)
+							--: is(list, List(invoking.Action))
+							local now = drawing
+							if not now or not now.is_drawing() then return list end
+							list[#list + 1] = { id = "thicker", needs = {}, run = function(_, context)
+								now.resize(1)
+								context.finish()
+							end }
+							list[#list + 1] = { id = "thinner", needs = {}, run = function(_, context)
+								now.resize(-1)
+								context.finish()
+							end }
+							return list
+						end
+						--: is_function(with_sizes, { List(invoking.Action) }, { List(invoking.Action) })
+						local add_to, leave = around.add_to, around.leave
+						local place = { name = "to", wants = places.WANTS, label = "Save as", begins = function(given)
+							local how, name = picture_formats.read(given.format), around.thing.name
+							local ending = how and picture_formats.ending(false, how.format)
+							return ending and (name:match("^(.+)%.[^.]+$") or name) .. "." .. ending or name
+						end } --: is(place, invoking.Param)
+						local function save_to(given, context, moves)
+							--: is(given, invoking.Args); is(context, invoking.Context); is(moves, Boolean)
+							local folder, written = places.read(given.to)
+							if not folder or not written or not add_to then return context.finish() end
+							local name = written
+							local how = picture_formats.read(given.format) or picture_formats.by_name(name, picture.formats())
+							if not how then name, how = name .. ".png", picture_formats.read("png") end
+							-- Encoding a large picture takes a few seconds.
+							around.say("Saving…")
+							picture.crop(part, how, shapes, function(new, why)
+								if not new then
+									around.say("Not saved: " .. (why or "the picture can't be read") .. ".")
+									return context.finish()
+								end
+								add_to(name, new.content, folder, moves, function(is_there)
+									if is_there and moves and leave then leave() end
+									context.finish()
+								end)
+							end)
+						end
+						--: is_function(save_to, { invoking.Args, invoking.Context, Boolean }, {})
+						-- A draft has no folder that a copy could go beside, and no file to save into: saving it asks for a place.
+						if around.is_draft then
+							local only = {} --: is(only, List(invoking.Action))
+							if is_changed() then only[1] = { id = "discard", needs = {}, run = function(_, context)
+								discard()
+								context.finish()
+							end } end
+							if add_to then
+								only[#only + 1] = { id = "save", needs = { place }, run = function(given, context) save_to(given, context, true) end }
+								only[#only + 1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()), place }, run = function(given, context) save_to(given, context, false) end }
+							end
+							return with_sizes(only)
+						end
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
 						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()) }, run = function(given, context)
 							local how = picture_formats.read(given.format)
@@ -527,7 +586,8 @@ return function(o)
 								context.finish()
 							end)
 						end } end
-						if not is_changed() then return rest end
+						if add_to then rest[#rest + 1] = { id = "save_as", needs = { place }, run = function(given, context) save_to(given, context, false) end } end
+						if not is_changed() then return with_sizes(rest) end
 						local out = { { id = "discard", needs = {}, run = function(_, context)
 							discard()
 							context.finish()
@@ -544,7 +604,7 @@ return function(o)
 							save()
 							context.finish()
 						end } end
-						return out
+						return with_sizes(out)
 					end, tools = tools, again = again, looked = function() look_again(false, way.nothing) end, reload = function(done) look_again(true, done) end })
 		end)
 	end

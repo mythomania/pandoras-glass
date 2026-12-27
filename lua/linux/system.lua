@@ -47,6 +47,7 @@
 --     limit_models(most_memory, most_ms): the memory (bytes) and the time that reading a 3D model may take from now on
 --     read_model(from, done) -> { cancel }: the 3D model of a file, read in a locked process (model.reading's read). from: { path } or
 --       { bytes }. done(model, why) is called while the program waits for something. Whoever gets a model closes it
+--     pdf: PDF files, and the library for them, which has to be downloaded once (pdf.opening)
 --     problem_with_films(): why there can't be any, for people, or nil; sound alone can always be played
 --     open_film(from, done): film.film's open, for films, and files with sound alone. from: { path } or
 --       { bytes }. done(film, why) is called while the program waits for something
@@ -75,6 +76,8 @@
 --     applications(folder_at) -> application.Applications: the programs of the desktop's menu, each of which can be started (applications.on_linux). folder_at: on_disk's at.
 --       Nothing else here runs a program that isn't shut in, and no command can be given: only what the menu's files name
 --     keys() -> keys.keys' Keys: keys that the desktop lets this program have from anywhere, by its portal. Where there is none, following them is interrupted
+--     is_lending() -> whether a connection without a window is still needed, as what was copied in the window is on the clipboard: until another program copies something, the program has to go on
+--     capturing() -> screens.capturing's Capturing: pictures of the screens, by wlr-screencopy. What it can do here, its describe says
 --     hear_stillness(told) -> stop. told(is_still): whether the desktop is set to show fewer animations, after each change; false before the first call
 --     zone() -> the time zone of this computer, as a file of the IANA database has it (RFC 9636), for times.zones and schedules.local_times; nil if nobody knows
 --     staying(path, saving) -> files.staying's Staying: which disks stay, as the person says, kept in that file
@@ -393,15 +396,27 @@ return function(opts)
 	--: is_function(card_of_all, {}, { cards.Card })
 
 
+	-- Every connection that may still be open: one outlives its window while something that was copied there is on the clipboard.
+	local connected = {} --: is(connected, List(connections_to.Connection))
 	local function start_connection()
 		local connection, err = connect_compositor()
 		if not connection then return nil, err end
 		local conn = connections_to(connection, descriptor.close)
 		-- A window's poll reads its own socket; this is for the polls of other windows, and for a connection that has outlived its window.
 		if connection.fd then socket.watch(connection.fd, function() conn:serve() end) end
+		connected[#connected + 1] = conn
 		return conn
 	end
 	--: is_function(start_connection, {}, { Optional(connections_to.Connection), Optional(String) })
+	local function is_lending()
+		local is_so = false
+		for i = #connected, 1, -1 do
+			local conn = connected[i]
+			if conn and conn.dead then table.remove(connected, i) elseif conn and conn.lends and conn.is_wanted then is_so = true end
+		end
+		return is_so
+	end
+	--: is_function(is_lending, {}, { Boolean })
 	local function open_once(conn, o, where, again)
 		--: is(conn, connections_to.Connection); is(again, Boolean)
 		--: is(o, windows.Options)
@@ -499,6 +514,7 @@ return function(opts)
 		},
 		staying = staying.new,
 		sound = output,
+		pdf = require("pdf.opening")({ start = start, files = on_disk, memory = memory, root = opts.root, wake = socket.wake, now_ms = process.now_ms, platform = "linux-" .. opts.architecture, folder = own_data and own_data .. "/libraries" }),
 		open_film = media.open_film,
 		problem_with_films = media.problem_with_films,
 		open_picture = media.open_picture,
@@ -549,6 +565,10 @@ return function(opts)
 			local conn, why = start_connection()
 			if not conn then return told(nil, why) end
 			require("wayland.screen_pictures").take({ conn = conn, shared_memory = function(size) return descriptor.shared_memory("screen", size) end, memory = memory }, told)
+		end,
+		is_lending = is_lending,
+		capturing = function()
+			return require("wayland.screen_pictures").capturing(start_connection, function(size) return descriptor.shared_memory("screen", size) end, memory)
 		end,
 		pick_color = function(told)
 			--: is(told, Function({ Optional(Number), Optional(String) }, {}))

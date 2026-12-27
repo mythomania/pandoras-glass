@@ -5,6 +5,7 @@ local arranging = require("everything.arranging")
 local changes = require("things.changes")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
+
 local elements = require("ui.elements")
 local invoking = require("actions.invoking")
 local json = require("web.json")
@@ -30,6 +31,7 @@ local way = require("everything.way")
 -- key: the name for its state in `kept`. size: of the letters. high: the height. Both in logical pixels
 --: Small = { person = elements.Person, kept = keeping.Kept, key = String, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
 -- search: finding and replacing in files (everything.finding_in_files); nil: not supported here
+--: extends(Small, way.Drawing)
 --: Options = { search = Optional(Function({ way.Around, way.Files, Optional(Json), Function({}, {}) }, { way.Searching })), blank = paints.Image, draw_table = Optional(Function({ tables.Table, Small }, { shown.Shown })) }
 
 -- Logical pixels.
@@ -187,10 +189,11 @@ return function(o)
 		local drawn = {} --: is(drawn, Map(String, { small = way.Small, size = Number, shown = shown.Shown }))
 		local function cells_of(key, small)
 			--: is(key, String); is(small, way.Small)
-			local known, first, draw = drawn[key], small.table, o.draw_table
+			local known, first, draw, draw_itself = drawn[key], small.table, o.draw_table, small.drawn
 			if known and known.small == small and known.size == scale then return known.shown end
-			if not first or not draw then return nil end
-			local new = draw(first, { person = around.person, kept = kept, key = key, size = CELLS * scale, high = seens.SIDE * scale * around.person.style(16).size - 2, seen = function() return around.seen("table", around.thing) end })
+			local own = { person = around.person, kept = kept, key = key, size = CELLS * scale, high = seens.SIDE * scale * around.person.style(16).size - 2, seen = function() return around.seen(first and "table" or "document", around.thing) end } --: is(own, Small)
+			local new = first and draw and draw(first, own) or draw_itself and draw_itself(own) or nil
+			if not new then return nil end
 			drawn[key] = { small = small, size = scale, shown = new }
 			return new
 		end
@@ -207,18 +210,19 @@ return function(o)
 			return (over or "") ~= "" and AWAY or HELD
 		end
 		--: is_function(states_of, { String }, { List(String) })
-		local function row(key)
-			--: is(key, String)
+		local function row(key, is_unseen)
+			--: is(key, String); is(is_unseen, Boolean)
 			noted:read("entry " .. key)
 			local one, seen, at = thing_at(key), nil, all_now.index[key]
 			--: is(seen, Optional(things.Cell))
-			local small = small_of(key)
+			local small = nil --: is(small, Optional(way.Small))
+			if not is_unseen then small = small_of(key) end
 			if small and small.picture then
 				local whose = small.way
 				local rounded = not small.is_shaped and whose and one and around.seen(whose, one).seen_in(scale) or nil --: is(rounded, Optional(looks.Rule))
 				seen = { look = rule("small"), thing = { kind = "group", key = "middle", look = rule(rounded and "middle_rounded" or "middle"), children = { { kind = "picture", key = "picture", look = rounded or rule("seen"), picture = key, label = "" } } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then seen = { look = rule("place"), text = small and small.text or "" }
-			elseif small and small.table and o.draw_table then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
+			elseif small and (small.table and o.draw_table or small.drawn) then seen = { look = rule("card"), thing = { kind = "document", key = "cells", document = key, label = "" } }
 			elseif small and small.text then seen = { look = rule("words"), text = small.text }
 			else seen = { look = rule("other"), text = key:match("%.(%w+)$") or "" } end
 			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
@@ -233,12 +237,13 @@ return function(o)
 			if #parts > 0 or texts[1] then cells[3] = { look = rule("note"), text = table.concat(texts, " · ") } end
 			return cells
 		end
-		--: is_function(row, { String }, { List(things.Cell) })
-		local function list_row(key)
-			--: is(key, String)
+		--: is_function(row, { String, Boolean }, { List(things.Cell) })
+		local function list_row(key, is_unseen)
+			--: is(key, String); is(is_unseen, Boolean)
 			noted:read("entry " .. key)
 			local one, at, icon = thing_at(key), all_now.index[key], { kind = "group", key = "box", look = rule("icon_other"), children = {} } --: is(icon, things.Thing)
-			local small = small_of(key)
+			local small = nil --: is(small, Optional(way.Small))
+			if not is_unseen then small = small_of(key) end
 			if small and small.picture then icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
 			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
@@ -248,7 +253,7 @@ return function(o)
 			if parts[1] and is_missing(key) then cells[3] = { look = rule("part_1"), text = "Missing" } end
 			return cells
 		end
-		--: is_function(list_row, { String }, { List(things.Cell) })
+		--: is_function(list_row, { String, Boolean }, { List(things.Cell) })
 
 		-- Items that the user has just added, until they appear in the listing, and the selection at that time, which may change before then.
 		local brought, chosen_then, waits = nil, "", 0 --: is(brought, Optional(List(String))); is(waits, Number)
@@ -441,14 +446,14 @@ return function(o)
 			local now = searching
 			if now and text then now.set_text(text) end
 		end
-		local change_look, look_for_folders = around.change_look, around.look_for_folders
+		local arrange_here, look_for_folders = around.arrange, around.look_for_folders
 		local function sort_by(f)
 			--: is(f, Function({ Map(String, String) }, {}))
-			if not change_look then return end
+			if not arrange_here then return end
 			local new = {} --: is(new, Map(String, String))
 			for key, one in pairs(arranging.SORT) do new[key] = sort[key] or one end
 			f(new)
-			change_look(function(partial) partial.sort = new end)
+			arrange_here({ sort = new, filter = nil, layout = nil })
 			arrange(nil)
 		end
 		--: is_function(sort_by, { Function({ Map(String, String) }, {}) }, {})
@@ -471,11 +476,11 @@ return function(o)
 		--: is_function(said, { String }, { String })
 		local function change_layout(f)
 			--: is(f, Function({ Map(String, String) }, {}))
-			if not change_look then return end
+			if not arrange_here then return end
 			local new = {} --: is(new, Map(String, String))
 			for key, one in pairs(arranging.LAYOUT) do new[key] = layout and layout[key] or one end
 			f(new)
-			change_look(function(partial) partial.layout = new end)
+			arrange_here({ sort = nil, filter = nil, layout = new })
 			lay_out()
 			noted:wrote("page")
 			noted:wrote("all")
@@ -573,7 +578,7 @@ return function(o)
 			local out = { { label = "Type", is = "any", choices = of_kinds } } --: is(out, List(choosers.Group))
 			if around.clock then out[#out + 1] = { label = "Date modified", is = "any", choices = dates } end
 			out[#out + 1] = { label = "Size", is = "any", choices = sizes }
-			if change_look and not is_usual() then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "filter_always" }) } end
+			if arrange_here and not is_usual() then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "filter_always" }) } end
 			return out
 		end, pick = function(id)
 			local what, one = id:match("^(%a+) (.*)$")
@@ -608,7 +613,7 @@ return function(o)
 				return out
 			end
 			if files and begin_search then add("find_in_files", find_in_files) end
-			if change_look then
+			if arrange_here then
 				for _, one in ipairs(arranging.orders) do add("sort_by_" .. one.id, function() order_by(one.id) end) end
 				for _, id in ipairs({ "sort_ascending", "sort_descending", "names_natural", "names_plain", "folders_mixed", "folders_first", "sort_for_all" }) do
 					local says = SAYS[id]
@@ -620,7 +625,7 @@ return function(o)
 				if not is_usual() then
 					add("filter_always", function()
 						local own = copy_of(filter)
-						change_look(function(partial) partial.filter = own end)
+						arrange_here({ sort = nil, filter = own, layout = nil })
 						noted:wrote("all")
 						around.say(next(own) and "This folder will open with this filter" or "This folder will open without a filter")
 					end)
@@ -635,7 +640,7 @@ return function(o)
 			local function named(name, id, label)
 				--: is(name, String); is(id, String); is(label, String)
 				local is_by = said("by") == id
-				return { kind = "button", key = name, look = rule(name), text = label .. (is_by and (said("direction") == "descending" and " ↓" or " ↑") or ""), label = around.label("sort_by_" .. id), press = change_look and function() order_by(id) end or nil }
+				return { kind = "button", key = name, look = rule(name), text = label .. (is_by and (said("direction") == "descending" and " ↓" or " ↑") or ""), label = around.label("sort_by_" .. id), press = arrange_here and function() order_by(id) end or nil }
 			end
 			--: is_function(named, { String, String, String }, { things.Thing })
 			local all = { named("head_title", "name", "Name") } --: is(all, List(things.Thing))
@@ -661,7 +666,7 @@ return function(o)
 			local columns = { { name = "Preview" }, { name = "Name" } } --: is(columns, List(things.Column))
 			if wides then for _, one in ipairs(parts) do columns[#columns + 1] = { name = one.label } end elseif #parts > 0 then columns[3] = { name = "Properties" } end
 			local main = { kind = "table", key = "all", look = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.thing.name, columns = columns, shows = wides and "list" or "tiles",
-				source = source, row = wides and list_row or row, row_states = states_of, list = made } --: is(main, things.Thing)
+				source = source, row = wides and list_row or row, row_states = states_of, list = made, can_drag = true } --: is(main, things.Thing)
 			if #order == 0 then main = { kind = "text", key = "nothing", look = rule("nothing"), text = trouble or total > 0 and "No items match the filter" or around.empty_text or "Empty folder", live = "status" } end
 			return { title = around.thing.name, look = sheet(), top = wides and #order > 0 and { head() } or {}, main = main }
 		end, find_in_files = find_text, size = function() return WIDE, HIGH end, close = function(done)
@@ -681,7 +686,7 @@ return function(o)
 			actions = actions, choosers = function()
 				noted:read("page")
 				if searching then return {} end
-				if change_look then return { sorting, filtering, laying } end
+				if arrange_here then return { sorting, filtering, laying } end
 				return { filtering }
 			end, pictures = function(name)
 				local small = small_of(name)

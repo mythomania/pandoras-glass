@@ -171,14 +171,15 @@ local function item_of(id, own, there, files)
 end
 --: is_function(item_of, { String, Element, Map(String, Element), Optional(JsonPlace) }, { Optional(Item) })
 
-local function read_all(content)
-	--: is(content, String)
-	local root, why = json_places.read(content)
+local function read_all(content, pause)
+	--: is(content, String); is(pause, Optional(Function({}, {})))
+	local root, why = json_places.read(content, pause)
 	if not root then return nil, why end
 	local all = root.fields.elements
 	if text_in(root, "type") ~= "excalidraw" or not all then return nil, "this isn't a drawing of Excalidraw" end
 	local there, order, items = {}, {}, {} --: is(there, Map(String, Element)); is(order, List(String)); is(items, List(Item))
 	for number, place in ipairs(all.items) do
+		if pause then pause() end
 		local id = text_in(place, "id") or ""
 		if not schema.fields(place.value) or is_true(place, "isDeleted") or id == "" or there[id] then continue end
 		there[id] = { number = number, json = place, item = nil, text = nil }
@@ -192,6 +193,7 @@ local function read_all(content)
 	end
 	for _, id in ipairs(order) do
 		local own = there[id]
+		if pause then pause() end
 		if not own or inside[id] then continue end
 		own.item = item_of(id, own, there, root.fields.files)
 		if own.item then items[#items + 1] = own.item end
@@ -199,14 +201,14 @@ local function read_all(content)
 	local board = { items = items, holds = HOLDS } --: is(board, boards.Board)
 	return { root = root, file = { format = M.FORMAT, content = content, board = board }, elements = there }, nil
 end
---: is_function(read_all, { String }, { Optional(Read), Optional(String) })
+--: is_function(read_all, { String, Optional(Function({}, {})) }, { Optional(Read), Optional(String) })
 
-local function read(content)
-	--: is(content, String)
-	local all, why = read_all(content)
+local function read(content, pause)
+	--: is(content, String); is(pause, Optional(Function({}, {})))
+	local all, why = read_all(content, pause)
 	return all and all.file, why
 end
---: is_function(read, { String }, { Optional(boards.File), Optional(String) })
+--: is_function(read, { String, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) })
 
 -- Writing ----------------------------------------------------------------------------------------------
 
@@ -261,17 +263,6 @@ local function words_of(item)
 end
 --: is_function(words_of, { Item }, { Optional(String) })
 
--- Where the text in it is, around what: the middle of a shape, or of a line along its points.
-local function middle_of(item)
-	--: is(item, Item)
-	local points, place = item.what.is == "line" and changing.points(item) or {}, item.place
-	local middle, before = points[math.floor(#points / 2) + 1], points[#points / 2]
-	if not middle then return place.x + place.width / 2, place.y + place.height / 2 end
-	if before then return (before.x + middle.x) / 2, (before.y + middle.y) / 2 end
-	return middle.x, middle.y
-end
---: is_function(middle_of, { Item }, { Number, Number })
-
 local function type_of(item)
 	--: is(item, Item)
 	local what = item.what
@@ -307,7 +298,7 @@ function M.reader(tools)
 
 	local function write(content, board)
 		--: is(content, String); is(board, boards.Board)
-		local was, why = read_all(content)
+		local was, why = read_all(content, nil)
 		if not was then return nil, why end
 		local there, now, wanted, dropped, pictures, needs = was.elements, {}, {}, {}, {}, {}
 		--: is(now, Set(String)); is(wanted, List(json_items.Wanted)); is(dropped, List(Number)); is(pictures, List({ id = String, address = String })); is(needs, Map(String, Map(String, String)))
@@ -378,7 +369,7 @@ function M.reader(tools)
 				dropped[#dropped + 1] = text.number
 				refer(id, text_in(text.json, "id") or "", "")
 			elseif words then
-				local size, x, y = look.text_size or FONT_PIXELS, middle_of(item)
+				local size, x, y = look.text_size or FONT_PIXELS, changing.middle(item)
 				local set, width, height = {}, measured(words, size) --: is(set, Fields)
 				if text and before and text_before then
 					local has_grown = words ~= text_before or size ~= (before.look.text_size or FONT_PIXELS)
@@ -387,7 +378,7 @@ function M.reader(tools)
 					if look.align and look.align ~= before.look.align then set.textAlign = look.align end
 					if before.place.turned_radians ~= item.place.turned_radians then set.angle = item.place.turned_radians end
 					if look.color and look.color ~= before.look.color then set.strokeColor = look.color end
-					local at, was_x, was_y = place_of(text.json), middle_of(before)
+					local at, was_x, was_y = place_of(text.json), changing.middle(before)
 					local text_x, text_y = at.x + x - was_x, at.y + y - was_y
 					if has_grown then
 						if look.align ~= "left" then text_x = text_x + (at.width - width) * (look.align == "right" and 1 or 0.5) end
@@ -448,7 +439,7 @@ function M.reader(tools)
 		return { format = M.FORMAT, content = new, board = board }, nil
 	end
 	--: is_function(write, { String, boards.Board }, { Optional(boards.File), Optional(String) })
-	return { format = M.FORMAT, read = read, write = write, new = function() return read('{\n  "type": "excalidraw",\n  "version": 2,\n  "source": "https://excalidraw.com",\n  "elements": [],\n  "appState": {},\n  "files": {}\n}\n') or error("it can be read") end }
+	return { format = M.FORMAT, read = read, write = write, new = function() return read('{\n  "type": "excalidraw",\n  "version": 2,\n  "source": "https://excalidraw.com",\n  "elements": [],\n  "appState": {},\n  "files": {}\n}\n', nil) or error("it can be read") end }
 end
 --: is_function(M.reader, { readers.Tools }, { readers.Reader })
 

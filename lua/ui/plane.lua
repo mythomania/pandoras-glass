@@ -4,6 +4,7 @@
 --   plane:shows() -> the scale: logical pixels per unit of the plane
 --   plane:fit("whole"): shows all of it, but not enlarged. plane:fit("all"): as large as possible with all of it visible. plane:fit("wide"): fills the width
 --     plane:fit("cover"): as small as possible without empty space. plane:fit("original"): at its original size. In both, its middle is seen until somebody scrolls
+--   plane:frames(area): what is fitted in and centered is this part of the plane instead of all of it, as on a board, which has space around what is on it. nil: all of it
 --   plane:rests(how): what be_original() goes back to if the window isn't resized, "whole" to begin with. With another one, its scroll bars lie over it, as they do if the window is resized
 --   plane:by(factor, x, y): multiplies the scale. The point x, y of the view stays in place, by default the center
 --   plane:move(x, y): scrolls to the right and down by this many logical pixels
@@ -77,8 +78,9 @@ local PATIENCE_MS = 200
 
 --: At = { x = Number, y = Number, unit = Number, count = Number, shift = Boolean, ctrl = Boolean }
 --: Hand = { begin = Function({ At }, {}), move = Function({ At }, {}), done = Function({ At }, {}), cancel = Function({}, { Boolean }), cursor = Function({ Optional(At) }, { Optional(String) }) }
--- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
---: Over = { draw = elements.Draw, version = Number }
+-- Something that is drawn over the picture of the plane, below its marks. draw(list, w, h, args, status): w, h: of the whole plane in logical pixels. It's always the same function, and called again when the version has changed.
+-- parted: it's told in status.seen which part of that is visible, and called again when that changes.
+--: Over = { draw = elements.Draw, version = Number, parted = Optional(Boolean) }
 
 --: Within = Function({ popups.Rect }, { Optional(popups.Rect) })
 --: Frame = { reshape = Function({ Within, Function({}, {}) }, {}), after = Function({ Number, Function({}, {}) }, {}) }
@@ -97,13 +99,13 @@ Plane.__index = Plane
 -- shown: the scale at the last put(), nil before the first. at: the point that stays in place while zooming. moved: scrolling that hasn't been applied yet. held: where the pointer holds the plane. left, top: the position.
 -- sight: what has to be scrolled into view. choice, followed: the active mark at the last check. pressed: the mark that was pressed here, which isn't scrolled into view.
 -- w, h, room: from the last put().
--- frame: see grows_with. next: the size that was requested from the window. zooming: the request after that one. is_asked: it's about to be sent. pans: whether some of the plane isn't visible.
+-- inner: see frames. frame: see grows_with. next: the size that was requested from the window. zooming: the request after that one. is_asked: it's about to be sent. pans: whether some of the plane isn't visible.
 -- changes: "pans" when that changes, "" for a new scale, "wanted" for the code that displays it, "asks" for a focus request, "area" for the selected area.
 function M.new(saved)
 	--: is(saved, Optional(Saved))
 	local plane = setmetatable({ fits = saved and saved.fits, scale = saved and saved.scale or 1, shown = nil, at = nil, moved = nil, held = nil, left = 0, top = 0, sight = nil, choice = nil, followed = 0, pressed = nil, asks = false,
 		giving = nil, hand = nil, is_held = false, pointer = nil, w = 0, h = 0, room = NO_ROOM, frame = nil, next = nil, zooming = nil, is_asked = false, pans = false,
-		rest = "whole", centers = false, put_at = nil, changes = changes.new() }, Plane)
+		rest = "whole", centers = false, inner = nil, is_new = saved == nil, put_at = nil, changes = changes.new() }, Plane)
 	--: is(plane.shown, Optional(Number))
 	--: is(plane.at, Optional(Point))
 	--: is(plane.moved, Optional(Point))
@@ -112,7 +114,7 @@ function M.new(saved)
 	--: is(plane.choice, Optional(choices.Choice))
 	--: is(plane.pressed, Optional(String))
 	--: is(plane.giving, Optional(Giving)); is(plane.hand, Optional(Hand)); is(plane.pointer, Optional(String))
-	--: is(plane.room, Room)
+	--: is(plane.room, Room); is(plane.inner, Optional(Area)); is(plane.is_new, Boolean)
 	--: is(plane.frame, Optional(Frame)); is(plane.next, Optional(Next)); is(plane.zooming, Optional(Zooming))
 	if not saved then plane.fits = "whole" end
 	return plane
@@ -132,8 +134,15 @@ end
 function Plane:fit(how)
 	--: is(how, String)
 	self.fits, self.at = how, nil
-	self.centers, self.put_at = how == "cover" or how == "original", nil
+	self.centers, self.put_at = how == "cover" or how == "original" or self.inner ~= nil, nil
 	self.changes:wrote("wanted")
+end
+
+function Plane:frames(area)
+	--: is(area, Optional(Area))
+	-- One that was open before stays where it was.
+	if area and not self.inner and self.is_new then self.centers = true end
+	self.inner, self.is_new = area, false
 end
 
 function Plane:rests(how)
@@ -598,6 +607,8 @@ local function scale_in(self, w, h, room)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: is(room, Room)
+	local inner = self.inner
+	if inner then w, h = max(1, inner.w), max(1, inner.h) end
 	if self.fits == "whole" then return min(1, room.w / w, room.h / h) end
 	if self.fits == "all" then return min(room.w / w, room.h / h) end
 	if self.fits == "cover" then return max(room.w / w, room.h / h) end
@@ -688,7 +699,11 @@ function Plane:put(w, h, room, rtl, x, y)
 		self.shown = scale
 		self.changes:wrote("")
 	end
-	if self.centers then x, y = (room.w - wide) / 2, (room.h - high) / 2 end
+	if self.centers then
+		local inner = self.inner
+		local middle_x, middle_y = inner and inner.x + inner.w / 2 or w / 2, inner and inner.y + inner.h / 2 or h / 2
+		x, y = room.w / 2 - (rtl and w - middle_x or middle_x) * scale, room.h / 2 - middle_y * scale
+	end
 	x, y = within(x, wide, room.w), within(y, high, room.h)
 	local now_at = { x = x, y = y } --: is(now_at, Point)
 	self.put_at = now_at

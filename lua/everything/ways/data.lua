@@ -659,7 +659,7 @@ return function(tools, coloring, view_of, schemas_, families_of)
 				structure.close()
 				text.field:help_with(nil)
 				text.close(tell)
-			end, closing = text.closing, unsaved = text.unsaved, notes = function()
+			end, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, notes = function()
 				noted:read("page")
 				if not is_text then return nil, false end
 				return text_place(around, text.field)

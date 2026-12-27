@@ -35,6 +35,7 @@ local shown = require("ui.shown")
 local toolbars = require("ui.toolbar")
 local typing = require("ui.typing")
 local ui_windows = require("ui.window")
+local way = require("everything.way")
 local windows = require("window.window")
 
 --: extends(planes.Within, windows.Within)
@@ -497,13 +498,13 @@ local function open_window(o, options)
 			return bar and bar.is_idle_hidden() and math.max(0, moved_at + IDLE - o.now_ms()) or nil
 		end
 		--: is_function(rests_in, {}, { Optional(Number) })
-		-- Transparent parts of a picture let the pointer through. While the controls are shown, the resize border takes it, too. Recomputed after SETTLED_MS without changes, or while it changes if that's cheap, but immediately when the whole window or the
+		-- Transparent parts let the pointer through (way.taken). While the controls are shown, the resize border takes it, too. Recomputed after SETTLED_MS without changes, or while it changes if that's cheap, but immediately when the whole window or the
 		-- border is affected.
 		local took_ms, computed_at = 0, 0
 		local function take_pointer()
-			local takes = view.takes
 			local w, h = math.floor(win.w / win.scale), math.floor(win.h / win.scale)
-			local where = takes and not marks:is_open() and not given.is_over() and options.seen().through and takes(w, h) or nil
+			local look = options.seen()
+			local where = not marks:is_open() and not given.is_over() and look.through and way.taken(view, look, w, h) or nil
 			local has_edges = shown_now.are_shown
 			local now = where and (where.says or ("%d %d %d"):format(given.drawn(), w, h)) or ""
 			if now ~= wants_taken then wants_taken, wanted_since = now, o.now_ms() end

@@ -365,7 +365,10 @@ function Viewing:show(source, is_newer)
 	self.waiting, self.old = {}, before and before.keys or {}
 	local is_same = self.source == source
 	self.source, self.from, self.to = source, nil, nil
-	if not is_same then self.former, self.held, self.sheets_held = is_newer and self.held or {}, {}, {} end
+	if not is_same then self.former, self.held, self.sheets_held = is_newer and self.held or {}, {}, {} else
+		-- Those that were still being read were stopped above, so they are asked for again.
+		for address, one in pairs(self.held) do if not one.image and not one.bytes then self.held[address] = nil end end
+	end
 	-- What somebody has opened or closed: by how many of them are before it, as the elements will be others.
 	local opened = {}
 	--: is(opened, Map(Number, Boolean))

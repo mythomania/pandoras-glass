@@ -40,27 +40,27 @@ input 5178ae94d953665a lua/bind/cells.lua
 input b4d1db01a8e158aa lua/bind/checks.lua
 input 0f60301b575fa9bc lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
-input b0e62347214a62e0 lua/bind/core.lua
+input e749d4475cdfd915 lua/bind/core.lua
 input 7b203e1f35790653 lua/bind/declarations.lua
-input 58aaae9a5306468e lua/bind/derive.lua
+input d2697e8d1b81b4e1 lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
 input 45c308858b4c1198 lua/bind/expressions.lua
 input faf66ffabb3d71a4 lua/bind/fields.lua
 input cf3a659c92096446 lua/bind/ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
-input 04a813a6f325891a lua/bind/kept.lua
+input c577d4625171294a lua/bind/kept.lua
 input 47a07837e7ffcf68 lua/bind/library.lua
 input 63ed7a5e17b559ca lua/bind/passing.lua
-input f237474832e480e4 lua/bind/plan.lua
+input acbb701c47579623 lua/bind/plan.lua
 input 4f43af0af314b3a7 lua/bind/platforms.lua
 input c7aabb73b92174f4 lua/bind/preprocess.lua
-input dc726c9329effe2f lua/bind/raw.lua
+input f5dbbe72151b2175 lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input f0be7ebc5b12331c lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua
 input f0d10ed89497a2af lua/bind/tokens.lua
-input f40547e798b0fdee lua/bind/wrappers.lua
-input 20b1120f4ddc3729 tools/claims/keep.lua
+input c019672cbc4d5a2c lua/bind/wrappers.lua
+input f76d9c8c4bca4bb7 tools/claims/keep.lua
 needs Bytes	
 needs Doubles	
 needs Floats	
@@ -2132,61 +2132,61 @@ layout b3ContactHitEvent	509054 4675
 layout b3ContactIds	513730 737
 layout b3CosSin	514468 1095
 layout b3Counters	515564 2709
-layout b3DebugDraw	518274 19026
-layout b3DistanceInput	537301 6457
-layout b3DistanceJointDef	543759 16453
-layout b3DistanceOutput	560213 4217
-layout b3ExplosionDef	564431 3085
-layout b3Filter	567517 1576
-layout b3FilterJointDef	569094 11504
-layout b3HeightFieldDef	580599 4930
-layout b3JointEvent	585530 1081
-layout b3JointEvents	586612 977
-layout b3JointIds	587590 719
-layout b3Manifold	588310 5844
-layout b3MassData	594155 5436
-layout b3Matrix3	599592 3621
-layout b3Mesh	603214 1953
-layout b3MeshDef	605168 4293
-layout b3MotionLocks	609462 1947
-layout b3MotorJointDef	611410 17695
-layout b3ParallelJointDef	629106 12671
-layout b3Plane	641778 1778
-layout b3PlaneResult	643557 2973
-layout b3PlaneSolverResult	646531 1513
-layout b3PrismaticJointDef	648045 15659
-layout b3Profile	663705 10404
-layout b3Quat	674110 1910
-layout b3QueryFilter	676021 2024
-layout b3RayCastInput	678046 3060
-layout b3RayResult	681107 4209
-layout b3RecPlayerInfo	685317 4275
-layout b3RevoluteJointDef	689593 15553
-layout b3SegmentDistanceResult	705147 3357
-layout b3SensorBeginTouchEvent	708505 1404
-layout b3SensorEndTouchEvent	709910 1398
-layout b3SensorEvents	711309 1762
-layout b3ShapeCastInput	713072 3471
-layout b3ShapeCastPairInput	716544 8112
-layout b3ShapeDef	724657 10423
-layout b3ShapeIds	735081 719
-layout b3ShapeProxy	735801 1442
-layout b3Simplex	737244 5240
-layout b3SimplexCache	742485 849
-layout b3Sphere	743335 1705
-layout b3SphericalJointDef	745041 18533
-layout b3SurfaceMaterial	763575 3668
-layout b3Sweep	767244 6750
-layout b3TOIInput	773995 17358
-layout b3TOIOutput	791354 4119
-layout b3Transform	795474 3266
-layout b3TreeStats	798741 424
-layout b3Vec3	799166 1278
-layout b3Version	800445 497
-layout b3WeldJointDef	800943 13194
-layout b3WheelJointDef	814138 19107
-layout b3WorldDef	833246 11126
-layout b3WorldIds	844373 719
+layout b3DebugDraw	518274 19186
+layout b3DistanceInput	537461 6457
+layout b3DistanceJointDef	543919 16453
+layout b3DistanceOutput	560373 4217
+layout b3ExplosionDef	564591 3085
+layout b3Filter	567677 1576
+layout b3FilterJointDef	569254 11504
+layout b3HeightFieldDef	580759 4930
+layout b3JointEvent	585690 1081
+layout b3JointEvents	586772 977
+layout b3JointIds	587750 719
+layout b3Manifold	588470 5844
+layout b3MassData	594315 5436
+layout b3Matrix3	599752 3621
+layout b3Mesh	603374 1953
+layout b3MeshDef	605328 4293
+layout b3MotionLocks	609622 1947
+layout b3MotorJointDef	611570 17695
+layout b3ParallelJointDef	629266 12671
+layout b3Plane	641938 1778
+layout b3PlaneResult	643717 2973
+layout b3PlaneSolverResult	646691 1513
+layout b3PrismaticJointDef	648205 15659
+layout b3Profile	663865 10404
+layout b3Quat	674270 1910
+layout b3QueryFilter	676181 2024
+layout b3RayCastInput	678206 3060
+layout b3RayResult	681267 4209
+layout b3RecPlayerInfo	685477 4275
+layout b3RevoluteJointDef	689753 15553
+layout b3SegmentDistanceResult	705307 3357
+layout b3SensorBeginTouchEvent	708665 1404
+layout b3SensorEndTouchEvent	710070 1398
+layout b3SensorEvents	711469 1762
+layout b3ShapeCastInput	713232 3471
+layout b3ShapeCastPairInput	716704 8112
+layout b3ShapeDef	724817 10423
+layout b3ShapeIds	735241 719
+layout b3ShapeProxy	735961 1442
+layout b3Simplex	737404 5240
+layout b3SimplexCache	742645 849
+layout b3Sphere	743495 1705
+layout b3SphericalJointDef	745201 18533
+layout b3SurfaceMaterial	763735 3668
+layout b3Sweep	767404 6750
+layout b3TOIInput	774155 17358
+layout b3TOIOutput	791514 4119
+layout b3Transform	795634 3266
+layout b3TreeStats	798901 424
+layout b3Vec3	799326 1278
+layout b3Version	800605 497
+layout b3WeldJointDef	801103 13194
+layout b3WheelJointDef	814298 19107
+layout b3WorldDef	833406 11126
+layout b3WorldIds	844533 719
 release b3DestroyCompound	release_b3DestroyCompound
 release b3DestroyHeightField	release_b3DestroyHeightField
 release b3DestroyHull	release_b3DestroyHull
@@ -2194,7 +2194,7 @@ release b3DestroyMesh	release_b3DestroyMesh
 release b3DestroyRecording	release_b3DestroyRecording
 release b3DynamicTree_Destroy	release_b3DynamicTree_Destroy
 release b3RecPlayer_Destroy	release_b3RecPlayer_Destroy
-values 845093
+values 845253
 
 -- b3Atan2
 local core, library = ...
@@ -15973,7 +15973,7 @@ local link_DrawSegmentFcn = {
 	name = "DrawSegmentFcn", how = "callback", nullable = false, memory = "", kind = "",
 	per = 1, length_of = "",
 	scale = 1, least = 0, most = 0, reads = false,
-	type = "@callback_b3DebugDraw_DrawSegmentFcn_DrawSegmentFcn", convert = call_DrawSegmentFcn, answer = nil, has_threads = false, starts = true,
+	type = "@callback_b3DebugDraw_DrawSegmentFcn_DrawSegmentFcn", convert = call_DrawSegmentFcn, answer = nil, has_threads = false, starts = true, is_through = false,
 	read = function(p, i) return p[i].DrawSegmentFcn end,
 	write = function(p, i, value, size)
 		p[i].DrawSegmentFcn = value
@@ -15986,7 +15986,7 @@ local link_DrawTransformFcn = {
 	name = "DrawTransformFcn", how = "callback", nullable = false, memory = "", kind = "",
 	per = 1, length_of = "",
 	scale = 1, least = 0, most = 0, reads = false,
-	type = "@callback_b3DebugDraw_DrawTransformFcn_DrawTransformFcn", convert = call_DrawTransformFcn, answer = nil, has_threads = false, starts = true,
+	type = "@callback_b3DebugDraw_DrawTransformFcn_DrawTransformFcn", convert = call_DrawTransformFcn, answer = nil, has_threads = false, starts = true, is_through = false,
 	read = function(p, i) return p[i].DrawTransformFcn end,
 	write = function(p, i, value, size)
 		p[i].DrawTransformFcn = value
@@ -16000,7 +16000,7 @@ local link_DrawPointFcn = {
 	name = "DrawPointFcn", how = "callback", nullable = false, memory = "", kind = "",
 	per = 1, length_of = "",
 	scale = 1, least = 0, most = 0, reads = false,
-	type = "@callback_b3DebugDraw_DrawPointFcn_DrawPointFcn", convert = call_DrawPointFcn, answer = nil, has_threads = false, starts = true,
+	type = "@callback_b3DebugDraw_DrawPointFcn_DrawPointFcn", convert = call_DrawPointFcn, answer = nil, has_threads = false, starts = true, is_through = false,
 	read = function(p, i) return p[i].DrawPointFcn end,
 	write = function(p, i, value, size)
 		p[i].DrawPointFcn = value
@@ -16014,7 +16014,7 @@ local link_DrawSphereFcn = {
 	name = "DrawSphereFcn", how = "callback", nullable = false, memory = "", kind = "",
 	per = 1, length_of = "",
 	scale = 1, least = 0, most = 0, reads = false,
-	type = "@callback_b3DebugDraw_DrawSphereFcn_DrawSphereFcn", convert = call_DrawSphereFcn, answer = nil, has_threads = false, starts = true,
+	type = "@callback_b3DebugDraw_DrawSphereFcn_DrawSphereFcn", convert = call_DrawSphereFcn, answer = nil, has_threads = false, starts = true, is_through = false,
 	read = function(p, i) return p[i].DrawSphereFcn end,
 	write = function(p, i, value, size)
 		p[i].DrawSphereFcn = value
@@ -16029,7 +16029,7 @@ local link_DrawCapsuleFcn = {
 	name = "DrawCapsuleFcn", how = "callback", nullable = false, memory = "", kind = "",
 	per = 1, length_of = "",
 	scale = 1, least = 0, most = 0, reads = false,
-	type = "@callback_b3DebugDraw_DrawCapsuleFcn_DrawCapsuleFcn", convert = call_DrawCapsuleFcn, answer = nil, has_threads = false, starts = true,
+	type = "@callback_b3DebugDraw_DrawCapsuleFcn_DrawCapsuleFcn", convert = call_DrawCapsuleFcn, answer = nil, has_threads = false, starts = true, is_through = false,
 	read = function(p, i) return p[i].DrawCapsuleFcn end,
 	write = function(p, i, value, size)
 		p[i].DrawCapsuleFcn = value
@@ -16042,7 +16042,7 @@ local link_DrawBoundsFcn = {
 	name = "DrawBoundsFcn", how = "callback", nullable = false, memory = "", kind = "",
 	per = 1, length_of = "",
 	scale = 1, least = 0, most = 0, reads = false,
-	type = "@callback_b3DebugDraw_DrawBoundsFcn_DrawBoundsFcn", convert = call_DrawBoundsFcn, answer = nil, has_threads = false, starts = true,
+	type = "@callback_b3DebugDraw_DrawBoundsFcn_DrawBoundsFcn", convert = call_DrawBoundsFcn, answer = nil, has_threads = false, starts = true, is_through = false,
 	read = function(p, i) return p[i].DrawBoundsFcn end,
 	write = function(p, i, value, size)
 		p[i].DrawBoundsFcn = value
@@ -16056,7 +16056,7 @@ local link_DrawBoxFcn = {
 	name = "DrawBoxFcn", how = "callback", nullable = false, memory = "", kind = "",
 	per = 1, length_of = "",
 	scale = 1, least = 0, most = 0, reads = false,
-	type = "@callback_b3DebugDraw_DrawBoxFcn_DrawBoxFcn", convert = call_DrawBoxFcn, answer = nil, has_threads = false, starts = true,
+	type = "@callback_b3DebugDraw_DrawBoxFcn_DrawBoxFcn", convert = call_DrawBoxFcn, answer = nil, has_threads = false, starts = true, is_through = false,
 	read = function(p, i) return p[i].DrawBoxFcn end,
 	write = function(p, i, value, size)
 		p[i].DrawBoxFcn = value
@@ -16070,7 +16070,7 @@ local link_DrawStringFcn = {
 	name = "DrawStringFcn", how = "callback", nullable = false, memory = "", kind = "",
 	per = 1, length_of = "",
 	scale = 1, least = 0, most = 0, reads = false,
-	type = "@callback_b3DebugDraw_DrawStringFcn_DrawStringFcn", convert = call_DrawStringFcn, answer = nil, has_threads = false, starts = true,
+	type = "@callback_b3DebugDraw_DrawStringFcn_DrawStringFcn", convert = call_DrawStringFcn, answer = nil, has_threads = false, starts = true, is_through = false,
 	read = function(p, i) return p[i].DrawStringFcn end,
 	write = function(p, i, value, size)
 		p[i].DrawStringFcn = value

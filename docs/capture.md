@@ -398,6 +398,25 @@ Each step is useful without the next.
 7. **Screenshot and PickColor as a backend**; then **AppChooser** with default handlers.
 8. Details: I, J, M, the pointer as a shape, the covering form, wide colors.
 
+## As built (steps 1 to 4)
+
+Where what was built differs from the above:
+
+- **A draft is a file,** a PNG in the state folder (`drafts/`), not an address that only says "draft". Everything that works by address (opening, restoring after a restart,
+  unsaved changes) then works unchanged. `program.is_draft(at)` is the only place that knows; a view gets `around.is_draft`. Saving removes that file, with its unsaved
+  changes and undo steps, as a permanent delete does. The search lists the drafts that aren't in a window. None is forgotten after a time: unsaved things never are.
+- **Several screens** become one picture at the scale of the densest screen, and the others are enlarged by nearest pixel (`screens/joined.lua`), instead of a crop being cut
+  from its own screen's pixels. The window says so when it happened.
+- **Copy** (K): a view that makes what was copied only when somebody pastes makes it before its window closes, and the program goes on without a window while a window's copy
+  is on the clipboard (not for the primary selection, not for the clipboard history's own connection). It ends when another program copies.
+- **`do`** runs the actions that need no window (`program.lua`, `general_actions`), without arguments so far. `asked.action_in` reads it from the command line. An unknown one is said beside the front window.
+- **Keys from anywhere:** `desktop.global_shortcuts` lists action ids; they're asked for together with the search key. Only the portal's GlobalShortcuts implements
+  `keys.Keys`, and it wasn't tried here: the trial compositor has no portal.
+- **The place** (`actions/places.lua`): a Param that wants `"place"`. While one is asked, each folder window shows the name field; Enter there answers with that folder. It
+  begins in the thing's folder, or for a draft where the last one went, else home. Nothing is replaced: a taken name gets a number. Only pictures have "Save as…" so far, and
+  nothing asks for existing things (Open) yet.
+- **Not built of the gaps:** J (wheel and tool keys), I (font), and closing after Copy (question 3).
+
 ## Not verified
 
 - Nothing was run. Every [T] and every statement about how the app would behave is from reading code.

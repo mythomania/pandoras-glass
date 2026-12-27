@@ -820,7 +820,7 @@ function M.new(o)
 		--: is(children, List(elements.Element))
 		--: is(places, List(surfaces.Area))
 		local over = el.over
-		if over then children[2], places[1] = { kind = "drawing", key = "over", w = 0, h = 0, draw = over.draw, args = { over.version } }, { x = 0, y = 0, w = el.w, h = el.h } end
+		if over then children[2], places[1] = { kind = "drawing", key = "over", w = 0, h = 0, draw = over.draw, args = { over.version }, parted = over.parted }, { x = 0, y = 0, w = el.w, h = el.h } end
 		for _, mark in ipairs(el.marks or {}) do
 			local worn = wear(dress, "mark", mark.look)
 			local near = { kind = "mark", name = mark.look and mark.look.name, path = path .. "/" .. tree.step(mark.key), chosen = list ~= nil and list.o.choice:has(mark.key), open = false,
@@ -1020,7 +1020,7 @@ function M.new(o)
 		--: is(around, Around)
 		--: is(children, List(elements.Element))
 		--: is(names, List(String))
-		for i, cell in ipairs(el.row(id)) do
+		for i, cell in ipairs(el.row(id, false)) do
 			children[i], names[i] = cell_of(dress, around, cell, list and "gridcell" or "cell"), cell.look.name or ""
 		end
 		local is = list and list:row(id) or { role = "row", name = el.source.name(id) }

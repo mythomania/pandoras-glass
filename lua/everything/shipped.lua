@@ -1,9 +1,9 @@
 -- What the program begins with, as data, and the only place where any of it is said: what people can do and what that is called, by which keys and movements, where it is in the marking menu, and
 -- what is around a thing. All of it a person can have otherwise: what they have changed is kept beside it and lies over it.
 local bindings = require("ui.bindings")
-local looks = require("everything.look_layers")
-local schema_settings = require("data.schema_settings")
-local web_rules = require("everything.web_rules")
+local declared = require("data.declared")
+local json = require("web.json")
+local values = require("web.values")
 
 local M = {}
 
@@ -15,6 +15,7 @@ local M = {}
 --: Person = { label = String, begins_with = Optional(String), asks = Optional(String), only_chosen = Optional(Boolean), is_here = Optional(Boolean), of_interface = Optional(Boolean), is_last = Optional(Boolean), is_apart = Optional(Boolean), words = Optional(String) }
 M.people = {
 	open = { label = "Open", only_chosen = true },
+	open_again = { label = "Open in new window", words = "second another same duplicate view split" },
 	rename = { label = "Rename", begins_with = "name", asks = "New name", of_interface = true },
 	move_to = { label = "Move to folder…", of_interface = true },
 	add_folder = { label = "New folder", asks = "Folder name", is_here = true, of_interface = true },
@@ -37,6 +38,8 @@ M.people = {
 	key_anywhere = { label = "Open search with a key from anywhere", words = "global shortcut hotkey launcher summon desktop", is_here = true },
 	no_key_anywhere = { label = "Stop opening search with a key from anywhere", words = "global shortcut hotkey launcher", is_here = true },
 	shelf_key = { label = "Open the shelf with a key from anywhere", words = "global shortcut hotkey desktop drag", is_here = true },
+	capture_screen_key = { label = "Take a screenshot with a key from anywhere", words = "global shortcut hotkey print screen capture", is_here = true },
+	no_capture_screen_key = { label = "Stop taking a screenshot with a key from anywhere", words = "global shortcut hotkey print screen capture", is_here = true },
 	no_shelf_key = { label = "Stop opening the shelf with a key from anywhere", words = "global shortcut hotkey", is_here = true },
 	stay = { label = "Keep running when all windows are closed", words = "background launcher stay tray", is_here = true },
 	notes_here = { label = "Search this folder as notes", words = "notebook vault obsidian markdown", is_here = true },
@@ -103,6 +106,10 @@ M.people = {
 	draw_ellipse = { label = "Ellipse", words = "draw shape circle", is_here = true },
 	draw_arrow = { label = "Arrow", words = "draw shape line", is_here = true },
 	draw_text = { label = "Text", words = "draw write letters", is_here = true },
+	next_tool = { label = "Next tool", words = "edit draw switch", is_here = true },
+	previous_tool = { label = "Previous tool", words = "edit draw switch", is_here = true },
+	thicker = { label = "Thicker lines", words = "draw size width larger stroke", is_here = true },
+	thinner = { label = "Thinner lines", words = "draw size width smaller stroke", is_here = true },
 	stroke_color = { label = "Color", words = "drawing stroke line", is_here = true },
 	fill_color = { label = "Fill", words = "drawing background color", is_here = true },
 	stroke_size = { label = "Size", words = "drawing width thickness line font", is_here = true },
@@ -113,10 +120,12 @@ M.people = {
 	hide_changes = { label = "Hide changes", words = "compare diff difference unsaved", is_here = true },
 	copy_changes = { label = "Copy changes as JSON", is_here = true },
 	save_copy = { label = "Save a copy", is_here = true },
+	save_as = { label = "Save as…", asks = "Save as", is_here = true },
 	save_copy_as = { label = "Save a copy as…", asks = "Format, and a quality if wanted: “smaller”, “60”, “500 kB”", is_here = true },
 	change_encoding = { label = "Change encoding…", words = "character set charset garbled mojibake", is_here = true },
 	save_as_utf8 = { label = "Save as UTF-8", words = "convert encoding", is_here = true },
 	as_text = { label = "Show as text", is_here = true },
+	as_board = { label = "Show as board", words = "canvas excalidraw drawing", is_here = true },
 	as_formatted = { label = "Show formatted", is_here = true },
 	web_ask_again = { label = "Stop loading pictures from the web", words = "permission forget block remote images", is_here = true },
 	as_structure = { label = "Show as tree", is_here = true },
@@ -188,6 +197,7 @@ M.people = {
 	look_dark = { label = "Use dark theme", is_here = true },
 	look_light = { label = "Use light theme", is_here = true },
 	pick_color = { label = "Pick a color from the screen", words = "eyedropper color picker pipette hex rgb sample", is_here = true },
+	capture_screen = { label = "Take a screenshot", words = "screen capture picture print snip grab", is_here = true },
 	clipboard_history = { label = "Clipboard history", words = "copies copied paste earlier manager", is_here = true },
 	shelf = { label = "Shelf", words = "drag drop collect gather hold temporary", is_here = true },
 	put_on_shelf = { label = "Put on shelf", words = "drag collect gather hold keep pin" },
@@ -201,6 +211,8 @@ M.people = {
 	behind_nothing = { label = "Show picture without background", is_here = true },
 	behind_color = { label = "Show picture on solid color", is_here = true },
 	behind_checkerboard = { label = "Show picture on checkerboard", is_here = true },
+	click_through = { label = "Click through empty areas", words = "transparent clickthrough pass mouse pointer behind", is_here = true },
+	not_click_through = { label = "Don't click through empty areas", words = "transparent clickthrough pass mouse pointer behind solid", is_here = true },
 	behind_picture = { label = "Show picture on another picture…", words = "background wallpaper image", asks = "Path of the background picture", is_here = true },
 	mode_fit = { label = "Fit picture to window", words = "contain whole scale", is_here = true },
 	mode_cover = { label = "Fill window with picture", words = "cover crop zoom scale", is_here = true },
@@ -216,6 +228,7 @@ M.people = {
 	look_for_all = { label = "Apply this appearance to all windows", is_here = true },
 	look_usual = { label = "Reset appearance of this window", is_here = true },
 	edit_look = { label = "Settings…", is_here = true },
+	licenses = { label = "Licenses" },
 	open_with = { label = "Add Everything to “Open with” menus", is_here = true },
 	not_open_with = { label = "Remove Everything from “Open with” menus", is_here = true },
 	play_pause = { label = "Play", words = "pause stop resume continue", is_here = true },
@@ -235,6 +248,7 @@ M.people = {
 	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
 	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
 	usual_speed = { label = "Normal speed", words = "playback rate reset 1", is_here = true },
+	go_to_page = { label = "Go to page…", words = "pdf number jump", is_here = true },
 	reset_view = { label = "Reset view", words = "model camera home frame all fit", is_here = true },
 	camera = { label = "Camera", words = "model view viewpoint", is_here = true },
 	turn_left = { label = "Turn left", words = "model rotate orbit", is_here = true },
@@ -280,6 +294,7 @@ local WORDS = {
 	give_up_step = "leave as it is and forget the step",
 	discard = "go back to what is in the file revert",
 	save_copy = "save as a new file duplicate",
+	save_as = "save to another folder place name export",
 	save_copy_as = "convert format export png jpeg jpg picture image",
 	as_formatted = "preview rendered markdown document read",
 	as_structure = "structure",
@@ -318,6 +333,7 @@ local WORDS = {
 	look_for_type = "let all of this kind look like one",
 	look_for_all = "let everything look like one",
 	look_usual = "let look like the others",
+	licenses = "about legal copyright open source third-party notices",
 	edit_look = "appearance preferences options configuration colors theme opacity transparency keys shortcuts settings.toml",
 	open_with = "open with register default program file types explorer",
 	not_open_with = "open with unregister default program file types explorer",
@@ -351,6 +367,7 @@ M.bindings = {
 	-- Before as_text: in a tree with a graph, it's the next view.
 	{ id = "as_graph", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_text", scope = "thing", keys = { "ctrl+t" }, in_text = true },
+	{ id = "as_board", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_structure", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "as_table", scope = "thing", keys = { "ctrl+t" }, in_text = true },
 	{ id = "layout_list", scope = "thing", keys = { "ctrl+1" } },
@@ -369,6 +386,7 @@ M.bindings = {
 	{ id = "hide_changes", scope = "thing", keys = { "ctrl+shift+d" }, in_text = true },
 	{ id = "save_copy", scope = "thing", keys = { "ctrl+shift+s" }, in_text = true },
 	{ id = "save_copy_as", scope = "thing" },
+	{ id = "save_as", scope = "thing" },
 	{ id = "next_table", scope = "thing", keys = { "ctrl+page_down" }, in_text = true },
 	{ id = "previous_table", scope = "thing", keys = { "ctrl+page_up" }, in_text = true },
 	-- While the window of a thing with a shape of its own is resized: it doesn't stay in shape.
@@ -386,6 +404,7 @@ M.bindings = {
 	{ id = "go_to_symbol", scope = "thing", keys = { "ctrl+shift+o" }, in_text = true },
 	{ id = "switch_window", scope = "thing", keys = { "ctrl+shift+a" }, in_text = true },
 	-- On something in a folder: a finger and a screen reader open it at once, as they have no double click.
+	{ id = "open_again", scope = "thing", keys = { "shift+enter" } },
 	{ id = "open", scope = "thing", keys = { "enter" }, pointer = { "mouse:double", "pen:double", "touch:click", "reader:click" } },
 	{ id = "rename", scope = "thing", keys = { "f2" }, pointer = { "name:click" }, in_text = true },
 	{ id = "remove", scope = "thing", keys = { "delete" } },
@@ -409,6 +428,11 @@ M.bindings = {
 	{ id = "smaller", scope = "thing", keys = { "ctrl+-" }, pointer = { "ctrl+wheel:down" }, in_text = true },
 	-- On French keyboards, à is on the key that types 0 with Shift.
 	{ id = "next_mode", scope = "thing", keys = { "s" } },
+	-- While a drawing tool is in use, as in qti's screenshot editor. With Ctrl the wheel still zooms ("larger", "smaller").
+	{ id = "thicker", scope = "thing", pointer = { "wheel:up" } },
+	{ id = "thinner", scope = "thing", pointer = { "wheel:down" } },
+	{ id = "next_tool", scope = "thing", keys = { "]" } },
+	{ id = "previous_tool", scope = "thing", keys = { "[" } },
 	{ id = "reset_zoom", scope = "thing", keys = { "ctrl+0", "ctrl+à" }, in_text = true },
 	-- As in mpv, VLC and browsers, as far as they agree. A click on the film plays or pauses and the wheel over it moves through it, as the user said. Not bound to anything yet: "content:double".
 	{ id = "play_pause", scope = "thing", keys = { "space", "k" }, pointer = { "content:click" } },
@@ -449,6 +473,7 @@ M.bindings = {
 	{ id = "model_rougher", scope = "thing" },
 	{ id = "model_load_anyway", scope = "thing" },
 	{ id = "reset_view", scope = "thing", keys = { "home" } },
+	{ id = "go_to_page", scope = "thing", keys = { "ctrl+l" } },
 	-- What a drag on a model does (everything.ways.model). The window is still moved by its handle.
 	{ id = "turn view", scope = "thing", pointer = { "content:drag" } },
 	{ id = "pan view", scope = "thing", pointer = { "content:shift+drag", "content:middle+drag" } },
@@ -476,12 +501,14 @@ M.slots = {
 	thing = { "copy_path", "rename", "close", "open", "show_metadata", "remove", "undo", "find" },
 	folder = { "copy_path", "rename", "add_folder", "close", "put", "remove", "undo", "find" },
 	document = { "copy_path", "rename", "as_formatted", "close", "edit", "remove", "undo", "find" },
+	board = { "copy_path", "rename", "as_board", "close", "as_text", "remove", "undo", "find" },
 	link = { "copy_link", "rename", "download_link", "close", "open_link", "remove", "undo", "find" },
 	data = { "copy_path", "change_name", "add_entry", "as_text", "edit", "remove_entry", "undo", "find" },
 	metadata = { "copy_path", "copy_value", "reload", "close", "find_entry", "copy_entry_path", "as_text", "find" },
 	table = { "copy_path", "filter_by", "filter_none", "copy_cells", "edit", "filter_same", "as_text", "find" },
 	film = { "copy_path", "rename", "mute", "close", "play_pause", "remove", "undo", "find" },
 	picture = { "copy_path", "rename", "save", "close", "edit", "remove", "show_metadata", "find" },
+	pdf = { "copy_path", "rename", "redo", "close", "go_to_page", "remove", "undo", "find" },
 	model = { "copy_path", "rename", "turn_right", "close", "reset_view", "remove", "turn_left", "find" },
 }
 --: is(M.slots, Map(String, List(String)))
@@ -514,49 +541,259 @@ M.signs = {
 -- The colors that the drawing tools offer. The first is the one they begin with.
 M.palette = { { label = "Red", color = 0xffe5484d }, { label = "Orange", color = 0xfff76b15 }, { label = "Yellow", color = 0xffffc53d }, { label = "Green", color = 0xff30a46c }, { label = "Blue", color = 0xff0090ff }, { label = "Purple", color = 0xff8e4ec6 }, { label = "White", color = 0xffffffff }, { label = "Black", color = 0xff000000 } }
 --: is(M.palette, List({ label = String, color = Number }))
+-- The key that is proposed to the desktop for an action that somebody wants a shortcut from anywhere for (desktop.global_shortcuts). The person or the desktop decides.
+-- Each has two actions that turn it on and off: its id with "_key", and with "no_" before that.
+M.anywhere = { capture_screen = { key = "print", shift = false, ctrl = false, alt = false, super = false }, shelf = { key = "s", shift = false, ctrl = true, alt = true, super = false } }
+--: is(M.anywhere, Map(String, { key = String, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }))
 -- The menu with all actions. Those that aren't here are in the first group.
 M.groups = {
-	{ label = "Edit", ids = "undo redo give_up_step edit apply crop draw_select draw_pen draw_rectangle draw_ellipse draw_arrow draw_text draw_erase stroke_color fill_color stroke_size copy take put paste_as change_value change_name add_entry remove_entry entry_up entry_down copy_value copy_entry_path" },
-	{ label = "File", ids = "open rename move_to add_folder upload download open_link download_link download_original copy_link copy_path show_path show_metadata unpack share save save_all save_copy save_copy_as save_without_metadata discard keep_mine take_theirs copy_changes save_as_utf8 change_encoding reload put_on_shelf remove_from_shelf remove delete_permanently" },
-	{ label = "Playback", ids = "play_pause to_start back forward back_short forward_short back_long forward_long previous_picture next_picture mute louder quieter speed usual_speed faster slower sound_track next_sound_track subtitles next_subtitles" },
-	{ label = "View", ids = "as_formatted as_text as_structure as_table as_graph show_font list_as_table find_entry find_in_files show_changes show_changes_since_commit hide_changes larger smaller reset_zoom next_mode mode_fit mode_cover mode_stretch mode_center mode_tile mode_mirrored_tile mode_nine_patch mode_tiled_nine_patch nine_patch_edges model_load_anyway reset_view camera turn_left turn_right turn_up turn_down model_light_stronger model_light_weaker model_around_stronger model_around_weaker model_light_left model_light_right model_light_higher model_light_lower model_wider model_narrower model_file_camera model_smoother model_rougher layout layout_tiles layout_list layout_for_all show_size show_date show_type filter filter_rows filter_none filter_always sort sort_by_name sort_by_date sort_by_size sort_by_type sort_ascending sort_descending names_natural names_plain folders_mixed folders_first sort_for_all sort_up sort_down sort_none next_table previous_table show_tables show_unset hide_unset show_line_numbers hide_line_numbers show_wrap hide_wrap show_changed_lines hide_changed_lines show_indent_guides hide_indent_guides show_whitespace hide_whitespace show_same_word hide_same_word show_position hide_position show_position_always hide_position_always go_to_symbol magnifier fisheye glass gravity" },
-	{ label = "Appearance", ids = "more_clear less_clear all_clear marking_opacity hide_buttons show_buttons look_dark look_light look_desktop behind_nothing behind_color behind_checkerboard behind_picture look_for_type look_for_all look_usual edit_look" },
-	{ label = "Program", ids = "find clipboard_history shelf clear_shelf pick_color switch_window switch_same index_folder indexed_folders open_with not_open_with close restart quit" },
+	{ label = "Edit", ids = [[
+		undo
+		redo
+		give_up_step
+		edit
+		apply
+		crop
+		draw_select
+		draw_pen
+		draw_rectangle
+		draw_ellipse
+		draw_arrow
+		draw_text
+		draw_erase
+		next_tool
+		previous_tool
+		thicker
+		thinner
+		stroke_color
+		fill_color
+		stroke_size
+		copy
+		take
+		put
+		paste_as
+		change_value
+		change_name
+		add_entry
+		remove_entry
+		entry_up
+		entry_down
+		copy_value
+		copy_entry_path
+	]] },
+	{ label = "File", ids = [[
+		open
+		open_again
+		rename
+		move_to
+		add_folder
+		upload
+		download
+		open_link
+		download_link
+		download_original
+		copy_link
+		copy_path
+		show_path
+		show_metadata
+		unpack
+		share
+		save
+		save_all
+		save_as
+		save_copy
+		save_copy_as
+		save_without_metadata
+		discard
+		keep_mine
+		take_theirs
+		copy_changes
+		save_as_utf8
+		change_encoding
+		reload
+		put_on_shelf
+		remove_from_shelf
+		remove
+		delete_permanently
+	]] },
+	{ label = "Playback", ids = [[
+		play_pause
+		to_start
+		back
+		forward
+		back_short
+		forward_short
+		back_long
+		forward_long
+		previous_picture
+		next_picture
+		mute
+		louder
+		quieter
+		speed
+		usual_speed
+		faster
+		slower
+		sound_track
+		next_sound_track
+		subtitles
+		next_subtitles
+	]] },
+	{ label = "View", ids = [[
+		go_to_page
+		as_formatted
+		as_text
+		as_board
+		as_structure
+		as_table
+		as_graph
+		show_font
+		list_as_table
+		find_entry
+		find_in_files
+		show_changes
+		show_changes_since_commit
+		hide_changes
+		larger
+		smaller
+		reset_zoom
+		next_mode
+		mode_fit
+		mode_cover
+		mode_stretch
+		mode_center
+		mode_tile
+		mode_mirrored_tile
+		mode_nine_patch
+		mode_tiled_nine_patch
+		nine_patch_edges
+		model_load_anyway
+		reset_view
+		camera
+		turn_left
+		turn_right
+		turn_up
+		turn_down
+		model_light_stronger
+		model_light_weaker
+		model_around_stronger
+		model_around_weaker
+		model_light_left
+		model_light_right
+		model_light_higher
+		model_light_lower
+		model_wider
+		model_narrower
+		model_file_camera
+		model_smoother
+		model_rougher
+		layout
+		layout_tiles
+		layout_list
+		layout_for_all
+		show_size
+		show_date
+		show_type
+		filter
+		filter_rows
+		filter_none
+		filter_always
+		sort
+		sort_by_name
+		sort_by_date
+		sort_by_size
+		sort_by_type
+		sort_ascending
+		sort_descending
+		names_natural
+		names_plain
+		folders_mixed
+		folders_first
+		sort_for_all
+		sort_up
+		sort_down
+		sort_none
+		next_table
+		previous_table
+		show_tables
+		show_unset
+		hide_unset
+		show_line_numbers
+		hide_line_numbers
+		show_wrap
+		hide_wrap
+		show_changed_lines
+		hide_changed_lines
+		show_indent_guides
+		hide_indent_guides
+		show_whitespace
+		hide_whitespace
+		show_same_word
+		hide_same_word
+		show_position
+		hide_position
+		show_position_always
+		hide_position_always
+		go_to_symbol
+		magnifier
+		fisheye
+		glass
+		gravity
+	]] },
+	{ label = "Appearance", ids = [[
+		more_clear
+		less_clear
+		all_clear
+		marking_opacity
+		hide_buttons
+		show_buttons
+		look_dark
+		look_light
+		look_desktop
+		behind_nothing
+		behind_color
+		behind_checkerboard
+		behind_picture
+		click_through
+		not_click_through
+		look_for_type
+		look_for_all
+		look_usual
+		edit_look
+	]] },
+	{ label = "Program", ids = [[
+		find
+		clipboard_history
+		shelf
+		clear_shelf
+		pick_color
+		capture_screen
+		switch_window
+		switch_same
+		index_folder
+		indexed_folders
+		open_with
+		not_open_with
+		licenses
+		close
+		restart
+		quit
+	]] },
 }
 --: is(M.groups, List({ label = String, ids = String }))
 
--- How everything looks until the person has it otherwise (everything.look says what each word means).
-local none = looks.none
-local all, light, dark, picture = none(), none(), none(), none()
-all.opacity = { window = 0.75, finder = 0.8, menu = 0.9 }
-all.contrast = { plain = 4.5, blurred = 3 }
-all.sizes = { letters = 1, round = 1, space = 1 }
-all.colors = { mask = 0xff000000 }
-all.crop = { outside = 0.7, outline = 0 }
-all.behind = "color"
-light.colors = { paper = 0xffffffff, ink = 0xff1d2127, pale = 0xff454c59, line = 0xffc3c9d4, accent = 0xff2f6fde }
-dark.colors = { paper = 0xff15171c, ink = 0xffe6e9ef, pale = 0xffb4bcc9, line = 0xff3a404b, accent = 0xff5b93f5 }
-picture.behind = "nothing"
--- In a folder, a click on empty space ends the selection, and things are dropped there.
-all.through, picture.through = false, true
-M.look = { views = {}, web_access = web_rules.none(), schemas = schema_settings.none(), as = nil, all = all, light = light, dark = dark, types = { picture = picture, film = picture, model = picture }, things = {} }
---: is(M.look, looks.Layers)
-
--- What counts for clipboard_history where settings.toml says nothing (clipboard.rules says what can be in it), as JSON. The first rule that matches a copy counts.
-M.clipboard = [[
+-- The appearance that is usual for a color scheme or a type of file, as in the table `appearance` of settings.toml. What is usual otherwise is in everything.declared_settings. In a folder, a click on empty space ends the selection, and things are dropped there.
+M.look = values.fields(json.read_any([[
 {
-	"enabled": true,
-	"rules": [
-		{ "when": { "secret": true }, "remember": "no" },
-		{ "when": { "origin": "this program", "encrypted_disk": true }, "remember": "until the program ends" },
-		{ "when": { "origin": "this program", "removable_disk": true }, "remember": "until the program ends" },
-		{ "when": {}, "remember": "on disk", "days": 30 }
-	],
-	"record_other_programs": true,
-	"max_format_mebibytes": 64,
-	"max_total_mebibytes": 2048
+	"dark": { "colors": { "background": "#15171c", "text": "#e6e9ef", "secondary_text": "#b4bcc9", "border": "#3a404b", "accent": "#5b93f5" } },
+	"by_type": {
+		"picture": { "transparent_picture_background": "nothing", "click_through_empty_space": true },
+		"film": { "transparent_picture_background": "nothing", "click_through_empty_space": true },
+		"model": { "transparent_picture_background": "nothing", "click_through_empty_space": true }
+	}
 }
-]]
+]]))
+--: is(M.look, declared.Fields)
 
 -- What the search window searches, by the source's id (everything.sources). label: what people call it. scope: the words that address a text to it, as in "calc 2^10"; in lower case
 --: Source = { label = String, scope = List(String) }
@@ -568,6 +805,7 @@ M.sources = {
 	calculator = { label = "Calculator", scope = { "calc", "=" } },
 	units = { label = "Unit conversion", scope = { "unit", "units", "convert" } },
 	windows = { label = "Open windows", scope = { "window", "windows", "win" } },
+	drafts = { label = "Drafts", scope = { "draft", "drafts" } },
 	notes = { label = "Notes", scope = { "note", "notes" } },
 	tasks = { label = "Tasks in notes", scope = { "task", "tasks", "todo" } },
 	applications = { label = "Applications", scope = { "app", "apps", "application", "applications" } },

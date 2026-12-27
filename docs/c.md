@@ -101,7 +101,7 @@ Each field is a function: `c.AVFrame_width(frame)`, `c.AVFrame_set_width(frame, 
 
 | Question | Claims | Required |
 |---|---|---|
-| When is it called? | `is_called_during(cb)`: only during this call. `is_called_until(cb, x)`: as long as `x` exists | yes |
+| When is it called? | `is_called_during(cb)`: only during this call. `is_called_until(cb, x)`: as long as `x` exists; for a callback in a struct, `x` can be the result of the function that gets the struct | yes |
 | On which thread? | `is_called_on_same_thread(cb)`, `is_called_on_other_threads(cb)` | if the library starts threads |
 | By which functions? | `is_called_through(cb, x)`: only by calls involving `x` | no, but every call into the library is slow without it |
 | Are its arguments valid later? | `is_valid_during(p, cb)`; `is_new(p)` for an object created for this call | yes; `is_new` only to use the object |
@@ -118,7 +118,7 @@ Variadic functions, and functions whose behavior depends on a constant, are spli
 
 ### What a C type doesn't ask
 
-- **For each library:** `needs_no_start()`. Libraries that need an initialization function aren't supported yet.
+- **For each library:** `needs_no_start()`, or `is_started_by(f)`: the function that has to be called once before all others. lua/bind calls it when the library is loaded.
 - **For each object type:** the order question above.
 - **Functions that don't return once on the calling thread.** `noreturn` and `returns_twice` in the header are recognized, and there's a list with `vfork`, `setjmp`, `longjmp`, `clone`, `pthread_exit` and functions that install signal handlers. For every other function this is assumed.
 
