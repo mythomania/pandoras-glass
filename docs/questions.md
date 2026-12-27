@@ -110,3 +110,13 @@ Taken by the app's agent, not settled by the user.
 - **A picture opened as `.9.png`** is shown as it is, with its marks. Taken: only the nine-patch modes, tiles and `stretch` leave the marks out.
 - **A background without a mode.** Taken: `cover`, as desktops do.
 - **A picture behind windows of other kinds,** such as folders and texts. Taken: only behind transparent pictures so far, as with the checkerboard.
+
+## The shelf
+
+[shelf.md](shelf.md) has the reasons.
+
+- **The shelf inside the clipboard history,** as its pinned part. Taken: yes, one store.
+- **Opening it during a drag.** Taken: only a key, Ctrl+Alt+S. An edge of the screen could be added.
+- **A file dragged in from another program is moved when it's dragged out into a folder of ours.** Taken: yes, if that program allowed moving.
+- **Things stay on the shelf after they were copied somewhere.** Taken: yes; only moving takes them off.
+- **Ctrl copies and Shift moves.** Taken: yes, in every drag.
