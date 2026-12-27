@@ -7,12 +7,14 @@
 --     again(things): makes new previews, and shows the old ones until then
 --     side(): the maximum size of a picture, in device pixels. most_bytes: only the beginning of larger files is read
 --     target_of(at): as in everything.program: a link looks like what it leads to
+--     glance: of everything.listed_here; nil: folders are listed
 --     now_ms(), wake(run, time): a folder that keeps changing is looked at again more seldom the longer that takes
 --     follow: everything.following's, because the content of a folder can change without changing the folder's own fields
 local changes = require("things.changes")
 local described = require("web.described")
 local following = require("everything.following")
 local json = require("web.json")
+local listed = require("everything.listed")
 local paced = require("everything.paced")
 local reaching = require("everything.reach")
 local results = require("results")
@@ -21,7 +23,7 @@ local thing = require("everything.thing")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Options = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow, target_of = Function({ String }, { String }),
+--: Options = { glance = Optional(Function({ String, Number, Function({ Optional(listed.Glance) }, {}) }, {})), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), reach = reaching.Reach, types = described.Types, ways = List(way.Way), side = Function({}, { Number }), most_bytes = Number, follow = following.Follow, target_of = Function({ String }, { String }),
 --:     looked = Function({ thing.Thing }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
 -- looked(one): the settings that its preview depends on, as a text; "" for none. follow_look(hear): hear() when settings changed.
 -- stop: stops watching; only for folders.
@@ -57,15 +59,26 @@ return function(o)
 		local folder = thing.part(o.types, one, "folders.folder.Folder")
 		if folder then
 			-- The preview of a folder is a list of its content.
-			return thing.list(reach, o.types, folder.at, function(all)
-				local names = {} --: is(names, List(String))
-				for _, each in ipairs(all or {}) do if not thing.is_hidden(each) then names[#names + 1] = each.name end end
-				table.sort(names, function(a, b) return texts.fold(a) < texts.fold(b) end)
-				local seen = {} --: is(seen, List(String))
-				for i, name in ipairs(names) do if i <= NAMES then seen[#seen + 1] = name end end
-				told({ picture = nil, text = table.concat(seen, "\n"), way = "folder", count = #names })
-				done()
-			end)
+			local function list(given)
+				--: is(given, Optional(listed.Glance))
+				if given then
+					told({ picture = nil, text = table.concat(given.names, "\n"), way = "folder", count = given.count })
+					return done()
+				end
+				thing.list(reach, o.types, folder.at, function(all)
+					local names = {} --: is(names, List(String))
+					for _, each in ipairs(all or {}) do if not thing.is_hidden(each) then names[#names + 1] = each.name end end
+					table.sort(names, function(a, b) return texts.fold(a) < texts.fold(b) end)
+					local seen = {} --: is(seen, List(String))
+					for i, name in ipairs(names) do if i <= NAMES then seen[#seen + 1] = name end end
+					told({ picture = nil, text = table.concat(seen, "\n"), way = "folder", count = #names })
+					done()
+				end)
+			end
+			--: is_function(list, { Optional(listed.Glance) }, {})
+			local glance = o.glance
+			if glance then return glance(folder.at, NAMES, list) end
+			return list(nil)
 		end
 		if not file then return done() end
 		local file_at, size = file.seen, file.value.size_bytes

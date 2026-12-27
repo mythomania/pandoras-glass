@@ -10,6 +10,7 @@ local invoking = require("actions.invoking")
 local json = require("web.json")
 local kinds = require("files.kinds")
 local keeping = require("ui.kept")
+local listed = require("everything.listed")
 local lists = require("ui.list")
 local looks = require("ui.looks")
 local paced = require("everything.paced")
@@ -24,7 +25,7 @@ local things = require("ui.things")
 local way = require("everything.way")
 
 --: local Json = json.Json
---: Compared = { thing = thing.Thing, all = List(property.Property) }
+--: Compared = { mark = String, all = List(property.Property) }
 --: local Thing = thing.Thing
 -- key: the name for its state in `kept`. size: of the letters. high: the height. Both in logical pixels
 --: Small = { person = elements.Person, kept = keeping.Kept, key = String, size = Number, high = Number, seen = Function({}, { seens.Seen }) }
@@ -66,10 +67,12 @@ return function(o)
 		local saved = around.saved
 		local was, scale = type(saved) == "table" and saved.is == "object" and saved.fields.scale or nil, 1
 		if type(was) == "number" then scale = was end
-		-- by_name: all that is in the folder; total: how many. order: the names of what is shown; places: the position of each in it; spots: the position that what isn't shown any more would have.
-		local by_name, total, order, places, spots, trouble, is_closed, token = {}, 0, {}, {}, {}, nil, false, 0
-		--: is(by_name, Map(String, Thing)); is(order, List(String)); is(places, Map(String, Number)); is(spots, Map(String, Number)); is(trouble, Optional(String)); is(token, Number)
-		local sort, sorter = {}, nil --: is(sort, Map(String, String)); is(sorter, Optional(Function({ List(Thing) }, {})))
+		-- all_now: all that is in the folder; total: how many. order: the names of what is shown; places: the position of each in it; spots: the position that what isn't shown any more would have.
+		local all_now, total, order, places, spots, trouble, is_closed, token = listed.of({}), 0, {}, {}, {}, nil, false, 0
+		local function thing_at(name) return all_now.thing(name) end
+		--: is_function(thing_at, { String }, { Optional(Thing) })
+		--: is(all_now, listed.Listed); is(order, List(String)); is(places, Map(String, Number)); is(spots, Map(String, Number)); is(trouble, Optional(String)); is(token, Number)
+		local sort, sorter = {}, nil --: is(sort, Map(String, String)); is(sorter, Optional(Function({ listed.Listed, List(Number) }, {})))
 		-- properties: what the filter compares, by name.
 		local filter, properties = {}, {} --: is(filter, Map(String, String)); is(properties, Map(String, Compared))
 		local saved_filter = type(saved) == "table" and saved.is == "object" and saved.fields.filter or nil
@@ -81,22 +84,26 @@ return function(o)
 		local over = nil --: is(over, Optional(String))
 		local look_again, is_told = nil, false
 		--: is(look_again, Optional(Function({ Optional(Function({}, {})) }, {})))
+		local list_folder = around.list or function(at, _, done) listed.list(reach, types, at, done) end
+		--: is_function(list_folder, { String, Optional(listed.Listed), Function({ Optional(listed.Listed), String }, {}) }, {})
 		local hearers = {} --: is(hearers, List(Function({ Optional(String) }, {})))
 
 		-- What the view keeps in place after the next change (ui.control, Source).
 		local stays = nil --: is(stays, Optional(Function({ String }, { Optional(String), Boolean })))
+		-- The names whose previews were asked for since they were last made again.
+		local shown_now = {} --: is(shown_now, Set(String))
 		local function small_of(key)
 			--: is(key, String)
-			local one, now = by_name[key], held
+			shown_now[key] = true
+			local one, now = thing_at(key), held
 			if not one and now and key == held_key then return now.small end
 			return one and around.small(one)
 		end
 		--: is_function(small_of, { String }, { Optional(way.Small) })
 		local function is_cut(key)
 			--: is(key, String)
-			local one, ask = by_name[key], around.is_cut
-			if not one then return false end
-			return ask ~= nil and ask(one)
+			local ask = around.is_cut
+			return ask ~= nil and all_now.index[key] ~= nil and ask(thing.in_folder(reach, folder_at, key))
 		end
 		--: is_function(is_cut, { String }, { Boolean })
 		local source = { count = function()
@@ -114,19 +121,26 @@ return function(o)
 		end } --: is(source, controls.Source)
 		local choice = kept:choice("all")
 		local list = nil --: is(list, Optional(lists.ListBox))
+		-- The last answer, since it's asked for several times in a row, and making thousands of things takes seconds.
+		local last_all, last_keys, last_chosen = nil, {}, {} --: is(last_all, Optional(listed.Listed)); is(last_keys, List(String)); is(last_chosen, List(Thing))
 		local function chosen()
+			local keys = list and list:chosen() or {}
+			local is_known = last_all == all_now and #keys == #last_keys
+			if is_known then for i, key in ipairs(keys) do if last_keys[i] ~= key then is_known = false end end end
+			if is_known then return last_chosen end
 			local out = {} --: is(out, List(Thing))
-			for _, key in ipairs(list and list:chosen() or {}) do
-				local one = by_name[key]
+			for _, key in ipairs(keys) do
+				local one = thing_at(key)
 				if one then out[#out + 1] = one end
 			end
+			last_all, last_keys, last_chosen = all_now, keys, out
 			return out
 		end
 		--: is_function(chosen, {}, { List(Thing) })
 		local made = lists.new({ name = around.thing.name, source = source, asked = kept:asking():of(source), choice = choice, opens = around.opens, open = function(keys)
 			local all = {} --: is(all, List(Thing))
 			for _, key in ipairs(keys) do
-				local one = by_name[key]
+				local one = thing_at(key)
 				if one then all[#all + 1] = one end
 			end
 			around.run("open", all)
@@ -167,14 +181,14 @@ return function(o)
 		--: is_function(cells_of, { String, way.Small }, { Optional(shown.Shown) })
 		local function states_of(key)
 			--: is(key, String)
-			if over == key then return OVER elseif is_cut(key) then return CUT elseif key ~= held_key or by_name[key] then return NO_STATES end
+			if over == key then return OVER elseif is_cut(key) then return CUT elseif key ~= held_key or all_now.index[key] then return NO_STATES end
 			return (over or "") ~= "" and AWAY or HELD
 		end
 		--: is_function(states_of, { String }, { List(String) })
 		local function row(key)
 			--: is(key, String)
 			noted:read("entry " .. key)
-			local one, seen = by_name[key], nil
+			local one, seen, at = thing_at(key), nil, all_now.index[key]
 			--: is(seen, Optional(things.Cell))
 			local small = small_of(key)
 			if small and small.picture then
@@ -190,7 +204,7 @@ return function(o)
 			local cells = { seen, title } --: is(cells, List(things.Cell))
 			local texts = {} --: is(texts, List(String))
 			for _, part in ipairs(parts) do
-				local text = one and arranging.text(part, one, around.written, small and small.count) or ""
+				local text = at and arranging.text(part, all_now, at, around.written, small and small.count) or ""
 				if text ~= "" then texts[#texts + 1] = text end
 			end
 			if #parts > 0 then cells[3] = { look = rule("note"), text = table.concat(texts, " · ") } end
@@ -200,14 +214,14 @@ return function(o)
 		local function list_row(key)
 			--: is(key, String)
 			noted:read("entry " .. key)
-			local one, icon = by_name[key], { kind = "group", key = "box", look = rule("icon_other"), children = {} } --: is(icon, things.Thing)
+			local one, at, icon = thing_at(key), all_now.index[key], { kind = "group", key = "box", look = rule("icon_other"), children = {} } --: is(icon, things.Thing)
 			local small = small_of(key)
 			if small and small.picture then icon = { kind = "group", key = "middle", look = rule("icon_middle"), children = { { kind = "picture", key = "picture", look = rule("icon_seen"), picture = key, label = "" } } }
 			elseif one and thing.part(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", look = rule("icon_place"), children = {} } end
 			local link_to, title = around.link_to, { look = rule("title"), text = key } --: is(title, things.Cell)
 			if link_to and one then title = { look = rule("title"), thing = { kind = "link", key = "open", text = key, to = link_to(one) } } end
 			local cells = { { look = rule("icon"), thing = icon }, title } --: is(cells, List(things.Cell))
-			for i, part in ipairs(parts) do cells[#cells + 1] = { look = rule("part_" .. i), text = one and arranging.text(part, one, around.written, small and small.count) or "" } end
+			for i, part in ipairs(parts) do cells[#cells + 1] = { look = rule("part_" .. i), text = at and arranging.text(part, all_now, at, around.written, small and small.count) or "" } end
 			return cells
 		end
 		--: is_function(list_row, { String }, { List(things.Cell) })
@@ -226,7 +240,7 @@ return function(o)
 			if not names then return end
 			if choice_now() ~= chosen_then then brought = nil return end
 			for _, name in ipairs(names) do
-				if by_name[name] then continue end
+				if all_now.index[name] then continue end
 				waits = waits - 1
 				if waits < 0 then brought = nil end
 				return
@@ -245,7 +259,7 @@ return function(o)
 		end
 		-- Sorts and filters what is there. before: what was there until now; nil: the person has chosen another order or filter, which is shown from its beginning, or where the selection is.
 		local function arrange(before)
-			--: is(before, Optional(Map(String, Thing)))
+			--: is(before, Optional(listed.Listed))
 			local wanted, sort_now = around.seen("folder", around.thing).sort, sorter
 			if not sort_now or not is_same(sort, wanted) then
 				sort = copy_of(wanted)
@@ -253,33 +267,38 @@ return function(o)
 				sorter = sort_now
 			end
 			local conditions = arranging.conditions(filter, around.clock and around.clock() or { now = 0, midnight = 0 })
-			local list, old_order, old_places = {}, order, places --: is(list, List(Thing))
-			total = 0
-			for _, one in pairs(by_name) do
-				total = total + 1
+			local list, old_order, old_places, all = {}, order, places, all_now --: is(list, List(Number))
+			total = #all.names
+			for i, name in ipairs(all.names) do
 				if #conditions > 0 then
-					local known = properties[one.name]
-					if not known or known.thing ~= one then
-						known = { thing = one, all = property.folded(arranging.properties(one)) } --: is(known, Compared)
-						properties[one.name] = known
+					local known = properties[name]
+					if not known or known.mark ~= all.mark(i) then
+						known = { mark = all.mark(i), all = property.folded(arranging.properties(all, i)) } --: is(known, Compared)
+						properties[name] = known
 					end
 					if not property.fits_folded(known.all, conditions) then continue end
 				end
-				list[#list + 1] = one
+				list[#list + 1] = i
 			end
+			if #conditions == 0 then properties = {} end
 			local now_held = held
 			if now_held then
 				local key, n = now_held.name, 1
-				while by_name[key] do
+				while all.index[key] do
 					n = n + 1
 					key = now_held.name .. " " .. n
 				end
 				held_key = key
-				list[#list + 1] = { at = "", seen = "", type = "files.file.File", name = key, value = {}, can = {} }
+				-- Only while it's sorted.
+				all.names[#all.names + 1], list[#list + 1] = key, total + 1
 			end
-			sort_now(list)
+			sort_now(all, list)
 			order, places, spots = {}, {}, {}
-			for i, one in ipairs(list) do order[i], places[one.name] = one.name, i end
+			for i, number in ipairs(list) do
+				local name = all.names[number] or ""
+				order[i], places[name] = name, i
+			end
+			if now_held then table.remove(all.names) end
 			local next_ = #order + 1
 			for i = #old_order, 1, -1 do
 				local name = old_order[i] or ""
@@ -290,15 +309,15 @@ return function(o)
 				local was = before
 				local function is_unchanged(name)
 					--: is(name, String)
-					local one, other = by_name[name], was[name]
-					return one ~= nil and other ~= nil and one.seen == other.seen
+					local one, other = all.index[name], was.index[name]
+					return one ~= nil and other ~= nil and all.mark(one) == was.mark(other)
 				end
 				--: is_function(is_unchanged, { String }, { Boolean })
 				-- What has changed itself can be elsewhere by now, so the next one that hasn't stays in place.
 				stays = function(key)
 					--: is(key, String)
 					local at = old_places[key]
-					if not at or not by_name[key] or is_unchanged(key) then return nil, false end
+					if not at or not all.index[key] or is_unchanged(key) then return nil, false end
 					for i = at + 1, #old_order do
 						local name = old_order[i] or ""
 						if places[name] and is_unchanged(name) then return name, false end
@@ -316,32 +335,32 @@ return function(o)
 			end
 			noted:wrote("all")
 		end
-		--: is_function(arrange, { Optional(Map(String, Thing)) }, {})
+		--: is_function(arrange, { Optional(listed.Listed) }, {})
 		local is_first = true
 		local function came(all)
-			--: is(all, Map(String, Thing))
-			local before = by_name
-			by_name = all
-			for name in pairs(drawn) do if not all[name] then drawn[name] = nil end end
-			for name in pairs(properties) do if not all[name] then properties[name] = nil end end
-			for name, one in pairs(all) do
-				local old = before[name]
+			--: is(all, listed.Listed)
+			local before = all_now
+			all_now = all
+			for name in pairs(drawn) do if not all.index[name] then drawn[name] = nil end end
+			for name in pairs(properties) do if not all.index[name] then properties[name] = nil end end
+			for i, name in ipairs(all.names) do
+				local old = before.index[name]
 				-- A different item with the same name, or changed content.
-				if old and old.seen ~= one.seen then noted:wrote("entry " .. name) end
+				if old and before.mark(old) ~= all.mark(i) then noted:wrote("entry " .. name) end
 			end
 			arrange(before)
 			if not is_first then
 				local count, first = 0, nil --: is(first, Optional(String))
-				for name in pairs(all) do if not before[name] and not places[name] then count, first = count + 1, name end end
+				for _, name in ipairs(all.names) do if not before.index[name] and not places[name] then count, first = count + 1, name end end
 				if first then around.say(count == 1 and "“" .. first .. "” is hidden by the filter" or count .. " new items are hidden by the filter") end
 			end
 			-- It went while the window was closed, so its place isn't known. As the active one it would scroll to the beginning.
 			local active = choice.active
-			if is_first and active and not all[active] then choice:activate(nil) end
+			if is_first and active and not all.index[active] then choice:activate(nil) end
 			is_first = false
 			choose_brought()
 		end
-		--: is_function(came, { Map(String, Thing) }, {})
+		--: is_function(came, { listed.Listed }, {})
 
 		-- Sorting and filtering ----------------------------------------------------------------------------------------
 
@@ -516,8 +535,8 @@ return function(o)
 			noted:read("all")
 			local counts, wanted, of_kinds, dates, sizes = {}, {}, {}, {}, {}
 			--: is(counts, Map(String, Number)); is(wanted, Set(String)); is(of_kinds, List(choosers.Choice)); is(dates, List(choosers.Choice)); is(sizes, List(choosers.Choice))
-			for _, one in pairs(by_name) do
-				local kind = arranging.kind_of(one)
+			for i in ipairs(all_now.names) do
+				local kind = arranging.kind_of(all_now, i)
 				counts[kind] = (counts[kind] or 0) + 1
 			end
 			for id in (filter.kinds or ""):gmatch("%S+") do wanted[id] = true end
@@ -659,7 +678,12 @@ return function(o)
 				if now then now.again() end
 				hearers[#hearers + 1] = done
 				local all = {} --: is(all, List(Thing))
-				for _, one in pairs(by_name) do all[#all + 1] = one end
+				-- Those that are shown; previews of others are made when they're shown.
+				for name in pairs(shown_now) do
+					local one = thing_at(name)
+					if one then all[#all + 1] = one end
+				end
+				shown_now = {}
 				around.small_again(all)
 				if look_again then look_again() end
 			end, is_paper = true, takes = function()
@@ -671,7 +695,7 @@ return function(o)
 					local outer, last = path:match("^(.*)/([^/]+)$")
 					if not outer or not last then return false end
 					-- The box of each item including its name, and the scroll bar.
-					return last == "bar" or by_name[percent.decoded(last)] ~= nil and by_name[percent.decoded(outer:match("[^/]*$") or "")] == nil
+					return last == "bar" or all_now.index[percent.decoded(last)] ~= nil and all_now.index[percent.decoded(outer:match("[^/]*$") or "")] == nil
 				end }
 			end,
 			things = { chosen = function() return searching and {} or chosen() end, choose = function(one) choice:only({ one.name }) end, came = function(names)
@@ -681,7 +705,7 @@ return function(o)
 			end, held = function(now)
 				if now == held then return end
 				held, held_key = now, nil
-				arrange(by_name)
+				arrange(all_now)
 				if held_key then noted:wrote("entry " .. held_key) end
 			end, renamed = function(from, to) if choice:has(from) then choice:only({ to }) end end, over = function(paths)
 				local now = nil --: is(now, Optional(String))
@@ -690,8 +714,9 @@ return function(o)
 					now = ""
 					for _, path in ipairs(paths) do
 						for part in path:gmatch("[^/]+") do
-							local one = by_name[percent.decoded(part)]
-							if one and thing.part(types, one, "folders.folder.Folder") then now = one.name end
+							local name = percent.decoded(part)
+							local at = all_now.index[name]
+							if at and all_now.is_folder(at) then now = name end
 						end
 					end
 				end
@@ -702,7 +727,7 @@ return function(o)
 				if searching then return nil end
 				for _, path in ipairs(paths) do
 					for part in path:gmatch("[^/]+") do
-						local one = by_name[percent.decoded(part)]
+						local one = thing_at(percent.decoded(part))
 						if one then return one end
 					end
 				end
@@ -712,15 +737,13 @@ return function(o)
 		look_again = function(done)
 			token = token + 1
 			local mine = token
-			thing.list(reach, types, folder_at, function(listed, why)
+			list_folder(folder_at, all_now, function(all, why)
 				if is_closed or mine ~= token then
 					if done then done() end
 					return
 				end
-				local all = {} --: is(all, Map(String, Thing))
-				trouble = not listed and why or nil
-				for _, one in ipairs(listed or {}) do if not thing.is_hidden(one) then all[one.name] = one end end
-				came(all)
+				trouble = not all and why or nil
+				came(all or listed.of({}))
 				if done then done() end
 				local heard = hearers
 				hearers = {}
