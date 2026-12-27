@@ -240,6 +240,7 @@ The user went through docs/questions.md. Their words, by entry:
 - Every text a person sees in the app is written by [texts.md](texts.md). On its vocabulary questions (picture or image, and the like): "common sense plz up to u".
 - From using it: "ooh what about font file preview/install windows"; "foldable ranges are cool but wrong cursor, same with the ellipsis"; "ooo we could highlight the range that would be folded"; "ooh and see if the shebang would work by e.g. checking PATH"; "ooo and offer to run various files with shebangs"; "ohh and run e.g. shellcheck too".
 - From using it: "ooh how do i like re-open a window i accidentally closed"; "can ctrl+k factor in selection?"; "also file search feels a little expensive so maybe need to be configurable and/or explicitly triggered".
+- From using it: "sometimes closing image window takes a while idk why".
 
 ## Status, December 27, 2026
 
