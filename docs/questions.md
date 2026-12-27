@@ -504,3 +504,8 @@ Taken without asking; each is one line to change.
 - **The setting is `button_content`** (`icon`, `label`, `icon_and_label`) in `appearance`. The player's bar always shows signs, as its labels change with what plays.
 - **The search window (Ctrl+K) shows no signs yet:** its first cell takes pictures, not drawn shapes. The marking menu has them.
 - **In the page** the signs are pictures made from the same shapes in the colors of the settings, as its other signs already were, not shapes in the text's own color.
+
+## Popups and the menu with all actions (December 27, 2026)
+- **How large a panel of choices can be.** The menu with all actions was larger than the screen (from a folder 1369 × 1350 logical pixels on 1920 × 1080). Taken: every panel is at most 720 wide and half as high as a window can be on its screen, and scrolls; groups that don't fit side by side continue below the others. Both numbers are constants, not settings.
+- **Group headings scroll away with their entries.** Taken: not kept in sight, as the groups stand in several rows of columns once the width is limited, so there is no single heading that belongs at the top.
+- **Typing doesn't narrow the menu with all actions.** Taken: not built. The search (Ctrl+K) lists the same actions and narrows them; what the menu itself becomes is undecided.

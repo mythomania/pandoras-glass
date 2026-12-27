@@ -6,6 +6,7 @@
 --     beside: what stands on which side of a window (everything.shipped). tabs_above(): whether the tab strip is above the controls that are above the window, and not between them and the window
 --     blurs(can): whether the desktop can blur what is behind a window. picture_of(list, w, h, scale): draws a display list on the CPU, w by h device pixels
 local arranges = require("ui.arrange")
+local bars = require("ui.bar")
 local besides = require("ui.beside")
 local buttons = require("ui.buttons")
 local bindings = require("ui.bindings")
@@ -111,6 +112,8 @@ end } --: is(WRAPPED, elements.Arrange)
 
 -- The controls above a small window can be this wide together, although it's narrower; and what is left for the last one, after a row of buttons. Logical pixels.
 local LEAST_ROW, AFTER_ROW = 480, 40
+-- A panel of choices is at most this wide, and half as high as a window can be on its screen (PANEL_HIGH of it, or of ROOM_HIGH if the desktop doesn't say). Logical pixels.
+local PANEL_WIDE, PANEL_HIGH, ROOM_HIGH = 720, 0.5, 960
 
 local function wide(least)
 	--: is(least, Number)
@@ -282,8 +285,15 @@ local function open_window(o, options, over, is_added)
 	-- Settings of the content (ui.chooser): the one whose panel is shown, or is to be.
 	local open_id = nil --: is(open_id, Optional(String))
 	local panel, panel_of = nil, "" --: is(panel, Optional(nears.Near))
+	-- How far the open panel is scrolled.
+	local scrolled = { bar = bars.new() }
 	local function open_chooser(id)
 		--: is(id, Optional(String))
+		if open_id ~= id then
+			-- A panel opens at its top, as a menu does: where the one before it was scrolled to is kept with the window (ui.kept) and would be taken up again.
+			scrolled.bar = bars.new()
+			scrolled.bar:go(0)
+		end
 		open_id = id
 		if panel and panel_of ~= id then
 			panel:close()
@@ -343,7 +353,10 @@ local function open_window(o, options, over, is_added)
 		local now = open_id and control(open_id)
 		local chooser = now and now.chooser
 		if not chooser then return nothing() end
-		return choosers.panel(chooser, { person = person, colors = options.seen().panel, is_open = true, press = function() open_chooser(nil) end })
+		local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
+		if inside then room_w, room_h = inside.win:room() end
+		return choosers.panel(chooser, { person = person, colors = options.seen().panel, is_open = true, press = function() open_chooser(nil) end, bar = scrolled.bar,
+			most = { w = math.min(PANEL_WIDE, room_w or PANEL_WIDE), h = math.floor((room_h or ROOM_HIGH) * PANEL_HIGH) } })
 	end
 	--: is_function(panel_near, { String }, { elements.Element })
 	-- over_x: where the pointer is on it, from the left edge of the window (logical pixels). tip_of: what a slider says about the place under the pointer
