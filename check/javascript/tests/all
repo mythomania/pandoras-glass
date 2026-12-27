@@ -45,7 +45,6 @@ part() {
 		cp check/javascript/tests/package.json "$tmp/line/page/"
 		node tests/page/line_cases.mjs "$tmp/line/page"
 		node tests/page/line_random.mjs "$tmp/line/page" "$tmp/line/handed.lua" "$2" "$3" ;;
-	songs) node tests/page/songs_random.mjs "$tmp/songs/page" "$tmp/songs/handed.lua" "$2" "$3" ;;
 	program)
 		check/run javascript/tests/run_in_lua.lua "page.$2" "$3" "$4" "$5" > "$tmp/$2.lua.txt"
 		node check/javascript/tests/run.mjs "$tmp/page" "tests/page/$2.js" "$3" "$4" "$5" > "$tmp/$2.js.txt"
@@ -62,15 +61,12 @@ part() {
 		types "$tmp/types"
 		cp -r "$tmp/line/page" "$tmp/line_types"
 		types "$tmp/line_types"
-		types "$tmp/songs/page"
-		echo "$(find "$tmp/types" "$tmp/line_types" "$tmp/songs/page" -name '*.js' | wc -l) files without an error" ;;
+		echo "$(find "$tmp/types" "$tmp/line_types" -name '*.js' | wc -l) files without an error" ;;
 	maps) node check/javascript/tests/maps.mjs "$tmp/page" ;;
 	# All in one file does the same, and its map is right.
 	one)
 		check/run javascript/tests/one_test.lua
 		cp -r "$tmp/page" "$tmp/one_page"
-		cp -r "$tmp/songs/page" "$tmp/one_page/songs"
-		rm "$tmp/one_page/songs/tsconfig.json" 2> /dev/null || true
 		echo "$programs" | while read -r name first last count; do
 			printf 'import { run } from "./tests/page/%s.js";\nfor (let seed = %s; seed <= %s; seed++) run(seed, %s, (text) => console.log(text));\n' \
 				"$name" "$first" "$first" "$count" > "$tmp/one_page/$name.js"
@@ -81,13 +77,7 @@ part() {
 			unpack "$tmp/one.$name.txt" "$tmp/one.$name"
 			node "$tmp/one.$name/$name.js" | cmp - "$tmp/$name.many.txt"
 			node check/javascript/tests/maps.mjs "$tmp/one.$name"
-		done
-		check/run javascript/one.lua "$tmp/one_page/songs" songs_page.js > "$tmp/one.songs.txt"
-		mkdir "$tmp/one.songs"
-		cp check/javascript/tests/package.json "$tmp/one.songs/"
-		unpack "$tmp/one.songs.txt" "$tmp/one.songs"
-		node --check "$tmp/one.songs/songs_page.js"
-		node check/javascript/tests/maps.mjs "$tmp/one.songs" ;;
+		done ;;
 	alone)
 		for file in $files; do
 			mkdir "$tmp/one"
@@ -166,9 +156,6 @@ cp check/javascript/tests/package.json "$tmp/page/"
 page/build "$tmp/page" $files 2>&1
 mkdir "$tmp/line"
 page/build "$tmp/line/page" handed=tests/page/things.lua:Handed 2>&1
-mkdir "$tmp/songs"
-page/build "$tmp/songs/page" handed=lua/example/song_handed.lua:Handed 2>&1
-cp check/javascript/tests/package.json examples/songs_page.js "$tmp/songs/page/"
 
 chromium=${CHROMIUM-$(command -v chromium || command -v google-chrome || true)}
 firefox=${FIREFOX-$(command -v firefox || true)}
@@ -187,7 +174,6 @@ quarter=$(((${COUNT:-40} + 3) / 4))
 		echo maps
 		echo one
 		echo "line $seed $((seed + 99))"
-		echo "songs $seed $((seed + 59))"
 		echo "$programs" | sed 's/^/program /'
 		if [ -n "$chromium" ]; then echo "browser chromium $chromium"; else echo "skipped: no Chromium here" >&2; fi
 		if [ -n "$firefox" ]; then echo "browser firefox $firefox"; else echo "skipped: no Firefox here" >&2; fi

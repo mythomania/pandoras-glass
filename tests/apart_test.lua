@@ -29,18 +29,6 @@ local function as_person(script, ...)
 	return ok, said, written
 end
 
--- Starts the songs without saying where they are kept, stops them once they have printed the link, and says which files of songs
--- there are in tests/apart's folders.
-local SONGS = [[
-mkfifo "$dir/own/said"
-"$root/bin/luajit" "$root/examples/run.lua" songs browser > "$dir/own/said" 2>&1 & program=$!
-while read -r line; do
-	case $line in http://*) echo "a link"; kill -TERM $program ;; esac
-done < "$dir/own/said"
-wait $program || true
-[ -z "${TESTS_APART:-}" ] || (cd "$TESTS_APART" && find . -type f -path "*song*")
-]]
-
 function T.the_folders_and_variables_are_others()
 	local ok, said, written = as_person([[
 		"$root/tests/apart" sh -c 'for name in HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_CACHE_HOME XDG_DATA_HOME XDG_RUNTIME_DIR; do
@@ -62,17 +50,6 @@ function T.all_that_starts_tests_goes_through_it()
 		grep -q '|| exec .*/apart"\{0,1\} ' "$file" || echo "$file"
 	done]], "sh", support.root)
 	eq(without, "", "these don't go through it")
-end
-
-function T.the_songs_keep_nothing_with_the_person()
-	local ok, said, written = as_person([["$root/tests/apart" sh -c "$1"]], SONGS)
-	eq(ok, true, said) eq(written, "")
-	-- The store, and what SQLite has beside it.
-	local first, rest = said:match("^([^\n]*)\n(.*)$")
-	eq(first, "a link") eq(((rest or ""):gsub("%./state/everything/stores/songs[%w-]*\n?", "")), "")
-	-- And this would notice it: without tests/apart, that is with the person.
-	local _, _, theirs = as_person(SONGS)
-	eq(theirs:find("./state/everything/stores/songs", 1, true) ~= nil, true, "nothing was found: " .. theirs)
 end
 
 for _, kind in ipairs({ "chromium", "firefox" }) do

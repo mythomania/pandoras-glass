@@ -81,7 +81,7 @@ The server also answers only requests with its own `Host` and `Origin`, which pr
 
 ### HTTPS
 
-The server listens only on localhost unless it's told otherwise, and doesn't do TLS itself. Put a reverse proxy such as `tailscale serve` in front, which must pass `Host` on unchanged, and tell the program its public address (`address=` in `examples/run.lua`).
+The server listens only on localhost unless it's told otherwise, and doesn't do TLS itself. Put a reverse proxy such as `tailscale serve` in front, which must pass `Host` on unchanged, and tell the program its public address (`addresses` in the sharing settings, `lua/everything/sharing.lua`).
 Without HTTPS, browsers disable clipboard access for scripts, and others in the network can read along. `tailscale serve` publishes the computer's name in the certificate transparency log. This setup was tested with a similar proxy (`tests/front.js`), not with Tailscale itself.
 
 If the address is `localhost`, no QR code is shown, because it would lead a phone to itself.

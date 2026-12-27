@@ -17,8 +17,6 @@ local SOURCES = {
 	{ library = "harfbuzz", reader = "comments", directory = "harfbuzz-15.2.0/src/", version = "harfbuzz 15.2.0",
 		url = "https://github.com/harfbuzz/harfbuzz" },
 	-- What only the code says holds for this version alone.
-	{ library = "box2d", reader = "checks", directory = "box2d-3.2.0/", version = "box2d 3.2.0", is_code = true, digit = "2",
-		url = "https://github.com/erincatto/box2d" },
 	{ library = "box3d", reader = "checks", directory = "box3d-0.1.0/", version = "box3d 0.1.0", is_code = true, digit = "3",
 		url = "https://github.com/erincatto/box3d" },
 }
