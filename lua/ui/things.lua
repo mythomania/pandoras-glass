@@ -39,6 +39,8 @@ local M = {}
 -- wave: the waveform of what it goes through, drawn in a window where the slider is long enough. live: as ui.toolbar's Slider has it: the value at this moment, which
 -- a window draws instead of `value`, anew by itself.
 --: Range = { kind = "range", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, value = Number, text = String, set = Function({ Number, Boolean }, {}), off = Optional(Boolean), wave = Optional(toolbars.Wave), live = Optional(Function({}, { Number })) }
+-- A share from 0 to 1 that is shown as a bar and can't be changed, such as how full a disk is: ARIA's meter. text: the value in words, such as "62%".
+--: Meter = { kind = "meter", key = String, look = Optional(looks.Rule), states = Optional(List(String)), label = String, value = Number, text = String }
 -- A collapsible section. The content only exists while it's open.
 --: Unfold = { kind = "unfold", key = String, look = Optional(looks.Rule), states = Optional(List(String)), text = String, open = Boolean, set = Function({ Boolean }, {}), inside = Thing }
 -- is_navigation: links to elsewhere, a landmark for screen readers. menu: a context menu. It makes the group focusable, so that it can be opened with the keyboard.
@@ -65,7 +67,7 @@ local M = {}
 -- A document from elsewhere, such as HTML, with its own styles and scrolling. As the page's main it fills the page; elsewhere it's as high as its content, up to 20.
 -- document: a name that the program resolves for ui.shown (pages.part) and ui.page (a frame address, pages.framed).
 --: Document = { kind = "document", key = String, look = Optional(looks.Rule), states = Optional(List(String)), document = String, label = String }
---: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Range, Unfold, Group, Table, Plane, Document)
+--: Thing = OneOf(Heading, Text, Picture, Link, Button, Field, Check, Choose, Range, Meter, Unfold, Group, Table, Plane, Document)
 
 -- A modal dialog. close(): called for Escape.
 --: Dialog = { kind = "dialog", key = String, look = Optional(looks.Rule), states = Optional(List(String)), name = String, open = Boolean, close = Function({}, {}), children = List(Thing) }

@@ -462,6 +462,11 @@ local function thing(on, el)
 		local wave = el.wave
 		if wave and wave.columns then all:add("data-wave", "1"):add("style", "--at: " .. math.floor(el.value * 1000 + 0.5) / 10 .. "%; --wave: " .. M.wave_shape(wave)) end
 		return { element("input", all:add("aria-label", el.label):add("aria-valuetext", el.text):on("disabled", el.off).list, {}, from) }
+	elseif el.kind == "meter" then
+		-- ui.styles fills it up to --at.
+		local share = math.max(0, math.min(1, el.value))
+		all:add("role", "meter"):add("aria-label", el.label):add("aria-valuemin", "0"):add("aria-valuemax", "100"):add("aria-valuenow", ("%d"):format(math.floor(share * 100 + 0.5))):add("aria-valuetext", el.text)
+		return { element("span", all:add("style", "--at: " .. math.floor(share * 1000 + 0.5) / 10 .. "%").list, {}, from) }
 	elseif el.kind == "field" then return { field_of(on, el, id) }
 	elseif el.kind == "check" then
 		local states = {}

@@ -27,7 +27,7 @@ local huge = math.huge
 
 -- Roles whose name covers all of their content (ARIA's "children presentational", and menu items).
 local WHOLE = { button = true, checkbox = true, radio = true, option = true, menuitem = true, menuitemcheckbox = true,
-	menuitemradio = true, scrollbar = true, slider = true, separator = true, switch = true, tab = true, img = true }
+	menuitemradio = true, scrollbar = true, slider = true, meter = true, separator = true, switch = true, tab = true, img = true }
 --: is(WHOLE, Map(String, Boolean))
 
 local Meaning = {}

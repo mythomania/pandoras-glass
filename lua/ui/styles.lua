@@ -160,6 +160,9 @@ M.BASE = [[
 	[type="radio"]:checked::before { clip-path: circle(25%); }
 
 	[type="range"] { accent-color: currentcolor; cursor: pointer; }
+	/* A meter (ui.markup): a bar in the text's color up to the value, --at. */
+	[role="meter"] { display: block; block-size: .375em; min-inline-size: 3em; border-radius: .1875em; background: linear-gradient(to right, currentcolor var(--at), color-mix(in srgb, currentcolor 30%, transparent) var(--at)); }
+	[role="meter"]:dir(rtl) { background: linear-gradient(to left, currentcolor var(--at), color-mix(in srgb, currentcolor 30%, transparent) var(--at)); }
 	/* What moves with the sound: in_page.playing_here sets its shape. On ::before, so that all of the button takes clicks. */
 	/* A slider with a waveform (ui.markup): the track is the waveform, in the text's color up to the value. The thumb stays where the colors meet, unseen. */
 	[type="range"][data-wave] { appearance: none; background: none; block-size: 1.75em; margin: 0; }
@@ -243,11 +246,11 @@ M.BASE = [[
 ]]
 
 -- What has the rule that is named like a kind, in the order in which they are written.
-local KINDS = { "page", "top", "heading", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "range", "unfold", "summary",
+local KINDS = { "page", "top", "heading", "text", "picture", "link", "button", "field", "check", "box", "one_of", "choices", "range", "meter", "unfold", "summary",
 	"group", "table", "row", "cell", "plane", "mark", "draft", "dialog", "menu", "item", "separator" }
 --: is(KINDS, List(String))
 local ELEMENTS = { page = "body", top = "header", heading = "h1", text = "p", picture = "img", link = "a", button = "button", field = "input", check = "label",
-	box = "label > input", one_of = "select", choices = "fieldset", range = '[type="range"]', unfold = "details", summary = "summary", group = "div", plane = "figure", mark = "figure > span > span", draft = "figure > span > b", table = "table", row = "tr",
+	box = "label > input", one_of = "select", choices = "fieldset", range = '[type="range"]', meter = '[role="meter"]', unfold = "details", summary = "summary", group = "div", plane = "figure", mark = "figure > span > span", draft = "figure > span > b", table = "table", row = "tr",
 	cell = "td", dialog = "dialog", menu = "menu", item = "menu button", separator = 'menu > [role="separator"]' }
 --: is(ELEMENTS, Map(String, String))
 -- What stands for a kind in a page that has things of others that are written with the same element.
