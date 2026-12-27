@@ -4,6 +4,7 @@
 --   lists({ sys, sounds, folder, interval_ms, open, reach, shipped, written }) -> { begins, tools, sources, history, named }. history: the record of the windows' steps (everything.history).
 --     named(places) -> places, with what the window of each list is called added by its address (everything.program's `places`) folder(path): a folder of the disk. interval_ms(): between two times of looking, for those that measure.
 --     sounds: nil, or everything.starting.sound_connections' `listed`: what gives and takes sound as a list
+--     trash: files.trash' Trash, which is a list if it can be listed
 --     open(at, title): shows what is at an address. shipped: everything.shipped. written(name, value): as everything.words writes a value
 --     begins: by address, as web.reaching has them. tools: actions that need no window, by the ids that everything.shipped has
 --     sources: of the search window (everything.sources), one for each list that shipped.sources names by the list's address: its rows, found by their names
@@ -98,6 +99,13 @@ return function(o)
 		begins[SOUNDS] = function(side) return require("everything.sound_rows_carried").Listing(side).write(sounds.listing(), SOUNDS) end
 		add_tool("sounds", SOUNDS, "Audio apps and devices")
 		add_source(SOUNDS, require("everything.list_kinds").sounds, "Audio", { "app" }, function(told) return sounds.listing().list(told) end)
+	end
+	-- The trash, on a system whose trash can be listed (files.trash): a place like a folder, shown by everything.ways.trash.
+	local trashed = o.trash and require("files.listed_trash").new({ trash = o.trash, at = o.folder, tools = { now_ms = o.sys.now_ms, wake = o.sys.wake } })
+	if trashed then
+		local place = require("everything.trash_place")
+		begins[place.PLACE] = function(side) return require("files.trashed_carried").Listing(side).write(trashed, place.PLACE) end
+		tools[#tools + 1] = { id = "trash", run = function() o.open(place.PLACE, place.TITLE) end }
 	end
 	-- The steps of all windows. The windows are handed the same record (everything.program's `history`), which is why it's made here and given back.
 	local history = require("everything.history").new({ tools = { now_ms = o.sys.now_ms, wake = o.sys.wake }, unix_time = o.sys.unix_time })

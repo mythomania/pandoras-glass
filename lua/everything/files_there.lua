@@ -72,7 +72,7 @@ return function(reach, files_at, removed_at)
 	end
 	--: is_function(copy, { thing.Thing, String, String, doing.Copied }, { Optional(results.Running) })
 
-	local files = { key = function(at) return at end, is_in_trash = function(at) return texts.starts(at, removed_at .. "/") end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
+	local files = { trashed = function() return nil end, key = function(at) return at end, is_in_trash = function(at) return texts.starts(at, removed_at .. "/") end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
 		given_folder(folder_at, function(folder, why)
 			if folder == nil then return told(why) end
 			reach.call(one.seen, "move_to", object({ folder = folder, name = name }), function(moved) told(moved.is ~= "done" and results.why(moved) or nil) end)
