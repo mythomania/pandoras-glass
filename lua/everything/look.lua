@@ -21,6 +21,7 @@ local M = {}
 --: Options = { first = declared.Fields, settings = own_settings.Settings, usual_font = Optional(Function({ Boolean }, { Optional(String) })) }
 --: Looks = {
 --:     seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }),
+--:     seen_in = Optional(Function({ Optional(String), Optional(String), Optional(Number), List(String), Boolean }, { seens.Seen })),
 --:     is_dark = Function({}, { Boolean }),
 --:     blurs = Function({ Boolean }, {}),
 --:     by_desktop = Function({ Boolean }, {}),
@@ -72,7 +73,7 @@ function M.new(o)
 		return (last == "method" or last == "passes") and "Not used " .. where .. "." or nil
 	end
 	--: is_function(note, { List(String), String }, { Optional(String) })
-	return { seen = look.seen, is_dark = look.is_dark, blurs = look.blurs, by_desktop = look.by_desktop, redress = look.redress, holds = holds, note = note, follow = function(f)
+	return { seen = look.seen, seen_in = look.seen_in, is_dark = look.is_dark, blurs = look.blurs, by_desktop = look.by_desktop, redress = look.redress, holds = holds, note = note, follow = function(f)
 		--: is(f, Function({}, {}))
 		followers[f] = true
 		return function() followers[f] = nil end

@@ -1,6 +1,7 @@
 -- What a look (everything.look) means for each thing that is drawn: its sheets and colors.
 --
---   seen.new(look, is_blurred, least, font, code_font) -> Seen. look: a Layer of everything.declared_settings. least: how opaque windows are at least, or nil. The fonts are those of the look. is_blurred: the desktop blurs what is behind the program's own windows, so less is needed to read what is on them
+--   seen.new(look, is_blurred, least, font, code_font, is_opacity_set, is_readable) -> Seen. look: a Layer of everything.declared_settings. least: how opaque windows are at least, or nil. The fonts are those of the look. is_blurred: the desktop blurs what is behind the program's own windows, so less is needed to read what is on them
+--     is_readable: the window shows text that has to stay readable over other windows; it's the Seen's `readable`. fade_below: how much of the program's windows under such a window is taken away, 0 to 1
 --     Seen: folder(size, wides), text(size), data(size), table(size): sheets for things, or letters, of that size. cells: the colors of the cells of a table. unknown, palette, sharing: sheets. picture(behind): "nothing", "color" or "checkerboard"; behind: which of them the look says
 --       through: whether clicks on what is empty in the window go to what is behind it. lists: the sort, filter and layout of each kind of list, by the kind's id, as everything.arranging has them. help: what is shown by itself while typing
 --       marking, panel: the colors of the marking menu, and of what opens over the content. backdrop: what is done to what lies behind the surfaces
@@ -42,7 +43,7 @@ local floor, max, min = math.floor, math.max, math.min
 --: Document = { sheet = looks.Sheet, ink = Number, pale = Number, line = Number, accent = Number, raised = Number, letters = Number, own_paper = Number, halo = Optional({ color = Number, wide = Number }) }
 -- opaque: the colors of a control that lies over other text.
 -- edit_on_open: whether editing is on as soon as it's opened.
---: Seen = { edit_on_open = Boolean, picture_background = Optional(Number), opaque = markings.Colors, background = Optional(Background), picture_mode = String, insets = Optional(List(Number)), document = Document, search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, font_file = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String, Optional(Number) }, { looks.Sheet }), behind = String, through = Boolean, lists = Map(String, ListLook), help = Help, editor = declared_settings.TextEditor, hides = Function({ String }, { Boolean }), model = declared_settings.Model, font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.Colors, marking = markings.Colors, panel = markings.Colors, backdrop = Backdrop, marking_opacity = Number, panel_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
+--: Seen = { readable = Boolean, fade_below = Number, edit_on_open = Boolean, picture_background = Optional(Number), opaque = markings.Colors, background = Optional(Background), picture_mode = String, insets = Optional(List(Number)), document = Document, search = Function({ Number }, { looks.Sheet }), folder = Function({ Number, Optional(List(Number)) }, { looks.Sheet }), data = Function({ Number }, { looks.Sheet }), text = Function({ Number }, { looks.Sheet }), table = Function({ Number }, { looks.Sheet }), cells = grid_shown.Colors, unknown = looks.Sheet, font_file = looks.Sheet, palette = looks.Sheet, sharing = looks.Sheet, picture = Function({ String, Optional(Number) }, { looks.Sheet }), behind = String, through = Boolean, lists = Map(String, ListLook), help = Help, editor = declared_settings.TextEditor, hides = Function({ String }, { Boolean }), model = declared_settings.Model, font = Optional(choices.Choice), code_font = Optional(choices.Choice), colors = markings.Colors, marking = markings.Colors, panel = markings.Colors, backdrop = Backdrop, marking_opacity = Number, panel_opacity = Number, line = Number, round = { window = Number, control = Number }, window = Number, seen_in = Function({ Number }, { looks.Rule }), checkers = { one = Number, other = Number } }
 
 -- How large a thing in a folder is, in heights of the text.
 M.SIDE = 8
@@ -133,8 +134,8 @@ local function arranged(look)
 end
 --: is_function(arranged, { declared_settings.Layer }, { Map(String, ListLook) })
 
-function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
-	--: is(look, declared_settings.Layer); is(is_blurred, Boolean); is(least, Optional(Number)); is(font, choices.Choice); is(code_font, choices.Choice); is(is_opacity_set, Boolean)
+function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_readable)
+	--: is(look, declared_settings.Layer); is(is_blurred, Boolean); is(least, Optional(Number)); is(font, choices.Choice); is(code_font, choices.Choice); is(is_opacity_set, Boolean); is(is_readable, Boolean)
 	local colors, scale = look.colors, look.background_picture.scale.value
 	local path = look.background_picture.path.value
 	local background = path and path ~= "" and { file = path, mode = look.background_picture.scaling_mode.value, scale = scale, insets = look.background_picture.nine_patch_edges_pixels.value } or nil --: is(background, Optional(Background))
@@ -449,7 +450,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 			-- Instead of the document: why it isn't there, and buttons that change that.
 			says = { across = 1, down = 0.75, lay = { kind = "down", gap = 0.625 } }, buttons = { lay = { kind = "across", gap = 0.375 } } })) } --: is(document, Document)
 	return {
-		edit_on_open = look.edit_on_open.value, document = document, search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, picture_background = own_behind, behind = look.transparent_picture_background.value, background = background, picture_mode = look.picture.scaling_mode.value, insets = look.picture.nine_patch_edges_pixels.value, through = look.click_through_empty_space.value,
+		readable = is_readable, fade_below = look.stacking.fade_below.value, edit_on_open = look.edit_on_open.value, document = document, search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, picture_background = own_behind, behind = look.transparent_picture_background.value, background = background, picture_mode = look.picture.scaling_mode.value, insets = look.picture.nine_patch_edges_pixels.value, through = look.click_through_empty_space.value,
 		lists = arranged(look), font = font, code_font = code_font, editor = look.text_editor, hides = hidden_by(look.window_controls), model = look.model, help = { problems = look.typing_help.problem_markers.value, completion = look.typing_help.completion_suggestions.value, explanations = look.typing_help.hover_explanations.value },
 		font_file = looks.sheet({ page = { fill = ground, color = inked, halo = window_edge, size = letters }, top = { across = 1, down = 0.75, lay = { kind = "down", gap = 0.25 } }, heading = { size = 1.25 }, about = { of = "text", color = palest, size = 0.875 },
 			buttons = { of = "group", lay = { kind = "across", gap = 0.375 } }, choice = { of = "button", fill = pressed.fill, line = pressed.line, across = 0.625, down = 0.25, round = 0.375 * round, when = { { hovered = true, fill = soft }, { active = true, ring = accented } } },
@@ -479,6 +480,6 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set)
 		line = thin(mixed(line, ink, 0.75), edge), round = { window = WINDOW * round, control = CONTROL * round }, window = window, checkers = { one = mixed(paper, ink, 0.92), other = mixed(paper, ink, 0.75) },
 	}
 end
---: is_function(M.new, { declared_settings.Layer, Boolean, Optional(Number), choices.Choice, choices.Choice, Boolean }, { Seen })
+--: is_function(M.new, { declared_settings.Layer, Boolean, Optional(Number), choices.Choice, choices.Choice, Boolean, Boolean }, { Seen })
 
 return M

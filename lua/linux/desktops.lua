@@ -30,6 +30,9 @@ local MOST = 4 * 1024 * 1024
 -- See sway-ipc(7).
 local SWAY_MAGIC, SWAY_HEADER = "i3-ipc", 14
 
+-- Events of Hyprland that say nothing about where windows are.
+local QUIET = { windowtitle = true, windowtitlev2 = true, activelayout = true, submap = true, urgent = true, bell = true, screencast = true, openlayer = true, closelayer = true, configreloaded = true } --: is(QUIET, Set(String))
+
 local function desktops(o)
 	--: is(o, Options)
 	local c, socket, env = o.c, o.socket, o.getenv
@@ -61,9 +64,27 @@ local function desktops(o)
 	end
 	--: is_function(find_hyprland, {}, { Optional(String) })
 
-	-- Hyprland's own socket: one question each, and its answer until it closes.
 	local signature = env("HYPRLAND_INSTANCE_SIGNATURE") --: is(signature, Optional(String))
-	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, ask = function(text, told)
+	-- Hyprland's event socket: a line "name>>data" for each thing that happens, as long as the connection is open (wiki.hypr.land, IPC). Moving or resizing a window isn't one (0.57).
+	local events, hearing = nil, {} --: is(events, Optional(streams.Link)); is(hearing, List(Function({}, {})))
+	local function listen()
+		if events or #hearing == 0 or not signature or not runtime_directory then return end
+		local stream = connect(runtime_directory .. "/hypr/" .. signature .. "/.socket2.sock")
+		if not stream then return end
+		events = streams.link(stream, { got = function(data)
+			--: is(data, String)
+			local is_about_windows = false
+			for name in data:gmatch("(%w+)>>[^\n]*") do is_about_windows = is_about_windows or not QUIET[name] end
+			if is_about_windows then for _, hear in ipairs(hearing) do hear() end end
+		end, ended = function() events = nil end })
+	end
+	--: is_function(listen, {}, {})
+	-- Hyprland's own socket: one question each, and its answer until it closes.
+	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, changed = function(hear)
+		--: is(hear, Function({}, {}))
+		hearing[#hearing + 1] = hear
+		listen()
+	end, ask = function(text, told)
 		--: is(text, String); is(told, Function({ Optional(String) }, {}))
 		local stream = signature and connect(runtime_directory .. "/hypr/" .. signature .. "/.socket.sock")
 		if not stream then return told(nil) end
@@ -129,6 +150,7 @@ local function desktops(o)
 	return { hyprland = function(again)
 		-- The environment still names the instance from before. A new one has its lock file before it answers on Wayland.
 		if again or not signature then signature = find_hyprland() end
+		listen()
 		return signature and desktop or nil
 	end, other = function() return other end, stands = function()
 		if signature and desktop then return desktop.stands end
