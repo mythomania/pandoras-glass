@@ -707,7 +707,7 @@ return function(browser, parts)
 			local many = 0
 			for _, one in ipairs(windows) do if one.own.folder() then many = many + 1 end end
 			return many
-		end, asked = nil, download = downloads.add, take = take, drops = drops, offer = function(things, verb)
+		end, asked = nil, download = downloads.add, take = take, many = nil, sample = nil, drops = drops, offer = function(things, verb)
 			if verb == "carry" then drops.carry(things, "move") end
 			return parts.offer(things, verb, types)
 		end, takes = function(given)
