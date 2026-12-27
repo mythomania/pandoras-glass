@@ -241,6 +241,7 @@ The user went through docs/questions.md. Their words, by entry:
 - From using it: "ooh what about font file preview/install windows"; "foldable ranges are cool but wrong cursor, same with the ellipsis"; "ooo we could highlight the range that would be folded"; "ooh and see if the shebang would work by e.g. checking PATH"; "ooo and offer to run various files with shebangs"; "ohh and run e.g. shellcheck too".
 - From using it: "ooh how do i like re-open a window i accidentally closed"; "can ctrl+k factor in selection?"; "also file search feels a little expensive so maybe need to be configurable and/or explicitly triggered".
 - From using it: "sometimes closing image window takes a while idk why".
+- Custom actions, backlog: "eventually i'd want custom actions like e.g. ~/filekbd.js"; "part of automation mostly, and would need to be integrated better with our shortcuts, but can potentially go in backlog". That file is a userscript of theirs for the browser's file pages: keys that open a random image, video or folder of the current folder, step to the next or previous numbered file, go to the containing folder, copy the path, and open a web address built from a pattern in the file's name.
 
 ## Status, December 27, 2026
 
