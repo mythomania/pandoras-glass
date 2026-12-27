@@ -3,20 +3,25 @@
 --
 --   saved_searches.new(options) -> SavedSearches. options:
 --     store: a things.store Store, where the saved words are kept, with what they were before. tools: results.Tools
---     look: everything.looking's, as the search window searches files. in_store(words, told): the things that the app's store keeps properties of and that fit the words
---       (everything.set_properties' find_kept); nil: there are none
+--     look: everything.looking's, as the search window searches files. in_store(words, told, among): the things that the app's store keeps properties of and that fit
+--       the words (everything.set_properties' find_kept); nil: there are none
 --     path_of(at): the path of the file or folder at an address, or nil. folder(path): the folder there, for hearing of changes. roots(): the paths of the folders that `look` searches
 --     begin(at, listing): makes the listing what is at this address (a line in web.reaching's `begins`)
 --   SavedSearches:
 --     all() -> the saved words, in the order in which they were saved. at_of(words) -> the address of the place for these words. words_at(at) -> the words of a place; nil: it isn't one
 --     has(words). save(words, told), remove(words, told): told as everything.doing's Done, with a step that Undo takes back
---     changed(): something may be found or no longer found, such as after a property was set: the lists that are followed search again
+--     changed(keys): the things with these keys (everything.set_properties' key_of) may be found or no longer found, such as after a property of theirs was set:
+--       the lists that are followed search these again. nil: anything may be, and they search everything again
 --     named(places) -> places, with each saved search by its address, and from then on with those that are saved later
 --     source(id, label, scope, open) -> a Source of the search window (everything.sources): the saved searches, by their words
 --   saved_searches.is_at(at) -> whether this is the address of such a place
 --
--- A list searches when it's listed. While it's followed, it searches again after `changed`, and after a change in one of the searched folders or in a folder that has
--- something found (the first MOST_FOLLOWED of them). What is new deeper in a searched folder, in a folder that has nothing found yet, is found at the next search.
+-- A list searches when it's listed. While it's followed, a change is searched for by itself: after `changed` the things that it names, and after a change in one of
+-- the searched folders or in a folder that has something found (the first MOST_FOLLOWED of them) the entry that the folder names, with what is in it. The work is for
+-- what changed, not for what there is: the folders on the way to it are listed and it is read, and nothing else. Everything is searched again only when it isn't known
+-- what changed (a kind was declared, a folder may have missed changes), and when the list is listed after nobody followed it.
+-- What is new deeper in a searched folder, in a folder that has nothing found yet, is found at the next search of everything.
+-- A search of everything has the search window's limits; what changes afterwards is added beyond them.
 local looking = require("everything.looking")
 local folders = require("folders.folder")
 local doing = require("everything.doing")
@@ -42,7 +47,7 @@ local texts = require("unicode.texts")
 --:   store = stores.Store,
 --:   tools = results.Tools,
 --:   look = looking.Look,
---:   in_store = Optional(Function({ String, Function({ List(Kept) }, {}) }, {})),
+--:   in_store = Optional(Function({ String, Function({ List(Kept) }, {}), Optional(List(String)) }, {})),
 --:   path_of = Function({ String }, { Optional(String) }),
 --:   folder = Function({ String }, { folders.Folder }),
 --:   roots = Function({}, { List(String) }),
@@ -55,14 +60,27 @@ local texts = require("unicode.texts")
 --:   has = Function({ String }, { Boolean }),
 --:   save = Function({ String, doing.Done }, {}),
 --:   remove = Function({ String, doing.Done }, {}),
---:   changed = Function({}, {}),
+--:   changed = Function({ Optional(List(String)) }, {}),
 --:   named = Function({ Map(String, Place) }, { Map(String, Place) }),
 --:   source = Function({ String, String, List(String), Function({ String, String }, {}) }, { sources.Source }),
 --: }
--- One list. ask(): it searches again if somebody follows it
+-- What a change can be about. these: paths of things, each by itself. with_inside: paths of things with all that is in them. keys: of things whose
+-- properties the store keeps
+--: About = {
+--:   these = List(String),
+--:   with_inside = List(String),
+--:   keys = List(String),
+--: }
+-- The same until it's searched for.
+--: Stale = {
+--:   these = Set(String),
+--:   with_inside = Set(String),
+--:   keys = Set(String),
+--: }
+-- One list. changed(keys): as SavedSearches', for this one
 --: Made = {
 --:   listing = search_rows.Listing,
---:   ask = Function({}, {}),
+--:   changed = Function({ Optional(List(String)) }, {}),
 --: }
 
 local M = {}
@@ -100,6 +118,13 @@ local function key_of(path)
 	end))
 end
 --: is_function(key_of, { String }, { String })
+
+local function path_in(row)
+	--: is(row, Row)
+	local one = row.properties[1]
+	return one and one.is == "text" and one.text or ""
+end
+--: is_function(path_in, { Row }, { String })
 
 local function split(path)
 	--: is(path, String)
@@ -154,16 +179,17 @@ function M.new(o)
 		local followed = {} --: is(followed, Map(String, Running))
 		local waiting = {} --: is(waiting, List(Function({ List(Row) }, {})))
 		local is_looking, is_stale, is_asked, looked_ms, took_ms = false, true, false, 0, 0 --: is(looked_ms, Number); is(took_ms, Number)
-		local ask
+		-- What may be found or no longer found since the last search, if it's known what changed. is_stale: anything may be.
+		local stale = { these = {}, with_inside = {}, keys = {} } --: is(stale, Stale)
+		local ask, ask_about, current, look_at
 
-		-- Follows the searched folders and those that have something found, while somebody follows the list.
+		-- Follows the searched folders and those that have something found, while somebody follows the list. A folder tells the name of what changed in it.
 		local function follow_folders()
 			local wanted, count = {}, 0 --: is(wanted, Set(String))
 			if #followers > 0 then
 				for _, path in ipairs(o.roots()) do wanted[path] = true end
 				for _, row in ipairs(rows) do
-					local one = row.properties[1]
-					local folder = one and one.is == "text" and split(one.text) or nil
+					local folder = split(path_in(row))
 					if folder and not wanted[folder] and count < MOST_FOLLOWED then wanted[folder], count = true, count + 1 end
 				end
 			end
@@ -176,32 +202,75 @@ function M.new(o)
 			for path in pairs(wanted) do
 				if followed[path] then continue end
 				local follow = o.folder(path).follow_changes
-				followed[path] = follow and follow({ started = function() end, interrupted = function() end, heard = function() ask() end }) or { stop = function() end }
+				-- What has this name now can be a folder that was moved here, with all that is in it.
+				followed[path] = follow and follow({ started = function(gap) if gap.can_have_missed_some then ask() end end, interrupted = function() end, heard = function(name)
+					ask_about({ these = {}, with_inside = { (path == "/" and "" or path) .. "/" .. name }, keys = {} })
+				end }) or { stop = function() end }
 			end
 		end
 		--: is_function(follow_folders, {}, {})
 
-		-- done(rows): what the search finds now. Followers hear what is different from before; if nothing is, they still hear, as a found item can be another size now.
+		-- The row of the file or folder at an address, and whether the list doesn't have it yet; nil: it isn't on a disk.
+		local function row_of(at)
+			--: is(at, String)
+			local path = o.path_of(at)
+			local _, name = split(path or "")
+			if not path or not name then return nil, false end
+			local key = key_of(path)
+			local row = known[key]
+			if row then return row, false end
+			local new = { key = key, name = name, properties = { { is = "text", name = search_rows.PATH, text = path } } } --: is(new, Row)
+			return new, true
+		end
+		--: is_function(row_of, { String }, { Optional(Row), Boolean })
+		local function tell(changes)
+			--: is(changes, Changes)
+			for from = 1, math.max(#changes.rows, 1), PART do
+				local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
+				for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
+				for _, follower in ipairs({ unpack(followers) }) do follower.heard(part) end
+			end
+		end
+		--: is_function(tell, { Changes }, {})
+		local function ask_later()
+			if is_asked or is_looking then return end
+			is_asked = true
+			tools.wake(function()
+				is_asked = false
+				if #followers == 0 or is_looking then return end
+				if is_stale or not is_listed then return current(function() end) end
+				local about = { these = {}, with_inside = {}, keys = {} } --: is(about, About)
+				for path in pairs(stale.these) do about.these[#about.these + 1] = path end
+				for path in pairs(stale.with_inside) do about.with_inside[#about.with_inside + 1] = path end
+				for key in pairs(stale.keys) do about.keys[#about.keys + 1] = key end
+				stale = { these = {}, with_inside = {}, keys = {} }
+				if #about.these + #about.with_inside + #about.keys > 0 then look_at(about) end
+			end, tools.now_ms() + math.max(PAUSE_MS, took_ms))
+		end
+		--: is_function(ask_later, {}, {})
+		local function go_on()
+			local heard = waiting
+			waiting = {}
+			for _, hear in ipairs(heard) do current(hear) end
+			if is_stale or next(stale.these) or next(stale.with_inside) or next(stale.keys) then ask_later() end
+		end
+		--: is_function(go_on, {}, {})
+
+		-- done(rows): what the search finds now, having searched everything. Followers hear what is different from before; if nothing is, they still hear, as a
+		-- found item can be another size now.
 		local function look(done)
 			--: is(done, Function({ List(Row) }, {}))
 			waiting[#waiting + 1] = done
 			if is_looking then return end
-			is_looking, is_stale = true, false
+			is_looking, is_stale, stale = true, false, { these = {}, with_inside = {}, keys = {} }
 			local began = tools.now_ms()
 			local now, found, changes = {}, {}, { rows = {}, gone = {} } --: is(now, Map(String, Row)); is(found, List(Row)); is(changes, Changes)
 			local function take(at)
 				--: is(at, String)
-				local path = o.path_of(at)
-				local _, name = split(path or "")
-				if not path or not name then return end
-				local key = key_of(path)
-				if now[key] then return end
-				local row = known[key]
-				if not row then
-					local new = { key = key, name = name, properties = { { is = "text", name = search_rows.PATH, text = path } } } --: is(new, Row)
-					row, changes.rows[#changes.rows + 1] = new, new
-				end
-				now[key], found[#found + 1] = row, row
+				local row, is_new = row_of(at)
+				if not row or now[row.key] then return end
+				if is_new then changes.rows[#changes.rows + 1] = row end
+				now[row.key], found[#found + 1] = row, row
 			end
 			--: is_function(take, { String }, {})
 			local left = 2
@@ -213,17 +282,11 @@ function M.new(o)
 				known, rows, is_listed, is_looking, looked_ms = now, found, true, false, tools.now_ms()
 				took_ms = looked_ms - began
 				follow_folders()
-				if was_listed then
-					for from = 1, math.max(#changes.rows, 1), PART do
-						local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
-						for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
-						for _, follower in ipairs({ unpack(followers) }) do follower.heard(part) end
-					end
-				end
+				if was_listed then tell(changes) end
 				local heard = waiting
 				waiting = {}
 				for _, hear in ipairs(heard) do hear(found) end
-				if is_stale then ask() end
+				go_on()
 			end
 			--: is_function(ended, {}, {})
 			local is_over = false
@@ -231,31 +294,92 @@ function M.new(o)
 				if is_over then return end
 				is_over = true
 				ended()
-			end, "indexed")
+			end, "indexed", nil)
 			local in_store = o.in_store
 			if not in_store then return ended() end
 			in_store(words, function(some)
 				for _, one in ipairs(some) do take(one.at) end
 				ended()
-			end)
+			end, nil)
 		end
 		--: is_function(look, { Function({ List(Row) }, {}) }, {})
 
+		-- The same for what a change can be about, and nothing else. Of these things, the list has afterwards what a search of everything would find; its other
+		-- rows stay as they are, unread.
+		function look_at(about)
+			--: is(about, About)
+			is_looking = true
+			local began = tools.now_ms()
+			local now, changes, has_known = {}, { rows = {}, gone = {} }, false --: is(now, Map(String, Row)); is(changes, Changes)
+			local function is_meant(path)
+				--: is(path, String)
+				for _, one in ipairs(about.these) do if path == one then return true end end
+				for _, one in ipairs(about.with_inside) do if path == one or path:sub(1, #one + 1) == one .. "/" then return true end end
+				return false
+			end
+			--: is_function(is_meant, { String }, { Boolean })
+			local function take(at)
+				--: is(at, String)
+				local row, is_new = row_of(at)
+				-- A folder on the way to a path is found by its name as well, but wasn't asked about.
+				if not row or now[row.key] or not is_meant(path_in(row)) then return end
+				now[row.key] = row
+				if is_new then changes.rows[#changes.rows + 1] = row else has_known = true end
+			end
+			--: is_function(take, { String }, {})
+			local left = 2
+			local function ended()
+				left = left - 1
+				if left > 0 then return end
+				local still = {} --: is(still, List(Row))
+				for _, row in ipairs(rows) do
+					if now[row.key] or not is_meant(path_in(row)) then still[#still + 1] = row
+					else changes.gone[#changes.gone + 1], known[row.key] = row.key, nil end
+				end
+				for _, row in ipairs(changes.rows) do still[#still + 1], known[row.key] = row, row end
+				rows, is_looking, looked_ms = still, false, tools.now_ms()
+				took_ms = looked_ms - began
+				local is_other = #changes.rows + #changes.gone > 0
+				if is_other then follow_folders() end
+				-- A row that is still found can be another size now; a change to what isn't a row and doesn't become one is nothing to the list.
+				if is_other or has_known then tell(changes) end
+				go_on()
+			end
+			--: is_function(ended, {}, {})
+			local is_over = false
+			local function over()
+				if is_over then return end
+				is_over = true
+				ended()
+			end
+			--: is_function(over, {}, {})
+			if #about.these + #about.with_inside > 0 then
+				o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.at) end end, over, "indexed", { these = about.these, with_inside = about.with_inside })
+			else over() end
+			local in_store = o.in_store
+			if not in_store or #about.keys == 0 then return ended() end
+			in_store(words, function(some)
+				for _, one in ipairs(some) do take(one.at) end
+				ended()
+			end, about.keys)
+		end
+
 		function ask()
 			is_stale = true
-			if is_asked or is_looking then return end
-			is_asked = true
-			tools.wake(function()
-				is_asked = false
-				if #followers > 0 then look(function() end) end
-			end, tools.now_ms() + math.max(PAUSE_MS, took_ms))
+			ask_later()
 		end
-		local function current(done)
+		function ask_about(about)
+			--: is(about, About)
+			for _, path in ipairs(about.these) do stale.these[path] = true end
+			for _, path in ipairs(about.with_inside) do stale.with_inside[path] = true end
+			for _, key in ipairs(about.keys) do stale.keys[key] = true end
+			ask_later()
+		end
+		function current(done)
 			--: is(done, Function({ List(Row) }, {}))
 			if is_listed and not is_stale and not is_looking and #followers > 0 and tools.now_ms() - looked_ms < FRESH_MS then return done(rows) end
 			look(done)
 		end
-		--: is_function(current, { Function({ List(Row) }, {}) }, {})
 
 		local own = { list = function(told)
 			local is_over = false
@@ -301,10 +425,24 @@ function M.new(o)
 						break
 					end
 				end
-				if #followers == 0 then follow_folders() end
+				-- Nobody hears of changes from now on, so the next one who lists it searches everything.
+				if #followers == 0 then
+					is_stale, stale = true, { these = {}, with_inside = {}, keys = {} }
+					follow_folders()
+				end
 			end }
 		end } --: is(own, search_rows.Listing)
-		local out = { listing = own, ask = function() if #followers > 0 then ask() end end } --: is(out, Made)
+		local out = { listing = own, changed = function(keys)
+			if #followers == 0 then return end
+			if not keys then return ask() end
+			-- A property is of the thing itself, not of what is in it.
+			local about = { these = {}, with_inside = {}, keys = keys } --: is(about, About)
+			for _, key in ipairs(keys) do
+				local path = o.path_of(key)
+				if path then about.these[#about.these + 1] = path end
+			end
+			ask_about(about)
+		end } --: is(out, Made)
 		return out
 	end
 	--: is_function(listing_of, { String }, { Made })
@@ -371,8 +509,8 @@ function M.new(o)
 			if why then return told(nil, "Can't remove saved search “" .. wanted .. "”: " .. why) end
 			told({ text = "remove saved search “" .. wanted .. "”", back = function(hear) put(wanted, hear) end, forth = function(hear) take(wanted, hear) end }, "")
 		end)
-	end, changed = function()
-		for _, one in pairs(made) do one.ask() end
+	end, changed = function(keys)
+		for _, one in pairs(made) do one.changed(keys) end
 	end, named = function(into)
 		places = into
 		for _, words in ipairs(all()) do

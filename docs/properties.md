@@ -17,7 +17,8 @@ here was concluded by the coordinator or by the agent that built it, and is name
 | `lua/finding/settable.lua` | the interface: `list`, `set` (replaces all of a name), `add_another`, `remove`; and `either(own, kept)` for a thing whose own storage refuses some |
 | `lua/files/attribute_names.lua` | extended attributes as named texts and back, with `user.xdg.tags` and `user.xdg.comment` in their established form |
 | `lua/files/disk_work.lua` | a file's `list_properties`, `set_property`, `add_another_property`, `remove_property` (they existed) now go through that |
-| `lua/finding/settable_in_store.lua` | the implementation in the app's store (`things.store`), by a key, and what was set recently |
+| `lua/finding/settable_in_store.lua` | the implementation in the app's store (`things.store`), by a key, and what was set recently; it tells of every change with the keys, and carries from one key to another |
+| `lua/finding/sorted_texts.lua` | texts in order, to find the kept things in a folder that moves without going through all of them |
 | `lua/everything/set_properties.lua` | which implementation a thing gets, and the two actions |
 | `lua/everything/typed_search.lua` | any `name:value` is a condition on the property of that name |
 
@@ -35,9 +36,15 @@ managers share (freedesktop.org, "Common Extended Attributes"), and are read and
 
 Only text can be kept there: a number, a date and a yes or no are written as the text that their kind reads back (below).
 
-**In the app's store.** For what can't keep properties itself, by the thing's address: folders (the folder interface has no properties), files that don't take the attribute
+**In the app's store.** For what can't keep properties itself: folders (the folder interface has no properties), files that don't take the attribute
 (a file that can't be written to, a file system without extended attributes), and things that aren't files. The store keeps every earlier value of a field (store.md), so
-earlier states of a thing's properties are there. A thing that is renamed or moved has another address, and its properties stay under the old one.
+earlier states of a thing's properties are there.
+
+They are kept under one key for each thing (`set_properties.key_of`). What is on a disk has many addresses, as an item of its folder or of any folder further out, so its
+key is the one address that its path has; anything else has its address. A thing that is renamed or moved in the app takes them along, with all that is in it: whoever
+moves tells `moved` (`everything.doing`, as the shelf, the history and a folder's settings are told), also when the move is taken back, so they are part of that step for
+Undo and Redo. What was kept under another address of a thing before is put under its key at the next start. A move made by another program isn't heard of, and a copy
+doesn't get them (see "Not in it").
 
 **Which one.** A file on a disk of this computer gets `either(its own, the store's)`: what the file refuses goes to the store, and both are listed. Anything else gets the store.
 The agent's pick: any failure of the file counts, not only "not supported", as a file that the person may not write is as unable to keep it.
@@ -94,8 +101,29 @@ the text above, read back as the kind that is declared at that moment. So declar
 **Setting.** "Set property…" asks the name and then the value as the kind says: the choices of a `OneOf`, Yes and No, or what is typed if it is of the kind (a text that
 isn't a number offers nothing to pick). Given as arguments (a binding), a value that isn't of the kind fails with the reason. A list replaces the list.
 
-**Found.** `everything.typed_search` takes the kinds: `rating:>3`, `rating:2..5`, `due:2026-12`, `due:2026-01..2026-06`, `done:yes`, `status:open`. `>` and `<` leave the
-number itself out, `>=` and `<=` don't.
+**Found.** `everything.typed_search` takes the kinds: `rating:>3`, `rating:2..5`, `due:2026-12`, `due:2026-01..2026-06`, `due:>2026-06`, `done:yes`, `status:open`.
+
+**One way to compare** (`property_kind.compared`), for set properties and for what the search already compared in files (`length:`, `width:`, `height:`, `fps:`,
+`taken:`); before, each had its own reading, and `>` had its bound in it for a film's length and not for a set number. What is typed stands for a span: a number for
+itself, a length for what is within half a second of it (as `length:90s` always found), a year, a month or a day for all of its seconds.
+
+| Typed | Finds |
+|---|---|
+| `a` | what is in the span of a |
+| `a..b`, `a..`, `..b` | from the beginning of a to the end of b |
+| `>=a`, `<=a` | from the beginning of a; to the end of a |
+| `>a`, `<a` | what is beyond a, or before it: nothing that `a` alone finds |
+
+So `>` and `<` never have their bound in them, and `>=` and `<=` always do. The pick is the agent's (the coordinator asked for one rule): both signs can be typed, and
+if `>` had the bound in it there would be no way to ask for more than it. For a length this moved two things by half a second: `length:>90s` no longer finds a film of
+90.2 seconds (which `length:90s` finds), and `length:10min..` begins at 9:59.5.
+
+**What a file keeps is compared as what it's written as.** An extended attribute is a text, and the processes that read files for the search and for an index don't know
+the declared kinds. They don't have to: whoever reads a file's own properties for a search also gives what each text says when it's read as the kinds write
+(`property_kind.readings` in `files.finding`'s `ask_for`): `4` under `rating` is the text and the number 4, `2026-03-01` also that day, `yes` also a yes, and several with
+commas each of them. The kind that is declared for a name decides what a search asks for (`rating:>3` asks for a number), not what a reader finds, so nothing has to reach
+the readers when a kind is declared, and nothing is read again then. The same is done for a text that the store keeps from before its name had a kind. An index reads its
+files again once for this (the version of a file's own properties, `folders/finding.lua`).
 
 **In lists.** A folder's list has a part for each name that the app knows of: those with a declared kind, those that were set lately
 (`settable_in_store`'s forty), and `tag`. Each is a column, a line below a tile's name, and something to sort by, in the same menus as size and date; numbers and dates sort
@@ -129,11 +157,10 @@ its stamp, which has the file's status change time in it (`disk_work.version_of`
 
 ### Not in it
 
-- **Ranges over what files keep.** A file's attribute is a text also for the index and for the search in folders without one, as both read files in processes that
-  don't know the declared kinds. So `rating:4`, `done:yes`, `status:open` and `due:2026-12` find files (the same number, the same word, a date that begins so), and
-  `rating:>3` or `due:2026-01..2026-06` find only what the store keeps. In a folder's own filter all of them work, as the list reads the properties with their kinds.
-  What it takes: the declared kinds where every process that reads files finds them (a file beside the indexes), read in `folders/on_disk.lua`, and the reader's version
-  in an index's stamps changed by a declaration, so that the files are read again.
+- **A copy doesn't get what the store keeps** of the thing it was copied from (a file's own attributes go with its copy, as the file system copies them).
+- **A move or rename by another program** leaves what the store keeps under the old path. The app hears of such a change as one name gone and another come, not as a move.
+- **A text that reads as two things.** A file's attribute `3, 4` under a name declared as a number (not a list) is the text in the folder's list, as the kind says, and the
+  numbers 3 and 4 for the search, which reads what is written without the kind.
 - **A value that is another item** is the text of its address or path: nothing picks it from a list, follows it when the item moves, or shows it as a link.
 - **Filter groups** (the checkboxes of the filter) for a `OneOf` or a yes or no: a group's choices are ids with blanks between them in the settings, which a value can't be.
 - **Lists that aren't folders** (the trash, the search's results) have no such parts.
@@ -167,9 +194,13 @@ and back after a restart; its rows are the things themselves; removing it goes t
 - **What it finds** is what the search window's "Files" finds for the words at that moment (`everything.looking`, contents only from an index), so in the folders that were
   opened recently, and with that search's limits (300 by content, 200 names of each rank); and the things whose properties the store keeps (`set_properties.find_kept`), if
   they are files or folders of a disk.
-- **Live.** While a window shows it, it searches again after properties were set or removed in the app (also by Undo and Redo), and after a change in a searched folder itself
-  or in a folder that has something found (the first 64; an extended attribute set by another program is such a change). Something new in a subfolder that has nothing found
-  yet, made by another program, is found at the next search or "Reload". A search is a whole search each time: it waits 300 ms, and at least as long as the last one took.
+- **Live.** While a window shows it, a change is searched for by itself. Whoever changes kept properties is heard with the things that it changed (the store's keeper tells,
+  `settable_in_store.follow`, so an action, Undo, Redo, an import and a move are all heard without having to say so), and a folder tells the name of what changed in it (a
+  searched folder itself, and a folder that has something found, the first 64; an extended attribute set by another program is such a change). The search is then only about
+  these things and what is in them (`everything.looking`'s fifth parameter): the folders on the way to them are listed, they are read, and the list keeps its other rows
+  as they are. So the work after a change is for what changed, not for all that the searched folders have. Everything is searched again only when it isn't known what
+  changed: a kind was declared, a folder may have missed changes, or the list is listed after nobody showed it. Something new in a subfolder that has nothing found yet,
+  made by another program, is found at the next search of everything or "Reload". It waits 300 ms for more changes, and at least as long as the last search took.
 - **Kept** in the store as one thing with all saved words, one per line, so earlier states are in the store's history. It is read at start, before windows are restored.
 - **Removing.** "Remove saved search" on the place (in its buttons, its menu and Ctrl+K) is a step: Undo saves it again. The window stays and keeps listing; after a restart
   a removed search has no place. Saving is a step too, if the search window was opened from a window.
@@ -180,8 +211,10 @@ Quit and a new start bring the window back with its rows; "Remove saved search",
 
 Not tried: dragging a row, a row's marking menu, a search by plain words or over an indexed folder, many results, the page.
 
-Known costs: showing the list reads every folder that has something found, whole (as the trash's Way does for the trash's folders), not only the found items; and each
-search again reads what the search window would read for these words.
+Known costs: showing the list reads every folder that has something found, whole (as the trash's Way does for the trash's folders), not only the found items; a search
+of everything reads what the search window would read for these words; and the list itself goes through its own rows after each change, in memory. The folders on the
+way to a changed thing are listed (not read) to know that nothing on the way is hidden or left out by a `.gitignore`, so a change in a folder with very many entries
+costs listing that folder.
 
 ## `lua/marks`
 
@@ -194,7 +227,8 @@ app reaches it. Used from it: `marks.lines`, which writes a list of properties o
 
 What the store keeps isn't on any file, so where files are searched doesn't see it. `set_properties.source` is a source of the search window ("Properties", `in:property`)
 that asks the store with the same typed conditions, and lists each thing with its properties behind its name. It goes through all things that have properties in the store
-for each typed text.
+for each typed text. What it finds is opened by the program's one way to open an address (`program.open`), which opens a web address where links open and says in the
+window if it can't.
 
 ## Tried
 

@@ -17,9 +17,21 @@
 --   Where only texts are kept, such as in the extended attributes of a file:
 --     property_kind.to_text(one) -> its value as a text: "4.5", "2026-12-27", "yes"
 --     property_kind.from_text(kind, name, text) -> the properties that such a text is; the text itself where it isn't what the kind says, so that nothing is lost
+--     property_kind.readings(properties) -> these, and behind them what each text among them says when it's read as `to_text` writes: a number, a date, a yes or no, or
+--       several of one of these with commas between them. Whoever reads such storage without knowing the kinds (a search in files, an index) gives these, so that what
+--       is compared doesn't depend on who read it: the kind that is declared for a name decides what a search asks for, not what a reader finds
 --   property_kind.conditions(kind, name, wanted) -> what the search compares for `name:wanted` (everything.typed_search), or nil if `wanted` isn't of the kind
---     Number: 4, 2..5, >3, <3, >=3, <=3. Date: a year, a month or a day (2026, 2026-12, 2026-12-27), or two with ".." between. Boolean: yes, no
---     Each also fits the text that `to_text` writes, as far as texts can be compared: the same number, a date that begins so, the same word. A range doesn't
+--     Number and Date: one value, or a comparison as `compared` reads it. Boolean: yes, no
+--   property_kind.compared(wanted, read) -> the Bounds of what is typed behind a name whose values have an order; nil if it isn't such a comparison. This is the one
+--     reading of comparisons, for set properties and for what files have in them (a film's length, when a picture was taken)
+--     read(text) -> low, high: what one typed value stands for, as a span with both ends in it: a number alone is low and high; "90s" of a length is 89.5 to 90.5;
+--       "2026-12" is the month, from its first second to the first one after it
+--     a        the span of a                            a..b     from the beginning of a to the end of b; either can be left out
+--     >=a      from the beginning of a                  <=a      to the end of a
+--     >a       beyond a: nothing that `a` alone finds   <a       before a, likewise
+--     So `>` and `<` never have their bound in them and `>=` and `<=` always do: both can be typed, and if `>` had it there would be no way to ask for more than a
+--   property_kind.numbers(name, bounds), property_kind.times(name, bounds) -> the conditions for these Bounds of numbers, or of times
+--   property_kind.span(text) -> the first second of a year, a month or a day ("2026", "2026-12", "2026-12-27") and the first one after it; nil: it's none
 local days = require("times.days")
 local fold = require("unicode.folding")
 local property = require("finding.property")
@@ -32,6 +44,13 @@ local M = {}
 --:   is_list = Boolean,
 --: }
 --: local Property = property.Property
+-- from, to: both in it. above, below: not in it
+--: Bounds = {
+--:   from = Optional(Number),
+--:   to = Optional(Number),
+--:   above = Optional(Number),
+--:   below = Optional(Number),
+--: }
 
 local DAY = 86400
 local NAMES = { String = "text", Number = "number", Boolean = "yes or no", ["times.days.Day"] = "date", ["everything.thing.Thing"] = "thing" } --: is(NAMES, Map(String, String))
@@ -227,6 +246,26 @@ function M.from_text(kind, name, text)
 end
 --: is_function(M.from_text, { Kind, String, String }, { List(Property) })
 
+-- What a text can be written as besides a text, each as a list, as one value is a list of one.
+local WRITTEN = { { is = "number", choices = {}, is_list = true }, { is = "date", choices = {}, is_list = true }, { is = "yes or no", choices = {}, is_list = true } } --: is(WRITTEN, List(Kind))
+function M.readings(properties)
+	--: is(properties, List(Property))
+	local out = {} --: is(out, List(Property))
+	for i, one in ipairs(properties) do out[i] = one end
+	for _, one in ipairs(properties) do
+		if one.is ~= "text" then continue end
+		for _, kind in ipairs(WRITTEN) do
+			local read = M.value(kind, one.name, one.text)
+			if read then
+				for _, each in ipairs(read) do out[#out + 1] = each end
+				break
+			end
+		end
+	end
+	return out
+end
+--: is_function(M.readings, { List(Property) }, { List(Property) })
+
 function M.sorts(all)
 	--: is(all, List(Property))
 	local first, texts = all[1], {} --: is(texts, List(String))
@@ -237,8 +276,7 @@ function M.sorts(all)
 end
 --: is_function(M.sorts, { List(Property) }, { Optional(OneOf(String, Number)) })
 
--- "2026", "2026-12" or "2026-12-27" -> its first second, and the first one after it.
-local function span(text)
+function M.span(text)
 	--: is(text, String)
 	local year, month, date = text:match("^(%d%d%d%d)$"), nil, nil --: is(month, Optional(String)); is(date, Optional(String))
 	if not year then year, month = text:match("^(%d%d%d%d)%-(%d%d?)$") end
@@ -251,45 +289,67 @@ local function span(text)
 	local next_ = month and m < 12 and { year = y, month = m + 1, day = 1 } or { year = y + 1, month = 1, day = 1 } --: is(next_, days.Day)
 	return from, days.number(next_) * DAY
 end
---: is_function(span, { String }, { Optional(Number), Optional(Number) })
+--: is_function(M.span, { String }, { Optional(Number), Optional(Number) })
+
+function M.compared(wanted, read)
+	--: is(wanted, String); is(read, Function({ String }, { Optional(Number), Optional(Number) }))
+	local own = { from = nil, to = nil, above = nil, below = nil } --: is(own, Bounds)
+	local first, last = wanted:match("^(.-)%.%.(.*)$")
+	if first and last then
+		local from, _ = read(first)
+		local _, to = read(last)
+		if first ~= "" and not from or last ~= "" and not to or not from and not to then return nil end
+		own.from, own.to = from, to
+		return own
+	end
+	local sign, rest = wanted:match("^([<>]=?)(.+)$")
+	local low, high = read(rest or wanted)
+	if not low or not high then return nil end
+	if sign == ">=" then own.from = low elseif sign == "<=" then own.to = high elseif sign == ">" then own.above = high elseif sign == "<" then own.below = low else own.from, own.to = low, high end
+	return own
+end
+--: is_function(M.compared, { String, Function({ String }, { Optional(Number), Optional(Number) }) }, { Optional(Bounds) })
+
+-- "number from to" has both of its ends in it, so an end that isn't to be in it is taken out by a second condition.
+function M.numbers(name, bounds)
+	--: is(name, String); is(bounds, Bounds)
+	local above, below = bounds.above, bounds.below
+	local out = { { is = "number from to", name = name, from = bounds.from or above, to = bounds.to or below } } --: is(out, List(property.Condition))
+	if above then out[#out + 1] = { is = "not", condition = { is = "number from to", name = name, from = above, to = above } } end
+	if below then out[#out + 1] = { is = "not", condition = { is = "number from to", name = name, from = below, to = below } } end
+	return out
+end
+--: is_function(M.numbers, { String, Bounds }, { List(property.Condition) })
+
+-- A span of time ends with the first second after it, which "time from before" doesn't have in it: so the end of a span is its `before`, and what is beyond a span
+-- begins there.
+function M.times(name, bounds)
+	--: is(name, String); is(bounds, Bounds)
+	local out = { { is = "time from before", name = name, from_unix_seconds = bounds.from or bounds.above, before_unix_seconds = bounds.to or bounds.below } } --: is(out, List(property.Condition))
+	return out
+end
+--: is_function(M.times, { String, Bounds }, { List(property.Condition) })
+
+local function number_of(text)
+	--: is(text, String)
+	local n = tonumber(text)
+	return n, n
+end
+--: is_function(number_of, { String }, { Optional(Number), Optional(Number) })
 
 function M.conditions(kind, name, wanted)
 	--: is(kind, Kind); is(name, String); is(wanted, String)
 	local out = {} --: is(out, List(property.Condition))
-	local first, last = wanted:match("^(.-)%.%.(.*)$")
 	if kind.is == "number" then
-		local sign, rest = wanted:match("^([<>]=?)(.+)$")
-		if first and last then
-			local from, to = tonumber(first), tonumber(last)
-			if first ~= "" and not from or last ~= "" and not to or not from and not to then return nil end
-			out[1] = { is = "number from to", name = name, from = from, to = to }
-		elseif sign and rest then
-			local n = tonumber(rest)
-			if not n then return nil end
-			if sign:sub(1, 1) == ">" then out[1] = { is = "number from to", name = name, from = n, to = nil } else out[1] = { is = "number from to", name = name, from = nil, to = n } end
-			-- The ranges of the search have both ends in them.
-			if #sign == 1 then out[2] = { is = "not", condition = { is = "number from to", name = name, from = n, to = n } } end
-		else
-			local n = tonumber(wanted)
-			if not n then return nil end
-			out[1] = { is = "any of", conditions = { { is = "number from to", name = name, from = n, to = n }, { is = "text is", name = name, text = number_text(n) } } }
-		end
+		local bounds = M.compared(wanted, number_of)
+		return bounds and M.numbers(name, bounds) or nil
 	elseif kind.is == "date" then
-		if first and last then
-			local from, _ = span(first)
-			local _, before = span(last)
-			if first ~= "" and not from or last ~= "" and not before or not from and not before then return nil end
-			out[1] = { is = "time from before", name = name, from_unix_seconds = from, before_unix_seconds = before }
-		else
-			local from, before = span(wanted)
-			if not from then return nil end
-			-- A date as a text begins with its year and its month.
-			out[1] = { is = "any of", conditions = { { is = "time from before", name = name, from_unix_seconds = from, before_unix_seconds = before }, { is = "text has", name = name, text = time_text(from):sub(1, #wanted == 4 and 4 or #wanted <= 7 and 7 or 10) } } }
-		end
+		local bounds = M.compared(wanted, M.span)
+		return bounds and M.times(name, bounds) or nil
 	elseif kind.is == "yes or no" then
 		local word = fold(wanted)
 		if not YES[word] and not NO[word] then return nil end
-		out[1] = { is = "any of", conditions = { { is = "is so", name = name, is_so = YES[word] == true }, { is = "text is", name = name, text = YES[word] and "yes" or "no" } } }
+		out[1] = { is = "is so", name = name, is_so = YES[word] == true }
 	elseif kind.is == "one of" then out[1] = { is = "text is", name = name, text = wanted }
 	else out[1] = { is = "text has", name = name, text = wanted } end
 	return out

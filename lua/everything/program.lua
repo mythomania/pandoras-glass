@@ -575,6 +575,14 @@ function M.new(o)
 		end
 		for _, one in ipairs(recent) do one.path = after(one.path, from, to) or one.path end
 		o.shelf.moved(from, to, after)
+		-- What is kept about a thing by where it is goes with it; taking the move back comes through here again.
+		local properties = o.properties
+		if properties then
+			properties.moved(from, to, function(why)
+				local own, text = all[#all], "Can't move the properties of “" .. name_of(from) .. "” with it: " .. why .. (why:find("%.$") and "" or ".")
+				if own then own.say(text) else o.log(text) end
+			end)
+		end
 		done_in.moved(function(key) return after(key, from, to) end)
 		local function moved_to(at)
 			--: is(at, String)
@@ -2641,6 +2649,13 @@ function M.new(o)
 			open_at(to, called, nil, function(_, trouble) if trouble ~= "" then say(trouble) end end)
 		end
 		--: is_function(open, { String, String }, {})
+		-- A web address has no window here: it opens where links do. This is the one way to open what is at an address, so whoever is given one needs no way of its own.
+		if links.is_web(at) then
+			local open_link = o.open_link
+			if not open_link then return say("Can't open “" .. name .. "”: web addresses can't be opened here.") end
+			-- The reason is a whole sentence ("Can't open the link: …"), as where a link in a document is pressed.
+			return open_link(at, say)
+		end
 		-- What is on a disk is itself. Anything else can stand for a place, such as a drive, and is opened as that place.
 		if disk.path_of(at) then return open(at, name) end
 		find_thing(at, name, function(one) if not one or not lead(one, nil, say, function(place) open(place.at, place.name) end) then open(at, name) end end)

@@ -50,6 +50,17 @@ Two bookmarks with the same address, in one browser or in two, are one thing wit
 Undo takes back what the import added to the things that still have it, puts back what it took, and forgets that the import happened, so that importing again brings
 the same. All of this is the agent's.
 
+## Opening, and who hears of an import
+
+Both were faults of the first version, and both had a rule behind them (found by the agent that fixed them; the coordinator named the faults).
+
+- **A bookmark that can't be opened says so in the window:** "Can't open the link: " and the reason, the sentence that a pressed link in a document gives. The search's source had been handed a function of its own
+  that opened web addresses and logged a failure, because the program's way to open what is at an address (`program.open`) knew no web addresses. Now `program.open`
+  opens a web address where links open and says a failure as it says every other one, and the source is handed that. Nothing else opens an address by itself.
+- **An import is heard by whoever follows properties** (a saved search that is shown, a folder's columns). Setting and removing had told them, each by remembering to;
+  the importer writes through the store's keeper directly and told nobody. Now the keeper tells of every change that goes through it, with the things that changed
+  (`settable_in_store.follow`), so an import, taking it back and doing it again are heard like any other change, and nobody who writes has to remember.
+
 ## How each is read
 
 | | Read | What can be stale or wrong |
@@ -101,7 +112,8 @@ writes `places.sqlite` with the app's own SQLite and leaves the last bookmark on
 - "Import bookmarks from this file" on an exported file: "Imported 2 bookmarks from bookmarks.html"; `tag:rope` finds one with its note; the address that Firefox
   also had is one thing with both sources and both folders, and keeps Firefox's title. On another `.html` file: "Can't import bookmarks from “plain.html”: not an
   exported bookmarks file".
-- Enter on a found bookmark asks the desktop's portal to open the address. The box has none, and the failure went to the log only: nothing tells the person.
+- Enter on a found bookmark asks the desktop's portal to open the address. The box has none, and the failure went to the log only: nothing told the person. Since the
+  faults of December 27 it is said in the window (below, "Opening, and who hears of an import").
 
 Not with keys, but against the importer with a store made of a table (`logic.lua` in the trial folder): a title changed here stays when the source changes it; a
 bookmark removed here, or one without its flag, stays as it is when the source changes it; a second bookmark for an address; an address changed in the source;

@@ -7,10 +7,12 @@
 --
 -- For implementations:
 --   finding.by_properties(list, read_text, read_properties) -> a finding.Findable of Files that checks each file. read_text: nil: no search in texts. read_properties: nil: only the properties that the file has itself
---   finding.ask_for(steps, file, name, read_text, fail, next_, read_properties): as finding.by_asking takes it
+--   finding.ask_for(steps, file, name, read_text, fail, next_, read_properties): as finding.by_asking takes it. A text among the properties that the file has itself
+--     also comes as what it's written as (finding.property_kind's `readings`): "4" under "rating" is also the number 4
 local files = require("files.file")
 local finding = require("finding.finding")
 local property = require("finding.property")
+local property_kind = require("finding.property_kind")
 local results = require("results")
 
 local M = {}
@@ -47,7 +49,8 @@ function M.ask_for(steps, file, name, read_text, fail, next_, read_properties)
 	end
 	--: is_function(add_read, { List(property.Property) }, {})
 	if not list_properties then return add_read({}) end
-	steps.now(list_properties(function(known) if known.is == "done" then return add_read(known.value) else return fail(known) end end))
+	-- What a file keeps of itself is texts (extended attributes), and nobody here knows the kinds that are declared for their names.
+	steps.now(list_properties(function(known) if known.is == "done" then return add_read(property_kind.readings(known.value)) else return fail(known) end end))
 end
 --: is_function(M.ask_for, { results.Steps, files.File, Optional(String), Optional(ReadText), Function({ results.Trouble }, {}), Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}), Optional(ReadProperties) }, {})
 

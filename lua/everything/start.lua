@@ -378,10 +378,11 @@ if clipboard.keeper then
 	-- With the actions that import bookmarks into the same store (docs/bookmarks.md).
 	set_properties = require("everything.starting.bookmarks")({ files = sys.files, random = sys.random, open_database = sys.open_database, cache = sys.own_path("cache"), home = home, config = os.getenv("XDG_CONFIG_HOME"), tools = tools_,
 		kept = kept, store = clipboard.keeper.person, path_of = on_disk.path_of,
-		properties = require("everything.set_properties").new({ kept = kept, path_of = on_disk.path_of, folder = disk.at, kinds = require("finding.kinds_in_store")({ store = clipboard.keeper.person }),
-			changed = function() if saved_searches then saved_searches.changed() end end }) })
+		properties = require("everything.set_properties").new({ kept = kept, path_of = on_disk.path_of, at_of = function(path) return on_disk.at_of(reach, path) end, folder = disk.at,
+			kinds = require("finding.kinds_in_store")({ store = clipboard.keeper.person }) }) })
+	set_properties.follow(function(keys) if saved_searches then saved_searches.changed(keys) end end)
 end
-saved_searches = clipboard.keeper and require("everything.saved_searches").new({ store = clipboard.keeper.person, tools = tools_, look = function(words, add, ended, reads) return program.search(words, add, ended, reads) end,
+saved_searches = clipboard.keeper and require("everything.saved_searches").new({ store = clipboard.keeper.person, tools = tools_, look = function(words, add, ended, reads, only) return program.search(words, add, ended, reads, only) end,
 	in_store = set_properties and set_properties.find_kept or nil, path_of = on_disk.path_of, folder = disk.at, roots = function() return program.searched_folders() end,
 	begin = function(at, listing) begins[at] = function(side) return require("everything.search_rows_carried").Listing(side).write(listing, at) end end }) or nil
 local kind_of = set_properties and set_properties.kind_of or nil
@@ -531,10 +532,7 @@ program = require("everything.program").new({ history = listings.history, versio
 		end
 		for _, one in ipairs(listings.sources) do out[#out + 1] = one end
 		if saved_searches and shipped.sources.searches then out[#out + 1] = saved_searches.source("searches", shipped.sources.searches.label, shipped.sources.searches.scope, function(at, title) program.open(at, title) end) end
-		if set_properties and shipped.sources.properties then out[#out + 1] = set_properties.source("properties", shipped.sources.properties.label, shipped.sources.properties.scope, function(at, title)
-			-- A web address has no window here: it opens where links do.
-			if require("everything.links").is_web(at) and sys.open_address then sys.open_address(at, function(why) if why then log("Can't open " .. at .. ": " .. why) end end) else program.open(at, title) end
-		end) end
+		if set_properties and shipped.sources.properties then out[#out + 1] = set_properties.source("properties", shipped.sources.properties.label, shipped.sources.properties.scope, function(at, title) program.open(at, title) end) end
 		if remote_search then out[#out + 1] = remote_search.source end
 		-- Other programs, last: for what this one has no way of its own for. Nothing of it is read or loaded before somebody types a text.
 		local apps = shipped.sources.applications
