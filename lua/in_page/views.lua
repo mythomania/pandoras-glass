@@ -56,7 +56,8 @@ local seens = require("everything.seen")
 
 local M = {}
 
---: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Side, buffers = Function({}, { asking.Buffers }), reach = reaching.Reach, file_of = Function({ thing.Thing }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), blank = paints.Image, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.Types, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Side, buffers = Function({}, { asking.Buffers }), reach = reaching.Reach, file_of = Function({ thing.Thing }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), blank = paints.Image, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.Types, now_ms = Function({}, { Number }), log = Function({ String }, {}),
+--:   sound = playing_here.Sound }
 
 -- What the computer has under this name, for all who ask for it, once it's there.
 local function coming(name, kind, side, log)
@@ -124,7 +125,7 @@ function M.new(o, told)
 		local palette = {} --: is(palette, List(drawing_tools.Named))
 		for _, one in ipairs(shipped.palette) do palette[#palette + 1] = { label = one.label, color = one.color } end
 		local all_pictures = pictures.new({ browser = o.browser, tiles = found.value, bytes = parts.bytes, side = side })
-		ways[#ways + 1] = folder({ blank = o.blank }, playing_here.new(o.browser, o.types), one_playing.new())
+		ways[#ways + 1] = folder({ blank = o.blank }, playing_here.new(o.browser, o.types, o.sound), one_playing.new())
 		-- Before pictures, for which the computer is asked about every file that isn't a text.
 		ways[#ways + 1] = font_way.new(opening_fonts({ fonts = coming("fonts", font_views_carried.FontViews(side), side, log), file_of = file_of, address_of = function(part) return contents.address(o.browser, part, "font/sfnt") end, specimen = parts.font_specimen, picture_of = parts.picture_of,
 			ink = function() return seen(nil, nil, nil).document.ink end }), nil)

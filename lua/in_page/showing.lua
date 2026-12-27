@@ -5,6 +5,7 @@
 --       take_focus(node, field): the field has asked for it. typed(node, field): its text is that of the element now. when_idle(work): calls it once the browser has time
 --     options: root: the element that has the page in it; prefix: what all ids in that begin with; signal: aborted when it's gone. wear(page): puts the style sheet of its look in place, as in in_page.sheets
 --       pictures: as for ui.markup. large, share: as in in_page.planes. drawn(name): a document, as in in_page.drawn. noted(): something may have changed that is worth keeping
+--       bound(key): whether an action that this key is bound to took it; asked for keys that type, before a list uses them
 --       menu(x, y): opens another menu where what is there has none of its own; not on fields, links and selected text, whose menus are the browser's
 --     showing.settle(): something was done outside of it that may have set a timer, which begins with this
 --     showing.keep(): puts into `kept` where one is by now, which only the browser knows: the places in tables, the focus and what is selected in fields. What was kept before is there again at the start
@@ -41,7 +42,8 @@ local M = {}
 --:   texts = Function({ browsers.AbortSignal }, { Function({ List(Written) }, {}) }), select_again = Function({ Element, Field }, {}), note = Function({ Element, Field }, {}), take_focus = Function({ Element, Field }, {}), typed = Function({ Element, Field }, {}) }
 --: extends(Native, matching.Native)
 --: extends(Native, planes.Native)
---: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})) }
+--: Options = { root = Element, prefix = String, signal = browsers.AbortSignal, kept = keeping.Kept, page = Function({}, { things.Page }), wear = Function({ things.Page }, { Boolean }), pictures = Optional(filling_css.Pictures), drawn = Function({ String }, { Optional(drawns.Surface) }), large = Function({ String }, { Optional(tiles.Large) }), share = Function({}, { Number }), noted = Optional(Function({}, {})), menu = Optional(Function({ Number, Number }, {})),
+--:   bound = Optional(Function({ controls.Key }, { Boolean })) }
 --: Showing = { keep = Function({}, {}), settle = Function({}, {}), open_menu = Function({ String, Number, Number }, {}) }
 -- A table on the page. shows, active, asked: as it was described last. first: the first line that was seen before that.
 --: Shown = { rows = rows.Rows, el = Table, reader = changes.Reader, shows = Optional(String), asked = Number, active = Optional(String), first = Optional(Number) }
@@ -628,8 +630,12 @@ function M.new(browser, native, o)
 			return false, keys.is_typing(key, field:has_lines(), field:can_change())
 		elseif thing.kind == "table" then
 			local list, by = thing.list, steps_of(node.id, thing, name)
-			local hear = list and list:grid().key
-			if not hear then return false, false end
+			local is = list and list:grid()
+			local hear = is and is.key
+			if not is or not hear then return false, false end
+			-- A key that types and that an action is bound to is the action's, as in a window: Space plays the chosen audio file instead of choosing it again. Not in a table of cells, which keeps its keys, nor in a dialog.
+			local keeps, bound = is.keeps, o.bound
+			if bound and key.text and not key.ctrl and not key.alt and not key.super and not (keeps and keeps(key)) and not node.closest("dialog") and bound(key) then return true, true end
 			if not by then return hear(key), false end
 			return hear({ by = by, by_then = function() return steps_of(node.id, thing, name) end, key = key.key, text = key.text, shift = key.shift, ctrl = key.ctrl, alt = key.alt, super = key.super, again = key.again, time = key.time }), false
 		elseif thing.kind == "plane" then

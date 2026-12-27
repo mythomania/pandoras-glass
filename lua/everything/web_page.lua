@@ -80,6 +80,7 @@ local function look_for_page(all, name_of)
 	end
 	only("appearance", function(name) return name ~= "by_path" end)
 	only("default_view", function() return true end)
+	only("sound", function() return true end)
 	return json.write_any({ is = "object", fields = out })
 end
 --: is_function(look_for_page, { Map(String, Json), Function({ String }, { String }) }, { String })

@@ -274,5 +274,5 @@ Built on the user's "we still cant play mp3s in file browser itself" (media.md, 
 - **Keys in the folder:** Space (and K), M, and the media keys while a window of the app has the keyboard. Left, Right, Up, Down and Home keep moving through the folder, so seeking and volume are on the bar. **MPRIS** (media keys when another window has the keyboard, and the desktop's display of what plays) is not built: see media.md.
 - **In the list layout** an audio file's cover isn't shown, as the control is in its place.
 - **The control is a character** (▶, ⏸), not the bar's drawn sign: a `ui.things` Button takes a text or a named picture.
-- **In a page:** nothing follows a file that ended and a file starts at full volume, as the computer's `sound` settings aren't sent to the page. Not confirmed that it plays there: the trial's pointer didn't reach Chromium, and Space on a chosen audio file did nothing.
+- **In a page** nothing moves with the sound yet (an AnalyserNode behind `Voice.look()` is missing), and a visualization chosen there couldn't be kept in the computer's settings.
 - **A renamed or moved file** that plays is stopped, as it's found by its name in the folder.
