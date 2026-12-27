@@ -191,6 +191,15 @@ return function(o)
 			--: is_function(position, {}, { Number })
 			-- What the container says: the length where the library knows none, as of a WebM that was recorded, and what is said about the film.
 			local facts = nil --: is(facts, Optional(film_facts.Facts))
+			-- What the controls outside the app's windows are told (the stage's Remote), once it can play.
+			local remote_told = nil --: is(remote_told, Optional(one_playing.Told))
+			local function tell_remote(is_seek)
+				--: is(is_seek, Boolean)
+				local told = remote_told
+				if told then told.changed(is_seek) end
+			end
+			--: is_function(tell_remote, { Boolean }, {})
+			local announce_remote = nil --: is(announce_remote, Optional(Function({}, {})))
 			local function length() return film and (film.length or facts and facts.length_seconds) or 0 end
 			--: is_function(length, {}, { Number })
 			-- Something may be different: what is seen, or what the controls say.
@@ -215,6 +224,7 @@ return function(o)
 				if text ~= state_text then
 					state_text = text
 					noted:wrote("now")
+					tell_remote(false)
 				end
 				if now.is_playing and time - kept_at > KEEP then
 					kept_at = time
@@ -254,6 +264,8 @@ return function(o)
 				if plays then new:play() end
 				plays = false
 				noted:wrote("now")
+				local announce = announce_remote
+				if announce then announce() end
 			end
 			local function cover_at(new)
 				--: is(new, films.Size)
@@ -323,6 +335,7 @@ return function(o)
 				noted:wrote("now")
 				noted:wrote("settings")
 				around.keep()
+				tell_remote(false)
 			end
 			local function close_film()
 				local now, own = player, film
@@ -352,13 +365,38 @@ return function(o)
 				else now:go(at) end
 				was_sought = time
 				changed()
+				tell_remote(true)
 			end
 			local function set_volume(to, is_final)
 				--: is(to, Number); is(is_final, Boolean)
 				state.volume, state.is_muted = max(0, min(1, to)), false
 				if player then player:set_volume(state.volume) end
 				noted:wrote("now")
+				tell_remote(false)
 				if is_final then around.keep() end
+			end
+			announce_remote = function()
+				if remote_told or not stage then return end
+				local function set_playing(is_on)
+					--: is(is_on, Boolean)
+					local now = player
+					if not now or now.is_playing == is_on then return end
+					if is_on then now:play() else now:pause() end
+					changed()
+				end
+				--: is_function(set_playing, { Boolean }, {})
+				local remote = { at = around.at(), name = around.thing.name, state = function()
+					local now = player
+					return { position = position(), volume = state.volume, is_muted = state.is_muted, speed = state.speed, is_playing = now ~= nil and now.is_playing }
+				end, length = length, about = function()
+					local own = film
+					return own and own.about or {}
+				end, play = function() set_playing(true) end, pause = function() set_playing(false) end, go = go_to, set_volume = function(volume) set_volume(volume, true) end,
+					stop = function()
+						set_playing(false)
+						go_to(0)
+					end } --: is(remote, one_playing.Remote)
+				remote_told = stage.announce(remote)
 			end
 			local function set_speed(to)
 				--: is(to, Number)
@@ -721,6 +759,9 @@ return function(o)
 					end)
 				end, close = function(done)
 					is_closed = true
+					local told = remote_told
+					remote_told = nil
+					if told then told.leave() end
 					close_film()
 					if tip_film then tip_film:close() end
 					done()

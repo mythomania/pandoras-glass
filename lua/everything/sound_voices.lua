@@ -52,7 +52,7 @@ return function(o)
 				end, is_playing = function() return player.is_playing end, is_over = function() return player.is_over end, position = function()
 					local _, at = player:now(0)
 					return at
-				end, length = function() return film.length or read_length or 0 end, problem = function() return player.problem end, look = player_look(player) } --: is(voice, playing_here.Voice)
+				end, length = function() return film.length or read_length or 0 end, problem = function() return player.problem end, look = player_look(player), about = function() return film.about end } --: is(voice, playing_here.Voice)
 			told(voice, "")
 		end)
 	end } --: is(own, playing_here.Voices)
