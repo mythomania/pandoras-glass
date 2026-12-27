@@ -56,6 +56,9 @@ local HALVED_FROM = 2 ^ 20
 local AGAIN_MS, CHEAP_MS = 300, 8
 -- Between two controls on the same side, and between a control and its panel (logical pixels).
 local GAP = 4
+-- The controls that say what they do, after the pointer has been on them for HINT_MS.
+local HINT_MS = 500
+local HINTED = { handle = true, name = true, copy_path = true, info = true } --: is(HINTED, Set(String))
 -- The minimum width of a toolbar (logical pixels), and how long the pointer rests on the content before the controls disappear, if the toolbar asks for that (ms).
 local TOOLBAR, IDLE = 300, 2500
 
@@ -175,7 +178,6 @@ local function open_window(o, options)
 
 	-- Beside the window ---------------------------------------------------------------------------------------------
 
-	local on_control = nil --: is(on_control, Optional(String))
 	-- The gestures on a control, according to the bindings.
 	local function hint_of(key)
 		--: is(key, String)
@@ -201,8 +203,7 @@ local function open_window(o, options)
 	end
 	--: is_function(handle, { String }, { elements.Element })
 	local function name_near()
-		noted:read("on")
-		local now, colors, on = control("name"), colors_now(), on_control
+		local now, colors = control("name"), colors_now()
 		if not now then return nothing() end
 		local lines = { { kind = "text", text = now.label, style = person.style(14), color = colors.ink, halo = colors.halo, whole = true } } --: is(lines, List(elements.Element))
 		local function line(text)
@@ -211,8 +212,6 @@ local function open_window(o, options)
 		end
 		for _, text in ipairs(now.lines) do line(text) end
 		if now.about then line(now.about) end
-		if (on == "name" or on == "copy_path") and now.more then line(now.more) end
-		if on and (on == "name" or on == "copy_path" or on == "info") then line(hint_of(on)) end
 		return { kind = "group", arrange = PADDED, is = { role = "button", name = now.label, cursor = "text" }, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = arranges.column(2), children = lines } } }
 	end
 	--: is_function(name_near, { String }, { elements.Element })
@@ -304,6 +303,8 @@ local function open_window(o, options)
 	-- turn_wheel(part): the wheel was turned over this part of the toolbar
 	-- tip_on: the control that the tip belongs to
 	local tip_on = nil --: is(tip_on, Optional(String))
+	-- tip_ms: when it may appear.
+	local tip_ms = 0
 	local over_x, tip_of, turn_wheel = 0, nil, nil --: is(tip_of, Optional(Function({}, { toolbars.Tip }))); is(turn_wheel, Optional(Function({ String }, {})))
 	local function toolbar_near(id)
 		--: is(id, String)
@@ -315,7 +316,7 @@ local function open_window(o, options)
 			if not bar or not run or not win then return nothing() end
 			local at = now and now.at
 			return toolbars.shown(bar, { person = person, colors = colors_now(), wide = at and math.floor(at.w) or math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, over = function(new)
-				tip_of, tip_on = new, id
+				tip_of, tip_on, tip_ms = new, id, 0
 				noted:wrote("tip")
 			end, wheel = function(part) if turn_wheel then turn_wheel(part) end end })
 		end
@@ -353,7 +354,7 @@ local function open_window(o, options)
 				fitting[id] = new
 				noted:wrote("fits")
 			end, label = now.label, buttons = all, person = person, colors = colors_now(), run = run, over = function(hint)
-				tip_of, tip_on = hint and function() return { text = hint, picture = nil } end or nil, id
+				tip_of, tip_on, tip_ms = hint and function() return { text = hint, picture = nil } end or nil, id, o.now_ms() + HINT_MS
 				noted:wrote("tip")
 			end })
 		end
@@ -362,13 +363,19 @@ local function open_window(o, options)
 		return make
 	end
 	--: is_function(buttons_near, { String }, { Function({ String }, { elements.Element }) })
-	-- What the handle does.
-	local function say_hint(is_said)
-		--: is(is_said, Boolean)
-		if is_said then tip_of, tip_on = function() return { text = hint_of("handle"), picture = nil } end, "handle"
-		elseif tip_on == "handle" then tip_of = nil end
+	-- What the control under the pointer does, and the path of the thing for those that are about it. It has a popup of its own, and only the pointer's rest brings it up: nothing that can be pressed moves because of it.
+	local function say_hint(key, is_said)
+		--: is(key, String); is(is_said, Boolean)
+		if is_said and HINTED[key] then
+			tip_of, tip_on, tip_ms = function()
+				local name, hint = control("name"), hint_of(key)
+				local more = key ~= "handle" and key ~= "info" and name and name.more or nil
+				return { text = more and more .. "\n" .. hint or hint, picture = nil }
+			end, key, o.now_ms() + HINT_MS
+		elseif tip_on == key then tip_of = nil end
 		noted:wrote("tip")
 	end
+	--: is_function(say_hint, { String, Boolean }, {})
 	-- What another program asks about the thing: who asks, its question, and the buttons that answer, if anybody still waits.
 	local function ask_near()
 		local now, colors = control("ask"), colors_now()
@@ -392,7 +399,7 @@ local function open_window(o, options)
 			local w, h = picture.w / inside.win.scale, picture.h / inside.win.scale
 			lines[1] = { kind = "group", arrange = arranges.row(0), children = { { kind = "drawing", w = w, h = h, draw = function(list) list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = picture, x = 0, y = 0, w = w, h = h }) end, args = {} } } }
 		end
-		lines[#lines + 1] = { kind = "text", text = tip.text, style = person.style(13), color = colors.ink, halo = colors.halo, whole = true }
+		for text in tip.text:gmatch("[^\n]+") do lines[#lines + 1] = { kind = "group", arrange = WRAPPED, children = { { kind = "text", text = text, style = person.style(13), color = colors.ink, halo = colors.halo } } } end
 		return { kind = "group", arrange = PADDED, is = { role = "tooltip", name = tip.text }, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = arranges.column(4), children = lines } } }
 	end
 	--: is_function(tip_near, { String }, { elements.Element })
@@ -404,11 +411,15 @@ local function open_window(o, options)
 	end
 	local function stand()
 		local out = {} --: is(out, List(besides.Control))
+		noted:read("open")
+		-- The open panel hangs down over what is below a small window, whose surfaces the desktop may stack above it.
+		local open_side = open_id and (sides[open_id] or "top_left") or "bottom_left"
+		local is_covered = open_side:find("^top") ~= nil
 		local place = {} --: is(place, Map(String, Number))
 		for i, one in ipairs(o.beside) do place[one.id] = i end
 		for _, one in ipairs(options.controls()) do
 			local how, side = STANDS[one.id], one.at and ((one.buttons or one.id == "said") and "below" or "over_bottom") or sides[one.id]
-			if side then out[#out + 1] = { key = one.id, side = side, at = one.at, make = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
+			if side and not (is_covered and side:find("^bottom")) then out[#out + 1] = { key = one.id, side = side, at = one.at, make = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
 		end
 		local last = place.name or 0
 		table.sort(out, function(a, b) return (place[a.key] or last) < (place[b.key] or last) end)
@@ -463,13 +474,12 @@ local function open_window(o, options)
 		end, open = function(control, place, pointer) return open_near(control.make, place, pointer, function(all) return all.menu end) end, told = function(what, key, x, y)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
-				if what == "enter" then on_control = key elseif on_control == key then on_control = nil end
-				if key == "handle" then say_hint(what == "enter") end
-				return noted:wrote("on")
+				if HINTED[key] then say_hint(key, what == "enter") end
+				return
 			end
 			if what == "over" then over_x = x end
 			local event = { x = x, y = y, is_held = false, on = key } --: is(event, bindings.Event)
-			if key == "handle" and what == "drag" then say_hint(false) end
+			if HINTED[key] and (what == "drag" or what == "click") then say_hint(key, false) end
 			if what == "click" or what == "drag" then
 				local is_taken = options.press(word .. ":" .. what, false, event)
 				-- From here on, the compositor has the pointer. If the window is moved in another way instead, the pressed element has to stay, because removing it would count as releasing the button.
@@ -491,6 +501,7 @@ local function open_window(o, options)
 			if panel then panel:show() end
 		end
 		local tip, tip_x, moved_at = nil, 0, 0 --: is(tip, Optional(nears.Near))
+		local tip_id = nil --: is(tip_id, Optional(String))
 		local function bar_now()
 			for _, one in ipairs(options.controls()) do if one.toolbar then return one.id, one.toolbar end end
 			return nil, nil
@@ -508,14 +519,30 @@ local function open_window(o, options)
 				tip = nil
 				return
 			end
-			local x = id == "handle" and box.x or over_x * win.scale
+			-- What is said already may change at once.
+			if not tip and o.now_ms() < tip_ms then return end
+			local x = id and HINTED[id] and box.x or over_x * win.scale
 			local at = math.max(0, math.min(win.w - 1, x))
 			local place = { rect = { x = at, y = 0, w = 1, h = win.h }, anchor = "bottom", gravity = "top", dx = x - at, dy = box.y - win.h - GAP * win.scale, adjust = { "slide_x", "slide_y" } } --: is(place, nears.Place)
 			-- At the top of the screen it would cover its own button. Then it is as far below the edge of the window as it would be above it.
 			if box.y < 0 then place = { rect = { x = at, y = 0, w = 1, h = 1 }, anchor = "top", gravity = "top", dx = 0, dy = box.y - GAP * win.scale, adjust = { "flip_y", "slide_x", "slide_y" } } end
 			-- Below the handle, so that neither covers the other, whichever edge of the screen is near.
 			if id == "handle" then place = { rect = { x = win.w - 1, y = 0, w = 1, h = 1 }, anchor = "top_left", gravity = "bottom_right", dx = box.x - win.w + 1, dy = box.y + box.h + GAP * win.scale, adjust = { "slide_x", "slide_y" } } end
-			if tip and tip.gone then tip = nil end
+			if id == "name" or id == "copy_path" or id == "info" then
+				-- Below their row; above it where the row lies over the content, as there is no room below the window then.
+				local is_over, top, bottom = box.y < win.h - 1, box.y, box.y + box.h
+				for _, other in ipairs({ "copy_path", "info", "name", "said" }) do
+					local beside_it = shown_now:near(other)
+					local its = beside_it and beside_it:box()
+					if its then top, bottom = math.min(top, its.y), math.max(bottom, its.y + its.h) end
+				end
+				place = { rect = { x = at, y = win.h - 1, w = 1, h = 1 }, anchor = "bottom_left", gravity = is_over and "top_right" or "bottom_right", dx = x - at, dy = is_over and top - win.h - GAP * win.scale or bottom - win.h + GAP * win.scale, adjust = { "flip_y", "slide_x" } }
+			end
+			if tip and (tip.gone or tip_id ~= id) then
+				tip:close()
+				tip = nil
+			end
+			tip_id = id
 			if not tip then tip = open_near(tip_near, place, nil, function(all) return all.menu end) elseif tip_x ~= x then tip:put(place) end
 			tip_x = x
 			if tip then tip:show() end
@@ -628,7 +655,7 @@ local function open_window(o, options)
 			if not typed_in and given.input:uses(key) then return false end
 			-- Typing hides the controls, so that they don't cover the text.
 			if key.text and not key.ctrl and not bar_now() then shown_now:rest() end
-			local is_in_text = given.input:field() ~= nil
+			local is_in_text = given.input:types(key)
 			for _, press in ipairs(bindings.presses(key)) do if options.press(press, is_in_text, event) then return true end end
 			return false
 		end
@@ -655,7 +682,7 @@ local function open_window(o, options)
 			local event = { x = x, y = y, is_held = false, on = on } --: is(event, bindings.Event)
 			while math.abs(turned) >= 1 do
 				turned = turned - (turned < 0 and -1 or 1)
-				is_taken_here = options.press(name, given.input:field() ~= nil, event)
+				is_taken_here = options.press(name, given.input:types(nil), event)
 			end
 			return is_taken_here or ctrl or alt or super
 		end
@@ -685,7 +712,7 @@ local function open_window(o, options)
 			elseif e.type == "modifier" then
 				-- Only a held binding can have it, and only where a key would get to the bindings.
 				if marks:is_open() or panel or shown_now:near("typed") then return true end
-				options.press(e.key, given.input:field() ~= nil, { x = nil, y = nil, is_held = false, on = nil, holding = holding, key = e.key, again = false })
+				options.press(e.key, given.input:types(nil), { x = nil, y = nil, is_held = false, on = nil, holding = holding, key = e.key, again = false })
 				return true
 			elseif e.type == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e, nil)
 			elseif e.type == "focus" then
@@ -747,7 +774,7 @@ local function open_window(o, options)
 			if e.type ~= "key" then return end
 			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
 			for _, press in ipairs(bindings.presses(key)) do
-				if options.press(press, given.input:field() ~= nil, { x = nil, y = nil, is_held = false, on = nil, text = e.text, is_unused = true }) then return end
+				if options.press(press, given.input:types(key), { x = nil, y = nil, is_held = false, on = nil, text = e.text, is_unused = true }) then return end
 			end
 		end, show = function()
 			local ends = offer_ends
@@ -787,7 +814,7 @@ local function open_window(o, options)
 			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and helps:is_drawn() and shown_now:is_drawn()
 		end, next_ms = function()
 			local least = nil --: is(least, Optional(Number))
-			for _, one in ipairs({ marks:next_ms() or math.huge, shown_now:next_ms() or math.huge, marks.near and marks.near:next_ms() or math.huge, panel and panel:next_ms() or math.huge, tip and tip:next_ms() or math.huge, helps:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
+			for _, one in ipairs({ marks:next_ms() or math.huge, shown_now:next_ms() or math.huge, marks.near and marks.near:next_ms() or math.huge, panel and panel:next_ms() or math.huge, tip and tip:next_ms() or math.huge, tip_of and not tip and math.max(0, tip_ms - o.now_ms()) or math.huge, helps:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
 				if one < (least or math.huge) then least = one end
 			end
 			return least

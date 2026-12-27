@@ -19,6 +19,7 @@
 --     format: as FFmpeg calls it, such as "mjpeg", "png" and "av1"
 --     count: how many pictures it has, one after the other; lengths: how long each is seen (seconds), or nil if there's only one
 --     finest: 0, or below that if it has no pixels: it can be read 2^-finest times as large as it is, and is as sharp then. picture.steps
+--     enlarged: how many times as large as its file says width and height are, 1 unless `from` had `enlarged` and it has no pixels. `finest` is 0 then
 --     has_alpha: whether it can have transparent pixels
 --     profile: the ICC profile, a String, or nil
 --     bits: per color, as it's stored, 32 for numbers with a point; is_gray: it has no other colors
@@ -186,6 +187,18 @@ local function look(self, process, fit, done)
 			read_about(self, room:text(0, size), more > 0 and room:text(size, more) or nil)
 			return true
 		end)
+		local by = self.from.enlarged
+		if ok and by and finest < 0 then
+			local across, down = floor(self.width * by + 0.5), floor(self.height * by + 0.5)
+			if not (by >= 1 and across <= 2 ^ 24 and down <= 2 ^ 24 and across * down <= 2 ^ 40) then return done("the image would be too large", 0) end
+			self.enlarged, finest = by, 0
+			local is_turned = self.way > 4
+			self.width, self.height, self.stored_w, self.stored_h = across, down, is_turned and down or across, is_turned and across or down
+			self.finest = finest
+			return process:ask({ self.stored_w, self.stored_h }, "enlarge", self.step_ms, function(heard, trouble)
+				done(not heard and (trouble or "it can't be read") or nil, 0, heard and wants > 0 and room:text(size + more, wants) or nil)
+			end)
+		end
 		self.finest = finest
 		done(not ok and (wrong or "") or nil, 0, ok and wants > 0 and room:text(size + more, wants) or nil)
 	end)
@@ -477,7 +490,7 @@ function read_with(self, process, options, request, done)
 
 	-- The mean of pixels that are transparent isn't what FFmpeg makes of them. But most pictures that could have some don't, above all GIFs. So FFmpeg makes it first, which is much
 	-- faster, and only if a pixel comes out as partly transparent, it's made again here, from then on at once.
-	local gets_smaller = self.finest == 0 and self.has_alpha and to_w <= part_w and to_h <= part_h and (to_w < part_w or to_h < part_h)
+	local gets_smaller = not self.is_drawn and self.has_alpha and to_w <= part_w and to_h <= part_h and (to_w < part_w or to_h < part_h)
 	local reduces = gets_smaller and (self.is_mixed or self.alpha_apart or not options.is_mean)
 	local is_tried = gets_smaller and not reduces
 	local ask_w, ask_h = reduces and part_w or to_w, reduces and part_h or to_h
@@ -611,7 +624,7 @@ local function new(pool, from, is_once, is_inside)
 	--: is(jobs, List(Job))
 	local self = setmetatable({ pool = pool, from = from, library = nil, is_small = false, file = nil, is_once = is_once, process = nil, jobs = jobs, is_busy = false, running = nil, is_closed = false,
 		width = 0, height = 0, stored_w = 0, stored_h = 0, way = 1, format = "", count = 1, lengths = nil, has_alpha = false, bits = 8, is_gray = false, numbers = nil,
-		alpha_apart = false, finest = 0, is_drawn = false, is_prepared = false, is_inside = is_inside, read_inside = nil, step_ms = STEP_MS, is_mixed = false, profile = nil, change = nil, problem = nil, known = nil, is_packed = false, shows_preview = false, note = nil, outer = nil }, Picture)
+		alpha_apart = false, finest = 0, enlarged = 1, is_drawn = false, is_prepared = false, is_inside = is_inside, read_inside = nil, step_ms = STEP_MS, is_mixed = false, profile = nil, change = nil, problem = nil, known = nil, is_packed = false, shows_preview = false, note = nil, outer = nil }, Picture)
 	--: is(self.running, Optional(Request)); is(self.library, Optional(String)); is(self.file, Optional(files.File)); is(self.process, Optional(processes.Process)); is(self.lengths, Optional(List(Number)))
 	--: is(self.numbers, Optional(String)); is(self.read_inside, Optional(ReadInside)); is(self.note, Optional(String)); is(self.outer, Optional(Size))
 	--: is(self.profile, Optional(String)); is(self.change, Optional(colors.Change)); is(self.problem, Optional(String)); is(self.known, Optional(Known))

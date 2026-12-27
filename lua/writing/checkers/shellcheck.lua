@@ -1,6 +1,7 @@
 -- ShellCheck (shellcheck.net), for scripts of sh, bash, dash and ksh: a checked.Checker.
 --
 -- Its output is that of --format=json1 (shellcheck(1), "FORMATS"): { "comments": [ { line, endLine, column, endColumn, level, code, message, fix } ] }, lines and columns from 1, a tab one column.
+-- Its settings: shellcheck(1), "RC FILES": .shellcheckrc or shellcheckrc beside the script or above, else ~/.shellcheckrc, else $XDG_CONFIG_HOME/shellcheckrc.
 -- fix: null or { "replacements": [ { line, endLine, column, endColumn, insertionPoint, precedence, replacement } ] }. It returns 0 if nothing was found, 1 if something was, and more if it couldn't check.
 local checked = require("writing.checked")
 local helpers = require("writing.helper")
@@ -80,5 +81,5 @@ local function read(ended, lines)
 	return out, nil
 end
 
-local own = { name = "shellcheck", program = "shellcheck", settings_files = { ".shellcheckrc", "shellcheckrc" }, fits = fits, words = words, read = read } --: is(own, checked.Checker)
+local own = { name = "shellcheck", program = "shellcheck", settings_files = { ".shellcheckrc", "shellcheckrc" }, home_settings = { ".shellcheckrc" }, config_settings = { "shellcheckrc", "shellcheck" }, fits = fits, words = words, read = read } --: is(own, checked.Checker)
 return own

@@ -738,7 +738,7 @@ function Plane:is(on)
 	self.changes:read("asks")
 	self.changes:read("pans")
 	return {
-		role = "group", name = on.label, focusable = true, asks = self.asks,
+		role = "group", name = on.label, focusable = true, asks = self.asks, scale = function() return self.w > 1 and self.shown or nil end,
 		focused = function(got) if got then self.asks = false end end,
 		key = function(e)
 			local giving = self.giving

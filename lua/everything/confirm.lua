@@ -1,6 +1,7 @@
 -- Asks before something that can't be undone, in a small window: a question, what will happen, and two buttons. Closing the window means no.
 --
 --   confirm.open(options, { question, about, yes, run }) -> nil, or why there's no window. yes: what the button says that does it, a verb. no: what the other says; nil: Cancel. run(): it was pressed.
+--     is_destructive: "yes" is in the color `danger`
 --     about: a text, or a function that is called again when something it reads changes. is_ready(): nil or false: "yes" can't be pressed yet, likewise. closed(): the window is gone, after run() if that was called
 local bindings = require("ui.bindings")
 local edged = require("ui.edged")
@@ -13,7 +14,7 @@ local ui_windows = require("ui.window")
 local M = {}
 
 --: Options = { seen = Function({}, { seens.Seen }), bindings = bindings.Bound, windows = ui_windows.Windows, person = elements.Person, log = Function({ String }, {}) }
---: Asked = { is_ready = Optional(Function({}, { Boolean })), closed = Optional(Function({}, {})), question = String, about = OneOf(String, Function({}, { String })), yes = String, no = Optional(String), run = Function({}, {}) }
+--: Asked = { is_destructive = Optional(Boolean), is_ready = Optional(Function({}, { Boolean })), closed = Optional(Function({}, {})), question = String, about = OneOf(String, Function({}, { String })), yes = String, no = Optional(String), run = Function({}, {}) }
 
 local WIDE, HIGH = 460, 290
 
@@ -42,7 +43,7 @@ function M.open(o, asked)
 				{ kind = "text", key = "about", text = type(about) == "string" and about or type(about) ~= "string" and about() or "" },
 				{ kind = "group", key = "buttons", look = { lay = { kind = "across", gap = 0.5 } }, children = {
 					{ kind = "button", key = "no", text = asked.no or "Cancel", press = finish },
-					{ kind = "button", key = "yes", text = asked.yes, off = is_ready ~= nil and not is_ready(), press = function()
+					{ kind = "button", key = "yes", states = asked.is_destructive and { "destructive" } or nil, text = asked.yes, off = is_ready ~= nil and not is_ready(), press = function()
 						over(true)
 					end },
 				} },

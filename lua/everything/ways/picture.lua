@@ -19,7 +19,7 @@ local picture_formats = require("everything.picture_formats")
 local places = require("actions.places")
 local boards = require("boards.board")
 local drawings = require("drawings.drawing")
-local drawing_tools = require("drawings.tools")
+local color_choosers = require("ui.color_chooser")
 local drawn = require("boards.drawn")
 local fillings = require("picture.filled")
 local filling = require("ui.filling")
@@ -35,6 +35,7 @@ local popups = require("window.popup")
 local results = require("results")
 local seens = require("everything.seen")
 local shown = require("ui.shown")
+local steps = require("picture.steps")
 local timers = require("ui.timer")
 local values = require("web.values")
 local way = require("everything.way")
@@ -49,10 +50,11 @@ local way = require("everything.way")
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
 --: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, format = Optional(String), lost = Optional(String), replace = Optional(Replace) }
 -- problem: what of the file isn't shown as it is meant, a sentence, or nil. shows_preview: it's only a small preview of the image, so `problem` stays in sight
---: Opened = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(boards.Item), Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
+--: Opened = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.Grid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), show = Function({ Optional(Part), timers.Timers, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.Timers }, { fillings.Filled }), again = Function({ way.Around, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.How), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), without = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
 --: Opener = { fill_behind = on_plane.FillBehind, first = Function({ way.Around, Function({ Optional(Opened) }, {}) }, {}), of_content = Function({ String, Function({ Optional(Opened) }, {}) }, {}), small = Optional(Function({ String, Function({ results.Told(String) }, {}), Number, Function({ Optional(way.Small) }, {}), way.SmallOf }, {})) }
 --: extends(drawings.Tool, way.Tool)
---: Draw = { palette = List(drawing_tools.Named), new_id = Function({}, { String }) }
+--: extends(pictures.Part, steps.Part)
+--: Draw = { palette = List(color_choosers.Named), new_id = Function({}, { String }) }
 --: Options = { checkers = Function({ Number, Number }, { paints.Image }), opener = Opener, draw = Optional(Draw) }
 
 local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
@@ -231,6 +233,15 @@ return function(o)
 						done(nil)
 					end)
 				end
+				-- A copy of a picture without pixels, such as an SVG, is as large as it's shown.
+				local function enlargement() return steps.enlargement(picture.finest, plane:shows(), part, whole.width, whole.height) end
+				--: is_function(enlargement, {}, { Number })
+				local function copy_size()
+					if picture.finest >= 0 then return nil end
+					local by = enlargement()
+					return ("%d × %d"):format(math.floor(part.width * by + 0.5), math.floor(part.height * by + 0.5))
+				end
+				--: is_function(copy_size, {}, { Optional(String) })
 				-- The name of a copy: that of the file, what was done to it, and the ending of what it became. If it's taken, the folder adds a number.
 				local function new_name(new_ending)
 					--: is(new_ending, Optional(String))
@@ -313,7 +324,7 @@ return function(o)
 				local function save()
 					local old, old_part, old_shapes, its = picture.content, part, shapes, picture
 					around.say("Saving…")
-					picture.crop(part, nil, shapes, function(new)
+					picture.crop(part, nil, shapes, enlargement(), function(new)
 						if not new then return around.say("Can't read the image.") end
 						local lost, confirm, content, there = new.lost, around.confirm, new.content, new.replace
 						-- It may have been closed or changed meanwhile, or while the question was open.
@@ -350,7 +361,7 @@ return function(o)
 					return out
 				end
 				--: is_function(left_out, {}, { List(planes.Mark) })
-				local function behind() return around.seen("picture", around.thing).behind end
+				local function behind() return around.tried_background() and "color" or around.seen("picture", around.thing).behind end
 				--: is_function(behind, {}, { String })
 				local crops = { id = "crop", stays = true, says = "", begin = function() end, finish = function()
 					is_cropping = false
@@ -374,7 +385,7 @@ return function(o)
 				end, drag_of = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, size = drawings.size_for(whole.width, whole.height), say = around.say, ask = function(label, text, area, got)
 					local scale = plane:shows()
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
-				end, pick_color = around.pick_color, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
+				end, color_dialog = around.color_dialog, pick_color = around.pick_color, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing() return drawing ~= nil and drawing.is_drawing() end
 				--: is_function(is_drawing, {}, { Boolean })
@@ -477,7 +488,7 @@ return function(o)
 						if not is_changed() and not around.is_draft then return nil end
 						-- Few programs can paste anything but PNG.
 						return { name = new_name("png"), type = "image/png", write = function(give)
-							picture.crop(part, { format = "png" }, shapes, function(new)
+							picture.crop(part, { format = "png" }, shapes, enlargement(), function(new)
 								if new and new.read then return new.read(give) end
 								local content = new and new.content
 								give(type(content) == "string" and content or nil)
@@ -581,7 +592,7 @@ return function(o)
 							if not how then name, how = name .. ".png", picture_formats.read("png") end
 							-- Encoding a large picture takes a few seconds.
 							around.say("Saving…")
-							picture.crop(part, how, shapes, function(new, why)
+							picture.crop(part, how, shapes, enlargement(), function(new, why)
 								if not new then
 									around.say("Not saved: " .. (why or "the image can't be read") .. ".")
 									return context.finish()
@@ -602,12 +613,12 @@ return function(o)
 							end } end
 							if add_to then
 								only[#only + 1] = { id = "save", needs = { place }, run = function(given, context) save_to(given, context, true) end }
-								only[#only + 1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()), place }, run = function(given, context) save_to(given, context, false) end }
+								only[#only + 1] = { id = "convert", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()), place }, run = function(given, context) save_to(given, context, false) end }
 							end
 							return with_sizes(only)
 						end
 						local without, rest = picture.without, {} --: is(rest, List(invoking.Action))
-						rest[1] = { id = "save_copy_as", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats()) }, run = function(given, context)
+						rest[1] = { id = "convert", needs = { picture_formats.need(picture.is_png, picture.has_alpha, picture.formats(), copy_size()) }, run = function(given, context)
 							local how = picture_formats.read(given.format)
 							if not how then
 								around.say("Not saved: unknown format.")
@@ -615,7 +626,7 @@ return function(o)
 							end
 							-- Encoding a large picture takes a few seconds, and more of them for a size.
 							around.say("Saving a copy…")
-							picture.crop(part, how, shapes, function(new, why)
+							picture.crop(part, how, shapes, enlargement(), function(new, why)
 								if new then around.add(new_name(picture_formats.ending(new.is_png, new.format or "jpeg")), new.content, new.lost) else around.say("Not saved: " .. (why or "the image can't be read") .. ".") end
 								context.finish()
 							end)
@@ -635,7 +646,7 @@ return function(o)
 						end }, { id = "save_copy", needs = {}, run = function(_, context)
 							-- Encoding a large picture takes a few seconds.
 							around.say("Saving a copy…")
-							picture.crop(part, nil, shapes, function(new)
+							picture.crop(part, nil, shapes, enlargement(), function(new)
 								if new then around.add(new_name(new.is_png and "png" or nil), new.content, new.lost) else around.say("Can't read the image.") end
 								context.finish()
 							end)

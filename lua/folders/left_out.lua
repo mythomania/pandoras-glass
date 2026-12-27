@@ -122,7 +122,7 @@ function M.noted(o)
 		if reason == "" and not is_folder and ignoring.says(o.private, name, false) then reason = "private" end
 		local out = one
 		if one.is == "folder" and again then
-			out = folders.subfolder(one.name, reason ~= "" and none or again(one, name .. "/", levels), { is_hidden = one.is_hidden, told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
+			out = folders.subfolder(one.name, reason ~= "" and none or again(one, name .. "/", levels), { is_hidden = one.is_hidden, changed_at_unix_seconds = one.changed_at_unix_seconds, told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
 		else out = one end
 		if reason ~= "" then reasons[out] = reason end
 		return out
@@ -195,7 +195,7 @@ function M.without(tools, folder_at, path)
 			local out, more, again = {}, listed.value.list_more, wrapped --: is(out, List(folders.Entry))
 			for _, one in ipairs(listed.value.items) do
 				if own.about(one) ~= "" then continue end
-				if one.is == "folder" and again then out[#out + 1] = folders.subfolder(one.name, again(one), { told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place }) else out[#out + 1] = one end
+				if one.is == "folder" and again then out[#out + 1] = folders.subfolder(one.name, again(one), { changed_at_unix_seconds = one.changed_at_unix_seconds, told_by = one.told_by, is_same_as = one.is_same_as, is_same_place = one.is_same_place }) else out[#out + 1] = one end
 			end
 			told(results.part(out, more and function(told_more) return more(hear(told_more)) end or nil, listed.value.losses))
 		end

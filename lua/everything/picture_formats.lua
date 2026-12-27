@@ -1,7 +1,7 @@
 -- The formats that a copy of a picture can have, and how somebody chooses one with its quality (docs/converting.md).
 --
---   picture_formats.need(is_png, has_alpha, others) -> what "Save a copy as…" needs: one of the formats, the one that the file doesn't have first; and, if "closest", "smaller", "smallest", "exact" or
---     a size such as "500 kB" is typed, the formats that can have that quality. others: those besides PNG and JPEG that can be written here
+--   picture_formats.need(is_png, has_alpha, others, size) -> what "Convert…" needs: one of the formats, the one that the file doesn't have first; and, if "closest", "smaller", "smallest", "exact" or
+--     a size such as "500 kB" is typed, the formats that can have that quality. others: those besides PNG and JPEG that can be written here. size: that of the copy, if it isn't the file's
 --   picture_formats.ending(is_png, format) -> what the name of such a file ends in, without the dot; nil: as the file that it was made from
 --   picture_formats.read(value) -> a How, or nil if it isn't one. value: what was chosen, or what somebody wrote who calls the action: "png", "jpeg", or an object with format, step, most_bytes
 --   How: format: "png", "jpeg", "webp", "avif" or "gif". step: "closest", "smaller", "smallest" or "exact"; most_bytes: the largest that the file may be; number: the format's own quality, up to 100, as its usual programs have it. Only for a format that has them
@@ -37,8 +37,8 @@ local function size_text(bytes)
 end
 --: is_function(size_text, { Number }, { String })
 
-function M.need(is_png, has_alpha, others)
-	--: is(is_png, Boolean); is(has_alpha, Boolean); is(others, List(String))
+function M.need(is_png, has_alpha, others, size)
+	--: is(is_png, Boolean); is(has_alpha, Boolean); is(others, List(String)); is(size, Optional(String))
 	local choices, formats, last = {}, {}, nil --: is(choices, List(invoking.Choice)); is(formats, List(Format)); is(last, Optional(invoking.Choice))
 	local function lacks(format)
 		--: is(format, Format)
@@ -48,7 +48,7 @@ function M.need(is_png, has_alpha, others)
 	local function note(format)
 		--: is(format, Format)
 		local lost = lacks(format)
-		return lost and format.note .. ". " .. lost or format.note
+		return table.concat({ format.note, size and ". " .. size or "", lost and ". " .. lost or "" })
 	end
 	--: is_function(note, { Format }, { String })
 	for i, format in ipairs(FORMATS) do
@@ -124,7 +124,7 @@ function M.need(is_png, has_alpha, others)
 	local out = { name = "format", wants = "image format", choices = choices, typed = typed } --: is(out, invoking.Param)
 	return out
 end
---: is_function(M.need, { Boolean, Boolean, List(String) }, { invoking.Param })
+--: is_function(M.need, { Boolean, Boolean, List(String), Optional(String) }, { invoking.Param })
 
 function M.ending(is_png, format)
 	--: is(is_png, Boolean); is(format, Optional(String))

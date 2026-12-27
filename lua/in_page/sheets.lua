@@ -37,7 +37,7 @@ local function without_rows(page)
 	if main.kind ~= "table" then return page end
 	local source = main.source
 	local empty = { count = function() return 0 end, key_at = function() return nil end, index_of = function() return nil, false end, name = function(id) return source.name(id) end, is_far = source.is_far } --: is(empty, controls.Source)
-	local whole = { kind = "table", key = main.key, look = main.look, states = main.states, row_look = main.row_look, name = main.name, columns = main.columns, source = empty, shows = main.shows, row = main.row, can_drag = main.can_drag, row_states = main.row_states, list = main.list, keys = main.keys, menu = main.menu } --: is(whole, things.Table)
+	local whole = { like = main.like, kind = "table", key = main.key, look = main.look, states = main.states, row_look = main.row_look, name = main.name, columns = main.columns, source = empty, shows = main.shows, row = main.row, can_drag = main.can_drag, row_states = main.row_states, list = main.list, keys = main.keys, menu = main.menu } --: is(whole, things.Table)
 	return { menu = page.menu, title = page.title, look = page.look, top = page.top, main = whole, side = page.side, dialogs = page.dialogs }
 end
 --: is_function(without_rows, { things.Page }, { things.Page })

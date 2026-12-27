@@ -59,6 +59,30 @@ local STATES = { R = "running", S = "waiting", D = "waiting", I = "waiting", T =
 local STAT = "^.*%) (%a) (%-?%d+) %-?%d+ %-?%d+ %-?%d+ %-?%d+ %d+ %d+ %d+ %d+ %d+ (%d+) (%d+) %-?%d+ %-?%d+ %-?%d+ %-?%d+ %-?%d+ %-?%d+ (%d+)"
 local ENDED = "it has ended"
 
+-- The loader's options that take a value (ld.so(8), and musl's ldso/dynlink.c).
+local TAKES = { ["--library-path"] = true, ["--preload"] = true, ["--argv0"] = true, ["--audit"] = true, ["--inhibit-rpath"] = true, ["--glibc-hwcaps-prepend"] = true, ["--glibc-hwcaps-mask"] = true }
+--: is(TAKES, Set(String))
+
+-- The name of a program that was started through its dynamic loader ("ld-linux-x86-64.so.2 PROGRAM", as programs that bring their own libc are), where the kernel's name and the
+-- first argument are the loader's. arguments: as /proc has them, each ended by a zero byte. nil: it wasn't started so
+local function loaded(arguments)
+	--: is(arguments, String)
+	local parts = {} --: is(parts, List(String))
+	for one in arguments:gmatch("[^%z]+") do parts[#parts + 1] = one end
+	local loader = (parts[1] or ""):match("[^/]*$") or ""
+	if not loader:find("^ld%-.*%.so") and not loader:find("^ld%d*%.so") then return nil end
+	local at, called = 2, nil --: is(called, Optional(String))
+	while (parts[at] or ""):sub(1, 2) == "--" do
+		local option = parts[at]
+		if option == "--argv0" then called = parts[at + 1] end
+		at = at + (option and TAKES[option] and 2 or 1)
+		if option == "--" then break end
+	end
+	local program = ((called or parts[at] or ""):match("[^/]*$"))
+	return program ~= "" and program or nil
+end
+--: is_function(loaded, { String }, { Optional(String) })
+
 local function number(name, value)
 	--: is(name, String); is(value, Number)
 	local own = { is = "number", name = name, number = value } --: is(own, property.OwnNumber)
@@ -124,8 +148,8 @@ return function(options)
 		if own.written then all[#all + 1] = number("written_bytes", own.written) end
 		local before = own.row
 		local row = { key = own.key, name = own.name, properties = all,
-			pause = before and before.pause or acts(own, function(program, told) return program.pausing and program.pausing.pause(told) end),
-			go_on = before and before.go_on or acts(own, function(program, told) return program.pausing and program.pausing.go_on(told) end),
+			pause = own.state ~= "paused" and acts(own, function(program, told) return program.pausing and program.pausing.pause(told) end) or nil,
+			go_on = own.state == "paused" and acts(own, function(program, told) return program.pausing and program.pausing.go_on(told) end) or nil,
 			ask_to_end = before and before.ask_to_end or acts(own, function(program, told) return program.ask_to_end(told) end),
 			end_now = before and before.end_now or acts(own, function(program, told) return program.end_now(told) end) }
 		--: is(row, rows.Row)
@@ -152,7 +176,8 @@ return function(options)
 			local arguments = read_file(("/proc/%d/cmdline"):format(pid)) or ""
 			-- The kernel keeps 15 bytes of the name.
 			local whole = (arguments:match("^[^%z]*") or ""):match("[^/]*$") or ""
-			if whole:sub(1, #name) == name then name = whole end
+			local program = loaded(arguments)
+			if program then name = program elseif whole:sub(1, #name) == name then name = whole end
 			local command = arguments:gsub("%z$", ""):gsub("%z", " ")
 			own = { pid = pid, began = start, key = pid .. "-" .. start, name = name, command = command ~= "" and command or nil, parent = tonumber(parent) or 0, state = says, ticks = ticks, at_ms = now_ms,
 				user = nil, memory = nil, read = nil, written = nil, share = nil, read_rate = nil, written_rate = nil, row = nil, pass = passes, is_measured = false }

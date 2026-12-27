@@ -5,7 +5,7 @@
 --     name: only if the interpreter is env: the program that env looks for in the search path. is_split: env was told to split its argument (-S)
 --   shebang.find(line, installed) -> what a run of the line would start: the path of the program, or nil; then words: the arguments before the file. nil, nil if nobody would be started
 --   shebang.helper({ tools, installed, path }) -> a helper.Helper that marks the line if nothing would be started, and says if the file can't be executed. path(): the file's, nil if it has none yet
---     It looks when a text is opened and when its first line is another one, not for edits below it.
+--     It looks when a text is opened, when its first line is another one, and when the same text is asked about again (helped's ask_again), not for edits below the line.
 local helpers = require("writing.helper")
 local installs = require("commands.installed")
 local results = require("results")
@@ -161,17 +161,20 @@ function M.helper(options)
 		--: is(new, helpers.NewText); is(is_new, Boolean)
 		local is_old = false
 		local line = M.read(new.content:sub(1, 4096))
-		if not line then known_line, known = nil, {}
-		elseif is_new or line.text ~= known_line then known_line, known = line.text, look(options, line) end
-		local all = {} --: is(all, List(helpers.Problem))
-		for i, one in ipairs(known) do
-			local fixes = {} --: is(fixes, List(helpers.Fix))
-			for j, fix in ipairs(one.fixes) do fixes[j] = { title = fix.title, changes = { { name = new.name, from_byte = fix.from_byte, to_byte = fix.to_byte, text = fix.text } } } end
-			all[i] = { from_byte = one.from_byte, to_byte = one.to_byte, kind = one.kind, message = one.message, list_fixes = function(heard) return results.later(tools, heard, results.done(fixes)) end }
-		end
+		-- The first question about a text that only changed below the line is answered from what is known.
+		local is_known = not is_new and line ~= nil and line.text == known_line
 		local own = nil --: is(own, Optional(helpers.OpenText))
 		own = { name = new.name, content = new.content, list_problems = function(told)
 			if is_old then return results.later(tools, told, results.failed("this text was changed or closed since")) end
+			if not line then known_line, known = nil, {}
+			elseif not is_known then known_line, known = line.text, look(options, line) end
+			is_known = false
+			local all = {} --: is(all, List(helpers.Problem))
+			for i, one in ipairs(known) do
+				local fixes = {} --: is(fixes, List(helpers.Fix))
+				for j, fix in ipairs(one.fixes) do fixes[j] = { title = fix.title, changes = { { name = new.name, from_byte = fix.from_byte, to_byte = fix.to_byte, text = fix.text } } } end
+				all[i] = { from_byte = one.from_byte, to_byte = one.to_byte, kind = one.kind, message = one.message, list_fixes = function(heard) return results.later(tools, heard, results.done(fixes)) end }
+			end
 			return results.later(tools, told, results.done(all))
 		end, change = function(content, told)
 			if is_old or is_closed then return results.later(tools, told, results.failed("this text was changed or closed since")) end

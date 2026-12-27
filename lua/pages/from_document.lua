@@ -19,8 +19,8 @@ local M = {}
 --: Options = { colored = Function({ documents.Code }, { Optional(syntax.Node) }), instead = Optional(Instead) }
 --: Instead = Function({ String }, { Optional(Offer) })
 --: Offer = { says = String, to = Optional(String) }
--- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text around it, 0.9 if nil. spoken: of what somebody says; nil: as links.
---: Look = { spoken = Optional(String), fixed_part = Optional(Number), text = String, faint = String, back = String, raised = String, line = String, accent = String, text_px = Number, families = String, fixed_families = String, word = String, number = String, comment = String, name = String, added = String, removed = String, marked = String }
+-- Colors as #rrggbb or #rrggbbaa. text_px: how large most text is. families: as CSS has them. fixed_part: how large code is, of the text around it, 0.9 if nil. spoken: of what somebody says; nil: as links. is_part: it's shown inside something else, such as a cell, which has the space around it.
+--: Look = { is_part = Optional(Boolean), spoken = Optional(String), fixed_part = Optional(Number), text = String, faint = String, back = String, raised = String, line = String, accent = String, text_px = Number, families = String, fixed_families = String, word = String, number = String, comment = String, name = String, added = String, removed = String, marked = String }
 
 local LOOKS = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub" }
 --: is(LOOKS, Map(String, String))
@@ -29,7 +29,7 @@ function M.sheet(look)
 	--: is(look, Look)
 	return ([[
 html { color: TEXT; background: BACK; font: SIZEpx/1.5 FAMILIES }
-body { margin: 0 auto; max-width: 46em; padding: 1.5em }
+body { margin: 0 auto; max-width: 46em; padding: AROUND }
 h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.4em 0 0.6em }
 h1 { font-size: 1.8em } h2 { font-size: 1.45em } h3 { font-size: 1.2em } h4 { font-size: 1em } h5, h6 { font-size: 0.9em }
 p, ul, ol, pre, table, blockquote { margin: 0.8em 0 }
@@ -60,7 +60,7 @@ summary > p { display: inline; margin: 0 }
 .notes { border-top: 1px solid LINE; margin-top: 2em; font-size: 0.9em }
 .task { list-style-type: none }
 .s-text { color: WORD } .s-number { color: NUMBER } .s-comment { color: COMMENT; font-style: italic } .s-name { color: NAME }
-]]):gsub("%u%u%u%u+", { PART = ("%g"):format(look.fixed_part or 0.9), TEXT = look.text, BACK = look.back, SIZE = ("%g"):format(look.text_px), FAMILIES = look.families, ACCENT = look.accent, LINE = look.line, FAINT = look.faint, SPOKEN = look.spoken or look.accent, FIXED = look.fixed_families, RAISED = look.raised, ADDED = look.added,
+INSIDE]]):gsub("%u%u%u%u+", { AROUND = look.is_part and "0" or "1.5em", INSIDE = look.is_part and "body > :first-child { margin-top: 0 }\nbody > :last-child { margin-bottom: 0 }\n" or "", PART = ("%g"):format(look.fixed_part or 0.9), TEXT = look.text, BACK = look.back, SIZE = ("%g"):format(look.text_px), FAMILIES = look.families, ACCENT = look.accent, LINE = look.line, FAINT = look.faint, SPOKEN = look.spoken or look.accent, FIXED = look.fixed_families, RAISED = look.raised, ADDED = look.added,
 		REMOVED = look.removed, MARKED = look.marked, WORD = look.word, NUMBER = look.number, COMMENT = look.comment, NAME = look.name })
 end
 
