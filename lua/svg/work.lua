@@ -1,0 +1,121 @@
+-- What a locked process does with an SVG file: it answers the questions of picture.work, so that picture.picture can ask it instead. There are no pixels in the file: any part can be asked for in any size.
+--
+-- It has no C library at all: what it can't make itself, texts as outlines and the pixels of pictures in the file, it asks for, and is started again with the answer (svg.prepared).
+--
+--   "about" wide, high, is_small -> size, 0, 0, size of what it wants, the finest step. Written: what is in it, as picture.work writes it, and what it wants. The finest step: 0 is the size that the
+--     file names, and each one below is twice as large
+--   "piece" number, x, y, w, h, to_w, to_h, how: as picture.work has it
+--   "rows" from, count -> bytes. Written: blue, green, red, alpha
+local child = require("locked.child")
+local markup = require("svg.markup")
+local memories = require("bind.memory")
+local painting = require("svg.painting")
+local prepared = require("svg.prepared")
+local scenes = require("svg.scene")
+local texts = require("svg.texts")
+
+--: System = { film = Optional(child.Film), readable = List(child.Readable), place = child.Place, memory = memories.Memory, now_ms = Function({}, { Number }) }
+
+local floor, max, min = math.floor, math.max, math.min
+
+-- A file that is larger has something else in it than drawings, and more pixels at once would need more memory than there is.
+local MOST_BYTES, PIXELS = 2 ^ 26, 2 ^ 19
+-- 512 times as large as the file says: what is a pixel then fills a tile.
+local FINEST = -9
+local DEEP = 257
+
+return function(sys)
+	--: is(sys, System)
+	local memory, place, film = sys.memory, sys.place, sys.film
+	local function read_all()
+		if not film then error("there is no file", 0) end
+		local parts, at, room = {}, 0, memory.Bytes(2 ^ 16) --: is(parts, List(String))
+		while true do
+			local got = film.read(at, room)
+			if not got then error("the file can't be read", 0) end
+			if got == 0 then break end
+			at, parts[#parts + 1] = at + got, room:text(0, got)
+			if at > 8 * MOST_BYTES then error("it's too large", 0) end
+		end
+		return table.concat(parts)
+	end
+	--: is_function(read_all, {}, { String })
+
+	return function()
+		local scene, painter, piece = nil, nil, nil --: is(scene, Optional(scenes.Scene)); is(painter, Optional(painting.Painter)); is(piece, Optional(List(Number)))
+		local function open()
+			local all = read_all()
+			local svg, shaped, pictures = prepared.read(all)
+			local own = svg or all
+			if #own > MOST_BYTES then error("it's larger than 64 MB", 0) end
+			local root, why = markup.read(own)
+			if not root then error(why or "", 0) end
+			local new = scenes.read(root, {}, {})
+			local pixels = {} --: is(pixels, Map(String, painting.Level))
+			if shaped and pictures then
+				local by_key, sizes = {}, {} --: is(by_key, Map(String, texts.Shaped)); is(sizes, Map(String, texts.Size))
+				for i, key in ipairs(new.texts) do by_key[key] = shaped[i] end
+				for i, address in ipairs(new.pictures) do
+					local one = pictures[i]
+					if one then
+						local px = memory.Bytes(4 * one.across * one.down)
+						px:put(0, one.px)
+						sizes[address], pixels[address] = { w = one.w, h = one.h }, { w = one.across, h = one.down, px = px }
+					end
+				end
+				local wanted = #new.texts > 0 or #new.pictures > 0
+				if wanted then new = scenes.read(root, by_key, sizes) end
+				-- What nobody could make isn't asked for again.
+				new.texts, new.pictures = {}, {}
+			end
+			scene, painter = new, painting.new(memory, new, pixels)
+			return new
+		end
+		--: is_function(open, {}, { scenes.Scene })
+
+		local function answer(numbers, question)
+			--: is(numbers, List(Number)); is(question, String)
+			if question == "about" then
+				local now = scene or open()
+				local problem = #now.lacks > 0 and "Not shown: " .. table.concat(now.lacks, ", ") or ""
+				local said = table.concat({ ("%d"):format(now.width), ("%d"):format(now.height), "1", "1", "0", "svg", problem, "", "8", "0", "" }, "\0") .. "\0"
+				local wants = prepared.want(now) or ""
+				local room = memory.Bytes(#said + #wants)
+				room:put(0, said .. wants)
+				if not place.write(0, room) then error("there isn't enough room", 0) end
+				return { #said, 0, 0, #wants, FINEST }, ""
+			elseif question == "piece" then
+				local list = {} --: is(list, List(Number))
+				for i, one in ipairs(numbers) do list[i] = one end
+				piece = list
+				return {}, ""
+			elseif question ~= "rows" then error("there is no such question", 0) end
+			local now, own, from, count = painter, piece, numbers[1] or 0, numbers[2] or 0
+			if not now or not own then error("nothing was asked for", 0) end
+			local x, y, w, h, to_w, to_h, how = own[2] or 0, own[3] or 0, own[4] or 0, own[5] or 0, own[6] or 0, own[7] or 0, own[8] or 0
+			if not (w >= 1 and h >= 1 and to_w >= 1 and to_h >= 1 and count >= 1 and from >= 0 and from + count <= to_h) then error("there are no such rows", 0) end
+			local is_deep = how >= 4
+			local size = is_deep and 8 or 4
+			local band = max(1, floor(PIXELS / to_w))
+			local room, done = memory.Bytes(4 * to_w * min(band, count)), 0
+			while done < count do
+				local rows = min(band, count - done)
+				now:draw(x, y + (from + done) * h / to_h, to_w / w, to_h / h, to_w, rows, room)
+				local part = room:part(0, 4 * to_w * rows)
+				if is_deep then
+					-- 16 bits per color, red first and the low byte first: 257 times as much is the same color.
+					local wide = memory.UInt16s(4 * to_w * rows)
+					for i = 0, 4 * (to_w * rows - 1), 4 do
+						wide:set(i, part:get(i + 2) * DEEP) wide:set(i + 1, part:get(i + 1) * DEEP) wide:set(i + 2, part:get(i) * DEEP) wide:set(i + 3, part:get(i + 3) * DEEP)
+					end
+					part = wide:bytes()
+				end
+				if not place.write(done * to_w * size, part) then error("there isn't enough room", 0) end
+				done = done + rows
+			end
+			return { count * to_w * size }, ""
+		end
+		--: is_function(answer, { List(Number), String }, { List(Number), String })
+		return answer
+	end
+end
