@@ -28,8 +28,17 @@ local M = {}
 --: Seen = { screens = List(Screen), on = Optional(Map(String, String)), visible = Set(String), windows = List(Shown) }
 -- box: nil: the desktop decides. workspace: nil: unchanged. is_new: it doesn't exist yet, and should be on screen `on`. floats, is_sticky: nil: unchanged
 --: To = { box = Optional(Box), workspace = Optional(String), is_new = Boolean, on = Optional(Screen), floats = Optional(Boolean), is_sticky = Optional(Boolean) }
--- name: identifies the desktop. keeps_press, popups_above: as in window.stands.
---: Desktop = { name = String, keeps_press = Boolean, popups_above = Boolean, look = Function({ Function({ Optional(Seen) }, {}) }, {}), put = Function({ Shown, To, Function({}, {}) }, {}), focus = Function({ String }, {}), in_front = Optional(Function({ Function({ Optional(String) }, {}) }, {})) }
+-- name: identifies the desktop. keeps_press, popups_above, set_hidden: as in window.stands.
+--: Desktop = {
+--:   name = String,
+--:   keeps_press = Boolean,
+--:   popups_above = Boolean,
+--:   look = Function({ Function({ Optional(Seen) }, {}) }, {}),
+--:   put = Function({ Shown, To, Function({}, {}) }, {}),
+--:   focus = Function({ String }, {}),
+--:   in_front = Optional(Function({ Function({ Optional(String) }, {}) }, {})),
+--:   set_hidden = Optional(Function({ Boolean, Function({ Boolean }, {}) }, {})),
+--: }
 --: Placer = { place = Function({ Function({ Optional(Place) }, {}) }, {}), prepare = Function({ Place }, {}), put = Function({ Function({}, {}), Function({ Optional(String) }, {}) }, {}), reshape = Function({ windows.Within, Function({}, {}) }, {}), rest = Function({}, {}), go_to = Function({}, {}) }
 
 -- Zero width space and zero width non-joiner.
@@ -66,7 +75,7 @@ function M.stands(desktop)
 	--: is(desktop, Desktop)
 	-- The program's windows at the last look, by tag.
 	local ids = {} --: is(ids, Map(String, String))
-	return { pointer = nil, keeps_press = desktop.keeps_press, popups_above = desktop.popups_above, animates_gaps = false, look = function(told)
+	return { pointer = nil, set_hidden = desktop.set_hidden, keeps_press = desktop.keeps_press, popups_above = desktop.popups_above, animates_gaps = false, look = function(told)
 		desktop.look(function(seen)
 			--: is(seen, Optional(Seen))
 			if not seen then return told(nil) end
