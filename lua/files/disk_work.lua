@@ -1,6 +1,7 @@
 -- The disk operations of folders.on_disk. They block, so they run in a separate process (files.disks). Steps that must not be separated, such as checking and renaming, are one operation.
 --
 --   disk_work(files, memory, random, now_ms) -> does(name, given) -> values, or nil and why not. files: files.on_disk's Files
+--     Its second value, go_on() -> whether there is more: a short part of each measuring that isn't done. Called between requests, so that measuring doesn't wait for whoever asks.
 --     STATUS: the status of a listed item, as Fields. Operations apply to exactly that item, and fail if another one has replaced it. FOLDER: two values: its path, and its STATUS, or
 --       disk_work.OUTERMOST for the root that a user chose by path. The status can't be omitted
 --     list(FOLDER): Items of texts. Each is apart.values' packed of up to LISTED entries: a name, then its status as a text (from_text). find_one(FOLDER, name): Fields, a Status with a name, and leads_to for a link; or NONE
@@ -21,7 +22,7 @@
 --       the copy is removed. Rights, times and attributes that the other file system can't keep are only reported. go_on_copying(id) -> its 4th value: whether it's too late to stop
 --     begin_measure(FOLDER, share, most_depth) -> id: of a pass of disks.space_use over all that is below the folder and on its file system; a folder on another one counts as empty.
 --       go_on_measuring(id, with_uses) -> done or not, files, bytes so far, and when it's done or with_uses is true: packed of seven values for each Use: key, is_folder, bytes, files, unknown,
---       smaller_count, smaller_bytes. Each call does a part. stop_measuring(id)
+--       smaller_count, smaller_bytes. Each call does a part, less what go_on did since the call before. stop_measuring(id)
 --     properties(path, STATUS): Items of Fields: name, text, as in files.named_texts. change_properties(path, STATUS, how, name, text): how: "set", "add another" or "remove"
 --
 -- Another item could take the place of the checked one before the operation. So operations on a file's content use a handle (files.hold), and folders are held while something in them
@@ -48,6 +49,7 @@ local space_use = require("disks.space_use")
 --:   paths = List(String),
 --:   reading = List(on_disk.Sized),
 --:   is_done = Boolean,
+--:   worked_ms = Number,
 --: }
 --: local Status = on_disk.Status
 
@@ -979,10 +981,10 @@ local function work(disk, memory, random, now_ms)
 	end
 	--: is_function(list_slowly, { String }, { Optional(on_disk.Sized), Optional(String) })
 	local list_sized = disk.list_sized or list_slowly
-	-- How many names a pass takes between two looks at the clock.
-	local AT_ONCE = 256
+	-- How many names a pass takes between two looks at the clock. BETWEEN_MS: how long it goes on between two looks for a request.
+	local AT_ONCE, BETWEEN_MS = 256, 10
 	-- A pass of disks.space_use over what is below a folder: where it is. paths, reading: the folders that it is in, and what gives the rest of each.
-	-- device: of the folder; what is on another file system isn't looked into.
+	-- device: of the folder; what is on another file system isn't looked into. worked_ms: how long it went on since go_on_measuring last answered.
 	local measuring, measure_count = {}, 0 --: is(measuring, Map(String, Measuring))
 	function does.begin_measure(given)
 		local path, device = text(given[1]), nil --: is(device, Optional(Number))
@@ -995,23 +997,14 @@ local function work(disk, memory, random, now_ms)
 		if not answer or not on then return nil, why end
 		measure_count = measure_count + 1
 		local id = tostring(measure_count)
-		measuring[id] = { tally = space_use.tally(number(given[3]), number(given[4])), device = on, paths = { path }, reading = {}, is_done = false }
+		measuring[id] = { tally = space_use.tally(number(given[3]), number(given[4])), device = on, paths = { path }, reading = {}, is_done = false, worked_ms = 0 }
 		return { id }, nil
 	end
-	function does.go_on_measuring(given)
-		local id = text(given[1])
-		local own = measuring[id]
-		if not own then return nil, "it's no longer being measured" end
+	-- Goes on for about so long, once its folder is open.
+	local function go_on_with(own, ms)
+		--: is(own, Measuring); is(ms, Number)
 		local tally, paths_in, reading, began = own.tally, own.paths, own.reading, now_ms()
-		if not reading[1] then
-			local first, why = list_sized(paths_in[1] or "")
-			if not first then
-				measuring[id] = nil
-				return nil, why
-			end
-			reading[1] = first
-		end
-		while not own.is_done and now_ms() - began < STEP_MS do
+		while not own.is_done and reading[1] and now_ms() - began < ms do
 			for _ = 1, AT_ONCE do
 				local depth = #reading
 				local here = reading[depth]
@@ -1034,19 +1027,37 @@ local function work(disk, memory, random, now_ms)
 						tally.enter(name)
 						tally.leave()
 					else
-						-- Why it can't be listed. nil: removed in the meantime.
+						-- Why it can't be listed. nil: removed in the meantime, or its path is longer than the system takes: it isn't looked into either way.
 						local status = disk.status(full)
 						if status and status.kind ~= "dir" then
 							tally.add(name, status.kind == "file" and status.size or 0)
-						elseif status then
+						else
 							tally.enter(name)
-							if status.device == own.device then tally.fail() end
+							if not status or status.device == own.device then tally.fail() end
 							tally.leave()
 						end
 					end
 				end
 			end
 		end
+		own.worked_ms = own.worked_ms + now_ms() - began
+	end
+	--: is_function(go_on_with, { Measuring, Number }, {})
+	function does.go_on_measuring(given)
+		local id = text(given[1])
+		local own = measuring[id]
+		if not own then return nil, "it's no longer being measured" end
+		if not own.is_done and not own.reading[1] then
+			local first, why = list_sized(own.paths[1] or "")
+			if not first then
+				measuring[id] = nil
+				return nil, why
+			end
+			own.reading[1] = first
+		end
+		go_on_with(own, STEP_MS - own.worked_ms)
+		own.worked_ms = 0
+		local tally = own.tally
 		local out = { own.is_done, tally.files(), tally.bytes() } --: is(out, List(Value))
 		if own.is_done or given[2] == true then
 			local uses = {} --: is(uses, List(Value))
@@ -1105,8 +1116,17 @@ local function work(disk, memory, random, now_ms)
 		local own = does[name]
 		if not own then return nil, "unknown operation: " .. name end
 		return own(given)
+	end, function()
+		local has_more = false
+		for _, own in pairs(measuring) do
+			if not own.is_done and own.reading[1] then
+				go_on_with(own, BETWEEN_MS)
+				has_more = true
+			end
+		end
+		return has_more
 	end
 end
---: is_function(work, { on_disk.Files, memories.Memory, Function({ Number }, { String }), Function({}, { Number }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }) })
+--: is_function(work, { on_disk.Files, memories.Memory, Function({ Number }, { String }), Function({}, { Number }) }, { Function({ String, List(Value) }, { Optional(List(Value)), Optional(String) }), Function({}, { Boolean }) })
 
 return { work = work, version_of = version_of, from_text = from_text, glance_at = glance_at, to_value = to_value, to_status = to_status, is_same = is_same, OUTERMOST = OUTERMOST }

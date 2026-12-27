@@ -308,6 +308,34 @@ The user went through docs/questions.md. Their words, by entry:
 - Next and previous, to my "a window opened from a list remembers that list and where it was in it": "seems arbitrary and
   potentially unnecessary for it to be mandatory"; to asking the thing's containing folder instead: "implying single containing
   folder"
+- Next and previous, continued: to the following window telling the list to move its selection: "seems forced"; to a list shown one
+  item at a time: "but what if i want to browse things in their native preview format", "to browse only images there's a thing for
+  that (filter)", "??? but what if i opened a picture but i want to move between items"; to "opening it any other way gives it
+  none": "no"; to "the address it was opened by": "no", "it's completely semantically wrong", "it's trivially true that the image
+  was opened from somewhere"; then: "but what if it's opened from somewhere the app doesnt know how to step through- hmm DIP"
+- With next and previous: "what about a scrubber and count"
+- With a scrubber and count: "what if no known index and count"
+- A fault: "a failed drag onto one of our windows seems to... force the cursor to the center?"
+- Opening a .kra: "how can i open a kra as folder without opening preview"
+- Tabs and opening: "did we ever establish when to open the file in the same tab"; to my asking when the same tab is the right place:
+  "???? new tab should be ctrl+click no?"; to middle click and Ctrl+double click, since Ctrl+click toggles the selection in a list:
+  "possibly both yes. whatever's intuitive right?"
+- Icons: "also why almost everything names instead of icons"; to icons for the handful everyone knows with the name on hover and
+  words for everything else: "yes sounds about right"; on list/tiles/squares: "these could be a radio button bar sorta thing with
+  icons maybe but up to u"
+- Windows over other windows: "is it possible to make stacked windows non transparent"; windows lying on top of each other on
+  screen: "not opaque just more opaque (configurable)"
+- Avatars: ".vrm/.vroid previews how hard"
+- Unfocused windows: "also potentially configurable transparency or other effect(s) for unfocused windows"
+- A folder in pieces: "splitting a folder down the middle into two windows would be funny"; "i was thinking like a split kb so it'd
+  be one 'synced' window with two discontinuous halves"; "it's a thought experiment for now. how hard would it be for e.g. resizes
+  and moves and scroll state etc to be synced for example without ad hoc everything"; "what about splitting folders into a deck and
+  animated shuffle"; "uhh i mean a deck of windows not a deck of items"; not one window per item: "no, e.g. 2/3/6/13/52 subsets of
+  the folder"
+- Windows over windows, continued: "i would maybe like to think about uhh as an alternative to the darkening stacked windows, also
+  considering clipping windows below (we'd have to track our own geomety tho)"; to files under a dragged image vanishing: "only if
+  image counts as ui that would make things unreadable!"; per view or per region: "up to u :)", "possibly. i think in the end every
+  possible interpretation should be possible, and a lot of what we're implementing would be stepping stones to full generality"
 
 ## Status, December 27, 2026
 
