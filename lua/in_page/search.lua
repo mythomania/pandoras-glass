@@ -11,6 +11,7 @@ local look_here = require("in_page.look_here")
 local paints = require("draw.paint")
 local palettes = require("ui.palette")
 local presentations = require("everything.presentation")
+local recently_closed = require("everything.recently_closed")
 local results = require("results")
 local searches = require("everything.search")
 local seens = require("everything.seen")
@@ -22,7 +23,7 @@ local M = {}
 
 --: local Own = thing_windows.Own
 --: Found = { at = String, name = String, is_folder = Boolean, note = String }
---: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.Small) }), go = Function({ String }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: Options = { windows = Function({}, { List(Own) }), recent = Function({}, { List(String) }), closed = recently_closed.Closed, reopen = Function({ recently_closed.Entry }, {}), unix_time = Function({}, { Number }), begins = String, known = Function({ String }, { Found }), small_of = Function({ String }, { Optional(palettes.Small) }), go = Function({ String }, {}), look = look_here.Look, show = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), seen = Function({}, { seens.Seen }), blank = paints.Image, now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
 --: Search = { find = Function({ Optional(Own), Optional(Function({ Optional(String) }, {})), Optional(finders.Listed) }, {}), set_there = Function({ searches.Search }, {}) }
 
 function M.new(o)
@@ -119,6 +120,18 @@ function M.new(o)
 						local at, name = own.thing.at, own.thing.name
 						local note = o.known(at).note
 						out[#out + 1] = { item = { key = at, label = name, note = (note ~= "" and note .. " · " or "") .. "Open window" .. (own.is_unsaved() and " · Unsaved" or ""), run = function() o.go(at) end } }
+					end
+				end
+				add(out)
+				ended(nil)
+				return nil
+			end end)
+			add_source("closed", true, function() return function(typed, add, ended)
+				local out = {} --: is(out, List(sources.Entry))
+				for i, one in ipairs(o.closed.all()) do
+					if finders.matches(one.name, typed) then
+						local note = o.known(one.at).note
+						out[#out + 1] = { item = { key = "closed " .. i, label = one.name, note = (note ~= "" and note .. " · " or "") .. "Closed " .. recently_closed.since(one, o.unix_time()), small = function() return o.small_of(one.at) end, run = function() o.reopen(one) end } }
 					end
 				end
 				add(out)

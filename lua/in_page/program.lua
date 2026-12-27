@@ -3,7 +3,6 @@
 --
 -- The address of the page says which window is active: after "?" is the address of its thing, as web.reaching has it. So each has a link of its own, and the browser goes back and forth between them.
 -- What belongs only to the UI, such as how far somebody has scrolled, is kept for each thing, also after its window was closed.
-local color_dialog = require("in_page.color_dialog")
 local arounds = require("everything.around")
 local asking = require("in_page.asking")
 local arranging = require("everything.arranging")
@@ -39,6 +38,7 @@ local page_reach = require("in_page.reach")
 local pasting = require("everything.pasting")
 local results = require("results")
 local search = require("in_page.search")
+local recently_closed = require("everything.recently_closed")
 local search_carried = require("everything.search_carried")
 local selections = require("window.selections")
 local shipped = require("everything.shipped")
@@ -215,7 +215,7 @@ return function(browser, parts)
 	local here = look_here.new({ browser = browser, log = log, look = look, computer = declared.fields_at(computer, { "appearance" }), share = first.name, changed = dress })
 
 	-- These keys are the browser's: its zoom also enlarges the menus, and it reloads the page.
-	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {} })
+	local bound = bindings.bind(shipped.bindings, { larger = {}, smaller = {}, reset_zoom = {}, reload = {}, reopen_closed = {} })
 	-- What isn't there in a page yet, and what this device isn't allowed to do.
 	local without = { quit = true, edit_look = true, behind_picture = true, click_through = true, not_click_through = true } --: is(without, Set(String))
 	for _, id in ipairs(first.can_change and {} or { "save", "edit", "crop" }) do without[id] = true end
@@ -266,6 +266,11 @@ return function(browser, parts)
 			order[#order + 1] = at
 		end
 	end
+	local function unix_time() return browser.Date.new().getTime() / 1000 end
+	--: is_function(unix_time, {}, { Number })
+	-- Of each it has only the address: what the window was like is in `kept`.
+	-- is_passing: those that close to save memory, without the person.
+	local closed = { list = recently_closed.new({ saved = field_of(before, "closed"), unix_time = unix_time }), is_passing = {}, last = function() return nil end } --: is(closed, { list = recently_closed.Closed, is_passing = Set(Own), last = Function({}, { Optional(recently_closed.Last) }) })
 	local not_saved = unsaved_texts.new({ storage = browser.localStorage, share = first.name, log = log })
 	-- The fields that somebody has typed in, by their names.
 	local typed_in = {} --: is(typed_in, Map(Own, Map(String, fields.Field)))
@@ -302,10 +307,27 @@ return function(browser, parts)
 			if not one.own.as then open_now[#open_now + 1] = one.own.thing.at end
 		end
 		for _, at in ipairs(order) do all[#all + 1] = at end
-		local value = { is = "object", fields = { open = { is = "list", items = open_now }, order = { is = "list", items = all }, kept = { is = "object", fields = kept } } } --: is(value, Json)
+		local value = { is = "object", fields = { open = { is = "list", items = open_now }, order = { is = "list", items = all }, kept = { is = "object", fields = kept }, closed = closed.list.out() } } --: is(value, Json)
 		storage.setItem(stored, json.write(value))
 	end
 	browser.listen.pagehide(save)
+	-- A window has closed. -> whether what it showed is let go
+	local function ended(own)
+		--: is(own, Own)
+		keep(own)
+		if not closed.is_passing[own] then closed.list.add({ at = own.thing.at, name = own.thing.name, as = own.as, state = { is = "object", fields = {} } }) end
+		closed.is_passing[own] = nil
+		typed_in[own], had_unsaved[own] = nil, nil
+		for i, one in ipairs(windows) do
+			if one.own == own then
+				table.remove(windows, i)
+				break
+			end
+		end
+		save()
+		return true
+	end
+	--: is_function(ended, { Own }, { Boolean })
 
 	local function name_of(at)
 		--: is(at, String)
@@ -407,6 +429,7 @@ return function(browser, parts)
 		end
 		order = new_order
 		here.changes.moved(after)
+		closed.list.moved(function(at) return after(at), at == from and name or nil end)
 		local from_folder, old = thing.place_of(from)
 		local to_folder = thing.place_of(to)
 		for _, one in ipairs(windows) do
@@ -464,7 +487,18 @@ return function(browser, parts)
 		return { at = at, name = name_of(at), is_folder = at == SHARED or there ~= nil and there.own.folder() ~= nil, note = table.concat(names, " / ") }
 	end
 	--: is_function(known, { String }, { search.Found })
-	local searching = search.new({ windows = function()
+	local function reopen(entry)
+		--: is(entry, recently_closed.Entry)
+		closed.list.take(entry)
+		if open_at then open_at(entry.at, entry.as, nil, 0) end
+	end
+	--: is_function(reopen, { recently_closed.Entry }, {})
+	closed.last = function()
+		local last = closed.list.all()[1]
+		if not last then return nil end
+		return { name = last.name, run = function() reopen(last) end }
+	end
+	local searching = search.new({ closed = closed.list, reopen = reopen, unix_time = unix_time, windows = function()
 		local out = {} --: is(out, List(Own))
 		for i, one in ipairs(windows) do out[i] = one.own end
 		return out
@@ -483,10 +517,9 @@ return function(browser, parts)
 
 	local groups = {} --: is(groups, List(offered.Group))
 	for _, one in ipairs(shipped.groups) do groups[#groups + 1] = { label = one.label, ids = one.ids } end
-	local own_colors = color_dialog.new(browser)
 	local program = { change_files = nil, go_to_location = nil --[[ what a page shows has no path on a disk here ]], is_draft = function() return false end, reach = reach, types = types, ways = ways, people = people, bindings = bound, follow = follow,
 		-- What windows on the desktop can do besides. Of this computer only, or not possible in a browser: the shelf, another version of the program, being the one that opens files, sharing, what is dragged from other programs (only read when it's dropped).
-		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, open_with = nil, share = nil, held = nil, file_with = nil,
+		can_cut = nil, is_missing = nil, empty_text_of = nil, restart = nil, reopen_closed = closed.last, open_with = nil, share = nil, held = nil, file_with = nil,
 		-- Other programs ask through the program on the desktop (docs/asking.md).
 		asking = nil, closing = nil,
 		-- The things of a folder are all there anyway (everything.many).
@@ -506,7 +539,7 @@ return function(browser, parts)
 		unpack = nil,
 		-- A place for something new is asked in folder windows of the desktop (actions.places).
 		places = nil,
-		palette = shipped.palette, color_dialog = own_colors.dialog, pick_color = own_colors.pick_color,
+		palette = shipped.palette, color_dialog = shown.colors.dialog, pick_color = shown.colors.pick_color,
 		look = { seen = seen, is_dark = look.is_dark, changes = here.changes },
 		follow_link = function(from, address, say)
 			if links.is_web(address) then
@@ -554,18 +587,7 @@ return function(browser, parts)
 		end, takes = function(given)
 			if not first.can_arrange then return nil end
 			return given.types[handed.OWN] and handed.OWN or given.types[transfer.FILES] and transfer.FILES or selections.text_type(given.types)
-		end, gone = function(own)
-			keep(own)
-			typed_in[own], had_unsaved[own] = nil, nil
-			for i, one in ipairs(windows) do
-				if one.own == own then
-					table.remove(windows, i)
-					break
-				end
-			end
-			save()
-			return true
-		end, quit = function() end, left = function() end, restored = function() end, came_forward = function() end } --: is_whole(program, thing_windows.Program)
+		end, gone = ended, quit = function() end, left = function() end, restored = function() end, came_forward = function() end } --: is_whole(program, thing_windows.Program)
 
 	-- Opening ------------------------------------------------------------------------------------------------------------
 
@@ -635,7 +657,11 @@ return function(browser, parts)
 				windows[#windows + 1] = { id = id, own = own }
 				-- Where only one is seen, the others are there so that going back takes no time.
 				local oldest = windows[1]
-				if shown.is_single() and #windows > MOST_HIDDEN and oldest then oldest.own.close() end
+				if shown.is_single() and #windows > MOST_HIDDEN and oldest then
+					closed.is_passing[oldest.own] = true
+					oldest.own.close()
+				end
+				if not as then closed.list.returned(at) end
 				save()
 				if told then told(own, "") end
 			end, as)
