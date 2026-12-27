@@ -169,6 +169,7 @@ Taken by the app's agent for the design in [boards](boards.md), not settled by t
 - **Dragging from empty space** selects an area, as in Excalidraw, although it pans a picture. Panning is the wheel or the middle button; Space+drag isn't built yet.
 - **A finger** that drags from empty space pans, as a finger has no wheel. Taken: an area is only selected with a mouse or pen.
 - **Ctrl+plus, Ctrl+minus and Ctrl+0 in the page** zoom the whole page, as the browser does, both over pictures and boards; Ctrl+wheel and two fingers zoom the picture or board. Taken: this, as people with poor sight rely on those keys.
+- **A tool stays in use after something was drawn,** on boards as on pictures; Excalidraw goes back to selecting. Taken: it stays, so that several can be drawn; Escape ends it.
 - **Duplicating what the app can't show** (an item of a kind it doesn't know). Taken: it's left out; the item itself stays in the file as it is.
 - **Excalidraw's hand-drawn look.** Taken: clean lines at first; the file keeps its look for Excalidraw.
 - **How many files on a board are live at once.** Taken: 12, of these 2 films and 2 models; the others show their preview.

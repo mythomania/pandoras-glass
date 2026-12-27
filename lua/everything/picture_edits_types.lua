@@ -1,28 +1,10 @@
 -- From lua/everything/picture_edits.lua. Made by tools/carried/write.lua: don't change it here.
 local described = require("web.described")
+local board_types = require("boards.board_types")
 local file_types = require("files.file_types")
 local folder_types = require("folders.folder_types")
 
 local own = {
-	["everything.picture_edits.Point"] = { is = "record",
-		fields = {
-			{ name = "x", kind = { is = "number" } },
-			{ name = "y", kind = { is = "number" } },
-		},
-		functions = {},
-		key = nil, counts_as = {  } },
-	["everything.picture_edits.Shape"] = { is = "record",
-		fields = {
-			{ name = "id", kind = { is = "number" } },
-			{ name = "is", kind = { is = "text", holds = "nothing private" } },
-			{ name = "points", kind = { is = "list", of = { is = "type", name = "everything.picture_edits.Point" } } },
-			{ name = "stroke", kind = { is = "number" } },
-			{ name = "fill", kind = { is = "number" } },
-			{ name = "size", kind = { is = "number" } },
-			{ name = "text", kind = { is = "text", holds = "nothing private" } },
-		},
-		functions = {},
-		key = nil, counts_as = {  } },
 	["everything.picture_edits.Area"] = { is = "record",
 		fields = {
 			{ name = "x", kind = { is = "number" } },
@@ -62,7 +44,7 @@ local own = {
 			{ name = "step", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
 			{ name = "most_bytes", kind = { is = "optional", of = { is = "number" } } },
 			{ name = "number", kind = { is = "optional", of = { is = "number" } } },
-			{ name = "shapes", kind = { is = "optional", of = { is = "list", of = { is = "type", name = "everything.picture_edits.Shape" } } } },
+			{ name = "shapes", kind = { is = "optional", of = { is = "list", of = { is = "type", name = "boards.board.Item" } } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
@@ -109,4 +91,4 @@ local own = {
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { file_types, folder_types })
+return described.with(own, { board_types, file_types, folder_types })

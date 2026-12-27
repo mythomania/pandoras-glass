@@ -32,7 +32,7 @@
 --: TouchList = { length = Number, item = Function({ Number }, { Optional(Touch) }) }
 --: TouchEvent = { target = Optional(EventTarget), cancelable = Boolean, preventDefault = Function({}, {}), touches = TouchList }
 -- key: what it types, or its name.
---: KeyboardEvent = { key = String, ["repeat"] = Boolean, timeStamp = Number, ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, getModifierState = Function({ String }, { Boolean }), defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), isComposing = Boolean }
+--: KeyboardEvent = { key = String, ["repeat"] = Boolean, timeStamp = Number, ctrlKey = Boolean, metaKey = Boolean, shiftKey = Boolean, altKey = Boolean, getModifierState = Function({ String }, { Boolean }), defaultPrevented = Boolean, target = Optional(EventTarget), preventDefault = Function({}, {}), stopPropagation = Function({}, {}), stopImmediatePropagation = Function({}, {}), isComposing = Boolean }
 -- The data can only be read and written while the event is handled.
 -- kind: "string" or "file". webkitGetAsEntry: for what may be a folder.
 --: DataTransferItem = { kind = String, getAsFile = Function({}, { Optional(File) }), webkitGetAsEntry = Function({}, { Optional(FileSystemEntry) }) }
@@ -102,7 +102,8 @@
 --: MediaQuery = { matches = Boolean, listen = MediaEvents }
 
 --: Blob = { size = Number, type = String, slice = Function({ Number, Number }, { Blob }), arrayBuffer = Function({}, { Promise(ArrayBuffer) }) }
---: File = { name = String, size = Number, type = String, slice = Function({ Number, Number }, { Blob }), arrayBuffer = Function({}, { Promise(ArrayBuffer) }) }
+-- lastModified: as Date's getTime.
+--: File = { name = String, lastModified = Number, size = Number, type = String, slice = Function({ Number, Number }, { Blob }), arrayBuffer = Function({}, { Promise(ArrayBuffer) }) }
 --: extends(File, Blob)
 --: FileList = { length = Number, item = Function({ Number }, { Optional(File) }) }
 -- A file or a folder that was dropped. file: only of a file. createReader: only of a folder; readEntries gives some at a time, and none at the end.

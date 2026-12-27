@@ -1,7 +1,7 @@
 -- Adds files of this device to a folder of the computer: small ones at once, larger ones in pieces, and folders with everything in them.
 --
 --   uploading.new({ browser, bytes, reach, doing, now_ms }) -> an Uploading. bytes: as in in_page.asking
---     uploading.add_from(given, folder_at, from) -> whether there were files in it (in_page.transfer). from: the window that says how far it is
+--     uploading.add_from(given, folder_at, from, picture_name) -> whether there were files in it (in_page.transfer). from: the window that says how far it is. picture_name: without an ending, for a picture that isn't a file
 --     uploading.stop(from) -> whether something was being added from that window
 local asking = require("in_page.asking")
 local browsers = require("web.browser")
@@ -24,7 +24,7 @@ local M = {}
 --: State = { is_stopped = Boolean }
 --: Running = { from = Own, state = State }
 --: Options = { browser = browsers.Window, bytes = asking.Bytes, reach = reaching.Reach, doing = doings.Doing, now_ms = Function({}, { Number }) }
---: Uploading = { add_from = Function({ selections.Given, String, Own }, { Boolean }), stop = Function({ Own }, { Boolean }) }
+--: Uploading = { add_from = Function({ selections.Given, String, Own, String }, { Boolean }), stop = Function({ Own }, { Boolean }) }
 
 -- Bytes. The computer takes 32 MB with a request, and a text can be longer in it than here.
 local AT_ONCE, PIECE = 1024 * 1024, 4 * 1024 * 1024
@@ -144,12 +144,14 @@ function M.new(o)
 		o.doing.add_all(new, folder_at, function(change, why)
 			end_of(state)
 			if why == "" then from.say("") end
+			if change then change.offers_name = true end
 			from.did(change, why)
 		end)
 	end
 
-	return { add_from = function(given, folder_at, from)
-		local files = transfer.files_of(given)
+	return { add_from = function(given, folder_at, from, picture_name)
+		local files = {} --: is(files, List(Came))
+		for i, one in ipairs(transfer.files_of(given)) do files[i] = one.is_bare and { name = picture_name .. (one.name:match("%.%w+$") or ""), file = one.file, list = one.list, is_bare = true } or one end
 		if #files > 0 then add(files, folder_at, from) end
 		return #files > 0
 	end, stop = function(from)

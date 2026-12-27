@@ -2,13 +2,14 @@
 --
 --   opening_boards.new({ tools, readers, read_picture, picture_of, font }) -> an Opener. readers: boards.reader's, by format. read_picture(bytes, side, done): done(image, why), at most so many pixels wide and high
 --     picture_of(list, w, h) -> a picture of what is in the list. font: as boards.drawn has it
---     random(count) -> bytes
+--     random(count) -> bytes. palette: the colors that the tools offer
 --   opening_boards.changed(tools, reader, content, edits, told) -> a function that stops it: told(the content with these edits, those that don't fit it), or told(nil, {}, why)
 --   opening_boards.readers(tools) -> all that there are
 --   opening_boards.sliced(tools, work, told) -> a function that stops it: does work(pause), for at most SLICE_MS at a time, and then told()
 local board_way = require("everything.ways.board")
 local boards = require("boards.board")
 local display = require("draw.list")
+local drawing_tools = require("drawings.tools")
 local drawn = require("boards.drawn")
 local hash = require("web.hash")
 local ids = require("boards.ids")
@@ -29,7 +30,7 @@ local MOST = 2048
 local BESIDE = 0.03
 
 --: Embedded = { image = Optional(paints.Image), why = String }
---: Options = { random = Function({ Number }, { String }), tools = results.Tools, readers = Map(String, readers.Reader), read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
+--: Options = { palette = List(drawing_tools.Named), random = Function({ Number }, { String }), tools = results.Tools, readers = Map(String, readers.Reader), read_picture = Function({ String, Number, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}),
 --:     picture_of = Function({ display.DisplayList, Number, Number }, { paints.Image }), font = Function({ Number }, { layouts.Wanted }) }
 
 function M.readers(tools)
@@ -89,7 +90,7 @@ function M.new(o)
 		return M.sliced(o.tools, function(pause) file, why = reader.read(content, pause) end, function() told(file and file.board, why) end)
 	end
 	--: is_function(read, { String, String, Function({ Optional(boards.Board), Optional(String) }, {}) }, { Function({}, {}) })
-	local opener = { new_id = function() return ids(o.random) end, change = function(around, format, edits, told)
+	local opener = { palette = o.palette, new_id = function() return ids(o.random) end, change = function(around, format, edits, told)
 		local reader = o.readers[format]
 		if not reader then return told(nil, {}, nil) end
 		around.read_again(function(content)

@@ -9,7 +9,6 @@ local browsers = require("web.browser")
 local carried = require("web.carried")
 local decoded = require("picture.picture")
 local changes = require("things.changes")
-local drawings = require("drawings.drawing")
 local files = require("files.file")
 local filled = require("in_page.filled")
 local folders = require("folders.folder")
@@ -41,19 +40,6 @@ local way = require("everything.way")
 local SIDE = 32
 
 local function nothing() end
-
--- As the computer takes them.
-local function carried_of(shapes)
-	--: is(shapes, List(drawings.Shape))
-	local all = {} --: is(all, List(picture_edits.Shape))
-	for i, one in ipairs(shapes) do
-		local points = {} --: is(points, List(picture_edits.Point))
-		for number, point in ipairs(one.points) do points[number] = { x = point.x, y = point.y } end
-		all[i] = { id = one.id, is = one.is, points = points, stroke = one.stroke, fill = one.fill, size = one.size, text = one.text }
-	end
-	return all
-end
---: is_function(carried_of, { List(drawings.Shape) }, { List(picture_edits.Shape) })
 
 -- What is at the place of `around` now: the same part of it, or nil.
 local function now_of(around, part, told)
@@ -138,7 +124,7 @@ return function(o)
 					return filled.new(browser, picture_at, function(hear)
 						local is_over, seen = false, area or { x = 0, y = 0, width = width, height = height } --: is(seen, picture_edits.Area)
 						edits(function(own)
-							own.make({ file = file_of(part), part = seen, is_bare = false, is_png = true, shapes = carried_of(shapes) }, function(made)
+							own.make({ file = file_of(part), part = seen, is_bare = false, is_png = true, shapes = shapes }, function(made)
 								if is_over then return end
 								if made.is ~= "done" then return hear(nil, results.why(made)) end
 								own.read(made.value.id, function(read)
@@ -161,7 +147,7 @@ return function(o)
 					if not edits then return give(nil, nil) end
 					local format = as and as.format
 					edits(function(own)
-						own.make({ file = file_of(part), part = area, is_bare = false, is_png = format == "png", is_jpeg = format == "jpeg", format = format, step = as and as.step, most_bytes = as and as.most_bytes, number = as and as.number, shapes = carried_of(shapes) }, function(made)
+						own.make({ file = file_of(part), part = area, is_bare = false, is_png = format == "png", is_jpeg = format == "jpeg", format = format, step = as and as.step, most_bytes = as and as.most_bytes, number = as and as.number, shapes = shapes }, function(made)
 							if made.is ~= "done" then return give(nil, made.is == "failed" and made.why or nil) end
 							local one = made.value
 							give({ content = adds(own, one.id), read = function(hear) own.read(one.id, function(read) hear(read.is == "done" and read.value or nil) end) end, is_png = one.is_png, format = one.format, lost = one.said, replace = replaces(own, one.id, around) }, nil)
@@ -169,7 +155,7 @@ return function(o)
 					end)
 				end, without = edits and function(area, shapes, give)
 					edits(function(own)
-						own.make({ file = file_of(part), part = area, is_bare = true, is_png = false, shapes = carried_of(shapes) }, function(made)
+						own.make({ file = file_of(part), part = area, is_bare = true, is_png = false, shapes = shapes }, function(made)
 							if made.is == "done" then give(adds(own, made.value.id), made.value.is_png, made.value.said or "") else give(nil, false, results.why(made)) end
 						end)
 					end)

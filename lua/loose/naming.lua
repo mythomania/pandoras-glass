@@ -1,7 +1,6 @@
 -- Names for files whose content another program gave, without a file of its own.
 --
 --   naming.of_bytes(name, address, type) -> a name that ends as the type wants it, or nil if nothing says one. name: what the other program calls it; address: where it is from
---   naming.of_link(address, title) -> the name of a file that holds only an address. naming.link_file(address) -> its content
 --   naming.ending(type) -> ".png" and so on, or ""
 local M = {}
 
@@ -56,20 +55,5 @@ function M.of_bytes(name, address, type_)
 	return (is_other and own or out) .. M.ending(type_)
 end
 --: is_function(M.of_bytes, { Optional(String), Optional(String), Optional(String) }, { Optional(String) })
-
-function M.of_link(address, title)
-	--: is(address, String); is(title, Optional(String))
-	local out = title and clean(title) or ""
-	if out == "" then out = clean((address:gsub("^%a[%w+.-]*:/*", ""):gsub("[?#].*$", ""))) end
-	return (out == "" and "Link" or out) .. ".url"
-end
---: is_function(M.of_link, { String, Optional(String) }, { String })
-
--- As Windows and browsers write it, which KDE and others read, too.
-function M.link_file(address)
-	--: is(address, String)
-	return "[InternetShortcut]\r\nURL=" .. address:gsub("[%c]", "") .. "\r\n"
-end
---: is_function(M.link_file, { String }, { String })
 
 return M

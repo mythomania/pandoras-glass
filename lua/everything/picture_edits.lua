@@ -8,19 +8,17 @@
 --     add(what, told): puts it into a folder, as a new file. Fails if the name is taken
 --     replace(what, told): it becomes the content of a file. Before: id: what the file had, for undoing. is_in_trash: that was moved to the trash of that computer, too
 -- Only the last ones are kept (everything.editing_pictures).
+local boards = require("boards.board")
 local files = require("files.file")
 local folders = require("folders.folder")
 local results = require("results")
 
 --: local Running = results.Running
 -- way, width, height: how it's stored (picture.finish). step_x, step_y: how large its blocks are there
--- As in drawings.drawing.
---: Point = { x = Number, y = Number }
---: Shape = { id = Number, is = String, points = List(Point), stroke = Number, fill = Number, size = Number, text = String }
 --: Area = { x = Number, y = Number, width = Number, height = Number }
 --: Jpeg = { way = Number, width = Number, height = Number, step_x = Number, step_y = Number }
 --: Look = { is_png = Boolean, is_jpeg = Boolean, formats = Optional(List(String)), jpeg = Optional(Jpeg) }
---: Wanted = { file = files.File, part = Optional(Area), is_bare = Boolean, is_png = Boolean, is_jpeg = Optional(Boolean), format = Optional(String), step = Optional(String), most_bytes = Optional(Number), number = Optional(Number), shapes = Optional(List(Shape)) }
+--: Wanted = { file = files.File, part = Optional(Area), is_bare = Boolean, is_png = Boolean, is_jpeg = Optional(Boolean), format = Optional(String), step = Optional(String), most_bytes = Optional(Number), number = Optional(Number), shapes = Optional(List(boards.Item)) }
 --: Made = { id = String, is_png = Boolean, format = Optional(String), said = Optional(String) }
 --: ToAdd = { id = String, folder = folders.Folder, name = String }
 --: ToReplace = { id = String, file = files.File }

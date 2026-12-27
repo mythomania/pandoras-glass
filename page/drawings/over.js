@@ -1,8 +1,7 @@
 // What is drawn over a plane (ui/plane.lua's Over), as the elements of an SVG: a display list as far as drawings use one.
 /** @typedef {{ x: number, y: number, w: number, h: number, corners?: number[] | undefined, border?: number }} Box */
 /** node: made and kept by whoever draws it. */
-/** @typedef {{ tag: string, all: Record<string, string>, lines?: { lines: string[], x: number, high: number }, node?: Element }} Piece */
-import { family } from "./drawn.js";
+/** @typedef {{ tag: string, all: Record<string, string>, node?: Element }} Piece */
 
 const SVG = "http://www.w3.org/2000/svg";
 /** Enough for a tenth of a pixel, and shorter. @param {number} n */
@@ -39,11 +38,6 @@ export class Over {
 		this.#pieces.push({ tag: "polyline", all: { points: line.map(at).join(" "), fill: "none", stroke: paint(color), "stroke-width": at(wide), "stroke-linecap": "round", "stroke-linejoin": "round" } });
 	}
 
-	/** @param {ReturnType<typeof import("./drawn.js").lay_out>} text @param {number} x @param {number} y its top @param {number} color */
-	text({ lines, size, ascent, high }, x, y, color) {
-		this.#pieces.push({ tag: "text", all: { y: at(y + ascent), fill: paint(color), "font-size": at(size), "font-family": family(), "font-weight": "400" }, lines: { lines, x, high } });
-	}
-
 	/** @param {Element} node whose attributes and content stay as they are */
 	node(node) {
 		this.#pieces.push({ tag: node.localName, all: {}, node });
@@ -51,7 +45,7 @@ export class Over {
 
 	/** Has the SVG show what is in it, with the elements that it has already. @param {Element} svg */
 	put(svg) {
-		this.#pieces.forEach(({ tag, all, lines, node: own }, i) => {
+		this.#pieces.forEach(({ tag, all, node: own }, i) => {
 			let node = svg.children[i];
 			if (own) {
 				if (node !== own) if (node) node.replaceWith(own); else svg.append(own);
@@ -64,17 +58,6 @@ export class Over {
 			}
 			for (const { name } of [...node.attributes]) if (!(name in all)) node.removeAttribute(name);
 			for (const [name, value] of Object.entries(all)) if (node.getAttribute(name) !== value) node.setAttribute(name, value);
-			if (!lines) return;
-			const { x, high } = lines, key = lines.lines.join("\n");
-			if (node.textContent !== key.replaceAll("\n", "") || node.children.length !== lines.lines.length) node.replaceChildren(...lines.lines.map((line) => {
-				const part = document.createElementNS(SVG, "tspan");
-				part.textContent = line;
-				return part;
-			}));
-			[...node.children].forEach((part, i) => {
-				part.setAttribute("x", at(x));
-				part.setAttribute("dy", i === 0 ? "0" : at(high));
-			});
 		});
 		while (svg.children.length > this.#pieces.length) svg.lastElementChild?.remove();
 	}

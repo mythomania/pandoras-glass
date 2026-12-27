@@ -26,6 +26,7 @@ local handed = require("everything.handed")
 local in_page = require("in_page.parts")
 local json = require("web.json")
 local links = require("everything.links")
+local link_files = require("files.link_files")
 local look_here = require("in_page.look_here")
 local looking = require("everything.look_layers")
 local looks = require("ui.looks")
@@ -426,6 +427,11 @@ return function(browser, parts)
 		own_folder = function(told) told(SHARED, "") end, open = function(at, _, told) open(at, told) end })
 	local uploads = uploading.new({ browser = browser, bytes = parts.bytes, reach = reach, doing = work, now_ms = now_ms })
 	local drops = dropping.new({ keys = shipped.drops, can_link = false })
+	local function stamp()
+		local now = browser.Date.new()
+		return now.getFullYear() .. "-" .. two(now.getMonth() + 1) .. "-" .. two(now.getDate()) .. " " .. two(now.getHours()) .. "." .. two(now.getMinutes()) .. "." .. two(now.getSeconds())
+	end
+	--: is_function(stamp, {}, { String })
 	local function take(given, to, from)
 		--: is(given, selections.Given); is(to, Optional(Thing)); is(from, Optional(Own))
 		-- Beside a file whose window it is.
@@ -434,12 +440,12 @@ return function(browser, parts)
 		local beside = from and thing.place_of(from.thing.at)
 		if given.types[handed.OWN] then
 			given.read(handed.OWN, function(own) if own then pasted.put(own, folder_at, from, nil, does) end end)
-		elseif not (from and uploads.add_from(given, folder_at or beside or SHARED, from)) then
+		elseif not (from and uploads.add_from(given, folder_at or beside or SHARED, from, "Picture " .. stamp())) then
 			selections.read_text(given, function(content)
 				if not content or content == "" then return end
-				local now = browser.Date.new()
-				local stamp = now.getFullYear() .. "-" .. two(now.getMonth() + 1) .. "-" .. two(now.getDate()) .. " " .. two(now.getHours()) .. "." .. two(now.getMinutes()) .. "." .. two(now.getSeconds())
-				pasted.add("Text " .. stamp .. ".txt", content, folder_at, from)
+				local link = link_files.address_of(content)
+				if link then return pasted.add(link_files.name(link, nil), link_files.content(link), folder_at, from) end
+				pasted.add("Text " .. stamp() .. ".txt", content, folder_at, from)
 			end)
 		end
 	end
@@ -480,6 +486,7 @@ return function(browser, parts)
 		many = nil, sample = nil,
 		-- A page's fields can't show the text of another one yet.
 		open_again = nil,
+		open_inside = nil,
 		-- What is shared can only be moved to the trash from another device.
 		delete = nil,
 		-- What a page doesn't have yet: where a file is from on the web, search in files, picking a color, the next file in the same window.

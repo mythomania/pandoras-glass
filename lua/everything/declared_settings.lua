@@ -125,6 +125,8 @@ function FolderLayout.read(at)
 		view = setting(at, "view", choice({ "tiles", "list" }), "tiles", "Whether folders are shown as tiles or as a list."),
 		tile_details = setting(at, "tile_details", PARTS, { "size" }, "What is below the names of the tiles."),
 		list_columns = setting(at, "list_columns", PARTS, { "size", "date", "type" }, "The columns of the list."),
+		side_preview = setting(at, "side_preview", SWITCH, false, "Show a preview of the selected file beside the folder."),
+		side_preview_width_pixels = setting(at, "side_preview_width_pixels", number(80, 4000), 320, "Width of that preview, in logical pixels."),
 	}, FolderLayout)
 end
 

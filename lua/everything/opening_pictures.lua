@@ -3,7 +3,7 @@
 --   opening_pictures({ open, read, png, reading, cropping, memory, home, unreadable }) -> a picture.Opener. open, read: linux.system's open_picture and read_picture. png: draw.png_file's write. reading: picture.metadata.reading's
 --     cropping: picture.crop_file's. pixels(shapes, area): drawings.drawn's, with everything else given. unreadable(file): the background picture that the settings name so can't be opened
 local changes = require("things.changes")
-local drawings = require("drawings.drawing")
+local boards = require("boards.board")
 local memories = require("bind.memory")
 local crop_files = require("picture.crop_file")
 local croppeds = require("picture.cropped")
@@ -29,7 +29,7 @@ local views = require("everything.ways.picture")
 local way = require("everything.way")
 
 --: Shared = { changes = changes.Changes, users = Number, own = Optional(filled.Filled), why = Optional(String), stop = Function({}, {}) }
---: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping, pixels = Function({ List(drawings.Shape), pictures.Part }, { memories.UInt32s }) }
+--: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.From, pictures.Opened }, { pictures.Request }), read = Function({ sources.From, pictures.Wanted, pictures.Shown }, { pictures.Request }), png = Function({ raster.Image, Optional(Function({}, {})), Optional(List(String)), Optional(png_file.More) }, { String }), reading = readings.Reading, cropping = crop_files.Cropping, pixels = Function({ List(boards.Item), pictures.Part }, { memories.UInt32s }) }
 --: extends(turned.Step, planes.Step)
 --: extends(pictures.Image, raster.Image)
 --: extends(larges.Large, shown.Large)
@@ -61,11 +61,11 @@ return function(o)
 	--: is(o, Options)
 	local without = removing({ reading = o.reading, open = o.open, png = o.png, cropping = o.cropping })
 	local function over_of(shapes)
-		--: is(shapes, List(drawings.Shape))
+		--: is(shapes, List(boards.Item))
 		if #shapes == 0 then return nil end
 		return function(area) return o.pixels(shapes, area) end
 	end
-	--: is_function(over_of, { List(drawings.Shape) }, { Optional(crop_files.Over) })
+	--: is_function(over_of, { List(boards.Item) }, { Optional(crop_files.Over) })
 	-- open: as of_content.
 	local function opened_of(picture, bytes, open)
 		--: is(picture, pictures.Picture); is(bytes, String); is(open, Function({ String, Function({ Optional(views.Opened) }, {}) }, {}))
