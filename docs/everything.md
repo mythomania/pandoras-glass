@@ -336,6 +336,16 @@ The user went through docs/questions.md. Their words, by entry:
   considering clipping windows below (we'd have to track our own geomety tho)"; to files under a dragged image vanishing: "only if
   image counts as ui that would make things unreadable!"; per view or per region: "up to u :)", "possibly. i think in the end every
   possible interpretation should be possible, and a lot of what we're implementing would be stepping stones to full generality"
+- The sound player: "mp3 scrubber too choppy? and why's its waveform made of little rectangles", "spectrum inconsistently sometimes
+  works and sometimes doesnt", "smooth vs pars", "etc etc"
+- Priorities, to my taking full generality as the measure for briefs: "maybe. i think our goal more or less for this initial stretch
+  is breadth in the sense of usefulness. 'what is/are the most useful tasks that we still can't do'"
+- The disk, December 27: agents' made-up trees of millions of small files filled the btrfs metadata of the user's root file system
+  until renames failed. Since then: no trial tree over 100,000 files, run folders deleted when a run ends, no run above 21 GiB of
+  metadata used.
+- Same tab is for places, not for every file. I had made a plain open of any file go in the same tab; the user: "when did i say
+  ????", "wtf, it was about opening folders no??? who made it about everything", "its about folders and folder-like things bc what
+  if you wanted to open something 7 levels deep"
 
 ## Status, December 27, 2026
 
