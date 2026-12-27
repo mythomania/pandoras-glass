@@ -24,7 +24,7 @@
 --     look_again(told): for "Reload": done once the source has been checked for all changes
 --     take_out(keys, told): for things that were just permanently deleted. Done once their data can't be read from the file any more. give_up(told): closes the index and deletes its file
 --
--- Indexing starts immediately and is done in small steps: first the list of things, then the texts that have to be read, one by one. Searches take precedence.
+-- Indexing starts immediately and is done in small steps: first the list of things, then the texts that have to be read, TEXTS things or BYTES at a time. Searches take precedence.
 local changes = require("finding.changes")
 local filed_things = require("finding.filed")
 local filing = require("finding.filing")
@@ -64,6 +64,8 @@ end
 
 -- The maximum number of things per batch, and of bytes of text.
 local PIECE, BYTES = 32, 2 ^ 20
+-- How many things have their texts read for one put.
+local TEXTS = 256
 -- The delay before retrying after an error, if the source doesn't specify one.
 local AGAIN_MS = 60 * 1000
 
@@ -290,47 +292,83 @@ function M.new(options)
 	end
 	--: is_function(look_again, { List(String) }, {})
 
+	-- Some at a time: each put is a transaction, and each question a turn of the process that answers it.
 	local function read_texts()
-		steps.now(filed.list_unread(1, function(listed)
+		steps.now(filed.list_unread(TEXTS, function(listed)
 			if listed.is ~= "done" then return fail(listed) end
-			local key = listed.value[1]
-			if not key then
+			local keys = listed.value
+			if #keys == 0 then
 				are_texts_wanted = false
 				return ended()
 			end
-			steps.now(source.find_several({ key }, function(found)
+			steps.now(source.find_several(keys, function(found)
 				if found.is ~= "done" then return fail(found) end
-				local one = found.value.there[key]
-				local function give_up() steps.now(filed.give_up(key, filed_or_fail(ended))) end
-				if found.value.losses[key] then return give_up() end
-				local thing = one and one.thing
-				if not one or thing == nil then return steps.now(filed.take_out({ key }, source.is_tree, filed_or_fail(ended))) end
-				local stamp = one.stamp
-				local function trouble(result)
-					--: is(result, results.Trouble)
-					if result.is == "failed" then give_up() else fail(result) end
+				local some, gone, failed, size, at = {}, {}, {}, 0, 0
+				--: is(some, List(filed_things.Thing)); is(gone, List(String)); is(failed, List(String))
+				local function give_up(k)
+					--: is(k, Number)
+					local key = failed[k]
+					if not key then return ended() end
+					steps.now(filed.give_up(key, filed_or_fail(function() give_up(k + 1) end)))
 				end
-				--: is_function(trouble, { results.Trouble }, {})
-				source.ask_for(steps, thing, trouble, function(properties, unread)
-					local all, at = {}, 0
-					--: is(all, List(property.Property))
-					for i, own in ipairs(properties) do all[i] = own end
-					local function next_text()
-						at = at + 1
-						local text = (unread or {})[at]
-						local said = source.said
-						if not text and said then for _, own in ipairs(said(thing)) do all[#all + 1] = own end end
-						if not text then return steps.now(filed.put({ { key = key, stamp = with(stamp), properties = all, unread = {} } }, filed_or_fail(ended))) end
-						return steps.now(text.read(function(read)
-							if read.is ~= "done" then return trouble(read) end
-							local own = read.value
-							if own then all[#all + 1] = { is = "text", name = text.name, text = own } end
-							next_text()
-						end))
+				--: is_function(give_up, { Number }, {})
+				local function take_out()
+					if #gone == 0 then return give_up(1) end
+					steps.now(filed.take_out(gone, source.is_tree, filed_or_fail(function() give_up(1) end)))
+				end
+				local function finish()
+					if #some == 0 then return take_out() end
+					steps.now(filed.put(some, filed_or_fail(take_out)))
+				end
+				local function next_key()
+					at = at + 1
+					local key = keys[at]
+					-- What is left stays unread, and comes with the next ones.
+					if not key or size > BYTES then return finish() end
+					local one = found.value.there[key]
+					if found.value.losses[key] then
+						failed[#failed + 1] = key
+						return next_key()
 					end
-					--: is_function(next_text, {}, {})
-					next_text()
-				end)
+					local thing = one and one.thing
+					if not one or thing == nil then
+						gone[#gone + 1] = key
+						return next_key()
+					end
+					local stamp = one.stamp
+					local function trouble(result)
+						--: is(result, results.Trouble)
+						if result.is ~= "failed" then return fail(result) end
+						failed[#failed + 1] = key
+						next_key()
+					end
+					--: is_function(trouble, { results.Trouble }, {})
+					source.ask_for(steps, thing, trouble, function(properties, unread)
+						local all, n = {}, 0
+						--: is(all, List(property.Property))
+						for i, own in ipairs(properties) do all[i] = own end
+						local function next_text()
+							n = n + 1
+							local text = (unread or {})[n]
+							local said = source.said
+							if not text and said then for _, own in ipairs(said(thing)) do all[#all + 1] = own end end
+							if not text then
+								some[#some + 1] = { key = key, stamp = with(stamp), properties = all, unread = {} }
+								return next_key()
+							end
+							return steps.now(text.read(function(read)
+								if read.is ~= "done" then return trouble(read) end
+								local own = read.value
+								if own then all[#all + 1], size = { is = "text", name = text.name, text = own }, size + #own end
+								next_text()
+							end))
+						end
+						--: is_function(next_text, {}, {})
+						next_text()
+					end)
+				end
+				--: is_function(next_key, {}, {})
+				next_key()
 			end))
 		end))
 	end

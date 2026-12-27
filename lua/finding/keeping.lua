@@ -123,6 +123,9 @@ function M.here(o)
 			elseif what == "hold" then one.keeper.hold(rest[1] == "yes")
 			else error("an unknown question", 0) end
 			return out
+		end, is_working = function()
+			for _, one in pairs(kept) do if one.keeper.kept().is_working then return true end end
+			return false
 		end, stop = stop, close = function()
 			local all = {} --: is(all, List(String))
 			for path in pairs(kept) do all[#all + 1] = path end
