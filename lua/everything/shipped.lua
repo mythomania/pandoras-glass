@@ -293,7 +293,7 @@ M.people = {
 	faster = { label = "Increase speed", words = "playback rate faster", is_here = true },
 	slower = { label = "Decrease speed", words = "playback rate slower slow motion", is_here = true },
 	usual_speed = { label = "Normal speed", words = "playback rate reset 1", is_here = true },
-	go_to_location = { label = "Go to location…", words = "path address folder type paste open directory", is_here = true },
+	go_to_location = { label = "Go to location…", about = "The folder opens in place of this window. “Reopen closed window” brings this one back.", words = "path address folder type paste open directory", is_here = true },
 	go_to_page = { label = "Go to page…", words = "pdf number jump", is_here = true },
 	reset_view = { label = "Reset view", words = "model camera home frame all fit", is_here = true },
 	camera = { label = "Camera", words = "model view viewpoint", is_here = true },
