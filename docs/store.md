@@ -75,15 +75,6 @@ A query `with_parts` counts what is on a thing as its own: `{ kind = "page", lin
 
 Deleting a thing deletes its parts in the same change, and `restore` brings back exactly those. Nothing can be added to a deleted thing.
 
-### Text read by a program and corrected by the user
-
-`lua/things/reading.lua` stores results such as OCR. The user's correction takes precedence and `said("text")` returns both. When the program runs again, it matches its earlier lines by position:
-
-- corrections stay, and only the program's own text is updated;
-- lines that the user deleted stay deleted;
-- a line that the user drew gets the program's text beside the user's, not a duplicate;
-- lines that disappeared are deleted, unless the user has said something about them.
-
 ### Contents
 
 Large contents are files beside the store, `things-contents/<SHA-256>`. The store has only their name and size. SQLite would write each byte twice and make copies slow, and FFmpeg can read files directly. SHA-256 lets other tools verify them; ours runs at 100 MB/s in plain Lua.
@@ -177,44 +168,6 @@ SQLite was chosen for its reliability after power failures, changes without a sy
 - With 50,000 pages of eight parts each, finding pages by a word on them takes 0.04 to 2 s, and by "e", which is on all of them, 16 s. Such a list is empty until it's complete. These were measured with about 70 other processes running.
 
 `tests/store/simple.lua` is a simple in-memory implementation that random operations are compared against.
-
-## A program's own store
-
-Each program has its own file, `$XDG_STATE_HOME/everything/stores/NAME`. Whoever starts the program opens it and passes in the store (`lua/example/own.lua` in the example), so the program gets no path and can't open another. A shared store with a section for each program would be slow, because a limited store can't use the index. Data that several programs share belongs in a separate store, which isn't designed yet.
-
-### The songs example
-
-| Data | Stored as |
-|---|---|
-| Song | a thing of kind `song` with `title`, `seconds` and a link `artist` |
-| State of a window or page | a thing for each, with what `ui.kept` returns in four fields |
-| Open windows, connected devices | one text each |
-| Progress of each page's changes | a thing for each page, see below |
-
-Generated songs are the program's statements, and renames and deletions are the user's. `stored_songs.lua` uses the store. `songs.lua` keeps songs in memory, for the standalone page (`page=DIR`) and for when the store can't be opened, in which case the status says that nothing will be saved.
-
-- **Undo** is the store's, with one name per device and one for all windows. Selection, scroll position and search aren't part of it.
-- **Long changes** show their progress in all windows and pages, and everyone sees the earlier state until they end. Repeated Delete, undo or redo keys are ignored meanwhile where the change was made, so that impatience doesn't trigger another step.
-- **Large selections** (over 1,000 songs) are sent as a named set, such as "all of this list after change 12", plus the exceptions. The set means what the list contained at that time, so songs that are added later aren't deleted with it. A range selected with Shift still sends all ids, 3.5 MB for 100,000.
-- **UI state** is saved a second after the first interaction, and when a window loses focus or closes. The store is synced a second after a save, so a power failure costs about the last second. Every saved state of half-typed text stays in the history (`Own:put_ui`); whether it should is undecided.
-- **If a change can't be stored,** for example because the disk is full, it's refused with the reason, and nothing changes. After waiting for a second, the status says that something else is being stored.
-
-### Applying each change from a page exactly once
-
-A record that is part of the change itself would be reverted by undo. So there are three steps (`lua/example/line_records.lua`), without a pause between them:
-
-1. Record that change *n* of this page begins.
-2. Make the change, or refuse it, which writes nothing.
-3. Record the result, and only then tell the page.
-
-After a crash following step 1, the change wasn't made and the page sends it again. After step 2, a store change follows the record, so it counts as done. This is decided once at the start, before anything else is changed. A power failure removes changes only from the end, so it leaves one of these states.
-
-Known gaps:
-
-- An undo that finds nothing to revert isn't a change. If the program is killed between it and step 3, the page's undo runs again and reverts the step before.
-- A page that connects while a large change is being stored is recorded after it. If the program is killed before that, the page is told that the result of its changes is unknown, although they weren't made.
-
-If a change gives no result for a minute, the page is told that the result is unknown, unless the store is still working.
 
 ## Not built
 

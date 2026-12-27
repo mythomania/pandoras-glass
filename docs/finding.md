@@ -105,14 +105,14 @@ Frequent operations should depend on the size of the result, not on the total nu
 
 ## Indexed folders
 
-A folder of the disk is indexed when the user chooses "Index this folder", or after the first search in its files if they have turned that on in the window "Indexed folders". The settings are in `indexing.json`, the indexes in the program's cache folder, which only the user can read.
+A folder of the disk is indexed when the user chooses "Index this folder", or after the first search in its files if they have turned that on in the window "Indexed folders". The settings are under `search_index` (settings.md), the indexes in the program's cache folder, which only the user can read.
 
 A search gives the same results with an index as without one. It finds the files with all words or parts of the query in the index, reads those, and compares the text itself. A pattern without a fixed part goes through all files.
 
 **What isn't in the index:**
 
 - Hidden files and those that Git ignores. The index knows that they're there, so that they can be counted as skipped. A search that includes them reads all files.
-- Files that may contain passwords or keys, by their names (`never_index` in `indexing.json`; the default is `PRIVATE` in `lua/everything/indexed_folders.lua`) or because they contain a private key. They're read for each search.
+- Files that may contain passwords or keys, by their names (`search_index.excluded_file_names`; the default is `PRIVATE` in `lua/everything/indexed_folders.lua`) or because they contain a private key. They're read for each search.
 - Files over 4 MiB, also read for each search, up to the size that the app can open.
 - Changes that haven't been indexed yet. The files they're in are read, too.
 

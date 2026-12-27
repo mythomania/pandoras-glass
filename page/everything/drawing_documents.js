@@ -1,0 +1,175 @@
+// Shows Markdown files for lua/everything/ways/document.lua in a page: the computer reads them (lua/everything/rendered_texts.lua), and the browser lays them out, scrolls, searches and copies.
+// lua/everything/drawn_document.lua is the one for windows.
+//
+//   drawing_documents({ documents, color, language_of, tiles, picture_at }) -> draw(around) -> a Drawn. documents(told): told(the RenderedTexts), once it's there. The others are described in lua/in_page/parts.lua
+import { ColoredTexts, SHEET } from "../colored.js";
+import { pictures } from "../web/pictures.js";
+import * as looks from "../ui/looks.js";
+/** @import { DocumentOptions } from "../in_page/parts.js" */
+/** @import { Drawn } from "./ways/document.js" */
+/** @import { Around } from "./way.js" */
+/** @import { Surface } from "../drawn.js" */
+/** @import { Running } from "../results.js" */
+
+/** What the rules of from_document don't say, as they are for a whole page. */
+const OWN = new CSSStyleSheet();
+OWN.replaceSync(`
+:host { display: block; }
+.body { overflow-wrap: break-word; }
+.body > * { content-visibility: auto; contain-intrinsic-block-size: auto 3em; }
+/* What sticks out of them is cut off otherwise: the numbers of a list, for one. */
+.body > :is(ul, ol) { margin-inline-start: 0; }
+
+code, pre { font-weight: var(--code-weight, 400); font-feature-settings: var(--code-features, normal); font-variation-settings: var(--code-axes, normal); }
+`);
+/** So far below what is seen are pictures and colors asked for. */
+const AHEAD = "600px";
+
+/** @param {number} color 0xAARRGGBB */
+const css = (color) => `${looks.hex(0xff000000 + color % 2 ** 24)}${Math.floor(color / 2 ** 24).toString(16).padStart(2, "0")}`;
+
+/** @param {DocumentOptions} o */
+export default function drawing_documents({ documents, color, language_of, tiles, picture_at }) {
+	const all = pictures(tiles);
+	/** @param {Around} around @returns {Drawn} */
+	return (around) => {
+		const host = document.createElement("div"), inside = document.createElement("div"), looked = new CSSStyleSheet();
+		/** What is stopped when another text is shown. @type {(() => void)[]} */
+		let stops = [];
+		/** @type {Running | undefined} */
+		let running;
+		/** @type {HTMLElement | undefined} */
+		let node;
+		let asks = false, is_closed = false, css_now = "", down = 0;
+		const colored = new ColoredTexts();
+		/** @type {Parameters<ColoredTexts["update"]>[0]} */
+		let codes = [];
+
+		function let_go() {
+			for (const stop of stops) stop();
+			stops = [];
+			codes = [];
+			colored.update(codes);
+		}
+		/** @param {string} id */
+		function go(id) {
+			const to = [...inside.querySelectorAll("[id]")].find((one) => one.id === id);
+			to?.scrollIntoView({ block: "start" });
+			return to !== undefined;
+		}
+		/** @param {HTMLImageElement} image */
+		function load(image) {
+			let is_over = false, stop = () => {}, revoke = () => {};
+			stops.push(() => {
+				is_over = true;
+				stop();
+				revoke();
+			});
+			picture_at(around.at(), image.dataset.src ?? "", (file) => {
+				if (!file || is_over) return;
+				stop = all.fitting(file, (inside.clientWidth || 720) * devicePixelRatio, (found) => {
+					if (!found) return;
+					revoke = () => URL.revokeObjectURL(found.address);
+					if (is_over) return revoke();
+					// An own width in the text goes before that of the file.
+					if (!image.hasAttribute("width")) image.width = found.width;
+					image.src = found.address;
+				});
+			});
+		}
+		/** @param {HTMLElement} code */
+		function color_code(code) {
+			const name = [...code.classList].find((one) => one.startsWith("language-"))?.slice("language-".length).match(/^[^\s,{]+/)?.[0], language = name && language_of(name);
+			if (!language) return;
+			codes.push({ node: code, coloring: { ask: (text, told) => color({ language, around: undefined, text }, told) } });
+			colored.update(codes);
+		}
+		/** @param {string} html */
+		function put(html) {
+			let_go();
+			// Nothing in a template is loaded or run.
+			const template = document.createElement("template");
+			template.innerHTML = html;
+			for (const link of template.content.querySelectorAll("a[href]")) if (link instanceof HTMLAnchorElement) {
+				const to = link.getAttribute("href") ?? "";
+				link.dataset.to = to;
+				if (/^(https?:|mailto:|\/\/)/i.test(to)) Object.assign(link, { target: "_blank", rel: "noopener noreferrer" });
+				// Where a file is in the app isn't where a browser would look for it.
+				else if (!to.startsWith("#")) link.href = "#";
+			}
+			inside.replaceChildren(template.content);
+			const seen = new IntersectionObserver((entries) => { for (const { target, isIntersecting } of entries) if (isIntersecting) {
+				seen.unobserve(target);
+				if (target instanceof HTMLImageElement) load(target);
+				else if (target instanceof HTMLElement) color_code(target);
+			} }, { root: node ?? null, rootMargin: AHEAD });
+			stops.push(() => seen.disconnect());
+			for (const one of inside.querySelectorAll("img[data-src], pre > code")) seen.observe(one);
+			if (node) node.scrollTop = down;
+		}
+		inside.addEventListener("click", (e) => {
+			const link = e.target instanceof Element ? e.target.closest("a[data-to]") : undefined, to = link instanceof HTMLElement ? link.dataset.to ?? "" : undefined;
+			if (to === undefined) return;
+			if (to.startsWith("#")) {
+				e.preventDefault();
+				try {
+					go(decodeURIComponent(to.slice(1)));
+				} catch {
+					go(to.slice(1));
+				}
+			} else if (link?.getAttribute("href") === "#") {
+				e.preventDefault();
+				around.follow_link?.(to);
+			}
+			// Everything else is the browser's.
+			e.stopPropagation();
+		});
+		/** @type {Surface} */
+		const surface = {
+			is: () => ({ role: "document", asks, focused: () => void (asks = false) }),
+			put(one) {
+				node = one;
+				const root = one.shadowRoot ?? one.attachShadow({ mode: "open" });
+				root.adoptedStyleSheets = [looked, OWN, SHEET];
+				root.replaceChildren(host);
+				one.scrollTop = down;
+				one.addEventListener("scroll", () => { if (one === node && one.isConnected) down = one.scrollTop; }, { passive: true });
+			},
+			wants() {},
+		};
+		host.append(inside);
+		return {
+			/** @type {any} In a page, a document is a Surface. */
+			shown: surface,
+			show(text, ready) {
+				running?.stop();
+				documents((there) => {
+					if (is_closed) return;
+					running = there.read({ text }, (result) => {
+						if (is_closed || result.is === "stopped") return;
+						if (result.is === "done") {
+							if (result.value.css !== css_now) looked.replaceSync(css_now = result.value.css);
+							put(result.value.html);
+						} else around.say(result.why);
+						ready();
+					});
+				});
+			},
+			wear(document, scale) {
+				for (const name of /** @type {const} */ (["pale", "line", "accent", "raised"])) host.style.setProperty(`--${name}`, css(document[name]));
+				host.style.fontSize = `${scale}em`;
+			},
+			ask: () => void (asks = true),
+			high: () => undefined,
+			headings: () => [...inside.querySelectorAll("h1, h2, h3, h4, h5, h6")].flatMap((one) => one.id ? [{ level: Number(one.localName[1]), name: one.textContent, id: one.id }] : []),
+			go: (id) => void go(id),
+			place() {},
+			close() {
+				is_closed = true;
+				running?.stop();
+				let_go();
+				colored.close();
+			},
+		};
+	};
+}

@@ -111,8 +111,8 @@ return function(o)
 			local x, y = o.cropping.grid(picture, jpeg)
 			grid = { x = x, y = y }
 		end
-		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, can_save = function() return is_png or is_jpeg end, show = show, again = again, crop = function(part, as, shapes, give)
-			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = jpeg, part = part, is_png = as == "png", is_jpeg = as == "jpeg", is_bare = false, over = over_of(shapes) }, function(made) give(made and { content = made.bytes, is_png = made.is_png, lost = made.lost }) end)
+		local new = { width = picture.width, height = picture.height, count = picture.count, has_alpha = picture.has_alpha, content = bytes, is_png = is_png, grid = grid, can_save = function() return is_png or is_jpeg end, formats = o.cropping.formats, show = show, again = again, crop = function(part, as, shapes, give)
+			o.cropping.crop({ picture = picture, bytes = bytes, jpeg = jpeg, part = part, is_png = as ~= nil and as.format == "png", is_jpeg = as ~= nil and as.format == "jpeg", format = as and as.format, quality = as and { step = as.step, most_bytes = as.most_bytes, number = as.number }, is_bare = false, over = over_of(shapes) }, function(made, why) give(made and { content = made.bytes, is_png = made.is_png, format = made.format, lost = made.lost }, why) end)
 		end, without = function(part, shapes, give) without(bytes, part, over_of(shapes), function(new, is_new_png, said) give(new, is_new_png, said) end) end, close = function() picture:close() end }
 		--: is(new, views.Opened)
 		return new

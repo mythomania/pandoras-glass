@@ -107,27 +107,35 @@ while #ROUND < 64 do
 	candidate = candidate + 1
 end
 
--- h: what came of the blocks before, which is changed
+-- The words of a block, for one block at a time.
+local WORDS = {} --: is(WORDS, List(Number))
+for i = 1, 64 do WORDS[i] = 0 end
+-- h: what came of the blocks before, which is changed. Its values are in locals meanwhile, as this runs for each thing that is shown.
 local function add_blocks(h, s)
 	--: is(h, List(Number))
 	--: is(s, String)
-	for _, w in ipairs(blocks(s)) do
-		for i = 16, 63 do
+	local w = WORDS
+	local h1, h2, h3, h4, h5, h6, h7, h8 = h[1] or 0, h[2] or 0, h[3] or 0, h[4] or 0, h[5] or 0, h[6] or 0, h[7] or 0, h[8] or 0
+	for from = 1, #s - 63, 64 do
+		for i = 1, 16 do
+			local at = from + 4 * i - 4
+			local p, q, r, t = byte(s, at, at + 3)
+			w[i] = tobit((p or 0) * 16777216 + (q or 0) * 65536 + (r or 0) * 256 + (t or 0))
+		end
+		for i = 17, 64 do
 			local x, y = w[i - 15] or 0, w[i - 2] or 0
 			w[i] = tobit((w[i - 16] or 0) + bxor(ror(x, 7), ror(x, 18), rshift(x, 3)) + (w[i - 7] or 0) + bxor(ror(y, 17), ror(y, 19), rshift(y, 10)))
 		end
-		local v = {}
-		--: is(v, List(Number))
-		for i, n in ipairs(h) do v[i] = n end
-		for i = 0, 63 do
-			local a, b, c, d = v[1] or 0, v[2] or 0, v[3] or 0, v[4] or 0
-			local e, f, g, last = v[5] or 0, v[6] or 0, v[7] or 0, v[8] or 0
-			local one = last + bxor(ror(e, 6), ror(e, 11), ror(e, 25)) + bxor(band(e, f), band(bnot(e), g)) + (ROUND[i + 1] or 0) + (w[i] or 0)
+		local a, b, c, d, e, f, g, last = h1, h2, h3, h4, h5, h6, h7, h8
+		for i = 1, 64 do
+			local one = last + bxor(ror(e, 6), ror(e, 11), ror(e, 25)) + bxor(band(e, f), band(bnot(e), g)) + (ROUND[i] or 0) + (w[i] or 0)
 			local two = bxor(ror(a, 2), ror(a, 13), ror(a, 22)) + bxor(band(a, b), band(a, c), band(b, c))
-			v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8] = tobit(one + two), a, b, c, tobit(d + one), e, f, g
+			a, b, c, d, e, f, g, last = tobit(one + two), a, b, c, tobit(d + one), e, f, g
 		end
-		for i, n in ipairs(v) do h[i] = tobit((h[i] or 0) + n) end
+		h1, h2, h3, h4 = tobit(h1 + a), tobit(h2 + b), tobit(h3 + c), tobit(h4 + d)
+		h5, h6, h7, h8 = tobit(h5 + e), tobit(h6 + f), tobit(h7 + g), tobit(h8 + last)
 	end
+	h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8] = h1, h2, h3, h4, h5, h6, h7, h8
 end
 
 function M.sha256_in_pieces()

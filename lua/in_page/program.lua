@@ -21,6 +21,7 @@ local following = require("everything.following")
 local handed = require("everything.handed")
 local in_page = require("in_page.parts")
 local json = require("web.json")
+local links = require("everything.links")
 local look_here = require("in_page.look_here")
 local looking = require("everything.look_layers")
 local looks = require("ui.looks")
@@ -46,6 +47,7 @@ local thing_windows = require("everything.thing_window")
 local unsaved_texts = require("in_page.unsaved")
 local usages = require("actions.usage")
 local views = require("in_page.views")
+local values = require("web.values")
 local way = require("everything.way")
 
 --: local Json = json.Json
@@ -63,7 +65,7 @@ local MOST_LINKS = 10
 -- Where the computer gives out the folder that is shared, what does things with its files, and what was moved to the trash from here (everything.web_page).
 local SHARED, REMOTE_FILES, REMOVED = "shared", "files", "removed"
 
--- What the computer says in the page. look: the person's look.json. begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called.
+-- What the computer says in the page. look: the appearance settings of the computer, as JSON (everything.web_page). begins: the address of what the page shows if its own says nothing. name: what the outermost folder is called.
 -- can_change: this device can change files; can_arrange: also add, move and remove them. has_models: the computer draws 3D models.
 --: First = { look = Optional(String), begins = String, name = String, can_change = Boolean, can_arrange = Boolean, has_models = Boolean }
 
@@ -158,6 +160,18 @@ return function(browser, parts)
 
 	local blank = parts.picture_of('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', 1, 1)
 
+	-- Where the address leads that is written in the thing at `from`. What begins at the root does so at what is shared.
+	local function linked(from, address)
+		--: is(from, String); is(address, String)
+		local names, is_rooted = links.names(address)
+		local at = is_rooted and first.begins or thing.place_of(from) --: is(at, Optional(String))
+		for _, one in ipairs(names or {}) do
+			if not at then break end
+			if one == ".." then at = thing.place_of(at) else at = thing.in_folder(reach, at, one) end
+		end
+		return names and at or nil
+	end
+	--: is_function(linked, { String, String }, { Optional(String) })
 	local file_kind = file_carried.File(side)
 	local function file_of(part)
 		--: is(part, Thing)
@@ -167,15 +181,15 @@ return function(browser, parts)
 
 	-- Look ---------------------------------------------------------------------------------------------------------------
 
-	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if look.json says so.
+	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if the settings say so.
 	shipped.look.all.blur = false
 	local look, computer = looking.new(shipped.look), looking.empty()
 	local own_look = first.look
 	if own_look then
 		local faults = {} --: is(faults, List(String))
-		local read, why = attempt(function() return looking.read(own_look, faults) end)
-		if read then computer = read else log("Can't read look.json, so the usual appearance is shown. " .. (why or "")) end
-		if #faults > 0 then log("Ignored in look.json: " .. table.concat(faults, "; ")) end
+		local read, why = attempt(function() return looking.read(values.fields(json.read(own_look)), faults) end)
+		if read then computer = read else log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
+		if #faults > 0 then log("Ignored in the settings: " .. table.concat(faults, "; ")) end
 	end
 	-- All browsers can.
 	look.blurs(true)
@@ -341,7 +355,7 @@ return function(browser, parts)
 
 	local ways = {} --: is(ways, List(way.Way))
 	local usage = usages.new({}, function() end)
-	local smalls = smalls_of({ now_ms = now_ms, wake = wake, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0, follow = follow,
+	local smalls = smalls_of({ reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = 0,
 		-- Where a link leads isn't known here, so it has no thumbnail of that.
 		target_of = function(at) return at end,
 		-- The computer draws a model's preview with its own settings; a change there isn't heard of here.
@@ -603,7 +617,17 @@ return function(browser, parts)
 		delete = nil,
 		-- What a page doesn't have yet: where a file is from on the web, search in files, picking a color, the next file in the same window.
 		origin_of = nil, open_link = nil, download_from = nil, find_around = nil, pick_color = nil, switch = nil,
+		-- Folders are listed with what the computer sends about each thing (listed.list). Reading only their names has to be on the computer that has them.
+		list = nil,
 		look = { seen = seen, is_dark = look.is_dark, by = here.by, again_from = function() return nil end, clearer = here.clearer, set_editor = here.set_editor, has_own = here.has_own, said = here.said, change = here.change, change_all = here.change_all, for_type = here.for_type, for_all = here.for_all, usual = here.usual, for_folders = here.for_folders },
+		follow_link = function(from, address, say)
+			if links.is_web(address) then
+				browser.open(address, "_blank", "noopener,noreferrer")
+				return
+			end
+			local at = linked(from, address)
+			if at then go(at) else say("This link can't be opened: " .. address) end
+		end,
 		link_to = function(one) return link_to(one.at) end, applied = function() return nil end, path_of = function() return nil end, says_of = function(at) return is_removed(at) and "In the trash" or nil end, files_at = function() return nil end, indexing_of = function() return nil end,
 		confirm = function(asked)
 			local about = asked.about
@@ -726,7 +750,7 @@ return function(browser, parts)
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
 	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then search = found.value else log(results.why(found)) end end)
-	views.new({ browser = browser, parts = parts, side = side, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, now_ms = now_ms, log = log }, function(all_ways, why)
+	views.new({ browser = browser, parts = parts, side = side, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, view_of = function(format) return computer.views[format] end, types = types, now_ms = now_ms, log = log }, function(all_ways, why)
 		if not all_ways then
 			local node = document.createElement("p")
 			node.textContent = why

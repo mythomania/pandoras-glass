@@ -136,7 +136,7 @@
 --:   createImageBitmap = Function({ Blob, Optional(BitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),
 --:   Element = Elements, Blob = Blobs, TextEncoder = TextEncoders, URL = Urls, Date = Dates, Intl = Intl,
---:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), encodeURI = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
+--:   matchMedia = Function({ String }, { MediaQuery }), confirm = Function({ String }, { Boolean }), open = Function({ String, String, String }, {}), encodeURI = Function({ String }, { String }), decodeURIComponent = Function({ String }, { String }),
 --:   setTimeout = Function({ Function({}, {}), Number }, { Timer }), clearTimeout = Function({ Optional(Timer) }, {}) }
 
 return {}

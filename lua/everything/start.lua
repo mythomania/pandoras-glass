@@ -160,10 +160,9 @@ if sys.files.make_private(stores_at) then keeper, why_no_store = sys.open_store(
 if not keeper then log("The clipboard history is only kept until the program ends: " .. tostring(why_no_store)) end
 local tools_ = { now_ms = sys.now_ms, wake = sys.wake }
 local clipboard_rules = require("clipboard.rules")
-local settings_text = require("clipboard.settings_text")
 local json = require("web.json")
 local NONE = { is_on = false, rules = {}, other_programs = false, most_format_bytes = 0, most_bytes = 0 }
-local first_rules = assert(clipboard_rules.read(json.read_any(shipped.clipboard), NONE))
+local first_rules = assert(clipboard_rules.read(json.read_any(shipped.clipboard).fields, NONE))
 local own_rules = first_rules
 local clock = sys.zone()
 local zone = clock and zones.read("here", clock) or zones.utc
@@ -199,10 +198,12 @@ end
 -- What it's shown with ---------------------------------------------------------------------------------
 
 local count, session = 0, tostring(sys.unix_time())
-local reach = require("everything.reach").here(require("web.reaching").new({ begins = begins, log = log, change_key = function()
+local reached = require("web.reaching").new({ begins = begins, log = log, change_key = function()
 	count = count + 1
 	return session .. "-" .. count
-end }), types)
+end })
+local reach = require("everything.reach").here(reached, types)
+local lists = require("everything.listed_here")({ disk = disk, reached = reached, reach = reach, types = types, path_of = on_disk.path_of })
 -- Pictures that are only seen in part have no file, and other programs want one. By their content, so that the same one is there once. After a week nobody needs one any more (seconds).
 local given, KEPT_FOR = sys.own_directory("cache"), 7 * 86400
 given = given and made(given .. "/given")
@@ -293,48 +294,103 @@ local function checkers_of(one, other)
 	return checkers[key]
 end
 
--- How it looks -----------------------------------------------------------------------------------------
+-- The settings ---------------------------------------------------------------------------------------
 --
--- What the person has otherwise is a file for them to read and change. It's made when they first change something, or open the settings.
-local settings = assert(sys.own_path("settings"))
-local look_path = settings .. "/look.json"
--- Where it's written: what a link leads to, if that can be; not one that Home Manager has put there, where what is changed would be gone with the next switch.
-local function look_target()
-	if not sys.files.is_link(look_path) then return look_path, nil end
-	local target = sys.files.realpath(look_path)
-	if target and sys.files.can_write(target) and sys.files.can_write((target:match("^(.*)/"))) then return target, nil end
-	return nil, "look.json is a link to " .. tostring(target or sys.files.read_link(look_path)) .. ", which is read-only. Changes apply here, but can't be saved."
-end
-local function write_look(bytes, done)
-	local target = look_target()
-	if not target then return done(false, "Can't save look.json: it's a link to a read-only file. Your changes still apply.") end
-	local there, why = sys.files.make_private(settings)
-	if not there then return done(false, "Can't create " .. settings .. ": " .. tostring(why)) end
-	saving.replace(target, bytes, function(ok, trouble) done(ok, trouble and "Can't save look.json: " .. trouble or "") end)
-end
--- Saves another settings file. A failure is reported later.
-local function write_settings(path, name, bytes)
-	local there, why = sys.files.make_private(settings)
-	if not there then return false, "Can't create " .. settings .. ": " .. tostring(why) end
-	-- A link stays one.
-	saving.replace(sys.files.realpath(path) or path, bytes, function(ok, trouble)
-		if ok then return end
-		local text = "Can't save " .. name .. ", so the change is lost when the app closes: " .. trouble
-		log(text)
-		if program then program.say(text) end
-	end)
-	return true, ""
-end
-local function read_settings(path) return saving.read(sys.files.realpath(path) or path) end
-local card_ids = {}
-for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then card_ids[#card_ids + 1] = card.id end end
-look = require("everything.look").new({ first = shipped.look, cards = card_ids, ids = { "folder", "picture", "film", "model", "data", "text", "unknown" }, problem = function()
-	local _, why = look_target()
-	return why
-end, usual_font = usual_font, now_ms = sys.now_ms, wake = sys.wake, read = function() return read_settings(look_path) end, write = write_look, told = function(why)
+-- One file for the person to read and change (docs/settings.md). It's made when they first change something, or open it. Only this part opens it.
+local own_settings, settings_before, settings_described = require("everything.settings"), require("everything.settings_before"), require("everything.settings_described")
+local settings_at = assert(sys.own_path("settings"))
+local settings_path = settings_at .. "/" .. own_settings.NAME
+local function tell(why)
 	log(why)
 	if program then program.say(why) end
-end })
+end
+-- Where it's written: what a link leads to, if that can be; not one that Home Manager has put there, where what is changed would be gone with the next switch.
+local function settings_target()
+	if not sys.files.is_link(settings_path) then return settings_path, nil end
+	local target = sys.files.realpath(settings_path)
+	if target and sys.files.can_write(target) and sys.files.can_write((target:match("^(.*)/"))) then return target, nil end
+	return nil, own_settings.NAME .. " is a link to " .. tostring(target or sys.files.read_link(settings_path)) .. ", which is read-only. Changes apply here, but can't be saved."
+end
+-- What was in several files before is taken over once. They stay as they are.
+local taken_over
+if not sys.files.kind(settings_path) and not sys.files.is_link(settings_path) then
+	local files, faults = {}, {}
+	for _, name in ipairs({ "look", "clipboard", "sharing", "indexing", "notebooks" }) do
+		local path = settings_at .. "/" .. name .. ".json"
+		local text = saving.read(sys.files.realpath(path) or path)
+		if text and text:find("%S") then
+			files[name] = json.read_any(text)
+			if not files[name] then faults[#faults + 1] = name .. ".json, which isn't valid JSON" end
+		end
+	end
+	files.open = json.read_any(saving.read(state .. "/open.json") or "")
+	-- A change of look.json that wasn't written yet.
+	local held = files.open and files.open.is == "object" and files.open.fields.look
+	held = type(held) == "table" and held.is == "object" and held.fields.held
+	if type(held) == "string" and json.read_any(held) then files.look = json.read_any(held) end
+	local fields = settings_before.all(files, json.read_any(shipped.clipboard).fields.rules, settings_described.holds, faults)
+	table.sort(faults)
+	local missing = #faults > 0 and "Not taken over: " .. table.concat(faults, "; ") .. "." or ""
+	if next(fields) then
+		local text, why = own_settings.text_of(fields)
+		if not text then log("The settings of earlier versions can't be taken over: " .. tostring(why))
+		else
+			local ok, trouble = sys.files.make_private(settings_at)
+			if ok then ok, trouble = sys.replace_file(settings_path, text) end
+			-- Then it's tried again with the first change.
+			if not ok then log("Can't save " .. settings_path .. ": " .. tostring(trouble)) end
+			taken_over = text
+		end
+	end
+	if taken_over then missing = "All settings are in " .. own_settings.NAME .. " now. The previous settings files are unchanged, but no longer used. " .. missing end
+	if missing ~= "" then
+		log(missing)
+		-- Beside a window, once there is one.
+		sys.wake(function() if program then program.say(missing) end end, sys.now_ms() + 3000)
+	end
+end
+local card_ids, command_ids = {}, {}
+for _, card in ipairs(sys.graphics and sys.graphics.list() or {}) do if card.id ~= "" then card_ids[#card_ids + 1] = card.id end end
+do
+	local known = {}
+	for _, list in ipairs({ shipped.bindings, require("ui.text_commands").bindings }) do for _, one in ipairs(list) do
+		if not known[one.id] then command_ids[#command_ids + 1] = one.id end
+		known[one.id] = true
+	end end
+	table.sort(command_ids)
+end
+local settings = own_settings.new({ others = { appearance = true, default_view = true, json_schemas = true, model_limits = true }, now = settings_before.now, problem = function()
+	local _, why = settings_target()
+	return why
+end, description = { type = settings_described.type({ "folder", "picture", "film", "model", "data", "text", "unknown" }, card_ids, command_ids), names = {}, opens = { "appearance", "appearance/default" }, has_all = true, holds = function(names)
+	return look and look.holds(names) or settings_described.holds(names)
+end, note = function(names, said) return look and look.note(names, said) end },
+	now_ms = sys.now_ms, wake = sys.wake, told = tell, read = function() return saving.read(sys.files.realpath(settings_path) or settings_path) or taken_over end, write = function(bytes, done)
+		local target = settings_target()
+		if not target then return done(false, "Can't save " .. own_settings.NAME .. ": it's a link to a read-only file. Your changes still apply.") end
+		local there, why = sys.files.make_private(settings_at)
+		if not there then return done(false, "Can't create " .. settings_at .. ": " .. tostring(why)) end
+		saving.replace(target, bytes, function(ok, trouble)
+			if ok then taken_over = nil end
+			done(ok, trouble and "Can't save " .. own_settings.NAME .. ": " .. trouble or "")
+		end)
+	end })
+-- Its path without links; it's created if necessary. Or nil and why.
+local function settings_file()
+	settings.flush()
+	if not sys.files.kind(settings_path) then
+		local ok, why = sys.files.make_private(settings_at)
+		if ok then ok, why = sys.replace_file(settings_path, taken_over or "", true) end
+		if not ok then return nil, "Can't save " .. own_settings.NAME .. ": " .. tostring(why) end
+		settings.again()
+	end
+	return sys.files.realpath(settings_path) or settings_path, ""
+end
+local function open_settings()
+	local path, why = settings_file()
+	if path then program.asked({ path }) else program.say(why) end
+end
+look = require("everything.look").new({ first = shipped.look, settings = settings, usual_font = usual_font, told = tell })
 -- Which fonts of the settings can't be used is told once they have stayed the same for a moment, as a name may still be typed.
 local FONTS_SETTLED_MS = 1500
 local fonts_told, fonts_checked = {}, 0
@@ -376,19 +432,6 @@ if sys.graphics then
 	look.follow(card_changed)
 	card_changed()
 end
-local function look_file()
-	look.flush()
-	if not sys.files.kind(look_path) then
-		local ok, why = sys.files.make_private(settings)
-		if ok then ok, why = sys.replace_file(look_path, "{}\n", true) end
-		if not ok then return nil, "Can't save look.json: " .. tostring(why) end
-		look.again()
-	end
-	-- What is opened is never a link.
-	return sys.files.realpath(look_path) or look_path, ""
-end
--- The clipboard's settings, as they are in the file, or else as they are shipped.
-local clipboard_path = settings .. "/clipboard.json"
 -- The clipboard of the desktop, once it's open; nil: there is none that programs without focus can use.
 local desktop
 -- Whether that is the one of XWayland, which only runs for it on some desktops.
@@ -402,75 +445,41 @@ local function watch_desktop(is_start)
 	end
 	if desktop then copies.watch(desktop, is_start == true) end
 end
-local rules_text
-local function read_rules()
-	local text = read_settings(clipboard_path)
-	if text and text == rules_text then return end
-	rules_text = text
-	if not text then own_rules = first_rules return end
-	local new, why = clipboard_rules.read(json.read_any(text), first_rules)
-	if new then
-		own_rules = new
-		return watch_desktop(false)
-	end
-	log("clipboard.json: " .. tostring(why))
-	if program then program.say("The clipboard settings have an error, so the previous ones still apply: " .. tostring(why)) end
-end
-read_rules()
--- Its path without links, or nil if it isn't there and can't be created.
-local function clipboard_file()
-	if not sys.files.kind(clipboard_path) then
-		local ok, why = sys.files.make_private(settings)
-		if ok then ok, why = sys.replace_file(clipboard_path, shipped.clipboard, true) end
-		if not ok then return program.say("Can't save the clipboard settings: " .. tostring(why)) end
-	end
-	return sys.files.realpath(clipboard_path) or clipboard_path
-end
-local function open_clipboard_settings()
-	if clipboard_file() then program.open(on_disk.at_of(reach, sys.files.realpath(clipboard_path) or clipboard_path), "clipboard.json") end
-end
--- Saves another text of the settings, if it's valid and `is_right` finds in it what was to be changed. Returns whether that worked.
-local function change_clipboard(change, is_right)
-	local path = clipboard_file()
-	if not path then return false end
-	local new = change(saving.read(path) or "")
-	if not new then return program.say("The rule in clipboard.json was changed by hand, so please change it there") end
-	local read, why = clipboard_rules.read(json.read_any(new), first_rules)
-	if read and not is_right(read) then why = "clipboard.json has an unexpected structure" end
-	local ok = not why
-	if ok then ok, why = write_settings(path, "clipboard.json", new) end
-	if not ok then return program.say("Can't save the clipboard settings: " .. tostring(why)) end
-	read_rules()
-	return true
+settings.add(function(fields)
+	local own = fields.clipboard_history
+	local new, why = clipboard_rules.read(type(own) == "table" and own.is == "object" and own.fields or {}, first_rules)
+	if not new then return { "clipboard_history: " .. tostring(why) } end
+	own_rules = new
+	watch_desktop(false)
+	return {}
+end)
+local function set_clipboard(name, value)
+	local why = settings.set({ "clipboard_history", name }, value)
+	if why then program.say("Can't change the clipboard settings: " .. why) end
+	return not why
 end
 local function remember_others(is_on)
-	if not change_clipboard(function(text) return settings_text.with(text, "other_programs", is_on) end, function(read) return read.other_programs == is_on end) then return end
+	if not set_clipboard("record_other_programs", is_on) then return end
 	program.say(not is_on and "Copies from other programs are no longer remembered" or desktop and "Copies from other programs are remembered now" or "This desktop doesn't tell programs what other programs copy")
 end
-local function switch_clipboard(is_on)
-	change_clipboard(function(text) return settings_text.with(text, "on", is_on) end, function(read) return read.is_on == is_on end)
-end
+local function switch_clipboard(is_on) set_clipboard("enabled", is_on) end
 -- For how long what is copied now is kept, as far as the rules don't depend on what it is.
 local function days_kept()
 	local rule = clipboard_rules.decide(own_rules)(clipboard_rules.properties({ types = {}, origin = own_rules.other_programs and clipboard_rules.ANOTHER or clipboard_rules.THIS, program = nil, is_secret = false, is_encrypted = false, is_removable = false, hour = 0 }))
 	return keeper and rule and rule.remember == "on disk" and rule.days or nil
 end
 local function leave_out(id, is_so)
+	local own, all = settings.fields().clipboard_history, {}
+	local before = type(own) == "table" and own.is == "object" and own.fields.excluded_programs
+	for _, one in ipairs(type(before) == "table" and before.is == "list" and before.items or {}) do if type(one) ~= "string" or one:lower() ~= id:lower() then all[#all + 1] = one end end
+	if is_so then all[#all + 1] = id end
+	if not set_clipboard("excluded_programs", #all > 0 and { is = "list", items = all } or nil) then return end
+	if not is_so and clipboard_rules.leaves_out(own_rules, id) then return program.say("A rule in " .. own_settings.NAME .. " excludes this program. Change it there.") end
 	local name = sys.clipboards.name_of(id)
-	if not change_clipboard(function(text)
-		if is_so then return settings_text.excluding(text, id, shipped.clipboard) end
-		return settings_text.including(text, id)
-	end, function(read) return clipboard_rules.leaves_out(read, id) == is_so end) then return end
 	program.say(is_so and "Copies from " .. name .. " are no longer remembered" or "Copies from " .. name .. " are remembered again")
 end
--- Each can be a link, or be in a linked folder, and none has to be there yet.
-do
-	local follow_file = require("everything.following_files").new({ files = sys.files, follow = follow, at_of = function(path) return on_disk.folder_at(reach, path) end })
-	follow_file(look_path, look.again)
-	follow_file(clipboard_path, read_rules)
-	follow_file(settings .. "/sharing.json", function() if sharing then sharing.again() end end)
-	follow_file(settings .. "/indexing.json", function() if indexes then indexes.again() end end)
-end
+-- It can be a link, or be in a linked folder, and it doesn't have to be there yet.
+require("everything.following_files").new({ files = sys.files, follow = follow, at_of = function(path) return on_disk.folder_at(reach, path) end })(settings_path, settings.again)
 sys.hear_shade(look.by_desktop)
 sys.hear_stillness(function(is_still)
 	is_still_now = is_still
@@ -581,7 +590,7 @@ local function model_beside(path, names, into, done)
 	go_on()
 end
 local model_card, read_model = sys.model_card, sys.read_model
--- What look.json's model_limits says, or what is usual.
+-- What model_limits of the settings says, or what is usual.
 local function model_limit(name, usual)
 	local limits = look.own().model_limits
 	return limits and limits[name] or usual
@@ -601,6 +610,7 @@ local model_opening = model_card and read_model and require("model.opening")({ m
 		most_bytes = function() return model_limit("max_geometry_mebibytes", 256) * 2 ^ 20 end, longest_ms = function() return model_limit("max_draw_seconds_per_frame", 10) * 1000 end,
 		most_textures = function() return model_limit("max_texture_memory_mebibytes", 256) * 2 ^ 20 end }) })
 local model_way = model_opening and require("everything.ways.model").new({ now_ms = sys.now_ms, opener = require("everything.opening_models")({ path_of = on_disk.path_of, opening = model_opening, set_of = function(path) return look.seen("model", path).model end }) })
+local text_way = require("everything.ways.text")(coloring, nil, require("everything.text_place"))
 local ways = {
 	require("everything.ways.folder")({ blank = blank, search = require("everything.finding_in_files")({ search = require("everything.file_search").new({ most_bytes = require("everything.open_text").MOST_BYTES, tools = { now_ms = sys.now_ms, wake = sys.wake }, folder = disk.at, index = function(path) return indexes and indexes.place(path) end }), coloring = coloring }), draw_table = function(first, small)
 		local grid = require("ui.grid").new({ tools = { now_ms = sys.now_ms, wake = sys.wake }, table = first, is_small = true })
@@ -616,7 +626,14 @@ local ways = {
 	data_way,
 	require("everything.ways.metadata")({ reading = metadata, data = data_way }),
 	require("everything.ways.link")(),
-	require("everything.ways.text")(coloring, nil, require("everything.text_place")),
+	require("everything.ways.document").new({ text = text_way, view_of = look.view, draw = require("everything.drawn_document")({ tools = { now_ms = sys.now_ms, wake = sys.wake }, colorer = coloring.colorer, languages = function() return sys.languages end,
+		path_of = on_disk.path_of, screen = function() return { w = 1920, h = 1080, density = 1 } end, read_picture = function(path, fit, done)
+			-- Never a device or a pipe, which a document from somebody else could name.
+			local about = sys.files.status(path)
+			if not about or about.kind ~= "file" then return done(nil, "It isn't there.") end
+			sys.read_picture({ path = path }, { fit = fit }, done)
+		end }) }),
+	text_way,
 	require("everything.ways.unknown")(),
 }
 -- Before the Way for tables and data, which would show a .gltf as JSON.
@@ -720,30 +737,23 @@ local function serve(now, bases, devices, keep)
 			return false
 		end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
 		return require("everything.searched")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
-	end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools),
+	end, tiles = tiles, colors = require("everything.coloring_texts")(coloring.colorer, coloring.outliner, tools), documents = require("everything.rendering_texts")(tools),
 		helping = require("everything.helping_texts")(require("everything.device_helpers")(tools, { settings = look.schemas, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
-		look = function() return read_settings(look_path) end })
+		look = settings.fields })
 end
--- The folders that the person named as notebooks: { "folders": [ { "path": "/home/me/Notes", "kind": "obsidian" } ] }. Nothing looks for notebooks by itself.
--- days: of a graph of Logseq, how it calls the pages of days (everything.note_files), read from its settings when the folder is named.
--- kind: "obsidian" for Markdown files, which is what one without a kind is, "logseq" or "org". It's found out when the folder is named, and the person can correct it there.
+-- The folders that the person named as notebooks, by path. Nothing looks for notebooks by itself.
+-- journal_…: of a graph of Logseq, how it calls the pages of days (everything.note_files), read from its settings when the folder is named.
+-- format: "obsidian" for Markdown files, which is what one without it is, "logseq" or "org". It's found out when the folder is named, and the person can correct it there.
 local NOTEBOOK_KINDS = { obsidian = true, logseq = true, org = true }
-local notebooks_path = settings .. "/notebooks.json"
 function notebook_folders()
-	local json = require("web.json")
-	local read = json.read_any(sys.files.read_file(notebooks_path) or "")
-	local list = type(read) == "table" and read.is == "object" and read.fields.folders
-	local out = {}
-	for _, one in ipairs(type(list) == "table" and list.is == "list" and list.items or {}) do
-		local path = type(one) == "table" and one.is == "object" and one.fields.path
-		local kind = type(one) == "table" and one.is == "object" and one.fields.kind
-		local days = type(one) == "table" and one.is == "object" and one.fields.days
-		local f = type(days) == "table" and days.is == "object" and days.fields
-		if type(path) == "string" then
-			out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path, kind = NOTEBOOK_KINDS[kind] and kind or "obsidian",
-				days = f and type(f.title) == "string" and type(f.file) == "string" and type(f.folder) == "string" and { title = f.title, file = f.file, folder = f.folder } or nil }
-		end
+	local own, out = settings.fields().notebooks, {}
+	for path, one in pairs(type(own) == "table" and own.is == "object" and own.fields or {}) do
+		local f = type(one) == "table" and one.is == "object" and one.fields or {}
+		local title, file, folder = f.journal_title_format, f.journal_file_name_format, f.journal_folder
+		out[#out + 1] = { path = path, name = path:match("([^/]+)/*$") or path, kind = NOTEBOOK_KINDS[f.format] and f.format or "obsidian",
+			days = type(title) == "string" and type(file) == "string" and type(folder) == "string" and { title = title, file = file, folder = folder } or nil }
 	end
+	table.sort(out, function(a, b) return a.path < b.path end)
 	return out
 end
 -- A graph of Logseq has its settings in "logseq"; files of Org are told by their names, if no Markdown is beside them.
@@ -760,42 +770,29 @@ local notebooks = { has = function(path)
 	for _, one in ipairs(notebook_folders()) do if one.path == path then return true end end
 	return false
 end, set = function(path, is_one)
-	local folders = {}
-	for _, one in ipairs(notebook_folders()) do if one.path ~= path then folders[#folders + 1] = { is = "object", fields = { path = one.path, kind = one.kind, days = one.days and { is = "object", fields = one.days } or nil } } end end
+	local fields
 	if is_one then
-		local kind, days = notebook_kind(path), nil
-		if kind == "logseq" then
+		fields = { format = notebook_kind(path) }
+		if fields.format == "logseq" then
 			local said = require("notes.logseq").settings(sys.files.read_file(path .. "/logseq/config.edn") or "")
-			days = { is = "object", fields = { title = said.title_format, file = said.file_format, folder = said.journals } }
+			fields.journal_title_format, fields.journal_file_name_format, fields.journal_folder = said.title_format, said.file_format, said.journals
 		end
-		folders[#folders + 1] = { is = "object", fields = { path = path, kind = kind, days = days } }
 	end
-	local there, why = sys.files.make_private(settings)
-	if not there then return "Can't create " .. settings .. ": " .. tostring(why) end
-	local ok, trouble = sys.replace_file(sys.files.realpath(notebooks_path) or notebooks_path, require("web.json").write_any({ is = "object", fields = { folders = { is = "list", items = folders } } }) .. "\n")
-	return not ok and "Can't save notebooks.json: " .. tostring(trouble) or nil
+	return settings.set({ "notebooks", path }, fields and { is = "object", fields = fields })
 end, has_texts = function(path) return indexes.place(path) ~= nil end }
-local sharing_path, devices_path = settings .. "/sharing.json", state .. "/devices.json"
-sharing = sharings.new({ read = function() return read_settings(sharing_path) end, write = function(text) return write_settings(sharing_path, "sharing.json", text) end, read_devices = function() return saving.read(devices_path) end, write_devices = function(text)
+local devices_path = state .. "/devices.json"
+sharing = sharings.new({ settings = settings, read_devices = function() return saving.read(devices_path) end, write_devices = function(text)
 	saving.replace(devices_path, text, function(ok, trouble)
 		if not ok then log("Can't save which devices are connected: " .. trouble) end
 	end)
 end, prepare = prepare, serve = function(now, bases, devices, keep) return serve(now, bases, devices, keep) end, addresses = sys.addresses, log = log })
--- Creates a settings file so that it can be opened.
-local function settings_file(path, content)
-	if sys.files.kind(path) then return true, "" end
-	local ok, why = sys.files.make_private(settings)
-	if ok then ok, why = sys.replace_file(path, content, true) end
-	return ok == true, "Can't create " .. path .. ": " .. tostring(why)
-end
-
-local indexing_path, indexes_at = settings .. "/indexing.json", (sys.own_path("cache") or state) .. "/indexes"
+local indexes_at = (sys.own_path("cache") or state) .. "/indexes"
 -- Its process has low priority, and is only there once a folder is indexed.
 local slow_disk
 do
 	local text_files, open_text = require("everything.text_files"), require("everything.open_text")
 	local limit = sys.most_followed()
-	indexes = require("everything.indexed_folders").new({ keeps_apart = true, tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, read = function() return read_settings(indexing_path) end, write = function(text) return write_settings(indexing_path, "indexing.json", text) end,
+	indexes = require("everything.indexed_folders").new({ keeps_apart = true, tools = { now_ms = sys.now_ms, wake = sys.wake, unix_time = sys.unix_time }, settings = settings,
 		folder_at = function(path)
 			slow_disk = slow_disk or sys.disk_folders(true)
 			return slow_disk.at(path)
@@ -850,7 +847,7 @@ copies = copying.new({ mark = "application/x-everything-copy-" .. sys.random(8):
 	switch = { is_on = function() return own_rules.is_on end, set = switch_clipboard, days = days_kept }, history = history, reach = reach, path_of = on_disk.path_of, shown = sys.files.shown, read_file = sys.files.read_file, file_with = function(name, content)
 		local path = file_with(name, content)
 		return path and require("loose.handing").address_of(path)
-	end, open_list = function(list) return program.open_list(list) end, open = function(at, name) program.open(at, name) end, confirm = function(asked) program.confirm(asked) end, settings = open_clipboard_settings,
+	end, open_list = function(list) return program.open_list(list) end, open = function(at, name) program.open(at, name) end, confirm = function(asked) program.confirm(asked) end, settings = open_settings,
 	say = function(text) program.say(text) end, front = function() return program.front() end, place_of = function(path) return sys.place_of(path, state) end, clear_clipboard = function() windows:clear_clipboard() end, small = function(at) return program.small(at) end,
 	time_text = function(time)
 		local day, hour, minute = days.parts(zones.clock(zone, time))
@@ -890,20 +887,12 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		return require("everything.desktop_presentation")({ windows = windows, person = person, bindings = bound, hands = shipped.hands, beside = shipped.beside, tools = tools, blurs = look.blurs, now_ms = sys.now_ms, log = log, picture_of = picture_of })
 	end,
 	indexes = { folders = indexes, open = function(bound, pending)
-		return require("everything.indexed_window").open({ folders = indexes, shown = sys.files.shown, bytes = require("everything.words").bytes, open_settings = function()
-			-- The file is there, so that it can be opened.
-			local ok, why = true, nil
-			ok, why = settings_file(indexing_path, indexes.written())
-			if ok then program.asked({ sys.files.realpath(indexing_path) or indexing_path }) else program.say(why) end
-		end, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, pending)
+		return require("everything.indexed_window").open({ folders = indexes, shown = sys.files.shown, bytes = require("everything.words").bytes, open_settings = open_settings, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, pending)
 	end },
 	share = function(path, bound)
-		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = function()
-			local ok, why = settings_file(sharing_path, sharings.written(sharing.settings()))
-			if ok then program.asked({ sys.files.realpath(sharing_path) or sharing_path }) else program.say(why) end
-		end, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
+		return require("everything.sharing_window").open({ sharing = sharing, shown = sys.files.shown, is_folder = function(which) return sys.files.kind(which) == "dir" end, has_home = function(which) return which == "/" or (home .. "/"):sub(1, #which + 1) == which .. "/" end, open_settings = open_settings, memory = sys.memory, seen = function() return look.seen(nil, nil) end, bindings = bound, windows = windows, person = person, log = log }, path)
 	end,
-	smalls = require("everything.smalls")({ now_ms = sys.now_ms, wake = sys.wake, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, follow = follow, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
+	list = lists.list, smalls = require("everything.smalls")({ glance = lists.glance, reach = reach, types = types, ways = ways, side = function() return SMALL end, most_bytes = MOST_FOR_SMALL, target_of = target_of, follow_look = function(hear) return look.follow(hear) end, looked = function(one)
 		-- Only a model's preview depends on settings.
 		local name = one.name:lower()
 		if not model_way or not (name:find("%.glb$") or name:find("%.gltf$")) then return "" end
@@ -944,7 +933,7 @@ program = require("everything.program").new({ versions = versions, stands = sys.
 		end
 		return out
 	end)(),
-	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, look_file = look_file, applied = function(path) return (path == look_path or path == sys.files.realpath(look_path)) and look.applied or nil end,
+	shipped = { sources = shipped.sources, people = people, bindings = keys, slots = shipped.slots, signs = shipped.signs, most_buttons = shipped.most_buttons, changes = shipped.changes, offers = shipped.offers, groups = shipped.groups, layout = around.all[shipped.around], blank = blank }, look = look, settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
 	file_system_of = function(path)
 		local there = sys.files.status(path)
 		return there and there.device

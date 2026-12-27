@@ -224,7 +224,7 @@ process into the same picture with a border of one texel, and chooses the level 
 adds objects, a layout for each level and their rules; the card agent prefers it this way round, and so do I.
 
 **Edges** are smoothed by drawing at twice the size and scaling down on the card with its `shrink` step, which writes the mean of each 2 × 2
-(or 3 × 3) pixels. The factor is the setting `supersampling_per_axis` under `model` in look.json (1, 2 or 3; 2 is usual), with the actions "Smoother edges" and
+(or 3 × 3) pixels. The factor is the setting `supersampling_per_axis` under `model` in the settings (1, 2 or 3; 2 is usual), with the actions "Smoother edges" and
 "Rougher edges". The larger picture's pixels are in the count of each order as before, and the step has a count of its own
 (`gpu.solid.shrink_cost`): it goes into the last order if it fits there, otherwise into orders of its own, in strips of as many rows as the card's
 longest allows. The mean is taken of the stored values, which are sRGB colors multiplied with alpha over a picture emptied to nothing, so an edge
@@ -262,11 +262,11 @@ where a file brings no lights, or go.
   has cameras, the first is used, and "Camera" beside the window chooses another or "Free".
 - **Turning:** dragging turns the model around its middle with up staying up. Shift and dragging, or the middle button, moves it. Zoom is what pictures
   have, toward the pointer: Ctrl++, Ctrl+-, Ctrl+0 and Ctrl+wheel, through `View.zoom` [R]. Each of these is a pointer binding that can be replaced
-  (`pointer` in `open.json`, as for films), and the window still moves by its handle. The arrow keys turn it too, as actions with bindings, so that nothing needs
+  (`pointer_bindings` in the settings, as for films), and the window still moves by its handle. The arrow keys turn it too, as actions with bindings, so that nothing needs
   a drag (WCAG 2.5.7). "Reset view" is an action and a visible button. All bindings are data in `shipped.lua`, like the others.
 - **Dragging a picture moves its window or drags the file** when all of it is visible [R]. On a model the drag turns it, and the file is dragged by its
   name beside the window. That differs from pictures, and the user hasn't seen it.
-- **Background:** none, as for pictures ("i prefer transparent background"), and `behind` of look.json applies. In step 1 the whole window takes the
+- **Background:** none, as for pictures ("i prefer transparent background"), and `transparent_picture_background` applies. In step 1 the whole window takes the
   pointer. Passing clicks through where the frame is transparent, as pictures do, is possible from the frame's alpha.
 - **After a restart** the window has the same view: `out()` holds the camera, the scene and, later, the animation and its time.
 - **If the file changes,** it's read again and the view stays (`View.looked`, `reload`).
@@ -283,7 +283,7 @@ where a file brings no lights, or go.
 
 ### Settings
 
-In look.json, for all, per type (`types.model`), or per file (`things`), like the others. Each is also an action.
+In the settings, for all, per type (`appearance.by_type.model`) or per file (`appearance.by_path`), like the others. Each is also an action.
 
 | | default |
 |---|---|
@@ -492,7 +492,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
    The card is measured once, and may be clocked down or hot later. Uploading a texture, and emptying and reading the picture, aren't in the sum, so a picture and a texture have at most 8192 x 8192 pixels
    (`MOST_PIXELS` in `lua/model/card_drawer.lua`); a larger texture is left out, and the window says so.
 
-   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in look.json under `model` (the light, the camera's field of view, opening at the file's camera, supersampling; `lua/everything/look_layers.lua` lists them, and only `opens` in `lua/everything/ways/model.lua` reads their names). The limits on memory and time are `model_limits` at the top of look.json. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/everything/shipped.lua`). Not there yet: turning freely, smoothing; a message
+   Small previews in folders are built too. Orthographic cameras of the file are in the chooser, shown by their height (`ymag`). Settings of its own are in the settings under `model` (the light, the camera's field of view, opening at the file's camera, supersampling; `lua/everything/look_settings.lua` lists them, and only `opens` in `lua/everything/ways/model.lua` reads their names). The limits on memory and time are `model_limits` of the settings. Each setting under `model` has actions (`model_light_stronger` and the like in `lua/everything/shipped.lua`). Not there yet: turning freely, smoothing; a message
    while a large model is read and checked. Known costs that grow with the model, to be taken away before large models are comfortable:
    - each frame's order names every draw again with the camera's numbers (31 numbers a draw);
    - the records go to the card a second time when the textures have arrived, since a draw's table says how large its texture is;

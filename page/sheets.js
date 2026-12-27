@@ -1,4 +1,4 @@
-// The style sheets of looks that are only known in the page, such as those of the person's own look.json. The server's policy allows no style in the HTML, but these.
+// The style sheets of looks that are only known in the page, such as those of the person's own settings. The server's policy allows no style in the HTML, but these.
 //
 //   sheets(pictures, root) -> wear(page) -> whether the page looks different now. pictures(name): of the pictures that a look names. root: the article that the page is in
 import * as styles from "./ui/styles.js";

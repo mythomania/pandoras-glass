@@ -1,16 +1,17 @@
--- Which copies are remembered, and for how long: the user's settings for the clipboard history, as they are in clipboard.json.
+-- Which copies are remembered, and for how long: the user's settings for the clipboard history, as they are in the table clipboard_history of settings.toml.
 --
---   rules.read(json) -> Settings, or nil and what is wrong with it. What isn't there is as in `first`, the last argument
+--   rules.read(fields, first) -> Settings, or nil and what is wrong with them. What isn't there is as in `first`
 --   rules.decide(settings) -> of(properties) -> the first Rule that matches, or nil. properties: rules.properties'
 --   rules.leaves_out(settings, program) -> whether a rule says that nothing from this program is remembered, without any other condition
 --   rules.properties({ types, origin, program, is_secret, is_encrypted, is_removable, hour }) -> properties for conditions
 --
---   In the file, a rule is { "when": { "program": "firefox", "secret": true }, "remember": "on disk", "days": 30 }. All parts of `when` have to match; an empty one matches everything.
+--   A rule is { when = { program = "firefox", secret = true }, remember = "on disk", days = 30 }. All parts of `when` have to match; an empty one matches everything.
 --     Texts have to be equal, except for upper and lower case. A list means any of its values.
---     "program": the id of the program, such as "org.mozilla.firefox", where it's known or can be guessed (docs/clipboard.md). "origin": "this program" or "another program". "format": a MIME type. "secret": marked as a password.
---     "encrypted", "removable": it's from a file on such a disk. "hour": 0 to 23
---   on: whether anything is remembered at all; the switch of the whole history
---   other_programs: whether copies made in other programs are remembered at all; the rules apply to them as well
+--     "program": the id of the program, such as "org.mozilla.firefox", where it's known or can be guessed (docs/clipboard.md). "origin": "this program" or "another program". "mime_type". "secret": marked as a password.
+--     "encrypted_disk", "removable_disk": it's from a file on such a disk. "hour": 0 to 23
+--   enabled: whether anything is remembered at all; the switch of the whole history
+--   record_other_programs: whether copies made in other programs are remembered at all; the rules apply to them as well
+--   excluded_programs: ids of programs of which nothing is remembered; they come before the rules
 local by = require("finding.conditions_by")
 local json = require("web.json")
 local property = require("finding.property")
@@ -31,17 +32,22 @@ local REMEMBER = { ["no"] = "no", ["until the program ends"] = "until the progra
 local TEXTS, FLAGS = { program = true, origin = true, format = true }, { secret = true, encrypted = true, removable = true }
 --: is(TEXTS, Set(String)); is(FLAGS, Set(String))
 
-local function condition_of(name, value)
-	--: is(name, String); is(value, Json)
+-- As history calls the properties of a copy.
+local NAMES = { mime_type = "format", encrypted_disk = "encrypted", removable_disk = "removable" } --: is(NAMES, Map(String, String))
+
+local function condition_of(said, value)
+	--: is(said, String); is(value, Json)
+	local name = NAMES[said] or said
+	if name == said then for now, before in pairs(NAMES) do if before == said then error("“" .. said .. "” is now called " .. now, 0) end end end
 	if type(value) == "table" and value.is == "list" then
 		local all = {} --: is(all, List(property.Condition))
-		for i, one in ipairs(value.items) do all[i] = condition_of(name, one) end
+		for i, one in ipairs(value.items) do all[i] = condition_of(said, one) end
 		return { is = "any of", conditions = all }
 	end
 	if TEXTS[name] and type(value) == "string" then return { is = "text is", name = name, text = value } end
 	if FLAGS[name] and type(value) == "boolean" then return value and { is = "is so", name = name, is_so = true } or { is = "not", condition = { is = "is so", name = name, is_so = true } } end
 	if name == "hour" and type(value) == "number" then return { is = "number from to", name = name, from = value, to = value } end
-	error((TEXTS[name] or FLAGS[name] or name == "hour") and "“" .. name .. "” can't have this value" or "a rule can't depend on “" .. name .. "”", 0)
+	error((TEXTS[name] or FLAGS[name] or name == "hour") and "“" .. said .. "” can't have this value" or "a rule can't depend on “" .. said .. "”", 0)
 end
 --: is_function(condition_of, { String, Json }, { property.Condition })
 
@@ -63,22 +69,26 @@ local function rule_of(value)
 end
 --: is_function(rule_of, { Json }, { Rule })
 
-function M.read(value, first)
-	--: is(value, Optional(Json)); is(first, Settings)
-	if value == nil then return nil, "it isn't valid JSON" end
+function M.read(f, first)
+	--: is(f, Map(String, Json)); is(first, Settings)
 	return attempt(function()
-		local f = values.fields(value)
-		local list, others, format, all, is_on = first.rules, f.other_programs, f.largest_format_mib, f.all_mib, f.on
+		local list, others, format, all, is_on = first.rules, f.record_other_programs, f.max_format_mebibytes, f.max_total_mebibytes, f.enabled
 		if f.rules ~= nil then
 			list = {}
 			for i, one in ipairs(values.items(f.rules)) do list[i] = rule_of(one) end
+		end
+		if f.excluded_programs ~= nil then
+			local both = {} --: is(both, List(Rule))
+			for i, one in ipairs(values.items(f.excluded_programs)) do both[i] = { when = { condition_of("program", values.text(one)) }, remember = "no", days = nil } end
+			for _, one in ipairs(list) do both[#both + 1] = one end
+			list = both
 		end
 		local settings = { is_on = is_on == nil and first.is_on or is_on == true, rules = list, other_programs = others == nil and first.other_programs or others == true, most_format_bytes = type(format) == "number" and format * MIB or first.most_format_bytes,
 			most_bytes = type(all) == "number" and all * MIB or first.most_bytes } --: is(settings, Settings)
 		return settings
 	end)
 end
---: is_function(M.read, { Optional(Json), Settings }, { Optional(Settings), Optional(String) })
+--: is_function(M.read, { Map(String, Json), Settings }, { Optional(Settings), Optional(String) })
 
 function M.properties(about)
 	--: is(about, About)

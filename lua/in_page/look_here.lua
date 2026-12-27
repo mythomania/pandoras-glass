@@ -1,13 +1,13 @@
--- What somebody has changed of the appearance in this browser: colors, opacity, and how folders are sorted, filtered and laid out. It's on top of the computer's look.json, which stays as it is, as a
--- phone may need something else, and a device that can only read can have it, too. As look.json, but in the browser's storage: what is about single things by share, the rest for all of them.
+-- What somebody has changed of the appearance in this browser: colors, opacity, and how folders are sorted, filtered and laid out. It's on top of the computer's settings, which stay as they are, as a
+-- phone may need something else, and a device that can only read can have it, too. As settings.toml, but in the browser's storage and as JSON: what is about single things by share, the rest for all of them.
 --
 --   look_here.new({ browser, look, computer, share, changed, log }) -> the parts of everything.look's Looks that change something, and reset(), has_any()
---     look: everything.look_layers' Look. computer: the Layers of look.json. share: what the shared thing is called. changed(): it looks otherwise now
+--     look: everything.look_layers' Look. computer: the Layers of the computer's settings. share: what the shared thing is called. changed(): it looks otherwise now
 local browsers = require("web.browser")
 local everything_looks = require("everything.look")
 local json = require("web.json")
 local layered = require("everything.look_layers")
-local writing = require("everything.look_writing")
+local settings_before = require("everything.settings_before")
 
 local M = {}
 
@@ -22,10 +22,16 @@ local M = {}
 --: Place = { which = OneOf("all", "types", "things"), name = String }
 
 -- What is about single things is kept as this and the name of the share.
-local ALL = "look"
+local ALL = "settings"
+-- As it was called while the computer had look.json, in whose form it was.
+local ALL_BEFORE = "look"
 local EVERYTHING = { which = "all", name = "" } --: is(EVERYTHING, Place)
 
-local object, partial_json = writing.object, writing.partial
+local function object(fields)
+	--: is(fields, Map(String, Json))
+	return { is = "object", fields = fields }
+end
+--: is_function(object, { Map(String, Json) }, { Json })
 
 local function copy_of(one)
 	--: is(one, Optional(Partial))
@@ -65,15 +71,15 @@ end
 local function each_json(all)
 	--: is(all, Map(String, Partial))
 	local out = {} --: is(out, Map(String, Json))
-	for name, one in pairs(all) do out[name] = object(partial_json(one)) end
+	for name, one in pairs(all) do out[name] = object(layered.written_partial(one)) end
 	return object(out)
 end
 --: is_function(each_json, { Map(String, Partial) }, { Json })
 
 function M.new(o)
 	--: is(o, Options)
-	local look, computer, storage, things_key = o.look, o.computer, o.browser.localStorage, ALL .. " " .. o.share
-	-- `as` can also be "system": as the device has it, whatever the computer's look.json says.
+	local look, computer, storage = o.look, o.computer, o.browser.localStorage
+	-- `as` can also be "system": as the device has it, whatever the computer's settings say.
 	local mine, is_told = layered.empty(), false
 
 	-- Both together, without what only one of them has being lost.
@@ -93,32 +99,39 @@ function M.new(o)
 		look.set(own)
 		o.changed()
 	end
-	-- What was kept under this name, and its `as`.
-	local function read_from(key)
-		--: is(key, String)
-		local text = storage.getItem(key)
-		local value = text and json.read(text)
+	-- What was kept for all shares, or for this one, and its `as`.
+	local function read_from(of)
+		--: is(of, String)
+		local text = storage.getItem(ALL .. of)
+		local old = text or storage.getItem(ALL_BEFORE .. of)
+		local value = old and json.read(old)
 		if type(value) ~= "table" or value.is ~= "object" then return nil, nil end
-		local as = value.fields.as
-		value.fields.as = nil
-		local layers, why = attempt(function() return layered.read(json.write_any(value), {}) end)
+		local all = value.fields
+		if not text then all = settings_before.look(all, {}) end
+		local own = all.appearance
+		local as = nil --: is(as, Optional(Json))
+		if type(own) == "table" and own.is == "object" then
+			as = own.fields.color_scheme
+			own.fields.color_scheme = nil
+		else end
+		local layers, why = attempt(function() return layered.read(all, {}) end)
 		if not layers then o.log("Can't read the appearance that was set here. " .. (why or "")) end
 		return layers, type(as) == "string" and as or nil
 	end
 	--: is_function(read_from, { String }, { Optional(Layers), Optional(String) })
 	local function read()
 		mine = layered.empty()
-		local general, as = read_from(ALL)
+		local general, as = read_from("")
 		if general then mine.all, mine.types, mine.as = general.all, general.types, as end
-		local single = read_from(things_key)
+		local single = read_from(" " .. o.share)
 		if single then mine.things = single.things end
 	end
 	local function keep()
-		local general = { all = object(partial_json(mine.all)), types = each_json(mine.types) } --: is(general, Map(String, Json))
-		if mine.as then general.as = mine.as end
+		local general = { default = object(layered.written_partial(mine.all)), by_type = each_json(mine.types) } --: is(general, Map(String, Json))
+		if mine.as then general.color_scheme = mine.as end
 		local ok, why = attempt(function()
-			storage.setItem(ALL, json.write_any(object(general)))
-			storage.setItem(things_key, json.write_any(object({ things = each_json(mine.things) })))
+			storage.setItem(ALL, json.write_any(object({ appearance = object(general) })))
+			storage.setItem(ALL .. " " .. o.share, json.write_any(object({ appearance = object({ by_path = each_json(mine.things) }) })))
 			return true
 		end)
 		if ok or is_told then return end
@@ -127,7 +140,7 @@ function M.new(o)
 	end
 	local function put(place, one)
 		--: is(place, Place); is(one, Partial)
-		local own = next(partial_json(one)) and one or nil
+		local own = next(layered.written_partial(one)) and one or nil
 		if place.which == "all" then mine.all = one elseif place.which == "types" then mine.types[place.name] = own else mine.things[place.name] = own end
 	end
 	local function step(back, forth)
@@ -187,7 +200,7 @@ function M.new(o)
 	-- Another tab has changed something; nil: everything was removed.
 	o.browser.listen.storage(function(e)
 		local key = e.key
-		if key and key ~= ALL and key ~= things_key then return end
+		if key and key ~= ALL and key ~= ALL .. " " .. o.share then return end
 		read()
 		show()
 	end)
@@ -241,7 +254,7 @@ function M.new(o)
 			mine = layered.empty()
 			keep()
 			show()
-		end, has_any = function() return mine.as ~= nil or next(mine.types) ~= nil or next(mine.things) ~= nil or next(partial_json(mine.all)) ~= nil end }
+		end, has_any = function() return mine.as ~= nil or next(mine.types) ~= nil or next(mine.things) ~= nil or next(layered.written_partial(mine.all)) ~= nil end }
 end
 --: is_function(M.new, { Options }, { Look })
 

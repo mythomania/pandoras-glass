@@ -1,10 +1,12 @@
 -- The views (everything.way) that a page has, with what the computer does for them.
 --
 --   views.new(o, told): told(ways), or told(nil, why), once the computer has said what they need
---     seen, reach: as in in_page.program. file_of(part) -> the files.File of a thing's part. blank: a picture that shows nothing. can_change: this device can change files. has_models: the computer draws 3D models
+--     seen, reach: as in in_page.program. file_of(part) -> the files.File of a thing's part. blank: a picture that shows nothing. can_change: this device can change files. has_models: the computer can read 3D models. linked(from, address): where an address leads that is written in the thing at `from`, or nil. view_of(format): the computer's setting for how files of that format open, or nil
 local browsers = require("web.browser")
 local carried = require("web.carried")
 local colorers = require("writing.colorer")
+local described = require("web.described")
+local document_way = require("everything.ways.document")
 local drawing_tools = require("drawings.tools")
 local fields = require("ui.field")
 local folder = require("everything.ways.folder")
@@ -14,10 +16,12 @@ local languages = require("writing.languages")
 local looks = require("ui.looks")
 local model_views_carried = require("everything.model_views_carried")
 local model_way = require("everything.ways.model")
+local links = require("everything.links")
 local outlines = require("writing.outlines")
 local paints = require("draw.paint")
 local picture = require("everything.ways.picture")
 local picture_edits_carried = require("everything.picture_edits_carried")
+local rendered_texts_carried = require("everything.rendered_texts_carried")
 local results = require("results")
 local shipped = require("everything.shipped")
 local text = require("everything.ways.text")
@@ -35,7 +39,7 @@ local seens = require("everything.seen")
 
 local M = {}
 
---: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Side, reach = reaching.Reach, file_of = Function({ thing.Thing }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), blank = paints.Image, can_change = Boolean, has_models = Boolean, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Side, reach = reaching.Reach, file_of = Function({ thing.Thing }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Seen }), blank = paints.Image, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.Types, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 -- What the computer has under this name, for all who ask for it, once it's there.
 local function coming(name, kind, side, log)
@@ -122,7 +126,20 @@ function M.new(o, told)
 		end })
 		local model_buffers = parts.buffers()
 		if o.has_models then ways[#ways + 1] = model_way.new({ now_ms = now_ms, opener = opening_models({ browser = o.browser, buffers = model_buffers, file_of = file_of, canvas_shown = parts.canvas_shown, picture_at = parts.picture_at, models = coming("models", model_views_carried.ModelViews(model_buffers.side), model_buffers.side, log) }) }) end
-		ways[#ways + 1] = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
+		local text_way = text({ language = o.browser.navigator.language, languages = known_languages, outliner = outliner, outlined = function() return outlined end, colorer = parts.colorer(color) }, help)
+		ways[#ways + 1] = document_way.new({ text = text_way, view_of = o.view_of, draw = parts.drawing_documents({ documents = coming("documents", rendered_texts_carried.RenderedTexts(side), side, log), color = color, tiles = found.value, language_of = function(name)
+			local one = languages.called(known_languages, name)
+			return one and one.name or nil
+		end, picture_at = function(from, address, told)
+			local at = not links.is_web(address) and o.linked(from, address) or nil
+			if not at then return told(nil) end
+			reach.find(at, function(there)
+				local one = there.is == "done" and thing.read(o.types, there.value.type, there.value.value) or nil
+				local part = one and thing.part(o.types, one, "files.file.File")
+				told(part and file_of(part) or nil)
+			end)
+		end }) })
+		ways[#ways + 1] = text_way
 		ways[#ways + 1] = unknown()
 		told(ways, "")
 	end)

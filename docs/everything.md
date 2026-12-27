@@ -206,6 +206,13 @@ The user went through docs/questions.md. Their words, by entry:
 - Later answers: on converting starting with PNG and JPEG: "damn only those two? quality settings, most major formats?". ☰ on a phone only or the desktop too: "up to u". A shelf to drag files onto: "probably". On the settings files: "explain why we need multiple settings files" (we don't). `~/git/rhizone/settings` may be read: "yes". Names of the model settings: "idk standard". Tiling, fit modes and 9-patch for a picture's window or the background: "both probably". Deleting the demos and the tests that only cover them: "yes". "we should probably do some things in terms of usefulness soon".
 - On "In a web page, the computer draws a model" and sends pictures (a default taken in docs/questions.md): "bandwidth AND latency????????", then "consider downscaling textures + progressive streaming idk". So the browser draws the model.
 - On "Behind a model": "clickthrough?", then "oh god maybe videos should be clickthrough too (although clickthrough should be able to be turned off for any format)". Settings in JSON or TOML: "idk :) evaluate tradeoffs? the idea behind toml is partly clean diffs" (taken: one `settings.toml`). On unpacking archives: "and drag out of archives! also alt+drag (whatever windows does with alt) for anything thats missing it". On usefulness: "i mean general usefulness"; to default handler, a document view, unpacking archives, trying GNOME, KDE and Windows: "sure but also things like playing media and conversion right? and the markdown thing unless thats being handled :)".
+- On editor completion from a schema: ";) eventually we should have our own editor". Deleting the remaining demo files, the tests that depend on them, and `lua/c/box2d.lua` and `lua/things/reading.lua`: "sure". "ooh maybe if we get parity enough we can replace the existing qti screenshot editor".
+- On "Pictures from the network aren't loaded" in a formatted Markdown file: "huh?" (they load; the rule had been the assistant's). On the app replacing qti's screenshot editor, which would mean taking the screenshot itself: "on every os !! umm also ctrl+c and ctrl+s which requires save dialogs.", "possibly we wanna provide xdp also", "also also possibly being able to have firefox use our file browser to save although idk if viable". "also what about webp, x quality".
+- Then, on pictures from the network in a document: "ah links. probably user can manage a global whitelist + per file, folder etc although folder maybe cant be 100% reliable due to me not liking tree based fs". So nothing is fetched until the person allows it, in general, per file or per group.
+- On what an entry of that allowing is: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0". On a PDF reader: "damn mupdf so good but sadge"; PDFium: "i think acceptable cost for now perhaps".
+- On those conditions: "eventually the same language as everything else i think". So no part of the app gets a condition language of its own.
+- Asked which language: "conditions, filters etc i dont imagine would be distinct things but idk".
+- And: "and automation etc. anything we'd need arbitrary precision or logic i feel like would need to become code sooner or later".
 
 ## Status, December 27, 2026
 
@@ -227,13 +234,11 @@ the compositor. Open questions that work didn't wait for are in docs/questions.m
 Defaults that Claude chose and the user was told about, but hasn't answered. All of them are to be adjustable: devices can only change files over encrypted connections; a folder is
 only indexed for search after a click; a cropped image keeps its location.
 
-The demos are being deleted. Gone: `bin/loose` and its program (`lua/loose/start.lua`, `loose.lua`, `card_view.lua`, `finding.lua`, `smalls.lua`), the falling, scans and
-window examples, and the tests that only covered demos. Nothing new may use what is left; it stays only because these tests of other things run through it:
+The demos are deleted: `bin/loose`, `examples/`, `lua/example`, `page/example`, and `lua/loose` except `handing.lua`, `naming.lua` and `taking.lua`, which the
+program uses. With them went the tests and test cases that ran through a demo, and three modules that then only tests or nothing used: Box2D (`lua/c/box2d.lua`, its
+headers, claims and library), `lua/things/reading.lua` and `lua/things/history.lua`. No test covers these any more:
 
-- `examples/songs.lua`, `examples/controls.lua`, `page/example/` and most of `lua/example`: `tests/page_test.lua`, `tests/used_test.lua` (with `tests/page/late.mjs`), `tests/controls_test.lua`, and `tests/history_test.lua` (`example.songs`).
-- `examples/run.lua` and the stored songs (`example.own`, `stored_songs`, `line_records`, `song_opened`, `song_pages`, `connecting_look`): `tests/apart_test.lua`, `tests/page/command.mjs`, and `tests/stored.lua` with `tests/page/songs_computer.lua` and `songs_random.mjs`.
-- `examples/songs_page.js` and `example.song_handed`: `check/javascript/tests/all`.
-- `examples/film.lua`: `tests/player_test.lua`. `examples/pictures.lua`: `tests/pictures_test.lua`.
-- `lua/loose/holding.lua`, `telling.lua`, `look.lua`, `view.lua` and the picture, sound and text views: `tests/loose_test.lua`. The program itself uses `loose/handing.lua`, `naming.lua` and `taking.lua`.
-
-Whether those tests are deleted too or get their own data is up to the user, and still open.
+- a page compared with the window for large text and for what is said (two parts of `tests/page_test.lua`; its other parts are still there);
+- the controls used in a page with real keys, and a script that takes over the HTML late (`tests/used_test.lua`);
+- menus, selects and dialogs in a window (`tests/controls_test.lua`);
+- the line and the store with several devices, restarts and power cuts (`tests/page/songs_random.mjs`), and a page compiled into one file from a hand-written script (in `check/javascript/tests/all`).

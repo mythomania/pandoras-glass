@@ -130,4 +130,4 @@ starts with a new `page`. A program that passes `records` stores the numbers, so
 - TypeScript checks the output in strict mode. An error there is a compiler bug or a missing type declaration.
 - Each refusal has an example that triggers it, and one that follows its advice and must compile.
 - `mistakes.mjs` plants errors in the compiler to see whether the tests notice. `unnoticed.txt` lists those that weren't and for which no program with a different result is known.
-- `tests/page/line_cases.mjs`, `line_random.mjs` and `songs_random.mjs` test the line with delays, broken connections and restarts.
+- `tests/page/line_cases.mjs` and `line_random.mjs` test the line with delays, broken connections and restarts.
