@@ -490,6 +490,20 @@ The user went through docs/questions.md. Their words, by entry:
   guess? i havent thought hard enough to have a solution yet, and tbf that's partly not the point (yet) there are other points
   to get to"
 
+- Thinking aloud, not decisions. On gardens' polish: "polish is easy when it's special case 1 through special case 9001"; agents
+  reach for the special case "because it's the standard fix". "anyway technically we have an advantage": "unification"; "they
+  have silos"; "our data is all there"; "what about combining x and y"; told that combining has to come for free: "??????????
+  DIP".
+- Thinking aloud on undo. "what does undo mean." "what about pause though". "how about this: does the user consider it as a
+  state". "it's complicated, because a lot of the stuff *is* technically state, right? like if it is a factor in what you're
+  seeing right now, *technically* it's state"; "scroll should porbably count a bit as position". "history is a graph of
+  mutations? perhaps depends what people count as objects... because scrubber position perhaps isn't conventionally considered a
+  'thing'". On a suspended program being the object: "wouldn't the execution be the object (similar to the playing of some
+  media, depending)". On a function, an execution and a history step being the same thing in three states: "idk about 'the same
+  thing' but would concede that they're related"
+- Search conditions as pills like Airtable's or Discord's: "damn. are we gonna get airtable/discord style pills? tbf sounds a bit
+  difficult to get the ux right"; whether to build them once property kinds exist: "up to u"
+
 ## Status, December 27, 2026
 
 There is one program, bin/everything, on the branch everything-program, and the user runs it on their own files. It
