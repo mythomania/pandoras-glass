@@ -85,6 +85,7 @@
 --     power() -> power.power_supply's PowerSupply. room(path) -> how many bytes this user can still write there, or nil. most_followed() -> how many folders all programs of this user together can follow, or nil. Each nil where the system doesn't say it
 --     disk_folders(is_low) -> { at(path) -> a folder.Folder, close() }: folders.on_disk, with changes that others make. For the part of a program that decides who may reach what
 --     only_one(name, asked): linux.only_one, for a program that runs once
+--     answering(path, came): linux.answering's serve, at which others wait for an answer
 --     random(n) -> n random bytes
 --     launch_token() -> what the program that started this one gave it, so that its window may come to the front (xdg_activation_v1); nil if nothing
 --     passing(directory): files.passing's, for files that other programs are to have
@@ -603,6 +604,7 @@ return function(opts)
 			return watched_folders({ c = opts.c, memory = memory, socket = socket }, companion.start, process.now_ms, is_low)
 		end,
 		only_one = only_one(opts.c, memory, socket, log),
+		answering = require("linux.answering").answering(opts.c, memory, socket, log),
 		random = random,
 		launch_token = function() return env("XDG_ACTIVATION_TOKEN") end,
 		passing = function(directory) return passing.new({ files = on_disk, unix_time = process.unix_time, directory = directory }) end,
