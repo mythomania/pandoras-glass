@@ -5,8 +5,10 @@
 --     open: linux.system's open_film. cache: the app's cache folder, or nil: nothing is kept. place_of: linux.system's: nothing is kept of a file on an
 --       encrypted or removable disk, as with thumbnails
 --   Service.wave(path, length, hear) -> the same as ui.toolbar's Wave, for a slider that goes through `length` seconds
+--   sound_peaks.picture(memory, peaks, w, h, color) -> their picture, for a tile
 --   Service.of(path, hear) -> Peaks, or nil while nothing is known. It may cover only the beginning of the file until is_complete. The same table is given until more is
---     known. hear (optional): called each time more of this file is known, until it is complete or can't be read
+--     known. Also: whether nothing more will come, which without Peaks means that the file can't be read. hear (optional): called each time more of this
+--     file is known, and when nothing more will come
 --
 -- TODO: the files in the cache folder are never removed. 8 kB each; thumbnails (picture.thumbnails) have a limit and a list of what was last looked at.
 local films = require("film.film")
@@ -14,9 +16,12 @@ local hash = require("web.hash")
 local indexed = require("finding.indexed")
 local memories = require("bind.memory")
 local on_disk = require("files.on_disk")
+local raster = require("draw.raster")
 local toolbars = require("ui.toolbar")
 
 local M = {}
+
+local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 --: Options = {
 --:   open = Function({ films.From, films.Opened }, {}),
@@ -27,7 +32,7 @@ local M = {}
 --:   log = Function({ String }, {}),
 --: }
 --: Service = {
---:   of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks) }),
+--:   of = Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean }),
 --:   wave = Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) }),
 --: }
 -- stamp: the file's size and modification time when it was asked for. used: the service's count when it was last asked for.
@@ -53,6 +58,25 @@ function M.wave(peaks, length)
 	return wave
 end
 --: is_function(M.wave, { films.Peaks, Number }, { toolbars.Wave })
+
+-- Their picture, `w` times `h` pixels, in that color (as draw.raster has them, multiplied by its alpha) on nothing, for a tile.
+function M.picture(memory, peaks, w, h, color)
+	--: is(memory, memories.Memory); is(peaks, films.Peaks); is(w, Number); is(h, Number); is(color, Number)
+	local px, pairs, count = memory.UInt32s(w * h), peaks.pairs, peaks.count
+	local middle = (h - 1) / 2
+	for x = 0, w - 1 do
+		local low, high = 127, -127
+		for at = floor(x * count / w), max(floor(x * count / w), floor((x + 1) * count / w) - 1) do
+			local least, most = pairs:byte(2 * at + 1) or 0, pairs:byte(2 * at + 2) or 0
+			low, high = min(low, least >= 128 and least - 256 or least), max(high, most >= 128 and most - 256 or most)
+		end
+		if count == 0 then low, high = 0, 0 end
+		for y = max(0, floor(middle - high * middle / 127)), min(h - 1, ceil(middle - low * middle / 127)) do px:set(y * w + x, color) end
+	end
+	local image = { px = px, w = w, h = h } --: is(image, raster.Image)
+	return image
+end
+--: is_function(M.picture, { memories.Memory, films.Peaks, Number, Number, Number }, { raster.Image })
 
 function M.new(o)
 	--: is(o, Options)
@@ -157,7 +181,7 @@ function M.new(o)
 		uses = uses + 1
 		if not entry then
 			local status = files.stat(path)
-			if not status then return nil end
+			if not status then return nil, true end
 			local stamp = ("%d %d"):format(status.mtime, status.size)
 			local found = kept(path, stamp)
 			local new = { stamp = stamp, peaks = found, is_settled = found ~= nil, used = uses, hearing = {}, wave = nil, wave_of = nil, wave_length = 0 } --: is(new, Entry)
@@ -180,9 +204,9 @@ function M.new(o)
 				end
 			end
 		end
-		return entry.peaks
+		return entry.peaks, entry.is_settled
 	end
-	--: is_function(of, { String, Optional(Function({}, {})) }, { Optional(films.Peaks) })
+	--: is_function(of, { String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean })
 	local own = { of = of, wave = function(path, length, hear)
 		local peaks, entry = of(path, hear), entries[path]
 		if not peaks or not entry then return nil end

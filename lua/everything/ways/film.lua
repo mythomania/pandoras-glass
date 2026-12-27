@@ -34,6 +34,8 @@ local toolbars = require("ui.toolbar")
 local turned = require("film.turned")
 local values = require("web.values")
 local way = require("everything.way")
+local sound_peaks = require("everything.sound_peaks")
+local kinds = require("files.kinds")
 
 --: local Json = json.Json
 --: Options = {
@@ -49,6 +51,7 @@ local way = require("everything.way")
 --:   stage = Optional(one_playing.Stage),
 --:   display = Optional(Function({}, { moving_levels.Display })),
 --:   show = Optional(Function({ String }, {})),
+--:   peaks_of = Optional(Function({ String, Optional(Function({}, {})) }, { Optional(films.Peaks), Boolean })),
 --:   peaks = Optional(Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Wave) })),
 --: }
 --: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
@@ -82,6 +85,8 @@ local MOST = 7680 * 4320
 local PLAIN_W, PLAIN_H = 360, 72
 -- An audio file without a cover that shows what moves with its sound (logical pixels), and the share of a cover's height that it takes at the bottom.
 local LEVELS_W, LEVELS_H, OVER_COVER = 480, 160, 0.3
+-- The color of a waveform on a tile: a gray that is seen on light and on dark, multiplied by its alpha of 0.8.
+local WAVE = 0xCC666C76
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -747,7 +752,25 @@ return function(o)
 		local function got(image) told(image and { picture = image } or nil) end
 		--: is_function(got, { Optional(raster.Image) }, {})
 		local path = o.path_of(of.at)
-		if path then return o.small({ path = path, bytes = nil }, side, got) end
+		-- An audio file without a cover is seen as its waveform, once all of it is known.
+		local function wave()
+			local peaks_of = o.peaks_of
+			if not path or not peaks_of or kinds.of(of.name) ~= "audio" then return told(nil) end
+			local is_told = false
+			local function look(hear)
+				--: is(hear, Optional(Function({}, {})))
+				local peaks, is_settled = peaks_of(path, hear)
+				if is_told or not is_settled then return end
+				is_told = true
+				told(peaks and { picture = sound_peaks.picture(o.memory, peaks, side, floor(side / 2), WAVE), is_shaped = true } or nil)
+			end
+			look(function() look(nil) end)
+		end
+		if path then
+			return o.small({ path = path, bytes = nil }, side, function(image)
+				if image then got(image) else wave() end
+			end)
+		end
 		read(function(content)
 			if content.is ~= "done" then return told(nil) end
 			o.small({ path = nil, bytes = content.value }, side, got)
