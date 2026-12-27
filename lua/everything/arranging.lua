@@ -2,11 +2,13 @@
 --
 --   Kind: what can be shown, sorted and filtered in one kind of list, such as folders (arranging.FOLDER). Nothing in it is a function
 --     label: what such lists are called, as a plural. parts, groups, sort, layout: below. has_folders: some of its things contain others, which can come first. words_in: the property that the words of the filter have to be in; nil: any
+--     squares_by: the id of the part, a number, that is the area of each thing in the layout "squares" (everything.squares); nil: the kind has no such layout
 --   Part: something that is known about a thing, such as its size. It can be a column of the list, a line below the names of the tiles, and what the list is sorted by; "sort_by_" and "show_" with its id are
 --     the actions for it (shipped.people). name: as properties are called, with the unit at the end. wide: its column, in heights of the text.
 --     begins_down: people expect the newest and the largest first, but names from A
 --     of: it's inside the files of these kinds (files.kinds' ids, separated by spaces), so it's only known once a file was read (files.read_values); nil: the list says it of each.
 --       It's offered where there are such files. with: another property that is said with it, as "1920 × 1080"; it's then sorted by the product of both
+--     measured: it's the thing with all that it contains, so it's only known once that was measured, which begins when somebody shows the part or sorts by it (everything.measuring)
 --   Group: choices of the filter, of which one or several can be on. id: what the filter calls it. name: the property that they are about
 --     is: "text": the property is one of the chosen. Each choice is shown with how many things have it, and those that none has aren't shown.
 --       "time": it's from `days` days before today on, and before `to_days`. "number": it's from `from` to `to`, both inclusive. Of these, one choice is on at most
@@ -20,7 +22,7 @@
 --   arranging.supply(listed, read) -> the Supply of what is in a folder (everything.listed), with its names as keys. read: a Read; nil: nothing is read
 --   arranging.offered(kind, supply) -> the parts that it has something for
 --   arranging.orders(kind, supply) -> the ids it can be sorted by: "name", and each offered part; without a supply, each part
---   Layout: a map: as: "tiles" or "list"; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in the kind's layout
+--   Layout: a map: as: "tiles", "list", or "squares" for a kind with squares_by; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in the kind's layout
 --   arranging.shown(kind, layout) -> the parts that it shows, in the order of the kind's
 --   arranging.text(part, supply, key, written, count) -> for people; "": unknown. written: ui words, as everything.words' of; nil: as it is. count: how many items a folder has, if known
 --   arranging.by_name(name, is_plain) -> the value for names. Digits count as numbers, so that "2" comes before "10", and a name comes before the same with more behind it, whatever its ending is.
@@ -51,6 +53,7 @@ local M = {}
 --:   begins_down = Boolean,
 --:   of = Optional(String),
 --:   with = Optional(String),
+--:   measured = Optional(Boolean),
 --: }
 --: Choice = {
 --:   id = String,
@@ -76,6 +79,7 @@ local M = {}
 --:   layout = Map(String, String),
 --:   has_folders = Boolean,
 --:   words_in = Optional(String),
+--:   squares_by = Optional(String),
 --: }
 --: Reading = {
 --:   left = Function({ String }, { Number }),
@@ -150,10 +154,11 @@ M.parts = {
 	{ id = "length", name = "length_seconds", label = "Length", wide = 5, begins_down = true, of = "video audio" },
 	{ id = "dimensions", name = "width_px", label = "Dimensions", wide = 7.5, begins_down = true, of = "image video", with = "height_px" },
 	{ id = "frame_rate", name = "frames_per_second", label = "Frame rate", wide = 5.5, begins_down = true, of = "video" },
+	{ id = "contained", name = "contained_bytes", label = "Size with contents", wide = 9, begins_down = true, measured = true },
 }
 --: is(M.parts, List(Part))
 
-M.FOLDER = { id = "folder", label = "Folders", parts = M.parts, sort = M.SORT, layout = M.LAYOUT, has_folders = true, words_in = property.names.title, groups = {
+M.FOLDER = { id = "folder", label = "Folders", parts = M.parts, sort = M.SORT, layout = M.LAYOUT, has_folders = true, words_in = property.names.title, squares_by = "contained", groups = {
 	{ id = "kinds", label = "Type", name = "kind", is = "text", choices = file_kinds },
 	{ id = "modified", label = "Date modified", name = "changed_at", is = "time", choices = M.TIMES },
 	{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = M.SIZES },

@@ -87,6 +87,7 @@ function BackdropEffects.read(at)
 end
 
 local DIRECTION, NAME_ORDER, FOLDER_POSITION, VIEW = choice({ "ascending", "descending" }), choice({ "natural", "plain" }), choice({ "mixed", "first" }), choice({ "tiles", "list" })
+local VIEW_WITH_SQUARES = choice({ "tiles", "list", "squares" })
 
 local function words_of(text)
 	--: is(text, Optional(String))
@@ -131,7 +132,7 @@ function ListSettings.read(at, kind)
 		folder_position = folder_position,
 		filter_words = optional(at, "filter_words", TEXT, kind.words_in and "Only items with these words in the name." or "Only items with these words in any property."),
 		filters = read_list_filters(at, kind),
-		view = setting(at, "view", VIEW, layout.as or "tiles", "tiles: previews with details below the name. list: rows with columns."),
+		view = setting(at, "view", kind.squares_by and VIEW_WITH_SQUARES or VIEW, layout.as or "tiles", "tiles: previews with details below the name. list: rows with columns." .. (kind.squares_by and " squares: rectangles sized by what each item contains." or "")),
 		columns = setting(at, "columns", parts, words_of(layout.list), "Columns of the list view, after the name."),
 		tile_details = setting(at, "tile_details", parts, words_of(layout.tiles), "Details below a tile's name."),
 		hover_previews = setting(at, "hover_previews", SWITCH, true, "Show a preview on hover in list view."),
