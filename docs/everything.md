@@ -287,6 +287,8 @@ The user went through docs/questions.md. Their words, by entry:
 - Which end of Discord a game's sound goes to: "true but i mean discord stream capture"
 - Dead controls while a folder was measured: the row above the window; the pointer "idk, probably tried both"; "visible but dead yes.
   the other controls worked iirc"; later "hmm seems fine now". Measuring the home folder: "im only getting 60k/s on ~"
+- The dead controls again: "oh god the x/squares not working is back. maybe its when its opened in squares mode like e.g. 'reopen
+  last window'"
 
 ## Status, December 27, 2026
 
