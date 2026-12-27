@@ -336,8 +336,8 @@ return {
 		VK_COMPARE_OP_ALWAYS = {
 			7,
 			"VkCompareOp" },
-		VK_COMPARE_OP_LESS = {
-			1,
+		VK_COMPARE_OP_GREATER = {
+			4,
 			"VkCompareOp" },
 		VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE = {
 			2,

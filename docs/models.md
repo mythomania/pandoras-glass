@@ -371,7 +371,7 @@ make a frame depend on what is seen; each primitive has its box for that, and it
      records) and `lua/model/card_writer.lua` (its orders). `lua/model/camera.lua` has the view.
    - `lua/linux/models.lua` starts the reader and a card process that is only for models, on the card that the setting for windows names, and
      with "none" on the driver that calculates on the processor.
-   - `lua/everything/ways/model.lua` is the Way. Its drags are bindings: "turn view" on `content:drag`, "pan view" on `content:shift+drag` and
+   - `lua/everything/ways/model.lua` is the Way. Its drags are bindings: "zoom view" on `content:wheel` (toward the pointer, as Ctrl+wheel does on every thing), "turn view" on `content:drag`, "pan view" on `content:shift+drag` and
      `content:middle+drag` (`Around.drag_of`). Reset view, the turns by keys and the file's cameras are actions and a chooser like any other.
 
    **A frame is drawn in several orders** (`lua/model/card_drawer.lua`), so that none stays on a card for long: an order that runs into
